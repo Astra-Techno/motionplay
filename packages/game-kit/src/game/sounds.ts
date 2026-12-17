@@ -1,0 +1,192 @@
+/**
+ * Music and sound effects, mixed in the browser. Music is full while playing and muffled between
+ * rounds. Silent until the browser allows audio (after the first click or key), and never a reason
+ * for a game to fail: a missing file or audio device only means no sound.
+ */
+import type { SessionPhase } from '@mp/motion-core';
+import type { PlayOptions, SoundName } from './types';
+import goUrl from '../../assets/sounds/go.ogg?url';
+import goodUrl from '../../assets/sounds/good.ogg?url';
+import hitUrl from '../../assets/sounds/hit.ogg?url';
+import smashUrl from '../../assets/sounds/smash.ogg?url';
+import tickUrl from '../../assets/sounds/tick.ogg?url';
+import warnUrl from '../../assets/sounds/warn.ogg?url';
+import winUrl from '../../assets/sounds/win.ogg?url';
+
+const BUILT_IN: Readonly<Record<SoundName, string>> = {
+  good: goodUrl,
+  smash: smashUrl,
+  hit: hitUrl,
+  warn: warnUrl,
+  win: winUrl,
+  tick: tickUrl,
+  go: goUrl,
+};
+
+const MUTE_KEY = 'motionplay.muted.v1';
+/** Room for several sounds at the same moment. */
+const MASTER_LEVEL = 0.8;
+const SOUND_LEVEL = 0.9;
+/** Below the effects, so the calls are always heard. */
+const MUSIC_LEVEL = 0.42;
+/** Music per phase: loudness and the highest tone that still comes through, in Hz. */
+const MIX: Readonly<Record<SessionPhase, readonly [level: number, tone: number]>> = {
+  ready: [0.55, 1200],
+  countdown: [0.8, 6000],
+  playing: [1, 20_000],
+  paused: [0.3, 500],
+  finished: [0.55, 1800],
+};
+const MAX_AT_ONCE = 16;
+
+export interface Sounds {
+  /** Adds sounds (name to file URL) to the built-in ones; the same name replaces. */
+  load(files: Readonly<Record<string, string>>): Promise<void>;
+  play(name: string, options?: PlayOptions): void;
+  /** Loops this file from now on. */
+  setMusic(url: string): Promise<void>;
+  setPhase(phase: SessionPhase): void;
+  readonly muted: boolean;
+  setMuted(muted: boolean): void;
+  dispose(): void;
+}
+
+function readMuted(): boolean {
+  try {
+    return localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false; // storage blocked
+  }
+}
+
+export function createSounds(): Sounds {
+  let muted = readMuted();
+  let disposed = false;
+  let phase: SessionPhase = 'ready';
+  let playing = 0;
+  let music: AudioBufferSourceNode | null = null;
+  const buffers = new Map<string, AudioBuffer>();
+
+  let ctx: AudioContext | null = null;
+  try {
+    ctx = new AudioContext();
+  } catch {
+    // No audio device: the game goes on without sound.
+  }
+  const master = ctx?.createGain();
+  const musicGain = ctx?.createGain();
+  const musicTone = ctx?.createBiquadFilter();
+  if (ctx && master && musicGain && musicTone) {
+    // Keeps many sounds at once from crackling.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.ratio.value = 12;
+    master.gain.value = muted ? 0 : MASTER_LEVEL;
+    musicGain.gain.value = 0;
+    musicTone.type = 'lowpass';
+    musicTone.frequency.value = MIX.ready[1];
+    musicTone.connect(musicGain).connect(master).connect(limiter).connect(ctx.destination);
+  }
+
+  const wake = (): void => {
+    if (ctx?.state === 'suspended' && !document.hidden) void ctx.resume().catch(() => undefined);
+  };
+  const onVisibility = (): void => {
+    if (document.hidden) void ctx?.suspend().catch(() => undefined);
+    else wake();
+  };
+  window.addEventListener('pointerdown', wake);
+  window.addEventListener('keydown', wake);
+  document.addEventListener('visibilitychange', onVisibility);
+  wake();
+
+  async function read(url: string): Promise<AudioBuffer | null> {
+    if (!ctx) return null;
+    try {
+      const answer = await fetch(url);
+      if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+      return await ctx.decodeAudioData(await answer.arrayBuffer());
+    } catch (err) {
+      if (!disposed) console.warn('[sounds] could not load', url, err);
+      return null;
+    }
+  }
+
+  async function load(files: Readonly<Record<string, string>>): Promise<void> {
+    await Promise.all(
+      Object.entries(files).map(async ([name, url]) => {
+        const buffer = await read(url);
+        if (buffer) buffers.set(name, buffer);
+      }),
+    );
+  }
+
+  function mix(seconds: number): void {
+    if (!ctx || !musicGain || !musicTone) return;
+    const [level, tone] = MIX[phase];
+    musicGain.gain.setTargetAtTime(level * MUSIC_LEVEL, ctx.currentTime, seconds);
+    musicTone.frequency.setTargetAtTime(tone, ctx.currentTime, seconds);
+  }
+
+  void load(BUILT_IN);
+
+  return {
+    load,
+    play(name, { volume = 1, rate = 1, pan = 0 } = {}): void {
+      wake();
+      const buffer = buffers.get(name);
+      // Never queue sounds for later.
+      if (!ctx || !master || !buffer || ctx.state !== 'running' || playing >= MAX_AT_ONCE) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = rate;
+      const gain = ctx.createGain();
+      gain.gain.value = volume * SOUND_LEVEL;
+      const side = ctx.createStereoPanner();
+      side.pan.value = Math.max(-1, Math.min(1, pan));
+      source.connect(gain).connect(side).connect(master);
+      playing++;
+      source.onended = () => {
+        playing--;
+        side.disconnect();
+      };
+      source.start();
+    },
+    async setMusic(url): Promise<void> {
+      const buffer = await read(url);
+      if (!ctx || !musicTone || !buffer || disposed) return;
+      music?.stop();
+      music = ctx.createBufferSource();
+      music.buffer = buffer;
+      music.loop = true;
+      music.connect(musicTone);
+      music.start();
+      mix(0.8);
+    },
+    setPhase(next): void {
+      if (next === phase) return;
+      phase = next;
+      mix(0.25);
+    },
+    get muted() {
+      return muted;
+    },
+    setMuted(next): void {
+      muted = next;
+      if (ctx && master)
+        master.gain.setTargetAtTime(muted ? 0 : MASTER_LEVEL, ctx.currentTime, 0.03);
+      try {
+        localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+      } catch {
+        /* blocked storage: remembering is optional */
+      }
+    },
+    dispose(): void {
+      disposed = true;
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+      document.removeEventListener('visibilitychange', onVisibility);
+      void ctx?.close().catch(() => undefined);
+    },
+  };
+}

@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { GameSession, type BodyHint, type BodySide, type SessionView } from '../src';
+
+class Play {
+  readonly session = new GameSession({ roundMs: 10_000 });
+  run(ms: number, hint: BodyHint = 'ok', raised: BodySide | null = null): SessionView {
+    let v = this.session.getView();
+    for (let t = 0; t < ms; t += 20) v = this.session.update({ hint, raised }, 20);
+    return v;
+  }
+  start(): this {
+    this.run(1000, 'ok', 'right');
+    expect(this.run(3000).phase).toBe('playing');
+    return this;
+  }
+}
+
+describe('GameSession', () => {
+  it('starts after a held hand and a 3-2-1 countdown', () => {
+    const p = new Play();
+    expect(p.run(500, 'ok', 'left')).toMatchObject({ phase: 'ready', hold: 0.5 });
+    expect(p.run(500, 'ok', 'left')).toMatchObject({ phase: 'countdown', count: 3, round: 1 });
+    expect(p.run(1000).count).toBe(2);
+    expect(p.run(1000).count).toBe(1);
+    expect(p.run(1000)).toMatchObject({ phase: 'playing', remainingMs: 10_000 });
+  });
+
+  it('ignores waves and rides out a short gap', () => {
+    const p = new Play();
+    for (let i = 0; i < 5; i++) {
+      p.run(600, 'ok', 'right');
+      expect(p.run(400)).toMatchObject({ phase: 'ready', hold: 0 });
+    }
+    p.run(600, 'ok', 'right');
+    p.run(100);
+    expect(p.run(400, 'ok', 'right').phase).toBe('countdown');
+  });
+
+  it('does not start before the player is measured', () => {
+    expect(new Play().run(3000, 'stand_still', 'right').phase).toBe('ready');
+  });
+
+  it('pauses when the player leaves and continues the same round', () => {
+    const p = new Play().start();
+    p.run(4000);
+    expect(p.run(400, 'no_body').phase).toBe('playing');
+    const left = p.run(400, 'no_body');
+    expect(left.phase).toBe('paused');
+    expect(p.run(60_000, 'no_body').remainingMs).toBe(left.remainingMs);
+    expect(p.run(2000).phase).toBe('paused');
+    p.run(1000, 'ok', 'left');
+    expect(p.run(3000)).toMatchObject({
+      phase: 'playing',
+      round: 1,
+      remainingMs: left.remainingMs,
+    });
+  });
+
+  it('cancels the countdown when the player leaves', () => {
+    const p = new Play();
+    p.run(1000, 'ok', 'right');
+    expect(p.run(1000, 'no_body').phase).toBe('ready');
+    p.start();
+    p.run(1000, 'no_body');
+    p.run(1000, 'ok');
+    p.run(1000, 'ok', 'right');
+    expect(p.run(1000, 'step_back').phase).toBe('paused');
+  });
+
+  it('allows a short new measurement while playing, but not a long one', () => {
+    const p = new Play().start();
+    expect(p.run(1500, 'stand_still').phase).toBe('playing');
+    p.run(100);
+    expect(p.run(3000, 'stand_still').phase).toBe('paused');
+  });
+
+  it('needs the hand to come down before playing again', () => {
+    const p = new Play().start();
+    expect(p.run(12_000, 'ok', 'right').phase).toBe('finished');
+    p.run(300);
+    expect(p.run(1000, 'ok', 'right')).toMatchObject({
+      phase: 'countdown',
+      round: 2,
+      remainingMs: 10_000,
+    });
+  });
+
+  it('does not lose the round to a frozen tab, and can be ended or reset', () => {
+    const p = new Play().start();
+    expect(p.session.update({ hint: 'ok', raised: null }, 30_000).remainingMs).toBe(9750);
+    p.session.finish();
+    expect(p.session.getView().phase).toBe('finished');
+    p.session.reset();
+    expect(p.session.getView()).toMatchObject({ phase: 'ready', remainingMs: 10_000 });
+  });
+});

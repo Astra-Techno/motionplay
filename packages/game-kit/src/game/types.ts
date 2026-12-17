@@ -1,0 +1,94 @@
+/** What a game is, and what the kit gives it. Games need nothing else. */
+import type { Scene } from '@babylonjs/core/scene';
+import type { BodyEvent, BodyState, SessionPhase } from '@mp/motion-core';
+import type { Stage } from '../stage/createStage';
+
+/** Shown in the menu. Kept apart from the game code, so the menu loads no game. */
+export interface GameInfo {
+  readonly title: string;
+  /** One short line: how to play. */
+  readonly description: string;
+  /** Menu position, lowest first (default 100). */
+  readonly order?: number;
+  /** Menu picture, 1920 x 1080: hero on the right, calm on the left where the title goes. */
+  readonly cover?: string;
+  /** The same picture, 640 x 360, for the menu card. */
+  readonly coverSmall?: string;
+  /** The menu opens with this game. */
+  readonly featured?: boolean;
+}
+
+export interface GameEntry extends GameInfo {
+  /** Folder name; also the address: `/play/<id>`. */
+  readonly id: string;
+  load(): Promise<GameDefinition>;
+}
+
+export interface GameDefinition {
+  /** Round length. Leave out when the game decides the end itself with `game.finish()`. */
+  readonly roundSeconds?: number;
+  /** Word after the score, for example "stars". Default "points". */
+  readonly scoreName?: string;
+  /** Puts the start, pause and result card on the left, so the hero stays visible. */
+  readonly cardOnLeft?: boolean;
+  /** Builds the scene once. May return a clean-up function; scene objects are removed by the kit. */
+  setup(game: Game): void | (() => void) | Promise<void | (() => void)>;
+}
+
+/** Sounds every game has. */
+export type SoundName = 'good' | 'smash' | 'hit' | 'warn' | 'win' | 'tick' | 'go';
+
+export interface PlayOptions {
+  /** 1 = as recorded. */
+  readonly volume?: number;
+  /** Speed and pitch, 1 = as recorded. A little random change keeps repeated sounds fresh. */
+  readonly rate?: number;
+  /** -1 left .. 1 right. */
+  readonly pan?: number;
+}
+
+export interface PanelRow {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string | number;
+}
+
+export interface Game {
+  /** Babylon.js scene: 16 x 9 units, origin in the middle, +y up. */
+  readonly scene: Scene;
+  /** Scene plus glow, shadows and quality. */
+  readonly stage: Stage;
+  readonly score: number;
+  /** 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'. */
+  readonly phase: SessionPhase;
+  /** The player right now; all values 0 / false while nobody is seen. */
+  readonly player: BodyState;
+  /** A new round begins (at 3-2-1): put everything back to the start. */
+  onRoundStart(callback: () => void): void;
+  /** Every frame while playing, never while paused. `dtMs` is at most 100. */
+  onFrame(callback: (dtMs: number, player: BodyState) => void): void;
+  /** Every move while playing: dodge, jump, duck, punch, kick. */
+  onMove(callback: (move: BodyEvent) => void): void;
+  onRoundEnd(callback: () => void): void;
+  /** Every move and every frame, also between rounds: for effects only, never for scoring. */
+  onAnyMove(callback: (move: BodyEvent) => void): void;
+  onAnyFrame(callback: (dtMs: number, player: BodyState) => void): void;
+  addScore(points: number): void;
+  finish(): void;
+  /** Random number 0..1; use this instead of Math.random so rounds can be repeated in tests. */
+  random(): number;
+  /** Big words over the game, for example "JUMP!". Replaces the last ones. */
+  showMessage(text: string, ms?: number): void;
+  /** A built-in sound, or one added with `loadSounds`. */
+  playSound(name: SoundName | (string & {}), options?: PlayOptions): void;
+  /** Adds own sounds: name to file URL. No need to wait for it. */
+  loadSounds(files: Readonly<Record<string, string>>): Promise<void>;
+  /** Music that loops; the kit makes it quieter between rounds. No need to wait for it. */
+  setMusic(url: string): Promise<void>;
+  /** Small table at the top right; `highlight` is the key of the row to mark. */
+  setPanel(rows: readonly PanelRow[], highlight?: string): void;
+}
+
+/** Checks the shape of a game while you write it. */
+export const defineGame = (game: GameDefinition): GameDefinition => game;
+export const defineInfo = (info: GameInfo): GameInfo => info;

@@ -1,0 +1,985 @@
+/**
+ * Framework-free pairing orchestration (testable with fakes).
+ *
+ * Host (desktop): connecting -> waiting_for_phone -> negotiating -> streaming,
+ * plus phone_left / failed / closed. Holding the room token (QR / URL fragment
+ * only) is the authorization, so join requests are approved at once and a phone
+ * that dropped can rejoin the same room without anyone touching the desktop.
+ * Expired rooms and lost signaling sockets are renewed automatically.
+ * Phone: idle -> connecting -> joining -> starting_camera -> streaming, plus
+ * reconnecting (automatic retry with capped backoff) / camera_paused (the
+ * camera stopped, e.g. after a screen lock, and needs one tap) / no_token /
+ * stopped / error(code).
+ *
+ * Nothing here resumes gameplay (the game page does, see games/energy-defender/autoPlay.ts).
+ * Never logs tokens, SDP or ICE.
+ */
+import {
+  DEFAULT_ROOM_TTL_SECONDS,
+  buildCameraUrl,
+  extractTokenFromFragment,
+  type ErrorCode,
+  type ServerMessage,
+} from '../../../shared/src/index';
+import type { Unsubscribe } from '@mp/motion-core';
+import { CameraError, type CameraController, type WakeLockController } from './camera';
+import type {
+  HostPeerFactory,
+  HostPeerHandle,
+  PeerEvents,
+  PhonePeerFactory,
+  PhonePeerHandle,
+} from './peer';
+import type { SignalingChannel } from './signaling';
+
+// ===========================================================================
+// Retry policy (shared by both sides)
+// ===========================================================================
+
+/** Delay before retry n (0-based): 1, 2, 4, 8, 8, ... seconds. */
+export const RETRY_BACKOFF_MS: readonly number[] = [1000, 2000, 4000, 8000];
+/** Automatic retries stop once this long has passed since the first failure. */
+export const RETRY_BUDGET_MS = 120_000;
+/** Host: fresh offers after an ICE failure while the phone is still in the room. */
+export const HOST_RENEGOTIATE_MAX = 3;
+/** Phone: a socket that has not produced `joined` by then is treated as lost. */
+export const PHONE_LINK_TIMEOUT_MS = 15_000;
+/**
+ * Phone: a camera track that is still muted this long after the page is back in
+ * the foreground (iOS after a screen lock or a call) is replaced by a new capture.
+ */
+export const CAMERA_UNMUTE_WAIT_MS = 1500;
+/** Phone: automatic restarts in a row that did not give a usable track, before asking for a tap. */
+export const CAMERA_AUTO_RESTART_MAX = 2;
+
+export function retryDelayMs(attempt: number): number {
+  const i = Math.min(Math.max(0, attempt), RETRY_BACKOFF_MS.length - 1);
+  return RETRY_BACKOFF_MS[i] as number;
+}
+
+// ===========================================================================
+// Host
+// ===========================================================================
+
+export type HostPairingState =
+  | 'connecting'
+  | 'waiting_for_phone'
+  | 'negotiating'
+  | 'streaming'
+  | 'phone_left'
+  | 'failed'
+  | 'closed';
+
+export type HostFailureCode = 'connection_failed' | 'signaling_closed' | 'server_error';
+
+export interface HostPairingSnapshot {
+  readonly state: HostPairingState;
+  /** QR payload; set once the room exists (and kept while the room is valid). */
+  readonly cameraUrl: string | null;
+  /** Room expiry on the `now()` clock (performance.now); null when paired or no room. */
+  readonly expiresAtMs: number | null;
+  readonly ttlSeconds: number;
+  readonly remoteStream: MediaStream | null;
+  readonly failure: { readonly code: HostFailureCode; readonly message: string } | null;
+  /** Why the phone left (server reason), in phone_left. */
+  readonly leftReason: string | null;
+}
+
+export interface HostPairingDeps {
+  signalingFactory: () => SignalingChannel;
+  peerFactory: HostPeerFactory;
+  /** Defaults to window.location.origin. */
+  origin?: string;
+  /**
+   * Optional async override of the origin encoded in the QR (e.g. the LAN
+   * address). Resolve null to use `origin`. Must never throw.
+   */
+  resolveOrigin?: () => Promise<string | null>;
+  /** Monotonic ms clock. Defaults to performance.now. */
+  now?: () => number;
+}
+
+export interface HostPairing {
+  getSnapshot(): HostPairingSnapshot;
+  subscribe(listener: (snapshot: HostPairingSnapshot) => void): Unsubscribe;
+  start(): void;
+  /**
+   * Manual recovery from `failed` (everything else recovers by itself): a
+   * fresh negotiation if the phone is still in the room, otherwise a new
+   * socket and a new room.
+   */
+  retry(): void;
+  /** Idempotent. Closes the socket and peer. */
+  dispose(): void;
+}
+
+export function createHostPairing(deps: HostPairingDeps): HostPairing {
+  const now = deps.now ?? (() => performance.now());
+  const origin = deps.origin ?? (typeof location === 'undefined' ? '' : location.origin);
+  const listeners = new Set<(s: HostPairingSnapshot) => void>();
+
+  let snapshot: HostPairingSnapshot = {
+    state: 'connecting',
+    cameraUrl: null,
+    expiresAtMs: null,
+    ttlSeconds: DEFAULT_ROOM_TTL_SECONDS,
+    remoteStream: null,
+    failure: null,
+    leftReason: null,
+  };
+  let signaling: SignalingChannel | null = null;
+  let unsubs: Unsubscribe[] = [];
+  let peer: HostPeerHandle | null = null;
+  let disposed = false;
+  let started = false;
+  /** A phone is approved and in the room (server-side `paired`). */
+  let paired = false;
+  /** The room exists server-side and the host socket is open. */
+  let roomLive = false;
+  /** Pending renegotiation or signaling reconnect. */
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  /** Fresh offers sent since the last connected peer. */
+  let renegotiations = 0;
+  /** Signaling reconnects since the last live room, and when the first one failed. */
+  let reconnects = 0;
+  let reconnectSince: number | null = null;
+
+  function set(patch: Partial<HostPairingSnapshot>): void {
+    if (disposed) return;
+    snapshot = { ...snapshot, ...patch };
+    for (const l of [...listeners]) l(snapshot);
+  }
+
+  function clearTimer(): void {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  }
+
+  function dropPeer(): void {
+    peer?.dispose();
+    peer = null;
+  }
+
+  function dropSignaling(): void {
+    for (const u of unsubs.splice(0)) u();
+    signaling?.close();
+    signaling = null;
+  }
+
+  function fail(code: HostFailureCode, message: string): void {
+    clearTimer();
+    dropPeer();
+    dropSignaling();
+    paired = false;
+    roomLive = false;
+    set({ state: 'failed', failure: { code, message }, remoteStream: null });
+  }
+
+  /** ICE or negotiation failed. With the phone still in the room, send a fresh offer after a short wait. */
+  function peerFailed(message: string): void {
+    dropPeer();
+    clearTimer();
+    if (!paired || !roomLive || renegotiations >= HOST_RENEGOTIATE_MAX) {
+      set({
+        state: 'failed',
+        failure: { code: 'connection_failed', message },
+        remoteStream: null,
+      });
+      return;
+    }
+    const delay = retryDelayMs(renegotiations++);
+    set({ state: 'negotiating', remoteStream: null, failure: null });
+    timer = setTimeout(() => {
+      timer = null;
+      if (!disposed && paired && roomLive) beginNegotiation();
+    }, delay);
+  }
+
+  function beginNegotiation(): void {
+    dropPeer();
+    const live = (): boolean =>
+      peer === created && (snapshot.state === 'negotiating' || snapshot.state === 'streaming');
+    const events: PeerEvents = {
+      onSignal: (signal) => {
+        if (peer === created) signaling?.send(signal);
+      },
+      onState: (state) => {
+        if (!live()) return;
+        if (state === 'connected') {
+          renegotiations = 0;
+          if (snapshot.state === 'negotiating') set({ state: 'streaming' });
+        } else if (state === 'failed') {
+          peerFailed('Could not connect to the phone camera.');
+        }
+      },
+      onTrack: (stream) => {
+        if (peer === created) set({ remoteStream: stream });
+      },
+      onError: (error) => {
+        if (live()) peerFailed(error.message);
+      },
+    };
+    const created = deps.peerFactory(events);
+    peer = created;
+    set({ state: 'negotiating', remoteStream: null, failure: null });
+    void created.start();
+  }
+
+  function onMessage(msg: ServerMessage): void {
+    switch (msg.type) {
+      case 'room_created': {
+        roomLive = true;
+        paired = false;
+        reconnects = 0;
+        reconnectSince = null;
+        const { token, ttlSeconds } = msg;
+        const createdAt = now();
+        const apply = (o: string): void => {
+          set({
+            state: 'waiting_for_phone',
+            cameraUrl: buildCameraUrl(o, token),
+            ttlSeconds,
+            expiresAtMs: createdAt + ttlSeconds * 1000,
+            failure: null,
+          });
+        };
+        if (!deps.resolveOrigin) {
+          apply(origin);
+          return;
+        }
+        const channel = signaling;
+        void deps.resolveOrigin().then(
+          (o) => {
+            if (!disposed && signaling === channel && snapshot.state === 'connecting')
+              apply(o ?? origin);
+          },
+          () => {
+            if (!disposed && signaling === channel && snapshot.state === 'connecting')
+              apply(origin);
+          },
+        );
+        return;
+      }
+      case 'join_requested':
+        // The token is the authorization: approve at once, first join and rejoin alike.
+        if (!roomLive) return;
+        clearTimer();
+        dropPeer();
+        paired = false;
+        signaling?.send({ type: 'approve_join', requestId: msg.requestId, approved: true });
+        set({ state: 'negotiating', remoteStream: null, failure: null, leftReason: null });
+        return;
+      case 'joined':
+        if (msg.role === 'host' && roomLive) {
+          paired = true;
+          renegotiations = 0;
+          set({ expiresAtMs: null });
+          beginNegotiation();
+        }
+        return;
+      case 'offer':
+        return;
+      case 'answer':
+      case 'ice_candidate':
+        if (!peer) return;
+        void peer.handleSignal(
+          msg.type === 'answer'
+            ? { type: 'answer', sdp: msg.sdp }
+            : { type: 'ice_candidate', candidate: msg.candidate },
+        );
+        return;
+      case 'peer_left': {
+        paired = false;
+        clearTimer();
+        dropPeer();
+        const s = snapshot.state;
+        if (s === 'negotiating' || s === 'streaming' || (s === 'failed' && roomLive)) {
+          // The room stays open (the server restarts its TTL) and the same QR keeps working.
+          set({
+            state: 'phone_left',
+            leftReason: msg.reason,
+            remoteStream: null,
+            failure: null,
+            expiresAtMs: now() + snapshot.ttlSeconds * 1000,
+          });
+        }
+        return;
+      }
+      case 'error':
+        if (!msg.fatal) return; // e.g. peer_unavailable after a phone left: ignorable
+        if (msg.code === 'expired_room') {
+          connect(); // unpaired room timed out: get a new room (fresh QR) right away
+        } else {
+          fail('server_error', friendlyServerError(msg.code));
+        }
+        return;
+      case 'ping':
+      case 'pong':
+        return;
+    }
+  }
+
+  /** The socket dropped unexpectedly: open a new one (new room) with backoff, within the budget. */
+  function signalingLost(): void {
+    const t = now();
+    reconnectSince ??= t;
+    if (t - reconnectSince >= RETRY_BUDGET_MS) {
+      fail('signaling_closed', 'Lost the connection to the game server.');
+      return;
+    }
+    clearTimer();
+    dropPeer();
+    dropSignaling();
+    paired = false;
+    roomLive = false;
+    set({
+      state: 'connecting',
+      cameraUrl: null,
+      expiresAtMs: null,
+      remoteStream: null,
+      failure: null,
+      leftReason: null,
+    });
+    timer = setTimeout(() => {
+      timer = null;
+      if (!disposed) connect();
+    }, retryDelayMs(reconnects++));
+  }
+
+  function connect(): void {
+    clearTimer();
+    dropPeer();
+    dropSignaling();
+    roomLive = false;
+    paired = false;
+    renegotiations = 0;
+    const channel = deps.signalingFactory();
+    signaling = channel;
+    unsubs = [
+      channel.on('open', () => {
+        channel.send({ type: 'create_room' });
+      }),
+      channel.on('message', onMessage),
+      channel.on('close', () => {
+        if (disposed || signaling !== channel) return;
+        signalingLost();
+      }),
+    ];
+    set({
+      state: 'connecting',
+      cameraUrl: null,
+      expiresAtMs: null,
+      remoteStream: null,
+      failure: null,
+      leftReason: null,
+    });
+    channel.connect();
+  }
+
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    start() {
+      if (started || disposed) return;
+      started = true;
+      connect();
+    },
+    retry() {
+      if (disposed || snapshot.state !== 'failed') return;
+      if (roomLive && paired && snapshot.failure?.code === 'connection_failed') {
+        renegotiations = 0;
+        beginNegotiation();
+      } else if (roomLive && signaling) {
+        // The room is still open: keep its QR and wait for the phone to rejoin.
+        set({ state: 'waiting_for_phone', failure: null });
+      } else {
+        reconnects = 0;
+        reconnectSince = null;
+        connect();
+      }
+    },
+    dispose() {
+      if (disposed) return;
+      clearTimer();
+      dropPeer();
+      dropSignaling();
+      snapshot = { ...snapshot, state: 'closed', remoteStream: null };
+      const final = snapshot;
+      for (const l of [...listeners]) l(final);
+      disposed = true;
+      listeners.clear();
+    },
+  };
+}
+
+function friendlyServerError(code: ErrorCode): string {
+  switch (code) {
+    case 'rate_limited':
+      return 'The game server is busy. Try again in a moment.';
+    case 'version_mismatch':
+      return 'The page and server versions differ. Reload the page.';
+    default:
+      return 'The game server reported an error.';
+  }
+}
+
+// ===========================================================================
+// Phone
+// ===========================================================================
+
+export type PhoneSessionState =
+  | 'idle'
+  | 'no_token'
+  | 'connecting'
+  | 'joining'
+  | 'starting_camera'
+  | 'streaming'
+  /** A transient failure happened; the next automatic attempt is scheduled. */
+  | 'reconnecting'
+  /**
+   * The camera stopped after it had been running (screen lock, another app) and
+   * could not be restarted without the user. The link to the game is kept; one
+   * tap (`resumeCamera`) brings the video back.
+   */
+  | 'camera_paused'
+  | 'stopped'
+  | 'error';
+
+export type PhoneErrorCode =
+  | 'invalid_link'
+  | 'expired_room'
+  | 'room_full'
+  | 'rejected'
+  | 'host_left'
+  | 'connection_failed'
+  | 'connection_lost'
+  | 'permission_denied'
+  | 'no_camera'
+  | 'insecure_context'
+  | 'unknown';
+
+/** Camera restart failures that one tap can fix (a user gesture, or the camera was briefly busy). */
+export const CAMERA_RESUMABLE_ERRORS: ReadonlySet<PhoneErrorCode> = new Set<PhoneErrorCode>([
+  'permission_denied',
+  'unknown',
+]);
+
+/** Failures that are retried automatically with the same token. Everything else is final. */
+export const PHONE_TRANSIENT_ERRORS: ReadonlySet<PhoneErrorCode> = new Set<PhoneErrorCode>([
+  'connection_lost',
+  'connection_failed',
+]);
+
+export interface PhoneSnapshot {
+  readonly state: PhoneSessionState;
+  /** Set in `error`, and in `reconnecting` (what is being recovered from). */
+  readonly error: { readonly code: PhoneErrorCode; readonly message: string } | null;
+}
+
+/** Page visibility, injectable for tests. */
+export interface VisibilityLike {
+  isVisible(): boolean;
+  /** Fires on every change. */
+  subscribe(listener: () => void): Unsubscribe;
+}
+
+export interface PhoneSessionDeps {
+  signalingFactory: () => SignalingChannel;
+  peerFactory: PhonePeerFactory;
+  cameraFactory: () => CameraController;
+  /** Keeps the screen on from the moment pairing starts (optional). */
+  wakeLock?: WakeLockController;
+  /** Defaults to document.visibilityState. */
+  visibility?: VisibilityLike;
+  /** Defaults to window.location / window.history. */
+  location?: Pick<Location, 'hash' | 'pathname' | 'search'>;
+  history?: Pick<History, 'replaceState' | 'state'>;
+  isSecureContext?: boolean;
+  /** Monotonic ms clock. Defaults to performance.now. */
+  now?: () => number;
+}
+
+export interface PhoneSession {
+  getSnapshot(): PhoneSnapshot;
+  subscribe(listener: (snapshot: PhoneSnapshot) => void): Unsubscribe;
+  /** Start pairing (idle only). Safe to call on page load. */
+  start(): void;
+  /** Releases the camera, wake lock and socket; state becomes `stopped`. */
+  stop(): void;
+  /** From error/stopped/reconnecting: connect now with the same token. */
+  retry(): void;
+  /** From camera_paused (call it from a tap): start the camera again on the same link. */
+  resumeCamera(): void;
+  switchCamera(): Promise<void>;
+  canSwitchCamera(): Promise<boolean>;
+  getLocalStream(): MediaStream | null;
+  /** stop() plus listener cleanup. Idempotent. */
+  dispose(): void;
+}
+
+const PHONE_SERVER_ERRORS: Partial<Record<ErrorCode, { code: PhoneErrorCode; message: string }>> = {
+  invalid_token: {
+    code: 'invalid_link',
+    message: 'This pairing link is not valid. Scan the QR code on the screen again.',
+  },
+  expired_room: {
+    code: 'expired_room',
+    message: 'This pairing code has expired. Scan the new QR code on the screen.',
+  },
+  room_full: {
+    code: 'room_full',
+    message: 'Another phone is now connected to this game.',
+  },
+  join_rejected: {
+    code: 'rejected',
+    message: 'The game declined this phone.',
+  },
+};
+
+function documentVisibility(): VisibilityLike {
+  const doc = typeof document === 'undefined' ? null : document;
+  return {
+    isVisible: () => !doc || doc.visibilityState !== 'hidden',
+    subscribe(listener) {
+      if (!doc) return () => undefined;
+      doc.addEventListener('visibilitychange', listener);
+      return () => doc.removeEventListener('visibilitychange', listener);
+    },
+  };
+}
+
+export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
+  const loc = deps.location ?? window.location;
+  const hist = deps.history ?? window.history;
+  const secure =
+    deps.isSecureContext ?? (typeof window === 'undefined' ? true : window.isSecureContext);
+  const now = deps.now ?? (() => performance.now());
+  const visibility = deps.visibility ?? documentVisibility();
+
+  // Read the token and IMMEDIATELY strip the fragment from the address bar.
+  const token = extractTokenFromFragment(loc.hash);
+  if (loc.hash !== '') {
+    hist.replaceState(hist.state, '', `${loc.pathname}${loc.search}`);
+  }
+
+  const listeners = new Set<(s: PhoneSnapshot) => void>();
+  let snapshot: PhoneSnapshot =
+    token === null ? { state: 'no_token', error: null } : { state: 'idle', error: null };
+  let signaling: SignalingChannel | null = null;
+  let unsubs: Unsubscribe[] = [];
+  let peer: PhonePeerHandle | null = null;
+  let camera: CameraController | null = null;
+  /** Bumped on every link teardown so stale async work can detect it. */
+  let epoch = 0;
+  /** True once the current peer has been handed an offer. */
+  let peerUsed = false;
+  /** Fires when a socket has not produced `joined` in time. */
+  let linkTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The scheduled automatic retry. */
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Automatic retries since the last connected peer, and when the first failure happened. */
+  let attempt = 0;
+  let retrySince: number | null = null;
+  let disposed = false;
+  /** The camera has delivered a track in this run (so a later failure is a restart failure). */
+  let cameraEverStarted = false;
+  /** The camera start in flight, shared by concurrent callers (one getUserMedia at a time). */
+  let cameraStart: Promise<MediaStreamTrack> | null = null;
+  /** The capture track being watched for `ended` / `mute`, and how to stop watching. */
+  let watchedTrack: MediaStreamTrack | null = null;
+  let unwatchTrack: (() => void) | null = null;
+  /** Pending "is it still muted?" check. */
+  let muteTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Automatic restarts since the capture last had a usable (live, unmuted) track. */
+  let cameraRestarts = 0;
+
+  function set(next: PhoneSnapshot): void {
+    snapshot = next;
+    for (const l of [...listeners]) l(snapshot);
+  }
+
+  function clearTimers(): void {
+    if (linkTimer !== null) clearTimeout(linkTimer);
+    if (retryTimer !== null) clearTimeout(retryTimer);
+    linkTimer = retryTimer = null;
+  }
+
+  function resetRetryBudget(): void {
+    attempt = 0;
+    retrySince = null;
+  }
+
+  /** Drops the socket and peer. The camera and wake lock stay, so a retry needs no new permission or gesture. */
+  function teardownLink(): void {
+    epoch++;
+    clearTimers();
+    peer?.dispose();
+    peer = null;
+    peerUsed = false;
+    for (const u of unsubs.splice(0)) u();
+    signaling?.close();
+    signaling = null;
+  }
+
+  function clearMuteTimer(): void {
+    if (muteTimer !== null) clearTimeout(muteTimer);
+    muteTimer = null;
+  }
+
+  function watchTrack(track: MediaStreamTrack | null): void {
+    if (watchedTrack === track) return;
+    unwatchTrack?.();
+    unwatchTrack = null;
+    watchedTrack = track;
+    clearMuteTimer();
+    // Test fakes may be plain objects without events.
+    const target = track as Partial<
+      Pick<MediaStreamTrack, 'addEventListener' | 'removeEventListener'>
+    > | null;
+    if (!target?.addEventListener) return;
+    const onChange = (): void => checkCamera();
+    target.addEventListener('ended', onChange);
+    target.addEventListener('mute', onChange);
+    target.addEventListener('unmute', onChange);
+    unwatchTrack = () => {
+      target.removeEventListener?.('ended', onChange);
+      target.removeEventListener?.('mute', onChange);
+      target.removeEventListener?.('unmute', onChange);
+    };
+  }
+
+  function teardownAll(): void {
+    teardownLink();
+    watchTrack(null);
+    cameraStart = null;
+    cameraEverStarted = false;
+    cameraRestarts = 0;
+    camera?.stop();
+    camera = null;
+    deps.wakeLock?.release();
+    resetRetryBudget();
+  }
+
+  function fail(code: PhoneErrorCode, message: string): void {
+    if (PHONE_TRANSIENT_ERRORS.has(code)) {
+      const t = now();
+      retrySince ??= t;
+      if (t - retrySince < RETRY_BUDGET_MS) {
+        teardownLink();
+        set({ state: 'reconnecting', error: { code, message } });
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          // Hidden pages get throttled or suspended: wait for the page to come back instead.
+          if (visibility.isVisible()) connect();
+        }, retryDelayMs(attempt++));
+        return;
+      }
+    }
+    teardownAll();
+    set({ state: 'error', error: { code, message } });
+  }
+
+  function onMessage(msg: ServerMessage, myEpoch: number): void {
+    if (myEpoch !== epoch) return;
+    switch (msg.type) {
+      case 'joined':
+        if (msg.role === 'phone' && snapshot.state === 'joining') {
+          if (linkTimer !== null) clearTimeout(linkTimer);
+          linkTimer = null;
+          void beginStreaming(myEpoch);
+        }
+        return;
+      case 'offer': {
+        // A second offer (host renegotiation) is answered by a fresh peer instance.
+        const target = !peer || peerUsed ? createPeer() : peer;
+        peerUsed = true;
+        void target.handleSignal({ type: 'offer', sdp: msg.sdp });
+        return;
+      }
+      case 'ice_candidate':
+        void peer?.handleSignal({ type: 'ice_candidate', candidate: msg.candidate });
+        return;
+      case 'peer_left':
+        fail('host_left', 'The game closed the connection. Scan the new QR code on the screen.');
+        return;
+      case 'error': {
+        const friendly = PHONE_SERVER_ERRORS[msg.code];
+        if (friendly) fail(friendly.code, friendly.message);
+        else if (msg.fatal) fail('unknown', 'The game server reported an error.');
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  /** Creates a fresh peer, replacing any earlier one (also used for a host renegotiation's new offer). */
+  function createPeer(): PhonePeerHandle {
+    peer?.dispose();
+    const myEpoch = epoch;
+    const created: PhonePeerHandle = deps.peerFactory({
+      onSignal: (s) => {
+        if (peer === created && myEpoch === epoch) signaling?.send(s);
+      },
+      onState: (state) => {
+        if (peer !== created || myEpoch !== epoch) return;
+        if (state === 'connected') resetRetryBudget();
+        else if (state === 'failed') {
+          fail('connection_failed', 'Could not connect to the game over the local network.');
+        }
+      },
+      onError: (error) => {
+        if (peer === created && myEpoch === epoch) fail('connection_failed', error.message);
+      },
+    });
+    peer = created;
+    peerUsed = false;
+    const track = liveTrack();
+    if (track) void created.setTrack(track);
+    return created;
+  }
+
+  /** The running camera's video track, or null if there is none or the OS ended it. */
+  function liveTrack(): MediaStreamTrack | null {
+    const track = camera?.getStream()?.getVideoTracks()[0];
+    return track && track.readyState !== 'ended' ? track : null;
+  }
+
+  /** Starts (or restarts) the capture. Concurrent callers share one getUserMedia call. */
+  function startCamera(): Promise<MediaStreamTrack> {
+    if (cameraStart) return cameraStart;
+    const cam = camera ?? deps.cameraFactory();
+    camera = cam;
+    const started = (async (): Promise<MediaStreamTrack> => {
+      const stream = await cam.start();
+      const track = stream.getVideoTracks()[0];
+      if (!track) throw new CameraError('no_camera', 'No camera was found on this device.');
+      if (camera === cam) {
+        cameraEverStarted = true;
+        watchTrack(track);
+      }
+      return track;
+    })();
+    cameraStart = started;
+    const done = (): void => {
+      if (cameraStart === started) cameraStart = null;
+    };
+    started.then(done, done);
+    return started;
+  }
+
+  /**
+   * `restart`: the current track is unusable even though it has not ended (it
+   * stayed muted), so capture again and swap the new track into the peer.
+   */
+  async function beginStreaming(myEpoch: number, restart = false): Promise<void> {
+    set({ state: 'starting_camera', error: null });
+    // After a reconnect the camera is normally still running: createPeer() hands its track over.
+    const reused = restart ? null : liveTrack();
+    // Create the peer now so an offer arriving while the camera starts is not lost.
+    if (!peer) createPeer();
+    try {
+      if (!reused) {
+        const track = await startCamera();
+        if (myEpoch !== epoch) return;
+        await peer?.setTrack(track);
+      }
+      if (myEpoch === epoch && snapshot.state === 'starting_camera') {
+        set({ state: 'streaming', error: null });
+        checkCamera(); // a reused track may be muted
+      }
+    } catch (err) {
+      if (myEpoch !== epoch) return;
+      const e =
+        err instanceof CameraError
+          ? err
+          : new CameraError('unknown', 'The camera could not be started.');
+      if (cameraEverStarted && CAMERA_RESUMABLE_ERRORS.has(e.code)) {
+        pauseCamera(e.code, e.message);
+        return;
+      }
+      fail(e.code, e.message);
+    }
+  }
+
+  /** The camera is gone but the link is fine: keep the link and ask for one tap. */
+  function pauseCamera(code: PhoneErrorCode, message: string): void {
+    clearMuteTimer();
+    set({ state: 'camera_paused', error: { code, message } });
+  }
+
+  /**
+   * Looks at the capture track while the page is visible. An ended track (the OS
+   * stopped the camera, common after a screen lock) is replaced at once; a muted
+   * one gets a moment to recover first. A hidden page waits for the foreground.
+   */
+  function checkCamera(): void {
+    if (disposed || !visibility.isVisible()) return;
+    if (snapshot.state === 'camera_paused') {
+      const live = liveTrack();
+      if (live && !live.muted) {
+        // The paused capture recovered by itself (the peer still sends this track).
+        cameraRestarts = 0;
+        set({ state: 'streaming', error: null });
+        return;
+      }
+      cameraRestarts = 0;
+      void beginStreaming(epoch, true); // back in the foreground: it may work without a tap now
+      return;
+    }
+    if (snapshot.state !== 'streaming' || !camera) return;
+    const track = camera.getStream()?.getVideoTracks()[0];
+    if (!track || track.readyState === 'ended') {
+      clearMuteTimer();
+      autoRestart('The camera stopped.');
+      return;
+    }
+    if (!track.muted) {
+      clearMuteTimer();
+      cameraRestarts = 0;
+      return;
+    }
+    if (muteTimer !== null) return;
+    muteTimer = setTimeout(() => {
+      muteTimer = null;
+      if (disposed || snapshot.state !== 'streaming' || !visibility.isVisible()) return;
+      const current = camera?.getStream()?.getVideoTracks()[0];
+      if (current !== track || !track.muted || track.readyState === 'ended') {
+        checkCamera();
+        return;
+      }
+      autoRestart('The camera is paused.');
+    }, CAMERA_UNMUTE_WAIT_MS);
+  }
+
+  /** Restarts the capture by itself, but never in an endless loop: then it asks for a tap. */
+  function autoRestart(giveUpMessage: string): void {
+    if (cameraRestarts >= CAMERA_AUTO_RESTART_MAX) {
+      pauseCamera('unknown', giveUpMessage);
+      return;
+    }
+    cameraRestarts++;
+    void beginStreaming(epoch, true);
+  }
+
+  function connect(): void {
+    if (token === null || disposed) return;
+    teardownLink();
+    if (!secure) {
+      teardownAll();
+      set({
+        state: 'error',
+        error: {
+          code: 'insecure_context',
+          message: 'The camera needs a secure (HTTPS) page and a trusted certificate.',
+        },
+      });
+      return;
+    }
+    const myEpoch = epoch;
+    // Keep the screen on from now on: a locked phone suspends the page and kills the socket.
+    deps.wakeLock?.acquire();
+    const channel = deps.signalingFactory();
+    signaling = channel;
+    unsubs = [
+      channel.on('open', () => {
+        if (myEpoch !== epoch) return;
+        channel.send({ type: 'join_room', token });
+        set({ state: 'joining', error: null });
+      }),
+      channel.on('message', (m) => onMessage(m, myEpoch)),
+      channel.on('close', () => {
+        if (myEpoch !== epoch) return;
+        fail('connection_lost', 'Lost the connection to the game.');
+      }),
+    ];
+    linkTimer = setTimeout(() => {
+      linkTimer = null;
+      if (myEpoch === epoch) fail('connection_lost', 'The game did not answer.');
+    }, PHONE_LINK_TIMEOUT_MS);
+    set({ state: 'connecting', error: null });
+    channel.connect();
+  }
+
+  /** Back in the foreground: retry now instead of waiting out the backoff (which a sleeping page froze). */
+  const offVisibility = visibility.subscribe(() => {
+    if (disposed || !visibility.isVisible()) return;
+    const s = snapshot;
+    if (s.state === 'reconnecting') {
+      resetRetryBudget();
+      connect();
+    } else if (s.state === 'error' && s.error && PHONE_TRANSIENT_ERRORS.has(s.error.code)) {
+      connect();
+    } else {
+      // The OS may have ended or muted the capture while the page was hidden (screen lock).
+      checkCamera();
+    }
+  });
+
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    start() {
+      if (snapshot.state === 'idle') connect();
+    },
+    stop() {
+      if (snapshot.state === 'no_token' || snapshot.state === 'stopped') return;
+      teardownAll();
+      set({ state: 'stopped', error: null });
+    },
+    retry() {
+      const s = snapshot.state;
+      if (s !== 'error' && s !== 'stopped' && s !== 'reconnecting') return;
+      resetRetryBudget();
+      connect();
+    },
+    resumeCamera() {
+      if (disposed || snapshot.state !== 'camera_paused') return;
+      cameraRestarts = 0;
+      void beginStreaming(epoch, true);
+    },
+    async switchCamera() {
+      if (!camera || snapshot.state !== 'streaming') return;
+      const myEpoch = epoch;
+      try {
+        const stream = await camera.switchCamera();
+        if (myEpoch !== epoch || !stream) return;
+        const track = stream.getVideoTracks()[0];
+        if (track) {
+          watchTrack(track);
+          await peer?.setTrack(track);
+        }
+      } catch (err) {
+        if (myEpoch !== epoch) return;
+        const e =
+          err instanceof CameraError ? err : new CameraError('unknown', 'Could not switch camera.');
+        fail(e.code, e.message);
+      }
+    },
+    async canSwitchCamera() {
+      return (await camera?.canSwitch()) ?? false;
+    },
+    getLocalStream: () => camera?.getStream() ?? null,
+    dispose() {
+      if (disposed) return;
+      teardownAll();
+      clearMuteTimer();
+      disposed = true;
+      offVisibility();
+      if (snapshot.state !== 'no_token' && snapshot.state !== 'stopped') {
+        set({ state: 'stopped', error: null });
+      }
+      listeners.clear();
+    },
+  };
+}

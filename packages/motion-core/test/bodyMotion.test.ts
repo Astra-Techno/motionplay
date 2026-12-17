@@ -1,0 +1,457 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BODY,
+  BodyMotion,
+  mapPoseResult,
+  type BodyDetection,
+  type BodyEvent,
+  type BodyLandmark,
+  type BodyState,
+} from '../src';
+
+interface Pose {
+  /** Player's own right, in torso lengths. */
+  step?: number;
+  lean?: number;
+  up?: number;
+  squat?: number;
+  /** Arm extension 0.5 (guard) .. 1 (straight), and where it points. */
+  left?: number;
+  right?: number;
+  /** How far each foot is lifted, in torso lengths. */
+  footLeft?: number;
+  footRight?: number;
+  aim?: 'forward' | 'up' | 'side' | 'down';
+  hideHips?: boolean;
+}
+interface Player {
+  torso: number; // share of the frame height
+  aspect: number;
+  noise: number;
+}
+const CHILD: Player = { torso: 0.16, aspect: 16 / 9, noise: 0 };
+
+let seed = 1;
+const rnd = (): number => {
+  seed = (seed * 16807) % 2147483647;
+  return seed / 2147483647 - 0.5;
+};
+
+/** A front-facing skeleton as an unmirrored camera sees it: player's right is image left. */
+function body(pose: Pose, p: Player, t: number): BodyDetection {
+  const pts: BodyLandmark[] = Array.from({ length: 33 }, () => ({
+    x: 0.5,
+    y: 0.3,
+    z: 0,
+    visibility: 1,
+  }));
+  const world = pts.map((q) => ({ ...q }));
+  const step = pose.step ?? 0;
+  const top = step + (pose.lean ?? 0);
+  const squat = pose.squat ?? 0;
+  const set = (i: number, x: number, y: number, z = 0, visibility = 1): void => {
+    const n = () => rnd() * p.noise;
+    pts[i] = {
+      x: 0.5 - ((x + n()) * p.torso) / p.aspect,
+      y: 0.5 + (y - (pose.up ?? 0) + squat + n()) * p.torso,
+      z,
+      visibility,
+    };
+    world[i] = { x: -x * 0.45 + n() * 0.45, y: y * 0.45 + n() * 0.45, z: z * 0.45, visibility };
+  };
+  const hipVis = pose.hideHips ? 0.1 : 1;
+  set(BODY.nose, top, -1.5);
+  for (const [side, s] of [
+    ['left', -1],
+    ['right', 1],
+  ] as const) {
+    const ext = pose[side] ?? 0.5;
+    const sx = top + s * 0.35;
+    set(BODY[`${side}Shoulder`], sx, -1);
+    // Two 0.6-long segments bent so that the shoulder-wrist distance is 1.2 * ext.
+    const reach = 1.2 * ext;
+    const bend = Math.sqrt(Math.max(0, 0.36 - (reach / 2) ** 2));
+    const aim = pose.aim ?? 'forward';
+    const at = (r: number, b: number): [number, number, number] =>
+      aim === 'forward'
+        ? [sx, -1 + b, -r]
+        : aim === 'up'
+          ? [sx + s * b, -1 - r, 0]
+          : aim === 'side'
+            ? [sx + s * r, -1 + b, 0]
+            : [sx + s * b, -1 + r, 0];
+    set(BODY[`${side}Elbow`], ...at(reach / 2, bend));
+    set(BODY[`${side}Wrist`], ...at(reach, 0));
+    set(BODY[`${side}Hip`], step + s * 0.25, 0, 0, hipVis);
+    set(BODY[`${side}Knee`], step + s * 0.25, 0.9 - squat * 0.5);
+    const lift = (side === 'left' ? pose.footLeft : pose.footRight) ?? 0;
+    set(BODY[`${side}Ankle`], step + s * 0.25, 1.8 - squat - lift);
+  }
+  return {
+    timestampMs: t,
+    landmarks: pts,
+    worldLandmarks: world,
+    sourceWidth: 640 * p.aspect,
+    sourceHeight: 640,
+  };
+}
+
+class Session {
+  readonly motion = new BodyMotion();
+  readonly events: BodyEvent[] = [];
+  t = 1000;
+  constructor(
+    readonly player: Player = CHILD,
+    readonly hz = 30,
+  ) {}
+  frame(pose: Pose | null): BodyState {
+    this.t += 1000 / this.hz;
+    const f = this.motion.update(pose && body(pose, this.player, this.t), this.t);
+    this.events.push(...f.events);
+    return f.state;
+  }
+  /** Moves from one pose to another over `ms`. */
+  play(ms: number, at: (k: number) => Pose | null): BodyState {
+    const n = Math.max(1, Math.round((ms * this.hz) / 1000));
+    let s = this.motion.getState();
+    for (let i = 1; i <= n; i++) s = this.frame(at(i / n));
+    return s;
+  }
+  ready(): this {
+    this.play(1200, () => ({}));
+    expect(this.motion.getState().hint).toBe('ok');
+    return this;
+  }
+  names(): string[] {
+    return this.events.map((e) =>
+      e.type === 'dodge'
+        ? `dodge ${e.side}`
+        : e.type === 'punch'
+          ? `${e.hand} ${e.direction}`
+          : e.type === 'kick'
+            ? `${e.leg} kick`
+            : e.type,
+    );
+  }
+}
+const hump = (k: number): number => Math.sin(k * Math.PI);
+
+describe('BodyMotion', () => {
+  it('asks the player to stand still, then is ready', () => {
+    const s = new Session();
+    expect(s.play(500, () => ({})).hint).toBe('stand_still');
+    expect(s.play(800, () => ({})).hint).toBe('ok');
+    expect(s.events).toEqual([]);
+  });
+
+  it('does not measure while the player walks about', () => {
+    const s = new Session();
+    expect(s.play(3000, (k) => ({ step: 4 * k })).hint).toBe('stand_still');
+  });
+
+  for (const [name, player] of Object.entries({
+    'small child far away': { torso: 0.1, aspect: 16 / 9, noise: 0.03 },
+    'adult close by': { torso: 0.35, aspect: 16 / 9, noise: 0.03 },
+    'upright phone': { torso: 0.16, aspect: 9 / 16, noise: 0.03 },
+  })) {
+    for (const hz of [15, 30]) {
+      it(`finds every move once: ${name}, ${hz} results/s`, () => {
+        const s = new Session(player, hz).ready();
+        const rest = () => s.play(500, () => ({}));
+        s.play(600, (k) => ({ step: 0.8 * hump(k) }));
+        rest();
+        s.play(600, (k) => ({ lean: -0.7 * hump(k) }));
+        rest();
+        s.play(500, (k) => ({ up: 0.5 * hump(k) }));
+        rest();
+        s.play(900, (k) => ({ squat: 0.8 * hump(k) }));
+        rest();
+        s.play(400, (k) => ({ left: 0.5 + 0.48 * hump(k), aim: 'forward' }));
+        rest();
+        s.play(400, (k) => ({ right: 0.5 + 0.48 * hump(k), aim: 'up' }));
+        rest();
+        expect(s.names()).toEqual([
+          'dodge right',
+          'dodge left',
+          'jump',
+          'duck',
+          'left forward',
+          'right up',
+        ]);
+        expect(s.events.map((e) => e.sequence)).toEqual([1, 2, 3, 4, 5, 6]);
+      });
+    }
+  }
+
+  it('ignores standing with noisy landmarks for a minute', () => {
+    const s = new Session({ ...CHILD, noise: 0.08 }).ready();
+    s.play(60_000, () => ({}));
+    expect(s.events).toEqual([]);
+  });
+
+  it('ignores a slow tiptoe, a slow arm stretch and arms dropping to the sides', () => {
+    const s = new Session().ready();
+    s.play(2000, (k) => ({ up: 0.25 * k }));
+    s.play(1000, (k) => ({ up: 0.25 * (1 - k) }));
+    s.play(2500, (k) => ({ left: 0.5 + 0.48 * k }));
+    s.play(500, () => ({}));
+    s.play(200, (k) => ({ left: 0.5 + 0.48 * k, right: 0.5 + 0.48 * k, aim: 'down' }));
+    expect(s.names()).toEqual([]);
+  });
+
+  it('sees a hand held above the head, but not a guard, arms out or a forward punch', () => {
+    const s = new Session({ ...CHILD, noise: 0.03 }).ready();
+    expect(s.play(300, () => ({})).raised).toBeNull();
+    expect(s.play(300, () => ({ left: 1, right: 1, aim: 'side' })).raised).toBeNull();
+    expect(s.play(300, () => ({ right: 1 })).raised).toBeNull();
+    expect(s.play(300, () => ({ right: 1, aim: 'up' })).raised).toBe('right');
+    expect(s.play(300, () => ({ left: 1, aim: 'up' })).raised).toBe('left');
+    expect(s.play(600, () => null).raised).toBeNull();
+  });
+
+  it('still sees a raised hand that is above the top of the picture', () => {
+    const s = new Session().ready();
+    const d = body({ left: 1, aim: 'up' }, CHILD, s.t + 33);
+    const landmarks = d.landmarks.map((p, i) =>
+      i === BODY.leftWrist ? { ...p, visibility: 0.1 } : p,
+    );
+    expect(s.motion.update({ ...d, landmarks }, s.t + 33).state.raised).toBe('left');
+  });
+
+  it('does not take raising the fists or lifting the arms sideways for punches', () => {
+    const s = new Session({ ...CHILD, noise: 0.02 }).ready();
+    const move = (elbow: number, wrist: number): void => {
+      for (let i = 0; i <= 12; i++) {
+        s.t += 33;
+        const k = i / 12;
+        const d = body({}, s.player, s.t);
+        const landmarks = d.landmarks.map((p, j) => {
+          const by = j === BODY.rightElbow ? elbow : j === BODY.rightWrist ? wrist : 0;
+          return by ? { ...p, y: p.y + (1 - k) * by * s.player.torso } : p;
+        });
+        s.events.push(...s.motion.update({ ...d, landmarks }, s.t).events);
+      }
+      s.play(300, () => ({}));
+    };
+    move(0.1, 0.9);
+    move(0.5, 1);
+    expect(s.names()).toEqual([]);
+  });
+
+  it('keeps a held dodge as one move and reports the way back', () => {
+    const s = new Session().ready();
+    s.play(200, (k) => ({ step: 0.8 * k }));
+    expect(s.play(2000, () => ({ step: 0.8 })).dodging).toBe('right');
+    expect(s.play(200, (k) => ({ step: 0.8 * (1 - k) })).dodging).toBeNull();
+    expect(s.names()).toEqual(['dodge right']);
+  });
+
+  it('takes the new place as the standing spot when the player steps aside and stays', () => {
+    const s = new Session({ ...CHILD, noise: 0.03 }).ready();
+    s.play(200, (k) => ({ step: 0.8 * k }));
+    expect(s.play(3500, () => ({ step: 0.8 })).dodging).toBeNull();
+    s.play(600, (k) => ({ step: 0.8 + 0.8 * hump(k) }));
+    s.play(500, () => ({ step: 0.8 }));
+    s.play(600, (k) => ({ step: 0.8 - 0.8 * hump(k) }));
+    expect(s.names()).toEqual(['dodge right', 'dodge right', 'dodge left']);
+  });
+
+  it('keeps the standing spot while the player only leans', () => {
+    const s = new Session().ready();
+    s.play(200, (k) => ({ lean: 0.7 * k }));
+    expect(s.play(5000, () => ({ lean: 0.7 })).dodging).toBe('right');
+    s.play(200, (k) => ({ lean: 0.7 * (1 - k) }));
+    expect(s.names()).toEqual(['dodge right']);
+  });
+
+  for (const hand of ['left', 'right'] as const) {
+    for (const joint of ['Elbow', 'Wrist'] as const) {
+      it(`counts a ${hand} punch when the ${joint.toLowerCase()} is hidden for a moment`, () => {
+        const s = new Session(CHILD, 15).ready();
+        for (const [ext, visibility] of [
+          [0.5, 1],
+          [0.75, 0.1],
+          [0.98, 1],
+          [0.5, 1],
+        ] as const) {
+          s.t += 1000 / s.hz;
+          const d = body({ [hand]: ext }, CHILD, s.t);
+          const landmarks = d.landmarks.map((p, i) =>
+            i === BODY[`${hand}${joint}`] ? { ...p, visibility } : p,
+          );
+          s.events.push(...s.motion.update({ ...d, landmarks }, s.t).events);
+        }
+        expect(s.names()).toEqual([`${hand} forward`]);
+      });
+    }
+  }
+
+  for (const hz of [15, 30]) {
+    it(`counts small punches, ${hz} results/s`, () => {
+      const s = new Session({ ...CHILD, noise: 0.03 }, hz).ready();
+      for (const hand of ['left', 'right'] as const) {
+        s.play(400, (k) => ({ [hand]: 0.5 + 0.35 * hump(k) }));
+        s.play(300, () => ({}));
+      }
+      expect(s.names()).toEqual(['left forward', 'right forward']);
+    });
+
+    it(`counts short punches that stop halfway, also in a row, ${hz} results/s`, () => {
+      const s = new Session({ ...CHILD, noise: 0.03 }, hz).ready();
+      for (let i = 0; i < 4; i++) s.play(400, (k) => ({ right: 0.5 + 0.25 * hump(k) }));
+      s.play(300, () => ({}));
+      s.play(400, (k) => ({ left: 0.5 + 0.25 * hump(k) }));
+      s.play(300, () => ({}));
+      expect(s.names()).toEqual([...Array<string>(4).fill('right forward'), 'left forward']);
+    });
+
+    it(`counts short straight punches when the model hardly sees depth, ${hz} results/s`, () => {
+      const s = new Session({ ...CHILD, noise: 0.02 }, hz).ready();
+      const flat = (pose: Pose): void => {
+        s.t += 1000 / hz;
+        const d = body(pose, s.player, s.t);
+        const worldLandmarks = d.worldLandmarks!.map((p) => ({ ...p, z: p.z * 0.2 }));
+        s.events.push(...s.motion.update({ ...d, worldLandmarks }, s.t).events);
+      };
+      const n = Math.round(hz * 0.4);
+      for (const hand of ['right', 'left', 'right', 'left'] as const) {
+        for (let i = 1; i <= n; i++) flat({ [hand]: 0.5 + 0.35 * hump(i / n) });
+        for (let i = 0; i < n; i++) flat({});
+      }
+      expect(s.names()).toEqual(['right forward', 'left forward', 'right forward', 'left forward']);
+    });
+
+    it(`counts a lifted knee as a kick, even with the feet out of view, ${hz} results/s`, () => {
+      const s = new Session({ ...CHILD, noise: 0.03 }, hz).ready();
+      for (const visibility of [1, 0.1]) {
+        s.play(300, () => ({}));
+        for (let k = 0; k <= 1; k += 1000 / hz / 500) {
+          s.t += 1000 / hz;
+          const d = body({}, s.player, s.t);
+          const landmarks = d.landmarks.map((p, i) =>
+            i === BODY.rightKnee
+              ? { ...p, y: p.y - 0.5 * hump(k) * s.player.torso }
+              : i === BODY.leftAnkle || i === BODY.rightAnkle
+                ? { ...p, visibility }
+                : p,
+          );
+          s.events.push(...s.motion.update({ ...d, landmarks }, s.t).events);
+        }
+      }
+      expect(s.names()).toEqual(['right kick', 'right kick']);
+    });
+
+    it(`counts each kick once, ${hz} results/s`, () => {
+      const s = new Session({ ...CHILD, noise: 0.03 }, hz).ready();
+      s.play(500, (k) => ({ footLeft: 0.7 * hump(k) }));
+      s.play(300, () => ({}));
+      s.play(500, (k) => ({ footRight: 0.7 * hump(k) }));
+      expect(s.names()).toEqual(['left kick', 'right kick']);
+    });
+  }
+
+  it('counts kicks once for a player standing with one leg in front', () => {
+    const s = new Session({ ...CHILD, noise: 0.03 });
+    s.play(1200, () => ({ footRight: 0.4 }));
+    for (let i = 0; i < 2; i++) {
+      s.play(600, (k) => ({ footRight: 0.4, footLeft: 1.1 * hump(k) }));
+      s.play(300, () => ({ footRight: 0.4 }));
+    }
+    expect(s.names()).toEqual(['left kick', 'left kick']);
+    s.play(3500, () => ({})); // new stance
+    s.events.length = 0;
+    s.play(500, (k) => ({ footRight: 0.7 * hump(k) }));
+    expect(s.names()).toEqual(['right kick']);
+  });
+
+  it('does not take steps, a slow leg lift or a jump for kicks', () => {
+    const s = new Session({ ...CHILD, noise: 0.03 }).ready();
+    for (let i = 0; i < 6; i++) {
+      s.play(400, (k) => ({ [i % 2 ? 'footLeft' : 'footRight']: 0.2 * hump(k) }));
+    }
+    s.play(2500, (k) => ({ footLeft: 0.7 * k }));
+    s.play(500, () => ({}));
+    s.play(500, (k) => ({ up: 0.5 * hump(k), footLeft: 0.5 * hump(k) }));
+    expect(s.names()).toEqual(['jump']);
+  });
+
+  it('reports no leg values while neither feet nor knees are in view', () => {
+    const s = new Session().ready();
+    expect(s.frame({}).legs).toEqual({ left: 0, right: 0 });
+    const d = body({ footLeft: 0.7 }, CHILD, s.t + 33);
+    const landmarks = d.landmarks.map((p, i) =>
+      i === BODY.rightAnkle || i === BODY.rightKnee ? { ...p, visibility: 0.1 } : p,
+    );
+    const f = s.motion.update({ ...d, landmarks }, s.t + 33);
+    expect(f.state.legs).toEqual({ left: null, right: null });
+    expect(f.events).toEqual([]);
+  });
+
+  it('counts fast alternating punches', () => {
+    const s = new Session().ready();
+    for (let i = 0; i < 6; i++) {
+      const hand = i % 2 ? 'left' : 'right';
+      s.play(333, (k) => ({ [hand]: 0.5 + 0.48 * hump(k) }));
+    }
+    expect(s.events).toHaveLength(6);
+  });
+
+  it('says step back when the hips are out of view', () => {
+    const s = new Session();
+    expect(s.play(500, () => ({ hideHips: true })).hint).toBe('step_back');
+    expect(new Session({ ...CHILD, torso: 0.5 }).play(500, () => ({})).hint).toBe('step_back');
+    expect(new Session({ ...CHILD, torso: 0.05 }).play(500, () => ({})).hint).toBe('come_closer');
+  });
+
+  it('rides out a few missed frames, then ends moves and forgets the player', () => {
+    const s = new Session().ready();
+    s.play(200, (k) => ({ step: 0.8 * k }));
+    expect(s.play(200, () => null).dodging).toBe('right');
+    expect(s.play(400, () => null)).toMatchObject({ dodging: null, hint: 'no_body' });
+    expect(s.frame({}).hint).toBe('ok'); // back quickly: no new measurement
+    s.play(3500, () => null);
+    expect(s.frame({}).hint).toBe('stand_still');
+  });
+
+  it('ends moves when results stop arriving', () => {
+    const s = new Session().ready();
+    s.play(200, (k) => ({ step: 0.8 * k }));
+    expect(s.motion.tick(s.t + 100).dodging).toBe('right');
+    expect(s.motion.tick(s.t + 500).hint).toBe('no_body');
+  });
+
+  it('measures again when the player has moved closer and looks permanently ducked', () => {
+    const s = new Session().ready();
+    s.play(5200, () => ({ squat: 0.6 }));
+    expect(s.play(1500, () => ({ squat: 0.6 }))).toMatchObject({ hint: 'ok', ducking: false });
+  });
+
+  it('measures again when the phone is turned', () => {
+    const s = new Session().ready();
+    const turned = body({}, { ...CHILD, aspect: 9 / 16 }, s.t + 33);
+    expect(s.motion.update(turned, s.t + 33).state.hint).toBe('stand_still');
+  });
+
+  it('draws the same size of figure whatever the distance, with right on the right', () => {
+    const width = (torso: number): number => {
+      const j = new Session({ ...CHILD, torso }).ready().motion.getState().joints!;
+      return j.rightShoulder.x - j.leftShoulder.x;
+    };
+    expect(width(0.1)).toBeGreaterThan(50);
+    expect(width(0.1)).toBeCloseTo(width(0.35), 0);
+  });
+});
+
+describe('mapPoseResult', () => {
+  it('skips incomplete and non-finite bodies', () => {
+    const good = body({}, CHILD, 0).landmarks;
+    const bad = good.map((p, i) => (i === 3 ? { ...p, x: NaN } : p));
+    const r = mapPoseResult({ landmarks: [good, bad, good.slice(0, 5)] }, 7, {
+      sourceWidth: 640,
+      sourceHeight: 360,
+    });
+    expect(r.detections).toHaveLength(1);
+    expect(r.malformed).toBe(2);
+    expect(r.detections[0]!.timestampMs).toBe(7);
+  });
+});

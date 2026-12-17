@@ -1,0 +1,542 @@
+:root {
+  color-scheme: dark;
+  --bg: #0a0d20;
+  --ink: #f4f6ff;
+  --cyan: #19d9ff;
+  --magenta: #ff33d9;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.page {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 2rem;
+  text-align: center;
+  background:
+    radial-gradient(circle at 25% 20%, #16306a 0, transparent 45%),
+    radial-gradient(circle at 80% 80%, #4a1a63 0, transparent 45%), var(--bg);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(3rem, 12vw, 7rem);
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, var(--cyan), var(--magenta));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.title.small {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 1.5rem;
+  opacity: 0.85;
+}
+
+.big-button {
+  display: inline-block;
+  padding: 1.2rem 2.8rem;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #07102a;
+  text-decoration: none;
+  background: linear-gradient(90deg, var(--cyan), #9be7ff);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 0 28px rgba(25, 217, 255, 0.35);
+  transition: transform 0.15s ease;
+}
+
+.big-button:hover {
+  transform: scale(1.04);
+}
+
+.big-button:focus-visible,
+.small-button:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 4px;
+}
+
+.privacy {
+  margin: 0;
+  font-size: 1.1rem;
+  opacity: 0.75;
+}
+
+/* Playground */
+.playground {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.stage-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+
+.hud {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-stats {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  background: rgba(8, 12, 32, 0.7);
+  border-radius: 0.5rem;
+  line-height: 1.4;
+}
+
+.small-button {
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+  background: rgba(8, 12, 32, 0.75);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.banner {
+  position: absolute;
+  left: 50%;
+  bottom: 2rem;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 0.9rem 1.6rem;
+  font-size: 1.4rem;
+  text-align: center;
+  background: rgba(8, 12, 32, 0.8);
+  border-radius: 1rem;
+}
+
+.banner.error {
+  border: 2px solid #ff7a8a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .big-button {
+    transition: none;
+  }
+}
+
+/* Phone disconnected overlay (playground): the scene keeps running behind it. */
+.rescan {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.2rem 1.8rem;
+  text-align: center;
+  background: rgba(8, 12, 32, 0.88);
+  border: 2px solid var(--cyan);
+  border-radius: 1.2rem;
+}
+
+.rescan p {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.rescan img {
+  background: #fff;
+  padding: 0.4rem;
+  border-radius: 0.6rem;
+  image-rendering: pixelated;
+}
+
+.rescan .rescan-note {
+  font-size: 1rem;
+  opacity: 0.85;
+}
+
+/* Diagnostics HUD */
+.info-button {
+  margin-left: 0.4rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.hud-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.1rem 0.6rem;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  max-width: min(32rem, 90vw);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  background: rgba(8, 12, 32, 0.7);
+  border-radius: 0.5rem;
+}
+
+.hud-details dt {
+  opacity: 0.7;
+}
+
+.hud-details dd {
+  margin: 0;
+}
+
+.hud-details .warn {
+  margin-left: 0.4rem;
+  font-weight: 700;
+  color: #ff9a8a;
+}
+
+.reach-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.reach-panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1.2rem 2rem;
+  text-align: center;
+  background: rgba(8, 12, 32, 0.88);
+  border: 2px solid var(--cyan);
+  border-radius: 1.2rem;
+}
+
+.reach-panel .reach-step {
+  margin: 0;
+  max-width: 28rem;
+  font-size: 1.8rem;
+}
+
+.reach-panel .reach-countdown {
+  margin: 0;
+  font-size: 5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--cyan);
+}
+
+.reach-panel .reach-arrows {
+  margin: 0;
+  font-size: 3rem;
+  letter-spacing: 0.5rem;
+}
+
+.reach-panel .reach-hint {
+  margin: 0;
+  opacity: 0.8;
+}
+
+.reach-panel progress {
+  width: min(20rem, 70vw);
+  height: 1rem;
+}
+
+.reach-actions {
+  display: flex;
+  gap: 0.6rem;
+}
+
+/* Keeps the camera <video> rendered (so frames keep coming) without being seen. */
+.camera-sink {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0.01;
+  pointer-events: none;
+}
+
+.camera-sink video {
+  width: 1px;
+  height: 1px;
+}
+
+/* Body page: move counters */
+.moves {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  display: grid;
+  gap: 0.4rem;
+  min-width: 13rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.4rem;
+}
+
+.moves li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.35rem 0.9rem;
+  background: rgba(8, 12, 32, 0.7);
+  border: 2px solid transparent;
+  border-radius: 0.6rem;
+}
+
+.moves li.last {
+  border-color: var(--cyan);
+}
+
+.moves strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.banner progress {
+  display: block;
+  width: 100%;
+  margin-top: 0.6rem;
+}
+
+/* Hands-free round messages: read from 2-3 metres away. */
+.round {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: 90vw;
+  gap: 1rem;
+  padding: 1.5rem 2.5rem;
+  text-align: center;
+  background: rgba(8, 12, 32, 0.8);
+  border-radius: 1.5rem;
+  pointer-events: none;
+}
+
+.round[data-phase='countdown'] {
+  background: none;
+}
+
+.round h1,
+.round p,
+.round-time {
+  margin: 0;
+}
+
+.round h1 {
+  font-size: clamp(2.5rem, 7vw, 6rem);
+}
+
+.round p {
+  font-size: clamp(1.6rem, 3.5vw, 3rem);
+}
+
+.round .round-score {
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.round .round-count {
+  font-size: clamp(8rem, 28vw, 22rem);
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 0 2rem rgba(8, 12, 32, 0.9);
+}
+
+.round-ring {
+  width: clamp(9rem, 24vh, 18rem);
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.round-ring .head {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.round-ring .track {
+  stroke: rgba(244, 246, 255, 0.2);
+  stroke-width: 10;
+}
+
+.round-ring .fill {
+  stroke: var(--cyan);
+  stroke-width: 10;
+  stroke-linecap: butt;
+  stroke-dasharray: 1;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+
+.round-time {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.recording {
+  align-self: flex-start;
+  padding: 0.3rem 0.8rem;
+  font-weight: 700;
+  color: #0a0d20;
+  background: #7dffb0;
+  border-radius: 1rem;
+}
+
+/* Game menu */
+/* Menu pages: the picture of the game fills the screen. */
+.menu-page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.menu-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  view-transition-name: menu-backdrop;
+}
+
+.menu-shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgb(8 6 32 / 0.82) 0, rgb(8 6 32 / 0.45) 38%, transparent 62%),
+    linear-gradient(0deg, rgb(8 6 32 / 0.92) 0, rgb(8 6 32 / 0.5) 26%, transparent 48%);
+}
+
+.menu-shade.full {
+  background: rgb(8 6 32 / 0.66);
+}
+
+/* Time and score side by side, so big words fit below. */
+.round-time {
+  display: flex;
+  align-items: baseline;
+  gap: 2rem;
+  white-space: nowrap;
+}
+
+.round-time small {
+  font-size: 0.6em;
+  font-weight: 600;
+  text-align: center;
+  color: var(--cyan);
+}
+
+.game-message {
+  position: absolute;
+  top: 23%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  font-size: clamp(3rem, 10vw, 9rem);
+  font-weight: 800;
+  white-space: nowrap;
+  text-shadow: 0 0 1.5rem rgba(8, 12, 32, 0.95);
+  pointer-events: none;
+}
+
+.key-help {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem 1.6rem;
+  margin: 0;
+  font-size: clamp(1rem, 1.6vw, 1.5rem);
+}
+
+.key-help div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.key-help dt {
+  padding: 0.1em 0.6em;
+  font-weight: 700;
+  border: 2px solid var(--cyan);
+  border-radius: 0.5rem;
+}
+
+.key-help dd {
+  margin: 0;
+}
+
+.round.left {
+  left: 5vw;
+  max-width: 50vw;
+  transform: translateY(-50%);
+}
+
+.round.left h1 {
+  font-size: clamp(2.5rem, 6vw, 5.5rem);
+}
+
+.round.left p {
+  font-size: clamp(1.4rem, 2.6vw, 2.4rem);
+}
+
+.round-time {
+  text-shadow: 0 0 1rem rgba(8, 12, 32, 0.95);
+}

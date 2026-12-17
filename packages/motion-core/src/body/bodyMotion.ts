@@ -1,0 +1,612 @@
+/**
+ * Turns body detections into moves: dodge, jump, duck, punch, kick. Pure; time comes from the caller.
+ *
+ * 1. The player stands still for a second: their standing spot, height and torso length are measured.
+ * 2. Every later frame is compared with that pose, in torso lengths, so distance does not matter.
+ * 3. Moves have separate enter and exit levels, so one movement gives exactly one event.
+ */
+import { OneEuroFilter2D } from '../oneEuro';
+import type { TimestampMs, Vec2 } from '../types';
+import { defaultBodyConfig, type BodyConfig } from './config';
+import {
+  BODY,
+  BODY_JOINTS,
+  type BodyDetection,
+  type BodyEvent,
+  type BodyFrame,
+  type BodyHint,
+  type BodyJoint,
+  type BodyJointView,
+  type BodyLandmark,
+  type BodyMove,
+  type BodySide,
+  type BodyState,
+} from './types';
+
+/** Values of the last moments, to tell a quick movement from a slow one. */
+class RecentValues {
+  private items: Array<{ t: number; v: number }> = [];
+  constructor(private readonly windowMs: number) {}
+  push(t: number, v: number): void {
+    this.items.push({ t, v });
+    this.items = this.items.filter((i) => t - i.t <= this.windowMs);
+  }
+  /** How far the newest value is above the lowest one in the window. */
+  gain(): number {
+    const last = this.items.at(-1);
+    return last ? last.v - Math.min(...this.items.map((i) => i.v)) : 0;
+  }
+  clear(): void {
+    this.items = [];
+  }
+}
+
+interface Arm {
+  readonly recent: RecentValues;
+  /** Elbow and wrist height in the picture. */
+  readonly elbow: RecentValues;
+  readonly wrist: RecentValues;
+  lastElbow: {
+    readonly raw: number;
+    readonly rawWrist: number;
+    readonly up: number;
+    readonly jab: boolean;
+  } | null;
+  armed: boolean;
+  extension: number | null;
+  /** The frame before, when the arm was moving out: a short punch is found as it turns back. */
+  last: ArmSample | null;
+  /** Extension of the last punch; the arm must fold back from it. */
+  peak: number;
+}
+
+interface Stance {
+  level: number;
+  /** Since when the legs differ from it. */
+  since: TimestampMs | null;
+}
+
+interface ArmSample {
+  readonly extension: number;
+  readonly gain: number;
+  readonly below: number;
+  readonly direction: 'forward' | 'up' | 'side';
+}
+
+/** Torso points in mirrored, aspect-corrected units (1 = frame height). */
+interface Torso {
+  readonly shoulders: Vec2;
+  readonly hips: Vec2;
+  readonly length: number;
+}
+
+interface Standing {
+  shoulderX: number;
+  shoulderY: number;
+  hipX: number;
+  hipY: number;
+  readonly torso: number;
+}
+
+const mid = (a: Vec2, b: Vec2): Vec2 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const dist3 = (a: BodyLandmark, b: BodyLandmark): number =>
+  Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+export interface BodyMotionOptions {
+  readonly config?: Partial<BodyConfig>;
+  /** Flip x so the player's right is screen right (default true; cameras are unmirrored). */
+  readonly mirror?: boolean;
+}
+
+export class BodyMotion {
+  private readonly cfg: BodyConfig;
+  private readonly mirror: boolean;
+  private standing: Standing | null = null;
+  private measuring: Array<{ t: number; torso: Torso }> = [];
+  private filters = new Map<BodyJoint, OneEuroFilter2D>();
+  private readonly rises: RecentValues;
+  private readonly arms: Record<BodySide, Arm>;
+  private readonly lifts: Record<BodySide, RecentValues>;
+  private kicking: BodySide | null = null;
+  /** Height difference between the legs in the player's own stance (one leg is often in front). */
+  private readonly stance: Record<'feet' | 'knees', Stance | null> = { feet: null, knees: null };
+  private dodging: BodySide | null = null;
+  private airborne = false;
+  private ducking = false;
+  private raised: BodySide | null = null;
+  private heightSince: TimestampMs | null = null;
+  /** Where the hips came to rest away from the standing spot, and since when. */
+  private aside: { x: number; t: TimestampMs } | null = null;
+  private aspect = 0;
+  private lastSeen = -Infinity;
+  private lastT = -Infinity;
+  private sequence = 0;
+  private readonly lastMoveAt = new Map<string, number>();
+  private state: BodyState;
+
+  constructor(options: BodyMotionOptions = {}) {
+    this.cfg = { ...defaultBodyConfig, ...options.config };
+    this.mirror = options.mirror ?? true;
+    const w = this.cfg.quickWindowMs;
+    this.rises = new RecentValues(w);
+    this.lifts = { left: new RecentValues(w), right: new RecentValues(w) };
+    const values = () => ({
+      recent: new RecentValues(w),
+      elbow: new RecentValues(w),
+      wrist: new RecentValues(w),
+    });
+    this.arms = {
+      left: { ...values(), armed: false, extension: null, last: null, lastElbow: null, peak: 1 },
+      right: { ...values(), armed: false, extension: null, last: null, lastElbow: null, peak: 1 },
+    };
+    this.state = this.idle(0, 'no_body');
+  }
+
+  getState(): BodyState {
+    return this.state;
+  }
+
+  /** Measure the standing pose again (new player, or "re-centre"). */
+  reset(): void {
+    this.standing = null;
+    this.measuring = [];
+    this.endMoves();
+    this.state = this.idle(Math.max(0, this.lastT), 'no_body');
+  }
+
+  /** Feed one result; `detection` is null when nobody was found. */
+  update(detection: BodyDetection | null, timestampMs: TimestampMs): BodyFrame {
+    if (!(timestampMs > this.lastT)) return { state: this.state, events: [] };
+    const dt = Number.isFinite(this.lastT) ? timestampMs - this.lastT : 0;
+    this.lastT = timestampMs;
+    if (detection) this.checkAspect(detection);
+    const seen = detection ? this.readTorso(detection) : 'no_body';
+    if (typeof seen === 'string' || !detection) {
+      return this.notSeen(typeof seen === 'string' ? seen : 'no_body', timestampMs);
+    }
+    this.lastSeen = timestampMs;
+    if (!this.standing && !this.measure(seen, timestampMs)) {
+      const first = this.measuring[0]?.t ?? timestampMs;
+      this.state = {
+        ...this.idle(timestampMs, 'stand_still'),
+        readyProgress: Math.min(1, (timestampMs - first) / this.cfg.readyMs),
+      };
+      return { state: this.state, events: [] };
+    }
+    const events = this.detectMoves(this.standing!, seen, detection, timestampMs, dt);
+    return { state: this.state, events };
+  }
+
+  /** Call when no results arrive, so a vanished player does not keep dodging. */
+  tick(nowMs: TimestampMs): BodyState {
+    if (this.state.hint !== 'no_body' && nowMs - this.lastSeen > this.cfg.lostMs) {
+      this.notSeen('no_body', nowMs);
+    }
+    return this.state;
+  }
+
+  // -------------------------------------------------------------------------
+
+  /** The phone was turned or the camera switched: the measured pose no longer fits the picture. */
+  private checkAspect(d: BodyDetection): void {
+    const aspect = d.sourceHeight > 0 ? d.sourceWidth / d.sourceHeight : 1;
+    if (this.aspect > 0 && Math.abs(aspect / this.aspect - 1) > 0.02) this.reset();
+    this.aspect = aspect;
+  }
+
+  private idle(timestampMs: number, hint: BodyHint): BodyState {
+    return {
+      timestampMs,
+      hint,
+      readyProgress: 0,
+      sideways: 0,
+      lean: 0,
+      rise: 0,
+      drop: 0,
+      arms: { left: null, right: null },
+      legs: { left: null, right: null },
+      dodging: null,
+      airborne: false,
+      ducking: false,
+      raised: null,
+      joints: null,
+    };
+  }
+
+  private endMoves(): void {
+    this.dodging = null;
+    this.kicking = null;
+    this.stance.feet = null;
+    this.stance.knees = null;
+    this.lifts.left.clear();
+    this.lifts.right.clear();
+    this.airborne = false;
+    this.ducking = false;
+    this.raised = null;
+    this.heightSince = null;
+    this.aside = null;
+    this.rises.clear();
+    for (const arm of Object.values(this.arms)) {
+      arm.recent.clear();
+      arm.elbow.clear();
+      arm.wrist.clear();
+      arm.lastElbow = null;
+      arm.armed = false;
+      arm.extension = null;
+      arm.last = null;
+      arm.peak = 1;
+    }
+    this.filters.clear();
+  }
+
+  private notSeen(hint: BodyHint, t: TimestampMs): BodyFrame {
+    this.measuring = [];
+    const gone = t - this.lastSeen;
+    // A few missed frames are normal (fast moves blur): keep the last state briefly.
+    if (this.standing && gone <= this.cfg.lostMs) return { state: this.state, events: [] };
+    this.endMoves();
+    if (gone > this.cfg.forgetMs) this.standing = null;
+    this.state = this.idle(t, hint);
+    return { state: this.state, events: [] };
+  }
+
+  /** Mirrored and aspect-corrected, so x and y have the same scale. */
+  private point(d: BodyDetection, joint: BodyJoint): Vec2 {
+    const p = d.landmarks[BODY[joint]]!;
+    const aspect = d.sourceHeight > 0 ? d.sourceWidth / d.sourceHeight : 1;
+    return { x: (this.mirror ? 1 - p.x : p.x) * aspect, y: p.y };
+  }
+
+  private visible(d: BodyDetection, joint: BodyJoint): boolean {
+    return (d.landmarks[BODY[joint]]?.visibility ?? 0) >= this.cfg.minVisibility;
+  }
+
+  private readTorso(d: BodyDetection): Torso | BodyHint {
+    if (!this.visible(d, 'leftShoulder') || !this.visible(d, 'rightShoulder')) return 'no_body';
+    // Shoulders without hips: the player is too close, or the camera is too high.
+    if (!this.visible(d, 'leftHip') || !this.visible(d, 'rightHip')) return 'step_back';
+    const shoulders = mid(this.point(d, 'leftShoulder'), this.point(d, 'rightShoulder'));
+    const hips = mid(this.point(d, 'leftHip'), this.point(d, 'rightHip'));
+    const length = Math.hypot(shoulders.x - hips.x, shoulders.y - hips.y);
+    if (!this.standing) {
+      if (length > this.cfg.torsoMax) return 'step_back';
+      if (length < this.cfg.torsoMin) return 'come_closer';
+    }
+    return { shoulders, hips, length };
+  }
+
+  /** True once the player has stood still long enough. Any real movement starts it over. */
+  private measure(torso: Torso, t: TimestampMs): boolean {
+    const first = this.measuring[0]?.torso;
+    if (first) {
+      const limit = this.cfg.stillTolerance * first.length;
+      const moved = Math.max(
+        Math.hypot(torso.shoulders.x - first.shoulders.x, torso.shoulders.y - first.shoulders.y),
+        Math.hypot(torso.hips.x - first.hips.x, torso.hips.y - first.hips.y),
+      );
+      if (moved > limit) this.measuring = [];
+    }
+    this.measuring.push({ t, torso });
+    if (t - this.measuring[0]!.t < this.cfg.readyMs) return false;
+    const avg = (f: (x: Torso) => number): number =>
+      this.measuring.reduce((s, m) => s + f(m.torso), 0) / this.measuring.length;
+    this.standing = {
+      shoulderX: avg((x) => x.shoulders.x),
+      shoulderY: avg((x) => x.shoulders.y),
+      hipX: avg((x) => x.hips.x),
+      hipY: avg((x) => x.hips.y),
+      torso: avg((x) => x.length),
+    };
+    this.measuring = [];
+    return true;
+  }
+
+  private detectMoves(
+    s: Standing,
+    torso: Torso,
+    d: BodyDetection,
+    t: TimestampMs,
+    dt: number,
+  ): BodyEvent[] {
+    const c = this.cfg;
+    const events: BodyEvent[] = [];
+    const sideways = (torso.shoulders.x - s.shoulderX) / s.torso;
+    const lean = (torso.shoulders.x - torso.hips.x - (s.shoulderX - s.hipX)) / s.torso;
+    const rise = (s.hipY - torso.hips.y) / s.torso;
+    const drop = (torso.shoulders.y - s.shoulderY) / s.torso;
+
+    // Dodge: a lean or a step, whichever moves the upper body.
+    if (this.dodging && Math.abs(sideways) < c.dodgeExit) this.dodging = null;
+    const side: BodySide | null =
+      sideways >= c.dodgeEnter ? 'right' : sideways <= -c.dodgeEnter ? 'left' : null;
+    if (side && side !== this.dodging) {
+      this.dodging = side;
+      this.emit(events, { type: 'dodge', side }, `dodge:${side}`, t);
+    }
+
+    // Jump: hips and shoulders both go up, quickly.
+    this.rises.push(t, rise);
+    if (this.airborne) {
+      if (rise < c.jumpExit) this.airborne = false;
+    } else if (rise >= c.jumpEnter && -drop >= c.jumpExit && this.rises.gain() >= c.jumpQuickRise) {
+      this.airborne = true;
+      this.emit(events, { type: 'jump' }, 'jump', t);
+    }
+
+    // Duck: the shoulders come down, by squatting or bending.
+    if (this.ducking) {
+      if (drop < c.duckExit) this.ducking = false;
+    } else if (drop >= c.duckEnter) {
+      this.ducking = true;
+      this.emit(events, { type: 'duck' }, 'duck', t);
+    }
+
+    for (const hand of ['left', 'right'] as const) this.detectPunch(events, d, hand, s, t);
+    const legs = this.detectKick(events, d, s, t, dt);
+
+    this.raised = this.findRaised(d, s);
+    this.followDrift(s, torso, { sideways, rise, drop }, t, dt);
+    this.state = {
+      timestampMs: t,
+      hint: 'ok',
+      readyProgress: 1,
+      sideways,
+      lean,
+      rise,
+      drop,
+      arms: { left: this.arms.left.extension, right: this.arms.right.extension },
+      legs,
+      dodging: this.dodging,
+      airborne: this.airborne,
+      ducking: this.ducking,
+      raised: this.raised,
+      joints: this.joints(d, s, t),
+    };
+    return events;
+  }
+
+  /**
+   * A punch is an arm that straightens quickly: either until it is nearly straight, or a shorter way
+   * before it turns back. Extension uses the model's 3D points, because an arm
+   * punching at the camera hardly moves in the picture.
+   */
+  private detectPunch(
+    events: BodyEvent[],
+    d: BodyDetection,
+    hand: BodySide,
+    s: Standing,
+    t: TimestampMs,
+  ): void {
+    const c = this.cfg;
+    const arm = this.arms[hand];
+    const w = d.worldLandmarks;
+    const shoulderJoint = hand === 'left' ? 'leftShoulder' : 'rightShoulder';
+    const elbowJoint = hand === 'left' ? 'leftElbow' : 'rightElbow';
+    const wristJoint = hand === 'left' ? 'leftWrist' : 'rightWrist';
+    if (!w || !this.visible(d, wristJoint) || !this.visible(d, elbowJoint)) {
+      arm.extension = null; // `recent` stays: a fist often hides the arm in the middle of a punch
+      return;
+    }
+    const shoulder = w[BODY[shoulderJoint]]!;
+    const elbow = w[BODY[elbowJoint]]!;
+    const wrist = w[BODY[wristJoint]]!;
+    const armLength = dist3(shoulder, elbow) + dist3(elbow, wrist);
+    if (!(armLength > 0)) return;
+    const extension = dist3(shoulder, wrist) / armLength;
+    arm.extension = extension;
+    arm.recent.push(t, extension);
+    const dx = Math.abs(wrist.x - shoulder.x);
+    const up = shoulder.y - wrist.y;
+    const forward = shoulder.z - wrist.z;
+    const now: ArmSample = {
+      extension,
+      gain: arm.recent.gain(),
+      below: (this.point(d, wristJoint).y - this.point(d, shoulderJoint).y) / s.torso,
+      direction: up > dx && up > forward ? 'up' : forward >= dx ? 'forward' : 'side',
+    };
+    if (this.detectJab(arm, d, s, t, { elbowJoint, wristJoint })) {
+      this.emit(events, { type: 'punch', hand, direction: 'forward' }, `punch:${hand}`, t);
+      arm.armed = false; // the same punch must not count again by its extension
+      arm.peak = extension;
+      arm.last = now;
+      return;
+    }
+    const last = arm.last;
+    arm.last = now;
+    if (!arm.armed) {
+      arm.peak = Math.max(arm.peak, extension);
+      arm.armed = extension <= c.punchFolded || extension <= arm.peak - c.punchRearm;
+      if (!arm.armed) return;
+      arm.recent.clear(); // the next punch is measured from here
+      arm.recent.push(t, extension);
+      return;
+    }
+    let hit: ArmSample | null = null;
+    if (extension >= c.punchExtended) {
+      arm.armed = false; // one straightening, one decision
+      arm.peak = extension;
+      if (now.gain >= c.punchQuickGain) hit = now;
+    } else if (last && extension < last.extension && last.gain >= c.punchShortGain) {
+      // Arms swing during jumps and ducks: only full punches count then.
+      if (this.airborne || this.ducking) return;
+      arm.armed = false;
+      arm.peak = last.extension;
+      hit = last;
+    }
+    if (!hit || hit.below > c.punchMaxBelowShoulder) return;
+    arm.elbow.clear(); // the same punch must not count again by its elbow
+    this.emit(events, { type: 'punch', hand, direction: hit.direction }, `punch:${hand}`, t);
+  }
+
+  /**
+   * A short straight punch at the camera: the model sees little of its depth, but in the picture the
+   * elbow comes up quickly while the fist stays at about the same height.
+   */
+  private detectJab(
+    arm: Arm,
+    d: BodyDetection,
+    s: Standing,
+    t: TimestampMs,
+    j: Record<'elbowJoint' | 'wristJoint', BodyJoint>,
+  ): boolean {
+    const c = this.cfg;
+    // Both shoulders and two frames together, so tracking jitter does not look like a rise.
+    const shoulder = (this.point(d, 'leftShoulder').y + this.point(d, 'rightShoulder').y) / 2;
+    const raw = (shoulder - this.point(d, j.elbowJoint).y) / s.torso;
+    const up = (raw + (arm.lastElbow?.raw ?? raw)) / 2;
+    const rawWrist = (shoulder - this.point(d, j.wristJoint).y) / s.torso;
+    const wristUp = (rawWrist + (arm.lastElbow?.rawWrist ?? rawWrist)) / 2;
+    arm.elbow.push(t, up);
+    arm.wrist.push(t, wristUp);
+    const last = arm.lastElbow;
+    const jab =
+      arm.elbow.gain() >= c.jabElbowRise &&
+      arm.wrist.gain() <= c.jabWristRise &&
+      -wristUp <= c.jabMaxBelowShoulder &&
+      wristUp >= up;
+    arm.lastElbow = { raw, rawWrist, up, jab };
+    if (!last?.jab || up >= last.up || this.airborne || this.ducking) return false;
+    arm.elbow.clear(); // one rise, one punch
+    return true;
+  }
+
+  /** A kick is one foot or knee going up quickly while the other stays down. */
+  private detectKick(
+    events: BodyEvent[],
+    d: BodyDetection,
+    s: Standing,
+    t: TimestampMs,
+    dt: number,
+  ): BodyState['legs'] {
+    const c = this.cfg;
+    // How far the left one is above the right one; null when they cannot both be seen.
+    const leftAbove = (left: BodyJoint, right: BodyJoint): number | null =>
+      Math.min(d.landmarks[BODY[left]]!.visibility, d.landmarks[BODY[right]]!.visibility) >=
+      c.legMinVisibility
+        ? (this.point(d, right).y - this.point(d, left).y) / s.torso
+        : null;
+    const feet = leftAbove('leftAnkle', 'rightAnkle');
+    const knees = leftAbove('leftKnee', 'rightKnee');
+    if (feet === null && knees === null) return { left: null, right: null };
+    const a = this.fromStance('feet', feet, t, dt);
+    const b = this.fromStance('knees', knees, t, dt) * c.kneeWeight;
+    const legs = { left: Math.max(0, a, b), right: Math.max(0, -a, -b) };
+    if (this.kicking && legs[this.kicking] < c.kickExit) this.kicking = null;
+    for (const leg of ['left', 'right'] as const) {
+      this.lifts[leg].push(t, legs[leg]);
+      if (this.airborne || this.kicking === leg || legs[leg] < c.kickEnter) continue;
+      if (this.lifts[leg].gain() < c.kickQuickLift) continue;
+      this.kicking = leg;
+      this.emit(events, { type: 'kick', leg }, `kick:${leg}`, t);
+    }
+    return legs;
+  }
+
+  /** Follows small changes slowly, and takes over a new stance once it is held. */
+  private fromStance(
+    part: 'feet' | 'knees',
+    value: number | null,
+    t: TimestampMs,
+    dt: number,
+  ): number {
+    if (value === null) return 0;
+    const c = this.cfg;
+    const st = (this.stance[part] ??= { level: value, since: null });
+    const off = value - st.level;
+    if (Math.abs(off) < c.kickExit / 2) {
+      st.since = null;
+      st.level += off * (1 - Math.exp(-dt / c.driftTauMs));
+      return off;
+    }
+    st.since ??= t;
+    if (t - st.since <= c.asideHoldMaxMs) return off;
+    st.level = value;
+    st.since = null;
+    return 0;
+  }
+
+  private findRaised(d: BodyDetection, s: Standing): BodySide | null {
+    const c = this.cfg;
+    const up = (hand: BodySide): boolean => {
+      const shoulder = this.point(d, hand === 'left' ? 'leftShoulder' : 'rightShoulder').y;
+      const elbow = hand === 'left' ? 'leftElbow' : 'rightElbow';
+      const wrist = hand === 'left' ? 'leftWrist' : 'rightWrist';
+      if (!this.visible(d, wrist)) {
+        return (
+          this.visible(d, elbow) && (shoulder - this.point(d, elbow).y) / s.torso >= c.raiseElbow
+        );
+      }
+      const head = this.visible(d, 'nose') ? this.point(d, 'nose').y : shoulder - 0.5 * s.torso;
+      const above = (head - this.point(d, wrist).y) / s.torso;
+      return above >= (this.raised === hand ? c.raiseExit : c.raiseEnter);
+    };
+    if (this.raised && up(this.raised)) return this.raised;
+    return up('right') ? 'right' : up('left') ? 'left' : null;
+  }
+
+  private emit(events: BodyEvent[], move: BodyMove, key: string, t: TimestampMs): void {
+    const wait = move.type === 'punch' ? this.cfg.punchCooldownMs : this.cfg.moveCooldownMs;
+    if (t - (this.lastMoveAt.get(key) ?? -Infinity) < wait) return;
+    this.lastMoveAt.set(key, t);
+    events.push({ ...move, sequence: ++this.sequence, timestampMs: t });
+  }
+
+  /** Follows slow drift while standing normally; recovers if the player moved nearer or further. */
+  private followDrift(
+    s: Standing,
+    torso: Torso,
+    m: { sideways: number; rise: number; drop: number },
+    t: TimestampMs,
+    dt: number,
+  ): void {
+    const c = this.cfg;
+    const upright = Math.abs(m.rise) < c.jumpExit && Math.abs(m.drop) < c.duckExit / 2;
+    if (upright && Math.abs(m.sideways) < c.dodgeExit / 2) {
+      const k = 1 - Math.exp(-dt / c.driftTauMs);
+      s.shoulderX += (torso.shoulders.x - s.shoulderX) * k;
+      s.shoulderY += (torso.shoulders.y - s.shoulderY) * k;
+      s.hipX += (torso.hips.x - s.hipX) * k;
+      s.hipY += (torso.hips.y - s.hipY) * k;
+    }
+    const hipX = torso.hips.x;
+    if (Math.abs(m.sideways) < c.dodgeExit / 2) {
+      this.aside = null;
+    } else if (!this.aside || Math.abs(hipX - this.aside.x) > c.stillTolerance * s.torso) {
+      this.aside = { x: hipX, t };
+    } else if (t - this.aside.t > c.asideHoldMaxMs) {
+      // Moved by the hips, so a held lean keeps its spot.
+      s.shoulderX += hipX - s.hipX;
+      s.hipX = hipX;
+      this.aside = null;
+    }
+    if (!this.airborne && !this.ducking) {
+      this.heightSince = null;
+      return;
+    }
+    this.heightSince ??= t;
+    if (t - this.heightSince > c.heightHoldMaxMs) {
+      this.standing = null; // measured again from the next frame
+      this.endMoves();
+    }
+  }
+
+  private joints(
+    d: BodyDetection,
+    s: Standing,
+    t: TimestampMs,
+  ): Readonly<Record<BodyJoint, BodyJointView>> {
+    const c = this.cfg;
+    const out = {} as Record<BodyJoint, BodyJointView>;
+    for (const joint of BODY_JOINTS) {
+      const p = this.point(d, joint);
+      const raw = { x: (p.x - s.hipX) / s.torso, y: (p.y - s.hipY) / s.torso };
+      let f = this.filters.get(joint);
+      if (!f) this.filters.set(joint, (f = new OneEuroFilter2D(c.smoothing)));
+      const visible = this.visible(d, joint);
+      if (!visible) f.reset(); // snap when it comes back, instead of sliding across the body
+      const q = visible ? f.update(raw, t) : raw;
+      out[joint] = { x: c.hipX + q.x * c.pxPerUnit, y: c.hipY + q.y * c.pxPerUnit, visible };
+    }
+    return out;
+  }
+}

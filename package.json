@@ -1,0 +1,39 @@
+{
+  "name": "motionplay-platform",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @mp/web",
+    "build": "npm run build -w @mp/web",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck -w @mp/motion-core && npm run typecheck -w @mp/game-kit && npm run typecheck -w @mp/web && npm run typecheck -w @mp/server && tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "format": "prettier --write .",
+    "setup:assets": "node scripts/fetch-assets.mjs",
+    "start": "npm run start -w @mp/server",
+    "dev:server": "npm run dev -w @mp/server"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.5",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-vue": "10.12.1",
+    "globals": "17.14.0",
+    "jsdom": "31.0.1",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.1"
+  }
+}

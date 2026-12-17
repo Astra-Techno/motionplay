@@ -1,0 +1,37 @@
+{
+  "tasksVisionVersion": "1.2.3",
+  "license": "Apache-2.0",
+  "sources": {
+    "wasm": "node_modules/@mediapipe/tasks-vision/wasm",
+    "models": {
+      "models/hand_landmarker.task": "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+      "models/pose_landmarker_lite.task": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+    }
+  },
+  "files": {
+    "wasm/vision_wasm_internal.js": {
+      "sha256": "2aa5fd3fdd3d8208cd7587df0bb19fb6925c4ea16a76dd025aedc1f64d6a6309",
+      "bytes": 336624
+    },
+    "wasm/vision_wasm_internal.wasm": {
+      "sha256": "225bc06c0f51a9cf31fea0e9e0b0243e9e01fb5ef332cc1a7fa6656dbdfdaabf",
+      "bytes": 14665716
+    },
+    "wasm/vision_wasm_module_internal.js": {
+      "sha256": "d29996249490361715c769c6a49b43ad47e6ac9a28a8e8bce8d02b238e897851",
+      "bytes": 336662
+    },
+    "wasm/vision_wasm_module_internal.wasm": {
+      "sha256": "a269e84b12aefc93c9d6a4d62b01f41e5434a9fa941533bb8e75b1e3d1669e46",
+      "bytes": 14665738
+    },
+    "models/hand_landmarker.task": {
+      "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
+      "bytes": 7819105
+    },
+    "models/pose_landmarker_lite.task": {
+      "sha256": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+      "bytes": 5777746
+    }
+  }
+}

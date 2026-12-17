@@ -1,0 +1,89 @@
+# Make a new game
+
+A game is one folder. The kit (`@mp/game-kit`) already does the menu, the camera and phone pairing, "raise a hand to start", 3-2-1, pause, time, score, play again and test recording.
+
+## Steps
+
+1. Copy the starter game. The folder name becomes the address: small letters, numbers and dashes.
+
+   ```bash
+   cp -r apps/web/src/games/star-catcher apps/web/src/games/my-game
+   ```
+
+2. Change the title and the one-line description in `info.ts`, and replace the menu pictures: `cover.webp` (1920 x 1080, hero on the right, calm on the left) and `cover-small.webp` (640 x 360). `featured: true` opens the menu with this game. Without pictures the menu shows colours.
+3. Write the game in `game.ts` (and its rules in `rules.ts`, so they are easy to test).
+4. Run `npm run dev` and open <http://localhost:5180>. The game is in the menu; there is no list to edit.
+5. Before playing on the real server: `npm run build`.
+
+To remove a game, delete its folder.
+
+## The smallest game
+
+```ts
+import { createBodyFigure, createRoom, defineGame } from '@mp/game-kit';
+
+export default defineGame({
+  roundSeconds: 60,
+  setup(game) {
+    createRoom(game.stage);
+    createBodyFigure(game); // the player as a glowing figure
+    game.onMove((move) => {
+      if (move.type === 'punch') game.addScore(10);
+    });
+  },
+});
+```
+
+## What `game` gives you
+
+| Name | Use |
+| --- | --- |
+| `scene`, `stage` | Babylon.js scene, 16 x 9 units, origin in the middle, +y up. `stage.glow`, `stage.addShadowCaster(mesh)`. |
+| `onRoundStart(fn)` | A new round begins: put everything back to the start. |
+| `onFrame(fn)` | Every frame while playing: `(dtMs, player)`. Stops by itself while paused. |
+| `onMove(fn)` | Every move while playing. |
+| `onRoundEnd(fn)` | The round is over. |
+| `onAnyFrame`, `onAnyMove` | Also between rounds. Effects only. |
+| `phase` | `ready`, `countdown`, `playing`, `paused` or `finished`. |
+| `addScore(n)`, `score` | Score, shown by the kit. Back to 0 at every new round. |
+| `finish()` | End the round now (for example no lives left). Without `roundSeconds` this is the only end. |
+| `random()` | Use instead of `Math.random`. |
+| `showMessage(text, ms)` | Big words over the game, for example "JUMP!". |
+| `playSound(name, { volume, rate, pan })` | `good`, `smash`, `hit`, `warn`, `win`, or your own. The kit plays `tick` and `go` for 3-2-1. |
+| `loadSounds({ jump: url })` | Adds your own sounds (`.ogg`, imported with `?url`). |
+| `setMusic(url)` | Looping music; the kit makes it quieter between rounds. The player can switch all sound off (button or M). |
+| `setPanel(rows, key)` | Small table at the top right, for example lives. |
+
+For a view with depth call `stage.usePerspective()`: things fly towards the player from large z to z = 0. `createBodyFigure(game).root` moves and scales the figure.
+
+### 3D models and the hero
+
+- `const hero = await createHero(game)`: the player as an animated astronaut. Arms follow the player, moves come from `game.onAnyMove(hero.react)`. Place it with `hero.root.position`; also `hero.stumble()` and `hero.setPace(1)`. Make `setup` an `async` function.
+- `const tree = await loadModel(game.scene, url)` with `import url from './assets/tree.glb?url'`: then `tree.createInstance('tree-1')` for as many copies as you like.
+- `cardOnLeft: true` next to `roundSeconds` keeps the hero visible beside the start and result card.
+- Only use models with a licence that allows commercial use (best: CC0), and add them to `THIRD_PARTY_NOTICES.md`.
+
+Meteor Dodge uses all of these.
+
+## Play without a camera
+
+Every game also runs with the keyboard: choose "Use the keyboard", or open `/play/<id>?source=keyboard`. Enter starts, arrows dodge, jump and duck, F punches, K kicks, P pauses. The game code does not notice the difference.
+
+## Moves
+
+| `move.type` | Details |
+| --- | --- |
+| `dodge` | `side`: `left` or `right` (the player's own, same as on the screen) |
+| `jump`, `duck` | |
+| `punch` | `hand`: `left` or `right`; `direction`: `forward`, `up`, `side` |
+| `kick` | `leg`: `left` or `right` |
+
+`player` has the same as continuous values: `dodging` (`left`, `right` or null while held), `airborne`, `ducking`, and `sideways`, `lean`, `rise`, `drop` in body lengths (1 = the player's shoulders to hips).
+
+A player who stays to one side for 3 seconds gets a new middle there, so `dodging` and `sideways` go back to 0. Build games around moving and returning, not around standing at a place.
+
+## Rules
+
+- Import only `@mp/game-kit` and `@babylonjs/core/...`. Lint reports anything else from the kit.
+- Keep moves big and simple, texts large (2-3 metres away), no strobing, no brands or known characters.
+- Do not ask for a raised hand inside a game: it starts and continues rounds.

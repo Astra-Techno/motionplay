@@ -1,0 +1,101 @@
+/**
+ * Body tracking contracts. Raw landmarks are in normalized, unmirrored camera space. Everything
+ * after `BodyMotion` is mirrored once (the player's right is screen right) and measured in body
+ * units: 1 = the player's torso length (shoulders to hips), so a small child near the camera and
+ * an adult far away produce the same numbers.
+ */
+import type { Landmark, TimestampMs, Vec2 } from '../types';
+
+export const BODY_LANDMARK_COUNT = 33;
+
+/** MediaPipe pose landmark indices used here ("left" is the player's own left). */
+export const BODY = {
+  nose: 0,
+  leftShoulder: 11,
+  rightShoulder: 12,
+  leftElbow: 13,
+  rightElbow: 14,
+  leftWrist: 15,
+  rightWrist: 16,
+  leftHip: 23,
+  rightHip: 24,
+  leftKnee: 25,
+  rightKnee: 26,
+  leftAnkle: 27,
+  rightAnkle: 28,
+} as const;
+
+export type BodyJoint = keyof typeof BODY;
+export const BODY_JOINTS = Object.keys(BODY) as readonly BodyJoint[];
+
+export interface BodyLandmark extends Landmark {
+  /** 0..1 likelihood that the joint is visible. */
+  readonly visibility: number;
+}
+
+export interface BodyDetection {
+  readonly timestampMs: TimestampMs;
+  /** 33 points, normalized to the source frame. */
+  readonly landmarks: readonly BodyLandmark[];
+  /** 33 points in metres around the hips (estimated by the model). */
+  readonly worldLandmarks?: readonly BodyLandmark[];
+  readonly sourceWidth: number;
+  readonly sourceHeight: number;
+}
+
+export type BodySide = 'left' | 'right';
+
+/** What the player should do, if anything. `ok` means moves are being detected. */
+export type BodyHint = 'no_body' | 'step_back' | 'come_closer' | 'stand_still' | 'ok';
+
+export type BodyMove =
+  | { readonly type: 'jump' }
+  | { readonly type: 'duck' }
+  | { readonly type: 'dodge'; readonly side: BodySide }
+  | { readonly type: 'kick'; readonly leg: BodySide }
+  | {
+      readonly type: 'punch';
+      readonly hand: BodySide;
+      readonly direction: 'forward' | 'up' | 'side';
+    };
+
+/** One discrete move. `sequence` increases by one per event, for exactly-once handling. */
+export type BodyEvent = BodyMove & {
+  readonly sequence: number;
+  readonly timestampMs: TimestampMs;
+};
+
+export interface BodyJointView extends Vec2 {
+  readonly visible: boolean;
+}
+
+export interface BodyState {
+  readonly timestampMs: TimestampMs;
+  readonly hint: BodyHint;
+  /** 0..1 progress of the short stand-still measurement. */
+  readonly readyProgress: number;
+  /** Upper body offset from the starting spot (body units, + = player's right). */
+  readonly sideways: number;
+  /** Upper body offset relative to the hips (body units, + = leaning to the player's right). */
+  readonly lean: number;
+  /** Hip height above standing (body units, + = up). */
+  readonly rise: number;
+  /** How far the shoulders are below standing height (body units). */
+  readonly drop: number;
+  /** Arm extension per hand, 0 folded .. 1 straight (null when the arm is not visible). */
+  readonly arms: Readonly<Record<BodySide, number | null>>;
+  /** How far each foot is above the other one (body units; null when a foot is not visible). */
+  readonly legs: Readonly<Record<BodySide, number | null>>;
+  readonly dodging: BodySide | null;
+  readonly airborne: boolean;
+  readonly ducking: boolean;
+  /** A hand held above the head: the hands-free "yes" (see `session.ts`). */
+  readonly raised: BodySide | null;
+  /** Smoothed joints in logical 1280x720 space, sized by the player's own body. Null until ready. */
+  readonly joints: Readonly<Record<BodyJoint, BodyJointView>> | null;
+}
+
+export interface BodyFrame {
+  readonly state: BodyState;
+  readonly events: readonly BodyEvent[];
+}

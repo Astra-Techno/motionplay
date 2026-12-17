@@ -1,0 +1,311 @@
+import express from 'express';
+import { existsSync, readFileSync } from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import path from 'node:path';
+import type { Duplex } from 'node:stream';
+import { pathToFileURL } from 'node:url';
+import { WebSocketServer, type RawData, type WebSocket } from 'ws';
+import {
+  HEARTBEAT_TIMEOUT_MS,
+  MAX_MESSAGE_BYTES,
+  SIGNALING_PATH,
+  encodeMessage,
+  parseClientMessage,
+  type ErrorCode,
+  type SocketRole,
+} from '../../../packages/shared/src/index.js';
+import { ConfigError, loadConfig, type Config } from './config.js';
+import { RoomManager, type Outgoing, type Peer } from './rooms.js';
+import { installDiagLog } from './diagLog.js';
+import {
+  ConnectionLimiter,
+  MAX_CONNECTIONS_PER_IP,
+  RATE_LIMIT_DEFAULTS,
+  TokenBucket,
+  computeAllowedOrigins,
+  isOriginAllowed,
+  redact,
+  securityHeaders,
+  type RateLimitOptions,
+} from './security.js';
+
+export interface ServerOptions {
+  /** Receives one structured line per event. Default: console.log. */
+  logLine?: (line: string) => void;
+  /** Silent-socket timeout. Default HEARTBEAT_TIMEOUT_MS. */
+  heartbeatTimeoutMs?: number;
+  /** How often rooms and heartbeats are swept. Default 1000. */
+  sweepIntervalMs?: number;
+  rateLimit?: Partial<RateLimitOptions>;
+  maxConnectionsPerIp?: number;
+  /** Override the web build directory (tests). */
+  webDist?: string;
+  /** Opt-in diagnostics log file (owner device tests). Default: env DIAG_LOG. */
+  diagLogPath?: string;
+}
+
+export interface RunningServer {
+  port: number;
+  close(): Promise<void>;
+}
+
+interface Connection extends Peer {
+  ws: WebSocket;
+  lastSeen: number;
+  bucket: TokenBucket;
+  violations: number;
+  onTimeout: () => void;
+}
+
+export function createServer(
+  config: Config,
+  options: ServerOptions = {},
+): { start(): Promise<RunningServer> } {
+  const logLine = options.logLine ?? ((line: string) => console.log(line));
+  const log = (
+    event: string,
+    fields: { roomId?: string | undefined; role?: SocketRole | undefined } = {},
+  ): void => {
+    const entry: Record<string, string> = { event };
+    if (fields.roomId) entry['roomId'] = fields.roomId;
+    if (fields.role) entry['role'] = fields.role;
+    logLine(redact(JSON.stringify(entry)));
+  };
+  const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS;
+  const sweepIntervalMs = options.sweepIntervalMs ?? 1000;
+  const rate: RateLimitOptions = { ...RATE_LIMIT_DEFAULTS, ...options.rateLimit };
+  const webDist = options.webDist ?? config.webDist;
+  const now = (): number => performance.now();
+
+  async function start(): Promise<RunningServer> {
+    const server: http.Server =
+      config.mode === 'https' && config.tlsCertPath && config.tlsKeyPath
+        ? https.createServer({
+            cert: readFileSync(config.tlsCertPath),
+            key: readFileSync(config.tlsKeyPath),
+          })
+        : http.createServer();
+
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(config.port, config.host, () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+    const address = server.address();
+    const port = typeof address === 'object' && address ? address.port : config.port;
+    const allowedOrigins = computeAllowedOrigins({
+      mode: config.mode,
+      port,
+      lanHost: config.lanHost,
+    });
+
+    // --- HTTP app -----------------------------------------------------------
+    const app = express();
+    app.disable('x-powered-by');
+    app.use(securityHeaders(allowedOrigins));
+    app.get('/healthz', (_req, res) => {
+      res.json({ ok: true });
+    });
+    // Where a phone can reach this server: the desktop may be on https://localhost, which a phone cannot use.
+    app.get('/api/pairing-origin', (_req, res) => {
+      res.set('Cache-Control', 'no-store');
+      res.json({
+        origin:
+          config.mode === 'https' && config.lanHost ? `https://${config.lanHost}:${port}` : null,
+      });
+    });
+    installDiagLog(app, options.diagLogPath ?? (process.env['DIAG_LOG'] || undefined));
+    app.use(express.static(webDist, { index: 'index.html' }));
+    // SPA fallback: GET/HEAD only, and only for extensionless paths (never for missing files or the socket path).
+    const indexHtml = path.join(webDist, 'index.html');
+    app.use((req, res, next) => {
+      if (
+        (req.method !== 'GET' && req.method !== 'HEAD') ||
+        path.extname(req.path) !== '' ||
+        req.path === SIGNALING_PATH
+      ) {
+        next();
+        return;
+      }
+      if (!existsSync(indexHtml)) {
+        next();
+        return;
+      }
+      res.sendFile(indexHtml);
+    });
+    server.on('request', app);
+
+    // --- Signaling ----------------------------------------------------------
+    const manager = new RoomManager({ ttlSeconds: config.roomTtlSeconds, now, log });
+    const limiter = new ConnectionLimiter(options.maxConnectionsPerIp ?? MAX_CONNECTIONS_PER_IP);
+    const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
+    const connections = new Set<Connection>();
+
+    const reject = (socket: Duplex, status: string): void => {
+      socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+      socket.destroy();
+    };
+
+    server.on('upgrade', (req, socket, head) => {
+      const pathname = (req.url ?? '').split('?')[0];
+      if (pathname !== SIGNALING_PATH) return reject(socket, '404 Not Found');
+      if (!isOriginAllowed(req.headers.origin, allowedOrigins)) {
+        log('upgrade_rejected_origin');
+        return reject(socket, '403 Forbidden');
+      }
+      const ip = req.socket.remoteAddress ?? 'unknown';
+      if (!limiter.tryAcquire(ip)) {
+        log('upgrade_rejected_cap');
+        return reject(socket, '429 Too Many Requests');
+      }
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        wss.emit('connection', ws, ip);
+      });
+    });
+
+    wss.on('connection', (ws: WebSocket, ip: string) => {
+      const conn: Connection = {
+        ws,
+        role: 'unassigned',
+        roomId: undefined,
+        lastSeen: now(),
+        bucket: new TokenBucket(rate.refillPerSecond, rate.burst, now),
+        violations: 0,
+        onTimeout: () => undefined,
+        send(message: Outgoing) {
+          if (ws.readyState === ws.OPEN)
+            ws.send(encodeMessage(message as Parameters<typeof encodeMessage>[0]));
+        },
+        close() {
+          if (ws.readyState === ws.CLOSED) return;
+          ws.close(1000);
+          setTimeout(() => ws.terminate(), 2000).unref();
+        },
+      };
+      connections.add(conn);
+      let released = false;
+      const cleanup = (reason: 'disconnected' | 'timeout' = 'disconnected'): void => {
+        manager.disconnect(conn, reason);
+        connections.delete(conn);
+        if (!released) {
+          released = true;
+          limiter.release(ip);
+        }
+      };
+
+      const sendError = (code: ErrorCode, message: string, fatal: boolean): void => {
+        conn.send({ type: 'error', code, message, fatal });
+        if (fatal) conn.close();
+      };
+
+      ws.on('message', (data: RawData, isBinary: boolean) => {
+        conn.lastSeen = now();
+        try {
+          if (!conn.bucket.take()) {
+            conn.violations += 1;
+            const fatal = conn.violations >= rate.maxViolations;
+            if (conn.violations === 1 || fatal)
+              log('rate_limited', { roomId: conn.roomId, role: conn.role });
+            sendError('rate_limited', 'too many messages', fatal);
+            return;
+          }
+          if (isBinary) {
+            sendError('bad_message', 'binary frames are not supported', false);
+            return;
+          }
+          const text = (
+            Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as Buffer)
+          ).toString('utf8');
+          const parsed = parseClientMessage(text);
+          if (!parsed.ok) {
+            sendError(parsed.code, parsed.detail, false);
+            return;
+          }
+          const msg = parsed.message;
+          if (msg.type === 'ping') {
+            conn.send(
+              msg.nonce === undefined ? { type: 'pong' } : { type: 'pong', nonce: msg.nonce },
+            );
+            return;
+          }
+          manager.handle(conn, msg);
+        } catch {
+          log('internal_error', { roomId: conn.roomId, role: conn.role });
+          sendError('internal_error', 'internal error', false);
+        }
+      });
+      ws.on('pong', () => {
+        conn.lastSeen = now();
+      });
+      ws.on('error', () => {
+        log('ws_error', { roomId: conn.roomId, role: conn.role });
+      });
+      ws.on('close', () => cleanup());
+      conn.onTimeout = () => {
+        log('heartbeat_timeout', { roomId: conn.roomId, role: conn.role });
+        cleanup('timeout');
+        ws.terminate();
+      };
+    });
+
+    const sweepTimer = setInterval(() => {
+      manager.sweep();
+      const t = now();
+      for (const conn of [...connections]) {
+        if (t - conn.lastSeen > heartbeatTimeoutMs) conn.onTimeout();
+      }
+    }, sweepIntervalMs);
+    sweepTimer.unref();
+
+    async function close(): Promise<void> {
+      clearInterval(sweepTimer);
+      manager.closeAll();
+      for (const conn of connections) conn.ws.terminate();
+      wss.close();
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    }
+
+    return { port, close };
+  }
+
+  return { start };
+}
+
+async function main(): Promise<void> {
+  let config: Config;
+  try {
+    config = loadConfig();
+  } catch (err) {
+    console.error(err instanceof ConfigError ? err.message : 'Failed to load configuration.');
+    process.exit(1);
+  }
+  for (const w of config.warnings) console.warn(`[config] ${w}`);
+  const running = await createServer(config).start();
+  const scheme = config.mode === 'https' ? 'https' : 'http';
+  console.log(
+    `MotionPlay server listening on ${scheme}://${config.lanHost ?? config.host}:${running.port} (${config.mode.toUpperCase()} mode)`,
+  );
+  let closing = false;
+  const shutdown = (signal: string): void => {
+    if (closing) return;
+    closing = true;
+    console.log(`Received ${signal}, shutting down`);
+    void running.close().then(() => process.exit(0));
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+const entry = process.argv[1];
+if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
+  main().catch((err: unknown) => {
+    console.error('Server failed to start:', err instanceof Error ? err.message : 'unknown error');
+    process.exit(1);
+  });
+}

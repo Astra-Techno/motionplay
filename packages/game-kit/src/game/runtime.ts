@@ -1,0 +1,153 @@
+/** Runs one game: rounds, score and callbacks. No DOM, Vue or Babylon; time comes in as durations. */
+import { GameSession, type BodyEvent, type BodyState, type SessionView } from '@mp/motion-core';
+import type { GameDefinition, PanelRow } from './types';
+
+const MAX_FRAME_MS = 100;
+
+export const NO_BODY: BodyState = {
+  timestampMs: 0,
+  hint: 'no_body',
+  readyProgress: 0,
+  sideways: 0,
+  lean: 0,
+  rise: 0,
+  drop: 0,
+  arms: { left: null, right: null },
+  legs: { left: null, right: null },
+  dodging: null,
+  airborne: false,
+  ducking: false,
+  raised: null,
+  joints: null,
+};
+
+/** Small seeded generator (mulberry32). */
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+type FrameCallback = (dtMs: number, player: BodyState) => void;
+type MoveCallback = (move: BodyEvent) => void;
+
+export class GameRuntime {
+  readonly random: () => number;
+  private readonly session: GameSession;
+  private body: BodyState = NO_BODY;
+  private points = 0;
+  private rows: readonly PanelRow[] = [];
+  private marked = '';
+  private text = '';
+  private textMs = 0;
+  private readonly starts: (() => void)[] = [];
+  private readonly ends: (() => void)[] = [];
+  private readonly frames: FrameCallback[] = [];
+  private readonly anyFrames: FrameCallback[] = [];
+  private readonly moves: MoveCallback[] = [];
+  private readonly anyMoves: MoveCallback[] = [];
+  private readonly reported = new Set<unknown>();
+
+  constructor(
+    definition: Pick<GameDefinition, 'roundSeconds'>,
+    options: { seed?: number; onError?: (error: unknown) => void } = {},
+  ) {
+    this.random = seededRandom(options.seed ?? 1);
+    this.onError = options.onError ?? ((e) => console.error('[game]', e));
+    const s = definition.roundSeconds;
+    this.session = new GameSession({ roundMs: s === undefined ? Infinity : s * 1000 });
+  }
+  private readonly onError: (error: unknown) => void;
+
+  get score(): number {
+    return this.points;
+  }
+  get player(): BodyState {
+    return this.body;
+  }
+  get panel(): readonly PanelRow[] {
+    return this.rows;
+  }
+  /** Big words on the screen right now, or ''. */
+  get message(): string {
+    return this.text;
+  }
+  get highlight(): string {
+    return this.marked;
+  }
+  getView(): SessionView {
+    return this.session.getView();
+  }
+
+  onRoundStart = (cb: () => void): void => void this.starts.push(cb);
+  onRoundEnd = (cb: () => void): void => void this.ends.push(cb);
+  onFrame = (cb: FrameCallback): void => void this.frames.push(cb);
+  onAnyFrame = (cb: FrameCallback): void => void this.anyFrames.push(cb);
+  onMove = (cb: MoveCallback): void => void this.moves.push(cb);
+  onAnyMove = (cb: MoveCallback): void => void this.anyMoves.push(cb);
+
+  addScore = (points: number): void => {
+    if (this.getView().phase === 'playing') this.points += points;
+  };
+  /** The round ends after the running callback; `onRoundEnd` follows in the same frame. */
+  finish = (): void => this.session.finish();
+  showMessage = (text: string, ms = 1000): void => {
+    this.text = text;
+    this.textMs = ms;
+  };
+  setPanel = (rows: readonly PanelRow[], highlight = ''): void => {
+    this.rows = rows;
+    this.marked = highlight;
+  };
+
+  /** Every rendered frame. */
+  tick(body: BodyState, dtMs: number): SessionView {
+    this.body = body;
+    const before = this.getView();
+    const dt = Math.min(Math.max(0, dtMs), MAX_FRAME_MS);
+    const now = this.session.update(body, dtMs);
+    this.textMs -= dt;
+    if (this.textMs <= 0 || now.phase !== 'playing') this.text = '';
+    if (now.round !== before.round) {
+      this.points = 0;
+      this.run(this.starts);
+    }
+    if (now.phase === 'playing') this.run(this.frames, dt, body);
+    this.run(this.anyFrames, dt, body);
+    const after = this.getView();
+    if (after.phase === 'finished' && !this.ended) this.run(this.ends);
+    this.ended = after.phase === 'finished';
+    return after;
+  }
+  private ended = false;
+
+  move(move: BodyEvent): void {
+    if (this.getView().phase === 'playing') this.run(this.moves, move);
+    this.run(this.anyMoves, move);
+  }
+
+  /** Back to the start screen; the next round starts fresh. */
+  reset(): void {
+    this.session.reset();
+    this.points = 0;
+    this.run(this.starts);
+  }
+
+  /** A mistake in one callback must not stop the game or flood the log. */
+  private run<A extends unknown[]>(callbacks: readonly ((...a: A) => void)[], ...args: A): void {
+    for (const cb of callbacks) {
+      try {
+        cb(...args);
+      } catch (error) {
+        if (this.reported.has(cb)) continue;
+        this.reported.add(cb);
+        this.onError(error);
+      }
+    }
+  }
+}

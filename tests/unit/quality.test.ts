@@ -1,0 +1,230 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_QUALITY_CONFIG,
+  MAX_SCALING,
+  TIER_SETTINGS,
+  createQualityController,
+} from '../../packages/game-kit/src/stage/quality';
+
+const W = DEFAULT_QUALITY_CONFIG.windowFrames;
+
+type Controller = ReturnType<typeof createQualityController>;
+/** Controller without the start-up warm-up, for the steady-state rules. */
+const make = (o: Parameters<typeof createQualityController>[0] = {}): Controller =>
+  createQualityController({ warmupMs: 0, ...o });
+
+function window(c: Controller, ms: number): boolean {
+  let changed = false;
+  for (let i = 0; i < W; i++) changed = c.pushFrame(ms) || changed;
+  return changed;
+}
+
+describe('quality controller', () => {
+  it('starts high and stays put on a healthy frame rate', () => {
+    const c = make();
+    for (let i = 0; i < 5; i++) expect(window(c, 16.7)).toBe(false);
+    expect(c.getTier()).toBe('high');
+    expect(c.getSettings()).toBe(TIER_SETTINGS.high);
+  });
+
+  it('does not decide before a full window', () => {
+    const c = make();
+    for (let i = 0; i < W - 1; i++) expect(c.pushFrame(60)).toBe(false);
+    expect(c.getTier()).toBe('high');
+  });
+
+  it('steps down one tier per slow window, down to low', () => {
+    const c = make();
+    expect(window(c, 40)).toBe(true);
+    expect(c.getTier()).toBe('medium');
+    expect(window(c, 40)).toBe(true);
+    expect(c.getTier()).toBe('low');
+    expect(window(c, 40)).toBe(false);
+    expect(c.getTier()).toBe('low');
+    expect(c.getSettings().bloom).toBe(false);
+    expect(c.getSettings().shadows).toBe(false);
+  });
+
+  it('clamps single huge frames so a stall does not drop a tier alone', () => {
+    const c = make();
+    for (let i = 0; i < W - 1; i++) c.pushFrame(16);
+    // One 5 s stall is clamped to 100 ms: (59 * 16 + 100) / 60 = 17.4 ms < 24.
+    c.pushFrame(5000);
+    expect(c.getTier()).toBe('high');
+  });
+
+  it('ignores invalid frame times', () => {
+    const c = make();
+    expect(c.pushFrame(NaN)).toBe(false);
+    expect(c.pushFrame(-5)).toBe(false);
+    expect(c.pushFrame(0)).toBe(false);
+  });
+
+  it('needs several consecutive good windows to step up (hysteresis)', () => {
+    const c = make({ initial: 'low' });
+    expect(window(c, 12)).toBe(false);
+    expect(window(c, 12)).toBe(false);
+    expect(c.getTier()).toBe('low');
+    expect(window(c, 12)).toBe(true);
+    expect(c.getTier()).toBe('medium');
+  });
+
+  it('a window in the dead band resets the good-window streak', () => {
+    const c = make({ initial: 'low' });
+    window(c, 12);
+    window(c, 12);
+    window(c, 22); // between up (20) and down (24): neither
+    window(c, 12);
+    window(c, 12);
+    expect(c.getTier()).toBe('low');
+    expect(window(c, 12)).toBe(true);
+  });
+
+  it('doubles the evidence needed after a step up is immediately undone', () => {
+    const c = make({ initial: 'medium' });
+    for (let i = 0; i < 3; i++) window(c, 12);
+    expect(c.getTier()).toBe('high');
+    expect(window(c, 40)).toBe(true); // regress
+    expect(c.getTier()).toBe('medium');
+    for (let i = 0; i < 5; i++) expect(window(c, 12)).toBe(false);
+    expect(window(c, 12)).toBe(true); // 6th good window
+    expect(c.getTier()).toBe('high');
+  });
+
+  it('never goes above high', () => {
+    const c = make();
+    for (let i = 0; i < 10; i++) window(c, 8);
+    expect(c.getTier()).toBe('high');
+  });
+
+  it('a slow tracker alone is not a render problem: healthy frames never step down', () => {
+    const c = make();
+    c.setTrackingHz(8); // e.g. 8 Hz phone tracking in a worker while rendering 60 fps
+    for (let i = 0; i < 6; i++) expect(window(c, 16.7)).toBe(false);
+    expect(c.getTier()).toBe('high');
+    expect(c.getLastChange()).toBeNull();
+  });
+
+  it('a slow tracker plus frames that are not clearly healthy steps down, with the reason', () => {
+    const c = make();
+    c.setTrackingHz(15);
+    expect(window(c, 22)).toBe(true);
+    expect(c.getTier()).toBe('medium');
+    expect(c.getLastChange()).toMatchObject({ from: 'high', to: 'medium', count: 1 });
+    expect(c.getLastChange()?.reason).toMatch(/tracker 15\.0 Hz/);
+  });
+
+  it('a slow tracker does not block stepping up on healthy frames', () => {
+    const c = make({ initial: 'low' });
+    c.setTrackingHz(10);
+    for (let i = 0; i < 3; i++) window(c, 8);
+    expect(c.getTier()).toBe('medium');
+  });
+
+  it('treats no tracking (null or 0 Hz) as no pressure', () => {
+    const c = make();
+    c.setTrackingHz(null);
+    window(c, 12);
+    c.setTrackingHz(0);
+    window(c, 12);
+    expect(c.getTier()).toBe('high');
+  });
+
+  it('accepts healthy tracking', () => {
+    const c = make();
+    c.setTrackingHz(30);
+    window(c, 12);
+    expect(c.getTier()).toBe('high');
+  });
+
+  it('steps up from low at a steady 60 fps (16.7 ms) and with realistic jitter', () => {
+    const steady = make({ initial: 'low' });
+    for (let i = 0; i < 3; i++) window(steady, 1000 / 60);
+    expect(steady.getTier()).toBe('medium');
+    for (let i = 0; i < 3; i++) window(steady, 1000 / 60);
+    expect(steady.getTier()).toBe('high');
+
+    const jitter = make({ initial: 'low' });
+    for (let w = 0; w < 6; w++) {
+      for (let i = 0; i < W; i++) jitter.pushFrame(i % 5 === 0 ? 24 : 16);
+    }
+    expect(jitter.getTier()).toBe('high');
+    expect(jitter.getLastChange()?.reason).toMatch(/< 20 ms/);
+  });
+
+  it('records the reason for a step down', () => {
+    const c = make();
+    window(c, 40);
+    expect(c.getLastChange()).toEqual({
+      from: 'high',
+      to: 'medium',
+      count: 1,
+      reason: 'frames avg 40.0 ms > 24 ms',
+    });
+    window(c, 40);
+    expect(c.getLastChange()?.count).toBe(2);
+  });
+
+  it('reports the last window average', () => {
+    const c = make();
+    window(c, 20);
+    expect(c.getLastAverageMs()).toBeCloseTo(20, 6);
+  });
+
+  it('never exceeds 1.5x hardware scaling on any tier', () => {
+    for (const t of ['high', 'medium', 'low'] as const) {
+      expect(TIER_SETTINGS[t].scaling).toBeLessThanOrEqual(MAX_SCALING);
+    }
+    expect(MAX_SCALING).toBe(1.5);
+  });
+});
+
+describe('quality controller warm-up and loading', () => {
+  it('ignores the first ~3 s even when frames are terrible, then decides', () => {
+    const c = createQualityController(); // default warm-up
+    expect(c.isWarm()).toBe(false);
+    // 3 s of 100 ms frames (shader compilation, loading) must not drop the tier.
+    for (let i = 0; i < 30; i++) expect(c.pushFrame(100)).toBe(false);
+    expect(c.getTier()).toBe('high');
+    expect(c.isWarm()).toBe(true);
+    // After warm-up a bad window counts.
+    expect(window(c, 40)).toBe(true);
+    expect(c.getTier()).toBe('medium');
+  });
+
+  it('never reaches low during warm-up', () => {
+    const c = createQualityController();
+    for (let i = 0; i < 200; i++) c.pushFrame(30);
+    expect(c.getTier()).not.toBe('low');
+  });
+
+  it('frames while loading are ignored and do not advance the warm-up', () => {
+    const c = createQualityController();
+    c.setLoading(true);
+    for (let i = 0; i < 500; i++) expect(c.pushFrame(60)).toBe(false);
+    expect(c.isWarm()).toBe(false);
+    c.setLoading(false);
+    for (let i = 0; i < 100; i++) c.pushFrame(16.7); // 1.67 s: still warming up
+    expect(c.isWarm()).toBe(false);
+    for (let i = 0; i < 100; i++) c.pushFrame(16.7);
+    expect(c.isWarm()).toBe(true);
+    expect(c.getTier()).toBe('high');
+  });
+
+  it('loading discards a partly filled window', () => {
+    const c = make();
+    for (let i = 0; i < W - 1; i++) c.pushFrame(60);
+    c.setLoading(true);
+    c.setLoading(false);
+    expect(c.pushFrame(60)).toBe(false); // would have completed the slow window
+  });
+
+  it('a tracker reported as 0 Hz or null is ignored even with mediocre frames', () => {
+    const c = make();
+    c.setTrackingHz(0);
+    expect(window(c, 22)).toBe(false);
+    c.setTrackingHz(null);
+    expect(window(c, 22)).toBe(false);
+    expect(c.getTier()).toBe('high');
+  });
+});

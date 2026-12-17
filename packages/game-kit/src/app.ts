@@ -1,0 +1,88 @@
+/** Starts a game app: menu, camera choice, phone camera page and one page per game. */
+import './zodConfig'; // must stay first
+import { createApp, nextTick } from 'vue';
+import {
+  RouterView,
+  createRouter,
+  createWebHistory,
+  type RouteLocationNormalized,
+  type RouteRecordRaw,
+  type Router,
+} from 'vue-router';
+import { initRemoteLog } from './diag/remoteLog';
+import { APP_INFO, type AppInfo } from './game/registry';
+
+export { gamesFromFolders, type AppInfo } from './game/registry';
+export type { GameDefinition, GameEntry, GameInfo } from './game/types';
+
+/** Menu and camera choice flow into each other; browsers without view transitions just switch. */
+function addMenuTransitions(router: Router): void {
+  const isMenu = (r: RouteLocationNormalized): boolean => r.name === 'home' || r.name === 'setup';
+  let shown: (() => void) | null = null;
+  router.beforeResolve((to, from) => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!isMenu(to) || !isMenu(from) || calm || !document.startViewTransition) return;
+    return new Promise<void>((go) => {
+      const transition = document.startViewTransition(
+        () =>
+          new Promise<void>((done) => {
+            shown = done;
+            go();
+          }),
+      );
+      // Skipped (for example a hidden tab): the page has changed all the same.
+      transition.ready.catch(() => undefined);
+      transition.finished.catch(() => undefined);
+    });
+  });
+  router.afterEach(() => {
+    void nextTick(() => {
+      shown?.();
+      shown = null;
+    });
+  });
+}
+
+export interface GameAppOptions extends AppInfo {
+  /** Additional pages of the app. */
+  readonly routes?: readonly RouteRecordRaw[];
+}
+
+export function startGameApp(options: GameAppOptions, selector = '#app'): void {
+  const router = createRouter({
+    history: createWebHistory(),
+    routes: [
+      { path: '/', name: 'home', component: () => import('./pages/HomePage.vue') },
+      {
+        path: '/play/setup',
+        name: 'setup',
+        component: () => import('./pages/CameraSetupPage.vue'),
+      },
+      {
+        path: '/play/:id',
+        name: 'game',
+        component: () => import('./pages/GamePage.vue'),
+        beforeEnter: (to) =>
+          options.games.some((g) => g.id === to.params['id']) || {
+            name: 'not-found',
+            params: { pathMatch: to.path.slice(1).split('/') },
+          },
+      },
+      {
+        // The phone opens this from the QR code (see CAMERA_ROUTE in packages/shared).
+        path: '/camera',
+        name: 'camera',
+        component: () => import('./pages/CameraPage.vue'),
+      },
+      ...(options.routes ?? []),
+      {
+        path: '/:pathMatch(.*)*',
+        name: 'not-found',
+        component: () => import('./pages/NotFoundPage.vue'),
+      },
+    ],
+  });
+  addMenuTransitions(router);
+  void initRemoteLog(location.pathname.startsWith('/camera') ? 'phone' : 'desktop');
+  createApp(RouterView).provide(APP_INFO, options).use(router).mount(selector);
+}

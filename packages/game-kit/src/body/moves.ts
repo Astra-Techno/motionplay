@@ -1,0 +1,64 @@
+/** Names of the moves for the screen. */
+import type { BodyHint, BodyMove, SessionPhase } from '@mp/motion-core';
+
+export const MOVES = [
+  { key: 'dodge-left', label: 'Dodge left' },
+  { key: 'dodge-right', label: 'Dodge right' },
+  { key: 'jump', label: 'Jump' },
+  { key: 'duck', label: 'Duck' },
+  { key: 'punch-left', label: 'Left punch' },
+  { key: 'punch-right', label: 'Right punch' },
+  { key: 'kick-left', label: 'Left kick' },
+  { key: 'kick-right', label: 'Right kick' },
+] as const;
+
+export type MoveKey = (typeof MOVES)[number]['key'];
+
+export function moveKey(move: BodyMove): MoveKey {
+  switch (move.type) {
+    case 'dodge':
+      return `dodge-${move.side}`;
+    case 'punch':
+      return `punch-${move.hand}`;
+    case 'kick':
+      return `kick-${move.leg}`;
+    default:
+      return move.type;
+  }
+}
+
+/** What to tell the player; empty when everything is fine. */
+export function describeHint(hint: BodyHint): string {
+  switch (hint) {
+    case 'no_body':
+      return 'Step into view so the camera can see you';
+    case 'step_back':
+      return 'Step back so the camera sees your whole body';
+    case 'come_closer':
+      return 'Come a little closer';
+    case 'stand_still':
+      return 'Stand still for a moment…';
+    case 'ok':
+      return '';
+  }
+}
+
+/** The big message between rounds; null while playing. */
+export function describePhase(
+  phase: SessionPhase,
+  keyboard = false,
+): { title: string; action: string } | null {
+  const act = keyboard ? 'Press Enter' : 'Raise one hand high';
+  switch (phase) {
+    case 'ready':
+      return { title: 'Ready?', action: `${act} to start` };
+    case 'paused':
+      return { title: 'Paused', action: `${act} to continue` };
+    case 'finished':
+      return { title: 'Well done!', action: `${act} to play again` };
+    case 'countdown':
+      return { title: '', action: '' };
+    case 'playing':
+      return null;
+  }
+}

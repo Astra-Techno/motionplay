@@ -1,0 +1,116 @@
+/** Tunables for body tracking. Distances are in body units (1 = torso length), see `types.ts`. */
+import type { OneEuroConfig } from '../config';
+
+export interface BodyConfig {
+  /** Joints below this visibility are not used. */
+  readonly minVisibility: number;
+  /** Torso length as a share of the frame height: outside this range the player must move. */
+  readonly torsoMin: number;
+  readonly torsoMax: number;
+  /** The player stands still this long while the standing pose is measured. */
+  readonly readyMs: number;
+  /** Largest movement that still counts as standing still during the measurement. */
+  readonly stillTolerance: number;
+  /** The standing pose follows slow drift with this time constant, only near neutral. */
+  readonly driftTauMs: number;
+  /** No body for this long: the moves in progress end. */
+  readonly lostMs: number;
+  /** No body for this long: the next player is measured again. */
+  readonly forgetMs: number;
+  /** "Quick" movements are judged over this window. */
+  readonly quickWindowMs: number;
+  readonly dodgeEnter: number;
+  readonly dodgeExit: number;
+  readonly jumpEnter: number;
+  readonly jumpExit: number;
+  /** Rise needed within the quick window (a slow tiptoe is not a jump). */
+  readonly jumpQuickRise: number;
+  readonly duckEnter: number;
+  readonly duckExit: number;
+  /** A jump or duck held longer than this means the player changed place: measure height again. */
+  readonly heightHoldMaxMs: number;
+  /** Standing still beside the spot longer than this makes it the new standing spot. */
+  readonly asideHoldMaxMs: number;
+  /** Arm extension (0 folded .. 1 straight). */
+  readonly punchExtended: number;
+  readonly punchFolded: number;
+  /** Extension gained within the quick window. */
+  readonly punchQuickGain: number;
+  /** Gain of a short punch, which stops and turns back before the arm is nearly straight. */
+  readonly punchShortGain: number;
+  /** The arm must fold back this much after a punch before the next one. */
+  readonly punchRearm: number;
+  /** A punch ends no lower than this far below the shoulder (arms dropping are not punches). */
+  readonly punchMaxBelowShoulder: number;
+  /** Short straight punch: the elbow rises this much while the fist rises less than that. */
+  readonly jabElbowRise: number;
+  readonly jabWristRise: number;
+  readonly jabMaxBelowShoulder: number;
+  /** Feet and knees are used from this visibility (they are often near the edge or blurred). */
+  readonly legMinVisibility: number;
+  /** A lifted knee counts this much more than a lifted foot: it travels less. */
+  readonly kneeWeight: number;
+  /** One foot this far above the other is a kick (a walking step stays below). */
+  readonly kickEnter: number;
+  readonly kickExit: number;
+  /** Lift gained within the quick window. */
+  readonly kickQuickLift: number;
+  readonly moveCooldownMs: number;
+  /** Per hand: extension and elbow may report the same punch a moment apart. */
+  readonly punchCooldownMs: number;
+  /** A raised hand: the wrist this far above the nose (stays raised down to the exit level). */
+  readonly raiseEnter: number;
+  readonly raiseExit: number;
+  /** The hand left the top of the picture: the elbow this far above the shoulder counts instead. */
+  readonly raiseElbow: number;
+  readonly smoothing: OneEuroConfig;
+  /** Logical pixels per body unit, and where the standing hips are drawn. */
+  readonly pxPerUnit: number;
+  readonly hipX: number;
+  readonly hipY: number;
+}
+
+/** First values from body proportions and synthetic tests; retune after the first real-player test. */
+export const defaultBodyConfig: BodyConfig = Object.freeze({
+  minVisibility: 0.5,
+  torsoMin: 0.08,
+  torsoMax: 0.42,
+  readyMs: 1000,
+  stillTolerance: 0.12,
+  driftTauMs: 3000,
+  lostMs: 400,
+  forgetMs: 3000,
+  quickWindowMs: 250,
+  dodgeEnter: 0.4,
+  dodgeExit: 0.25,
+  jumpEnter: 0.2,
+  jumpExit: 0.1,
+  jumpQuickRise: 0.15,
+  duckEnter: 0.45,
+  duckExit: 0.28,
+  heightHoldMaxMs: 5000,
+  asideHoldMaxMs: 3000,
+  punchExtended: 0.82,
+  punchFolded: 0.76,
+  punchQuickGain: 0.15,
+  punchShortGain: 0.15,
+  punchRearm: 0.08,
+  punchMaxBelowShoulder: 0.55,
+  jabElbowRise: 0.12,
+  jabWristRise: 0.2,
+  jabMaxBelowShoulder: 0.45,
+  legMinVisibility: 0.3,
+  kneeWeight: 1.3,
+  kickEnter: 0.4,
+  kickExit: 0.2,
+  kickQuickLift: 0.25,
+  moveCooldownMs: 200,
+  punchCooldownMs: 300,
+  raiseEnter: 0.3,
+  raiseExit: 0.15,
+  raiseElbow: 0.2,
+  smoothing: { minCutoffHz: 1.5, beta: 3, dCutoffHz: 1 },
+  pxPerUnit: 165,
+  hipX: 640,
+  hipY: 410,
+});

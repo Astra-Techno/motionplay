@@ -1,0 +1,228 @@
+/**
+ * Renderer-only stage: engine (WebGPU, WebGL2 fallback), scene, fixed camera
+ * over the logical 1280x720 play space, lights, glow, post-processing and the
+ * auto-quality loop. No Vue, no DOM besides the canvas.
+ */
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { Scene } from '@babylonjs/core/scene';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Camera } from '@babylonjs/core/Cameras/camera';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
+import { GlowLayer } from '@babylonjs/core/Layers/glowLayer';
+import '@babylonjs/core/Layers/effectLayerSceneComponent';
+import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { orthoExtentsFor } from './logicalToWorld';
+import {
+  MAX_SCALING,
+  createQualityController,
+  type QualityChange,
+  type QualityController,
+  type QualitySettings,
+  type QualityTier,
+} from './quality';
+
+const CAMERA_DISTANCE = 12;
+
+export type EngineKind = 'webgpu' | 'webgl2';
+
+export interface StageOptions {
+  /** Skip WebGPU and use WebGL2 (e.g. `?renderer=webgl`). */
+  forceWebGL?: boolean;
+  /** Start quality tier; default 'high'. */
+  initialTier?: QualityTier;
+  /** Reduce motion: no bloom pulsing, softer glow. */
+  reducedMotion?: boolean;
+}
+
+export interface Stage {
+  readonly engine: AbstractEngine;
+  readonly engineKind: EngineKind;
+  readonly scene: Scene;
+  readonly camera: FreeCamera;
+  readonly quality: QualityController;
+  readonly glow: GlowLayer;
+  readonly keyLight: DirectionalLight;
+  readonly shadows: ShadowGenerator;
+  readonly reducedMotion: boolean;
+  /** Frames rendered since creation. */
+  getFrames(): number;
+  /** Smoothed render frames per second. */
+  getFps(): number;
+  getTier(): QualityTier;
+  /** Tier, warm-up/loading state and the reason of the last tier change (HUD diagnostics). */
+  getQualityInfo(): { tier: QualityTier; warm: boolean; change: QualityChange | null };
+  /** True while assets/physics load: the quality controller ignores those frames. */
+  setLoading(loading: boolean): void;
+  /** Register a mesh to cast shadows (used on the high tier only). */
+  addShadowCaster(mesh: Mesh): void;
+  /** Per-frame callback with the frame delta in ms; runs before rendering. */
+  onFrame(callback: (dtMs: number) => void): () => void;
+  /** Tracker rate feeds the quality controller (null when no tracking). */
+  setTrackingHz(hz: number | null): void;
+  /** 3D view with depth. At z = 0 it still shows the same 16 x 9 units. */
+  usePerspective(): void;
+  resize(): void;
+  dispose(): void;
+}
+
+async function createEngine(
+  canvas: HTMLCanvasElement,
+  forceWebGL: boolean,
+): Promise<{ engine: AbstractEngine; kind: EngineKind }> {
+  if (!forceWebGL) {
+    try {
+      const { WebGPUEngine } = await import('@babylonjs/core/Engines/webgpuEngine');
+      if (await WebGPUEngine.IsSupportedAsync) {
+        const gpu = new WebGPUEngine(canvas, { antialias: true });
+        await gpu.initAsync();
+        return { engine: gpu, kind: 'webgpu' };
+      }
+    } catch (err) {
+      console.warn('[stage] WebGPU unavailable, falling back to WebGL2:', err);
+    }
+  }
+  return {
+    engine: new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true }),
+    kind: 'webgl2',
+  };
+}
+
+export async function createStage(
+  canvas: HTMLCanvasElement,
+  opts: StageOptions = {},
+): Promise<Stage> {
+  const { engine, kind } = await createEngine(canvas, opts.forceWebGL ?? false);
+  const reducedMotion = opts.reducedMotion ?? false;
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0.04, 0.05, 0.12, 1);
+  scene.ambientColor = new Color3(0.2, 0.2, 0.3);
+
+  // Fixed orthographic camera looking along +z at the play space (world origin = centre).
+  const camera = new FreeCamera('stage-camera', new Vector3(0, 0, -CAMERA_DISTANCE), scene);
+  camera.setTarget(Vector3.Zero());
+  camera.mode = Camera.ORTHOGRAPHIC_CAMERA;
+  camera.minZ = 0.1;
+  camera.maxZ = 40;
+
+  const fill = new HemisphericLight('fill', new Vector3(0, 1, -0.6), scene);
+  fill.intensity = 0.7;
+  fill.groundColor = new Color3(0.1, 0.1, 0.2);
+  const keyLight = new DirectionalLight('key', new Vector3(-0.4, -0.8, 0.6), scene);
+  keyLight.position = new Vector3(6, 10, -8);
+  keyLight.intensity = 1.1;
+  keyLight.shadowMinZ = 1;
+  keyLight.shadowMaxZ = 40;
+  const shadows = new ShadowGenerator(1024, keyLight);
+  shadows.useBlurExponentialShadowMap = true;
+  shadows.blurKernel = 16;
+  shadows.darkness = 0.55;
+
+  const glow = new GlowLayer('glow', scene, { blurKernelSize: 24 });
+  glow.intensity = reducedMotion ? 0.5 : 0.8;
+
+  const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
+  pipeline.bloomEnabled = true;
+  pipeline.bloomThreshold = 0.75;
+  pipeline.bloomWeight = reducedMotion ? 0.25 : 0.4;
+  pipeline.bloomKernel = 48;
+  pipeline.bloomScale = 0.5;
+  pipeline.fxaaEnabled = true;
+
+  const quality = createQualityController({ initial: opts.initialTier ?? 'high' });
+  const frameCallbacks = new Set<(dtMs: number) => void>();
+  let frames = 0;
+  let fps = 60;
+  let disposed = false;
+
+  function baseScaling(): number {
+    return 1 / Math.min(window.devicePixelRatio || 1, 2);
+  }
+
+  function applyQuality(s: QualitySettings): void {
+    engine.setHardwareScalingLevel(baseScaling() * Math.min(s.scaling, MAX_SCALING));
+    pipeline.bloomEnabled = s.bloom;
+    pipeline.fxaaEnabled = s.fxaa;
+    shadows.getShadowMap()!.refreshRate = s.shadows ? 1 : 0;
+    keyLight.shadowEnabled = s.shadows;
+  }
+
+  function resize(): void {
+    engine.resize();
+    const e = orthoExtentsFor(canvas.clientWidth, canvas.clientHeight);
+    camera.orthoLeft = e.left;
+    camera.orthoRight = e.right;
+    camera.orthoTop = e.top;
+    camera.orthoBottom = e.bottom;
+    camera.fov = 2 * Math.atan(e.top / CAMERA_DISTANCE);
+    applyQuality(quality.getSettings());
+  }
+
+  const onWindowResize = (): void => resize();
+  window.addEventListener('resize', onWindowResize);
+  resize();
+
+  scene.onBeforeRenderObservable.add(() => {
+    const dt = engine.getDeltaTime();
+    for (const cb of [...frameCallbacks]) cb(dt);
+  });
+  scene.onAfterRenderObservable.add(() => {
+    frames++;
+    const dt = engine.getDeltaTime();
+    if (dt > 0) fps += (1000 / dt - fps) * 0.05;
+    if (quality.pushFrame(dt)) applyQuality(quality.getSettings());
+  });
+  engine.runRenderLoop(() => {
+    if (!disposed) scene.render();
+  });
+
+  return {
+    engine,
+    engineKind: kind,
+    scene,
+    camera,
+    quality,
+    glow,
+    keyLight,
+    shadows,
+    reducedMotion,
+    getFrames: () => frames,
+    getFps: () => fps,
+    getTier: () => quality.getTier(),
+    getQualityInfo: () => ({
+      tier: quality.getTier(),
+      warm: quality.isWarm(),
+      change: quality.getLastChange(),
+    }),
+    setLoading: (loading) => quality.setLoading(loading),
+    addShadowCaster(mesh): void {
+      shadows.addShadowCaster(mesh);
+    },
+    onFrame(callback): () => void {
+      frameCallbacks.add(callback);
+      return () => frameCallbacks.delete(callback);
+    },
+    setTrackingHz: (hz) => quality.setTrackingHz(hz),
+    usePerspective(): void {
+      camera.mode = Camera.PERSPECTIVE_CAMERA;
+      camera.maxZ = 200;
+    },
+    resize,
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      window.removeEventListener('resize', onWindowResize);
+      frameCallbacks.clear();
+      engine.stopRenderLoop();
+      pipeline.dispose();
+      scene.dispose();
+      engine.dispose();
+    },
+  };
+}

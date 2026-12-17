@@ -1,0 +1,536 @@
+<script setup lang="ts">
+/** Runs any game of the app: camera, rounds, messages, score and diagnostics around the game's own scene. */
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { parseDelegateMode, type BodyEvent, type BodyState } from '@mp/motion-core';
+import { createStage, type Stage } from '../stage';
+import { describeHint, describePhase } from '../body/moves';
+import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
+import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
+import { NoPhoneConnectionError } from '../input/createFrameProvider';
+import { KeyboardBody, KEY_HELP } from '../input/keyboardBody';
+import { parseSourceQuery, setupRoute } from '../input/cameraSource';
+import {
+  buildDiagnostics,
+  trackerRateForQuality,
+  type DiagnosticsView,
+} from '../input/diagnostics';
+import { useQrDataUrl } from '../composables/useQrDataUrl';
+import { usePhoneLink } from '../composables/usePhoneLink';
+import { createBodyLog, feetVisible } from '../diag/bodyLog';
+import { diagLog, isRemoteLogOn } from '../diag/remoteLog';
+import { useAppInfo } from '../game/registry';
+import { GameRuntime, NO_BODY } from '../game/runtime';
+import { createSounds } from '../game/sounds';
+import type { Game, GameDefinition, PanelRow } from '../game/types';
+
+const route = useRoute();
+const router = useRouter();
+const entry = useAppInfo().games.find((g) => g.id === route.params['id'])!; // checked by the router
+const source = parseSourceQuery(route.query['source']);
+const keyboard = source === 'keyboard' ? new KeyboardBody(onMove) : null;
+const phone = usePhoneLink(source === 'phone');
+const phoneLive = phone.live;
+const phoneVideo = phone.video;
+const phoneDown = phone.down;
+const reconnectQr = useQrDataUrl(() => (phoneDown.value ? phone.reconnectUrl.value : null), 240);
+
+const canvas = ref<HTMLCanvasElement | null>(null);
+/** Hidden-but-rendered home for the camera video so the browser keeps delivering frames. */
+const cameraSink = ref<HTMLElement | null>(null);
+const state = ref<'loading' | 'starting' | 'running' | 'error'>('loading');
+const errorText = ref('');
+/** False when the 3D view or the game itself failed: starting the camera again would not help. */
+const canRetry = ref(false);
+const hint = ref<BodyState['hint']>('no_body');
+const readyProgress = ref(0);
+const scoreName = ref('points');
+const cardOnLeft = ref(false);
+const score = ref(0);
+const panel = shallowRef<readonly PanelRow[]>([]);
+const highlight = ref('');
+const message = ref('');
+const sounds = createSounds();
+const muted = ref(sounds.muted);
+const showDiag = ref(true);
+const diag = ref<DiagnosticsView | null>(null);
+const round = ref(new GameRuntime({}).getView());
+/** Null in games that decide their own end. */
+const secondsLeft = computed(() =>
+  Number.isFinite(round.value.remainingMs) ? Math.ceil(round.value.remainingMs / 1000) : null,
+);
+/** The big message; hidden while the player must first be seen, or while playing. */
+const prompt = computed(() =>
+  state.value === 'running' && !phoneDown.value && hint.value === 'ok'
+    ? describePhase(round.value.phase, keyboard !== null)
+    : null,
+);
+const hintText = computed(() =>
+  state.value === 'running' && !phoneDown.value ? describeHint(hint.value) : '',
+);
+
+const feetHidden = ref(false);
+const recording = ref(false);
+
+let stage: Stage | null = null;
+let runtime: GameRuntime | null = null;
+let cleanUp: (() => void) | null = null;
+let camera: BodyCamera | null = null;
+let timer: ReturnType<typeof setInterval> | null = null;
+let removeHook: (() => void) | null = null;
+let scripted: Partial<BodyState> | null = null; // dev tests only
+let disposed = false;
+
+const bodyLog = createBodyLog();
+function bodyState(): BodyState {
+  const s = keyboard?.getState() ?? camera?.getState() ?? NO_BODY;
+  return scripted ? { ...s, ...scripted } : s;
+}
+
+// --- remote diagnostics (only when the server runs with DIAG_LOG): numbers and moves, no video ---
+watch(
+  () => round.value.phase,
+  (phase) =>
+    diagLog('round', { game: entry.id, phase, round: round.value.round, score: score.value }),
+);
+watch([state, phoneLive, hint], ([st, live, h]) =>
+  diagLog('body_state', { state: st, phoneLive: live, hint: h, error: errorText.value }),
+);
+
+function onMove(e: BodyEvent): void {
+  diagLog('move', { ...e, phase: round.value.phase });
+  runtime?.move(e);
+}
+
+function errorMessage(err: unknown): string {
+  switch (err instanceof WebcamTrackingError ? err.code : 'unknown') {
+    case 'permission_denied':
+      return 'The camera is blocked. Allow camera access in your browser, then press Try again.';
+    case 'no_camera':
+      return 'No camera found. Plug in a webcam, then press Try again.';
+    case 'insecure_context':
+      return 'The camera needs a secure (HTTPS) page.';
+    case 'connection_failed':
+      return 'The phone camera video did not arrive. Check that the phone and this computer are on the same Wi-Fi, then press Try again.';
+    case 'model_load_failed':
+      return 'The body-tracking model could not be loaded. Check your connection and try again.';
+    default:
+      return 'Body tracking could not start. Please try again.';
+  }
+}
+
+async function startCamera(): Promise<void> {
+  if (!source) return;
+  if (source === 'keyboard') {
+    hint.value = 'ok';
+    state.value = 'running';
+    return;
+  }
+  camera?.stop();
+  const trackers = parseTrackers(route.query['trackers']);
+  let c: BodyCamera;
+  try {
+    c = createBodyCamera(source, {
+      delegate: parseDelegateMode(route.query['delegate']),
+      ...(trackers ? { trackers } : {}),
+    });
+  } catch (err) {
+    if (err instanceof NoPhoneConnectionError) {
+      void router.replace(setupRoute(entry.id));
+      return;
+    }
+    errorText.value = errorMessage(err);
+    state.value = 'error';
+    return;
+  }
+  phone.watch();
+  camera = c;
+  state.value = 'starting';
+  c.subscribe((frame) => {
+    hint.value = scripted?.hint ?? frame.state.hint;
+    readyProgress.value = frame.state.readyProgress;
+    bodyLog.note(frame.state);
+    frame.events.forEach(onMove);
+  });
+  try {
+    await c.start();
+    if (disposed || camera !== c) return;
+    attachVideo(c);
+    state.value = 'running';
+  } catch (err) {
+    if (disposed || camera !== c) return;
+    errorText.value = errorMessage(err);
+    state.value = 'error';
+  }
+}
+
+function attachVideo(c: BodyCamera): void {
+  const video = c.getVideoElement();
+  const sink = cameraSink.value;
+  if (!video || !sink || video.parentElement === sink) return;
+  video.setAttribute('aria-hidden', 'true');
+  video.muted = true;
+  video.playsInline = true;
+  sink.replaceChildren(video);
+  if (video.paused) void video.play().catch(() => undefined);
+}
+
+function updateHud(): void {
+  if (!stage) return;
+  recording.value = isRemoteLogOn();
+  const body = bodyState();
+  feetHidden.value = body.joints !== null && !feetVisible(body);
+  if (!keyboard) hint.value = body.hint; // also changes when results stop arriving
+  if (camera) {
+    const snap = camera.getStatsSnapshot();
+    const running = state.value === 'running';
+    stage.setTrackingHz(trackerRateForQuality(snap, running));
+    diag.value = buildDiagnostics({
+      snap,
+      engine: stage.engineKind,
+      fps: stage.getFps(),
+      quality: stage.getQualityInfo(),
+      camera: running,
+    });
+  }
+  bodyLog.write(body, () => ({
+    game: entry.id,
+    source,
+    state: state.value,
+    ...(diag.value ?? {}),
+  }));
+}
+
+function toggleSound(event?: MouseEvent): void {
+  (event?.currentTarget as HTMLElement | undefined)?.blur();
+  sounds.setMuted(!sounds.muted);
+  muted.value = sounds.muted;
+}
+
+/** 3-2-1-go, and the music of the phase. */
+function playPhase(view: typeof round.value): void {
+  if (view.phase === 'countdown' && view.count !== round.value.count) sounds.play('tick');
+  if (view.phase === 'playing' && round.value.phase === 'countdown') sounds.play('go');
+  sounds.setPhase(view.phase);
+}
+
+function show(view: typeof round.value): void {
+  if (!runtime) return;
+  playPhase(view);
+  round.value = view;
+  score.value = runtime.score;
+  panel.value = runtime.panel;
+  highlight.value = runtime.highlight;
+  message.value = runtime.message;
+}
+
+function recentre(event: MouseEvent): void {
+  // Otherwise Enter and Space would press this button again instead of playing.
+  (event.currentTarget as HTMLElement).blur();
+  camera?.recentre();
+  if (!runtime) return;
+  runtime.reset();
+  show(runtime.getView());
+}
+
+/** Loads the game's own code and lets it build its scene. */
+async function startGame(s: Stage): Promise<void> {
+  s.setLoading(true);
+  const definition: GameDefinition = await entry.load();
+  const r = new GameRuntime(definition, { seed: Date.now() });
+  const game: Game = {
+    scene: s.scene,
+    stage: s,
+    get score() {
+      return r.score;
+    },
+    get player() {
+      return r.player;
+    },
+    get phase() {
+      return r.getView().phase;
+    },
+    onRoundStart: r.onRoundStart,
+    onRoundEnd: r.onRoundEnd,
+    onFrame: r.onFrame,
+    onAnyFrame: r.onAnyFrame,
+    onMove: r.onMove,
+    onAnyMove: r.onAnyMove,
+    addScore: r.addScore,
+    finish: r.finish,
+    random: r.random,
+    setPanel: r.setPanel,
+    showMessage: r.showMessage,
+    playSound: sounds.play,
+    loadSounds: sounds.load,
+    setMusic: sounds.setMusic,
+  };
+  const done = await definition.setup(game);
+  if (disposed) {
+    done?.();
+    return;
+  }
+  cleanUp = done ?? null;
+  cardOnLeft.value = definition.cardOnLeft ?? false;
+  scoreName.value = definition.scoreName ?? 'points';
+  runtime = r;
+  s.setLoading(false);
+  s.onFrame((dtMs) => {
+    keyboard?.update(dtMs);
+    show(r.tick(bodyState(), dtMs));
+  });
+}
+
+function onKey(e: KeyboardEvent): void {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyM' && !e.repeat) return toggleSound();
+  if (keyboard) {
+    if (isControl(e.target) || !keyboard.press(e.code, round.value.phase)) return;
+    e.preventDefault(); // no page scrolling
+    return;
+  }
+  if (e.key === 'd' || e.key === 'D') showDiag.value = !showDiag.value;
+}
+
+/** A focused button or link keeps its own keys. */
+const isControl = (target: EventTarget | null): boolean =>
+  target instanceof Element && target.closest('a, button') !== null;
+const onKeyUp = (e: KeyboardEvent): void => keyboard?.release(e.code);
+const onBlur = (): void => keyboard?.leave(round.value.phase);
+
+onMounted(async () => {
+  const el = canvas.value;
+  if (!el) return;
+  if (!source) {
+    void router.replace(setupRoute(entry.id)); // entered without choosing a camera
+    return;
+  }
+  try {
+    const s = await createStage(el, {
+      forceWebGL: route.query['renderer'] === 'webgl',
+      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    });
+    if (disposed) {
+      s.dispose();
+      return;
+    }
+    stage = s;
+  } catch (err) {
+    console.error('[game] stage failed', err);
+    errorText.value = 'Your browser could not start the 3D view.';
+    state.value = 'error';
+    return;
+  }
+  try {
+    await startGame(stage);
+  } catch (err) {
+    console.error(`[game] ${entry.id} failed to start`, err);
+    errorText.value = 'This game could not start. Reload the page to try again.';
+    state.value = 'error';
+    return;
+  }
+  if (disposed) return;
+  canRetry.value = true;
+  timer = setInterval(updateHud, 250);
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  if (import.meta.env.DEV && route.query['e2e'] === '1') {
+    void import('../dev/gameHook').then(({ installBodyHook }) => {
+      if (disposed) return;
+      removeHook = installBodyHook({
+        get state() {
+          return state.value;
+        },
+        get body() {
+          return bodyState();
+        },
+        get score() {
+          return score.value;
+        },
+        get diagnostics() {
+          return diag.value;
+        },
+        get session() {
+          return round.value;
+        },
+        setBody(body) {
+          scripted = body;
+        },
+        move(move) {
+          onMove({ ...move, sequence: 0, timestampMs: performance.now() });
+        },
+      });
+    });
+  }
+  await startCamera();
+});
+
+onBeforeUnmount(() => {
+  disposed = true;
+  window.removeEventListener('keydown', onKey);
+  window.removeEventListener('keyup', onKeyUp);
+  window.removeEventListener('blur', onBlur);
+  if (timer) clearInterval(timer);
+  removeHook?.();
+  phone.stop();
+  camera?.stop();
+  // The phone stays connected for the next game; "Change camera" ends it.
+  cleanUp?.();
+  sounds.dispose();
+  stage?.dispose();
+  stage = null;
+});
+</script>
+
+<template>
+  <main
+    class="playground"
+    data-testid="playground"
+    :data-game="entry.id"
+    :data-source="source ?? 'none'"
+    :data-phone="source === 'phone' ? (phoneLive ? 'live' : 'down') : undefined"
+    :data-phone-video="source === 'phone' ? phoneVideo : undefined"
+  >
+    <canvas
+      ref="canvas"
+      class="stage-canvas"
+      data-testid="stage-canvas"
+      :aria-label="entry.title"
+    ></canvas>
+    <div class="hud">
+      <RouterLink class="small-button" to="/" data-testid="back-button">Home</RouterLink>
+      <RouterLink
+        class="small-button"
+        :to="setupRoute(entry.id, true)"
+        data-testid="change-camera"
+        >{{ keyboard ? 'Change controls' : 'Change camera' }}</RouterLink
+      >
+      <button class="small-button" type="button" data-testid="recentre" @click="recentre">
+        Start again
+      </button>
+      <button
+        class="small-button"
+        type="button"
+        data-testid="sound-button"
+        :aria-pressed="!muted"
+        @click="toggleSound"
+      >
+        Sound: {{ muted ? 'off' : 'on' }}
+      </button>
+      <span v-if="recording" class="recording" data-testid="recording">Test is being recorded</span>
+      <dl v-if="showDiag && diag" class="hud-details" data-testid="hud-details">
+        <dt>screen</dt>
+        <dd>
+          <span data-testid="hud-engine">{{ diag.engine }}</span> · {{ diag.fps }} fps ·
+          {{ diag.tier }}
+        </dd>
+        <dt>camera</dt>
+        <dd>
+          <span data-testid="diag-camera-hz">{{ diag.cameraHz }}</span> frames/s ·
+          {{ diag.videoWidth }}x{{ diag.videoHeight }} {{ diag.orientation }} · {{ diag.delivery }}
+        </dd>
+        <dt>body</dt>
+        <dd>
+          <span data-testid="diag-processed-hz">{{ diag.processedHz }}</span> updates/s ·
+          {{ diag.inferenceMs }} ms · {{ diag.delegateChoice }}
+          <span v-if="diag.stalled" class="warn">STALLED</span>
+        </dd>
+        <dt>dropped</dt>
+        <dd>{{ diag.dropped }} ({{ diag.dropReasons }})</dd>
+      </dl>
+    </div>
+    <p v-if="round.phase === 'playing'" class="round-time" data-testid="round-time">
+      {{ secondsLeft }}
+      <small data-testid="score">{{ score }} {{ scoreName }}</small>
+    </p>
+    <p v-if="message && round.phase === 'playing'" class="game-message" data-testid="message">
+      {{ message }}
+    </p>
+    <section
+      v-if="prompt"
+      class="round"
+      :class="{ left: cardOnLeft && round.phase !== 'countdown' }"
+      :data-phase="round.phase"
+      data-testid="round"
+      role="status"
+    >
+      <p v-if="round.phase === 'countdown'" class="round-count" data-testid="round-count">
+        {{ round.count }}
+      </p>
+      <template v-else>
+        <h1>{{ round.phase === 'ready' ? entry.title : prompt.title }}</h1>
+        <p v-if="round.phase === 'ready'" class="round-how">{{ entry.description }}</p>
+        <p v-if="round.phase === 'finished'" class="round-score" data-testid="round-score">
+          {{ score }} {{ scoreName }}
+        </p>
+        <svg v-if="!keyboard" class="round-ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="track" cx="60" cy="60" r="52" />
+          <circle
+            class="fill"
+            cx="60"
+            cy="60"
+            r="52"
+            pathLength="1"
+            :stroke-dashoffset="1 - round.hold"
+          />
+          <!-- A figure with one arm up. -->
+          <circle class="head" cx="60" cy="44" r="9" />
+          <path class="pose" d="M60 58v22M60 80l-10 18M60 80l10 18M60 60l-15 14M60 60l16-12 3-22" />
+        </svg>
+        <p>{{ prompt.action }}</p>
+        <dl v-if="keyboard && round.phase !== 'finished'" class="key-help" data-testid="key-help">
+          <div v-for="[keys, what] in KEY_HELP" :key="what">
+            <dt>{{ keys }}</dt>
+            <dd>{{ what }}</dd>
+          </div>
+        </dl>
+      </template>
+    </section>
+    <ul v-if="panel.length" class="moves" data-testid="moves">
+      <li v-for="row in panel" :key="row.key" :class="{ last: highlight === row.key }">
+        <span>{{ row.label }}</span>
+        <strong :data-testid="`count-${row.key}`">{{ row.value }}</strong>
+      </li>
+    </ul>
+    <div ref="cameraSink" class="camera-sink" aria-hidden="true"></div>
+    <section v-if="phoneDown" class="rescan" data-testid="phone-down" role="status">
+      <p>Phone disconnected &mdash; reconnecting…</p>
+      <img
+        v-if="reconnectQr"
+        :src="reconnectQr"
+        width="240"
+        height="240"
+        alt="QR code to reconnect the phone camera"
+        data-testid="reconnect-qr"
+      />
+      <p class="rescan-note">Keep the camera page open on the phone, or scan this code again.</p>
+    </section>
+    <p
+      v-if="state === 'loading' || state === 'starting'"
+      class="banner"
+      data-testid="status-allow"
+      role="status"
+    >
+      {{ source === 'phone' ? 'Starting the phone camera…' : 'Allow the camera to play' }}
+    </p>
+    <p v-else-if="state === 'error'" class="banner error" data-testid="status-error" role="alert">
+      {{ errorText }}
+      <button v-if="canRetry" class="small-button" data-testid="retry-button" @click="startCamera">
+        Try again
+      </button>
+    </p>
+    <p v-else-if="hintText" class="banner" data-testid="body-hint" :data-hint="hint" role="status">
+      {{ hintText }}
+      <progress v-if="hint === 'stand_still'" max="1" :value="readyProgress"></progress>
+    </p>
+    <p
+      v-else-if="state === 'running' && !keyboard && feetHidden && round.phase !== 'playing'"
+      class="banner"
+      data-testid="feet-hint"
+      role="status"
+    >
+      I can't see your feet. Step back or tilt the camera down.
+    </p>
+  </main>
+</template>
