@@ -17,7 +17,8 @@ import { TRACK_MAX_DATA_LENGTH, TRACK_MAX_DETECTIONS, TRACK_TASKS } from './trac
 // Constants
 // ---------------------------------------------------------------------------
 
-export const PROTOCOL_VERSION = 1;
+/** 2: `track` bodies carry only the joints the game reads (see trackCodec.ts). */
+export const PROTOCOL_VERSION = 2;
 
 /** WebSocket endpoint path on the HTTPS origin. */
 export const SIGNALING_PATH = '/ws';

@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildCameraUrl, type ServerMessage } from '../../packages/shared/src/index';
+import {
+  PROTOCOL_VERSION,
+  buildCameraUrl,
+  type ServerMessage,
+} from '../../packages/shared/src/index';
 import { CameraError, type CameraController } from '../../packages/game-kit/src/transport/camera';
 import type {
   PeerEvents,
@@ -61,7 +65,7 @@ class FakeSignaling implements SignalingChannel {
     this.emit('open', undefined);
   }
   msg(m: Record<string, unknown>): void {
-    this.emit('message', { v: 1, ...m } as ServerMessage);
+    this.emit('message', { v: PROTOCOL_VERSION, ...m } as ServerMessage);
   }
   drop(): void {
     this.emit('close', {

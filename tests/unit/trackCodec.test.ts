@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { BODY } from '../../packages/motion-core/src/index';
 import {
   CLIENT_MESSAGE_SENDERS,
+  TRACK_BODY_JOINTS,
   TRACK_BODY_POINTS,
+  TRACK_BODY_WORLD_JOINTS,
   TRACK_HAND_POINTS,
   TRACK_MAX_DATA_LENGTH,
   TRACK_SCALE,
@@ -14,6 +17,7 @@ import {
   type TrackBody,
   type TrackHand,
   type TrackPoint,
+  PROTOCOL_VERSION,
 } from '../../packages/shared/src/index';
 
 const STEP = 1 / TRACK_SCALE;
@@ -57,12 +61,56 @@ describe('track codec', () => {
     const enc = encodeTrack({ task: 'body', detections: [input] });
     expect(enc.n).toBe(1);
     expect(enc.wl).toBe(true);
-    expect(enc.d.length).toBe(704); // 528 bytes
+    expect(enc.d.length).toBe(152); // 114 bytes
     const out = decodeTrack('body', enc);
     expect(out?.task).toBe('body');
     const d = out!.detections[0] as TrackBody;
-    expectClose(d.landmarks, input.landmarks);
-    expectClose(d.worldLandmarks!, input.worldLandmarks!);
+    expect(d.landmarks).toHaveLength(TRACK_BODY_POINTS);
+    expect(d.worldLandmarks).toHaveLength(TRACK_BODY_POINTS);
+    // Sent joints come back as x, y and visibility (the picture's z is not sent).
+    const flat = (ps: readonly TrackPoint[], at: readonly number[]) =>
+      at.map((j) => ({ ...ps[j]!, z: 0 }));
+    expectClose(flat(d.landmarks, TRACK_BODY_JOINTS), flat(input.landmarks, TRACK_BODY_JOINTS));
+    // 3D points: x, y, z for the arm joints, with the picture's visibility.
+    TRACK_BODY_WORLD_JOINTS.forEach((j) => {
+      const p = d.worldLandmarks![j]!;
+      expectClose(
+        [{ x: p.x, y: p.y, z: p.z }],
+        [input.worldLandmarks![j]!].map(({ x, y, z }) => ({ x, y, z })),
+      );
+      expect(p.visibility).toBe(d.landmarks[j]!.visibility);
+    });
+    // Joints that are not sent are empty and never count as visible.
+    const unsent = d.landmarks.filter((_, j) => !TRACK_BODY_JOINTS.includes(j));
+    expect(unsent).toHaveLength(TRACK_BODY_POINTS - TRACK_BODY_JOINTS.length);
+    for (const p of unsent) expect(p).toEqual({ x: 0, y: 0, z: 0, visibility: 0 });
+    expect(d.worldLandmarks![BODY.leftHip]).toEqual({ x: 0, y: 0, z: 0, visibility: 0 });
+  });
+
+  it('sends exactly the body joints motion-core reads', () => {
+    expect([...TRACK_BODY_JOINTS].sort((a, b) => a - b)).toEqual(
+      Object.values(BODY).sort((a, b) => a - b),
+    );
+    const arms = [
+      BODY.leftShoulder,
+      BODY.rightShoulder,
+      BODY.leftElbow,
+      BODY.rightElbow,
+      BODY.leftWrist,
+      BODY.rightWrist,
+    ];
+    expect([...TRACK_BODY_WORLD_JOINTS].sort()).toEqual(arms.sort());
+  });
+
+  it('round-trips a body without 3D points', () => {
+    const enc = encodeTrack({ task: 'body', detections: [body(5, false)] });
+    expect(enc.wl).toBe(false);
+    expect(enc.d.length).toBe(104); // 78 bytes
+    const d = decodeTrack('body', enc)!.detections[0] as TrackBody;
+    expect(d.worldLandmarks).toBeUndefined();
+    expect(
+      Math.abs(d.landmarks[BODY.nose]!.x - body(5).landmarks[BODY.nose]!.x),
+    ).toBeLessThanOrEqual(STEP);
   });
 
   it('round-trips two hands with handedness and confidence', () => {
@@ -147,7 +195,7 @@ describe('track codec', () => {
 
 describe('tracking messages in the protocol', () => {
   const track = (over: Record<string, unknown> = {}) => ({
-    v: 1,
+    v: PROTOCOL_VERSION,
     type: 'track',
     task: 'body',
     seq: 4,
@@ -160,14 +208,24 @@ describe('tracking messages in the protocol', () => {
   });
 
   it('accepts valid track_request, track_status and track messages', () => {
-    expect(parseClientMessage({ v: 1, type: 'track_request', task: 'hand' }).ok).toBe(true);
-    expect(parseClientMessage({ v: 1, type: 'track_request', task: 'off' }).ok).toBe(true);
     expect(
-      parseClientMessage({ v: 1, type: 'track_status', task: 'body', state: 'running', hz: 24 }).ok,
+      parseClientMessage({ v: PROTOCOL_VERSION, type: 'track_request', task: 'hand' }).ok,
+    ).toBe(true);
+    expect(parseClientMessage({ v: PROTOCOL_VERSION, type: 'track_request', task: 'off' }).ok).toBe(
+      true,
+    );
+    expect(
+      parseClientMessage({
+        v: PROTOCOL_VERSION,
+        type: 'track_status',
+        task: 'body',
+        state: 'running',
+        hz: 24,
+      }).ok,
     ).toBe(true);
     expect(
       parseClientMessage({
-        v: 1,
+        v: PROTOCOL_VERSION,
         type: 'track_status',
         task: 'body',
         state: 'unavailable',
@@ -184,8 +242,10 @@ describe('tracking messages in the protocol', () => {
 
   it('rejects malformed tracking messages', () => {
     const bad = (m: unknown): boolean => parseClientMessage(m).ok;
-    expect(bad({ v: 1, type: 'track_request', task: 'face' })).toBe(false);
-    expect(bad({ v: 1, type: 'track_status', task: 'body', state: 'great' })).toBe(false);
+    expect(bad({ v: PROTOCOL_VERSION, type: 'track_request', task: 'face' })).toBe(false);
+    expect(bad({ v: PROTOCOL_VERSION, type: 'track_status', task: 'body', state: 'great' })).toBe(
+      false,
+    );
     expect(bad(track({ n: 2 }))).toBe(false); // two bodies
     expect(bad(track({ task: 'hand', n: 3 }))).toBe(false);
     expect(bad(track({ d: 'A'.repeat(TRACK_MAX_DATA_LENGTH + 4) }))).toBe(false);

@@ -8,6 +8,7 @@ import {
   SIGNALING_PATH,
   encodeMessage,
   type ServerMessage,
+  PROTOCOL_VERSION,
 } from '../../packages/shared/src/index';
 import { loadConfig } from '../../apps/server/src/config';
 import { createServer, type RunningServer, type ServerOptions } from '../../apps/server/src/index';
@@ -357,9 +358,9 @@ describe('signaling server', () => {
     const c = await connect();
     c.raw('{nope');
     await c.nextError('bad_message');
-    c.raw(JSON.stringify({ v: 2, type: 'create_room' }));
+    c.raw(JSON.stringify({ v: PROTOCOL_VERSION + 1, type: 'create_room' }));
     await c.nextError('version_mismatch');
-    c.raw(JSON.stringify({ v: 1, type: 'hax' }));
+    c.raw(JSON.stringify({ v: PROTOCOL_VERSION, type: 'hax' }));
     await c.nextError('bad_message');
     c.ws.send(Buffer.from([1, 2, 3]));
     await c.nextError('bad_message');

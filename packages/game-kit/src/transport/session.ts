@@ -614,8 +614,16 @@ export interface VisibilityLike {
 export const PHONE_TRACK_MIN_HZ = 10;
 /** Phone: how long the model runs before its speed is judged. */
 export const PHONE_TRACK_WARMUP_MS = 2000;
-/** Phone: skip a result while this much is still queued on the socket (a slow uplink). */
-export const PHONE_TRACK_MAX_BUFFERED = 16_384;
+/**
+ * Phone: skip a result while this much is still queued on the socket (a slow uplink).
+ * About one message: a fresh result is worth more than a queue of old ones.
+ */
+export const PHONE_TRACK_MAX_BUFFERED = 1_024;
+/**
+ * Phone: results that may go out early in a row. The camera's timing wobbles by a few ms,
+ * so a strict 1/30 s gap would drop many results; on average the rate stays TRACK_MAX_HZ.
+ */
+export const PHONE_TRACK_BURST = 3;
 
 export interface PhoneSessionDeps {
   signalingFactory: () => SignalingChannel;
@@ -745,7 +753,9 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   let trackerLoadedAt: number | null = null;
   let trackerTimer: ReturnType<typeof setTimeout> | null = null;
   let trackSeq = 0;
-  let lastTrackSentAt = -Infinity;
+  /** Send budget (token bucket, TRACK_MAX_HZ per second, up to PHONE_TRACK_BURST). */
+  let trackTokens: number = PHONE_TRACK_BURST;
+  let trackTokensAt = -Infinity;
   const trackArrivals: number[] = [];
 
   function set(next: PhoneSnapshot): void {
@@ -825,7 +835,12 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
       return;
     }
     if (tracking.state !== 'running' || !signaling) return;
-    if (t - lastTrackSentAt < 1000 / TRACK_MAX_HZ - 2) return; // the server's rate
+    trackTokens = Math.min(
+      PHONE_TRACK_BURST,
+      trackTokens + ((t - trackTokensAt) * TRACK_MAX_HZ) / 1000,
+    );
+    trackTokensAt = t;
+    if (trackTokens < 1) return; // the server's rate
     if ((signaling.bufferedAmount?.() ?? 0) > PHONE_TRACK_MAX_BUFFERED) return; // slow uplink
     if (result.width < 1 || result.height < 1) return;
     const encoded = encodeTrack(result.detections);
@@ -839,7 +854,7 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
       ms: Math.min(10_000, Math.max(0, Math.round(result.inferenceMs))),
       ...encoded,
     });
-    if (sent) lastTrackSentAt = t;
+    if (sent) trackTokens -= 1;
   }
 
   /** Starts the model for the requested task once the camera runs. */

@@ -3,10 +3,12 @@
  *
  * The phone runs the tracking model itself and sends only landmark numbers, never video.
  * Values are fixed-point int16 (1/10000 units), little-endian, base64. One body with its
- * 3D points is 528 bytes (704 base64 characters); two hands are 512 bytes.
+ * 3D points is 114 bytes (152 base64 characters); two hands are 512 bytes.
  *
  * Layout per detection:
- * - body: 33 x (x, y, z, visibility), then, if `world`, 33 x (x, y, z, visibility) in metres.
+ * - body: only the joints the game reads. {@link TRACK_BODY_JOINTS} x (x, y, visibility),
+ *   then, if `world`, {@link TRACK_BODY_WORLD_JOINTS} x (x, y, z) in metres. Decoding gives
+ *   all 33 points back; the ones not sent are zero with visibility 0.
  * - hand: (handedness 0 = Left / 1 = Right, confidence), 21 x (x, y, z), then, if `world`,
  *   21 x (x, y, z) in metres.
  *
@@ -23,6 +25,15 @@ const INT16_MAX = 32_767;
 
 export const TRACK_BODY_POINTS = 33;
 export const TRACK_HAND_POINTS = 21;
+/**
+ * Body points sent, as MediaPipe pose indices: the joints of motion-core's `BODY`
+ * (nose, shoulders, elbows, wrists, hips, knees, ankles). A test keeps the two in step.
+ */
+export const TRACK_BODY_JOINTS: readonly number[] = [
+  0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28,
+];
+/** Body 3D points sent: shoulders, elbows and wrists (punch detection reads only these). */
+export const TRACK_BODY_WORLD_JOINTS: readonly number[] = [11, 12, 13, 14, 15, 16];
 /** At most this many detections per message (one body, two hands). */
 export const TRACK_MAX_DETECTIONS: Readonly<Record<TrackTask, number>> = { body: 1, hand: 2 };
 
@@ -65,7 +76,7 @@ export const TRACK_MAX_DATA_LENGTH = 1400;
 
 function valuesPerDetection(task: TrackTask, world: boolean): number {
   return task === 'body'
-    ? TRACK_BODY_POINTS * 4 * (world ? 2 : 1)
+    ? TRACK_BODY_JOINTS.length * 3 + (world ? TRACK_BODY_WORLD_JOINTS.length * 3 : 0)
     : 2 + TRACK_HAND_POINTS * 3 * (world ? 2 : 1);
 }
 
@@ -113,21 +124,33 @@ export function encodeTrack(input: TrackDetections): EncodedTrack {
   const world = list.every((d) => d.worldLandmarks?.length === points);
   const values = new Int16Array(list.length * valuesPerDetection(input.task, world));
   let i = 0;
-  const put = (p: TrackPoint, withVisibility: boolean): void => {
-    values[i++] = toFixed(p.x);
-    values[i++] = toFixed(p.y);
-    values[i++] = toFixed(p.z);
-    if (withVisibility) values[i++] = toFixed(Math.min(1, Math.max(0, p.visibility ?? 0)));
-  };
+  const unit = (v: number | undefined): number => toFixed(Math.min(1, Math.max(0, v ?? 0)));
   for (const det of list) {
-    const body = input.task === 'body';
-    if (!body) {
-      const hand = det as TrackHand;
-      values[i++] = hand.handedness === 'Right' ? 1 : 0;
-      values[i++] = toFixed(Math.min(1, Math.max(0, hand.confidence)));
+    if (input.task === 'body') {
+      for (const j of TRACK_BODY_JOINTS) {
+        const p = det.landmarks[j]!;
+        values[i++] = toFixed(p.x);
+        values[i++] = toFixed(p.y);
+        values[i++] = unit(p.visibility);
+      }
+      if (world) {
+        for (const j of TRACK_BODY_WORLD_JOINTS) {
+          const p = det.worldLandmarks![j]!;
+          values[i++] = toFixed(p.x);
+          values[i++] = toFixed(p.y);
+          values[i++] = toFixed(p.z);
+        }
+      }
+      continue;
     }
-    for (const p of det.landmarks) put(p, body);
-    if (world) for (const p of det.worldLandmarks ?? []) put(p, body);
+    const hand = det as TrackHand;
+    values[i++] = hand.handedness === 'Right' ? 1 : 0;
+    values[i++] = unit(hand.confidence);
+    for (const p of [...det.landmarks, ...(world ? (det.worldLandmarks ?? []) : [])]) {
+      values[i++] = toFixed(p.x);
+      values[i++] = toFixed(p.y);
+      values[i++] = toFixed(p.z);
+    }
   }
   // Int16Array is platform-endian; write little-endian explicitly.
   const bytes = new Uint8Array(values.length * 2);
@@ -149,23 +172,33 @@ export function decodeTrack(task: TrackTask, encoded: EncodedTrack): TrackDetect
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let i = 0;
   const next = (): number => view.getInt16(2 * i++, true) / TRACK_SCALE;
-  const read = (count: number, withVisibility: boolean): TrackPoint[] => {
+  const read = (count: number): TrackPoint[] => {
     const out: TrackPoint[] = [];
-    for (let k = 0; k < count; k++) {
-      const x = next();
-      const y = next();
-      const z = next();
-      out.push(withVisibility ? { x, y, z, visibility: next() } : { x, y, z });
-    }
+    for (let k = 0; k < count; k++) out.push({ x: next(), y: next(), z: next() });
     return out;
   };
   if (task === 'body') {
+    const empty = (): TrackPoint[] =>
+      Array.from({ length: TRACK_BODY_POINTS }, () => ({ x: 0, y: 0, z: 0, visibility: 0 }));
     const detections: TrackBody[] = [];
     for (let k = 0; k < n; k++) {
-      const landmarks = read(TRACK_BODY_POINTS, true);
-      detections.push(
-        wl ? { landmarks, worldLandmarks: read(TRACK_BODY_POINTS, true) } : { landmarks },
-      );
+      const landmarks = empty();
+      for (const j of TRACK_BODY_JOINTS)
+        landmarks[j] = { x: next(), y: next(), z: 0, visibility: next() };
+      if (!wl) {
+        detections.push({ landmarks });
+        continue;
+      }
+      const worldLandmarks = empty();
+      // A 3D point is as trustworthy as the same joint in the picture.
+      for (const j of TRACK_BODY_WORLD_JOINTS)
+        worldLandmarks[j] = {
+          x: next(),
+          y: next(),
+          z: next(),
+          visibility: landmarks[j]!.visibility,
+        };
+      detections.push({ landmarks, worldLandmarks });
     }
     return { task, detections };
   }
@@ -174,11 +207,11 @@ export function decodeTrack(task: TrackTask, encoded: EncodedTrack): TrackDetect
     const side = view.getInt16(2 * i++, true);
     if (side !== 0 && side !== 1) return null;
     const confidence = next();
-    const landmarks = read(TRACK_HAND_POINTS, false);
+    const landmarks = read(TRACK_HAND_POINTS);
     const handedness = side === 1 ? 'Right' : 'Left';
     detections.push(
       wl
-        ? { handedness, confidence, landmarks, worldLandmarks: read(TRACK_HAND_POINTS, false) }
+        ? { handedness, confidence, landmarks, worldLandmarks: read(TRACK_HAND_POINTS) }
         : { handedness, confidence, landmarks },
     );
   }

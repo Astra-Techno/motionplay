@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { HEARTBEAT_INTERVAL_MS, HEARTBEAT_TIMEOUT_MS } from '../../packages/shared/src/index';
+import {
+  HEARTBEAT_INTERVAL_MS,
+  HEARTBEAT_TIMEOUT_MS,
+  PROTOCOL_VERSION,
+} from '../../packages/shared/src/index';
 import {
   CameraCapture,
   CameraError,
@@ -67,12 +71,12 @@ describe('SignalingClient', () => {
     client.connect();
     socket.open();
     expect(client.send({ type: 'create_room' })).toBe(true);
-    expect(JSON.parse(socket.sent[0]!)).toEqual({ v: 1, type: 'create_room' });
+    expect(JSON.parse(socket.sent[0]!)).toEqual({ v: PROTOCOL_VERSION, type: 'create_room' });
     socket.onmessage?.({ data: 'not json' });
     socket.onmessage?.({
-      data: JSON.stringify({ v: 1, type: 'joined', roomId: 'r', role: 'host' }),
+      data: JSON.stringify({ v: PROTOCOL_VERSION, type: 'joined', roomId: 'r', role: 'host' }),
     });
-    expect(got).toEqual([{ v: 1, type: 'joined', roomId: 'r', role: 'host' }]);
+    expect(got).toEqual([{ v: PROTOCOL_VERSION, type: 'joined', roomId: 'r', role: 'host' }]);
   });
 
   it('answers server pings, heartbeats, and times out a silent socket', () => {
@@ -84,8 +88,12 @@ describe('SignalingClient', () => {
     advance(HEARTBEAT_INTERVAL_MS);
     tick();
     expect(JSON.parse(socket.sent.at(-1)!).type).toBe('ping');
-    socket.onmessage?.({ data: JSON.stringify({ v: 1, type: 'ping', nonce: 4 }) });
-    expect(JSON.parse(socket.sent.at(-1)!)).toEqual({ v: 1, type: 'pong', nonce: 4 });
+    socket.onmessage?.({ data: JSON.stringify({ v: PROTOCOL_VERSION, type: 'ping', nonce: 4 }) });
+    expect(JSON.parse(socket.sent.at(-1)!)).toEqual({
+      v: PROTOCOL_VERSION,
+      type: 'pong',
+      nonce: 4,
+    });
     advance(HEARTBEAT_TIMEOUT_MS + 1);
     tick();
     expect(closes).toEqual([{ code: 4000, local: true, reason: 'timeout' }]);

@@ -11,6 +11,7 @@ import {
   TRACK_HAND_POINTS,
   encodeTrack,
   type TrackMessage,
+  PROTOCOL_VERSION,
 } from '../../packages/shared/src/index';
 import {
   PhoneNotReadyError,
@@ -115,7 +116,7 @@ class FakeLocal implements DetectionPipeline<BodyDetection> {
 const pt = { x: 0.25, y: 0.75, z: -0.1, visibility: 0.8 };
 function bodyMsg(seq: number, t: number): TrackMessage {
   return {
-    v: 1,
+    v: PROTOCOL_VERSION,
     type: 'track',
     task: 'body',
     seq,
@@ -286,7 +287,7 @@ describe('message to detections', () => {
   it('turns hand messages into hand detections and refuses mismatched ones', () => {
     const lm = Array.from({ length: TRACK_HAND_POINTS }, () => ({ x: 0.1, y: 0.2, z: 0 }));
     const msg = {
-      v: 1,
+      v: PROTOCOL_VERSION,
       type: 'track',
       task: 'hand',
       seq: 0,

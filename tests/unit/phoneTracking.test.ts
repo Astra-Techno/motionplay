@@ -5,6 +5,7 @@ import {
   decodeTrack,
   type ServerMessage,
   type TrackBody,
+  PROTOCOL_VERSION,
 } from '../../packages/shared/src/index';
 import type { CameraController } from '../../packages/game-kit/src/transport/camera';
 import type {
@@ -14,6 +15,7 @@ import type {
   PhonePeerHandle,
 } from '../../packages/game-kit/src/transport/peer';
 import {
+  PHONE_TRACK_MAX_BUFFERED,
   PHONE_TRACK_MIN_HZ,
   PHONE_TRACK_WARMUP_MS,
   createHostPairing,
@@ -61,7 +63,7 @@ class FakeSignaling implements SignalingChannel {
     this.emit('open', undefined);
   }
   msg(m: Record<string, unknown>): void {
-    this.emit('message', { v: 1, ...m } as ServerMessage);
+    this.emit('message', { v: PROTOCOL_VERSION, ...m } as ServerMessage);
   }
   ofType<T extends ClientOutbound['type']>(type: T): Extract<ClientOutbound, { type: T }>[] {
     return this.sent.filter((m) => m.type === type) as Extract<ClientOutbound, { type: T }>[];
@@ -277,9 +279,26 @@ describe('phone: tracking on the phone', () => {
     expect(s.ofType('track').length - start).toBeLessThanOrEqual(31);
     expect(s.ofType('track').length - start).toBeGreaterThanOrEqual(25);
     const before = s.ofType('track').length;
-    s.buffered = 1_000_000;
+    s.buffered = PHONE_TRACK_MAX_BUFFERED + 1; // about one message still queued
     feed(p, tracker, 30, 500);
     expect(s.ofType('track').length).toBe(before);
+  });
+
+  it('sends every result of a 30 per second camera whose timing wobbles', async () => {
+    const p = phoneSetup();
+    const s = await phoneStreaming(p);
+    s.msg({ type: 'track_request', task: 'body' });
+    await flush();
+    const tracker = p.trackers[0]!;
+    feed(p, tracker, 30, PHONE_TRACK_WARMUP_MS + 100);
+    expect(p.session.getTracking().state).toBe('running');
+    const start = s.ofType('track').length;
+    // 31 ms then 35.67 ms: 30 a second on average, every other one a little early.
+    for (let k = 0; k < 60; k++) {
+      p.advance(k % 2 ? 35.67 : 31);
+      tracker.emit(p.now() - 5);
+    }
+    expect(s.ofType('track').length - start).toBe(60);
   });
 
   it('falls back to video when the phone tracks too slowly', async () => {
