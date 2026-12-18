@@ -47,6 +47,7 @@ const base: Config = {
   lanHost: undefined,
   tlsCertPath: undefined,
   tlsKeyPath: undefined,
+  publicOrigin: undefined,
   roomTtlSeconds: 300,
   webDist,
   warnings: [],
@@ -109,5 +110,15 @@ describe('GET /api/pairing-origin', () => {
     ).start();
     const res = await get(`https://127.0.0.1:${server.port}/api/pairing-origin`);
     expect(JSON.parse(res.body)).toEqual({ origin: null });
+  });
+
+  it('returns the public origin in hosted mode', async () => {
+    server = await createServer(
+      { ...base, mode: 'hosted', publicOrigin: 'https://mp.up.railway.app' },
+      { logLine: () => undefined },
+    ).start();
+    const res = await get(`http://127.0.0.1:${server.port}/api/pairing-origin`);
+    expect(JSON.parse(res.body)).toEqual({ origin: 'https://mp.up.railway.app' });
+    expect(res.headers['content-security-policy']).toContain('wss://mp.up.railway.app');
   });
 });

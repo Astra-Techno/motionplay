@@ -9,7 +9,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 /** apps/server/src -> repo root. */
 export const REPO_ROOT = path.resolve(here, '../../..');
 
-export type ServerMode = 'https' | 'http';
+/**
+ * https: own TLS certificate on the LAN. http: loopback only (development).
+ * hosted: plain HTTP behind a hosting provider's HTTPS proxy (e.g. Railway), reached at PUBLIC_ORIGIN.
+ */
+export type ServerMode = 'https' | 'http' | 'hosted';
 
 export interface Config {
   mode: ServerMode;
@@ -22,6 +26,8 @@ export interface Config {
   /** Absolute paths, HTTPS mode only. */
   tlsCertPath: string | undefined;
   tlsKeyPath: string | undefined;
+  /** Public https origin, hosted mode only (e.g. https://motionplay.up.railway.app). */
+  publicOrigin: string | undefined;
   roomTtlSeconds: number;
   /** Absolute path of the built web app. */
   webDist: string;
@@ -38,6 +44,7 @@ const envSchema = z.object({
   TLS_CERT: z.preprocess(emptyToUndefined, z.string().optional()),
   TLS_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
   LAN_HOST: z.preprocess(emptyToUndefined, z.string().optional()),
+  PUBLIC_ORIGIN: z.preprocess(emptyToUndefined, z.string().optional()),
   PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(65535).default(9443)),
   ROOM_TTL_SECONDS: z.preprocess(
     emptyToUndefined,
@@ -108,6 +115,26 @@ export function loadConfig(
   const webDist = path.resolve(repoRoot, 'apps/web/dist');
   const base = { port: e.PORT, roomTtlSeconds: e.ROOM_TTL_SECONDS, webDist };
 
+  if (e.PUBLIC_ORIGIN !== undefined) {
+    if (e.TLS_CERT !== undefined || e.TLS_KEY !== undefined) {
+      throw new ConfigError(
+        'PUBLIC_ORIGIN is for running behind a hosting provider that handles HTTPS; do not set TLS_CERT/TLS_KEY with it.',
+      );
+    }
+    const publicOrigin = parsePublicOrigin(e.PUBLIC_ORIGIN);
+    if (e.LAN_HOST !== undefined) warnings.push('LAN_HOST is ignored when PUBLIC_ORIGIN is set.');
+    return {
+      ...base,
+      mode: 'hosted',
+      host: '0.0.0.0',
+      lanHost: undefined,
+      tlsCertPath: undefined,
+      tlsKeyPath: undefined,
+      publicOrigin,
+      warnings,
+    };
+  }
+
   if (e.TLS_CERT !== undefined || e.TLS_KEY !== undefined) {
     if (e.TLS_CERT === undefined || e.TLS_KEY === undefined) {
       throw new ConfigError('TLS_CERT and TLS_KEY must both be set (or both unset).');
@@ -133,6 +160,7 @@ export function loadConfig(
       lanHost: e.LAN_HOST,
       tlsCertPath: path.resolve(repoRoot, e.TLS_CERT),
       tlsKeyPath: path.resolve(repoRoot, e.TLS_KEY),
+      publicOrigin: undefined,
       warnings,
     };
   }
@@ -150,6 +178,32 @@ export function loadConfig(
     lanHost: undefined,
     tlsCertPath: undefined,
     tlsKeyPath: undefined,
+    publicOrigin: undefined,
     warnings,
   };
+}
+
+/** PUBLIC_ORIGIN must be a bare https origin (no path, query or fragment) on a real host name. */
+export function parsePublicOrigin(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new ConfigError('PUBLIC_ORIGIN must be a URL like https://motionplay.up.railway.app.');
+  }
+  if (url.protocol !== 'https:') {
+    throw new ConfigError('PUBLIC_ORIGIN must start with https:// (cameras need a secure page).');
+  }
+  if (
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname !== '/' && url.pathname !== '')
+  ) {
+    throw new ConfigError(
+      'PUBLIC_ORIGIN must be only the scheme and host, with no path, query or login.',
+    );
+  }
+  return url.origin;
 }
