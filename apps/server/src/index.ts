@@ -22,6 +22,7 @@ import {
   ConnectionLimiter,
   MAX_CONNECTIONS_PER_IP,
   RATE_LIMIT_DEFAULTS,
+  TRACK_RATE_LIMIT_DEFAULTS,
   TokenBucket,
   clientIp,
   computeAllowedOrigins,
@@ -39,6 +40,8 @@ export interface ServerOptions {
   /** How often rooms and heartbeats are swept. Default 1000. */
   sweepIntervalMs?: number;
   rateLimit?: Partial<RateLimitOptions>;
+  /** Budget for `track` messages (phone-side tracking), apart from everything else. */
+  trackRateLimit?: Partial<Pick<RateLimitOptions, 'refillPerSecond' | 'burst'>>;
   maxConnectionsPerIp?: number;
   /** Override the web build directory (tests). */
   webDist?: string;
@@ -55,6 +58,10 @@ interface Connection extends Peer {
   ws: WebSocket;
   lastSeen: number;
   bucket: TokenBucket;
+  /** `track` messages only. */
+  trackBucket: TokenBucket;
+  /** Ceiling on all messages, checked before parsing. */
+  totalBucket: TokenBucket;
   violations: number;
   onTimeout: () => void;
 }
@@ -76,6 +83,7 @@ export function createServer(
   const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? HEARTBEAT_TIMEOUT_MS;
   const sweepIntervalMs = options.sweepIntervalMs ?? 1000;
   const rate: RateLimitOptions = { ...RATE_LIMIT_DEFAULTS, ...options.rateLimit };
+  const trackRate = { ...TRACK_RATE_LIMIT_DEFAULTS, ...options.trackRateLimit };
   const webDist = options.webDist ?? config.webDist;
   const now = (): number => performance.now();
 
@@ -179,6 +187,12 @@ export function createServer(
         roomId: undefined,
         lastSeen: now(),
         bucket: new TokenBucket(rate.refillPerSecond, rate.burst, now),
+        trackBucket: new TokenBucket(trackRate.refillPerSecond, trackRate.burst, now),
+        totalBucket: new TokenBucket(
+          rate.refillPerSecond + trackRate.refillPerSecond,
+          rate.burst + trackRate.burst,
+          now,
+        ),
         violations: 0,
         onTimeout: () => undefined,
         send(message: Outgoing) {
@@ -207,15 +221,19 @@ export function createServer(
         if (fatal) conn.close();
       };
 
+      const limited = (): void => {
+        conn.violations += 1;
+        const fatal = conn.violations >= rate.maxViolations;
+        if (conn.violations === 1 || fatal)
+          log('rate_limited', { roomId: conn.roomId, role: conn.role });
+        sendError('rate_limited', 'too many messages', fatal);
+      };
+
       ws.on('message', (data: RawData, isBinary: boolean) => {
         conn.lastSeen = now();
         try {
-          if (!conn.bucket.take()) {
-            conn.violations += 1;
-            const fatal = conn.violations >= rate.maxViolations;
-            if (conn.violations === 1 || fatal)
-              log('rate_limited', { roomId: conn.roomId, role: conn.role });
-            sendError('rate_limited', 'too many messages', fatal);
+          if (!conn.totalBucket.take() || (isBinary && !conn.bucket.take())) {
+            limited();
             return;
           }
           if (isBinary) {
@@ -226,6 +244,15 @@ export function createServer(
             Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data as Buffer)
           ).toString('utf8');
           const parsed = parseClientMessage(text);
+          if (parsed.ok && parsed.message.type === 'track') {
+            // A stream of results: one over budget is dropped quietly (the next replaces it).
+            if (conn.trackBucket.take()) manager.handle(conn, parsed.message);
+            return;
+          }
+          if (!conn.bucket.take()) {
+            limited();
+            return;
+          }
           if (!parsed.ok) {
             sendError(parsed.code, parsed.detail, false);
             return;

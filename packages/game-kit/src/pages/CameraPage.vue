@@ -3,7 +3,13 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { RouterLink } from 'vue-router';
 import { CameraCapture, ScreenWakeLock } from '../transport/camera';
 import { createPhonePeer } from '../transport/peer';
-import { createPhoneSession, type PhoneSnapshot } from '../transport/session';
+import {
+  PHONE_TRACKING_OFF,
+  createPhoneSession,
+  type PhoneSnapshot,
+  type PhoneTrackingInfo,
+} from '../transport/session';
+import { createPhoneTracker } from '../input/phoneTracker';
 import { SignalingClient } from '../transport/signaling';
 import { diagLog, isRemoteLogOn, livePeers, rtcVideoStats } from '../diag/remoteLog';
 
@@ -13,6 +19,8 @@ const session = createPhoneSession({
   peerFactory: createPhonePeer,
   cameraFactory: () => new CameraCapture(),
   wakeLock: new ScreenWakeLock(),
+  // Tracks moves on this phone when the game asks; video is the backup.
+  trackerFactory: createPhoneTracker,
 });
 
 const snap = shallowRef<PhoneSnapshot>(session.getSnapshot());
@@ -22,6 +30,27 @@ const switching = ref(false);
 
 const unsubscribe = session.subscribe((s) => {
   snap.value = s;
+});
+const tracking = shallowRef<PhoneTrackingInfo>(PHONE_TRACKING_OFF);
+const unsubscribeTracking = session.subscribeTracking((t) => {
+  tracking.value = t;
+  diagLog('phone_tracking', { task: t.task, state: t.state, reason: t.reason, hz: t.hz });
+});
+/** How this phone helps the game right now (shown while connected). */
+const trackingText = computed(() => {
+  if (state.value !== 'streaming') return '';
+  switch (tracking.value.state) {
+    case 'starting':
+      return 'Getting motion tracking ready on this phone…';
+    case 'running':
+      return 'Tracking your moves on this phone. No video is sent.';
+    case 'unavailable':
+      return tracking.value.reason === 'too_slow'
+        ? 'Sending video to the game (this phone tracks too slowly).'
+        : 'Sending video to the game (motion tracking is not available on this phone).';
+    default:
+      return '';
+  }
 });
 
 const state = computed(() => snap.value.state);
@@ -186,6 +215,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (diagTimer) clearInterval(diagTimer);
   unsubscribe();
+  unsubscribeTracking();
   session.dispose();
 });
 </script>
@@ -198,6 +228,14 @@ onBeforeUnmount(() => {
       {{ statusText }}
     </p>
     <p v-if="detail" class="detail" data-testid="camera-detail">{{ detail }}</p>
+    <p
+      v-if="trackingText"
+      class="hint"
+      :data-tracking="tracking.state"
+      data-testid="phone-tracking"
+    >
+      {{ trackingText }}
+    </p>
     <p v-if="state === 'streaming'" class="hint landscape-hint">
       Tip: turn your phone sideways (landscape) and keep this page open.
     </p>

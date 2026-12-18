@@ -50,6 +50,16 @@ interface Room {
   expiresAt: number;
 }
 
+/** Messages passed unchanged to the other peer of a paired room. Payloads are never logged. */
+const RELAYED: ReadonlySet<ClientMessage['type']> = new Set<ClientMessage['type']>([
+  'offer',
+  'answer',
+  'ice_candidate',
+  'track_request',
+  'track_status',
+  'track',
+]);
+
 export class RoomManager {
   private readonly rooms = new Map<string, Room>();
   private readonly now: () => number;
@@ -89,6 +99,9 @@ export class RoomManager {
       case 'offer':
       case 'answer':
       case 'ice_candidate':
+      case 'track_request':
+      case 'track_status':
+      case 'track':
         return this.relay(peer, message);
       case 'ping':
       case 'pong':
@@ -196,10 +209,7 @@ export class RoomManager {
 
   private relay(peer: Peer, message: ClientMessage): void {
     const room = this.roomOf(peer);
-    if (
-      !room ||
-      (message.type !== 'offer' && message.type !== 'answer' && message.type !== 'ice_candidate')
-    ) {
+    if (!room || !RELAYED.has(message.type)) {
       this.error(peer, 'unauthorized', 'not in a room');
       return;
     }
@@ -209,6 +219,8 @@ export class RoomManager {
     }
     const target = peer === room.host ? room.phone : room.host;
     if (!target) {
+      // Tracking results are a stream: one that finds no host is simply dropped.
+      if (message.type === 'track') return;
       this.error(peer, 'peer_unavailable', 'peer not connected');
       return;
     }

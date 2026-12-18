@@ -164,6 +164,89 @@ describe('signaling server', () => {
     await host.noMessage();
   });
 
+  it('relays phone tracking only from the phone to the host, and requests only from the host', async () => {
+    await boot();
+    const { host, phone } = await pair();
+    host.send({ type: 'track_request', task: 'body' });
+    expect((await phone.next('track_request')).task).toBe('body');
+    phone.send({ type: 'track_status', task: 'body', state: 'running', hz: 24 });
+    expect((await host.next('track_status')).state).toBe('running');
+    phone.send({
+      type: 'track',
+      task: 'body',
+      seq: 0,
+      t: 1000,
+      w: 640,
+      h: 480,
+      ms: 20,
+      n: 0,
+      wl: false,
+      d: '',
+    });
+    expect((await host.next('track')).seq).toBe(0);
+
+    phone.send({ type: 'track_request', task: 'hand' });
+    await phone.nextError('unauthorized');
+    host.send({ type: 'track_status', task: 'body', state: 'running' });
+    await host.nextError('unauthorized');
+    host.send({
+      type: 'track',
+      task: 'body',
+      seq: 1,
+      t: 1,
+      w: 1,
+      h: 1,
+      ms: 0,
+      n: 0,
+      wl: false,
+      d: '',
+    });
+    await host.nextError('unauthorized');
+    await phone.noMessage();
+  });
+
+  it('drops tracking results over their own budget quietly, without closing the socket', async () => {
+    await boot({ trackRateLimit: { refillPerSecond: 1, burst: 3 } });
+    const { host, phone } = await pair();
+    for (let seq = 0; seq < 12; seq++) {
+      phone.send({
+        type: 'track',
+        task: 'body',
+        seq,
+        t: seq,
+        w: 640,
+        h: 480,
+        ms: 5,
+        n: 0,
+        wl: false,
+        d: '',
+      });
+    }
+    await new Promise((r) => setTimeout(r, 200));
+    const relayed = host.messages.filter((m) => m.type === 'track');
+    expect(relayed.length).toBeGreaterThanOrEqual(3);
+    expect(relayed.length).toBeLessThan(12);
+    expect(phone.messages.some((m) => m.type === 'error')).toBe(false);
+    // ordinary messages still work
+    host.send({ type: 'offer', sdp: 'v=0 offer' });
+    expect((await phone.next('offer')).sdp).toBe('v=0 offer');
+  });
+
+  it('does not relay tracking before the phone is approved', async () => {
+    await boot();
+    const host = await connect();
+    host.send({ type: 'create_room' });
+    const { token } = await host.next('room_created');
+    host.send({ type: 'track_request', task: 'body' });
+    await host.nextError('unauthorized');
+    const phone = await connect();
+    phone.send({ type: 'join_room', token });
+    await host.next('join_requested');
+    phone.send({ type: 'track_status', task: 'body', state: 'starting' });
+    await phone.nextError('unauthorized');
+    await host.noMessage();
+  });
+
   it('rejects relay before approval', async () => {
     await boot();
     const host = await connect();

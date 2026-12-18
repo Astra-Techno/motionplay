@@ -16,10 +16,15 @@
  */
 import {
   DEFAULT_ROOM_TTL_SECONDS,
+  TRACK_MAX_HZ,
   buildCameraUrl,
+  encodeTrack,
   extractTokenFromFragment,
   type ErrorCode,
   type ServerMessage,
+  type TrackMessage,
+  type TrackTask,
+  type TrackUnavailableReason,
 } from '../../../shared/src/index';
 import type { Unsubscribe } from '@mp/motion-core';
 import { CameraError, type CameraController, type WakeLockController } from './camera';
@@ -31,6 +36,7 @@ import type {
   PhonePeerHandle,
 } from './peer';
 import type { SignalingChannel } from './signaling';
+import type { PhoneTracker, PhoneTrackResult } from '../input/phoneTracker';
 
 // ===========================================================================
 // Retry policy (shared by both sides)
@@ -72,6 +78,25 @@ export type HostPairingState =
 
 export type HostFailureCode = 'connection_failed' | 'signaling_closed' | 'server_error';
 
+/**
+ * Tracking on the phone itself (it sends landmarks instead of video). `off` until a page
+ * asks for it and a phone is paired; `unavailable` means the video is used instead.
+ */
+export interface PhoneTrackingInfo {
+  readonly task: TrackTask | null;
+  readonly state: 'off' | 'starting' | 'running' | 'unavailable';
+  readonly reason: TrackUnavailableReason | null;
+  /** Results per second the phone reported. */
+  readonly hz: number;
+}
+
+export const PHONE_TRACKING_OFF: PhoneTrackingInfo = {
+  task: null,
+  state: 'off',
+  reason: null,
+  hz: 0,
+};
+
 export interface HostPairingSnapshot {
   readonly state: HostPairingState;
   /** QR payload; set once the room exists (and kept while the room is valid). */
@@ -83,6 +108,8 @@ export interface HostPairingSnapshot {
   readonly failure: { readonly code: HostFailureCode; readonly message: string } | null;
   /** Why the phone left (server reason), in phone_left. */
   readonly leftReason: string | null;
+  /** The phone's own tracking. While it runs, `streaming` needs no video. */
+  readonly phoneTracking: PhoneTrackingInfo;
 }
 
 export interface HostPairingDeps {
@@ -97,6 +124,8 @@ export interface HostPairingDeps {
   resolveOrigin?: () => Promise<string | null>;
   /** Monotonic ms clock. Defaults to performance.now. */
   now?: () => number;
+  /** Model the phone should run as soon as it pairs (null: video only until requested). */
+  trackTask?: TrackTask | null;
 }
 
 export interface HostPairing {
@@ -109,6 +138,13 @@ export interface HostPairing {
    * socket and a new room.
    */
   retry(): void;
+  /**
+   * Asks the phone to run this model itself and send landmarks (null: video only). Kept and
+   * sent again whenever a phone (re)joins.
+   */
+  requestTracking(task: TrackTask | null): void;
+  /** Results from the phone's own tracking, for the task last requested. */
+  subscribeTrack(listener: (message: TrackMessage) => void): Unsubscribe;
   /** Idempotent. Closes the socket and peer. */
   dispose(): void;
 }
@@ -126,7 +162,10 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     remoteStream: null,
     failure: null,
     leftReason: null,
+    phoneTracking: PHONE_TRACKING_OFF,
   };
+  const trackListeners = new Set<(m: TrackMessage) => void>();
+  let wantedTask: TrackTask | null = deps.trackTask ?? null;
   let signaling: SignalingChannel | null = null;
   let unsubs: Unsubscribe[] = [];
   let peer: HostPeerHandle | null = null;
@@ -172,13 +211,57 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     dropSignaling();
     paired = false;
     roomLive = false;
-    set({ state: 'failed', failure: { code, message }, remoteStream: null });
+    set({
+      state: 'failed',
+      failure: { code, message },
+      remoteStream: null,
+      phoneTracking: PHONE_TRACKING_OFF,
+    });
+  }
+
+  const phoneTracks = (): boolean => snapshot.phoneTracking.state === 'running';
+
+  function sendTrackRequest(): void {
+    if (!paired || !roomLive) return;
+    signaling?.send({ type: 'track_request', task: wantedTask ?? 'off' });
+    set({
+      phoneTracking: wantedTask
+        ? { task: wantedTask, state: 'starting', reason: null, hz: 0 }
+        : PHONE_TRACKING_OFF,
+    });
+  }
+
+  function onTrackStatus(msg: Extract<ServerMessage, { type: 'track_status' }>): void {
+    if (!paired || msg.task !== wantedTask) return; // an answer to an older request
+    const running = msg.state === 'running';
+    const state = running ? 'running' : msg.state === 'starting' ? 'starting' : 'unavailable';
+    set({
+      phoneTracking: { task: msg.task, state, reason: msg.reason ?? null, hz: msg.hz ?? 0 },
+      ...(running && snapshot.state === 'negotiating' ? { state: 'streaming' as const } : {}),
+    });
+    // The phone sends video again by itself; if there is no video link (it failed while the
+    // phone tracked, e.g. on another network), try one now.
+    if (state === 'unavailable' && !peer && roomLive) {
+      renegotiations = 0;
+      beginNegotiation();
+    }
   }
 
   /** ICE or negotiation failed. With the phone still in the room, send a fresh offer after a short wait. */
   function peerFailed(message: string): void {
     dropPeer();
     clearTimer();
+    if (paired && roomLive && phoneTracks()) {
+      // No video link (normal across networks), but the phone sends its moves: keep playing.
+      set({ state: 'streaming', remoteStream: null, failure: null });
+      return;
+    }
+    if (paired && roomLive && snapshot.phoneTracking.state === 'starting') {
+      // The phone is still loading its model: wait for it. If it cannot track, its
+      // 'unavailable' answer starts a fresh video offer (onTrackStatus).
+      set({ state: 'negotiating', remoteStream: null, failure: null });
+      return;
+    }
     if (!paired || !roomLive || renegotiations >= HOST_RENEGOTIATE_MAX) {
       set({
         state: 'failed',
@@ -221,7 +304,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     };
     const created = deps.peerFactory(events);
     peer = created;
-    set({ state: 'negotiating', remoteStream: null, failure: null });
+    set({ state: phoneTracks() ? 'streaming' : 'negotiating', remoteStream: null, failure: null });
     void created.start();
   }
 
@@ -267,7 +350,13 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
         dropPeer();
         paired = false;
         signaling?.send({ type: 'approve_join', requestId: msg.requestId, approved: true });
-        set({ state: 'negotiating', remoteStream: null, failure: null, leftReason: null });
+        set({
+          state: 'negotiating',
+          remoteStream: null,
+          failure: null,
+          leftReason: null,
+          phoneTracking: PHONE_TRACKING_OFF,
+        });
         return;
       case 'joined':
         if (msg.role === 'host' && roomLive) {
@@ -275,7 +364,25 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
           renegotiations = 0;
           set({ expiresAtMs: null });
           beginNegotiation();
+          if (wantedTask) sendTrackRequest(); // a new phone starts with video only
         }
+        return;
+      case 'track_status':
+        onTrackStatus(msg);
+        return;
+      case 'track':
+        if (!paired || msg.task !== wantedTask) return;
+        if (
+          snapshot.phoneTracking.state === 'off' ||
+          snapshot.phoneTracking.state === 'unavailable'
+        )
+          return;
+        if (snapshot.phoneTracking.state !== 'running') {
+          onTrackStatus({ v: msg.v, type: 'track_status', task: msg.task, state: 'running' });
+        }
+        for (const l of [...trackListeners]) l(msg);
+        return;
+      case 'track_request':
         return;
       case 'offer':
         return;
@@ -303,6 +410,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
             expiresAtMs: now() + snapshot.ttlSeconds * 1000,
           });
         }
+        set({ phoneTracking: PHONE_TRACKING_OFF });
         return;
       }
       case 'error':
@@ -339,6 +447,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       remoteStream: null,
       failure: null,
       leftReason: null,
+      phoneTracking: PHONE_TRACKING_OFF,
     });
     timer = setTimeout(() => {
       timer = null;
@@ -372,6 +481,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       remoteStream: null,
       failure: null,
       leftReason: null,
+      phoneTracking: PHONE_TRACKING_OFF,
     });
     channel.connect();
   }
@@ -403,8 +513,20 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
         connect();
       }
     },
+    requestTracking(task) {
+      if (disposed || task === wantedTask) return;
+      wantedTask = task;
+      sendTrackRequest();
+    },
+    subscribeTrack(listener) {
+      trackListeners.add(listener);
+      return () => {
+        trackListeners.delete(listener);
+      };
+    },
     dispose() {
       if (disposed) return;
+      trackListeners.clear();
       clearTimer();
       dropPeer();
       dropSignaling();
@@ -488,8 +610,20 @@ export interface VisibilityLike {
   subscribe(listener: () => void): Unsubscribe;
 }
 
+/** Phone: below this many results per second, the phone sends video instead of moves. */
+export const PHONE_TRACK_MIN_HZ = 10;
+/** Phone: how long the model runs before its speed is judged. */
+export const PHONE_TRACK_WARMUP_MS = 2000;
+/** Phone: skip a result while this much is still queued on the socket (a slow uplink). */
+export const PHONE_TRACK_MAX_BUFFERED = 16_384;
+
 export interface PhoneSessionDeps {
   signalingFactory: () => SignalingChannel;
+  /**
+   * Runs the tracking model on this phone when the game asks for it. Without it the
+   * phone always sends video (the game is told tracking is unsupported).
+   */
+  trackerFactory?: () => PhoneTracker;
   peerFactory: PhonePeerFactory;
   cameraFactory: () => CameraController;
   /** Keeps the screen on from the moment pairing starts (optional). */
@@ -518,6 +652,9 @@ export interface PhoneSession {
   switchCamera(): Promise<void>;
   canSwitchCamera(): Promise<boolean>;
   getLocalStream(): MediaStream | null;
+  /** Tracking on this phone: `running` means moves are sent and video is paused. */
+  getTracking(): PhoneTrackingInfo;
+  subscribeTracking(listener: (info: PhoneTrackingInfo) => void): Unsubscribe;
   /** stop() plus listener cleanup. Idempotent. */
   dispose(): void;
 }
@@ -598,9 +735,185 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   /** Automatic restarts since the capture last had a usable (live, unmuted) track. */
   let cameraRestarts = 0;
 
+  // --- Tracking on this phone (the game asks with track_request) ---
+  const trackingListeners = new Set<(info: PhoneTrackingInfo) => void>();
+  let tracking: PhoneTrackingInfo = PHONE_TRACKING_OFF;
+  /** What the game asked for (kept across reconnects; cleared by teardownAll). */
+  let trackTask: TrackTask | null = null;
+  let tracker: PhoneTracker | null = null;
+  let trackerUnsub: Unsubscribe | null = null;
+  let trackerLoadedAt: number | null = null;
+  let trackerTimer: ReturnType<typeof setTimeout> | null = null;
+  let trackSeq = 0;
+  let lastTrackSentAt = -Infinity;
+  const trackArrivals: number[] = [];
+
   function set(next: PhoneSnapshot): void {
     snapshot = next;
     for (const l of [...listeners]) l(snapshot);
+  }
+
+  function setTracking(next: PhoneTrackingInfo): void {
+    tracking = next;
+    for (const l of [...trackingListeners]) l(tracking);
+  }
+
+  /** While the model runs (or loads) a failed video link is not a reason to reconnect. */
+  const trackingActive = (): boolean =>
+    tracking.state === 'running' || tracking.state === 'starting';
+
+  function sendTrackStatus(): void {
+    if (!tracking.task || tracking.state === 'off') return;
+    signaling?.send({
+      type: 'track_status',
+      task: tracking.task,
+      state: tracking.state,
+      ...(tracking.reason ? { reason: tracking.reason } : {}),
+      ...(tracking.state === 'running' ? { hz: Math.round(tracking.hz) } : {}),
+    });
+  }
+
+  function clearTrackerTimer(): void {
+    if (trackerTimer !== null) clearTimeout(trackerTimer);
+    trackerTimer = null;
+  }
+
+  /** Stops the model and sends video again. The game's request (trackTask) is kept. */
+  function stopTracker(): void {
+    clearTrackerTimer();
+    trackerUnsub?.();
+    trackerUnsub = null;
+    tracker?.stop();
+    tracker = null;
+    trackerLoadedAt = null;
+    trackArrivals.length = 0;
+    void peer?.setVideoPaused?.(false);
+  }
+
+  function trackingUnavailable(task: TrackTask, reason: TrackUnavailableReason): void {
+    stopTracker();
+    setTracking({ task, state: 'unavailable', reason, hz: 0 });
+    sendTrackStatus();
+  }
+
+  function measuredHz(): number {
+    const cutoff = now() - 1000;
+    while (trackArrivals.length > 0 && trackArrivals[0]! < cutoff) trackArrivals.shift();
+    return trackArrivals.length;
+  }
+
+  /** After the warm-up: fast enough to replace the video, or back to video. */
+  function judgeSpeed(task: TrackTask): void {
+    if (tracker === null || tracking.task !== task || tracking.state !== 'starting') return;
+    const hz = measuredHz();
+    if (hz < PHONE_TRACK_MIN_HZ) {
+      trackingUnavailable(task, 'too_slow');
+      return;
+    }
+    setTracking({ task, state: 'running', reason: null, hz });
+    sendTrackStatus();
+    void peer?.setVideoPaused?.(true); // moves replace the video now
+  }
+
+  function onTrackResult(task: TrackTask, result: PhoneTrackResult): void {
+    if (result.detections.task !== task) return;
+    const t = now();
+    trackArrivals.push(t);
+    if (tracking.state === 'starting') {
+      if (trackerLoadedAt !== null && t - trackerLoadedAt >= PHONE_TRACK_WARMUP_MS)
+        judgeSpeed(task);
+      return;
+    }
+    if (tracking.state !== 'running' || !signaling) return;
+    if (t - lastTrackSentAt < 1000 / TRACK_MAX_HZ - 2) return; // the server's rate
+    if ((signaling.bufferedAmount?.() ?? 0) > PHONE_TRACK_MAX_BUFFERED) return; // slow uplink
+    if (result.width < 1 || result.height < 1) return;
+    const encoded = encodeTrack(result.detections);
+    const sent = signaling.send({
+      type: 'track',
+      task,
+      seq: trackSeq++,
+      t: Math.max(0, result.timestampMs),
+      w: Math.min(8192, Math.round(result.width)),
+      h: Math.min(8192, Math.round(result.height)),
+      ms: Math.min(10_000, Math.max(0, Math.round(result.inferenceMs))),
+      ...encoded,
+    });
+    if (sent) lastTrackSentAt = t;
+  }
+
+  /** Starts the model for the requested task once the camera runs. */
+  function startTracker(): void {
+    const task = trackTask;
+    if (!task || tracker || disposed) return;
+    // Already found unusable on this phone: keep sending video until the game asks again.
+    if (tracking.task === task && tracking.state === 'unavailable') return;
+    const stream = camera?.getStream();
+    if (!stream || !liveTrack()) {
+      // The camera is still starting: beginStreaming() calls this again.
+      setTracking({ task, state: 'starting', reason: null, hz: 0 });
+      sendTrackStatus();
+      return;
+    }
+    if (!deps.trackerFactory) {
+      trackingUnavailable(task, 'unsupported');
+      return;
+    }
+    let created: PhoneTracker;
+    try {
+      created = deps.trackerFactory();
+    } catch {
+      trackingUnavailable(task, 'unsupported');
+      return;
+    }
+    tracker = created;
+    trackArrivals.length = 0;
+    setTracking({ task, state: 'starting', reason: null, hz: 0 });
+    sendTrackStatus();
+    trackerUnsub = created.subscribe((r) => {
+      if (tracker === created) onTrackResult(task, r);
+    });
+    created.start(task, stream).then(
+      () => {
+        if (tracker !== created) return;
+        trackerLoadedAt = now();
+        // Also judge without results (a phone too slow to finish any in time).
+        trackerTimer = setTimeout(() => {
+          trackerTimer = null;
+          if (tracker === created) judgeSpeed(task);
+        }, PHONE_TRACK_WARMUP_MS + 500);
+      },
+      (err: unknown) => {
+        if (tracker !== created) return;
+        const code = (err as { code?: unknown } | null)?.code;
+        trackingUnavailable(
+          task,
+          code === 'model_load_failed' || code === 'wasm_load_failed'
+            ? 'model_load_failed'
+            : code === 'unsupported'
+              ? 'unsupported'
+              : 'error',
+        );
+      },
+    );
+  }
+
+  /** The game's track_request. */
+  function onTrackRequest(task: TrackTask | 'off'): void {
+    if (task === 'off') {
+      trackTask = null;
+      stopTracker();
+      setTracking(PHONE_TRACKING_OFF);
+      return;
+    }
+    if (task === trackTask && tracking.task === task && tracking.state !== 'off') {
+      sendTrackStatus(); // e.g. after a reconnect: tell the game where it stands
+      return;
+    }
+    stopTracker();
+    trackTask = task;
+    setTracking({ task, state: 'starting', reason: null, hz: 0 });
+    startTracker();
   }
 
   function clearTimers(): void {
@@ -655,6 +968,9 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
 
   function teardownAll(): void {
     teardownLink();
+    stopTracker();
+    trackTask = null;
+    if (tracking.state !== 'off') setTracking(PHONE_TRACKING_OFF);
     watchTrack(null);
     cameraStart = null;
     cameraEverStarted = false;
@@ -704,6 +1020,9 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
       case 'ice_candidate':
         void peer?.handleSignal({ type: 'ice_candidate', candidate: msg.candidate });
         return;
+      case 'track_request':
+        onTrackRequest(msg.task);
+        return;
       case 'peer_left':
         fail('host_left', 'The game closed the connection. Scan the new QR code on the screen.');
         return;
@@ -718,6 +1037,20 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
     }
   }
 
+  /**
+   * The video link failed. Normal across networks while the phone sends its own moves:
+   * drop the peer and keep the link. Otherwise reconnect as before.
+   */
+  function videoLinkFailed(message: string): void {
+    if (trackingActive()) {
+      peer?.dispose();
+      peer = null;
+      peerUsed = false;
+      return;
+    }
+    fail('connection_failed', message);
+  }
+
   /** Creates a fresh peer, replacing any earlier one (also used for a host renegotiation's new offer). */
   function createPeer(): PhonePeerHandle {
     peer?.dispose();
@@ -729,18 +1062,18 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
       onState: (state) => {
         if (peer !== created || myEpoch !== epoch) return;
         if (state === 'connected') resetRetryBudget();
-        else if (state === 'failed') {
-          fail('connection_failed', 'Could not connect to the game over the local network.');
-        }
+        else if (state === 'failed')
+          videoLinkFailed('Could not connect to the game over the local network.');
       },
       onError: (error) => {
-        if (peer === created && myEpoch === epoch) fail('connection_failed', error.message);
+        if (peer === created && myEpoch === epoch) videoLinkFailed(error.message);
       },
     });
     peer = created;
     peerUsed = false;
     const track = liveTrack();
     if (track) void created.setTrack(track);
+    if (tracking.state === 'running') void created.setVideoPaused?.(true);
     return created;
   }
 
@@ -788,7 +1121,10 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
         const track = await startCamera();
         if (myEpoch !== epoch) return;
         await peer?.setTrack(track);
+        const stream = camera?.getStream();
+        if (tracker && stream) tracker.setStream(stream);
       }
+      if (myEpoch === epoch) startTracker();
       if (myEpoch === epoch && snapshot.state === 'starting_camera') {
         set({ state: 'streaming', error: null });
         checkCamera(); // a reused track may be muted
@@ -957,6 +1293,7 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
         const track = stream.getVideoTracks()[0];
         if (track) {
           watchTrack(track);
+          tracker?.setStream(stream);
           await peer?.setTrack(track);
         }
       } catch (err) {
@@ -970,9 +1307,17 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
       return (await camera?.canSwitch()) ?? false;
     },
     getLocalStream: () => camera?.getStream() ?? null,
+    getTracking: () => tracking,
+    subscribeTracking(listener) {
+      trackingListeners.add(listener);
+      return () => {
+        trackingListeners.delete(listener);
+      };
+    },
     dispose() {
       if (disposed) return;
       teardownAll();
+      trackingListeners.clear();
       clearMuteTimer();
       disposed = true;
       offVisibility();
