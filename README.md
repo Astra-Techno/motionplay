@@ -24,4 +24,4 @@ Set `PUBLIC_ORIGIN` to the site's public https address, for example `https://mot
 - Start command: `npm start`
 - Health check: `/healthz`
 
-Webcam play works from anywhere. Using a phone as the camera still needs the phone and the computer on the same Wi-Fi, because the video goes directly between them and never through the server.
+Webcam play works from anywhere. A phone used as the camera tracks the player itself and sends only the moves through the server, so it works from any network. Only phones that cannot track fall back to sending video, which needs the phone and the computer on the same Wi-Fi, because the video goes directly between them and never through the server. See `docs/phone-camera.md`.
