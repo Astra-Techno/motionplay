@@ -23,6 +23,7 @@ import {
   MAX_CONNECTIONS_PER_IP,
   RATE_LIMIT_DEFAULTS,
   TokenBucket,
+  clientIp,
   computeAllowedOrigins,
   isOriginAllowed,
   redact,
@@ -100,6 +101,7 @@ export function createServer(
       mode: config.mode,
       port,
       lanHost: config.lanHost,
+      publicOrigin: config.publicOrigin,
     });
 
     // --- HTTP app -----------------------------------------------------------
@@ -114,7 +116,11 @@ export function createServer(
       res.set('Cache-Control', 'no-store');
       res.json({
         origin:
-          config.mode === 'https' && config.lanHost ? `https://${config.lanHost}:${port}` : null,
+          config.mode === 'hosted'
+            ? (config.publicOrigin ?? null)
+            : config.mode === 'https' && config.lanHost
+              ? `https://${config.lanHost}:${port}`
+              : null,
       });
     });
     installDiagLog(app, options.diagLogPath ?? (process.env['DIAG_LOG'] || undefined));
@@ -156,7 +162,7 @@ export function createServer(
         log('upgrade_rejected_origin');
         return reject(socket, '403 Forbidden');
       }
-      const ip = req.socket.remoteAddress ?? 'unknown';
+      const ip = clientIp(config.mode, req.headers, req.socket.remoteAddress);
       if (!limiter.tryAcquire(ip)) {
         log('upgrade_rejected_cap');
         return reject(socket, '429 Too Many Requests');
@@ -291,6 +297,7 @@ async function main(): Promise<void> {
   console.log(
     `MotionPlay server listening on ${scheme}://${config.lanHost ?? config.host}:${running.port} (${config.mode.toUpperCase()} mode)`,
   );
+  if (config.publicOrigin) console.log(`Public address: ${config.publicOrigin}`);
   let closing = false;
   const shutdown = (signal: string): void => {
     if (closing) return;

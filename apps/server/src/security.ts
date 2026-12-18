@@ -17,9 +17,11 @@ export function isPrivateIPv4(value: string): boolean {
 }
 
 export interface OriginConfig {
-  mode: 'https' | 'http';
+  mode: 'https' | 'http' | 'hosted';
   port: number;
   lanHost?: string | undefined;
+  /** Hosted mode: the one public https origin pages are served from. */
+  publicOrigin?: string | undefined;
 }
 
 /** Vite dev server origins (desktop-side development; the dev proxy keeps the browser's Origin). */
@@ -28,7 +30,9 @@ const VITE_DEV_ORIGINS = ['http://localhost:5180', 'http://127.0.0.1:5180'];
 /** Origins allowed to open the signaling WebSocket. Compared exactly (scheme, host, port). */
 export function computeAllowedOrigins(cfg: OriginConfig): ReadonlySet<string> {
   const origins: string[] = [];
-  if (cfg.mode === 'https') {
+  if (cfg.mode === 'hosted') {
+    if (cfg.publicOrigin) origins.push(cfg.publicOrigin);
+  } else if (cfg.mode === 'https') {
     if (cfg.lanHost) origins.push(`https://${cfg.lanHost}:${cfg.port}`);
     origins.push(`https://localhost:${cfg.port}`, `https://127.0.0.1:${cfg.port}`);
   } else {
@@ -39,6 +43,23 @@ export function computeAllowedOrigins(cfg: OriginConfig): ReadonlySet<string> {
     );
   }
   return new Set(origins);
+}
+
+/**
+ * The client address used for per-IP connection limits. Behind a hosting proxy every socket comes
+ * from the proxy, so hosted mode reads the address the proxy reports (Railway sets X-Real-IP).
+ */
+export function clientIp(
+  mode: OriginConfig['mode'],
+  headers: Record<string, string | string[] | undefined>,
+  remoteAddress: string | undefined,
+): string {
+  if (mode === 'hosted') {
+    const real = headers['x-real-ip'];
+    const value = Array.isArray(real) ? real[0] : real;
+    if (typeof value === 'string' && value.trim() !== '') return value.trim();
+  }
+  return remoteAddress ?? 'unknown';
 }
 
 /** Missing or unknown Origin is rejected. */

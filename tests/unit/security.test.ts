@@ -5,6 +5,7 @@ import {
   ConnectionLimiter,
   TokenBucket,
   buildCsp,
+  clientIp,
   computeAllowedOrigins,
   generateRoomToken,
   isOriginAllowed,
@@ -88,6 +89,22 @@ describe('origins and CSP', () => {
     expect(isOriginAllowed('http://127.0.0.1:9443', o)).toBe(true);
     expect(isOriginAllowed('https://localhost:9443', o)).toBe(false);
   });
+  it('hosted mode allows only the public origin', () => {
+    const o = computeAllowedOrigins({
+      mode: 'hosted',
+      port: 8080,
+      publicOrigin: 'https://mp.up.railway.app',
+    });
+    expect([...o]).toEqual(['https://mp.up.railway.app']);
+    expect(isOriginAllowed('http://localhost:8080', o)).toBe(false);
+    expect(buildCsp(o)).toContain('wss://mp.up.railway.app');
+  });
+  it('hosted mode limits by the address the proxy reports', () => {
+    expect(clientIp('hosted', { 'x-real-ip': ' 203.0.113.7 ' }, '10.0.0.1')).toBe('203.0.113.7');
+    expect(clientIp('hosted', {}, '10.0.0.1')).toBe('10.0.0.1');
+    expect(clientIp('http', { 'x-real-ip': '203.0.113.7' }, '127.0.0.1')).toBe('127.0.0.1');
+    expect(clientIp('https', { 'x-real-ip': '203.0.113.7' }, undefined)).toBe('unknown');
+  });
   it('CSP is restrictive', () => {
     const csp = buildCsp(computeAllowedOrigins({ mode: 'https', port: 9443, lanHost: '10.0.0.2' }));
     expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
@@ -138,6 +155,28 @@ describe('config', () => {
     );
     expect(() => loadConfig({ TLS_CERT: 'c' }, opts)).toThrow(ConfigError);
     expect(() => loadConfig({ PORT: 'abc' }, opts)).toThrow(ConfigError);
+  });
+  it('PUBLIC_ORIGIN selects hosted mode on all interfaces', () => {
+    const c = loadConfig({ PUBLIC_ORIGIN: 'https://mp.up.railway.app/', PORT: '8080' }, opts);
+    expect(c).toMatchObject({
+      mode: 'hosted',
+      host: '0.0.0.0',
+      port: 8080,
+      publicOrigin: 'https://mp.up.railway.app',
+    });
+  });
+  it('PUBLIC_ORIGIN must be a bare https origin without TLS settings', () => {
+    for (const bad of [
+      'http://mp.example',
+      'https://mp.example/app',
+      'https://mp.example/?a=1',
+      'nope',
+    ]) {
+      expect(() => loadConfig({ PUBLIC_ORIGIN: bad }, opts)).toThrow(ConfigError);
+    }
+    expect(() =>
+      loadConfig({ PUBLIC_ORIGIN: 'https://mp.example', TLS_CERT: 'c', TLS_KEY: 'k' }, opts),
+    ).toThrow(ConfigError);
     expect(loadConfig({ TLS_CERT: 'c', TLS_KEY: 'k' }, opts).host).toBe('0.0.0.0');
   });
   it('parses env files', () => {
