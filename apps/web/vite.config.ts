@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue';
 import { fileURLToPath, URL } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import type { Plugin } from 'vite';
+import { checkAssets, readManifest } from '../../scripts/assets.mjs';
 
 /**
  * Dev only: MediaPipe's module worker does `import('/wasm/*.js')`, which Vite
@@ -31,8 +32,39 @@ function servePublicWasmRaw(): Plugin {
   };
 }
 
+/**
+ * Build only: refuse to build without the MediaPipe wasm and tracking models that
+ * scripts/asset-manifest.json lists. Without them a build looks fine and only breaks
+ * when the camera opens, so a deploy must fail here instead.
+ */
+function requireTrackingAssets(): Plugin {
+  let publicDir = '';
+  return {
+    name: 'mp-require-tracking-assets',
+    apply: 'build',
+    configResolved(config) {
+      publicDir = config.publicDir;
+    },
+    async buildStart() {
+      const manifest = await readManifest();
+      if (!manifest)
+        throw new Error(
+          'scripts/asset-manifest.json is missing, so the tracking assets cannot be checked.',
+        );
+      const problems = await checkAssets({ publicDir, manifest });
+      if (problems.length > 0) {
+        throw new Error(
+          'Tracking assets are missing or wrong, so the camera games would not work:\n' +
+            problems.map((p) => `  - ${p}`).join('\n') +
+            '\nRun `npm run setup:assets` (from the repo root), then build again.',
+        );
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [servePublicWasmRaw(), vue()],
+  plugins: [servePublicWasmRaw(), requireTrackingAssets(), vue()],
   resolve: {
     alias: {
       '@mp/motion-core': fileURLToPath(new URL('../../packages/motion-core/src', import.meta.url)),
