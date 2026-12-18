@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROOM_TOKEN_REGEX } from '../../packages/shared/src/index';
 import { loadConfig, parseEnvFile, ConfigError } from '../../apps/server/src/config';
@@ -148,7 +149,7 @@ describe('config', () => {
       mode: 'https',
       host: '192.168.1.5',
       port: 9000,
-      tlsCertPath: '/repo/c.pem',
+      tlsCertPath: path.resolve('/repo', 'c.pem'), // D:\repo\c.pem on Windows
     });
     expect(() => loadConfig({ TLS_CERT: 'c', TLS_KEY: 'k', LAN_HOST: '8.8.8.8' }, opts)).toThrow(
       ConfigError,
