@@ -13,6 +13,8 @@ export * from './predict';
 export * from './tracking/index';
 export * from './body/index';
 export * from './tracking/frameScheduler';
+export * from './tracking/pipeline';
+export * from './tracking/remoteClock';
 export * from './tracking/handLandmarker';
 export * from './tracking/landmarkerClient';
 export * from './tracking/handPose';

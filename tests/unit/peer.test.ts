@@ -214,6 +214,22 @@ describe('PhonePeer', () => {
     expect(pc.sender.replaceTrack).toHaveBeenCalledWith(next);
   });
 
+  it('pauses and resumes the video without renegotiating, also before the answer', async () => {
+    const pc = new FakePc();
+    const phone = new PhonePeer(events().ev, () => pc);
+    await phone.setTrack(track);
+    await phone.setVideoPaused(true); // the phone tracks: no video from the start
+    await phone.handleSignal({ type: 'offer', sdp: 'o' });
+    await flush();
+    expect(pc.sender.replaceTrack).toHaveBeenLastCalledWith(null);
+    const next = { kind: 'video', id: 'n' } as unknown as MediaStreamTrack;
+    await phone.setTrack(next); // a camera switch while paused sends nothing
+    expect(pc.sender.replaceTrack).toHaveBeenLastCalledWith(null);
+    await phone.setVideoPaused(false);
+    expect(pc.sender.replaceTrack).toHaveBeenLastCalledWith(next);
+    expect(pc.log.filter((l) => l === 'createAnswer')).toHaveLength(1);
+  });
+
   it('dispose is idempotent and does not stop the camera track', () => {
     const pc = new FakePc();
     const stop = vi.fn();

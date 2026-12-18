@@ -9,7 +9,7 @@ import type { FrameProvider, HandDetection, TrackingFrame, Unsubscribe } from '.
 import { defaultMotionConfig as defaultConfig, type TrackingConfig } from '../config';
 import type { TrackingStats } from './frameScheduler';
 import { HandIdentityTracker, type IdentityConfig, type IdentityStats } from './identity';
-import { createDetectionPipeline, type PipelineOptions } from './pipeline';
+import { createDetectionPipeline, type DetectionPipeline, type PipelineOptions } from './pipeline';
 
 export * from './handFeatures';
 export * from './identity';
@@ -22,6 +22,11 @@ export interface HandTrackingOptions extends PipelineOptions<HandDetection> {
   config?: TrackingConfig;
   /** Identity overrides, e.g. `{ handednessInverted: true }`. */
   identity?: Partial<IdentityConfig>;
+  /**
+   * Ready-made detections instead of running the model here (e.g. the paired phone tracks
+   * and sends landmarks). The frame provider is then not used and may be null.
+   */
+  pipeline?: DetectionPipeline<HandDetection>;
 }
 
 export interface HandTrackingStats {
@@ -44,16 +49,22 @@ export interface HandTracking {
 }
 
 export function createHandTracking(
-  frameProvider: FrameProvider,
+  frameProvider: FrameProvider | null,
   options: HandTrackingOptions = {},
 ): HandTracking {
   const tracker = new HandIdentityTracker(options.identity);
   const listeners = new Set<(frame: TrackingFrame) => void>();
-  const pipeline = createDetectionPipeline<HandDetection>(frameProvider, {
-    ...options,
-    config: options.config ?? defaultConfig.tracking,
-    task: 'hand',
-  });
+  const pipeline =
+    options.pipeline ??
+    (() => {
+      if (!frameProvider)
+        throw new Error('createHandTracking needs a frame provider or a pipeline');
+      return createDetectionPipeline<HandDetection>(frameProvider, {
+        ...options,
+        config: options.config ?? defaultConfig.tracking,
+        task: 'hand',
+      });
+    })();
   pipeline.subscribe((detections) => {
     const frame = tracker.update(detections);
     for (const l of [...listeners]) l(frame);

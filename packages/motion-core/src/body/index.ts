@@ -1,7 +1,11 @@
 /** Body tracking: FrameProvider -> scheduler -> pose model -> `BodyMotion` -> moves and joints. */
 import type { FrameProvider, Unsubscribe } from '../types';
 import { defaultMotionConfig, type TrackingConfig } from '../config';
-import { createDetectionPipeline, type PipelineOptions } from '../tracking/pipeline';
+import {
+  createDetectionPipeline,
+  type DetectionPipeline,
+  type PipelineOptions,
+} from '../tracking/pipeline';
 import type { TrackingStats } from '../tracking/frameScheduler';
 import { BodyMotion, type BodyMotionOptions } from './bodyMotion';
 import type { BodyDetection, BodyFrame, BodyState } from './types';
@@ -15,6 +19,11 @@ export { mapPoseResult, DEFAULT_BODY_MODEL_PATH } from './bodyLandmarker';
 export interface BodyTrackingOptions extends PipelineOptions<BodyDetection> {
   readonly config?: TrackingConfig;
   readonly motion?: BodyMotionOptions;
+  /**
+   * Ready-made results instead of running the model here (e.g. the paired phone tracks and
+   * sends landmarks). The frame provider is then not used and may be null.
+   */
+  readonly pipeline?: DetectionPipeline<BodyDetection>;
 }
 
 export interface BodyTracking {
@@ -30,16 +39,12 @@ export interface BodyTracking {
 }
 
 export function createBodyTracking(
-  provider: FrameProvider,
+  provider: FrameProvider | null,
   options: BodyTrackingOptions = {},
 ): BodyTracking {
   const motion = new BodyMotion(options.motion);
   const listeners = new Set<(f: BodyFrame) => void>();
-  const pipeline = createDetectionPipeline<BodyDetection>(provider, {
-    ...options,
-    config: options.config ?? defaultMotionConfig.tracking,
-    task: 'body',
-  });
+  const pipeline = options.pipeline ?? localPipeline(provider, options);
   pipeline.subscribe((result) => {
     const frame = motion.update(result.detections[0] ?? null, result.timestampMs);
     for (const l of [...listeners]) l(frame);
@@ -62,4 +67,16 @@ export function createBodyTracking(
     getState: () => motion.getState(),
     getStats: () => pipeline.getStats(),
   };
+}
+
+function localPipeline(
+  provider: FrameProvider | null,
+  options: BodyTrackingOptions,
+): DetectionPipeline<BodyDetection> {
+  if (!provider) throw new Error('createBodyTracking needs a frame provider or a pipeline');
+  return createDetectionPipeline<BodyDetection>(provider, {
+    ...options,
+    config: options.config ?? defaultMotionConfig.tracking,
+    task: 'body',
+  });
 }

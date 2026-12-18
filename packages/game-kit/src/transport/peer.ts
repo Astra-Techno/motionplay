@@ -41,6 +41,11 @@ export interface HostPeerHandle extends PeerHandle {
 export interface PhonePeerHandle extends PeerHandle {
   /** Provides the camera track (first call) or swaps it (later calls). */
   setTrack(track: MediaStreamTrack): Promise<void>;
+  /**
+   * Stops (true) or resumes (false) sending video without renegotiating, while the
+   * phone sends its own tracking results instead. The camera itself keeps running.
+   */
+  setVideoPaused?(paused: boolean): Promise<void>;
 }
 
 export type HostPeerFactory = (events: PeerEvents) => HostPeerHandle;
@@ -278,6 +283,7 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
   private resolveTrack: (() => void) | null = null;
   private readonly trackReady: Promise<void>;
   private offerSeen = false;
+  private paused = false;
 
   constructor(events: PeerEvents, factory: PeerConnectionFactory = defaultPeerConnectionFactory) {
     super(events, factory);
@@ -294,13 +300,25 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
       this.resolveTrack?.();
       return;
     }
-    if (this.sender) {
+    if (this.sender && !this.paused) {
       try {
         await this.sender.replaceTrack(track);
         await tuneSender(this.sender, track);
       } catch {
         this.fail('Could not switch the camera.');
       }
+    }
+  }
+
+  async setVideoPaused(paused: boolean): Promise<void> {
+    if (this.disposed || paused === this.paused) return;
+    this.paused = paused;
+    if (!this.sender) return; // applied when the answer adds the track
+    try {
+      await this.sender.replaceTrack(paused ? null : this.track);
+      if (!paused && this.track) await tuneSender(this.sender, this.track);
+    } catch {
+      /* the next switch tries again; tracking results still flow */
     }
   }
 
@@ -321,7 +339,8 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
       if (!answer.sdp) throw new Error('empty answer');
       this.events.onSignal({ type: 'answer', sdp: answer.sdp });
       this.releaseLocalCandidates();
-      void tuneSender(this.sender, this.track);
+      if (this.paused) void this.sender.replaceTrack(null).catch(() => undefined);
+      else void tuneSender(this.sender, this.track);
     } catch {
       this.fail('Could not answer the connection offer.');
     }

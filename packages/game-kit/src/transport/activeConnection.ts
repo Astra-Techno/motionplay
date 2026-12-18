@@ -4,9 +4,15 @@
  * Disconnect, or the Home page). Framework-free.
  */
 import type { Unsubscribe } from '@mp/motion-core';
+import type { TrackMessage, TrackTask } from '../../../shared/src/index';
 import { RemoteVideoFrameProvider } from '../input/frameProvider';
 import { createHostPeer } from './peer';
-import { createHostPairing, type HostPairing } from './session';
+import {
+  PHONE_TRACKING_OFF,
+  createHostPairing,
+  type HostPairing,
+  type PhoneTrackingInfo,
+} from './session';
 import { SignalingClient } from './signaling';
 
 export interface ActiveConnection {
@@ -20,10 +26,23 @@ export interface ActiveConnection {
   getProvider(): RemoteVideoFrameProvider | null;
   /** Called when the provider is created, and with null when the connection is disposed. */
   subscribeProvider(listener: (provider: RemoteVideoFrameProvider | null) => void): Unsubscribe;
-  /** True while a remote stream is attached (false while the phone is away). */
+  /**
+   * True while the phone is usable: a remote video stream is attached, or the
+   * phone is tracking on its own and sending moves (false while the phone is away).
+   */
   isLive(): boolean;
   subscribeLive(listener: (live: boolean) => void): Unsubscribe;
+  /** The phone's own tracking state (off, starting, running, unavailable). */
+  getTracking(): PhoneTrackingInfo;
+  subscribeTracking(listener: (info: PhoneTrackingInfo) => void): Unsubscribe;
+  /** Tracking results the phone sends, as they arrive. `arrivalMs` is performance.now. */
+  subscribeTrackFrames(listener: (message: TrackMessage, arrivalMs: number) => void): Unsubscribe;
+  /** Asks the phone to run this model (null: video only). The game's own pipeline calls this. */
+  requestTracking(task: TrackTask | null): void;
 }
+
+/** What a newly paired phone is asked to track. The games read the body; the Playground asks for hands. */
+export const DEFAULT_PHONE_TRACK_TASK: TrackTask = 'body';
 
 let active: ActiveConnection | null = null;
 let teardown: (() => void) | null = null;
@@ -59,11 +78,21 @@ function build(): ActiveConnection {
     signalingFactory: () => new SignalingClient(),
     peerFactory: createHostPeer,
     resolveOrigin: () => fetchPairingOrigin(),
+    trackTask: DEFAULT_PHONE_TRACK_TASK,
   });
   let provider: RemoteVideoFrameProvider | null = null;
   let providerStream: MediaStream | null = null;
   const providerListeners = new Set<(p: RemoteVideoFrameProvider | null) => void>();
   const liveListeners = new Set<(live: boolean) => void>();
+  const trackingListeners = new Set<(info: PhoneTrackingInfo) => void>();
+  let tracking: PhoneTrackingInfo = PHONE_TRACKING_OFF;
+  let live = false;
+  const updateLive = (): void => {
+    const next = providerStream !== null || tracking.state === 'running';
+    if (next === live) return;
+    live = next;
+    for (const l of [...liveListeners]) l(next);
+  };
   const emit = (): void => {
     for (const l of [...providerListeners]) l(provider);
   };
@@ -75,10 +104,22 @@ function build(): ActiveConnection {
     emit();
   };
   const unsub = pairing.subscribe((snap) => {
-    const live = snap.state === 'streaming' || snap.state === 'negotiating';
-    const stream = live ? snap.remoteStream : null;
-    if (stream === providerStream) return;
-    const wasLive = providerStream !== null;
+    const linked = snap.state === 'streaming' || snap.state === 'negotiating';
+    const nextTracking = linked ? snap.phoneTracking : PHONE_TRACKING_OFF;
+    if (
+      nextTracking.state !== tracking.state ||
+      nextTracking.task !== tracking.task ||
+      nextTracking.reason !== tracking.reason ||
+      nextTracking.hz !== tracking.hz
+    ) {
+      tracking = nextTracking;
+      for (const l of [...trackingListeners]) l(tracking);
+    }
+    const stream = linked ? snap.remoteStream : null;
+    if (stream === providerStream) {
+      updateLive();
+      return;
+    }
     providerStream = stream;
     if (provider) {
       // Same provider, new (or no) stream: tracking, calibration and the game stay subscribed.
@@ -88,20 +129,30 @@ function build(): ActiveConnection {
       emit();
       provider.start().catch(() => undefined); // status carries the error
     }
-    if (wasLive !== (stream !== null)) {
-      for (const l of [...liveListeners]) l(stream !== null);
-    }
+    updateLive();
   });
   teardown = () => {
     unsub();
     dropProvider();
     liveListeners.clear();
+    trackingListeners.clear();
     pairing.dispose();
   };
   return {
     pairing,
     getProvider: () => provider,
-    isLive: () => providerStream !== null,
+    isLive: () => live,
+    getTracking: () => tracking,
+    subscribeTracking(listener) {
+      trackingListeners.add(listener);
+      return () => {
+        trackingListeners.delete(listener);
+      };
+    },
+    subscribeTrackFrames(listener) {
+      return pairing.subscribeTrack((message) => listener(message, performance.now()));
+    },
+    requestTracking: (task) => pairing.requestTracking(task),
     subscribeLive(listener) {
       liveListeners.add(listener);
       return () => {

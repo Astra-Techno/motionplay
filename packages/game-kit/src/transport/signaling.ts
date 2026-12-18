@@ -41,6 +41,8 @@ export interface SignalingChannel {
   connect(): void;
   /** Returns false (and drops the message) if the socket is not open. */
   send(message: ClientOutbound): boolean;
+  /** Bytes queued but not yet sent (0 if unknown). Lets frequent senders skip a frame. */
+  bufferedAmount?(): number;
   on<E extends SignalingEvent>(
     event: E,
     listener: (payload: SignalingEventMap[E]) => void,
@@ -52,6 +54,8 @@ export interface SignalingChannel {
 /** Subset of WebSocket used here (injectable for tests). */
 export interface SocketLike {
   readonly readyState: number;
+  /** Bytes queued on the socket (WebSocket has it; test fakes may not). */
+  readonly bufferedAmount?: number;
   onopen: ((ev: unknown) => void) | null;
   onmessage: ((ev: { data: unknown }) => void) | null;
   onclose: ((ev: { code: number }) => void) | null;
@@ -132,6 +136,10 @@ export class SignalingClient implements SignalingChannel {
     } catch {
       return false;
     }
+  }
+
+  bufferedAmount(): number {
+    return this.socket?.bufferedAmount ?? 0;
   }
 
   on<E extends SignalingEvent>(

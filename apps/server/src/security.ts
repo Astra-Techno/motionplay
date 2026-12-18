@@ -111,6 +111,15 @@ export const RATE_LIMIT_DEFAULTS = {
   maxViolations: 20,
 } as const;
 
+/**
+ * Separate budget for `track` messages (phone-side tracking results, up to TRACK_MAX_HZ per
+ * second). Over-budget results are dropped quietly: the next one replaces them anyway.
+ */
+export const TRACK_RATE_LIMIT_DEFAULTS = {
+  refillPerSecond: 35,
+  burst: 50,
+} as const;
+
 export interface RateLimitOptions {
   refillPerSecond: number;
   burst: number;

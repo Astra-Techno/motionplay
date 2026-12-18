@@ -1,6 +1,29 @@
-# Phone camera (WebRTC over the LAN)
+# Phone camera
 
-Use this when the computer has no webcam, or you simply prefer the phone. The phone streams its camera to the computer over Wi-Fi (WebRTC, no cloud); hand tracking still runs on the computer, and video never leaves your network.
+Use this when the computer has no webcam, or you simply prefer the phone. By default the phone tracks the player itself and sends only the moves (see below). Phones that cannot track stream their camera to the computer over Wi-Fi instead (WebRTC, no cloud), and tracking runs on the computer. Video never leaves your network.
+
+## Tracking on the phone (default)
+
+When the phone pairs, the computer asks it to run body tracking itself (`track_request`). The phone loads
+the same MediaPipe model, tracks its own camera and sends only the landmarks: one compact message per
+result (`track`, Int16 fixed-point points in base64, about 0.7 kB for one body or two hands), at most
+30 per second. The MotionPlay server passes these messages between the paired phone and computer, so the
+two do **not** need to share a Wi-Fi network: any HTTPS host running the server works. While the phone
+tracks, it pauses its video (no video is sent at all), and the computer feeds the landmarks into the same
+smoothing and move detection as local tracking, timed by the phone's capture clock.
+
+The phone shows "Tracking your moves on this phone. No video is sent." Phones that cannot track fall back
+to sending video (the old path below), which needs the same Wi-Fi:
+
+- the model does not load, or the browser cannot read camera frames (no tracker);
+- after a 2 s warm-up the phone tracks fewer than 10 results per second ("too slow").
+
+If the direct video link fails while the phone is tracking, nothing changes: tracking keeps going over the
+server. Message rate is limited on the server (35 per second, bursts of 50, extra messages dropped quietly),
+only the paired phone may send them, and only to its own computer.
+
+Not yet verified on real phones: tracking speed on phones, delay across networks, and whether the phone's
+camera orientation matches the video path in every case.
 
 ## Why HTTPS
 
@@ -39,7 +62,7 @@ Without `TLS_CERT` and `TLS_KEY` the server runs plain HTTP on `127.0.0.1` only.
 ## Troubleshooting
 
 - "Phone camera needs a secure page": the host page was opened over plain HTTP on a LAN address. Open the `https://` address instead.
-- Pairing fails or the phone says it cannot reach the game: the phone and computer must be on the same Wi-Fi (not a guest network or mobile data), and the firewall must allow the port.
+- Pairing fails or the phone says it cannot reach the game (video fallback only): the phone and computer must be on the same Wi-Fi (not a guest network or mobile data), and the firewall must allow the port.
 - The camera asks again after a screen lock: tap **Tap to resume camera** on the phone; the link stays valid.
 - Phone drops mid-play: the playground keeps running and shows the QR code again; scan it or reopen the phone page.
 - The phone camera only works while the camera page stays open on the phone.

@@ -55,6 +55,13 @@ let providerUnsubs: (() => void)[] = [];
 let clock: ReturnType<typeof setInterval> | null = null;
 
 const state = computed(() => snap.value?.state ?? 'connecting');
+/** The phone runs the tracking model itself and sends moves (no video needed). */
+const phoneTracks = computed(
+  () => state.value === 'streaming' && snap.value?.phoneTracking.state === 'running',
+);
+const phoneReady = computed(
+  () => phoneTracks.value || (state.value === 'streaming' && gotFrame.value),
+);
 const showQr = computed(() => state.value === 'waiting_for_phone' || state.value === 'phone_left');
 const cameraUrl = computed(() => snap.value?.cameraUrl ?? '');
 const cameraHostIsLoopback = computed(() => {
@@ -86,7 +93,7 @@ const statusKind = computed<'waiting' | 'connected' | 'camera-on' | 'failed' | '
     case 'negotiating':
       return 'connected';
     case 'streaming':
-      return gotFrame.value ? 'camera-on' : 'connected';
+      return phoneReady.value ? 'camera-on' : 'connected';
     default:
       return 'failed';
   }
@@ -102,7 +109,7 @@ const statusText = computed(() => {
     case 'connected':
       return 'Phone connected';
     case 'camera-on':
-      return 'Phone camera is on';
+      return phoneTracks.value ? 'Your phone is tracking your moves' : 'Phone camera is on';
     default:
       return snap.value?.failure?.message ?? 'Pairing failed.';
   }
@@ -146,16 +153,13 @@ watch(state, (s) => {
 });
 watch(state, (s) => diagLog('pairing_state', { state: s }), { immediate: true });
 
-// As soon as the phone streams and a frame arrived, play with the phone frames.
-watch(
-  () => state.value === 'streaming' && gotFrame.value,
-  (ready) => {
-    if (!ready || keepConnection) return;
-    keepConnection = true;
-    saveLastSource('phone');
-    void router.replace(gameRoute(game.id, 'phone'));
-  },
-);
+// As soon as the phone tracks, or streams and a frame arrived, play with the phone.
+watch(phoneReady, (ready) => {
+  if (!ready || keepConnection) return;
+  keepConnection = true;
+  saveLastSource('phone');
+  void router.replace(gameRoute(game.id, 'phone'));
+});
 
 function startPhone(): void {
   step.value = 'phone';

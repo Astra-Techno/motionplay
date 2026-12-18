@@ -1,0 +1,310 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  BodyDetection,
+  DetectionFrame,
+  DetectionPipeline,
+  FrameProvider,
+  FrameProviderStatus,
+} from '@mp/motion-core';
+import {
+  TRACK_BODY_POINTS,
+  TRACK_HAND_POINTS,
+  encodeTrack,
+  type TrackMessage,
+} from '../../packages/shared/src/index';
+import {
+  PhoneNotReadyError,
+  bodyDetectionsFromTrack,
+  createPhonePipeline,
+  handDetectionsFromTrack,
+  type PhonePipelineLink,
+} from '../../packages/game-kit/src/input/phonePipeline';
+import {
+  PHONE_TRACKING_OFF,
+  type PhoneTrackingInfo,
+} from '../../packages/game-kit/src/transport/session';
+
+class FakeProvider {
+  readonly kind = 'webrtc' as const;
+  readonly sourceId = 'webrtc:phone';
+  status: FrameProviderStatus = { state: 'starting' };
+  private listeners = new Set<(s: FrameProviderStatus) => void>();
+  getStatus(): FrameProviderStatus {
+    return this.status;
+  }
+  subscribeStatus(l: (s: FrameProviderStatus) => void): () => void {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  }
+  setStatus(s: FrameProviderStatus): void {
+    this.status = s;
+    for (const l of [...this.listeners]) l(s);
+  }
+  getPreviewElement(): null {
+    return null;
+  }
+}
+
+class FakeLink implements PhonePipelineLink {
+  tracking: PhoneTrackingInfo = PHONE_TRACKING_OFF;
+  provider: FakeProvider | null = null;
+  requested: (string | null)[] = [];
+  private tl = new Set<(i: PhoneTrackingInfo) => void>();
+  private fl = new Set<(m: TrackMessage, a: number) => void>();
+  private pl = new Set<(p: FrameProvider | null) => void>();
+  getTracking = (): PhoneTrackingInfo => this.tracking;
+  subscribeTracking(l: (i: PhoneTrackingInfo) => void): () => void {
+    this.tl.add(l);
+    return () => this.tl.delete(l);
+  }
+  subscribeTrackFrames(l: (m: TrackMessage, a: number) => void): () => void {
+    this.fl.add(l);
+    return () => this.fl.delete(l);
+  }
+  requestTracking(task: 'body' | 'hand' | null): void {
+    this.requested.push(task);
+  }
+  getProvider = (): FrameProvider | null => this.provider as unknown as FrameProvider | null;
+  subscribeProvider(l: (p: FrameProvider | null) => void): () => void {
+    this.pl.add(l);
+    return () => this.pl.delete(l);
+  }
+  setTracking(state: PhoneTrackingInfo['state'], task: 'body' | 'hand' = 'body'): void {
+    this.tracking = { task, state, reason: null, hz: 0 };
+    for (const l of [...this.tl]) l(this.tracking);
+  }
+  setProvider(p: FakeProvider | null): void {
+    this.provider = p;
+    for (const l of [...this.pl]) l(p as unknown as FrameProvider | null);
+  }
+  frame(m: TrackMessage, arrival: number): void {
+    for (const l of [...this.fl]) l(m, arrival);
+  }
+}
+
+class FakeLocal implements DetectionPipeline<BodyDetection> {
+  started = false;
+  stopped = false;
+  private listeners = new Set<(f: DetectionFrame<BodyDetection>) => void>();
+  async start(): Promise<void> {
+    this.started = true;
+  }
+  stop(): void {
+    this.stopped = true;
+  }
+  subscribe(l: (f: DetectionFrame<BodyDetection>) => void): () => void {
+    this.listeners.add(l);
+    return () => this.listeners.delete(l);
+  }
+  getStats() {
+    return { scheduler: null, fallbackReason: null };
+  }
+  emit(frameId: number): void {
+    for (const l of [...this.listeners]) {
+      l({
+        frameId,
+        sourceId: 'webrtc:phone',
+        timestampMs: frameId,
+        inferenceMs: 30,
+        detections: [],
+      });
+    }
+  }
+}
+
+const pt = { x: 0.25, y: 0.75, z: -0.1, visibility: 0.8 };
+function bodyMsg(seq: number, t: number): TrackMessage {
+  return {
+    v: 1,
+    type: 'track',
+    task: 'body',
+    seq,
+    t,
+    w: 480,
+    h: 640,
+    ms: 22,
+    ...encodeTrack({
+      task: 'body',
+      detections: [
+        {
+          landmarks: Array.from({ length: TRACK_BODY_POINTS }, () => pt),
+          worldLandmarks: Array.from({ length: TRACK_BODY_POINTS }, () => pt),
+        },
+      ],
+    }),
+  } as TrackMessage;
+}
+
+function setup() {
+  let now = 0;
+  const link = new FakeLink();
+  const locals: FakeLocal[] = [];
+  const pipeline = createPhonePipeline<BodyDetection>(link, {
+    task: 'body',
+    decode: bodyDetectionsFromTrack,
+    createLocal: () => {
+      const l = new FakeLocal();
+      locals.push(l);
+      return l;
+    },
+    now: () => now,
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+  });
+  const frames: DetectionFrame<BodyDetection>[] = [];
+  pipeline.subscribe((f) => frames.push(f));
+  return {
+    link,
+    locals,
+    pipeline,
+    frames,
+    advance: async (ms: number) => {
+      now += ms;
+      await vi.advanceTimersByTimeAsync(ms);
+    },
+    now: () => now,
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('phone pipeline', () => {
+  it('asks the phone for body tracking and uses its moves, mapped to this clock', async () => {
+    const h = setup();
+    const started = h.pipeline.start();
+    expect(h.link.requested).toEqual(['body']);
+    h.link.setTracking('running');
+    await started;
+    expect(h.pipeline.getMode()).toBe('phone');
+    // The phone clock is 50 s behind; frames 33 ms apart arrive with uneven delay.
+    h.link.frame(bodyMsg(0, 100), 50_140);
+    h.link.frame(bodyMsg(1, 133), 50_210);
+    h.link.frame(bodyMsg(2, 166), 50_215);
+    expect(h.frames).toHaveLength(3);
+    expect(h.frames[1]!.timestampMs - h.frames[0]!.timestampMs).toBeCloseTo(33, 5);
+    expect(h.frames[2]!.timestampMs - h.frames[1]!.timestampMs).toBeCloseTo(33, 5);
+    const d = h.frames[0]!.detections[0]!;
+    expect(d.landmarks).toHaveLength(TRACK_BODY_POINTS);
+    expect(d.landmarks[0]!.x).toBeCloseTo(0.25, 4);
+    expect(d.landmarks[0]!.visibility).toBeCloseTo(0.8, 4);
+    expect(d.worldLandmarks).toHaveLength(TRACK_BODY_POINTS);
+    expect(d.sourceWidth).toBe(480);
+    expect(d.sourceHeight).toBe(640);
+    expect(d.timestampMs).toBe(h.frames[0]!.timestampMs);
+    expect(h.frames[0]!.inferenceMs).toBe(22);
+    // No model was loaded on this computer.
+    expect(h.locals).toHaveLength(0);
+  });
+
+  it('drops late or repeated results', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    h.link.frame(bodyMsg(5, 100), 1000);
+    h.link.frame(bodyMsg(5, 100), 1001);
+    h.link.frame(bodyMsg(4, 66), 1002);
+    h.link.frame(bodyMsg(6, 133), 1040);
+    expect(h.frames.map((f) => f.frameId)).toEqual([5, 6]);
+  });
+
+  it('tracks the video on this computer while the phone cannot, and switches back', async () => {
+    const h = setup();
+    const provider = new FakeProvider();
+    h.link.setProvider(provider);
+    const started = h.pipeline.start();
+    provider.setStatus({ state: 'live' });
+    await started;
+    expect(h.pipeline.getMode()).toBe('video');
+    expect(h.locals).toHaveLength(1);
+    expect(h.locals[0]!.started).toBe(true);
+    h.locals[0]!.emit(1);
+    expect(h.frames.map((f) => f.frameId)).toEqual([1]);
+
+    h.link.setTracking('running');
+    expect(h.pipeline.getMode()).toBe('phone');
+    h.locals[0]!.emit(2); // stray video frames are ignored now
+    h.link.frame(bodyMsg(10, 500), 2000);
+    expect(h.frames.map((f) => f.frameId)).toEqual([1, 10]);
+
+    h.link.setTracking('unavailable');
+    expect(h.pipeline.getMode()).toBe('video');
+    h.locals[0]!.emit(3);
+    expect(h.frames.map((f) => f.frameId)).toEqual([1, 10, 3]);
+    expect(h.locals).toHaveLength(1); // the same model is reused
+  });
+
+  it('gives up after 10 s with nothing from the phone', async () => {
+    const h = setup();
+    const started = h.pipeline.start();
+    const result = started.catch((e: unknown) => e);
+    await h.advance(10_000);
+    expect(await result).toBeInstanceOf(PhoneNotReadyError);
+  });
+
+  it('waits up to 30 s while the phone says its model is loading', async () => {
+    const h = setup();
+    h.link.setTracking('starting');
+    const started = h.pipeline.start();
+    let settled = false;
+    started.then(
+      () => (settled = true),
+      () => (settled = true),
+    );
+    await h.advance(20_000);
+    expect(settled).toBe(false);
+    h.link.setTracking('running');
+    await started;
+    expect(h.pipeline.getMode()).toBe('phone');
+  });
+
+  it('reports phone numbers only in phone mode, and stops cleanly', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    expect(h.pipeline.getPhoneStats()).toBeNull();
+    for (let i = 0; i < 5; i++) h.link.frame(bodyMsg(i, i * 33), h.now() + i * 33);
+    await h.advance(200);
+    expect(h.pipeline.getPhoneStats()).toMatchObject({
+      hz: 5,
+      inferenceMs: 22,
+      frames: 5,
+      sourceWidth: 480,
+      sourceHeight: 640,
+    });
+    h.pipeline.stop();
+    h.link.frame(bodyMsg(9, 400), h.now());
+    expect(h.frames).toHaveLength(5);
+  });
+});
+
+describe('message to detections', () => {
+  it('turns hand messages into hand detections and refuses mismatched ones', () => {
+    const lm = Array.from({ length: TRACK_HAND_POINTS }, () => ({ x: 0.1, y: 0.2, z: 0 }));
+    const msg = {
+      v: 1,
+      type: 'track',
+      task: 'hand',
+      seq: 0,
+      t: 0,
+      w: 640,
+      h: 360,
+      ms: 9,
+      ...encodeTrack({
+        task: 'hand',
+        detections: [{ handedness: 'Right', confidence: 0.9, landmarks: lm }],
+      }),
+    } as TrackMessage;
+    const hands = handDetectionsFromTrack(msg, 1234)!;
+    expect(hands).toHaveLength(1);
+    expect(hands[0]).toMatchObject({ handedness: 'Right', timestampMs: 1234, sourceWidth: 640 });
+    expect(hands[0]!.landmarks).toHaveLength(TRACK_HAND_POINTS);
+    expect(hands[0]!.worldLandmarks).toBeUndefined();
+    expect(bodyDetectionsFromTrack(msg, 0)).toBeNull();
+    expect(handDetectionsFromTrack({ ...msg, n: 2 }, 0)).toBeNull();
+  });
+});

@@ -111,7 +111,7 @@ function errorMessage(err: unknown): string {
     case 'insecure_context':
       return 'The camera needs a secure (HTTPS) page.';
     case 'connection_failed':
-      return 'The phone camera video did not arrive. Check that the phone and this computer are on the same Wi-Fi, then press Try again.';
+      return 'Nothing arrived from the phone. Keep the camera page open on the phone, then press Try again. Phones that cannot track by themselves send video, which needs the same Wi-Fi as this computer.';
     case 'model_load_failed':
       return 'The body-tracking model could not be loaded. Check your connection and try again.';
     default:

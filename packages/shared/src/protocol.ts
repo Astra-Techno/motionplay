@@ -11,6 +11,7 @@
  * Never log tokens, SDP or ICE candidates.
  */
 import { z } from 'zod';
+import { TRACK_MAX_DATA_LENGTH, TRACK_MAX_DETECTIONS, TRACK_TASKS } from './trackCodec.js';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -177,6 +178,70 @@ export const pongSchema = z.strictObject({
 });
 
 // ---------------------------------------------------------------------------
+// Phone-side tracking (relayed within a paired room, like offer/answer)
+// ---------------------------------------------------------------------------
+
+/** The phone sends at most this many `track` messages per second. */
+export const TRACK_MAX_HZ = 30;
+/** Why the phone cannot track by itself (the host then uses the video). */
+export const TRACK_UNAVAILABLE_REASONS = [
+  /** This page or browser cannot run the model (old browser, no WebAssembly). */
+  'unsupported',
+  'model_load_failed',
+  /** Fewer results per second than play needs. */
+  'too_slow',
+  /** No camera stream to track. */
+  'camera',
+  'error',
+] as const;
+export type TrackUnavailableReason = (typeof TRACK_UNAVAILABLE_REASONS)[number];
+export const TRACK_STATES = ['starting', 'running', 'unavailable', 'stopped'] as const;
+export type TrackState = (typeof TRACK_STATES)[number];
+
+/** Host -> phone: run this model on the phone, or `off` to stop (video only). */
+export const trackRequestSchema = z.strictObject({
+  v: version,
+  type: z.literal('track_request'),
+  task: z.enum([...TRACK_TASKS, 'off']),
+});
+/** Phone -> host: where its own tracking stands. */
+export const trackStatusSchema = z.strictObject({
+  v: version,
+  type: z.literal('track_status'),
+  task: z.enum(TRACK_TASKS),
+  state: z.enum(TRACK_STATES),
+  reason: z.enum(TRACK_UNAVAILABLE_REASONS).optional(),
+  /** Results per second the phone achieves. */
+  hz: z.number().min(0).max(240).optional(),
+});
+/**
+ * Phone -> host: one tracking result, landmarks only (see `trackCodec.ts`). `t` is the
+ * capture time on the phone's own clock (performance.now there); the host maps it to its
+ * own clock and never compares it with host times directly.
+ */
+export const trackSchema = z
+  .strictObject({
+    v: version,
+    type: z.literal('track'),
+    task: z.enum(TRACK_TASKS),
+    /** Increases by one per message from the phone's tracker. */
+    seq: z.number().int().nonnegative(),
+    t: z.number().nonnegative().max(1e12),
+    /** Camera frame size the points are normalized to. */
+    w: z.number().int().min(1).max(8192),
+    h: z.number().int().min(1).max(8192),
+    /** How long the phone's model took, in ms. */
+    ms: z.number().min(0).max(10_000),
+    n: z.number().int().min(0).max(2),
+    wl: z.boolean(),
+    d: z
+      .string()
+      .max(TRACK_MAX_DATA_LENGTH)
+      .regex(/^[A-Za-z0-9+/]*={0,2}$/),
+  })
+  .refine((m) => m.n <= TRACK_MAX_DETECTIONS[m.task], { path: ['n'] });
+
+// ---------------------------------------------------------------------------
 // Client -> server only
 // ---------------------------------------------------------------------------
 
@@ -253,6 +318,9 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   offerSchema,
   answerSchema,
   iceCandidateSchema,
+  trackRequestSchema,
+  trackStatusSchema,
+  trackSchema,
   pingSchema,
   pongSchema,
 ]);
@@ -267,6 +335,9 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   iceCandidateSchema,
   peerLeftSchema,
   errorSchema,
+  trackRequestSchema,
+  trackStatusSchema,
+  trackSchema,
   pingSchema,
   pongSchema,
 ]);
@@ -284,6 +355,9 @@ export type PeerLeftMessage = z.infer<typeof peerLeftSchema>;
 export type ErrorMessage = z.infer<typeof errorSchema>;
 export type PingMessage = z.infer<typeof pingSchema>;
 export type PongMessage = z.infer<typeof pongSchema>;
+export type TrackRequestMessage = z.infer<typeof trackRequestSchema>;
+export type TrackStatusMessage = z.infer<typeof trackStatusSchema>;
+export type TrackMessage = z.infer<typeof trackSchema>;
 
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
@@ -303,6 +377,9 @@ export const CLIENT_MESSAGE_SENDERS: Readonly<Record<ClientMessageType, readonly
   offer: ['host'],
   answer: ['phone'],
   ice_candidate: ['host', 'phone'],
+  track_request: ['host'],
+  track_status: ['phone'],
+  track: ['phone'],
   ping: ['unassigned', 'host', 'phone'],
   pong: ['unassigned', 'host', 'phone'],
 };

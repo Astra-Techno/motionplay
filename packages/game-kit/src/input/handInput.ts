@@ -60,7 +60,7 @@ export interface TrackingStatsView {
   readonly trackingHz: number;
   readonly inferenceMs: number;
   /** Where inference runs; null before tracking started or in mock mode. */
-  readonly backend?: 'worker' | 'main' | null;
+  readonly backend?: 'worker' | 'main' | 'phone' | null;
   readonly diag?: TrackingDiagnostics;
 }
 

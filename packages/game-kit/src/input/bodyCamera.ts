@@ -2,14 +2,25 @@
 import {
   TrackingInitError,
   createBodyTracking,
+  createDetectionPipeline,
   defaultMirrorForSource,
+  defaultMotionConfig,
+  type BodyDetection,
   type BodyFrame,
   type BodyState,
   type BodyTracking,
   type DelegateMode,
+  type FrameProvider,
 } from '@mp/motion-core';
-import { createFrameProvider, ownsProvider } from './createFrameProvider';
+import { getActiveConnection } from '../transport/activeConnection';
+import { NoPhoneConnectionError, createFrameProvider, ownsProvider } from './createFrameProvider';
 import { EMPTY_HAND, type HandsSnapshot, type TrackingStatsView } from './handInput';
+import {
+  PhoneNotReadyError,
+  bodyDetectionsFromTrack,
+  createPhonePipeline,
+  type PhonePipeline,
+} from './phonePipeline';
 import {
   PHONE_FIRST_FRAME_MS,
   WebcamTrackingError,
@@ -37,17 +48,37 @@ export function createBodyCamera(
   source: 'webcam' | 'phone',
   options: { delegate?: DelegateMode; trackers?: number } = {},
 ): BodyCamera {
-  // Throws NoPhoneConnectionError for 'phone' without a live pairing (callers handle it).
-  const provider = createFrameProvider(source);
+  const backendOptions = {
+    delegateMode: options.delegate ?? 'auto',
+    // In the app one body takes ~31 ms on the owner's laptop: 17 results/s alone, 29 with two.
+    parallelism: options.trackers ?? defaultTrackers(navigator.hardwareConcurrency),
+  } as const;
+  let phone: PhonePipeline<BodyDetection> | null = null;
+  let provider: FrameProvider | null = null;
+  if (source === 'phone') {
+    // The phone tracks by itself when it can and sends moves; otherwise this computer
+    // tracks the phone's video. Throws NoPhoneConnectionError without a pairing.
+    const conn = getActiveConnection();
+    if (!conn || conn.pairing.getSnapshot().state === 'closed') throw new NoPhoneConnectionError();
+    phone = createPhonePipeline<BodyDetection>(conn, {
+      task: 'body',
+      decode: bodyDetectionsFromTrack,
+      createLocal: (p) =>
+        createDetectionPipeline<BodyDetection>(p, {
+          config: defaultMotionConfig.tracking,
+          task: 'body',
+          backendOptions,
+        }),
+    });
+  } else {
+    provider = createFrameProvider(source);
+  }
   const owned = ownsProvider(source);
-  const mirror = defaultMirrorForSource(provider.kind);
+  const mirror = defaultMirrorForSource(provider?.kind ?? 'webrtc');
   const tracking: BodyTracking = createBodyTracking(provider, {
     motion: { mirror },
-    backendOptions: {
-      delegateMode: options.delegate ?? 'auto',
-      // In the app one body takes ~31 ms on the owner's laptop: 17 results/s alone, 29 with two.
-      parallelism: options.trackers ?? defaultTrackers(navigator.hardwareConcurrency),
-    },
+    backendOptions,
+    ...(phone ? { pipeline: phone } : {}),
   });
   let timer: ReturnType<typeof setInterval> | null = null;
   let stopped = false;
@@ -58,13 +89,24 @@ export function createBodyCamera(
     timer = null;
     tracking.stop();
     // A phone provider belongs to the pairing connection; only stop what we created.
-    if (owned) provider.stop();
+    if (owned) provider?.stop();
   }
 
   function stats(): TrackingStatsView {
+    const remote = phone?.getPhoneStats() ?? null;
+    if (remote) {
+      return {
+        trackingHz: remote.hz,
+        inferenceMs: remote.inferenceMs,
+        backend: 'phone',
+      };
+    }
     const { scheduler: s, fallbackReason } = tracking.getStats();
     if (!s) return { trackingHz: 0, inferenceMs: 0, backend: null };
-    const p = provider as { pollingFallback?: boolean; delivery?: 'track' | 'rvfc' | 'polling' };
+    const p = (phone?.getProvider() ?? provider) as {
+      pollingFallback?: boolean;
+      delivery?: 'track' | 'rvfc' | 'polling';
+    };
     return {
       trackingHz: s.trackingHz,
       inferenceMs: s.inferenceAvgMs,
@@ -77,7 +119,7 @@ export function createBodyCamera(
         mapping: {
           orientation: s.sourceHeight > s.sourceWidth ? 'portrait' : 'landscape',
           aspect: s.sourceHeight > 0 ? s.sourceWidth / s.sourceHeight : 0,
-          sourceKind: provider.kind,
+          sourceKind: phone ? 'webrtc' : (provider?.kind ?? 'webrtc'),
           mirror,
           reach: false,
         },
@@ -89,8 +131,9 @@ export function createBodyCamera(
     async start(): Promise<void> {
       try {
         try {
-          await provider.start();
+          if (provider) await provider.start();
         } catch (err) {
+          if (!provider) throw err;
           const status = provider.getStatus();
           throw status.state === 'error' && status.error
             ? new WebcamTrackingError(mapCameraCode(status.error.code), status.error.message, {
@@ -100,11 +143,18 @@ export function createBodyCamera(
                 cause: err,
               });
         }
-        if (!owned) await waitForLive(provider, PHONE_FIRST_FRAME_MS);
+        if (provider && !owned) await waitForLive(provider, PHONE_FIRST_FRAME_MS);
         if (isStopped()) return;
         try {
           await tracking.start();
         } catch (err) {
+          if (err instanceof PhoneNotReadyError) {
+            throw new WebcamTrackingError(
+              'connection_failed',
+              'The phone did not send moves or video in time.',
+              { cause: err },
+            );
+          }
           const asset =
             err instanceof TrackingInitError &&
             (err.code === 'model_load_failed' || err.code === 'wasm_load_failed');
@@ -130,7 +180,8 @@ export function createBodyCamera(
     subscribe: (listener) => tracking.subscribe(listener),
     getState: () => tracking.getState(),
     recentre: () => tracking.recentre(),
-    getVideoElement: () => provider.getPreviewElement(),
+    // In phone mode the phone sends no video while it tracks: no preview then.
+    getVideoElement: () => (phone?.getProvider() ?? provider)?.getPreviewElement() ?? null,
     getStatsSnapshot: () => ({ left: EMPTY_HAND, right: EMPTY_HAND, stats: stats() }),
   };
 }
