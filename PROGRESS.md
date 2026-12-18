@@ -53,3 +53,5 @@
 - [x] T22 Menu redesign (owner request 2026-12-17): the chosen game's picture fills the screen, games in a row below, big Play button; arrow keys (TV remote), mouse and touch; the choice is kept when coming back. Camera choice page in the same style, smooth change between both. `GameInfo.cover`, `coverSmall`, `featured`.
   - Pictures rendered in Blender from the CC0 models. The covers of Practice and Star Catcher look richer than those games do today.
   - Checked at 1920x1080, 1280x720, 1024x600 and 390x844. NOT verified: a real TV and remote.
+- [x] T23 Fresh-install fixes (Dec 17 review): `npm run setup:assets` now works on a fresh clone (it installs missing wasm and models, pinned by `scripts/asset-manifest.json`; `--check` only checks; `--update` as before). The web build fails when any of those files is missing or wrong (`requireTrackingAssets` in `apps/web/vite.config.ts`). Shared code in `scripts/assets.mjs`, tests in `tests/unit/assets.test.ts`.
+  - Checked on a fresh clone: setup, lint, typecheck, unit tests, build. NOT run: browser tests (no browsers installed here).

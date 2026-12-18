@@ -3,22 +3,31 @@
 // needs a CDN.
 //
 // Usage (from repo root):
-//   node scripts/fetch-assets.mjs            verify existing assets against the manifest
-//   node scripts/fetch-assets.mjs --update   (re)sync assets and rewrite the manifest
+//   node scripts/fetch-assets.mjs            install any missing or wrong files, pinned by the manifest
+//   node scripts/fetch-assets.mjs --check    only check existing files against the manifest (no network, no writes)
+//   node scripts/fetch-assets.mjs --update   (re)sync assets from their sources and rewrite the manifest
 //
+// The default works on a fresh clone: wasm is copied from node_modules/@mediapipe/tasks-vision,
+// models are downloaded, and every file must match scripts/asset-manifest.json before it is kept.
 // If scripts/asset-manifest.json does not exist, the script behaves as --update.
 
-import { createHash } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, readdir, rename, stat, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { copyFile, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {
+  MANIFEST_PATH,
+  PUBLIC_DIR,
+  REPO_ROOT,
+  TASKS_VISION_DIR,
+  checkAssets,
+  fileEntry,
+  installAssets,
+  readManifest,
+  sha256Of,
+} from './assets.mjs';
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TASKS_VISION_DIR = path.join(REPO_ROOT, 'node_modules/@mediapipe/tasks-vision');
 const WASM_SRC_DIR = path.join(TASKS_VISION_DIR, 'wasm');
 const LICENSE_SRC = path.join(TASKS_VISION_DIR, 'LICENSE');
-const PUBLIC_DIR = path.join(REPO_ROOT, 'apps/web/public');
 const WASM_DEST_DIR = path.join(PUBLIC_DIR, 'wasm');
 const MODELS = {
   'models/hand_landmarker.task':
@@ -26,35 +35,20 @@ const MODELS = {
   'models/pose_landmarker_lite.task':
     'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
 };
-const MANIFEST_PATH = path.join(REPO_ROOT, 'scripts/asset-manifest.json');
 
 const args = new Set(process.argv.slice(2));
 const UPDATE = args.has('--update');
+const CHECK = args.has('--check');
 for (const arg of args) {
-  if (arg !== '--update') {
-    fail(`Unknown argument "${arg}". Supported: --update`);
+  if (arg !== '--update' && arg !== '--check') {
+    fail(`Unknown argument "${arg}". Supported: --check, --update`);
   }
 }
+if (UPDATE && CHECK) fail('Use either --check or --update, not both.');
 
 function fail(message) {
   console.error(`fetch-assets: ${message}`);
   process.exit(1);
-}
-
-async function sha256Of(file) {
-  const hash = createHash('sha256');
-  await new Promise((resolve, reject) => {
-    createReadStream(file)
-      .on('data', (chunk) => hash.update(chunk))
-      .on('error', reject)
-      .on('end', resolve);
-  });
-  return hash.digest('hex');
-}
-
-async function fileEntry(file) {
-  const [sha256, info] = await Promise.all([sha256Of(file), stat(file)]);
-  return { sha256, bytes: info.size };
 }
 
 async function readTasksVisionVersion() {
@@ -116,51 +110,47 @@ async function downloadModel(url, dest) {
   console.log(`Downloaded model (${buffer.length} bytes) to ${path.relative(REPO_ROOT, dest)}`);
 }
 
-async function loadManifest() {
-  if (!existsSync(MANIFEST_PATH)) return null;
-  return JSON.parse(await readFile(MANIFEST_PATH, 'utf8'));
+function reportProblems(title, problems) {
+  console.error(`fetch-assets: ${title} (paths are under apps/web/public/):`);
+  for (const p of problems) console.error(`  - ${p}`);
 }
 
-async function verify(manifest, installedVersion) {
-  const problems = [];
-  if (manifest.tasksVisionVersion !== installedVersion) {
-    problems.push(
-      `tasks-vision version mismatch: manifest has ${manifest.tasksVisionVersion}, installed is ${installedVersion}`,
-    );
-  }
-  for (const [rel, expected] of Object.entries(manifest.files)) {
-    const file = path.join(PUBLIC_DIR, rel);
-    if (!existsSync(file)) {
-      problems.push(`missing: apps/web/public/${rel}`);
-      continue;
-    }
-    const actual = await fileEntry(file);
-    if (actual.sha256 !== expected.sha256 || actual.bytes !== expected.bytes) {
-      problems.push(
-        `mismatch: apps/web/public/${rel} (expected sha256 ${expected.sha256}, ${expected.bytes} bytes; ` +
-          `got sha256 ${actual.sha256}, ${actual.bytes} bytes)`,
-      );
-    }
-  }
+async function check(manifest) {
+  const problems = await checkAssets({ manifest });
   if (problems.length > 0) {
-    console.error('fetch-assets: verification FAILED:');
-    for (const p of problems) console.error(`  - ${p}`);
-    console.error('Re-run with --update to resync assets and rewrite the manifest.');
+    reportProblems('check FAILED', problems);
+    console.error('Run `npm run setup:assets` to install them.');
     process.exit(1);
   }
   console.log(
-    `Verified ${Object.keys(manifest.files).length} files against scripts/asset-manifest.json (tasks-vision ${installedVersion}).`,
+    `Checked ${Object.keys(manifest.files).length} files against scripts/asset-manifest.json.`,
+  );
+}
+
+async function install(manifest) {
+  const installedVersion = await readTasksVisionVersion();
+  const problems = await installAssets({
+    manifest,
+    installedVersion,
+    log: (line) => console.log(line),
+  });
+  if (problems.length > 0) {
+    reportProblems('setup FAILED', problems);
+    process.exit(1);
+  }
+  console.log(
+    `All ${Object.keys(manifest.files).length} files match scripts/asset-manifest.json (tasks-vision ${installedVersion}).`,
   );
 }
 
 async function main() {
-  const installedVersion = await readTasksVisionVersion();
-  const manifest = await loadManifest();
+  const manifest = await readManifest();
 
-  if (manifest && !UPDATE) {
-    await verify(manifest, installedVersion);
-    return;
-  }
+  if (manifest && CHECK) return check(manifest);
+  if (manifest && !UPDATE) return install(manifest);
+  if (CHECK) fail('scripts/asset-manifest.json is missing; nothing to check against.');
+
+  const installedVersion = await readTasksVisionVersion();
 
   // Write mode: sync assets, then hash and write the manifest.
   const wasmFiles = await listWasmFiles();
