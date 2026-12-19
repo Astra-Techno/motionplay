@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BODY,
   BodyMotion,
+  type BodyConfig,
   mapPoseResult,
   type BodyDetection,
   type BodyEvent,
@@ -97,12 +98,12 @@ function body(pose: Pose, p: Player, t: number): BodyDetection {
 }
 
 class Session {
-  readonly motion = new BodyMotion();
   readonly events: BodyEvent[] = [];
   t = 1000;
   constructor(
     readonly player: Player = CHILD,
     readonly hz = 30,
+    readonly motion = new BodyMotion(),
   ) {}
   frame(pose: Pose | null): BodyState {
     this.t += 1000 / this.hz;
@@ -439,6 +440,84 @@ describe('BodyMotion', () => {
     };
     expect(width(0.1)).toBeGreaterThan(50);
     expect(width(0.1)).toBeCloseTo(width(0.35), 0);
+  });
+});
+
+/** Smooth start and stop, like a real limb. */
+const smooth = (k: number): number => {
+  const u = Math.min(1, Math.max(0, k));
+  return u * u * u * (10 - 15 * u + 6 * u * u);
+};
+
+/** Milliseconds from the start of the movement to its first event, and how many events came. */
+function timing(
+  config: Partial<BodyConfig>,
+  hz: number,
+  ms: number,
+  at: (k: number) => Pose,
+): { ms: number | null; names: string[] } {
+  const s = new Session(CHILD, hz, new BodyMotion({ config })).ready();
+  const start = s.t;
+  s.play(ms, at);
+  s.play(800, () => ({}));
+  const first = s.events[0];
+  return { ms: first ? first.timestampMs - start : null, names: s.names() };
+}
+
+describe('BodyMotion early triggers', () => {
+  const moves: Array<[string, string, number, (k: number) => Pose]> = [
+    ['dodge right', 'a quick step', 300, (k) => ({ step: 0.8 * smooth(k) })],
+    ['jump', 'a quick hop', 400, (k) => ({ up: 0.5 * hump(k) })],
+    ['duck', 'a quick squat', 350, (k) => ({ squat: 0.7 * smooth(k) })],
+    ['right forward', 'a short punch', 240, (k) => ({ right: 0.5 + 0.28 * hump(k) })],
+    ['right kick', 'a quick kick', 400, (k) => ({ footRight: 0.8 * hump(k) })],
+  ];
+  for (const hz of [15, 30]) {
+    for (const [name, what, ms, at] of moves) {
+      it(`counts ${what} sooner than its full level, and once, ${hz} results/s`, () => {
+        const early = timing({}, hz, ms, at);
+        const late = timing({ earlyTriggers: false }, hz, ms, at);
+        expect(early.names).toEqual([name]);
+        expect(late.names).toEqual([name]);
+        expect(early.ms).not.toBeNull();
+        expect(early.ms!).toBeLessThanOrEqual(late.ms!);
+      });
+    }
+  }
+
+  it('is sooner overall at 30 results/s', () => {
+    let saved = 0;
+    for (const [, , ms, at] of moves) {
+      saved += timing({ earlyTriggers: false }, 30, ms, at).ms! - timing({}, 30, ms, at).ms!;
+    }
+    expect(saved).toBeGreaterThanOrEqual(5 * 20); // about 20 ms or more per move on average
+  });
+
+  it('does not fire early on slow moves that stop short of the full level', () => {
+    const s = new Session().ready();
+    s.play(2000, (k) => ({ step: 0.32 * k }));
+    s.play(2000, () => ({ step: 0.32 }));
+    s.play(2000, (k) => ({ step: 0.32 * (1 - k) }));
+    s.play(1500, (k) => ({ squat: 0.38 * k }));
+    s.play(1500, (k) => ({ squat: 0.38 * (1 - k) }));
+    s.play(1500, (k) => ({ right: 0.5 + 0.25 * k }));
+    s.play(1500, (k) => ({ footRight: 0.3 * k }));
+    expect(s.names()).toEqual([]);
+  });
+
+  it('does not take the landing after a jump for a duck', () => {
+    const s = new Session().ready();
+    s.play(400, (k) => ({ up: 0.5 * hump(k) }));
+    s.play(200, (k) => ({ squat: 0.4 * smooth(k) }));
+    s.play(300, (k) => ({ squat: 0.4 * (1 - smooth(k)) }));
+    s.play(500, () => ({}));
+    expect(s.names()).toEqual(['jump']);
+  });
+
+  it('ignores standing with noisy landmarks for a minute', () => {
+    const s = new Session({ ...CHILD, noise: 0.08 }).ready();
+    s.play(60_000, () => ({}));
+    expect(s.events).toEqual([]);
   });
 });
 

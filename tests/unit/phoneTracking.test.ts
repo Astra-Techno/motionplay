@@ -87,6 +87,14 @@ class FakeHostPeer implements HostPeerHandle {
 class FakePhonePeer implements PhonePeerHandle {
   disposed = false;
   paused: boolean[] = [];
+  /** Whether the direct data channel is open (sendData succeeds). */
+  direct = false;
+  sentData: string[] = [];
+  sendData(text: string): boolean {
+    if (!this.direct) return false;
+    this.sentData.push(text);
+    return true;
+  }
   received: PeerSignal[] = [];
   constructor(readonly events: PeerEvents) {}
   async setTrack(): Promise<void> {}
@@ -282,6 +290,32 @@ describe('phone: tracking on the phone', () => {
     s.buffered = PHONE_TRACK_MAX_BUFFERED + 1; // about one message still queued
     feed(p, tracker, 30, 500);
     expect(s.ofType('track').length).toBe(before);
+  });
+
+  it('sends moves straight to the game when the direct link is open, else through the server', async () => {
+    const p = phoneSetup();
+    const s = await phoneStreaming(p);
+    s.msg({ type: 'offer', sdp: 'o' });
+    s.msg({ type: 'track_request', task: 'body' });
+    await flush();
+    const tracker = p.trackers[0]!;
+    feed(p, tracker, 30, PHONE_TRACK_WARMUP_MS + 100);
+    expect(p.session.getTracking().state).toBe('running');
+    const peer = p.peers.at(-1)!;
+    const viaServer = s.ofType('track').length;
+    peer.direct = true;
+    feed(p, tracker, 30, 500);
+    expect(s.ofType('track').length).toBe(viaServer); // none went through the server
+    expect(peer.sentData.length).toBeGreaterThanOrEqual(13);
+    const first = JSON.parse(peer.sentData[0]!) as Record<string, unknown>;
+    expect(first).toMatchObject({ v: PROTOCOL_VERSION, type: 'track', task: 'body', w: 640 });
+    // The direct link drops (closed or backed up): the server takes over, numbering goes on.
+    peer.direct = false;
+    feed(p, tracker, 30, 300);
+    const after = s.ofType('track').slice(viaServer);
+    expect(after.length).toBeGreaterThanOrEqual(7);
+    const lastDirect = JSON.parse(peer.sentData.at(-1)!) as { seq: number };
+    expect(after[0]!.seq).toBe(lastDirect.seq + 1);
   });
 
   it('sends every result of a 30 per second camera whose timing wobbles', async () => {
@@ -522,6 +556,34 @@ describe('host: the phone tracks', () => {
     h.s.msg({ type: 'track_status', task: 'body', state: 'unavailable', reason: 'error' });
     h.s.msg(trackMsg(3));
     expect(got).toEqual([0, 2]);
+  });
+
+  it('takes results that come straight from the phone, checked like the server ones', () => {
+    const h = hostSetup();
+    const got: string[] = [];
+    h.pairing.subscribeTrack((m, via) => got.push(`${m.seq} ${via}`));
+    h.s.msg({ type: 'track_status', task: 'body', state: 'running' });
+    const direct = (m: Record<string, unknown>): void =>
+      h.peers[0]!.events.onData!(JSON.stringify({ v: PROTOCOL_VERSION, ...m }));
+    direct(trackMsg(0));
+    h.s.msg(trackMsg(1));
+    direct(trackMsg(2, 'hand')); // not the requested task
+    direct({ ...trackMsg(3), d: 'not base64!' }); // malformed
+    h.peers[0]!.events.onData!('{"no json');
+    h.peers[0]!.events.onData!(JSON.stringify({ v: PROTOCOL_VERSION, type: 'offer', sdp: 'x' }));
+    direct(trackMsg(4));
+    expect(got).toEqual(['0 direct', '1 server', '4 direct']);
+  });
+
+  it('ignores data from an old connection', () => {
+    const h = hostSetup();
+    const got: number[] = [];
+    h.pairing.subscribeTrack((m) => got.push(m.seq));
+    h.s.msg({ type: 'track_status', task: 'body', state: 'running' });
+    const old = h.peers[0]!;
+    h.s.msg({ type: 'peer_left', reason: 'left' });
+    old.events.onData!(JSON.stringify({ v: PROTOCOL_VERSION, ...trackMsg(0) }));
+    expect(got).toEqual([]);
   });
 
   it('ignores status for an older request after switching to hands', () => {

@@ -9,7 +9,7 @@ the same MediaPipe model, tracks its own camera and sends only the landmarks: on
 result (`track`, Int16 fixed-point points in base64, about 0.3 kB for one body and 0.8 kB for two hands),
 at most 30 per second on average. A body message carries only the 13 joints the game reads, and 3D points
 only for the arms. A result is skipped while about one message is still waiting on a slow uplink, so the
-computer gets fresh moves instead of a queue of old ones. The MotionPlay server passes these messages between the paired phone and computer, so the
+computer gets fresh moves instead of a queue of old ones. When the phone and computer share a Wi-Fi network, the moves go straight from the phone to the computer over the WebRTC connection; otherwise the MotionPlay server passes these messages between the paired phone and computer, so the
 two do **not** need to share a Wi-Fi network: any HTTPS host running the server works. While the phone
 tracks, it pauses its video (no video is sent at all), and the computer feeds the landmarks into the same
 smoothing and move detection as local tracking, timed by the phone's capture clock.

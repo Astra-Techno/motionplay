@@ -55,6 +55,25 @@ export interface BodyConfig {
   readonly kickExit: number;
   /** Lift gained within the quick window. */
   readonly kickQuickLift: number;
+  /**
+   * Early triggers: a move also counts as soon as it is past its early level AND still moving
+   * that way fast, so a quick move fires before it finishes. Speeds are in body units (or
+   * extension) per second, measured as a line fit over `speedWindowMs`. The early dodge, jump, duck
+   * and kick levels sit above their exit levels, so a move cannot end and fire again on its way
+   * to the full level. First values from the synthetic-skeleton simulation, not from real players.
+   */
+  readonly earlyTriggers: boolean;
+  readonly speedWindowMs: number;
+  readonly dodgeEarly: number;
+  readonly dodgeSpeed: number;
+  readonly jumpEarly: number;
+  readonly jumpSpeed: number;
+  readonly duckEarly: number;
+  readonly duckSpeed: number;
+  readonly punchEarly: number;
+  readonly punchSpeed: number;
+  readonly kickEarly: number;
+  readonly kickSpeed: number;
   readonly moveCooldownMs: number;
   /** Per hand: extension and elbow may report the same punch a moment apart. */
   readonly punchCooldownMs: number;
@@ -104,6 +123,18 @@ export const defaultBodyConfig: BodyConfig = Object.freeze({
   kickEnter: 0.4,
   kickExit: 0.2,
   kickQuickLift: 0.25,
+  earlyTriggers: true,
+  speedWindowMs: 100,
+  dodgeEarly: 0.26,
+  dodgeSpeed: 1.5,
+  jumpEarly: 0.12,
+  jumpSpeed: 1.2,
+  duckEarly: 0.3,
+  duckSpeed: 1.2,
+  punchEarly: 0.68,
+  punchSpeed: 2.5,
+  kickEarly: 0.25,
+  kickSpeed: 2,
   moveCooldownMs: 200,
   punchCooldownMs: 300,
   raiseEnter: 0.3,

@@ -98,7 +98,7 @@ export function createBodyCamera(
       return {
         trackingHz: remote.hz,
         inferenceMs: remote.inferenceMs,
-        backend: 'phone',
+        backend: remote.directShare >= 0.5 ? 'phone-direct' : 'phone',
       };
     }
     const { scheduler: s, fallbackReason } = tracking.getStats();

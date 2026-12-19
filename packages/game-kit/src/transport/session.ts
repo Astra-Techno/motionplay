@@ -18,8 +18,10 @@ import {
   DEFAULT_ROOM_TTL_SECONDS,
   TRACK_MAX_HZ,
   buildCameraUrl,
+  encodeMessage,
   encodeTrack,
   extractTokenFromFragment,
+  parseTrackMessage,
   type ErrorCode,
   type ServerMessage,
   type TrackMessage,
@@ -90,6 +92,9 @@ export interface PhoneTrackingInfo {
   readonly hz: number;
 }
 
+/** How a `track` message reached the game: straight from the phone, or through the server. */
+export type TrackRoute = 'direct' | 'server';
+
 export const PHONE_TRACKING_OFF: PhoneTrackingInfo = {
   task: null,
   state: 'off',
@@ -144,7 +149,7 @@ export interface HostPairing {
    */
   requestTracking(task: TrackTask | null): void;
   /** Results from the phone's own tracking, for the task last requested. */
-  subscribeTrack(listener: (message: TrackMessage) => void): Unsubscribe;
+  subscribeTrack(listener: (message: TrackMessage, via: TrackRoute) => void): Unsubscribe;
   /** Idempotent. Closes the socket and peer. */
   dispose(): void;
 }
@@ -164,7 +169,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     leftReason: null,
     phoneTracking: PHONE_TRACKING_OFF,
   };
-  const trackListeners = new Set<(m: TrackMessage) => void>();
+  const trackListeners = new Set<(m: TrackMessage, via: TrackRoute) => void>();
   let wantedTask: TrackTask | null = deps.trackTask ?? null;
   let signaling: SignalingChannel | null = null;
   let unsubs: Unsubscribe[] = [];
@@ -298,6 +303,11 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       onTrack: (stream) => {
         if (peer === created) set({ remoteStream: stream });
       },
+      onData: (text) => {
+        if (peer !== created) return;
+        const parsed = parseTrackMessage(text);
+        if (parsed.ok) onTrackMessage(parsed.message, 'direct');
+      },
       onError: (error) => {
         if (live()) peerFailed(error.message);
       },
@@ -306,6 +316,17 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     peer = created;
     set({ state: phoneTracks() ? 'streaming' : 'negotiating', remoteStream: null, failure: null });
     void created.start();
+  }
+
+  /** The phone's tracking results, whichever way they came (the same checks for both). */
+  function onTrackMessage(msg: TrackMessage, via: TrackRoute): void {
+    if (!paired || msg.task !== wantedTask) return;
+    if (snapshot.phoneTracking.state === 'off' || snapshot.phoneTracking.state === 'unavailable')
+      return;
+    if (snapshot.phoneTracking.state !== 'running') {
+      onTrackStatus({ v: msg.v, type: 'track_status', task: msg.task, state: 'running' });
+    }
+    for (const l of [...trackListeners]) l(msg, via);
   }
 
   function onMessage(msg: ServerMessage): void {
@@ -371,16 +392,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
         onTrackStatus(msg);
         return;
       case 'track':
-        if (!paired || msg.task !== wantedTask) return;
-        if (
-          snapshot.phoneTracking.state === 'off' ||
-          snapshot.phoneTracking.state === 'unavailable'
-        )
-          return;
-        if (snapshot.phoneTracking.state !== 'running') {
-          onTrackStatus({ v: msg.v, type: 'track_status', task: msg.task, state: 'running' });
-        }
-        for (const l of [...trackListeners]) l(msg);
+        onTrackMessage(msg, 'server');
         return;
       case 'track_request':
         return;
@@ -841,19 +853,25 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
     );
     trackTokensAt = t;
     if (trackTokens < 1) return; // the server's rate
-    if ((signaling.bufferedAmount?.() ?? 0) > PHONE_TRACK_MAX_BUFFERED) return; // slow uplink
     if (result.width < 1 || result.height < 1) return;
-    const encoded = encodeTrack(result.detections);
-    const sent = signaling.send({
-      type: 'track',
+    const message = {
+      type: 'track' as const,
       task,
       seq: trackSeq++,
       t: Math.max(0, result.timestampMs),
       w: Math.min(8192, Math.round(result.width)),
       h: Math.min(8192, Math.round(result.height)),
       ms: Math.min(10_000, Math.max(0, Math.round(result.inferenceMs))),
-      ...encoded,
-    });
+      ...encodeTrack(result.detections),
+    };
+    // Straight to the game when the direct connection is up (no server trip, no waiting for
+    // a lost packet to be sent again); otherwise through the server, as before.
+    if (peer?.sendData?.(encodeMessage(message))) {
+      trackTokens -= 1;
+      return;
+    }
+    if ((signaling.bufferedAmount?.() ?? 0) > PHONE_TRACK_MAX_BUFFERED) return; // slow uplink
+    const sent = signaling.send(message);
     if (sent) trackTokens -= 1;
   }
 
