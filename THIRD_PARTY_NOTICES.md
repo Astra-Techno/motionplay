@@ -48,3 +48,8 @@ Bundled locally in apps/web/src/games/castle-smash/assets. The menu covers are c
 
 - The Blender scenery, collectibles, and character parts in Hop Kingdom were modeled for MotionPlay. The source generators are scripts/hop_props.py, scripts/hop_world.py and scripts/hop_cast.py. The runtime mesh libraries are world.glb and cast.glb. No external model pack is required.
 - The valley.png mountain panorama was generated for Hop Kingdom with OpenAI image generation. It is static distant scenery. The lanterns, banners and updated groves are original Blender meshes from scripts/hop_world.py.
+
+## Skybound · The Sun Vault
+
+- Original MotionPlay assets include the courier mesh and skin in art/skybound/runner.blend and runner.glb, the procedural geometry and textures in trackArt.ts and valley.ts, and the keyboard game's music in pursuit.wav. The generators are scripts/skybound_runner.py and scripts/skybound_music.mjs. Both cover images are local gameplay captures.
+- The distant sky uses the project's generated Hop Kingdom valley panorama. The pickup, wind, impact, footstep and fanfare sounds are from the original Hop Kingdom set credited above.

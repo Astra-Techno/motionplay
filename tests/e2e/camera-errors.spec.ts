@@ -132,6 +132,7 @@ test('desktop recovers from a lost signaling socket by itself and shows a QR cod
   await expect(page.getByTestId('phone-pairing')).toHaveAttribute('data-status', 'waiting', {
     timeout: 10_000,
   });
+  await page.getByTestId('local-test').click();
   await expect(page.getByTestId('pair-status')).toHaveText('Waiting for your phone');
   await expect(page.getByTestId('camera-url')).toContainText('/camera#token=');
   await expect(page.getByTestId('qr')).toBeVisible();

@@ -16,6 +16,10 @@ npm run build
 
 `npm run build` stops with an error if any of those files is missing or wrong, so a deploy cannot go out without hand tracking.
 
+## Play locally
+
+Run `npm run dev` and open [MotionPlay](http://localhost:5180/) or [Skybound setup](http://localhost:5180/play/setup?game=skybound&change=1). The dev server supports keyboard, webcam and same-computer pairing tests. To use a physical phone, open the game over [LAN HTTPS](docs/phone-camera.md#run-it-with-a-physical-phone) or on your hosted HTTPS site.
+
 ## Run it online (Railway or similar)
 
 Set `PUBLIC_ORIGIN` to the site's public https address, for example `https://motionplay.up.railway.app`. The server then listens on all interfaces on `PORT` (set by the host), accepts the pairing connection only from that address, and limits connections by the client address the proxy reports (`X-Real-IP`). Do not set `TLS_CERT`/`TLS_KEY`; the host provides HTTPS.

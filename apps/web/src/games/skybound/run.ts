@@ -16,6 +16,8 @@ export const maxLate = 0.1;
 export const windUp = 0.25;
 /** Body play: a squat this close to touchdown slides on landing instead of dropping. */
 const landingSlide = 0.2;
+/** Practice: how far a run goes before it ends by itself (nothing can stop it there). */
+export const practiceDistance = 600;
 /** Where the position guide draws a side lane's start: halfway through laneFor's hysteresis. */
 export const laneEdge = 0.19;
 /**
@@ -79,11 +81,14 @@ export class Run {
   /**
    * `body` is camera play: lanes follow where the player stands, a crouch just before a jump
    * stays part of the jump, and a squat in the air never slams the runner down.
+   * `practice` lays the same course without obstacles, at the starting speed: the coin trail
+   * still bends between lanes and arcs over where the jumps would be.
    */
   constructor(
     private random: () => number,
     private signal: Signal = () => {},
     readonly body = false,
+    readonly practice = false,
   ) {
     this.extend();
   }
@@ -91,6 +96,7 @@ export class Run {
     return Math.floor(this.distance) + this.bonus;
   }
   get done() {
+    if (this.practice) return this.distance >= practiceDistance;
     return !!this.hit && this.hitTime >= 1.15;
   }
   private extend() {
@@ -105,6 +111,7 @@ export class Run {
         : (opening[i] ?? kinds[Math.floor(this.random() * kinds.length)]!);
       if (kind === this.last && kind !== 'barrier') kind = 'barrier';
       const add = (type: Entity['kind'], d: number, lane: number, y = 0) => {
+        if (this.practice && type !== 'coin') return;
         this.objects.push({ kind: type, at: d, x: lane * laneWidth, y, taken: false });
       };
       if (kind === 'barrier') {
@@ -229,7 +236,10 @@ export class Run {
     }
     this.rush = Math.max(0, this.rush - dt);
     this.speed +=
-      (12 + Math.min(9, this.distance / 125) + (this.rush ? 2 : 0) - this.speed) *
+      (12 +
+        (this.practice ? 0 : Math.min(9, this.distance / 125)) +
+        (this.rush ? 2 : 0) -
+        this.speed) *
       (1 - Math.exp(-dt * 4));
     this.distance += this.speed * dt;
     if (this.next < this.distance + 120) {

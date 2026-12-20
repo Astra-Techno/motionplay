@@ -50,6 +50,7 @@ export async function contexts(
 export async function pairLink(desktop: Page): Promise<string> {
   await desktop.goto('/play/setup');
   await desktop.getByTestId('card-phone').click();
+  await desktop.getByTestId('local-test').click();
   const urlLocator = desktop.getByTestId('camera-url');
   await expect(urlLocator).toContainText('/camera#token=');
   return (await urlLocator.textContent())!.trim();

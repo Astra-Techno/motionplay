@@ -31,7 +31,7 @@ camera orientation matches the video path in every case.
 
 Phone browsers only allow camera access on HTTPS pages (or `localhost`). The server therefore needs a certificate for the computer's LAN address.
 
-## Run it
+## Run it with a physical phone
 
 1. Find the computer's private LAN IP (for example `192.168.1.20`). Only `10.x`, `172.16-31.x` and `192.168.x` addresses are accepted.
 2. Make a certificate and key for that IP (for example with `mkcert 192.168.1.20`). Keep them out of the repo (`certs/`, `*.pem` and `*.key` are git-ignored).
@@ -46,23 +46,30 @@ Phone browsers only allow camera access on HTTPS pages (or `localhost`). The ser
 
    ```powershell
    npm run build
-   $env:LAN_HOST='<laptop LAN IP>'; $env:TLS_CERT='<cert path>'; $env:TLS_KEY='<key path>'; npm start
+   $env:LAN_HOST='<laptop LAN IP>'
+   $env:TLS_CERT='<cert path>'
+   $env:TLS_KEY='<key path>'
+   npm start
    ```
 
-4. On the laptop open `https://<LAN IP>:9443`, press **Hand Playground**, then **Use my phone as camera**.
-5. Scan the QR code with the phone camera app and open the link. If the certificate does not cover that IP (or your phone does not trust it), accept the certificate warning on the phone. Allow camera access when asked.
-6. The phone shows "Connected — look at your TV" and the playground starts with the phone's video. Use the phone's **Switch camera** button for the front or rear camera; the screen is kept awake.
+4. On the laptop open `https://<LAN IP>:9443`, pick a game, then choose **Use my phone as camera**. To go straight to Skybound setup, open `https://<LAN IP>:9443/play/setup?game=skybound&change=1`.
+5. Scan the QR code with the phone and open the link. Both devices must trust the certificate for that IP. If either shows a certificate warning, fix the address or certificate before granting camera access.
+6. When the phone connects, the laptop opens the game. Keep the phone page open. Use **Switch camera** on the phone to change between front and rear cameras.
 
 Other settings (environment variables, or a git-ignored `.env` in the repo root): `PORT` (default 9443), `ROOM_TTL_SECONDS` (default 300, how long an unscanned QR code lives; a new one appears by itself).
 
 Without `TLS_CERT` and `TLS_KEY` the server runs plain HTTP on `127.0.0.1` only. That is fine for the laptop webcam and for trying the phone page on the same computer, but a real phone cannot use it.
 
-## Dev server
+## Test on one computer
 
-`npm run dev` (port 5180) proxies `/ws` to `http://127.0.0.1:9443`. To pair in dev, run `npm start` (HTTP mode) next to it and open `http://localhost:5180`. A phone cannot use plain HTTP, so use the HTTPS setup above for real phones.
+Run `npm run dev` once. Open [Skybound setup](http://localhost:5180/play/setup?game=skybound&change=1) and choose **Use my phone as camera**, **Test pairing on this computer**, then **Open the test camera in a new tab**. The second tab acts as the phone. For normal laptop play, select the computer camera or keyboard directly.
+
+Vite starts its own signaling server on a private loopback port and forwards `/ws` and `/api/pairing-origin` to it. No second command or service on 9443 is needed. The test link uses `localhost`, which points to the device that opens it. A physical phone needs the HTTPS setup above or a hosted MotionPlay HTTPS site. Open the game on that site before scanning so both devices use the same server.
 
 ## Troubleshooting
 
+- If setup cannot reach the pairing server within eight seconds, it offers **Try again**. Make sure the server is running. On a hosted site, check that the proxy forwards WebSocket upgrades on `/ws` to the same MotionPlay server as the page.
+- If port 5180 is already in use by MotionPlay, open the existing page and refresh it. Starting a second Vite process on that port will fail.
 - "Phone camera needs a secure page": the host page was opened over plain HTTP on a LAN address. Open the `https://` address instead.
 - Pairing fails or the phone says it cannot reach the game (video fallback only): the phone and computer must be on the same Wi-Fi (not a guest network or mobile data), and the firewall must allow the port.
 - The camera asks again after a screen lock: tap **Tap to resume camera** on the phone; the link stays valid.

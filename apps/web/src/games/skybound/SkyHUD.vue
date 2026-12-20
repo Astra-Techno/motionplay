@@ -2,6 +2,12 @@
 import { computed, ref, watch } from 'vue';
 import { PositionGuide, usePlacement, type PanelRow } from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
+import { practice } from './mode';
+function togglePractice(event: MouseEvent) {
+  practice.value = !practice.value;
+  // Enter starts the run with the keyboard; it must not press this button again.
+  (event.currentTarget as HTMLButtonElement).blur();
+}
 const props = defineProps<{
   panel: readonly PanelRow[];
   score: number;
@@ -59,13 +65,24 @@ const charge = computed(() =>
             <circle cx="32" cy="32" r="10" fill="#122e30" />
             <circle cx="32" cy="32" r="6" fill="currentColor" />
           </svg>
-          {{ title ? 'The Sun Vault' : m.record ? 'New distance record' : 'Expedition ended' }}
+          {{
+            title
+              ? 'The Sun Vault'
+              : m.practice
+                ? 'Practice complete'
+                : m.record
+                  ? 'New distance record'
+                  : 'Expedition ended'
+          }}
         </div>
         <h1 v-if="title">Skybound</h1>
         <h1 v-else>{{ m.metres }}<small> m</small></h1>
         <p v-if="title" class="copy">
           Stay on the aqueduct. Collect {{ chargeGoal }} sun coins to trigger a magnetic rush and
           double their value.
+        </p>
+        <p v-else-if="m.practice" class="copy">
+          Well done! Practise again, or turn practice off for the real run with obstacles.
         </p>
         <p v-else class="copy">{{ message[String(m.hit)] }}</p>
         <div v-if="title && body" class="keys moves">
@@ -101,8 +118,26 @@ const charge = computed(() =>
         <p v-if="body" class="camera" data-testid="sky-camera" :class="{ ok: hint === 'ok' }">
           {{ camera }}
         </p>
+        <button
+          class="practice"
+          type="button"
+          :aria-pressed="practice"
+          data-testid="sky-practice"
+          @click="togglePractice"
+        >
+          <i aria-hidden="true">{{ practice ? '✓' : '' }}</i>Practice · no obstacles
+        </button>
         <button @click="emit('start')">
-          {{ title ? 'Start run' : 'Run again' }} <span v-if="!body">Enter ↵</span>
+          {{
+            practice
+              ? title
+                ? 'Start practice'
+                : 'Practise again'
+              : title
+                ? 'Start run'
+                : 'Run again'
+          }}
+          <span v-if="!body">Enter ↵</span>
         </button>
         <div v-if="title && m.best" class="best">Personal best &nbsp; {{ m.best }} m</div>
       </section>
@@ -119,7 +154,7 @@ const charge = computed(() =>
         </div>
         <div class="meter"><div :style="{ transform: 'scaleX(' + charge + ')' }"></div></div>
       </div>
-      <div v-if="!m.hit && Number(m.metres) < 114 && !m.best" class="guide">
+      <div v-if="!m.hit && (m.practice || (Number(m.metres) < 114 && !m.best))" class="guide">
         <template v-if="body"
           ><span>Step to change lanes</span><span>Jump</span><span>Squat to slide</span></template
         >
@@ -297,6 +332,30 @@ kbd {
 }
 .best {
   margin-top: 2em;
+}
+.intro button.practice {
+  background: #052125cc;
+  color: #e8fff9;
+  border: 2px solid #a8d5ce;
+  box-shadow: none;
+  height: 2.6em;
+  font-size: 0.95em;
+  gap: 0.6em;
+  padding: 0 1.1em 0 0.8em;
+  margin-bottom: 1em;
+}
+.intro button.practice i {
+  display: grid;
+  place-items: center;
+  width: 1.3em;
+  height: 1.3em;
+  border: 2px solid currentColor;
+  border-radius: 0.25em;
+  font-style: normal;
+}
+.intro button.practice[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 .view {
   position: relative;

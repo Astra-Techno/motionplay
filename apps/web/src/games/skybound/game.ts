@@ -1,6 +1,7 @@
 import { defineGame } from '@mp/game-kit';
 import { Run, type Entity, type Effect } from './run';
 import { world } from './world';
+import { practice } from './mode';
 import SkyHUD from './SkyHUD.vue';
 import theme from './art/pursuit.wav';
 import coin from '../hop-kingdom/art/coin.wav';
@@ -65,10 +66,11 @@ export default defineGame({
       }
     };
     const body = game.cameraControls === true;
-    let r = new Run(game.random, signal, body);
+    let r = new Run(game.random, signal, body, practice.value);
     function report() {
       const values = {
         best,
+        practice: +r.practice,
         record: +newRecord,
         metres: Math.floor(r.distance),
         coins: r.coins,
@@ -83,7 +85,7 @@ export default defineGame({
       game.setPanel(Object.entries(values).map(([key, value]) => ({ key, label: key, value })));
     }
     function reset() {
-      r = new Run(game.random, signal, body);
+      r = new Run(game.random, signal, body, practice.value);
       view.reset();
       newRecord = false;
       nextStep = steps = 0;
@@ -121,7 +123,8 @@ export default defineGame({
       if (game.phase === 'ready') view.draw(r, ms * 0.001, true);
     });
     game.onRoundEnd(() => {
-      if (Math.floor(r.distance) > best) {
+      // A practice run has no obstacles, so it never sets the distance record.
+      if (!r.practice && Math.floor(r.distance) > best) {
         newRecord = true;
         best = Math.floor(r.distance);
         try {

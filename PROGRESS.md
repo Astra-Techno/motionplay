@@ -161,6 +161,17 @@ Built the game from the owner’s local Stitch export. /play/hop-kingdom opens t
 - Added lateral spring motion, stride-linked footsteps, landing compression, impact pause, knockback, speed recovery and synthesized contact sounds. Reduced motion disables camera kicks and impact freezes. Resolution still uses lane and timing rules.
 - Reviewed six browser frames including a deliberate miss. Corrected cube overlap and verified the silent 720p clip in reports/Hop-Impact.webm. Lint, typecheck, 730 unit tests, production build and the two Hop browser tests passed. No physical webcam measurement.
 
+## 2026-12-20 · Skybound, a keyboard-first endless runner
+
+- Added /play/skybound independently of Hop Kingdom. The game uses the shared stage and input runtime. Instant start and pause timing apply only to an opted-in keyboard route. Camera activation is unnecessary for normal play.
+- Replaced prompt-based encounters for this game with a continuous curved track. The runner advances in 1/120 s simulation steps, changes one lane per tap, jumps under gravity and slides through actual head clearance. A missed sentry, log or lintel stops progress against the object. The road has real gaps. The course alternates hazards, coin arcs, slaloms, magnetic rushes and lighting zones as speed builds.
+- Built a new Blender courier with a skinned 20-bone rig. The runtime drives the hips, knees, boots, arms and trailing scarf. Crash motion is authored. Added procedural stonework, palm groves, waterfall cliffs, river, illuminated obstacles, pooled fragments and a new PCM score. Both menu covers are genuine in-game renders.
+- Captured an automated WebGPU keyboard run through 185 m and a deliberate impact. The canvas and game audio recording in reports/Skybound.webm decoded to 15.48 s at 1024 × 576. The separate HUD captures are in reports/Skybound-gallery.md. An automated WebGL2 endurance run sent keyboard events through 1,350 m, reached 1,374 m with 500 coins and then fell through a gap. Reviewed six later game captures including a night slide.
+- The 1280 × 720 seeded Chromium WebGL2 comparison before the final lighting changes measured 18.8 ms median and 26.3 ms p95 with the extra glow pass, then 15.3 ms median and 22.4 ms p95 with it disabled. Kept the lighter version with bloom. This is a desktop proxy measurement. Physical device and motion latency targets remain unverified.
+- Ten new tests cover spatial collisions, a missed lane transition, early landing, frame-rate independence, coin rewards, fast start, pause and six deterministic 2,200 m runs. Lint, typecheck and build passed with a bundle size warning. Vitest passed 759 tests with two TLS skips. The full four-test pairing origin file then passed using the installed OpenSSL. The isolated 640 × 360 browser test passed.
+- See docs/skybound.md for controls and source regeneration. The asset package in reports/Skybound-assets.zip includes the rig, source, game artwork, sounds and tests and relies on the MotionPlay workspace.
+- Full Playwright run passed all 53 browser tests in 7.7 minutes, including Skybound, existing games, WebGL2 fallback and simulated phone pairing. Reviewed all six regression screenshots.
+
 ## 2026-12-20 · Skybound motion controls
 
 - Play now asks for the keyboard, the webcam or a phone (`titleMenu` removed). The keyboard keeps its instant start and its rules unchanged.
@@ -174,3 +185,5 @@ Built the game from the owner’s local Stitch export. /play/hop-kingdom opens t
 - New kit pieces: `PositionGuide.vue` with the pure `guideView`, and `usePlacement()` for overlays. Games opt in with `positionGuide: { laneEdge }`. With a camera, the game page shows a strip with the lanes and a dot during countdown, play and pause. It warns (after 250 ms) before the player reaches a side, the top or the bottom, and on pause says which way to step back in. The existing webcam picture on pause still shows.
 - Skybound opts in. Its title and end screens show a live webcam picture with the lanes and the player's marker (lanes and marker only with a phone).
 - Lint, typecheck, 775 unit tests and production build passed. No browser or physical camera test here.
+- [ ] Skybound practice mode (owner request 2026-12-20: kids hit obstacles too soon): a "Practice · no obstacles" toggle on the title and end screens. A practice run lays the same course without obstacles (the coin trail still changes lanes and arcs over the jumps), stays at the starting speed, shows the move hints throughout, ends by itself at 600 m and never sets the distance record.
+  - Checked: lint, typecheck, 782 unit and integration tests (2 new), build. Owner confirmed phone camera + TV play works (2026-12-20). NOT verified: the practice toggle on the TV.

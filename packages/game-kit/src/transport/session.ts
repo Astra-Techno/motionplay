@@ -48,6 +48,8 @@ import type { PhoneTracker, PhoneTrackResult } from '../input/phoneTracker';
 export const RETRY_BACKOFF_MS: readonly number[] = [1000, 2000, 4000, 8000];
 /** Automatic retries stop once this long has passed since the first failure. */
 export const RETRY_BUDGET_MS = 120_000;
+/** Total wait for the first room, including retries. A silent replacement socket gets the same limit. */
+export const HOST_ROOM_TIMEOUT_MS = 8000;
 /** Host: fresh offers after an ICE failure while the phone is still in the room. */
 export const HOST_RENEGOTIATE_MAX = 3;
 /** Phone: a socket that has not produced `joined` by then is treated as lost. */
@@ -180,7 +182,9 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   let paired = false;
   /** The room exists server-side and the host socket is open. */
   let roomLive = false;
-  /** Pending renegotiation or signaling reconnect. */
+  /** A single deadline across all initial connection attempts. */
+  let setupTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Pending renegotiation, signaling reconnect or replacement room response. */
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** Fresh offers sent since the last connected peer. */
   let renegotiations = 0;
@@ -199,6 +203,11 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     timer = null;
   }
 
+  function clearSetupTimer(): void {
+    if (setupTimer !== null) clearTimeout(setupTimer);
+    setupTimer = null;
+  }
+
   function dropPeer(): void {
     peer?.dispose();
     peer = null;
@@ -211,6 +220,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   }
 
   function fail(code: HostFailureCode, message: string): void {
+    clearSetupTimer();
     clearTimer();
     dropPeer();
     dropSignaling();
@@ -332,6 +342,8 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   function onMessage(msg: ServerMessage): void {
     switch (msg.type) {
       case 'room_created': {
+        clearSetupTimer();
+        clearTimer();
         roomLive = true;
         paired = false;
         reconnects = 0;
@@ -467,6 +479,13 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     }, retryDelayMs(reconnects++));
   }
 
+  function startSetup(): void {
+    setupTimer = setTimeout(() => {
+      fail('signaling_closed', 'Could not reach the phone pairing server.');
+    }, HOST_ROOM_TIMEOUT_MS);
+    connect();
+  }
+
   function connect(): void {
     clearTimer();
     dropPeer();
@@ -495,6 +514,9 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       leftReason: null,
       phoneTracking: PHONE_TRACKING_OFF,
     });
+    // Once a room has existed, preserve automatic recovery and its longer budget.
+    // A new socket may hang before opening or never answer create_room.
+    if (setupTimer === null) timer = setTimeout(signalingLost, HOST_ROOM_TIMEOUT_MS);
     channel.connect();
   }
 
@@ -509,7 +531,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     start() {
       if (started || disposed) return;
       started = true;
-      connect();
+      startSetup();
     },
     retry() {
       if (disposed || snapshot.state !== 'failed') return;
@@ -522,7 +544,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       } else {
         reconnects = 0;
         reconnectSince = null;
-        connect();
+        startSetup();
       }
     },
     requestTracking(task) {
@@ -539,6 +561,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     dispose() {
       if (disposed) return;
       trackListeners.clear();
+      clearSetupTimer();
       clearTimer();
       dropPeer();
       dropSignaling();

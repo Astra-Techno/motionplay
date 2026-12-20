@@ -1,5 +1,6 @@
 import { defineInfo } from '@mp/game-kit';
-import cover from '../hop-kingdom/art/valley.png';
+import cover from './cover.jpg';
+import coverSmall from './cover-small.jpg';
 import { laneEdge } from './run';
 export default defineInfo({
   title: 'Skybound',
@@ -11,5 +12,5 @@ export default defineInfo({
   positionGuide: { laneEdge },
   order: 1.85,
   cover,
-  coverSmall: cover,
+  coverSmall,
 });

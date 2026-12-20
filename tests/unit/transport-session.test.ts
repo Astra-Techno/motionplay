@@ -16,6 +16,7 @@ import {
   CAMERA_AUTO_RESTART_MAX,
   CAMERA_UNMUTE_WAIT_MS,
   HOST_RENEGOTIATE_MAX,
+  HOST_ROOM_TIMEOUT_MS,
   PHONE_LINK_TIMEOUT_MS,
   RETRY_BUDGET_MS,
   createHostPairing,
@@ -350,6 +351,59 @@ describe('host pairing state machine', () => {
     expect(h.sockets).toHaveLength(1);
     h.pairing.retry();
     expect(h.sockets).toHaveLength(2);
+    expect(h.pairing.getSnapshot().state).toBe('connecting');
+  });
+
+  it.each([false, true])(
+    'bounds the initial wait even when the socket stalls (open=%s)',
+    (open) => {
+      const h = hostSetup();
+      h.pairing.start();
+      const first = h.sockets[0]!;
+      if (open) first.open();
+      vi.advanceTimersByTime(HOST_ROOM_TIMEOUT_MS);
+      expect(first.closed).toBe(true);
+      expect(h.pairing.getSnapshot()).toMatchObject({
+        state: 'failed',
+        failure: { code: 'signaling_closed' },
+      });
+      h.pairing.retry();
+      const second = h.sockets[1]!;
+      second.open();
+      second.msg({ type: 'room_created', roomId: 'r2', token: TOKEN2, ttlSeconds: 300 });
+      vi.advanceTimersByTime(HOST_ROOM_TIMEOUT_MS * 2);
+      expect(h.pairing.getSnapshot().state).toBe('waiting_for_phone');
+      expect(second.closed).toBe(false);
+    },
+  );
+
+  it('includes backoff in the startup deadline and stops retrying until asked', () => {
+    const h = hostSetup();
+    h.pairing.start();
+    h.sockets[0]!.drop();
+    vi.advanceTimersByTime(retryDelayMs(0));
+    h.sockets[1]!.drop();
+    vi.advanceTimersByTime(HOST_ROOM_TIMEOUT_MS - retryDelayMs(0));
+    expect(h.pairing.getSnapshot().state).toBe('failed');
+    expect(h.sockets[2]!.closed).toBe(true);
+    vi.advanceTimersByTime(RETRY_BUDGET_MS);
+    expect(h.sockets).toHaveLength(3);
+  });
+
+  it('disposal cancels the startup deadline and pending retries', () => {
+    const h = hostSetup();
+    h.pairing.start();
+    h.sockets[0]!.drop();
+    h.pairing.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a silent replacement socket is retried automatically after a live room', () => {
+    const h = hostSetup();
+    toWaiting(h).drop();
+    vi.advanceTimersByTime(retryDelayMs(0) + HOST_ROOM_TIMEOUT_MS + retryDelayMs(1));
+    expect(h.sockets[1]!.closed).toBe(true);
+    expect(h.sockets).toHaveLength(3);
     expect(h.pairing.getSnapshot().state).toBe('connecting');
   });
 

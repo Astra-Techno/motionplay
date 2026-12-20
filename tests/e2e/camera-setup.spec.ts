@@ -54,14 +54,48 @@ test('a malformed remembered choice is ignored', async ({ page }) => {
   await expect(page.getByTestId('card-webcam')).toHaveAttribute('data-selected', 'true');
 });
 
-test('phone card shows the pairing panel with a clear status and a way back', async ({ page }) => {
-  await page.goto('/play/setup');
+test('Skybound creates a room through Vite alone and explains local testing', async ({ page }) => {
+  await page.goto('/play/setup?game=skybound&change=1');
   await page.getByTestId('card-phone').click();
-  await expect(page.getByTestId('phone-pairing')).toBeVisible();
-  // Without a signaling server on the dev project the page shows a friendly status, never a crash.
-  await expect(page.getByTestId('pair-status')).not.toBeEmpty();
+  await expect(page.getByTestId('phone-pairing')).toHaveAttribute('data-status', 'waiting');
+  const originResponse = await page.request.get('/api/pairing-origin');
+  expect(await originResponse.json()).toEqual({ origin: null });
+  await expect(page.getByTestId('loopback-note')).toContainText('HTTPS');
+  await expect(page.getByTestId('qr')).toHaveCount(0);
+  await page.getByTestId('local-test').click();
+  await expect(page.getByTestId('camera-url')).toContainText('/camera#token=');
+  await expect(page.getByTestId('qr')).toBeVisible();
   await page.getByTestId('pair-back').click();
   await expect(page.getByTestId('card-phone')).toBeVisible();
+});
+
+test('a configured HTTPS pairing origin shows a scannable phone code immediately', async ({
+  page,
+}) => {
+  await page.route('**/api/pairing-origin', (route) =>
+    route.fulfill({ json: { origin: 'https://192.168.1.20:9443' } }),
+  );
+  await page.goto('/play/setup?game=skybound&change=1');
+  await page.getByTestId('card-phone').click();
+  await expect(page.getByTestId('camera-url')).toContainText('https://192.168.1.20:9443/camera#');
+  await expect(page.getByTestId('qr')).toBeVisible();
+  await expect(page.getByTestId('local-test')).toHaveCount(0);
+});
+
+test('a silent pairing server offers a retry that opens a fresh room', async ({ page }) => {
+  let stalled = true;
+  await page.routeWebSocket('**/ws', (socket) => {
+    if (!stalled) socket.connectToServer();
+  });
+  await page.goto('/play/setup?game=skybound&change=1');
+  await page.getByTestId('card-phone').click();
+  await expect(page.getByTestId('pair-status')).toContainText('Could not reach', {
+    timeout: 12_000,
+  });
+  await expect(page.getByTestId('pair-failed')).toContainText('game server');
+  stalled = false;
+  await page.getByTestId('retry-pairing').click();
+  await expect(page.getByTestId('phone-pairing')).toHaveAttribute('data-status', 'waiting');
 });
 
 test('the playground without a chosen camera sends you to the picker', async ({ page }) => {

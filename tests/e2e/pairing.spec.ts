@@ -44,6 +44,7 @@ test('scan and play: the phone pairs by itself and the playground runs on phone 
     await desktop.getByTestId('game-practice').click();
     await expect(desktop).toHaveURL(/\/play\/setup\?game=practice$/);
     await desktop.getByTestId('card-phone').click();
+    await desktop.getByTestId('local-test').click();
     const urlLocator = desktop.getByTestId('camera-url');
     await expect(urlLocator).toContainText('/camera#token=');
     const cameraUrl = (await urlLocator.textContent())!.trim();

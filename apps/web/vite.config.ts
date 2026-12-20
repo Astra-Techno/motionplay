@@ -4,6 +4,36 @@ import { fileURLToPath, URL } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import type { Plugin } from 'vite';
 import { checkAssets, readManifest } from '../../scripts/assets.mjs';
+import { loadConfig } from '../server/src/config';
+import { createServer, type RunningServer } from '../server/src/index';
+
+/** Keep pairing local to this Vite instance, independent of any LAN/hosted server. */
+function devPairing(): Plugin {
+  let pairing: RunningServer | undefined;
+  return {
+    name: 'mp-dev-pairing',
+    apply: 'serve',
+    async configureServer(server) {
+      // A private loopback port avoids conflicts with npm start. Never inherit
+      // deployment settings, TLS keys or diagnostics from the developer's env.
+      const config = loadConfig({ PORT: '0' }, { useDotEnv: false });
+      pairing = await createServer(config, { diagLogPath: '' }).start();
+      const target = `http://127.0.0.1:${pairing.port}`;
+      // Vite installs its proxies after configureServer. Keep the browser Origin
+      // for the signaling allow-list and leave Vite's own HMR socket alone.
+      server.config.server.proxy = {
+        ...server.config.server.proxy,
+        '^/ws(?:[?]|$)': { target, ws: true },
+        '^/api/pairing-origin(?:[?]|$)': target,
+      };
+    },
+    async closeBundle() {
+      const running = pairing;
+      pairing = undefined;
+      await running?.close();
+    },
+  };
+}
 
 /**
  * Dev only: MediaPipe's module worker does `import('/wasm/*.js')`, which Vite
@@ -64,7 +94,7 @@ function requireTrackingAssets(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [servePublicWasmRaw(), requireTrackingAssets(), vue()],
+  plugins: [devPairing(), servePublicWasmRaw(), requireTrackingAssets(), vue()],
   resolve: {
     alias: {
       '@mp/motion-core': fileURLToPath(new URL('../../packages/motion-core/src', import.meta.url)),
@@ -81,8 +111,6 @@ export default defineConfig({
   server: {
     port: 5180,
     strictPort: true,
-    // Signaling socket goes to the local server (HTTP mode, no TLS certs). The browser's Origin is preserved.
-    proxy: { '/ws': { target: 'http://127.0.0.1:9443', ws: true } },
   },
   preview: { port: 4180, strictPort: true },
 });

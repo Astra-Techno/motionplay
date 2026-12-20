@@ -35,6 +35,7 @@ const preselected = computed<CameraChoice | null>(() =>
 );
 const order = computed(() => cardOrder(hasWebcam.value === true, last.value));
 const step = ref<'choose' | 'phone'>('choose');
+const localTest = ref(false);
 
 // A phone cannot open the camera page unless the host page itself is served securely.
 const host = window.location.hostname;
@@ -72,6 +73,9 @@ const cameraHostIsLoopback = computed(() => {
     return isLoopback;
   }
 });
+const showLocalHelp = computed(
+  () => showQr.value && cameraHostIsLoopback.value && !localTest.value,
+);
 const secondsLeft = computed(() => {
   const exp = snap.value?.expiresAtMs;
   return exp == null ? null : Math.max(0, Math.ceil((exp - nowMs.value) / 1000));
@@ -101,8 +105,9 @@ const statusKind = computed<'waiting' | 'connected' | 'camera-on' | 'failed' | '
 const statusText = computed(() => {
   switch (statusKind.value) {
     case 'starting':
-      return 'Getting ready…';
+      return 'Connecting to the pairing server…';
     case 'waiting':
+      if (showLocalHelp.value) return 'Your phone can’t open localhost';
       return state.value === 'phone_left'
         ? 'Phone disconnected. Scan the code again to reconnect.'
         : 'Waiting for your phone';
@@ -163,6 +168,7 @@ watch(phoneReady, (ready) => {
 
 function startPhone(): void {
   step.value = 'phone';
+  localTest.value = false;
   if (needsHttps) return;
   const conn = ensureActiveConnection();
   connection.value = conn;
@@ -279,6 +285,7 @@ onBeforeUnmount(() => {
             </svg>
             <span class="card-title">Use my phone as camera</span>
             <span v-if="last === 'phone'" class="card-note">Used last time</span>
+            <span v-else-if="isLoopback" class="card-note">Phone setup requires HTTPS</span>
             <span v-else class="card-note">Scan a code, no app needed</span>
           </button>
         </template>
@@ -316,8 +323,51 @@ onBeforeUnmount(() => {
           {{ statusText }}
         </p>
 
-        <template v-if="showQr">
-          <p class="lead">Scan with your phone camera</p>
+        <template v-if="showLocalHelp">
+          <p class="local-help" data-testid="loopback-note">
+            Open MotionPlay on this computer using its HTTPS network address. Choose the phone
+            again, then scan the code with your phone.
+          </p>
+          <details class="local-help">
+            <summary>How to set up HTTPS</summary>
+            <p>
+              Connect both devices to the same Wi-Fi. Set up a trusted certificate for this
+              computer’s private IP using <code>docs/phone-camera.md</code>. Run
+              <code>npm run build</code> and <code>npm start</code>, then open the HTTPS address
+              printed by the server.
+            </p>
+          </details>
+          <button
+            v-if="hasWebcam"
+            type="button"
+            class="big-button alternative"
+            @click="chooseWebcam"
+          >
+            Use this computer’s camera
+          </button>
+          <button v-else type="button" class="big-button alternative" @click="chooseKeyboard">
+            Play with the keyboard
+          </button>
+          <button
+            type="button"
+            class="local-test"
+            data-testid="local-test"
+            @click="localTest = true"
+          >
+            Test pairing on this computer
+          </button>
+        </template>
+
+        <template v-else-if="showQr">
+          <a
+            v-if="cameraHostIsLoopback"
+            class="local-test"
+            :href="cameraUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Open the test camera in a new tab</a
+          >
+          <p v-else class="lead">Scan with your phone camera</p>
           <img
             v-if="qrDataUrl"
             class="qr"
@@ -333,11 +383,10 @@ onBeforeUnmount(() => {
           <p v-if="secondsLeft !== null" class="note" data-testid="countdown">
             Code renews by itself ({{ secondsLeft }}s)
           </p>
-          <p class="note">Your phone and this computer must be on the same Wi-Fi.</p>
-          <p v-if="cameraHostIsLoopback" class="note" data-testid="loopback-note">
-            This address only works on this computer. To pair a real phone, open this page using
-            your computer's network address over HTTPS (see <code>docs/phone-camera.md</code>).
+          <p v-if="cameraHostIsLoopback" class="note">
+            Local test only. This code works on this computer.
           </p>
+          <p v-else class="note">For video fallback, connect both devices to the same Wi-Fi.</p>
         </template>
 
         <template v-if="state === 'streaming'">
@@ -355,8 +404,12 @@ onBeforeUnmount(() => {
 
         <template v-if="state === 'failed'">
           <p class="note" data-testid="pair-failed">
-            Check that your phone and this computer are on the same Wi-Fi network (not a guest
-            network or mobile data), then try again.
+            <template v-if="snap?.failure?.code === 'signaling_closed'">
+              Check that the game server is running and reachable, then try again.
+            </template>
+            <template v-else>
+              Check that your phone and this computer are on the same Wi-Fi network, then try again.
+            </template>
           </p>
           <button type="button" class="big-button" data-testid="retry-pairing" @click="retry">
             Try again
@@ -458,14 +511,14 @@ onBeforeUnmount(() => {
   outline: none;
 }
 .panel {
-  padding: 1.2rem 2.5rem;
+  padding: 1.2rem clamp(1rem, 4vw, 2.5rem);
   background: rgb(12 10 40 / 0.78);
   border-radius: 1.75rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.7rem;
-  max-width: 56rem;
+  max-width: min(56rem, 100%);
 }
 .panel h2,
 .panel p {
@@ -484,6 +537,33 @@ onBeforeUnmount(() => {
 }
 .lead {
   font-size: 1.5rem;
+}
+.local-help {
+  max-width: 34rem;
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+.local-help summary,
+.local-test {
+  color: var(--cyan);
+  cursor: pointer;
+}
+.local-help[open] p {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.alternative {
+  font-size: 1.25rem;
+  padding: 0.85rem 1.6rem;
+  margin-block: 0.5rem;
+}
+.local-test {
+  font: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0.35rem;
 }
 .qr {
   background: #fff;

@@ -9,6 +9,7 @@ import {
   chargeGoal,
   laneFor,
   maxLate,
+  practiceDistance,
 } from '../../apps/web/src/games/skybound/run';
 
 function approach(kind: Hazard, body = false) {
@@ -142,6 +143,40 @@ describe('Skybound course', () => {
     fast.requestStart();
     expect(fast.tick(body, 17).phase).toBe('playing');
     expect(fast.score).toBe(0);
+  });
+});
+
+describe('Skybound practice', () => {
+  it('lays the course without obstacles, keeps the guiding coins and ends by itself', () => {
+    for (const body of [false, true]) {
+      const r = new Run(seededRandom(5), undefined, body, true);
+      const coins = { side: 0, high: 0 };
+      let fastest = 0;
+      while (!r.done && r.time < 120) {
+        expect(r.objects.every((o) => o.kind === 'coin')).toBe(true);
+        for (const o of r.objects) {
+          if (o.x !== 0) coins.side++;
+          if (o.y > 2) coins.high++;
+        }
+        r.advance(0.5);
+        fastest = Math.max(fastest, r.speed);
+      }
+      expect(r.hit).toBeNull();
+      expect(r.done).toBe(true);
+      expect(r.distance).toBeGreaterThanOrEqual(practiceDistance);
+      expect(r.distance).toBeLessThan(practiceDistance + 1);
+      // The trail still asks for lane changes and jumps, at the starting pace.
+      expect(coins.side).toBeGreaterThan(0);
+      expect(coins.high).toBeGreaterThan(0);
+      // Starting speed 12 plus at most the coin rush's 2; a normal run nears 17 by 600 m.
+      expect(fastest).toBeLessThanOrEqual(14.0001);
+    }
+  });
+  it('keeps the normal course and its record rules when practice is off', () => {
+    const r = new Run(seededRandom(5));
+    r.advance(1);
+    expect(r.practice).toBe(false);
+    expect(r.objects.some((o) => o.kind !== 'coin')).toBe(true);
   });
 });
 
