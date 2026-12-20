@@ -17,6 +17,15 @@ Press **Enter**. Step right onto the first coin trail, jump at the log and slide
 
 The game ends at the first collision or fall. One metre earns a point, a coin earns ten, and clearing a hazard row earns 25. After 24 coins, Sun Rush attracts nearby coins for six seconds and doubles their value. Three close gates form a slalom later in the run. Distance records stay in local browser storage.
 
+## Practice and easy
+
+Two toggles sit above the start button on the title and end screens. Only one can be on.
+
+- **Practice · no obstacles**: the same course with coins only, at the starting speed of 12 m/s. It ends by itself at 600 m and never sets a record.
+- **Easy · slow obstacles**: a steady 10 m/s, one obstacle row every 40 m, only single side walls, low logs and low gates (no ravines, double walls or slalom). The front and back of each obstacle and near misses are forgiven, and camera moves count up to 0.2 s late (0.1 s in the full game). The run ends at the first collision or at the 800 m finish line. Easy keeps its own best in local storage (`skybound.easy.v1`), separate from the full game's record. Move hints show throughout.
+
+Both choices reset when the page reloads and need a click or tap.
+
 ## What runs where
 
 - `apps/web/src/games/skybound/run.ts` advances at 120 simulation steps per second. Contact depends on the runner's lateral position, foot height and head clearance throughout the obstacle's depth. An input alone cannot clear a hazard. The game uses authored collision bounds, gravity and a procedural skeletal fall.
