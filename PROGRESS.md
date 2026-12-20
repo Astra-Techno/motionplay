@@ -160,3 +160,10 @@ Built the game from the owner’s local Stitch export. /play/hop-kingdom opens t
 - Timed contacts now use separate windups and model-specific distances. A dodge passes an intact obstacle and must finish in a safe lane. A missed coin trail breaks the streak without damage.
 - Added lateral spring motion, stride-linked footsteps, landing compression, impact pause, knockback, speed recovery and synthesized contact sounds. Reduced motion disables camera kicks and impact freezes. Resolution still uses lane and timing rules.
 - Reviewed six browser frames including a deliberate miss. Corrected cube overlap and verified the silent 720p clip in reports/Hop-Impact.webm. Lint, typecheck, 730 unit tests, production build and the two Hop browser tests passed. No physical webcam measurement.
+
+## 2026-12-20 · Skybound motion controls
+
+- Play now asks for the keyboard, the webcam or a phone (`titleMenu` removed). The keyboard keeps its instant start and its rules unchanged.
+- Camera play: the lane follows where the player stands (`positionSteering`, hysteresis 0.24 / 0.14 torso lengths, as in Jungle Guardians), so stepping back to the middle returns to the middle lane. A jump within 0.25 s of a slide's start cancels the slide, so the crouch before a real jump cannot swallow it. A squat in the air no longer slams the runner down; one within 0.2 s of touchdown slides on landing.
+- Camera jumps and slides start from when their frame arrived (page clock), up to 0.1 s back, to offset tracking delay. The title screen and first-run guide show body moves and the camera status.
+- Lint, typecheck, 767 unit tests and production build passed. The Skybound browser test now opens with `source=keyboard`; browser tests were not run (no browser in the sandbox). Physical webcam and phone play, delay and false triggers remain unverified.

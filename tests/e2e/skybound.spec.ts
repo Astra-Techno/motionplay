@@ -10,7 +10,7 @@ test('Skybound keeps the wall, retries immediately, pauses, and runs through a c
     if (m.type() === 'error') errors.push(m.text());
   });
   await page.setViewportSize({ width: 640, height: 360 });
-  await page.goto('/play/skybound?renderer=webgl');
+  await page.goto('/play/skybound?source=keyboard&renderer=webgl');
   const screen = page.locator('.sb');
   await expect(screen).toHaveAttribute('data-state', 'ready', { timeout: 50000 });
   const start = page.getByRole('button', { name: /Start run/i });

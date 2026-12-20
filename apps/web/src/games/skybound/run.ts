@@ -7,6 +7,27 @@ export const fixedStep = 1 / 120;
 const jumpSpeed = 9.9,
   gravity = 24;
 const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
+/** Slide length in seconds; a jump may start once less than `slideJumpable` remains. */
+const slideLength = 0.76,
+  slideJumpable = 0.46;
+/** Body play: the longest camera delay a jump or slide is counted back for. */
+export const maxLate = 0.1;
+/** Body play: a jump this soon after a slide began treats the crouch as its wind-up. */
+export const windUp = 0.25;
+/** Body play: a squat this close to touchdown slides on landing instead of dropping. */
+const landingSlide = 0.2;
+/**
+ * Body play lane from the upper body's sideways offset (torso lengths, + = right).
+ * Hysteresis keeps a player standing near a boundary from flickering between lanes.
+ */
+export function laneFor(offset: number, lane: number): number {
+  if (!Number.isFinite(offset)) return lane;
+  const side = offset < 0 ? -1 : 1;
+  const size = Math.abs(offset);
+  if (size >= 0.24) return side;
+  if (size <= 0.14 || lane !== side) return 0;
+  return lane;
+}
 export type Entity = { kind: Hazard | 'coin'; at: number; x: number; y: number; taken: boolean };
 export type Effect =
   'coin' | 'launch' | 'slide' | 'land' | 'impact' | 'fall' | 'rush' | 'clear' | 'dodge';
@@ -51,9 +72,15 @@ export class Run {
   private jumpBuffer = 0;
   private grace = 0;
   private lastClear = -1;
+  private slideBuffer = 0;
+  /**
+   * `body` is camera play: lanes follow where the player stands, a crouch just before a jump
+   * stays part of the jump, and a squat in the air never slams the runner down.
+   */
   constructor(
     private random: () => number,
     private signal: Signal = () => {},
+    readonly body = false,
   ) {
     this.extend();
   }
@@ -114,27 +141,60 @@ export class Run {
       this.next += spacing;
     }
   }
-  input(action: Action) {
+  /** `late` is how many seconds ago the camera saw the move (body play only, capped). */
+  input(action: Action, late = 0) {
     if (this.hit) return;
+    late = this.body ? Math.max(0, Math.min(maxLate, late)) : 0;
     switch (action) {
       case 'left':
-      case 'right': {
-        const to = clamp(this.lane + (action === 'left' ? -1 : 1), 1);
-        if (to !== this.lane) this.signal('dodge');
-        this.lane = to;
+      case 'right':
+        this.moveTo(this.lane + (action === 'left' ? -1 : 1));
         break;
-      }
       case 'jump':
+        // The squat before a real jump often reads as a duck first. Keep the jump.
+        if (this.body && this.slideTime > slideLength - windUp) this.slideTime = 0;
         this.jumpBuffer = 0.13;
+        if (late > 0 && this.y === 0 && this.slideTime < slideJumpable) {
+          // Start the jump where it would be had the camera seen it at once.
+          this.launch();
+          this.y = jumpSpeed * late - 0.5 * gravity * late * late;
+          this.vy = jumpSpeed - gravity * late;
+        }
         break;
       case 'slide':
         this.jumpBuffer = 0;
-        if (this.y > 0) this.vy = Math.min(this.vy, -14);
-        if (this.slideTime < 0.18) {
-          this.slideTime = 0.76;
-          this.signal('slide');
+        if (this.y > 0) {
+          if (this.body) {
+            // Knees bend on a real landing: no fast drop. A squat right before
+            // touchdown still slides as soon as the runner lands.
+            this.slideBuffer = landingSlide;
+            break;
+          }
+          this.vy = Math.min(this.vy, -14);
         }
+        this.startSlide(late);
     }
+  }
+  /** Body play: put the runner in the lane where the player stands. */
+  steer(offset: number) {
+    if (!this.hit) this.moveTo(laneFor(offset, this.lane));
+  }
+  private moveTo(lane: number) {
+    const to = clamp(lane, 1);
+    if (to !== this.lane) this.signal('dodge');
+    this.lane = to;
+  }
+  private startSlide(late = 0) {
+    if (this.slideTime >= 0.18) return;
+    this.slideTime = slideLength - late;
+    this.slide = Math.max(this.slide, Math.min(1, late * 12));
+    this.signal('slide');
+  }
+  private launch() {
+    this.vy = jumpSpeed;
+    this.jumpBuffer = this.slideTime = 0;
+    this.slideBuffer = 0;
+    this.signal('launch');
   }
   advance(seconds: number) {
     this.residue += seconds;
@@ -178,11 +238,7 @@ export class Run {
     this.x += clamp(this.lane * laneWidth - this.x, dt * 13.8);
     this.lateral = (this.x - prev) / dt;
     this.slideTime = Math.max(0, this.slideTime - dt);
-    if (this.jumpBuffer > 0 && this.y === 0 && this.slideTime < 0.46) {
-      this.vy = jumpSpeed;
-      this.jumpBuffer = this.slideTime = 0;
-      this.signal('launch');
-    }
+    if (this.jumpBuffer > 0 && this.y === 0 && this.slideTime < slideJumpable) this.launch();
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
     this.slide += clamp((this.slideTime > 0 ? 1 : 0) - this.slide, dt * 12);
     if (this.vy !== 0 || this.y > 0) {
@@ -191,8 +247,10 @@ export class Run {
       if (this.y <= 0) {
         this.y = this.vy = 0;
         this.signal('land');
+        if (this.slideBuffer > 0) this.startSlide();
       }
     }
+    this.slideBuffer = Math.max(0, this.slideBuffer - dt);
     const height = 1.79 - this.slide * 1.01;
     for (const o of this.objects) {
       if (o.taken) continue;

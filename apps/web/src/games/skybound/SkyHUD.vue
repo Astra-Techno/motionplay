@@ -7,6 +7,8 @@ const props = defineProps<{
   score: number;
   phase: string;
   source: string;
+  hint?: string;
+  progress?: number;
 }>();
 const emit = defineEmits<{ start: [] }>();
 const m = computed(() => Object.fromEntries(props.panel.map((v) => [v.key, v.value])));
@@ -17,6 +19,18 @@ const message: Record<string, string> = {
   hurdle: 'Jump over the log as it approaches.',
 };
 const sections = ['Sunrise Gorge', 'Amber Steps', 'Moonfall', 'Jade Reach'];
+/** Webcam or phone: the player moves their body, starts with a raised hand. */
+const body = computed(() => props.source === 'webcam' || props.source === 'phone');
+const camera = computed(
+  () =>
+    ({
+      no_body: 'Step into view',
+      stand_still: 'Stand still · ' + Math.round((props.progress ?? 0) * 100) + '%',
+      step_back: 'Step back so your hips show',
+      come_closer: 'Move a little closer',
+      ok: props.phase === 'finished' ? 'Raise a hand to run again' : 'Raise a hand to start',
+    })[props.hint ?? 'no_body'] ?? '',
+);
 const milestone = computed(() => Math.floor(Number(m.value.metres) / 250));
 const title = computed(() => props.phase === 'ready');
 const over = computed(() => props.phase === 'finished');
@@ -46,7 +60,12 @@ const charge = computed(() =>
           double their value.
         </p>
         <p v-else class="copy">{{ message[String(m.hit)] }}</p>
-        <div v-if="title" class="keys">
+        <div v-if="title && body" class="keys moves">
+          <div><kbd>⇄</kbd><span>Step to a side</span></div>
+          <div><kbd>⤒</kbd><span>Jump</span></div>
+          <div><kbd>⤓</kbd><span>Squat to slide</span></div>
+        </div>
+        <div v-else-if="title" class="keys">
           <div><kbd>←</kbd><kbd>→</kbd><span>Move</span></div>
           <div><kbd>↑</kbd><span>Jump</span></div>
           <div><kbd>↓</kbd><span>Slide</span></div>
@@ -62,8 +81,11 @@ const charge = computed(() =>
             <b>{{ m.best }} m</b><span>Best</span>
           </div>
         </div>
+        <p v-if="body" class="camera" data-testid="sky-camera" :class="{ ok: hint === 'ok' }">
+          {{ camera }}
+        </p>
         <button @click="emit('start')">
-          {{ title ? 'Start run' : 'Run again' }} <span>Enter ↵</span>
+          {{ title ? 'Start run' : 'Run again' }} <span v-if="!body">Enter ↵</span>
         </button>
         <div v-if="title && m.best" class="best">Personal best &nbsp; {{ m.best }} m</div>
       </section>
@@ -81,7 +103,10 @@ const charge = computed(() =>
         <div class="meter"><div :style="{ transform: 'scaleX(' + charge + ')' }"></div></div>
       </div>
       <div v-if="!m.hit && Number(m.metres) < 114 && !m.best" class="guide">
-        <span>← → Move</span><span>↑ Jump</span><span>↓ Slide</span>
+        <template v-if="body"
+          ><span>Step to change lanes</span><span>Jump</span><span>Squat to slide</span></template
+        >
+        <template v-else><span>← → Move</span><span>↑ Jump</span><span>↓ Slide</span></template>
       </div>
       <div v-if="milestone && Number(m.metres) % 250 < 32 && !m.hit" class="checkpoint">
         {{ milestone * 250 }} m · {{ sections[milestone % 4] }}
@@ -255,6 +280,15 @@ kbd {
 }
 .best {
   margin-top: 2em;
+}
+.camera {
+  margin: -0.6em 0 1.2em;
+  font-weight: 800;
+  color: #a8d5ce;
+  letter-spacing: 0.04em;
+}
+.camera.ok {
+  color: var(--gold);
 }
 .tally,
 .loot,
