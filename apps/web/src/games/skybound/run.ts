@@ -18,6 +18,16 @@ export const windUp = 0.25;
 const landingSlide = 0.2;
 /** Practice: how far a run goes before it ends by itself (nothing can stop it there). */
 export const practiceDistance = 600;
+/** Easy: a finish line instead of an endless run. */
+export const easyDistance = 800;
+/** Easy: a steady pace below the normal starting speed of 12. */
+export const easySpeed = 10;
+/** Easy: metres between obstacle rows (about four seconds at `easySpeed`). */
+export const easySpacing = 40;
+/** Easy, body play: a slower phone camera may report a move this late and still be counted. */
+export const easyMaxLate = 0.2;
+/** Easy: share of each obstacle's depth that can touch the runner (the rest is forgiven). */
+const easyContact = 0.6;
 /** Where the position guide draws a side lane's start: halfway through laneFor's hysteresis. */
 export const laneEdge = 0.19;
 /**
@@ -37,6 +47,9 @@ export type Entity = { kind: Hazard | 'coin'; at: number; x: number; y: number; 
 export type Effect =
   'coin' | 'launch' | 'slide' | 'land' | 'impact' | 'fall' | 'rush' | 'clear' | 'dodge';
 type Signal = (name: Effect, object?: Entity) => void;
+/** Easy: one side wall, low logs and low gates, never a ravine or a double wall. */
+const easyKinds: Hazard[] = ['barrier', 'barrier', 'hurdle', 'overhang'];
+const easyOpening: Hazard[] = ['barrier', 'barrier', 'hurdle', 'barrier', 'hurdle', 'overhang'];
 const opening: Hazard[] = [
   'barrier',
   'hurdle',
@@ -78,18 +91,24 @@ export class Run {
   private grace = 0;
   private lastClear = -1;
   private slideBuffer = 0;
+  readonly easy: boolean;
   /**
    * `body` is camera play: lanes follow where the player stands, a crouch just before a jump
    * stays part of the jump, and a squat in the air never slams the runner down.
    * `practice` lays the same course without obstacles, at the starting speed: the coin trail
    * still bends between lanes and arcs over where the jumps would be.
+   * `easy` (ignored with `practice`) keeps a few well-spaced simple obstacles at a slow steady
+   * pace, forgives near misses and late camera moves, and ends at a finish line.
    */
   constructor(
     private random: () => number,
     private signal: Signal = () => {},
     readonly body = false,
     readonly practice = false,
+    easy = false,
   ) {
+    this.easy = easy && !practice;
+    if (this.easy) this.speed = easySpeed;
     this.extend();
   }
   get score() {
@@ -97,6 +116,7 @@ export class Run {
   }
   get done() {
     if (this.practice) return this.distance >= practiceDistance;
+    if (this.easy && !this.hit && this.distance >= easyDistance) return true;
     return !!this.hit && this.hitTime >= 1.15;
   }
   private extend() {
@@ -105,10 +125,12 @@ export class Run {
       const at = this.next;
       const kinds: Hazard[] = ['barrier', 'barrier', 'barrier', 'hurdle', 'gap', 'overhang'];
       // Three closely spaced gates every few hundred metres reward a clean slalom.
-      const slalom = i >= 12 && (i - 12) % 11 < 3;
+      const slalom = !this.easy && i >= 12 && (i - 12) % 11 < 3;
+      const pool = this.easy ? easyKinds : kinds;
       let kind: Hazard = slalom
         ? 'barrier'
-        : (opening[i] ?? kinds[Math.floor(this.random() * kinds.length)]!);
+        : ((this.easy ? easyOpening : opening)[i] ??
+          pool[Math.floor(this.random() * pool.length)]!);
       if (kind === this.last && kind !== 'barrier') kind = 'barrier';
       const add = (type: Entity['kind'], d: number, lane: number, y = 0) => {
         if (this.practice && type !== 'coin') return;
@@ -119,7 +141,8 @@ export class Run {
         // Leave at least one exit just one lane away, even on a double wall.
         this.route = old !== 0 ? 0 : i === 0 ? 1 : this.random() < 0.5 ? -1 : 1;
         add(kind, at, old);
-        if (i >= 3 && (i === 3 || slalom || this.random() < 0.56)) add(kind, at, -old - this.route);
+        if (!this.easy && i >= 3 && (i === 3 || slalom || this.random() < 0.56))
+          add(kind, at, -old - this.route);
       } else add(kind, at, 0);
       const arc = kind === 'hurdle' || kind === 'gap';
       const span = arc ? 5 : kind === 'overhang' || slalom ? 3 : 4;
@@ -138,8 +161,9 @@ export class Run {
       }
       this.previous = at;
       this.last = kind;
-      const spacing =
-        i < 5
+      const spacing = this.easy
+        ? easySpacing
+        : i < 5
           ? 30
           : i < 12
             ? 24
@@ -154,7 +178,7 @@ export class Run {
   /** `late` is how many seconds ago the camera saw the move (body play only, capped). */
   input(action: Action, late = 0) {
     if (this.hit) return;
-    late = this.body ? Math.max(0, Math.min(maxLate, late)) : 0;
+    late = this.body ? Math.max(0, Math.min(this.easy ? easyMaxLate : maxLate, late)) : 0;
     switch (action) {
       case 'left':
       case 'right':
@@ -236,8 +260,8 @@ export class Run {
     }
     this.rush = Math.max(0, this.rush - dt);
     this.speed +=
-      (12 +
-        (this.practice ? 0 : Math.min(9, this.distance / 125)) +
+      ((this.easy ? easySpeed : 12) +
+        (this.practice || this.easy ? 0 : Math.min(9, this.distance / 125)) +
         (this.rush ? 2 : 0) -
         this.speed) *
       (1 - Math.exp(-dt * 4));
@@ -301,6 +325,8 @@ export class Run {
         continue;
       }
       if (ahead > clearance) continue;
+      // Easy forgives the front and back of each obstacle and a near miss.
+      if (this.easy && Math.abs(ahead) > clearance * easyContact) continue;
       if (o.kind === 'gap') {
         // A toe at the lip buys a short coyote interval, landing mid-gap does not.
         if (this.y === 0) {
@@ -311,7 +337,17 @@ export class Run {
           }
         } else this.grace = 0;
       } else if (
-        o.kind === 'barrier' ? dx < 1.27 : o.kind === 'hurdle' ? this.y < 1 : this.y + height > 1.08
+        this.easy
+          ? o.kind === 'barrier'
+            ? dx < 1
+            : o.kind === 'hurdle'
+              ? this.y < 0.7
+              : this.y + height > 1.3
+          : o.kind === 'barrier'
+            ? dx < 1.27
+            : o.kind === 'hurdle'
+              ? this.y < 1
+              : this.y + height > 1.08
       ) {
         this.crash(o);
         return;

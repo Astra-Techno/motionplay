@@ -10,6 +10,10 @@ import {
   laneFor,
   maxLate,
   practiceDistance,
+  easyDistance,
+  easySpacing,
+  easySpeed,
+  easyMaxLate,
 } from '../../apps/web/src/games/skybound/run';
 
 function approach(kind: Hazard, body = false) {
@@ -177,6 +181,117 @@ describe('Skybound practice', () => {
     r.advance(1);
     expect(r.practice).toBe(false);
     expect(r.objects.some((o) => o.kind !== 'coin')).toBe(true);
+  });
+});
+
+/** Plays a run the simple way a child would: step out of a blocked lane, jump logs, duck gates. */
+function autopilot(r: Run, seconds: number) {
+  for (let t = 0; t < seconds && !r.done; t += fixedStep) {
+    const near = r.objects.filter((o) => o.kind !== 'coin' && !o.taken && o.at > r.distance);
+    const next = near.sort((a, b) => a.at - b.at)[0];
+    if (next) {
+      const ahead = next.at - r.distance;
+      if (next.kind === 'barrier' && ahead < 8 && Math.abs(next.x - r.lane * laneWidth) < 0.1) {
+        r.input(r.lane === 1 ? 'left' : 'right');
+      } else if (next.kind === 'hurdle' && ahead < 2.2 && r.y === 0) r.input('jump');
+      else if (next.kind === 'overhang' && ahead < 3 && !r.slide) r.input('slide');
+    }
+    r.advance(fixedStep);
+  }
+}
+function hazards(r: Run) {
+  return r.objects.filter((o) => o.kind !== 'coin');
+}
+
+describe('Skybound easy', () => {
+  it('lays only simple, single, well-spaced obstacles at a slow steady pace and finishes', () => {
+    for (const seed of [1, 5, 9, 23]) {
+      for (const body of [false, true]) {
+        const r = new Run(seededRandom(seed), undefined, body, false, true);
+        expect(r.easy).toBe(true);
+        expect(r.speed).toBe(easySpeed);
+        const seen = new Map<number, string>();
+        let fastest = 0;
+        while (!r.done && r.time < 200) {
+          const rows = new Set<number>();
+          for (const o of hazards(r)) {
+            expect(['barrier', 'hurdle', 'overhang']).toContain(o.kind);
+            // One obstacle per row: never a double wall.
+            expect(rows.has(o.at)).toBe(false);
+            rows.add(o.at);
+            seen.set(o.at, o.kind);
+          }
+          autopilot(r, 0.5);
+          fastest = Math.max(fastest, r.speed);
+        }
+        expect(r.hit).toBeNull();
+        expect(r.done).toBe(true);
+        expect(r.distance).toBeGreaterThanOrEqual(easyDistance);
+        expect(r.distance).toBeLessThan(easyDistance + 1);
+        expect(r.clears).toBeGreaterThan(10);
+        // Steady easy pace, plus at most the coin rush's 2.
+        expect(fastest).toBeLessThanOrEqual(easySpeed + 2.0001);
+        const rows = [...seen.keys()].sort((a, b) => a - b);
+        for (let i = 1; i < rows.length; i++) {
+          expect(rows[i]! - rows[i - 1]!).toBeGreaterThanOrEqual(easySpacing);
+        }
+        expect(new Set(seen.values())).toEqual(new Set(['barrier', 'hurdle', 'overhang']));
+      }
+    }
+  });
+  it('opens with walls to step around before the first log', () => {
+    const r = new Run(seededRandom(3), undefined, false, false, true);
+    const first = hazards(r)
+      .sort((a, b) => a.at - b.at)
+      .slice(0, 3)
+      .map((o) => o.kind);
+    expect(first).toEqual(['barrier', 'barrier', 'hurdle']);
+  });
+  it('forgives a late jump, a late step and a late duck that end a normal run', () => {
+    const cases: [Hazard, (r: Run) => void, number][] = [
+      // Metres before the obstacle: too late for the full game, still in time for easy.
+      ['hurdle', (r) => r.input('jump'), 1.6],
+      ['barrier', (r) => r.input('left'), 1.8],
+      ['overhang', (r) => r.input('slide'), 1.2],
+    ];
+    for (const [kind, move, ahead] of cases) {
+      const results = [false, true].map((easy) => {
+        const r = new Run(seededRandom(42), undefined, false, false, easy);
+        r.objects.length = 0;
+        r.objects.push({ kind, at: 20, x: 0, y: 0, taken: false });
+        while (!r.hit && 20 - r.distance > ahead) r.advance(fixedStep);
+        move(r);
+        r.advance(1);
+        return r.hit;
+      });
+      expect(results).toEqual([kind, null]);
+    }
+  });
+  it('counts a camera move from further back than the full game does', () => {
+    const late = easyMaxLate;
+    expect(late).toBeGreaterThan(maxLate);
+    for (const easy of [false, true]) {
+      const r = new Run(seededRandom(42), undefined, true, false, easy);
+      r.input('jump', 1);
+      const expected = easy ? easyMaxLate : maxLate;
+      expect(r.y).toBeCloseTo(9.9 * expected - 12 * expected * expected, 5);
+    }
+  });
+  it('ends at the first collision like the full game', () => {
+    const r = new Run(seededRandom(42), undefined, false, false, true);
+    r.objects.length = 0;
+    r.objects.push({ kind: 'barrier', at: 6, x: 0, y: 0, taken: false });
+    r.advance(3);
+    expect(r.hit).toBe('barrier');
+    expect(r.done).toBe(true);
+    expect(r.distance).toBeLessThan(easyDistance);
+  });
+  it('leaves practice as it is when both are asked for', () => {
+    const r = new Run(seededRandom(5), undefined, false, true, true);
+    expect(r.practice).toBe(true);
+    expect(r.easy).toBe(false);
+    r.advance(1);
+    expect(hazards(r)).toEqual([]);
   });
 });
 
