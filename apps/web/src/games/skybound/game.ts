@@ -64,7 +64,8 @@ export default defineGame({
           break;
       }
     };
-    let r = new Run(game.random, signal);
+    const body = game.cameraControls === true;
+    let r = new Run(game.random, signal, body);
     function report() {
       const values = {
         best,
@@ -82,7 +83,7 @@ export default defineGame({
       game.setPanel(Object.entries(values).map(([key, value]) => ({ key, label: key, value })));
     }
     function reset() {
-      r = new Run(game.random, signal);
+      r = new Run(game.random, signal, body);
       view.reset();
       newRecord = false;
       nextStep = steps = 0;
@@ -90,11 +91,17 @@ export default defineGame({
     }
     game.onRoundStart(reset);
     game.onMove((m) => {
-      if (m.type === 'dodge') r.input(m.side);
-      else if (m.type === 'duck') r.input('slide');
-      else if (m.type === 'jump') r.input('jump');
+      // Camera time stamps are this page's clock when the frame came in, so the age is the
+      // tracking delay. The run caps it and ignores it with the keyboard.
+      const late = body ? (performance.now() - m.timestampMs) * 0.001 : 0;
+      if (m.type === 'dodge') {
+        // With a camera the lane follows where the player stands instead.
+        if (!body) r.input(m.side);
+      } else if (m.type === 'duck') r.input('slide', late);
+      else if (m.type === 'jump') r.input('jump', late);
     });
-    game.onFrame((ms) => {
+    game.onFrame((ms, player) => {
+      if (body && player.hint === 'ok') r.steer(player.sideways);
       const dt = ms * 0.001;
       r.advance(dt);
       if (!r.hit && r.time >= nextStep && !r.slide && r.y === 0) {

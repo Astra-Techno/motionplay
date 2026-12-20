@@ -7,10 +7,12 @@ import {
   type Effect,
   laneWidth,
   chargeGoal,
+  laneFor,
+  maxLate,
 } from '../../apps/web/src/games/skybound/run';
 
-function approach(kind: Hazard) {
-  const r = new Run(seededRandom(42));
+function approach(kind: Hazard, body = false) {
+  const r = new Run(seededRandom(42), undefined, body);
   r.objects.length = 0;
   r.objects.push({ kind, at: 6, x: 0, y: 0, taken: false });
   return r;
@@ -140,5 +142,98 @@ describe('Skybound course', () => {
     fast.requestStart();
     expect(fast.tick(body, 17).phase).toBe('playing');
     expect(fast.score).toBe(0);
+  });
+});
+
+describe('Skybound with a camera', () => {
+  it('puts the runner in the lane where the player stands, with hysteresis', () => {
+    expect(laneFor(0, 0)).toBe(0);
+    expect(laneFor(0.3, 0)).toBe(1);
+    expect(laneFor(0.2, 1)).toBe(1); // still near the edge: stays
+    expect(laneFor(0.2, 0)).toBe(0); // not far enough yet
+    expect(laneFor(0.1, 1)).toBe(0);
+    expect(laneFor(-0.3, 1)).toBe(-1);
+    expect(laneFor(Number.NaN, -1)).toBe(-1);
+  });
+  it('returns to the middle lane when the player steps back to the middle', () => {
+    const r = new Run(seededRandom(3), undefined, true);
+    r.objects.length = 0;
+    r.steer(0.35);
+    r.advance(0.3);
+    expect(r.x).toBe(laneWidth);
+    r.steer(0.02);
+    r.advance(0.3);
+    expect(r.x).toBe(0);
+    r.steer(-0.4);
+    r.advance(0.3);
+    expect(r.x).toBe(-laneWidth);
+  });
+  it('keeps a jump when the crouch before it was read as a duck', () => {
+    for (const gapMs of [0, 100, 150, 240]) {
+      const lag = gapMs / 1000;
+      const body = new Run(() => 0.5, undefined, true);
+      const keys = new Run(() => 0.5);
+      for (const r of [body, keys]) {
+        r.objects.length = 0;
+        r.objects.push({ kind: 'gap', at: 12 * (lag + 0.3), x: 0, y: 0, taken: false });
+        if (lag) r.input('slide');
+        r.advance(lag);
+        r.input('jump');
+        r.advance(1.5);
+      }
+      expect(body.hit, 'body ' + gapMs).toBeNull();
+      // The keyboard keeps its own rules: a jump in the first moments of a slide waits.
+      if (gapMs === 100) expect(keys.hit).toBe('gap');
+    }
+  });
+  it('never slams the runner down from a squat in the air, but slides on landing', () => {
+    const r = approach('gap', true);
+    r.input('jump');
+    r.advance(0.35);
+    r.input('slide'); // knees bending after a real landing, while the runner is still high
+    r.advance(1.2);
+    expect(r.hit).toBeNull();
+    expect(r.slide).toBe(0);
+
+    const late = new Run(() => 0.5, undefined, true);
+    late.objects.length = 0;
+    late.input('jump');
+    late.advance(0.7);
+    late.input('slide'); // just before touchdown
+    late.advance(0.3);
+    expect(late.y).toBe(0);
+    expect(late.slide).toBeGreaterThan(0.9);
+  });
+  it('counts a jump from when the camera saw it, up to the limit', () => {
+    // The runner is 0.1 s from a hurdle that needs about 0.15 s of warning.
+    const setup = (body: boolean) => {
+      const r = new Run(() => 0.5, undefined, body);
+      r.objects.length = 0;
+      r.objects.push({ kind: 'hurdle', at: 12 * 0.16, x: 0, y: 0, taken: false });
+      r.advance(0.06);
+      return r;
+    };
+    const keys = setup(false);
+    keys.input('jump', 0.08);
+    keys.advance(1);
+    expect(keys.hit).toBe('hurdle');
+    const body = setup(true);
+    body.input('jump', 0.08);
+    expect(body.y).toBeGreaterThan(0.6);
+    body.advance(1);
+    expect(body.hit).toBeNull();
+    const capped = new Run(() => 0.5, undefined, true);
+    capped.objects.length = 0;
+    capped.input('jump', 5);
+    expect(capped.vy).toBeCloseTo(9.9 - 24 * maxLate, 6);
+  });
+  it('ignores dodge-style lane steps and late times with the keyboard', () => {
+    const r = new Run(() => 0.5);
+    r.objects.length = 0;
+    r.input('slide', 0.09);
+    expect(r.slide).toBe(0);
+    r.input('right');
+    r.advance(0.3);
+    expect(r.x).toBe(laneWidth);
   });
 });

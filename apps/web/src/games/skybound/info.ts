@@ -4,8 +4,9 @@ export default defineInfo({
   title: 'Skybound',
   description:
     'Race across a crumbling aqueduct. Change lanes, leap across gaps and slide under gates.',
-  titleMenu: true,
+  // Play asks for the keyboard, the webcam or a phone. The keyboard still starts instantly.
   instantKeyboard: true,
+  positionSteering: true,
   order: 1.85,
   cover,
   coverSmall: cover,
