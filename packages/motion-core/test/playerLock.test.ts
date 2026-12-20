@@ -1,0 +1,301 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BODY,
+  PlayerLock,
+  bodySignature,
+  createBodyTracking,
+  type BodyDetection,
+  type BodyFrame,
+  type BodyLandmark,
+  type DetectionFrame,
+  type DetectionPipeline,
+} from '../src';
+
+const ASPECT = 16 / 9;
+
+interface Person {
+  /** Middle of the shoulders across the (unmirrored) picture, 0..1. */
+  x: number;
+  /** Torso length as a share of the picture height: bigger is nearer the camera. */
+  size: number;
+  handUp?: boolean;
+  hideShoulders?: boolean;
+  hideHips?: boolean;
+}
+
+/** A front-facing skeleton; only the joints the lock and the moves read are placed. */
+function person(p: Person, t = 0): BodyDetection {
+  const lm: BodyLandmark[] = Array.from({ length: 33 }, () => ({
+    x: p.x,
+    y: 0.5,
+    z: 0,
+    visibility: 0,
+  }));
+  const shoulderY = 0.4;
+  const set = (i: number, dx: number, dy: number, visibility = 1): void => {
+    lm[i] = { x: p.x + (dx * p.size) / ASPECT, y: shoulderY + dy * p.size, z: 0, visibility };
+  };
+  const sv = p.hideShoulders ? 0 : 1;
+  const hv = p.hideHips ? 0 : 1;
+  set(BODY.nose, 0, -0.5);
+  set(BODY.leftShoulder, 0.35, 0, sv);
+  set(BODY.rightShoulder, -0.35, 0, sv);
+  set(BODY.leftElbow, 0.45, 0.5);
+  set(BODY.rightElbow, -0.45, 0.5);
+  set(BODY.leftWrist, 0.45, p.handUp ? -1.2 : 0.9);
+  set(BODY.rightWrist, -0.45, 0.9);
+  set(BODY.leftHip, 0.25, 1, hv);
+  set(BODY.rightHip, -0.25, 1, hv);
+  set(BODY.leftKnee, 0.25, 1.9);
+  set(BODY.rightKnee, -0.25, 1.9);
+  set(BODY.leftAnkle, 0.25, 2.8);
+  set(BODY.rightAnkle, -0.25, 2.8);
+  return { timestampMs: t, landmarks: lm, sourceWidth: 1280, sourceHeight: 720 };
+}
+
+const STEP = 33;
+const PLAYER: Person = { x: 0.5, size: 0.15 };
+
+/** Feeds frames every 33 ms from `from` for `ms`, returning the picked x (null when none). */
+function run(
+  lock: PlayerLock,
+  from: number,
+  ms: number,
+  bodies: (t: number) => Person[],
+): { picks: (number | null)[]; switches: number; end: number } {
+  const picks: (number | null)[] = [];
+  let switches = 0;
+  let t = from;
+  for (; t < from + ms; t += STEP) {
+    const r = lock.pick(
+      bodies(t).map((b) => person(b, t)),
+      t,
+    );
+    if (r.switched) switches++;
+    const x = r.detection
+      ? (r.detection.landmarks[BODY.leftShoulder]!.x +
+          r.detection.landmarks[BODY.rightShoulder]!.x) /
+        2
+      : null;
+    picks.push(x === null ? null : Math.round(x * 1000) / 1000);
+  }
+  return { picks, switches, end: t };
+}
+
+describe('bodySignature', () => {
+  it('measures where the shoulders are and the torso length, in the same units', () => {
+    const s = bodySignature(person({ x: 0.3, size: 0.2 }))!;
+    expect(s.x).toBeCloseTo(0.3 * ASPECT, 6);
+    expect(s.y).toBeCloseTo(0.4, 6);
+    expect(s.size).toBeCloseTo(0.2, 6);
+    expect(s.handUp).toBe(false);
+    expect(bodySignature(person({ x: 0.3, size: 0.2, handUp: true }))!.handUp).toBe(true);
+  });
+
+  it('estimates the size from the shoulders when the hips are not seen', () => {
+    const s = bodySignature(person({ x: 0.5, size: 0.2, hideHips: true }))!;
+    expect(s.size).toBeCloseTo(0.2 * 0.7 * 1.4, 6);
+  });
+
+  it('has no signature without both shoulders', () => {
+    expect(bodySignature(person({ x: 0.5, size: 0.2, hideShoulders: true }))).toBeNull();
+  });
+});
+
+describe('PlayerLock', () => {
+  it('follows the only person and reports the first one as new', () => {
+    const lock = new PlayerLock();
+    const first = lock.pick([person(PLAYER)], 0);
+    expect(first.detection).not.toBeNull();
+    expect(first.switched).toBe(true);
+    const next = lock.pick([person(PLAYER, 33)], 33);
+    expect(next.switched).toBe(false);
+    expect(lock.getView()).toEqual({ locked: false, following: true, people: 1 });
+  });
+
+  it('starts with the nearest (largest) person when several are seen', () => {
+    const lock = new PlayerLock();
+    const r = lock.pick([person({ x: 0.2, size: 0.1 }), person({ x: 0.7, size: 0.18 })], 0);
+    expect(r.detection!.landmarks[BODY.nose]!.x).toBeCloseTo(0.7, 6);
+  });
+
+  it('keeps the player while a nearer person walks across the picture, in any order', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER)], 0);
+    lock.lock();
+    // A bigger (nearer) passer-by walks from the left edge to the right edge in 1.5 s.
+    const { picks, switches } = run(lock, 33, 1500, (t) => {
+      const passer = { x: 0.05 + (0.9 * t) / 1500, size: 0.3 };
+      return t % 66 ? [passer, PLAYER] : [PLAYER, passer];
+    });
+    expect(switches).toBe(0);
+    expect(new Set(picks)).toEqual(new Set([0.5]));
+  });
+
+  it('waits while the locked player is hidden, instead of taking someone else', () => {
+    const lock = new PlayerLock();
+    run(lock, 0, 300, () => [PLAYER]);
+    lock.lock();
+    // Hidden behind someone of the same size standing to the side for 2 s.
+    const hidden = run(lock, 300, 2000, () => [{ x: 0.8, size: 0.15 }]);
+    expect(hidden.picks.every((x) => x === null)).toBe(true);
+    expect(hidden.switches).toBe(0);
+    expect(lock.getView()).toEqual({ locked: true, following: false, people: 1 });
+    // Back at their spot, a little to the side: taken back, not measured again.
+    const back = run(lock, hidden.end, 300, () => [
+      { x: 0.53, size: 0.15 },
+      { x: 0.8, size: 0.15 },
+    ]);
+    expect(back.picks.every((x) => x === 0.53)).toBe(true);
+    expect(back.switches).toBe(0);
+  });
+
+  it('does not take a nearer person who stands right in front of the locked player', () => {
+    const lock = new PlayerLock();
+    run(lock, 0, 300, () => [PLAYER]);
+    lock.lock();
+    const blocked = run(lock, 300, 1000, () => [{ x: 0.5, size: 0.32 }]);
+    expect(blocked.picks.every((x) => x === null)).toBe(true);
+  });
+
+  it('follows the locked player stepping between lanes and jumping', () => {
+    const lock = new PlayerLock();
+    run(lock, 0, 300, () => [PLAYER]);
+    lock.lock();
+    // Steps 1.2 torso lengths to one side within 150 ms, back, then a squat that shortens the torso.
+    const side = 0.5 + (1.2 * 0.15) / ASPECT;
+    const path = (t: number): Person => {
+      const k = t < 450 ? (t - 300) / 150 : t < 900 ? 1 : 1 - (t - 900) / 150;
+      return { x: 0.5 + (side - 0.5) * Math.min(1, Math.max(0, k)), size: t > 1200 ? 0.11 : 0.15 };
+    };
+    const r = run(lock, 300, 1500, (t) => [path(t), { x: 0.1, size: 0.15 }]);
+    expect(r.picks.every((x) => x !== null && x > 0.4)).toBe(true);
+    expect(r.switches).toBe(0);
+  });
+
+  it('lets someone else take over once unlocked and the player has gone', () => {
+    const lock = new PlayerLock();
+    run(lock, 0, 300, () => [PLAYER]);
+    lock.lock();
+    const away = run(lock, 300, 1500, () => [{ x: 0.15, size: 0.12 }]);
+    expect(away.picks.every((x) => x === null)).toBe(true);
+    lock.unlock();
+    const next = run(lock, away.end, 300, () => [{ x: 0.15, size: 0.12 }]);
+    expect(next.switches).toBe(1);
+    expect(next.picks.at(-1)).toBe(0.15);
+  });
+
+  it('unlocked, waits a moment before taking someone else when the player drops out', () => {
+    const lock = new PlayerLock({ switchAfterMs: 500 });
+    run(lock, 0, 300, () => [PLAYER]);
+    const r = run(lock, 300, 800, () => [{ x: 0.15, size: 0.15 }]);
+    const firstPick = r.picks.findIndex((x) => x !== null);
+    expect(firstPick * STEP).toBeGreaterThan(450);
+    expect(r.switches).toBe(1);
+  });
+
+  it('unlocked, gives the game to another person who holds a hand up', () => {
+    const lock = new PlayerLock({ raiseSwitchMs: 500 });
+    run(lock, 0, 300, () => [PLAYER]);
+    const other = { x: 0.15, size: 0.12, handUp: true };
+    const r = run(lock, 300, 700, () => [PLAYER, other]);
+    const at = r.picks.findIndex((x) => x === 0.15);
+    expect(at).toBeGreaterThan(0);
+    expect(at * STEP).toBeGreaterThanOrEqual(450);
+    expect(r.switches).toBe(1);
+  });
+
+  it('ignores a raised hand from someone else during a round', () => {
+    const lock = new PlayerLock({ raiseSwitchMs: 500 });
+    run(lock, 0, 300, () => [PLAYER]);
+    lock.lock();
+    const r = run(lock, 300, 2000, () => [PLAYER, { x: 0.15, size: 0.12, handUp: true }]);
+    expect(r.switches).toBe(0);
+    expect(new Set(r.picks)).toEqual(new Set([0.5]));
+  });
+
+  it('keeps the player who raises their own hand, even if someone else does too', () => {
+    const lock = new PlayerLock({ raiseSwitchMs: 300 });
+    run(lock, 0, 300, () => [PLAYER]);
+    const r = run(lock, 300, 1500, () => [
+      { ...PLAYER, handUp: true },
+      { x: 0.15, size: 0.12, handUp: true },
+    ]);
+    expect(r.switches).toBe(0);
+  });
+
+  it('forgets the player on reset', () => {
+    const lock = new PlayerLock();
+    run(lock, 0, 300, () => [PLAYER]);
+    lock.lock();
+    lock.reset();
+    expect(lock.getView().locked).toBe(false);
+    expect(lock.pick([person({ x: 0.15, size: 0.15 }, 400)], 400).switched).toBe(true);
+  });
+});
+
+describe('createBodyTracking with several people', () => {
+  function fakePipeline(): {
+    pipeline: DetectionPipeline<BodyDetection>;
+    send: (detections: BodyDetection[], t: number) => void;
+  } {
+    const listeners = new Set<(f: DetectionFrame<BodyDetection>) => void>();
+    return {
+      pipeline: {
+        start: () => Promise.resolve(),
+        stop: () => listeners.clear(),
+        subscribe(l) {
+          listeners.add(l);
+          return () => listeners.delete(l);
+        },
+        getStats: () => ({ scheduler: null, fallbackReason: null }),
+      },
+      send(detections, t) {
+        const frame = {
+          timestampMs: t,
+          inferenceMs: 5,
+          detections,
+        } as unknown as DetectionFrame<BodyDetection>;
+        for (const l of [...listeners]) l(frame);
+      },
+    };
+  }
+
+  it('moves and places only the player while a passer-by is first in the results', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, { pipeline: fake.pipeline });
+    const frames: BodyFrame[] = [];
+    tracking.subscribe((f) => frames.push(f));
+    let t = 0;
+    for (; t < 1500; t += STEP) fake.send([person(PLAYER, t)], t); // measured standing still
+    expect(tracking.getState().hint).toBe('ok');
+    tracking.lockPlayer();
+    frames.length = 0;
+    for (const end = t + 1500; t < end; t += STEP) {
+      const passer = { x: 0.05 + (0.9 * (t % 1500)) / 1500, size: 0.3 };
+      fake.send([person(passer, t), person(PLAYER, t)], t);
+    }
+    expect(frames.every((f) => f.state.hint === 'ok')).toBe(true);
+    expect(frames.flatMap((f) => f.events)).toEqual([]);
+    // Mirrored: the player at 0.5 stays in the middle.
+    expect(frames.every((f) => Math.abs((f.state.placement?.x ?? 0) - 0.5) < 1e-6)).toBe(true);
+    expect(tracking.getPlayerLock()).toEqual({ locked: true, following: true, people: 2 });
+  });
+
+  it('measures a new player from scratch when someone else takes over', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, { pipeline: fake.pipeline });
+    let t = 0;
+    for (; t < 1500; t += STEP) fake.send([person(PLAYER, t)], t);
+    expect(tracking.getState().hint).toBe('ok');
+    // The player leaves; a child on the far left steps in and is measured, not read as a dodge.
+    const events: BodyFrame['events'][number][] = [];
+    tracking.subscribe((f) => events.push(...f.events));
+    const child = { x: 0.15, size: 0.12 };
+    fake.send([person(child, t)], t);
+    for (t += 600; t < 4000; t += STEP) fake.send([person(child, t)], t);
+    expect(events).toEqual([]);
+    expect(tracking.getState().hint).toBe('ok');
+    expect(tracking.getState().placement?.x).toBeCloseTo(0.85, 6);
+  });
+});

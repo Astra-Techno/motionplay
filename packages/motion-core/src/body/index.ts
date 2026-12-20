@@ -8,17 +8,21 @@ import {
 } from '../tracking/pipeline';
 import type { TrackingStats } from '../tracking/frameScheduler';
 import { BodyMotion, type BodyMotionOptions } from './bodyMotion';
+import { PlayerLock, type PlayerLockConfig, type PlayerLockView } from './playerLock';
 import type { BodyDetection, BodyFrame, BodyState } from './types';
 
 export * from './types';
 export * from './config';
 export * from './bodyMotion';
 export * from './session';
+export * from './playerLock';
 export { mapPoseResult, DEFAULT_BODY_MODEL_PATH } from './bodyLandmarker';
 
 export interface BodyTrackingOptions extends PipelineOptions<BodyDetection> {
   readonly config?: TrackingConfig;
   readonly motion?: BodyMotionOptions;
+  /** Which of several bodies in the picture is the player (see `playerLock.ts`). */
+  readonly playerLock?: Partial<PlayerLockConfig>;
   /**
    * Ready-made results instead of running the model here (e.g. the paired phone tracks and
    * sends landmarks). The frame provider is then not used and may be null.
@@ -30,8 +34,13 @@ export interface BodyTracking {
   start(): Promise<void>;
   stop(): void;
   subscribe(listener: (frame: BodyFrame) => void): Unsubscribe;
-  /** Measures the standing pose again. */
+  /** Measures the standing pose again, and forgets who the player is. */
   recentre(): void;
+  /** Follow only the current player from now on: others in the picture are ignored. */
+  lockPlayer(): void;
+  /** Let another person take over again (by stepping in after the player left, or raising a hand). */
+  unlockPlayer(): void;
+  getPlayerLock(): PlayerLockView;
   /** Ends moves when results stop arriving; call regularly. */
   tick(nowMs: number): BodyState;
   getState(): BodyState;
@@ -43,10 +52,13 @@ export function createBodyTracking(
   options: BodyTrackingOptions = {},
 ): BodyTracking {
   const motion = new BodyMotion(options.motion);
+  const lock = new PlayerLock(options.playerLock);
   const listeners = new Set<(f: BodyFrame) => void>();
   const pipeline = options.pipeline ?? localPipeline(provider, options);
   pipeline.subscribe((result) => {
-    const frame = motion.update(result.detections[0] ?? null, result.timestampMs);
+    const pick = lock.pick(result.detections, result.timestampMs);
+    if (pick.switched) motion.reset(); // someone else: measure their standing pose
+    const frame = motion.update(pick.detection, result.timestampMs);
     for (const l of [...listeners]) l(frame);
   });
   return {
@@ -55,6 +67,7 @@ export function createBodyTracking(
       pipeline.stop();
       listeners.clear();
       motion.reset();
+      lock.reset();
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -62,7 +75,13 @@ export function createBodyTracking(
         listeners.delete(listener);
       };
     },
-    recentre: () => motion.reset(),
+    recentre(): void {
+      motion.reset();
+      lock.reset();
+    },
+    lockPlayer: () => lock.lock(),
+    unlockPlayer: () => lock.unlock(),
+    getPlayerLock: () => lock.getView(),
     tick: (nowMs) => motion.tick(nowMs),
     getState: () => motion.getState(),
     getStats: () => pipeline.getStats(),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BODY } from '../../packages/motion-core/src/index';
+import { BODY, defaultMotionConfig } from '../../packages/motion-core/src/index';
 import {
   CLIENT_MESSAGE_SENDERS,
   TRACK_BODY_JOINTS,
@@ -7,6 +7,7 @@ import {
   TRACK_BODY_WORLD_JOINTS,
   TRACK_HAND_POINTS,
   TRACK_MAX_DATA_LENGTH,
+  TRACK_MAX_DETECTIONS,
   TRACK_SCALE,
   decodeTrack,
   encodeMessage,
@@ -144,7 +145,7 @@ describe('track codec', () => {
   it('skips detections with the wrong point count and caps the count per task', () => {
     const bad: TrackBody = { landmarks: points(5, 1, true) };
     expect(encodeTrack({ task: 'body', detections: [bad] }).n).toBe(0);
-    expect(encodeTrack({ task: 'body', detections: [body(1), body(2)] }).n).toBe(1);
+    expect(encodeTrack({ task: 'body', detections: [body(1), body(2), body(3)] }).n).toBe(2);
     expect(
       encodeTrack({
         task: 'hand',
@@ -172,7 +173,8 @@ describe('track codec', () => {
     const enc = encodeTrack({ task: 'body', detections: [body(1)] });
     expect(decodeTrack('body', { ...enc, wl: false })).toBeNull(); // too long for no 3D points
     expect(decodeTrack('hand', enc)).toBeNull(); // wrong task
-    expect(decodeTrack('body', { ...enc, n: 2 })).toBeNull(); // over the cap
+    expect(decodeTrack('body', { ...enc, n: 2 })).toBeNull(); // says two, carries one
+    expect(decodeTrack('body', { ...enc, n: 3 })).toBeNull(); // over the cap
     expect(decodeTrack('body', { ...enc, d: enc.d.slice(0, 100) })).toBeNull();
     expect(decodeTrack('body', { n: 0, wl: false, d: 'AAAA' })).toBeNull();
     expect(decodeTrack('body', { ...enc, d: '***' })).toBeNull();
@@ -186,8 +188,21 @@ describe('track codec', () => {
     expect(decodeTrack('hand', { ...enc, d })).toBeNull();
   });
 
+  it('round-trips two bodies, so the computer can tell the player from a passer-by', () => {
+    const enc = encodeTrack({ task: 'body', detections: [body(1), body(2)] });
+    const out = decodeTrack('body', enc)!;
+    expect(out.detections).toHaveLength(2);
+    const nose = (d: unknown) => (d as TrackBody).landmarks[BODY.nose]!.x;
+    expect(nose(out.detections[0])).toBeCloseTo(body(1).landmarks[BODY.nose]!.x, 3);
+    expect(nose(out.detections[1])).toBeCloseTo(body(2).landmarks[BODY.nose]!.x, 3);
+  });
+
+  it('carries every body the pose model looks for', () => {
+    expect(TRACK_MAX_DETECTIONS.body).toBeGreaterThanOrEqual(defaultMotionConfig.tracking.numPoses);
+  });
+
   it('fits the largest payloads within the protocol limit', () => {
-    const maxBody = Math.ceil(trackDataBytes('body', 1, true) / 3) * 4;
+    const maxBody = Math.ceil(trackDataBytes('body', TRACK_MAX_DETECTIONS.body, true) / 3) * 4;
     const maxHands = Math.ceil(trackDataBytes('hand', 2, true) / 3) * 4;
     expect(Math.max(maxBody, maxHands)).toBeLessThanOrEqual(TRACK_MAX_DATA_LENGTH);
   });
@@ -246,7 +261,7 @@ describe('tracking messages in the protocol', () => {
     expect(bad({ v: PROTOCOL_VERSION, type: 'track_status', task: 'body', state: 'great' })).toBe(
       false,
     );
-    expect(bad(track({ n: 2 }))).toBe(false); // two bodies
+    expect(bad(track({ n: 3 }))).toBe(false); // three bodies
     expect(bad(track({ task: 'hand', n: 3 }))).toBe(false);
     expect(bad(track({ d: 'A'.repeat(TRACK_MAX_DATA_LENGTH + 4) }))).toBe(false);
     expect(bad(track({ d: 'not base64!' }))).toBe(false);

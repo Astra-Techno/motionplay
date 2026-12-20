@@ -11,6 +11,7 @@ import {
   type BodyTracking,
   type DelegateMode,
   type FrameProvider,
+  type PlayerLockView,
 } from '@mp/motion-core';
 import { getActiveConnection } from '../transport/activeConnection';
 import { NoPhoneConnectionError, createFrameProvider, ownsProvider } from './createFrameProvider';
@@ -39,6 +40,11 @@ export interface BodyCamera {
   subscribe(listener: (frame: BodyFrame) => void): () => void;
   getState(): BodyState;
   recentre(): void;
+  /** Keep following the current player only, so people walking past are ignored. */
+  lockPlayer(): void;
+  /** Let someone else become the player again. */
+  unlockPlayer(): void;
+  getPlayerLock(): PlayerLockView;
   getVideoElement(): HTMLVideoElement | null;
   /** Camera and tracker numbers in the shape the diagnostics panel reads. */
   getStatsSnapshot(): HandsSnapshot;
@@ -190,6 +196,9 @@ export function createBodyCamera(
     subscribe: (listener) => tracking.subscribe(listener),
     getState: () => tracking.getState(),
     recentre: () => tracking.recentre(),
+    lockPlayer: () => tracking.lockPlayer(),
+    unlockPlayer: () => tracking.unlockPlayer(),
+    getPlayerLock: () => tracking.getPlayerLock(),
     // In phone mode the phone sends no video while it tracks: no preview then.
     getVideoElement: () => (phone?.getProvider() ?? provider)?.getPreviewElement() ?? null,
     getStatsSnapshot: () => ({ left: EMPTY_HAND, right: EMPTY_HAND, stats: stats() }),
