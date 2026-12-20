@@ -84,7 +84,7 @@ Scaling multiplies `1 / min(devicePixelRatio, 2)` and is capped at `MAX_SCALING`
 
 ### Webcam tracking (`input/`)
 
-`WebcamFrameProvider` (user-facing, ideal 1280x720 @ 30, video only, `requestVideoFrameCallback` with rAF fallback) feeds `createHandTracking` (landmarker in a module Worker, main-thread fallback). `createHandInput` applies the default calibration (mirror once), `createAimPipeline` (One Euro + prediction) and the gesture FSM, exposing per hand `{present, aim, predicted, shape (open/fist/ambiguous/none), gesture}` plus `{trackingHz, inferenceMs, backend}`. Start failures are `WebcamTrackingError` with code `permission_denied | no_camera | insecure_context | model_load_failed | tracking_failed | unknown`; any failure releases the camera. In dev a Vite plugin serves `/public/wasm/*.js` raw, because the MediaPipe worker `import()`s them and Vite otherwise rejects public files.
+`WebcamFrameProvider` (user-facing, ideal 1280x720 @ 60 (`WEBCAM_IDEAL_FPS`; 30 fps cameras give 30), video only, `requestVideoFrameCallback` with rAF fallback) feeds `createHandTracking` (landmarker in a module Worker, main-thread fallback). `createHandInput` applies the default calibration (mirror once), `createAimPipeline` (One Euro + prediction) and the gesture FSM, exposing per hand `{present, aim, predicted, shape (open/fist/ambiguous/none), gesture}` plus `{trackingHz, inferenceMs, backend}`. Start failures are `WebcamTrackingError` with code `permission_denied | no_camera | insecure_context | model_load_failed | tracking_failed | unknown`; any failure releases the camera. In dev a Vite plugin serves `/public/wasm/*.js` raw, because the MediaPipe worker `import()`s them and Vite otherwise rejects public files.
 
 
 ### Tracking robustness (stall guard)

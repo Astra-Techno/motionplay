@@ -57,6 +57,13 @@ export async function listWebcams(env?: WebcamEnv): Promise<WebcamInfo[]> {
   }
 }
 
+/**
+ * Frame rate asked of the webcam. 60 where the camera offers it: frames are ~8 ms fresher and
+ * fast punches blur half as much. `ideal` never fails: a 30 fps camera simply gives 30. The
+ * tracker still runs at its own rate (`tracking.inferenceHz`) and skips the frames in between.
+ */
+export const WEBCAM_IDEAL_FPS = 60;
+
 export class WebcamFrameProvider implements FrameProvider {
   readonly kind = 'webcam' as const;
   private inner: RemoteVideoFrameProvider | null = null;
@@ -190,7 +197,7 @@ export class WebcamFrameProvider implements FrameProvider {
     const base: MediaTrackConstraints = {
       width: { ideal: 1280 },
       height: { ideal: 720 },
-      frameRate: { ideal: 30 },
+      frameRate: { ideal: WEBCAM_IDEAL_FPS },
     };
     return this.options.deviceId
       ? { ...base, deviceId: { exact: this.options.deviceId } }

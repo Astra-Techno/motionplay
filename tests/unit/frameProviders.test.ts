@@ -543,7 +543,7 @@ describe('WebcamFrameProvider', () => {
   }
   const named = (name: string): Error => Object.assign(new Error(name), { name });
 
-  it('requests video only, ideal 1280x720@30, user-facing by default', async () => {
+  it('requests video only, ideal 1280x720@60, user-facing by default', async () => {
     const { provider, calls } = webcam(() =>
       Promise.resolve(new FakeStream() as unknown as MediaStream),
     );
@@ -554,7 +554,7 @@ describe('WebcamFrameProvider', () => {
       video: {
         width: { ideal: 1280 },
         height: { ideal: 720 },
-        frameRate: { ideal: 30 },
+        frameRate: { ideal: 60 },
         facingMode: { ideal: 'user' },
       },
     });
