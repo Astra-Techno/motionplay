@@ -7,6 +7,7 @@ import {
   type BodyEvent,
   type BodyPlacement,
   type BodyState,
+  type PlayerLockView,
 } from '@mp/motion-core';
 import { createStage, type Stage } from '../stage';
 import { describeHint, describePhase } from '../body/moves';
@@ -68,6 +69,8 @@ const sounds = createSounds();
 const muted = ref(sounds.muted);
 const showDiag = ref(true);
 const diag = ref<DiagnosticsView | null>(null);
+/** How many people the camera sees and whether it is locked on the player (diagnostics). */
+const people = shallowRef<PlayerLockView | null>(null);
 const round = ref(new GameRuntime({}).getView());
 /** Null in games that decide their own end. */
 const secondsLeft = computed(() =>
@@ -124,6 +127,23 @@ watch([state, phoneLive, hint], ([st, live, h]) =>
   diagLog('body_state', { state: st, phoneLive: live, hint: h, error: errorText.value }),
 );
 
+/**
+ * From the countdown until the round ends the camera follows only the player who started it:
+ * people walking past or stepping in are ignored, and a hidden player is waited for. On the title
+ * and end screens someone else can take over (raise a hand, or step in once the player has left).
+ */
+function applyPlayerLock(): void {
+  if (['countdown', 'playing', 'paused'].includes(round.value.phase)) camera?.lockPlayer();
+  else camera?.unlockPlayer();
+}
+watch(
+  () => round.value.phase,
+  () => {
+    applyPlayerLock();
+    if (camera) diagLog('player_lock', { ...camera.getPlayerLock(), phase: round.value.phase });
+  },
+);
+
 function onMove(e: BodyEvent): void {
   diagLog('move', { ...e, phase: round.value.phase });
   runtime?.move(e);
@@ -173,6 +193,7 @@ async function startCamera(): Promise<void> {
   }
   phone.watch();
   camera = c;
+  applyPlayerLock();
   state.value = 'starting';
   c.subscribe((frame) => {
     hint.value = scripted?.hint ?? frame.state.hint;
@@ -211,6 +232,7 @@ function updateHud(): void {
   if (!keyboard) hint.value = body.hint; // also changes when results stop arriving
   if (camera) {
     const snap = camera.getStatsSnapshot();
+    people.value = camera.getPlayerLock();
     const running = state.value === 'running';
     stage.setTrackingHz(trackerRateForQuality(snap, running));
     diag.value = buildDiagnostics({
@@ -523,6 +545,14 @@ onBeforeUnmount(() => {
         </dd>
         <dt>dropped</dt>
         <dd>{{ diag.dropped }} ({{ diag.dropReasons }})</dd>
+        <template v-if="people">
+          <dt>people</dt>
+          <dd data-testid="diag-people">
+            {{ people.people }} seen ·
+            {{ people.locked ? 'locked on the player' : 'not locked' }}
+            <span v-if="!people.following">· player not seen</span>
+          </dd>
+        </template>
       </dl>
     </div>
     <p v-if="round.phase === 'playing'" class="round-time" data-testid="round-time">

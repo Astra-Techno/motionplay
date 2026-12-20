@@ -29,6 +29,12 @@ export interface Rect {
 
 export interface TrackingConfig {
   readonly numHands: number;
+  /**
+   * Bodies the pose model looks for at once. More than one lets the game keep following the
+   * player while someone else is in the picture (see `body/playerLock.ts`); each extra one costs
+   * model time, and while fewer people are in view the model keeps searching for them.
+   */
+  readonly numPoses: number;
   readonly minDetectionConfidence: number;
   readonly minPresenceConfidence: number;
   readonly minTrackingConfidence: number;
@@ -174,6 +180,7 @@ const CALIBRATION_INSET_Y = LOGICAL_HEIGHT * 0.1;
 export const defaultMotionConfig: MotionConfig = deepFreeze<MotionConfig>({
   tracking: {
     numHands: 2, // spec
+    numPoses: 2, // owner request 2026-12-20: the player plus one passer-by, so focus stays on the player
     minDetectionConfidence: 0.3, // lowered from spec 0.6 — phone WebRTC in low light needs it
     minPresenceConfidence: 0.3, // lowered from spec 0.6
     minTrackingConfidence: 0.3, // lowered from spec 0.6

@@ -34,8 +34,11 @@ export const TRACK_BODY_JOINTS: readonly number[] = [
 ];
 /** Body 3D points sent: shoulders, elbows and wrists (punch detection reads only these). */
 export const TRACK_BODY_WORLD_JOINTS: readonly number[] = [11, 12, 13, 14, 15, 16];
-/** At most this many detections per message (one body, two hands). */
-export const TRACK_MAX_DETECTIONS: Readonly<Record<TrackTask, number>> = { body: 1, hand: 2 };
+/**
+ * At most this many detections per message: two bodies (the player and someone else in the
+ * picture, so the computer can tell which one is the player) or two hands.
+ */
+export const TRACK_MAX_DETECTIONS: Readonly<Record<TrackTask, number>> = { body: 2, hand: 2 };
 
 /** A landmark as the model reports it. `visibility` is used for bodies only. */
 export interface TrackPoint {

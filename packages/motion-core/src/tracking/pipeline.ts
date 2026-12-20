@@ -40,7 +40,7 @@ export function createDetectionPipeline<D>(
   const backendOptions: CreateBackendOptions = {
     ...options.backendOptions,
     task,
-    config: task === 'body' ? { ...config, numPoses: 1 } : config,
+    config,
   };
   const listeners = new Set<(frame: DetectionFrame<D>) => void>();
   let scheduler: FrameScheduler<D> | null = null;
