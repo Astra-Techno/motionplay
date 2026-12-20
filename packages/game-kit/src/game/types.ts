@@ -11,6 +11,11 @@ export interface GameInfo {
   readonly titleMenu?: boolean;
   /** Keep a fixed camera center for games with position-based steering. */
   readonly positionSteering?: boolean;
+  /**
+   * With a camera, show where the player stands in the picture during play and warn before they
+   * leave it. `laneEdge` is where a side lane begins, in torso lengths from the standing spot.
+   */
+  readonly positionGuide?: { readonly laneEdge: number };
   readonly title: string;
   /** One short line: how to play. */
   readonly description: string;

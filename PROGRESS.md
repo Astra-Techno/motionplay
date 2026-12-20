@@ -167,3 +167,10 @@ Built the game from the owner’s local Stitch export. /play/hop-kingdom opens t
 - Camera play: the lane follows where the player stands (`positionSteering`, hysteresis 0.24 / 0.14 torso lengths, as in Jungle Guardians), so stepping back to the middle returns to the middle lane. A jump within 0.25 s of a slide's start cancels the slide, so the crouch before a real jump cannot swallow it. A squat in the air no longer slams the runner down; one within 0.2 s of touchdown slides on landing.
 - Camera jumps and slides start from when their frame arrived (page clock), up to 0.1 s back, to offset tracking delay. The title screen and first-run guide show body moves and the camera status.
 - Lint, typecheck, 767 unit tests and production build passed. The Skybound browser test now opens with `source=keyboard`; browser tests were not run (no browser in the sandbox). Physical webcam and phone play, delay and false triggers remain unverified.
+
+## 2026-12-20 · Camera position guide (Skybound)
+
+- `BodyState.placement` (motion-core) reports where the player stands in the mirrored camera picture: shoulder middle, standing spot, torso width and free room at each edge (below 0 when cut off). It survives brief dropouts and clears with the player.
+- New kit pieces: `PositionGuide.vue` with the pure `guideView`, and `usePlacement()` for overlays. Games opt in with `positionGuide: { laneEdge }`. With a camera, the game page shows a strip with the lanes and a dot during countdown, play and pause. It warns (after 250 ms) before the player reaches a side, the top or the bottom, and on pause says which way to step back in. The existing webcam picture on pause still shows.
+- Skybound opts in. Its title and end screens show a live webcam picture with the lanes and the player's marker (lanes and marker only with a phone).
+- Lint, typecheck, 775 unit tests and production build passed. No browser or physical camera test here.

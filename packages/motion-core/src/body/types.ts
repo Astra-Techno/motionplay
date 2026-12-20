@@ -69,6 +69,28 @@ export interface BodyJointView extends Vec2 {
   readonly visible: boolean;
 }
 
+/**
+ * Where the player stands in the camera picture, mirrored like everything after `BodyMotion` (0 = the
+ * edge on the player's left, 1 = the edge on their right; 0 = top, 1 = bottom). It lets a game show
+ * the player where they are and warn them before they walk out of view.
+ */
+export interface BodyPlacement {
+  /** Middle of the shoulders across the picture. */
+  readonly x: number;
+  /** The standing spot across the picture; null until the player has been measured. */
+  readonly home: number | null;
+  /** One torso length (the body unit) as a share of the picture's width; null until measured. */
+  readonly unit: number | null;
+  /** Free picture beside the outermost shoulder or hip, as a share of the width. Below 0 is cut off. */
+  readonly roomLeft: number;
+  readonly roomRight: number;
+  /** Free picture above the head and below the hips, as a share of the height. Below 0 is cut off. */
+  readonly roomTop: number;
+  readonly roomBottom: number;
+  /** Picture width over height. */
+  readonly aspect: number;
+}
+
 export interface BodyState {
   readonly timestampMs: TimestampMs;
   readonly hint: BodyHint;
@@ -93,6 +115,8 @@ export interface BodyState {
   readonly raised: BodySide | null;
   /** Smoothed joints in logical 1280x720 space, sized by the player's own body. Null until ready. */
   readonly joints: Readonly<Record<BodyJoint, BodyJointView>> | null;
+  /** Where the player is in the camera picture; null while nobody is seen (and with the keyboard). */
+  readonly placement: BodyPlacement | null;
 }
 
 export interface BodyFrame {

@@ -551,3 +551,39 @@ describe('mapPoseResult', () => {
     expect(r.detections[0]!.timestampMs).toBe(7);
   });
 });
+
+describe('BodyMotion placement', () => {
+  it('reports where the player stands in the picture, mirrored, from the first frame', () => {
+    const s = new Session();
+    const first = s.frame({});
+    expect(first.hint).toBe('stand_still');
+    expect(first.placement?.x).toBeCloseTo(0.5, 5);
+    expect(first.placement?.home).toBeNull();
+    s.ready();
+    const unit = CHILD.torso / CHILD.aspect;
+    const still = s.motion.getState().placement!;
+    expect(still.home).toBeCloseTo(0.5, 3);
+    expect(still.unit).toBeCloseTo(unit, 3);
+    expect(still.aspect).toBeCloseTo(CHILD.aspect, 5);
+    // The player's right is the right of the (mirrored) picture.
+    const right = s.play(300, () => ({ step: 1 })).placement!;
+    expect(right.x).toBeCloseTo(0.5 + unit, 3);
+    expect(right.roomRight).toBeCloseTo(0.5 - unit - 0.35 * unit, 3);
+    expect(right.roomLeft).toBeGreaterThan(right.roomRight);
+    expect(right.roomTop).toBeCloseTo(0.5 - 1.5 * CHILD.torso, 3);
+    expect(right.roomBottom).toBeCloseTo(0.5, 3);
+  });
+  it('reads below zero once the body is cut off at a side or the bottom', () => {
+    const s = new Session().ready();
+    const edge = s.play(400, () => ({ step: 5.8 })).placement!;
+    expect(edge.roomRight).toBeLessThan(0);
+    const hips = s.play(400, () => ({ hideHips: true })).placement!;
+    expect(hips.roomBottom).toBeLessThan(0);
+  });
+  it('keeps the last placement through a short dropout and clears it once the player is gone', () => {
+    const s = new Session().ready();
+    s.frame({ step: 1 });
+    expect(s.frame(null).placement).not.toBeNull();
+    expect(s.play(800, () => null).placement).toBeNull();
+  });
+});

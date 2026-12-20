@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import type { PanelRow } from '@mp/game-kit';
-import { chargeGoal } from './run';
+import { computed, ref, watch } from 'vue';
+import { PositionGuide, usePlacement, type PanelRow } from '@mp/game-kit';
+import { chargeGoal, laneEdge } from './run';
 const props = defineProps<{
   panel: readonly PanelRow[];
   score: number;
@@ -10,7 +10,11 @@ const props = defineProps<{
   hint?: string;
   progress?: number;
 }>();
-const emit = defineEmits<{ start: [] }>();
+const emit = defineEmits<{ start: []; preview: [el: HTMLElement | null] }>();
+/** Camera play: a live picture with the lanes on the title and end screens (webcam only). */
+const placement = usePlacement();
+const preview = ref<HTMLElement | null>(null);
+watch(preview, (el) => emit('preview', el), { flush: 'post' });
 const m = computed(() => Object.fromEntries(props.panel.map((v) => [v.key, v.value])));
 const message: Record<string, string> = {
   barrier: 'Change lanes before the stone sentry.',
@@ -39,7 +43,11 @@ const charge = computed(() =>
 );
 </script>
 <template>
-  <div class="sb" :class="{ end: over, ready: title, charged: m.rush }" :data-state="phase">
+  <div
+    class="sb"
+    :class="{ end: over, ready: title, charged: m.rush, 'body-play': body }"
+    :data-state="phase"
+  >
     <template v-if="title || over">
       <section class="intro">
         <div class="eyebrow">
@@ -80,6 +88,15 @@ const charge = computed(() =>
           <div>
             <b>{{ m.best }} m</b><span>Best</span>
           </div>
+        </div>
+        <div
+          v-if="body"
+          class="view"
+          :style="{ aspectRatio: String(placement?.aspect ?? 16 / 9) }"
+          data-testid="sky-view"
+        >
+          <div v-if="source === 'webcam'" ref="preview" class="picture"></div>
+          <PositionGuide :placement="placement" :lane-edge="laneEdge" variant="frame" />
         </div>
         <p v-if="body" class="camera" data-testid="sky-camera" :class="{ ok: hint === 'ok' }">
           {{ camera }}
@@ -280,6 +297,36 @@ kbd {
 }
 .best {
   margin-top: 2em;
+}
+.view {
+  position: relative;
+  width: 72%;
+  margin: -0.4em 0 1.2em;
+  border: 1px solid #fff3c475;
+  border-radius: 0.6em;
+  overflow: hidden;
+  background: #04161b;
+  font-size: 0.8em;
+}
+.picture {
+  position: absolute;
+  inset: 0;
+}
+.picture :deep(.embedded-preview) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.85;
+}
+.picture :deep(video) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  transform: scaleX(-1);
+}
+.body-play .guide {
+  bottom: 11%;
 }
 .camera {
   margin: -0.6em 0 1.2em;
