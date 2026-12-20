@@ -27,7 +27,12 @@ import type { Game, GameDefinition, PanelRow } from '../game/types';
 const route = useRoute();
 const router = useRouter();
 const entry = useAppInfo().games.find((g) => g.id === route.params['id'])!; // checked by the router
-const source = parseSourceQuery(route.query['source']);
+const source = parseSourceQuery(route.query['source']) ?? (entry.titleMenu ? 'keyboard' : null);
+const overlay = shallowRef<GameDefinition['overlay']>();
+const previewTarget = shallowRef<HTMLElement | null>(null);
+function mountPreview(el: HTMLElement | null): void {
+  previewTarget.value = el;
+}
 const keyboard = source === 'keyboard' ? new KeyboardBody(onMove) : null;
 const phone = usePhoneLink(source === 'phone');
 const phoneLive = phone.live;
@@ -46,6 +51,8 @@ const hint = ref<BodyState['hint']>('no_body');
 const readyProgress = ref(0);
 const scoreName = ref('points');
 const cardOnLeft = ref(false);
+const compactHud = ref(false);
+const controlsOpen = ref(false);
 const score = ref(0);
 const panel = shallowRef<readonly PanelRow[]>([]);
 const highlight = ref('');
@@ -131,6 +138,7 @@ async function startCamera(): Promise<void> {
   let c: BodyCamera;
   try {
     c = createBodyCamera(source, {
+      positionSteering: entry.positionSteering === true,
       delegate: parseDelegateMode(route.query['delegate']),
       ...(trackers ? { trackers } : {}),
     });
@@ -237,8 +245,12 @@ function recentre(event: MouseEvent): void {
 async function startGame(s: Stage): Promise<void> {
   s.setLoading(true);
   const definition: GameDefinition = await entry.load();
-  const r = new GameRuntime(definition, { seed: Date.now() });
+  const r = new GameRuntime(definition, {
+    seed: Date.now(),
+    instantKeyboard: !!keyboard && entry.instantKeyboard,
+  });
   const game: Game = {
+    cameraControls: source === 'webcam' || source === 'phone',
     scene: s.scene,
     stage: s,
     get score() {
@@ -249,6 +261,9 @@ async function startGame(s: Stage): Promise<void> {
     },
     get phase() {
       return r.getView().phase;
+    },
+    get remainingMs() {
+      return r.getView().remainingMs;
     },
     onRoundStart: r.onRoundStart,
     onRoundEnd: r.onRoundEnd,
@@ -271,12 +286,16 @@ async function startGame(s: Stage): Promise<void> {
     return;
   }
   cleanUp = done ?? null;
+  overlay.value = definition.overlay;
   cardOnLeft.value = definition.cardOnLeft ?? false;
+  compactHud.value = definition.compactHud ?? false;
+  if (compactHud.value) showDiag.value = false;
   scoreName.value = definition.scoreName ?? 'points';
   runtime = r;
   s.setLoading(false);
   s.onFrame((dtMs) => {
-    keyboard?.update(dtMs);
+    // A shader compilation stall shouldn't consume a whole simulated start gesture.
+    keyboard?.update(Math.min(dtMs, 100));
     show(r.tick(bodyState(), dtMs));
   });
 }
@@ -307,6 +326,7 @@ onMounted(async () => {
   }
   try {
     const s = await createStage(el, {
+      shareWithTracker: entry.positionSteering === true && !keyboard,
       forceWebGL: route.query['renderer'] === 'webgl',
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
@@ -388,6 +408,7 @@ onBeforeUnmount(() => {
     class="playground"
     data-testid="playground"
     :data-game="entry.id"
+    :data-session="round.phase"
     :data-source="source ?? 'none'"
     :data-phone="source === 'phone' ? (phoneLive ? 'live' : 'down') : undefined"
     :data-phone-video="source === 'phone' ? phoneVideo : undefined"
@@ -398,7 +419,44 @@ onBeforeUnmount(() => {
       data-testid="stage-canvas"
       :aria-label="entry.title"
     ></canvas>
-    <div class="hud">
+    <component
+      :is="overlay"
+      v-if="overlay && state === 'running' && !phoneDown"
+      :source="source"
+      :phase="round.phase"
+      :remaining="round.remainingMs"
+      :hint="hint"
+      :progress="readyProgress"
+      :feet-hidden="feetHidden"
+      :panel="panel"
+      :message="message"
+      :score="score"
+      @start="runtime?.requestStart()"
+      @recalibrate="recentre"
+      @preview="mountPreview"
+    />
+    <button
+      v-if="compactHud"
+      class="hud-toggle"
+      type="button"
+      aria-label="Game controls"
+      :aria-expanded="controlsOpen"
+      @click="
+        controlsOpen = !controlsOpen;
+        ($event.currentTarget as HTMLButtonElement).blur();
+      "
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          :d="controlsOpen ? 'M5 5L19 19 M5 19L19 5' : 'M4 6H20 M4 12H20 M4 18H20'"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+      </svg>
+    </button>
+    <div class="hud" :class="{ collapsed: compactHud && !controlsOpen }">
       <RouterLink class="small-button" to="/" data-testid="back-button">Home</RouterLink>
       <RouterLink
         class="small-button"
@@ -441,14 +499,14 @@ onBeforeUnmount(() => {
       </dl>
     </div>
     <p v-if="round.phase === 'playing'" class="round-time" data-testid="round-time">
-      {{ secondsLeft }}
+      <span class="time-value">{{ secondsLeft }}</span>
       <small data-testid="score">{{ score }} {{ scoreName }}</small>
     </p>
     <p v-if="message && round.phase === 'playing'" class="game-message" data-testid="message">
       {{ message }}
     </p>
     <section
-      v-if="prompt"
+      v-if="prompt && (!overlay || round.phase === 'countdown' || round.phase === 'paused')"
       class="round"
       :class="{ left: cardOnLeft && round.phase !== 'countdown' }"
       :data-phase="round.phase"
@@ -487,13 +545,39 @@ onBeforeUnmount(() => {
         </dl>
       </template>
     </section>
-    <ul v-if="panel.length" class="moves" data-testid="moves">
-      <li v-for="row in panel" :key="row.key" :class="{ last: highlight === row.key }">
+    <ul v-if="panel.length && !overlay" class="moves" data-testid="moves">
+      <li
+        v-for="row in panel"
+        :key="row.key"
+        :data-row="row.key"
+        :class="{ last: highlight === row.key }"
+      >
+        <progress
+          v-if="compactHud && row.key === 'progress'"
+          :value="Number(row.value)"
+          max="100"
+          :aria-label="row.label"
+        ></progress>
         <span>{{ row.label }}</span>
         <strong :data-testid="`count-${row.key}`">{{ row.value }}</strong>
       </li>
     </ul>
-    <div ref="cameraSink" class="camera-sink" aria-hidden="true"></div>
+    <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
+      <div
+        ref="cameraSink"
+        :class="{
+          'embedded-preview': !!previewTarget,
+          'setup-preview':
+            !previewTarget &&
+            source === 'webcam' &&
+            state === 'running' &&
+            (round.phase === 'ready' || round.phase === 'paused') &&
+            hint !== 'ok',
+        }"
+        class="camera-sink"
+        aria-hidden="true"
+      ></div>
+    </Teleport>
     <section v-if="phoneDown" class="rescan" data-testid="phone-down" role="status">
       <p>Phone disconnected &mdash; reconnecting…</p>
       <img
@@ -512,7 +596,13 @@ onBeforeUnmount(() => {
       data-testid="status-allow"
       role="status"
     >
-      {{ source === 'phone' ? 'Starting the phone camera…' : 'Allow the camera to play' }}
+      {{
+        keyboard
+          ? 'Loading game…'
+          : source === 'phone'
+            ? 'Starting the phone camera…'
+            : 'Allow the camera to play'
+      }}
     </p>
     <p v-else-if="state === 'error'" class="banner error" data-testid="status-error" role="alert">
       {{ errorText }}
@@ -520,12 +610,20 @@ onBeforeUnmount(() => {
         Try again
       </button>
     </p>
-    <p v-else-if="hintText" class="banner" data-testid="body-hint" :data-hint="hint" role="status">
+    <p
+      v-else-if="hintText && !(overlay && round.phase === 'ready')"
+      class="banner"
+      data-testid="body-hint"
+      :data-hint="hint"
+      role="status"
+    >
       {{ hintText }}
       <progress v-if="hint === 'stand_still'" max="1" :value="readyProgress"></progress>
     </p>
     <p
-      v-else-if="state === 'running' && !keyboard && feetHidden && round.phase !== 'playing'"
+      v-else-if="
+        state === 'running' && !keyboard && feetHidden && round.phase !== 'playing' && !overlay
+      "
       class="banner"
       data-testid="feet-hint"
       role="status"

@@ -73,7 +73,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <section v-if="chosen" class="chosen" aria-live="polite" data-testid="chosen-game">
       <h2 :key="chosen.id" class="rise">{{ chosen.title }}</h2>
       <p :key="`${chosen.id}-text`" class="rise late">{{ chosen.description }}</p>
-      <RouterLink class="play" :to="setupRoute(chosen.id)" data-testid="play-button">
+      <RouterLink
+        class="play"
+        :to="chosen.titleMenu ? '/play/' + chosen.id : setupRoute(chosen.id)"
+        data-testid="play-button"
+      >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
         Play
       </RouterLink>
@@ -85,7 +89,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         :key="g.id"
         class="game"
         :class="{ chosen: g.id === chosenId }"
-        :to="setupRoute(g.id)"
+        :to="g.titleMenu ? '/play/' + g.id : setupRoute(g.id)"
         :data-testid="`game-${g.id}`"
         @focus="choose(g.id)"
         @pointerenter="choose(g.id)"

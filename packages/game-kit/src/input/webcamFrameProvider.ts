@@ -21,6 +21,7 @@ export interface WebcamEnv {
 export interface WebcamFrameProviderOptions extends RemoteFrameProviderOptions {
   /** Specific camera to open; default is the user-facing camera. */
   deviceId?: string;
+  compactCapture?: boolean;
   env?: WebcamEnv;
 }
 
@@ -195,8 +196,8 @@ export class WebcamFrameProvider implements FrameProvider {
 
   private constraints(): MediaTrackConstraints {
     const base: MediaTrackConstraints = {
-      width: { ideal: 1280 },
-      height: { ideal: 720 },
+      width: { ideal: this.options.compactCapture ? 640 : 1280 },
+      height: { ideal: this.options.compactCapture ? 360 : 720 },
       frameRate: { ideal: WEBCAM_IDEAL_FPS },
     };
     return this.options.deviceId

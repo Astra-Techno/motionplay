@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
@@ -10,7 +10,7 @@ import { createServer, type RunningServer } from '../../apps/server/src/index';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'mp-origin-'));
 const webDist = path.join(dir, 'dist');
-execFileSync('mkdir', [webDist]);
+mkdirSync(webDist);
 writeFileSync(path.join(webDist, 'index.html'), '<!doctype html><title>spa</title>');
 
 let hasOpenssl = true;

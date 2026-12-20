@@ -138,6 +138,23 @@ class Session {
 const hump = (k: number): number => Math.sin(k * Math.PI);
 
 describe('BodyMotion', () => {
+  it('calibrates with brief periodic webcam dropouts and mild sway', () => {
+    const s = new Session(CHILD, 15);
+    for (let i = 0; i < 24; i++) {
+      s.frame(i % 6 === 4 ? null : { step: i % 2 ? 0.075 : -0.075 });
+    }
+    expect(s.motion.getState().hint).toBe('ok');
+    expect(s.events).toEqual([]);
+  });
+
+  it('requires fresh measurements after a gap without frames', () => {
+    const s = new Session();
+    s.play(700, () => ({}));
+    s.t += 1100;
+    expect(s.frame({}).readyProgress).toBe(0);
+    expect(s.motion.getState().hint).toBe('stand_still');
+  });
+
   it('asks the player to stand still, then is ready', () => {
     const s = new Session();
     expect(s.play(500, () => ({})).hint).toBe('stand_still');

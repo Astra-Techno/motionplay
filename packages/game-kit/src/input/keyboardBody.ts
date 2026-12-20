@@ -36,6 +36,8 @@ export const KEY_HELP: readonly (readonly [keys: string, what: string])[] = [
 const AIR_MS = 650;
 /** Just longer than the raised hand and the "out of view" time the session waits for. */
 const START_MS = 1150;
+// Session holdGapMs plus one capped keyboard update and a small margin.
+const REARM_MS = 310;
 const AWAY_MS = 800;
 
 export class KeyboardBody {
@@ -81,7 +83,12 @@ export class KeyboardBody {
         this.emit({ type: 'kick', leg: this.leg });
         break;
       case 'start':
-        if (waiting) this.start = START_MS;
+        // After pausing or finishing the session requires a neutral interval
+        // before accepting another held hand. Preserve an immediate key tap.
+        if (waiting) {
+          const needsGap = phase === 'finished' || (phase === 'paused' && this.away > 0);
+          this.start = START_MS + (needsGap ? REARM_MS : 0);
+        }
         break;
       case 'pause':
         this.pause(phase);
@@ -123,7 +130,7 @@ export class KeyboardBody {
       dodging,
       airborne: this.air > 0,
       ducking: this.down.has('duck'),
-      raised: this.start > 0 ? 'right' : null,
+      raised: this.start > 0 && this.start <= START_MS ? 'right' : null,
     };
   }
 

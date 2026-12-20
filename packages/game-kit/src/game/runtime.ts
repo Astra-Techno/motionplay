@@ -55,12 +55,15 @@ export class GameRuntime {
 
   constructor(
     definition: Pick<GameDefinition, 'roundSeconds'>,
-    options: { seed?: number; onError?: (error: unknown) => void } = {},
+    options: { seed?: number; onError?: (error: unknown) => void; instantKeyboard?: boolean } = {},
   ) {
     this.random = seededRandom(options.seed ?? 1);
     this.onError = options.onError ?? ((e) => console.error('[game]', e));
     const s = definition.roundSeconds;
-    this.session = new GameSession({ roundMs: s === undefined ? Infinity : s * 1000 });
+    this.session = new GameSession({
+      roundMs: s === undefined ? Infinity : s * 1000,
+      ...(options.instantKeyboard ? { holdMs: 1, countdownMs: 0, awayMs: 0 } : {}),
+    });
   }
   private readonly onError: (error: unknown) => void;
 
@@ -110,7 +113,8 @@ export class GameRuntime {
     this.body = body;
     const before = this.getView();
     const dt = Math.min(Math.max(0, dtMs), MAX_FRAME_MS);
-    const now = this.session.update(body, dtMs);
+    const now = this.session.update(body, dtMs, this.startRequested);
+    this.startRequested = false;
     this.textMs -= dt;
     if (this.textMs <= 0 || now.phase !== 'playing') this.text = '';
     if (now.round !== before.round) {
@@ -125,6 +129,10 @@ export class GameRuntime {
     return after;
   }
   private ended = false;
+  private startRequested = false;
+  requestStart(): void {
+    this.startRequested = true;
+  }
 
   move(move: BodyEvent): void {
     if (this.getView().phase === 'playing') this.run(this.moves, move);

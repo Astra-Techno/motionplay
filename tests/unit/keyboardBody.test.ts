@@ -23,6 +23,19 @@ function setup() {
 }
 
 describe('KeyboardBody', () => {
+  it('keeps an immediate resume or replay press through the neutral hand interval', () => {
+    const { run, tap } = setup();
+    tap('Enter');
+    expect(run(4200)).toBe('playing');
+    tap('KeyP');
+    expect(run(620)).toBe('paused');
+    tap('Enter');
+    expect(run(4500)).toBe('playing');
+    // Stop within 100 ms of finishing, before the hand can re-arm by itself.
+    for (let i = 0; i < 600 && run(100) === 'playing'; i++) continue;
+    tap('Enter');
+    expect(run(4500)).toBe('playing');
+  });
   it('starts, pauses, continues and never starts by itself', () => {
     const { run, tap } = setup();
     expect(run(2000)).toBe('ready');

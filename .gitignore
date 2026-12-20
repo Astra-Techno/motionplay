@@ -16,3 +16,7 @@ apps/web/public/wasm/*
 reports/
 apps/web/public/models/*.task
 logs/
+
+# Local agent plugin state (ruflo / claude-flow)
+.claude-flow/
+.swarm/

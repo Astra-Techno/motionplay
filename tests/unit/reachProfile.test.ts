@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createDefaultCalibrationProfile,
   defaultMotionConfig,
@@ -208,7 +208,11 @@ describe('mock observations', () => {
     expect(obs.left!.y).toBeCloseTo((b.minY + b.maxY) / 2, 6);
   });
 
-  it('polls the snapshot on an interval and stops when unsubscribed', async () => {
+  it('polls the snapshot on an interval and stops when unsubscribed', ({ onTestFinished }) => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const snap = mockSnapshot({ left: { x: 100, y: 100 } });
     const seen: number[] = [];
     const off = mockObservationSource(
@@ -216,11 +220,11 @@ describe('mock observations', () => {
       () => 7,
       5,
     )((o) => seen.push(o.timestampMs));
-    await new Promise((r) => setTimeout(r, 40));
+    vi.advanceTimersByTime(40);
     off();
     const n = seen.length;
     expect(n).toBeGreaterThan(2);
-    await new Promise((r) => setTimeout(r, 20));
+    vi.advanceTimersByTime(20);
     expect(seen.length).toBe(n);
   });
 });

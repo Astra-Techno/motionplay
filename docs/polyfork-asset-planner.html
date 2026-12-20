@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Jungle Guardians · Asset planner</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0c201f;
+      color: #f4f3dc;
+      font: 16px/1.5 system-ui;
+      margin: 0 auto;
+      max-width: 1240px;
+      padding: 4vw;
+    }
+    h1 {
+      font-size: clamp(2rem, 5vw, 4rem);
+      letter-spacing: -0.04em;
+      line-height: 1.08;
+      margin: 0.2em 0;
+    }
+    h2 {
+      font-size: 1.15rem;
+    }
+    p {
+      max-width: 78ch;
+    }
+    header,
+    small {
+      color: #96c7ba;
+    }
+    header {
+      font-weight: 750;
+      letter-spacing: 0.1em;
+    }
+    nav,
+    section {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      margin: 1.5rem 0;
+    }
+    button,
+    input {
+      font: inherit;
+      color: inherit;
+      background: #183934;
+      border: 1px solid #40675e;
+      border-radius: 0.6rem;
+      padding: 0.5em 0.8em;
+    }
+    button {
+      cursor: pointer;
+    }
+    button[aria-pressed='true'] {
+      color: #122a25;
+      background: #ffce6a;
+    }
+    input {
+      width: 5rem;
+    }
+    section div {
+      background: #15332e;
+      flex: 1;
+      min-width: 145px;
+      padding: 1rem;
+      border-radius: 0.8rem;
+    }
+    strong {
+      display: block;
+      color: #ffda89;
+      font-size: 1.8rem;
+    }
+    article {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    td,
+    th {
+      text-align: left;
+      padding: 0.85rem 0.5rem;
+      border-bottom: 1px solid #36534c;
+    }
+    th,
+    small {
+      display: table-cell;
+    }
+    td small {
+      display: block;
+      font-size: 0.8rem;
+    }
+    td:first-child {
+      min-width: 180px;
+    }
+    td:nth-child(3) {
+      min-width: 170px;
+    }
+    a {
+      color: #8ae4c7;
+      font-weight: 600;
+    }
+    th {
+      color: #bed1bf;
+    }
+    footer {
+      font-size: 0.88rem;
+      color: #bbd5cb;
+    }
+  </style>
+  <header>MOTIONPLAY &nbsp; / &nbsp; JUNGLE GUARDIANS</header>
+  <h1>Build a scene budget</h1>
+  <p>
+    Choose a section and change the number of visible copies. Use the original alternatives under
+    the current project rules. Polyfork links are candidates for review. No models load here.
+  </p>
+  <nav aria-label="Trail section">
+    <button type="button" data-pick="Canopy">Canopy</button
+    ><button type="button" data-pick="Cave">Cave</button
+    ><button type="button" data-pick="Lagoon">Lagoon</button
+    ><button type="button" data-pick="Finale">Finale</button
+    ><button type="button" data-pick="All">All</button><button id="reset">Reset counts</button>
+  </nav>
+  <section aria-live="polite">
+    <div>Unique models<strong id="unique"></strong></div>
+    <div>Visible copies<strong id="copies"></strong></div>
+    <div>Triangles per pass<strong id="total"></strong></div>
+  </section>
+  <article>
+    <table>
+      <thead>
+        <tr>
+          <th>Polyfork candidate</th>
+          <th>Purpose</th>
+          <th>Original alternative</th>
+          <th>Triangles</th>
+          <th>Copies</th>
+          <th>Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-zone="Canopy" data-tri="645">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/palm-tree-a307da"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Palm Tree ↗</a
+            ><small>Pirate Cove kit</small>
+          </td>
+          <td>Frame skyline</td>
+          <td>Blender palm with three crown variants</td>
+          <td>645</td>
+          <td>
+            <input
+              aria-label="Palm Tree copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="4"
+            />
+          </td>
+          <td>2580</td>
+        </tr>
+        <tr data-zone="Canopy" data-tri="655">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/tropical-fern-bush-c70147"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Tropical Fern Bush ↗</a
+            ><small>Pirate Cove kit</small>
+          </td>
+          <td>Track margins</td>
+          <td>Rework the existing folded leaf mesh</td>
+          <td>655</td>
+          <td>
+            <input
+              aria-label="Tropical Fern Bush copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="8"
+            />
+          </td>
+          <td>5240</td>
+        </tr>
+        <tr data-zone="Canopy" data-tri="484">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/fallen-log-1685fb"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Fallen Log ↗</a
+            ><small>Nature & Forest Kit</small>
+          </td>
+          <td>Jump cue</td>
+          <td>Bark and growth rings on the current log</td>
+          <td>484</td>
+          <td>
+            <input
+              aria-label="Fallen Log copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="1"
+            />
+          </td>
+          <td>484</td>
+        </tr>
+        <tr data-zone="Canopy" data-tri="700">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/broken-stone-column-c91287"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Broken Stone Column ↗</a
+            ><small>Dragons Lair</small>
+          </td>
+          <td>Collapsed sanctuary</td>
+          <td>Fracture the original jaguar pillars</td>
+          <td>700</td>
+          <td>
+            <input
+              aria-label="Broken Stone Column copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="3"
+            />
+          </td>
+          <td>2100</td>
+        </tr>
+        <tr data-zone="Canopy" data-tri="704">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/hanging-vine-run-4184f3"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Hanging Vine Run ↗</a
+            ><small>Prehistoric Valley · in production</small>
+          </td>
+          <td>High canopy</td>
+          <td>Procedural vine splines</td>
+          <td>704</td>
+          <td>
+            <input
+              aria-label="Hanging Vine Run copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="2"
+            />
+          </td>
+          <td>1408</td>
+        </tr>
+        <tr data-zone="Canopy" data-tri="794">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/tree-fern-78320e"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Tree Fern ↗</a
+            ><small>Prehistoric Valley · in production</small>
+          </td>
+          <td>Midground silhouettes</td>
+          <td>Original fern crown on curved stem</td>
+          <td>794</td>
+          <td>
+            <input
+              aria-label="Tree Fern copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="2"
+            />
+          </td>
+          <td>1588</td>
+        </tr>
+        <tr data-zone="Canopy" data-tri="368">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/grass-tuft-a40a08"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Grass Tuft ↗</a
+            ><small>Nature & Forest Kit</small>
+          </td>
+          <td>Fill path seams</td>
+          <td>Batched grass blades</td>
+          <td>368</td>
+          <td>
+            <input
+              aria-label="Grass Tuft copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="8"
+            />
+          </td>
+          <td>2944</td>
+        </tr>
+        <tr data-zone="Cave" data-tri="788">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/cave-overhang-arch-b3ef4e"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Cave Overhang Arch ↗</a
+            ><small>Dragons Lair</small>
+          </td>
+          <td>Entry silhouette</td>
+          <td>Sculpt modular basalt opening</td>
+          <td>788</td>
+          <td>
+            <input
+              aria-label="Cave Overhang Arch copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="2"
+            />
+          </td>
+          <td>1576</td>
+        </tr>
+        <tr data-zone="Cave" data-tri="576">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/ruined-lair-wall-176561"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Cave Rock Wall ↗</a
+            ><small>Dragons Lair</small>
+          </td>
+          <td>Seal horizon</td>
+          <td>Extend the Blender cascade rock mesh</td>
+          <td>576</td>
+          <td>
+            <input
+              aria-label="Cave Rock Wall copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="6"
+            />
+          </td>
+          <td>3456</td>
+        </tr>
+        <tr data-zone="Cave" data-tri="372">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/crystal-veined-slab-375a56"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Crystal-Veined Slab ↗</a
+            ><small>Dragons Lair</small>
+          </td>
+          <td>Light path edge</td>
+          <td>Vertex mask the existing pavers</td>
+          <td>372</td>
+          <td>
+            <input
+              aria-label="Crystal-Veined Slab copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="4"
+            />
+          </td>
+          <td>1488</td>
+        </tr>
+        <tr data-zone="Cave" data-tri="512">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/lair-crystal-column-877d1a"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Glowing Crystal Cluster ↗</a
+            ><small>Dragons Lair</small>
+          </td>
+          <td>Blue ambient clusters</td>
+          <td>Reshape crystal instancing source</td>
+          <td>512</td>
+          <td>
+            <input
+              aria-label="Glowing Crystal Cluster copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="4"
+            />
+          </td>
+          <td>2048</td>
+        </tr>
+        <tr data-zone="Cave" data-tri="208">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/crystal-shard-9e0a83"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Crystal Shard ↗</a
+            ><small>Dragons Lair</small>
+          </td>
+          <td>Amber strike targets</td>
+          <td>Current crystal with a fracture state</td>
+          <td>208</td>
+          <td>
+            <input
+              aria-label="Crystal Shard copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="2"
+            />
+          </td>
+          <td>416</td>
+        </tr>
+        <tr data-zone="Lagoon" data-tri="480">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/log-plank-bridge-a5f74f"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Log Plank Bridge ↗</a
+            ><small>Nature & Forest Kit</small>
+          </td>
+          <td>Bridge span</td>
+          <td>Blender planks with rope rails</td>
+          <td>480</td>
+          <td>
+            <input
+              aria-label="Log Plank Bridge copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="3"
+            />
+          </td>
+          <td>1440</td>
+        </tr>
+        <tr data-zone="Lagoon" data-tri="476">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/river-stone-cluster-0b55bc"
+              target="_blank"
+              rel="noopener noreferrer"
+              >River Stone Cluster ↗</a
+            ><small>Prehistoric Valley · in production</small>
+          </td>
+          <td>Whitewater breaks</td>
+          <td>Cascade rock variants</td>
+          <td>476</td>
+          <td>
+            <input
+              aria-label="River Stone Cluster copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="6"
+            />
+          </td>
+          <td>2856</td>
+        </tr>
+        <tr data-zone="Lagoon" data-tri="774">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/lotus-flower-cluster-bc129a"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Lotus Flower Cluster ↗</a
+            ><small>Prehistoric Valley · in production</small>
+          </td>
+          <td>Quiet pools</td>
+          <td>Use folded petals in shoreline batches</td>
+          <td>774</td>
+          <td>
+            <input
+              aria-label="Lotus Flower Cluster copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="3"
+            />
+          </td>
+          <td>2322</td>
+        </tr>
+        <tr data-zone="Lagoon" data-tri="398">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/lily-pad-86edbb"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Lily Pad ↗</a
+            ><small>Nature & Forest Kit</small>
+          </td>
+          <td>Pool scale cues</td>
+          <td>Low triangle leaf discs</td>
+          <td>398</td>
+          <td>
+            <input
+              aria-label="Lily Pad copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="6"
+            />
+          </td>
+          <td>2388</td>
+        </tr>
+        <tr data-zone="Finale" data-tri="964">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/legendary-chest-4abed4"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Treasure Chest ↗</a
+            ><small>Loot & Lode kit</small>
+          </td>
+          <td>Treasure reveal</td>
+          <td>Original hinged chest with jaguar seal</td>
+          <td>964</td>
+          <td>
+            <input
+              aria-label="Treasure Chest copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="1"
+            />
+          </td>
+          <td>964</td>
+        </tr>
+        <tr data-zone="Finale" data-tri="898">
+          <td>
+            <a
+              href="https://polyfork.dev/asset/hatching-egg-ff3379"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Hatching Egg ↗</a
+            ><small>Prehistoric Valley · in production</small>
+          </td>
+          <td>Companion reveal</td>
+          <td>Original egg halves and shell chips</td>
+          <td>898</td>
+          <td>
+            <input
+              aria-label="Hatching Egg copies"
+              type="number"
+              min="0"
+              max="200"
+              step="1"
+              value="1"
+            />
+          </td>
+          <td>898</td>
+        </tr>
+      </tbody>
+    </table>
+  </article>
+  <footer>
+    <p>
+      Source counts from the
+      <a href="https://github.com/lucas-martinic/polyfork-catalog/blob/main/catalog.json"
+        >Polyfork catalog</a
+      >. Counts apply to the linked models only. Original alternatives need measurement. “All” sums
+      separate scenes for inventory planning. A transition may show parts of two scenes.
+    </p>
+    <p>
+      Estimates exclude the rest of the world, hero, shadows, repeated passes and effects. They
+      cannot predict FPS. Check <a href="https://polyfork.dev/licensing">licensing</a> before
+      importing. Edits stay in this tab until reload.
+    </p>
+  </footer>
+  <script>
+    const buttons = [...document.querySelectorAll('[data-pick]')],
+      rows = [...document.querySelectorAll('tbody tr')];
+    let zone = 'Canopy';
+    function update() {
+      let unique = 0,
+        copies = 0,
+        total = 0;
+      for (const button of buttons)
+        button.setAttribute('aria-pressed', String(button.dataset.pick === zone));
+      for (const row of rows) {
+        row.hidden = zone !== 'All' && row.dataset.zone !== zone;
+        const count = Math.max(
+          0,
+          Math.min(200, Math.floor(Number(row.querySelector('input').value) || 0)),
+        );
+        const triangles = count * Number(row.dataset.tri);
+        row.lastElementChild.textContent = triangles.toLocaleString('en-US');
+        if (!row.hidden) {
+          unique += Number(count > 0);
+          copies += count;
+          total += triangles;
+        }
+      }
+      for (const [id, n] of Object.entries({ unique, copies, total }))
+        document.getElementById(id).textContent = n.toLocaleString('en-US');
+    }
+    for (const button of buttons)
+      button.onclick = () => {
+        zone = button.dataset.pick;
+        update();
+      };
+    document.oninput = update;
+    document.onchange = (e) => {
+      if (e.target.matches('input'))
+        e.target.value = Math.max(0, Math.min(200, Math.floor(Number(e.target.value) || 0)));
+    };
+    document.getElementById('reset').onclick = () => {
+      for (const input of document.querySelectorAll('input')) input.value = input.defaultValue;
+      update();
+    };
+    update();
+  </script>
+</html>

@@ -74,7 +74,11 @@ export class GameSession {
   }
 
   /** Call every rendered frame. */
-  update(body: Pick<BodyState, 'hint' | 'raised'>, dtMs: number): SessionView {
+  update(
+    body: Pick<BodyState, 'hint' | 'raised'>,
+    dtMs: number,
+    startRequested = false,
+  ): SessionView {
     const c = this.cfg;
     const dt = Math.min(Math.max(0, dtMs), c.maxStepMs);
     this.away = body.hint === 'ok' ? 0 : this.away + dt;
@@ -94,7 +98,11 @@ export class GameSession {
         if (this.remaining === 0) this.enter('finished');
         break;
       default:
-        if (this.handHeld(body.hint === 'ok' && body.raised !== null, dt)) this.begin();
+        if (
+          (startRequested && body.hint === 'ok') ||
+          this.handHeld(body.hint === 'ok' && body.raised !== null, dt)
+        )
+          this.begin();
     }
     return this.getView();
   }
@@ -117,7 +125,7 @@ export class GameSession {
       this.remaining = this.cfg.roundMs;
     }
     this.countdown = this.cfg.countdownMs;
-    this.enter('countdown');
+    this.enter(this.countdown > 0 ? 'countdown' : 'playing');
   }
 
   private enter(phase: SessionPhase): void {

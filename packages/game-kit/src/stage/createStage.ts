@@ -37,6 +37,8 @@ export interface StageOptions {
   forceWebGL?: boolean;
   /** Start quality tier; default 'high'. */
   initialTier?: QualityTier;
+  /** Reserve GPU time for pose inference on shared graphics hardware. */
+  shareWithTracker?: boolean;
   /** Reduce motion: no bloom pulsing, softer glow. */
   reducedMotion?: boolean;
 }
@@ -135,6 +137,7 @@ export async function createStage(
   pipeline.bloomScale = 0.5;
   pipeline.fxaaEnabled = true;
 
+  if (opts.shareWithTracker) engine.maxFPS = 60;
   const quality = createQualityController({ initial: opts.initialTier ?? 'high' });
   const frameCallbacks = new Set<(dtMs: number) => void>();
   let frames = 0;
@@ -142,12 +145,15 @@ export async function createStage(
   let disposed = false;
 
   function baseScaling(): number {
-    return 1 / Math.min(window.devicePixelRatio || 1, 2);
+    const native = 1 / Math.min(window.devicePixelRatio || 1, 2);
+    return opts.shareWithTracker
+      ? Math.max(native, Math.sqrt((canvas.clientWidth * canvas.clientHeight) / (1600 * 900)))
+      : native;
   }
 
   function applyQuality(s: QualitySettings): void {
     engine.setHardwareScalingLevel(baseScaling() * Math.min(s.scaling, MAX_SCALING));
-    pipeline.bloomEnabled = s.bloom;
+    pipeline.bloomEnabled = !opts.shareWithTracker && s.bloom && engine.getRenderWidth() > 640;
     pipeline.fxaaEnabled = s.fxaa;
     shadows.getShadowMap()!.refreshRate = s.shadows ? 1 : 0;
     keyLight.shadowEnabled = s.shadows;
@@ -176,7 +182,12 @@ export async function createStage(
     frames++;
     const dt = engine.getDeltaTime();
     if (dt > 0) fps += (1000 / dt - fps) * 0.05;
-    if (quality.pushFrame(dt)) applyQuality(quality.getSettings());
+    // WebGPU submits after scene.render(). Resizing inside that render invalidates
+    // the current swap texture before the command buffer can use it.
+    if (quality.pushFrame(dt))
+      queueMicrotask(() => {
+        if (!disposed) applyQuality(quality.getSettings());
+      });
   });
   engine.runRenderLoop(() => {
     if (!disposed) scene.render();

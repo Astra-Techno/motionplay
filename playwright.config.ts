@@ -23,7 +23,11 @@ export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
   reporter: 'list',
-  use: { baseURL: `http://localhost:${PORT}` },
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    // Full Chromium uses the Windows graphics stack for Babylon and MediaPipe.
+    ...(process.platform === 'win32' ? { channel: 'chromium' } : {}),
+  },
   webServer: [
     {
       command: 'npm run dev -w @mp/web',

@@ -1,0 +1,108 @@
+[data-game='castle-smash'] {
+  --plate: linear-gradient(155deg, #28193af7, #110e24ed);
+  --edge: #edb557;
+  --unit: clamp(12px, 2.6vh, 26px);
+  --shadow: 0 3px 0 #8a4119, 0 7px 24px #0b082669;
+}
+[data-game='castle-smash'] .round:not([data-phase='countdown']) {
+  left: 74%;
+  width: min(42vw, 72vh);
+  padding: 3.6vh 2.2vw;
+  gap: 2.25vh;
+  background: var(--plate);
+  border: 0.33vh solid var(--edge);
+  border-radius: 3vh;
+  box-shadow: var(--shadow);
+}
+[data-game='castle-smash'] .round h1 {
+  font-size: clamp(20px, 4.6vh, 61px);
+  line-height: 1.05;
+  color: #ffda80;
+}
+[data-game='castle-smash'] .round p:not(.round-count) {
+  font-size: calc(var(--unit) * 1.1);
+}
+[data-game='castle-smash'] .round .round-how {
+  font-size: var(--unit);
+}
+[data-game='castle-smash'] .key-help {
+  font-size: calc(var(--unit) * 0.88);
+}
+[data-game='castle-smash'] .hud-toggle {
+  background: var(--plate);
+}
+[data-game='castle-smash'] .round-time {
+  inset: 0;
+  transform: none;
+  pointer-events: none;
+  background: linear-gradient(#130f28b3, transparent 22%);
+  display: block;
+}
+[data-game='castle-smash'] .round-time small {
+  position: absolute;
+  left: 3vw;
+  top: 3vh;
+  color: #ffdc86;
+  font-size: calc(var(--unit) * 1.7);
+  font-weight: 900;
+}
+[data-game='castle-smash'] .time-value,
+[data-game='castle-smash']:not([data-session='playing']) .moves {
+  display: none;
+}
+[data-game='castle-smash'] .moves {
+  inset: 0;
+  pointer-events: none;
+  display: block;
+  font-size: var(--unit);
+  font-weight: 800;
+}
+[data-game='castle-smash'] .moves li {
+  position: absolute;
+  background: none;
+  padding: 0;
+  text-shadow: 0 2px 5px #110922;
+  display: flex;
+  gap: 0.6em;
+  text-transform: uppercase;
+  color: #fff6dd;
+}
+[data-game='castle-smash'] [data-row='gate'] {
+  top: 3.7vh;
+  width: 32vw;
+  left: 34vw;
+  justify-content: space-between;
+}
+[data-game='castle-smash'] [data-row='chain'] {
+  left: 3vw;
+  top: 10vh;
+}
+[data-game='castle-smash'] [data-row='saved'] {
+  top: 4vh;
+  right: calc(4vw + 40px + 2vh);
+}
+[data-game='castle-smash'] [data-row='progress'] {
+  top: 8.2vh;
+  left: 34vw;
+  width: 32vw;
+}
+[data-game='castle-smash'] [data-row='progress'] :is(span, strong) {
+  display: none;
+}
+[data-game='castle-smash'] progress {
+  width: 100%;
+  height: 1.45vh;
+  accent-color: #ffc75b;
+}
+[data-game='castle-smash'] .game-message {
+  background: var(--plate);
+  border: 2px solid var(--edge);
+  color: #ffe5a6;
+  top: 89%;
+  font-size: calc(var(--unit) * 1.65);
+  font-weight: 1000;
+  padding: 0.17em 1.15em;
+  border-radius: 1em;
+  box-shadow: var(--shadow);
+  text-transform: uppercase;
+}

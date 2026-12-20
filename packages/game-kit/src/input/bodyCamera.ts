@@ -46,7 +46,7 @@ export interface BodyCamera {
 
 export function createBodyCamera(
   source: 'webcam' | 'phone',
-  options: { delegate?: DelegateMode; trackers?: number } = {},
+  options: { delegate?: DelegateMode; trackers?: number; positionSteering?: boolean } = {},
 ): BodyCamera {
   const backendOptions = {
     delegateMode: options.delegate ?? 'auto',
@@ -71,12 +71,22 @@ export function createBodyCamera(
         }),
     });
   } else {
-    provider = createFrameProvider(source);
+    provider = createFrameProvider(source, { compactCapture: options.positionSteering === true });
   }
   const owned = ownsProvider(source);
   const mirror = defaultMirrorForSource(provider?.kind ?? 'webrtc');
   const tracking: BodyTracking = createBodyTracking(provider, {
-    motion: { mirror },
+    motion: options.positionSteering
+      ? {
+          mirror,
+          config: {
+            asideHoldMaxMs: Infinity,
+            jumpEnter: 0.16,
+            jumpQuickRise: 0.13,
+            duckEnter: 0.35,
+          },
+        }
+      : { mirror },
     backendOptions,
     ...(phone ? { pipeline: phone } : {}),
   });

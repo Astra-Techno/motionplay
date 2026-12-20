@@ -95,7 +95,7 @@ export const defaultBodyConfig: BodyConfig = Object.freeze({
   torsoMin: 0.08,
   torsoMax: 0.42,
   readyMs: 1000,
-  stillTolerance: 0.12,
+  stillTolerance: 0.19,
   driftTauMs: 3000,
   lostMs: 400,
   forgetMs: 3000,

@@ -138,7 +138,7 @@ test('desktop recovers from a lost signaling socket by itself and shows a QR cod
   expect(await page.evaluate(() => (window as unknown as { __wsCount: number }).__wsCount)).toBe(2);
 });
 
-test('desktop ICE failure renegotiates by itself and the game starts', async ({ browser }) => {
+test('desktop ICE failure renegotiates when phone tracking is unavailable', async ({ browser }) => {
   test.setTimeout(90_000);
   const desktopCtx = await browser.newContext();
   const phoneCtx = await browser.newContext({
@@ -175,6 +175,8 @@ test('desktop ICE failure renegotiates by itself and the game starts', async ({ 
     });
     const url = await pairLink(desktop);
     const phone = await phoneCtx.newPage();
+    // A phone running inference can continue without video. Exercise the video-only path.
+    await phoneCtx.route('**/models/*.task', (route) => route.abort());
     await phone.goto(url);
 
     // The first peer fails; a fresh offer goes out without anyone touching the desktop.

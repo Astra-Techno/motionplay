@@ -5,6 +5,12 @@ import type { Stage } from '../stage/createStage';
 
 /** Shown in the menu. Kept apart from the game code, so the menu loads no game. */
 export interface GameInfo {
+  /** Keyboard-only fast retries for games with short, untimed runs. */
+  readonly instantKeyboard?: boolean;
+  /** Show this game's own title and input selection before requesting a camera. */
+  readonly titleMenu?: boolean;
+  /** Keep a fixed camera center for games with position-based steering. */
+  readonly positionSteering?: boolean;
   readonly title: string;
   /** One short line: how to play. */
   readonly description: string;
@@ -25,6 +31,9 @@ export interface GameEntry extends GameInfo {
 }
 
 export interface GameDefinition {
+  readonly overlay?: import('vue').Component;
+  /** Compact, edge-aligned status with controls tucked away during play. */
+  readonly compactHud?: boolean;
   /** Round length. Leave out when the game decides the end itself with `game.finish()`. */
   readonly roundSeconds?: number;
   /** Word after the score, for example "stars". Default "points". */
@@ -54,6 +63,7 @@ export interface PanelRow {
 }
 
 export interface Game {
+  readonly cameraControls?: boolean;
   /** Babylon.js scene: 16 x 9 units, origin in the middle, +y up. */
   readonly scene: Scene;
   /** Scene plus glow, shadows and quality. */
@@ -61,6 +71,8 @@ export interface Game {
   readonly score: number;
   /** 'ready' | 'countdown' | 'playing' | 'paused' | 'finished'. */
   readonly phase: SessionPhase;
+  /** Session clock, independent of the smaller animation step cap. */
+  readonly remainingMs: number;
   /** The player right now; all values 0 / false while nobody is seen. */
   readonly player: BodyState;
   /** A new round begins (at 3-2-1): put everything back to the start. */

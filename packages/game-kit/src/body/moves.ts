@@ -31,13 +31,13 @@ export function moveKey(move: BodyMove): MoveKey {
 export function describeHint(hint: BodyHint): string {
   switch (hint) {
     case 'no_body':
-      return 'Step into view so the camera can see you';
+      return 'Step into view with both shoulders and hips in the picture';
     case 'step_back':
       return 'Step back so the camera sees your whole body';
     case 'come_closer':
       return 'Come a little closer';
     case 'stand_still':
-      return 'Stand still for a moment…';
+      return 'Hold still for one second. Raise a hand when the bar fills.';
     case 'ok':
       return '';
   }

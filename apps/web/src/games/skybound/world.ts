@@ -1,0 +1,211 @@
+import type { Stage } from '@mp/game-kit';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { valley } from './valley';
+import { trackArt } from './trackArt';
+import { runner } from './runner';
+import { type Run, type Entity, type Effect } from './run';
+import skyImage from '../hop-kingdom/art/valley.png';
+import { trails } from './trails';
+
+const unit = (v: number) => Math.min(1, Math.max(0, v));
+const ease = (v: number) => unit(v) ** 2 * (3 - 2 * unit(v));
+const path = (d: number) => 9 * Math.sin(d / 32) + 4 * Math.sin(d / 19 + 0.38);
+
+export async function world(stage: Stage) {
+  const { camera, scene, keyLight, reducedMotion } = stage;
+  stage.usePerspective();
+  scene.clearColor.set(0.67, 0.87, 0.96, 1);
+  scene.fogMode = 3;
+  scene.fogStart = 32;
+  scene.fogEnd = 99;
+  scene.fogColor.set(0.69, 0.87, 0.88);
+  const fill = scene.getLightByName('fill');
+  if (fill) {
+    fill.intensity = 0.61;
+    fill.diffuse.set(0.85, 0.94, 1);
+  }
+  keyLight.position.set(7, 13, -6);
+  keyLight.direction.set(-0.64, -1, 0.53);
+  keyLight.intensity = 1.03;
+  keyLight.diffuse.set(1, 0.9, 0.72);
+  stage.shadows.bias = 0.0008;
+  stage.shadows.normalBias = 0.012;
+  // Baked emissive inlays and the kit's bloom are enough. Skip a second scene pass.
+  stage.glow.isEnabled = false;
+  const sky = B.CreatePlane('Horizon', { width: 348, height: 180 }, scene);
+  const skyMat = new StandardMaterial('distant ridges', scene);
+  skyMat.disableLighting = true;
+  skyMat.diffuseColor.setAll(0);
+  skyMat.emissiveTexture = new Texture(skyImage, scene);
+  sky.applyFog = false;
+  sky.material = skyMat;
+  sky.position.set(0, -13, 117);
+  const [land, art, hero] = await Promise.all([valley(stage), trackArt(stage), runner(stage)]);
+  const effects = trails(stage);
+  const terrain = scene.getMaterialByName('Sunlit gorge') as StandardMaterial;
+  const sunlit = new Color3(0.69, 0.87, 0.88);
+  const sunset = new Color3(1, 0.68, 0.42);
+  const moonlit = new Color3(0.21, 0.34, 0.55);
+  const horizon = new Color3();
+  const twilight = new Color3(1, 0.76, 0.52);
+  const night = new Color3(0.39, 0.54, 0.78);
+  const noon = Color3.White();
+  function lightCourse(distance: number) {
+    const cycle = distance % 1000;
+    const amber = ease((cycle - 195) / 55) * (1 - ease((cycle - 700) / 65));
+    const evening = ease((cycle - 440) / 60) * (1 - ease((cycle - 690) / 60));
+    Color3.LerpToRef(sunlit, sunset, amber, horizon);
+    Color3.LerpToRef(horizon, moonlit, evening, scene.fogColor);
+    Color3.LerpToRef(noon, twilight, amber, horizon);
+    Color3.LerpToRef(horizon, night, evening, terrain.emissiveColor);
+    skyMat.emissiveTexture!.level = 1 - 0.18 * amber - 0.59 * evening;
+    keyLight.diffuse.set(
+      1 - 0.42 * evening,
+      0.9 - 0.21 * amber,
+      0.72 - 0.23 * amber + 0.51 * evening,
+    );
+    keyLight.intensity = 1.03 - 0.23 * evening;
+  }
+  const shade = new StandardMaterial('footprint', scene);
+  shade.disableLighting = true;
+  shade.emissiveColor = Color3.FromHexString('#1d1221');
+  shade.backFaceCulling = false;
+  const shadow = B.CreateDisc('contact', { radius: 0.5, tessellation: 18 }, scene);
+  shadow.rotation.x = Math.PI / 2;
+  shadow.material = shade;
+  const tiles = Array.from({ length: 21 }, () => ({ node: art.tile(), shear: Matrix.Identity() }));
+  // Mesh pools are allocated once. Only pickups leave the road on contact.
+  const pool = (build: () => TransformNode, n: number) => Array.from({ length: n }, build);
+  const pieces = {
+    barrier: pool(art.barrier, 20),
+    hurdle: pool(art.hurdle, 5),
+    overhang: pool(art.overhang, 5),
+    coin: pool(art.coin, 72),
+  };
+  const gates = pieces.overhang.map(
+    (group) => group.getChildTransformNodes(true, (n) => n.name === 'lintel')[0]!,
+  );
+  const used = { barrier: 0, hurdle: 0, overhang: 0, coin: 0 };
+  const kinds = Object.keys(pieces) as (keyof typeof pieces)[];
+  let lean = 0,
+    follow = 0,
+    phase = 0,
+    landAt = -10,
+    clock = 0,
+    road = 0,
+    base = 0;
+  const offset = (z: number) => path(road + z) - base;
+  const look = Vector3.Zero();
+  function signal(s: Effect, r: Run, obj?: Entity) {
+    if (s === 'land') landAt = clock;
+    effects.burst(s, r, obj);
+  }
+  function draw(r: Run, dt: number, preview = false) {
+    clock += dt;
+    road = r.distance;
+    base = path(road);
+    land.update(road, clock, offset);
+    lightCourse(road);
+    const origin = Math.floor(road / 6) - 2;
+    const gaps = r.objects.filter((o) => o.kind === 'gap');
+    tiles.forEach(({ node, shear }, i) => {
+      const d = (origin + i) * 6;
+      const z = d - road;
+      node.setEnabled(!gaps.some((g) => g.at === d));
+      const a = offset(z - 3),
+        b = offset(z + 3);
+      node.position.set((a + b) * 0.5, 0, z);
+      // Matching shear at shared edges avoids holes on tight bends.
+      shear.setRowFromFloats(2, (b - a) / 6, 0, 1, 0);
+      node.setPreTransformMatrix(shear);
+    });
+    for (const k of kinds) used[k] = 0;
+    let tunnel = 0;
+    for (const o of r.objects) {
+      const z = o.at - road;
+      const k = o.kind;
+      if (z < -12 || z > 100 || k === 'gap' || (o.taken && k === 'coin')) continue;
+      const node = pieces[k][used[k]++];
+      if (!node) continue;
+      node.setEnabled(true);
+      node.position.set(offset(z) + o.x, o.y, z);
+      if (k === 'coin') {
+        node.rotation.y = o.at * 0.23 + clock * 3.25;
+        node.position.y += 0.06 * Math.sin(clock * 6 + o.at);
+        if (r.rush > 0) {
+          const pull = ease((7 - z) / 5.8);
+          node.position.x += (r.x - node.position.x) * pull;
+          node.position.y += (r.y + 1 - node.position.y) * pull;
+        }
+      } else if (k === 'overhang') {
+        // The runner trips a counterweight on exit. Keep the lintel down throughout
+        // collision testing, then pull it up above the following camera.
+        const lift = o.taken ? ease((-z - 0.79) / 3.4) : 0;
+        gates[used.overhang - 1]!.position.y = 3.6 + 3.7 * lift;
+        if (!reducedMotion && !r.hit) {
+          const dive = z > 0 ? r.slide * ease((5 - z) / 4) : 1;
+          tunnel = Math.max(tunnel, dive * (1 - ease((-z - 1) / 6)));
+        }
+      }
+    }
+    for (const k of kinds)
+      for (let n = used[k]; n < pieces[k].length; n++) pieces[k][n]!.setEnabled(false);
+    const gap = r.hit === 'gap';
+    const fall = r.hit && !gap ? ease((r.hitTime - 0.055) / 0.54) : 0;
+    const push = fall * r.push;
+    const bounce = 0.3 * Math.sin(fall * Math.PI);
+    lean += (r.lateral / 13.8 - lean) * (1 - Math.exp(-dt * 17));
+    follow += (r.x - follow) * (1 - Math.exp(-dt * 9));
+    if (!r.hit && !preview) phase += dt * (14.6 + (r.speed - 12) * 0.54);
+    const angle = Math.atan((offset(2) - offset(-2)) * 0.25);
+    const intro = preview ? 1 : reducedMotion ? 0 : 1 - ease(r.time / 0.56);
+    hero.root.position.set(r.x + push, r.y + bounce, -fall * 0.87);
+    hero.root.rotation.y = angle + lean * 0.31 + intro * (Math.PI - 0.38) + push * 0.45;
+    hero.pose(phase, preview ? 0 : r.speed, lean, gap ? 1 : unit(r.y / 2), r.slide, fall, clock);
+    shadow.setEnabled(!gap && !gaps.some((g) => Math.abs(g.at - road) < 3));
+    shadow.position.set(r.x + push, 0.044, -0.15 - fall * 1.2);
+    shadow.scaling.set(0.91 - 0.14 * r.y, 1.12 + 0.84 * Math.max(r.slide, fall), 1);
+    shade.alpha = 0.49 - r.y * 0.135;
+    effects.update(r, dt, offset, preview);
+    const impact =
+      reducedMotion || !r.hit || gap
+        ? 0
+        : Math.sin(r.hitTime * 79) * Math.exp(-r.hitTime * 9) * 0.24;
+    const landing = reducedMotion ? 0 : Math.sin(unit((clock - landAt) / 0.21) * Math.PI) * 0.16;
+    const aimZ = 5.5 - 4.9 * intro - 4 * fall;
+    const eyeZ = -6.36 + 3.63 * intro + 0.91 * fall;
+    const camX = offset(eyeZ) + follow * 0.72 + impact + fall * r.push * 1.75;
+    const camY =
+      3.26 - 1.83 * intro + Math.max(0, r.y) * 0.31 - landing + impact * 0.48 + 0.58 * fall;
+    const low = tunnel * (1 - intro) * 0.88;
+    camera.position.set(camX, camY + (0.74 - camY) * low, eyeZ);
+    const focusY = 1.32 - 0.37 * intro + Math.max(0, r.y) * 0.18 - 0.78 * fall;
+    look.set(
+      offset(aimZ) + follow * 0.45 - 1.06 * intro,
+      focusY + (0.77 - focusY) * low - (gap ? ease(r.hitTime / 0.7) * 4.3 : 0),
+      aimZ,
+    );
+    camera.setTarget(look);
+    camera.rotation.z = reducedMotion ? 0 : -lean * 0.036 + push * 0.08;
+    camera.fov =
+      0.862 -
+      0.115 * intro +
+      (reducedMotion ? 0 : (r.speed - 12) * 0.007 + 0.064 * unit(r.rush) + impact * 0.18);
+    sky.position.x = camera.position.x + Math.sin(camera.rotation.y) * 105;
+    sky.scaling.x = Math.max(1, stage.engine.getAspectRatio(camera) / 1.7);
+  }
+  return {
+    signal,
+    draw,
+    reset() {
+      lean = follow = phase = clock = 0;
+      landAt = -10;
+      effects.reset();
+    },
+  };
+}

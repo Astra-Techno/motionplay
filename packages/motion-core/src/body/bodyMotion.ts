@@ -201,6 +201,8 @@ export class BodyMotion {
     if (typeof seen === 'string' || !detection) {
       return this.notSeen(typeof seen === 'string' ? seen : 'no_body', timestampMs);
     }
+    // A stalled stream must not count the time between distant samples as stillness.
+    if (timestampMs - this.lastSeen > this.cfg.lostMs) this.measuring = [];
     this.lastSeen = timestampMs;
     if (!this.standing && !this.measure(seen, timestampMs)) {
       const first = this.measuring[0]?.t ?? timestampMs;
@@ -282,8 +284,12 @@ export class BodyMotion {
   }
 
   private notSeen(hint: BodyHint, t: TimestampMs): BodyFrame {
-    this.measuring = [];
     const gone = t - this.lastSeen;
+    // Preserve progress across brief landmark dropouts, without advancing the timer here.
+    if (this.measuring.length && gone <= Math.min(250, this.cfg.lostMs)) {
+      return { state: this.state, events: [] };
+    }
+    this.measuring = [];
     // A few missed frames are normal (fast moves blur): keep the last state briefly.
     if (this.standing && gone <= this.cfg.lostMs) return { state: this.state, events: [] };
     this.endMoves();

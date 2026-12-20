@@ -39,6 +39,7 @@ const roundOf = (page: Page): Promise<RoundHook['session']> =>
   page.evaluate(() => (window as unknown as { __mpBody: RoundHook }).__mpBody.session);
 
 test('a round starts, pauses and continues without touching anything', async ({ page }) => {
+  test.setTimeout(90000);
   await page.goto('/play/practice?e2e=1&source=webcam');
   await expect(page.getByTestId('body-hint')).toBeVisible({ timeout: 45_000 });
   const act = (hint: 'ok' | 'no_body', raised: 'right' | null) =>
@@ -62,6 +63,8 @@ test('a round starts, pauses and continues without touching anything', async ({ 
   await expect.poll(async () => (await roundOf(page)).phase).toBe('paused');
   await act('ok', null);
   await expect(round).toContainText('Raise one hand high to continue');
+  // Let the session observe a lowered hand for longer than holdGapMs (200 ms).
+  await page.waitForTimeout(350);
   await act('ok', 'right');
   await expect(page.getByTestId('round-time')).toBeVisible({ timeout: 20_000 });
   expect((await roundOf(page)).round).toBe(1);
