@@ -19,6 +19,7 @@ export const NO_BODY: BodyState = {
   ducking: false,
   raised: null,
   joints: null,
+  placement: null,
 };
 
 /** Small seeded generator (mulberry32). */

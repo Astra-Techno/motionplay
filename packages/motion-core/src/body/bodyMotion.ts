@@ -19,6 +19,7 @@ import {
   type BodyJointView,
   type BodyLandmark,
   type BodyMove,
+  type BodyPlacement,
   type BodySide,
   type BodyState,
 } from './types';
@@ -194,6 +195,14 @@ export class BodyMotion {
   /** Feed one result; `detection` is null when nobody was found. */
   update(detection: BodyDetection | null, timestampMs: TimestampMs): BodyFrame {
     if (!(timestampMs > this.lastT)) return { state: this.state, events: [] };
+    const frame = this.read(detection, timestampMs);
+    // Kept through brief dropouts like the rest of the state; gone with the player.
+    const placement = detection ? this.place(detection) : null;
+    if (placement || this.state.hint === 'no_body') this.state = { ...this.state, placement };
+    return { state: this.state, events: frame.events };
+  }
+
+  private read(detection: BodyDetection | null, timestampMs: TimestampMs): BodyFrame {
     const dt = Number.isFinite(this.lastT) ? timestampMs - this.lastT : 0;
     this.lastT = timestampMs;
     if (detection) this.checkAspect(detection);
@@ -249,6 +258,32 @@ export class BodyMotion {
       ducking: false,
       raised: null,
       joints: null,
+      placement: null,
+    };
+  }
+
+  /** Where the torso sits in the picture; null when the shoulders are not seen. */
+  private place(d: BodyDetection): BodyPlacement | null {
+    if (!this.visible(d, 'leftShoulder') || !this.visible(d, 'rightShoulder')) return null;
+    const at = (joint: BodyJoint) => d.landmarks[BODY[joint]]!;
+    const across = (x: number) => (this.mirror ? 1 - x : x);
+    const torso = (['leftShoulder', 'rightShoulder', 'leftHip', 'rightHip'] as const).map(at);
+    // Joints outside the picture are extrapolated past 0..1, so they read as cut off.
+    const xs = torso.map((p) => across(p.x));
+    const shoulders = (xs[0]! + xs[1]!) / 2;
+    const hipsSeen = this.visible(d, 'leftHip') && this.visible(d, 'rightHip');
+    const head = Math.min(at('nose').y, torso[0]!.y, torso[1]!.y);
+    const aspect = d.sourceHeight > 0 ? d.sourceWidth / d.sourceHeight : 1;
+    const s = this.standing;
+    return {
+      x: shoulders,
+      home: s ? s.shoulderX / aspect : null, // already mirrored
+      unit: s ? s.torso / aspect : null,
+      roomLeft: Math.min(...xs),
+      roomRight: 1 - Math.max(...xs),
+      roomTop: head,
+      roomBottom: hipsSeen ? 1 - Math.max(torso[2]!.y, torso[3]!.y) : -0.01,
+      aspect,
     };
   }
 
@@ -433,6 +468,7 @@ export class BodyMotion {
       ducking: this.ducking,
       raised: this.raised,
       joints: this.joints(d, s, t),
+      placement: this.state.placement,
     };
     return events;
   }

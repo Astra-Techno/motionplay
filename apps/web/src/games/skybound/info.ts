@@ -1,5 +1,6 @@
 import { defineInfo } from '@mp/game-kit';
 import cover from '../hop-kingdom/art/valley.png';
+import { laneEdge } from './run';
 export default defineInfo({
   title: 'Skybound',
   description:
@@ -7,6 +8,7 @@ export default defineInfo({
   // Play asks for the keyboard, the webcam or a phone. The keyboard still starts instantly.
   instantKeyboard: true,
   positionSteering: true,
+  positionGuide: { laneEdge },
   order: 1.85,
   cover,
   coverSmall: cover,

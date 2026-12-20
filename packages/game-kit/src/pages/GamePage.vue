@@ -1,10 +1,17 @@
 <script setup lang="ts">
 /** Runs any game of the app: camera, rounds, messages, score and diagnostics around the game's own scene. */
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { parseDelegateMode, type BodyEvent, type BodyState } from '@mp/motion-core';
+import {
+  parseDelegateMode,
+  type BodyEvent,
+  type BodyPlacement,
+  type BodyState,
+} from '@mp/motion-core';
 import { createStage, type Stage } from '../stage';
 import { describeHint, describePhase } from '../body/moves';
+import PositionGuide from '../body/PositionGuide.vue';
+import { PLACEMENT_KEY } from '../composables/usePlacement';
 import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
 import { NoPhoneConnectionError } from '../input/createFrameProvider';
@@ -77,6 +84,19 @@ const hintText = computed(() =>
 );
 
 const feetHidden = ref(false);
+/** Where the player stands in the camera picture (camera play), for the guide and the overlay. */
+const placement = shallowRef<BodyPlacement | null>(null);
+provide(PLACEMENT_KEY, placement);
+/** The position strip shows while a round runs, or waits for the player to come back. */
+const positionGuide = computed(() =>
+  entry.positionGuide &&
+  !keyboard &&
+  state.value === 'running' &&
+  !phoneDown.value &&
+  ['countdown', 'playing', 'paused'].includes(round.value.phase)
+    ? entry.positionGuide
+    : null,
+);
 const recording = ref(false);
 
 let stage: Stage | null = null;
@@ -296,7 +316,9 @@ async function startGame(s: Stage): Promise<void> {
   s.onFrame((dtMs) => {
     // A shader compilation stall shouldn't consume a whole simulated start gesture.
     keyboard?.update(Math.min(dtMs, 100));
-    show(r.tick(bodyState(), dtMs));
+    const body = bodyState();
+    if (!keyboard && body.placement !== placement.value) placement.value = body.placement;
+    show(r.tick(body, dtMs));
   });
 }
 
@@ -434,6 +456,11 @@ onBeforeUnmount(() => {
       @start="runtime?.requestStart()"
       @recalibrate="recentre"
       @preview="mountPreview"
+    />
+    <PositionGuide
+      v-if="positionGuide"
+      :placement="placement"
+      :lane-edge="positionGuide.laneEdge"
     />
     <button
       v-if="compactHud"

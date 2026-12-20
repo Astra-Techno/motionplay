@@ -9,5 +9,15 @@ export { createHero, type Hero, type HeroOptions } from './body/hero';
 export { loadModel } from './stage/loadModel';
 export { createRoom } from './stage/room';
 export { MOVES, moveKey, type MoveKey } from './body/moves';
-export type { BodyEvent, BodyMove, BodySide, BodyState, SessionPhase } from '@mp/motion-core';
+export type {
+  BodyEvent,
+  BodyMove,
+  BodyPlacement,
+  BodySide,
+  BodyState,
+  SessionPhase,
+} from '@mp/motion-core';
+export { default as PositionGuide } from './body/PositionGuide.vue';
+export { guideView, type GuideView, type GuideLevel } from './body/positionGuide';
+export { usePlacement } from './composables/usePlacement';
 export { enableHavokPhysics } from './stage/physics';

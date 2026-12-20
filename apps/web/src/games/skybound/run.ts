@@ -16,11 +16,14 @@ export const maxLate = 0.1;
 export const windUp = 0.25;
 /** Body play: a squat this close to touchdown slides on landing instead of dropping. */
 const landingSlide = 0.2;
+/** Where the position guide draws a side lane's start: halfway through laneFor's hysteresis. */
+export const laneEdge = 0.19;
 /**
  * Body play lane from the upper body's sideways offset (torso lengths, + = right).
  * Hysteresis keeps a player standing near a boundary from flickering between lanes.
  */
 export function laneFor(offset: number, lane: number): number {
+  // Keep `laneEdge` halfway between these two thresholds.
   if (!Number.isFinite(offset)) return lane;
   const side = offset < 0 ? -1 : 1;
   const size = Math.abs(offset);
