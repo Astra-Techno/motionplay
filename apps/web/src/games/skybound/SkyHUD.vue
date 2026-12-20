@@ -2,10 +2,16 @@
 import { computed, ref, watch } from 'vue';
 import { PositionGuide, usePlacement, type PanelRow } from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
-import { practice } from './mode';
+import { easy, practice } from './mode';
 function togglePractice(event: MouseEvent) {
   practice.value = !practice.value;
+  if (practice.value) easy.value = false;
   // Enter starts the run with the keyboard; it must not press this button again.
+  (event.currentTarget as HTMLButtonElement).blur();
+}
+function toggleEasy(event: MouseEvent) {
+  easy.value = !easy.value;
+  if (easy.value) practice.value = false;
   (event.currentTarget as HTMLButtonElement).blur();
 }
 const props = defineProps<{
@@ -43,6 +49,12 @@ const camera = computed(
 );
 const milestone = computed(() => Math.floor(Number(m.value.metres) / 250));
 const title = computed(() => props.phase === 'ready');
+/** An easy run that reached the finish line rather than an obstacle. */
+const easyDone = computed(() => !!Number(m.value.easy) && !m.value.hit);
+/** The best for the mode on screen: the one picked on the title, the one just played after. */
+const shownBest = computed(() =>
+  (title.value ? easy.value : !!Number(m.value.easy)) ? m.value.easyBest : m.value.best,
+);
 const over = computed(() => props.phase === 'finished');
 const charge = computed(() =>
   Number(m.value.rush) ? Number(m.value.rush) / 60 : Number(m.value.charge) / chargeGoal,
@@ -70,9 +82,13 @@ const charge = computed(() =>
               ? 'The Sun Vault'
               : m.practice
                 ? 'Practice complete'
-                : m.record
-                  ? 'New distance record'
-                  : 'Expedition ended'
+                : easyDone
+                  ? 'Easy run complete'
+                  : m.record
+                    ? m.easy
+                      ? 'New easy record'
+                      : 'New distance record'
+                    : 'Expedition ended'
           }}
         </div>
         <h1 v-if="title">Skybound</h1>
@@ -83,6 +99,9 @@ const charge = computed(() =>
         </p>
         <p v-else-if="m.practice" class="copy">
           Well done! Practise again, or turn practice off for the real run with obstacles.
+        </p>
+        <p v-else-if="easyDone" class="copy">
+          Well done! Go again, or turn easy off for the full run.
         </p>
         <p v-else class="copy">{{ message[String(m.hit)] }}</p>
         <div v-if="title && body" class="keys moves">
@@ -103,7 +122,7 @@ const charge = computed(() =>
             <b>{{ m.coins }}</b><span>Coins</span>
           </div>
           <div>
-            <b>{{ m.best }} m</b><span>Best</span>
+            <b>{{ shownBest }} m</b><span>{{ m.easy ? 'Easy best' : 'Best' }}</span>
           </div>
         </div>
         <div
@@ -118,28 +137,45 @@ const charge = computed(() =>
         <p v-if="body" class="camera" data-testid="sky-camera" :class="{ ok: hint === 'ok' }">
           {{ camera }}
         </p>
-        <button
-          class="practice"
-          type="button"
-          :aria-pressed="practice"
-          data-testid="sky-practice"
-          @click="togglePractice"
-        >
-          <i aria-hidden="true">{{ practice ? '✓' : '' }}</i>Practice · no obstacles
-        </button>
+        <div class="modes">
+          <button
+            class="practice"
+            type="button"
+            :aria-pressed="practice"
+            data-testid="sky-practice"
+            @click="togglePractice"
+          >
+            <i aria-hidden="true">{{ practice ? '✓' : '' }}</i>Practice · no obstacles
+          </button>
+          <button
+            class="practice"
+            type="button"
+            :aria-pressed="easy"
+            data-testid="sky-easy"
+            @click="toggleEasy"
+          >
+            <i aria-hidden="true">{{ easy ? '✓' : '' }}</i>Easy · slow obstacles
+          </button>
+        </div>
         <button @click="emit('start')">
           {{
             practice
               ? title
                 ? 'Start practice'
                 : 'Practise again'
-              : title
-                ? 'Start run'
-                : 'Run again'
+              : easy
+                ? title
+                  ? 'Start easy run'
+                  : 'Easy run again'
+                : title
+                  ? 'Start run'
+                  : 'Run again'
           }}
           <span v-if="!body">Enter ↵</span>
         </button>
-        <div v-if="title && m.best" class="best">Personal best &nbsp; {{ m.best }} m</div>
+        <div v-if="title && shownBest" class="best">
+          {{ easy ? 'Easy best' : 'Personal best' }} &nbsp; {{ shownBest }} m
+        </div>
       </section>
     </template>
     <template v-if="phase === 'playing'">
@@ -154,7 +190,10 @@ const charge = computed(() =>
         </div>
         <div class="meter"><div :style="{ transform: 'scaleX(' + charge + ')' }"></div></div>
       </div>
-      <div v-if="!m.hit && (m.practice || (Number(m.metres) < 114 && !m.best))" class="guide">
+      <div
+        v-if="!m.hit && (m.practice || m.easy || (Number(m.metres) < 114 && !m.best))"
+        class="guide"
+      >
         <template v-if="body"
           ><span>Step to change lanes</span><span>Jump</span><span>Squat to slide</span></template
         >
@@ -342,6 +381,11 @@ kbd {
   font-size: 0.95em;
   gap: 0.6em;
   padding: 0 1.1em 0 0.8em;
+}
+.modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
   margin-bottom: 1em;
 }
 .intro button.practice i {

@@ -1,7 +1,7 @@
 import { defineGame } from '@mp/game-kit';
 import { Run, type Entity, type Effect } from './run';
 import { world } from './world';
-import { practice } from './mode';
+import { easy, practice } from './mode';
 import SkyHUD from './SkyHUD.vue';
 import theme from './art/pursuit.wav';
 import coin from '../hop-kingdom/art/coin.wav';
@@ -12,9 +12,11 @@ import gust from '../hop-kingdom/art/wind.wav';
 import land from '../hop-kingdom/art/thud.wav';
 
 const bestKey = 'skybound.distance.v1';
-function personalBest() {
+/** Easy runs keep their own best, so they never replace the full game's record. */
+const easyBestKey = 'skybound.easy.v1';
+function personalBest(key: string) {
   try {
-    return Math.max(0, Number(localStorage.getItem(bestKey)) || 0);
+    return Math.max(0, Number(localStorage.getItem(key)) || 0);
   } catch {
     return 0;
   }
@@ -26,7 +28,8 @@ export default defineGame({
     void game.loadSounds({ coin, foot, rush, crash, gust, land });
     void game.setMusic(theme);
     const view = await world(game.stage);
-    let best = personalBest(),
+    let best = personalBest(bestKey),
+      easyBest = personalBest(easyBestKey),
       nextStep = 0,
       steps = 0,
       reported = '',
@@ -66,11 +69,13 @@ export default defineGame({
       }
     };
     const body = game.cameraControls === true;
-    let r = new Run(game.random, signal, body, practice.value);
+    let r = new Run(game.random, signal, body, practice.value, easy.value);
     function report() {
       const values = {
         best,
+        easyBest,
         practice: +r.practice,
+        easy: +r.easy,
         record: +newRecord,
         metres: Math.floor(r.distance),
         coins: r.coins,
@@ -85,7 +90,7 @@ export default defineGame({
       game.setPanel(Object.entries(values).map(([key, value]) => ({ key, label: key, value })));
     }
     function reset() {
-      r = new Run(game.random, signal, body, practice.value);
+      r = new Run(game.random, signal, body, practice.value, easy.value);
       view.reset();
       newRecord = false;
       nextStep = steps = 0;
@@ -123,12 +128,14 @@ export default defineGame({
       if (game.phase === 'ready') view.draw(r, ms * 0.001, true);
     });
     game.onRoundEnd(() => {
-      // A practice run has no obstacles, so it never sets the distance record.
-      if (!r.practice && Math.floor(r.distance) > best) {
+      // A practice run has no obstacles, so it never sets a distance record.
+      const metres = Math.floor(r.distance);
+      if (!r.practice && metres > (r.easy ? easyBest : best)) {
         newRecord = true;
-        best = Math.floor(r.distance);
+        if (r.easy) easyBest = metres;
+        else best = metres;
         try {
-          localStorage.setItem(bestKey, String(best));
+          localStorage.setItem(r.easy ? easyBestKey : bestKey, String(metres));
         } catch {
           /* Private sessions still keep a local best. */
         }
