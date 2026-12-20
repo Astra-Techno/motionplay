@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TRACK_CHANNEL_LABEL } from '../../packages/shared/src/index';
 import {
+  DATA_CHANNEL_MAX_BUFFERED,
   HostPeer,
   PhonePeer,
   type PeerEvents,
   type PeerSignal,
+  type DataChannelLike,
   type RtcPeerConnectionLike,
 } from '../../packages/game-kit/src/transport/peer';
 
@@ -239,5 +242,87 @@ describe('PhonePeer', () => {
     phone.dispose();
     expect(pc.closeCount).toBe(1);
     expect(stop).not.toHaveBeenCalled();
+  });
+});
+
+class FakeChannel implements DataChannelLike {
+  readyState = 'connecting';
+  bufferedAmount = 0;
+  onmessage: DataChannelLike['onmessage'] = null;
+  sent: string[] = [];
+  closed = false;
+  constructor(readonly label: string) {}
+  send(data: string): void {
+    this.sent.push(data);
+  }
+  close(): void {
+    this.closed = true;
+    this.readyState = 'closed';
+  }
+}
+
+/** A peer connection that also has data channels. */
+class FakeDataPc extends FakePc {
+  channels: Array<{ label: string; init: unknown }> = [];
+  made: FakeChannel[] = [];
+  ondatachannel: RtcPeerConnectionLike['ondatachannel'] = null;
+  createDataChannel(label: string, init: { ordered: boolean; maxRetransmits: number }) {
+    this.channels.push({ label, init });
+    this.log.push('createDataChannel');
+    const c = new FakeChannel(label);
+    this.made.push(c);
+    return c;
+  }
+}
+
+describe('tracking data channel', () => {
+  it('host opens one unordered channel without resends before the offer, and passes text on', async () => {
+    const pc = new FakeDataPc();
+    const data: string[] = [];
+    const { ev } = events();
+    const host = new HostPeer({ ...ev, onData: (t) => data.push(t) }, () => pc);
+    await host.start();
+    expect(pc.channels).toEqual([
+      { label: TRACK_CHANNEL_LABEL, init: { ordered: false, maxRetransmits: 0 } },
+    ]);
+    expect(pc.log.indexOf('createDataChannel')).toBeLessThan(pc.log.indexOf('createOffer'));
+    const channel = pc.made[0]!;
+    channel.onmessage?.({ data: 'hello' });
+    channel.onmessage?.({ data: new ArrayBuffer(4) }); // binary is ignored
+    expect(data).toEqual(['hello']);
+    host.dispose();
+    expect(channel.closed).toBe(true);
+    channel.onmessage?.({ data: 'late' });
+    expect(data).toEqual(['hello']);
+  });
+
+  it('host without data channel support still offers video', async () => {
+    const pc = new FakePc();
+    const { ev, signals } = events();
+    await new HostPeer(ev, () => pc).start();
+    expect(signals).toEqual([{ type: 'offer', sdp: 'offer-sdp' }]);
+  });
+
+  it('phone sends only on an open, unclogged tracking channel', () => {
+    const pc = new FakeDataPc();
+    const phone = new PhonePeer(events().ev, () => pc);
+    expect(phone.sendData('a')).toBe(false); // no channel yet
+    const other = new FakeChannel('something-else');
+    other.readyState = 'open';
+    pc.ondatachannel?.({ channel: other });
+    expect(phone.sendData('b')).toBe(false);
+    const channel = new FakeChannel(TRACK_CHANNEL_LABEL);
+    pc.ondatachannel?.({ channel });
+    expect(phone.sendData('c')).toBe(false); // still connecting
+    channel.readyState = 'open';
+    expect(phone.sendData('d')).toBe(true);
+    channel.bufferedAmount = DATA_CHANNEL_MAX_BUFFERED + 1;
+    expect(phone.sendData('e')).toBe(false); // backed up: the server relay takes it
+    channel.bufferedAmount = 0;
+    expect(phone.sendData('f')).toBe(true);
+    expect(channel.sent).toEqual(['d', 'f']);
+    phone.dispose();
+    expect(channel.closed).toBe(true);
+    expect(phone.sendData('g')).toBe(false);
   });
 });

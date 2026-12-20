@@ -36,6 +36,28 @@ class RecentValues {
     const last = this.items.at(-1);
     return last ? last.v - Math.min(...this.items.map((i) => i.v)) : 0;
   }
+  /** Rate of change per second: a least-squares line over the window (0 with fewer than 2 values). */
+  slope(): number {
+    const n = this.items.length;
+    if (n < 2) return 0;
+    const t0 = this.items[0]!.t;
+    let st = 0;
+    let sv = 0;
+    for (const i of this.items) {
+      st += i.t - t0;
+      sv += i.v;
+    }
+    const mt = st / n;
+    const mv = sv / n;
+    let num = 0;
+    let den = 0;
+    for (const i of this.items) {
+      const dt = i.t - t0 - mt;
+      num += dt * (i.v - mv);
+      den += dt * dt;
+    }
+    return den > 0 ? (num / den) * 1000 : 0;
+  }
   clear(): void {
     this.items = [];
   }
@@ -43,6 +65,8 @@ class RecentValues {
 
 interface Arm {
   readonly recent: RecentValues;
+  /** Extension over the short speed window. */
+  readonly speed: RecentValues;
   /** Elbow and wrist height in the picture. */
   readonly elbow: RecentValues;
   readonly wrist: RecentValues;
@@ -105,6 +129,11 @@ export class BodyMotion {
   private measuring: Array<{ t: number; torso: Torso }> = [];
   private filters = new Map<BodyJoint, OneEuroFilter2D>();
   private readonly rises: RecentValues;
+  /** Short windows for how fast the body is moving right now (early triggers). */
+  private readonly speeds: Record<'sideways' | 'rise' | 'drop', RecentValues>;
+  private readonly liftSpeeds: Record<BodySide, RecentValues>;
+  /** When the player last came down from a jump (a landing crouch is not a duck). */
+  private landedAt = -Infinity;
   private readonly arms: Record<BodySide, Arm>;
   private readonly lifts: Record<BodySide, RecentValues>;
   private kicking: BodySide | null = null;
@@ -130,8 +159,16 @@ export class BodyMotion {
     const w = this.cfg.quickWindowMs;
     this.rises = new RecentValues(w);
     this.lifts = { left: new RecentValues(w), right: new RecentValues(w) };
+    const sw = this.cfg.speedWindowMs;
+    this.speeds = {
+      sideways: new RecentValues(sw),
+      rise: new RecentValues(sw),
+      drop: new RecentValues(sw),
+    };
+    this.liftSpeeds = { left: new RecentValues(sw), right: new RecentValues(sw) };
     const values = () => ({
       recent: new RecentValues(w),
+      speed: new RecentValues(sw),
       elbow: new RecentValues(w),
       wrist: new RecentValues(w),
     });
@@ -220,6 +257,10 @@ export class BodyMotion {
     this.stance.knees = null;
     this.lifts.left.clear();
     this.lifts.right.clear();
+    this.liftSpeeds.left.clear();
+    this.liftSpeeds.right.clear();
+    for (const v of Object.values(this.speeds)) v.clear();
+    this.landedAt = -Infinity;
     this.airborne = false;
     this.ducking = false;
     this.raised = null;
@@ -228,6 +269,7 @@ export class BodyMotion {
     this.rises.clear();
     for (const arm of Object.values(this.arms)) {
       arm.recent.clear();
+      arm.speed.clear();
       arm.elbow.clear();
       arm.wrist.clear();
       arm.lastElbow = null;
@@ -315,10 +357,20 @@ export class BodyMotion {
     const rise = (s.hipY - torso.hips.y) / s.torso;
     const drop = (torso.shoulders.y - s.shoulderY) / s.torso;
 
-    // Dodge: a lean or a step, whichever moves the upper body.
+    const early = c.earlyTriggers;
+    this.speeds.sideways.push(t, sideways);
+    this.speeds.rise.push(t, rise);
+    this.speeds.drop.push(t, drop);
+    const sideSpeed = this.speeds.sideways.slope();
+
+    // Dodge: a lean or a step, whichever moves the upper body. Early: part way, still moving fast.
     if (this.dodging && Math.abs(sideways) < c.dodgeExit) this.dodging = null;
-    const side: BodySide | null =
+    let side: BodySide | null =
       sideways >= c.dodgeEnter ? 'right' : sideways <= -c.dodgeEnter ? 'left' : null;
+    if (!side && early) {
+      if (sideways >= c.dodgeEarly && sideSpeed >= c.dodgeSpeed) side = 'right';
+      else if (sideways <= -c.dodgeEarly && sideSpeed <= -c.dodgeSpeed) side = 'left';
+    }
     if (side && side !== this.dodging) {
       this.dodging = side;
       this.emit(events, { type: 'dodge', side }, `dodge:${side}`, t);
@@ -327,8 +379,15 @@ export class BodyMotion {
     // Jump: hips and shoulders both go up, quickly.
     this.rises.push(t, rise);
     if (this.airborne) {
-      if (rise < c.jumpExit) this.airborne = false;
-    } else if (rise >= c.jumpEnter && -drop >= c.jumpExit && this.rises.gain() >= c.jumpQuickRise) {
+      if (rise < c.jumpExit) {
+        this.airborne = false;
+        this.landedAt = t;
+      }
+    } else if (
+      -drop >= c.jumpExit &&
+      ((rise >= c.jumpEnter && this.rises.gain() >= c.jumpQuickRise) ||
+        (early && rise >= c.jumpEarly && this.speeds.rise.slope() >= c.jumpSpeed))
+    ) {
       this.airborne = true;
       this.emit(events, { type: 'jump' }, 'jump', t);
     }
@@ -336,7 +395,14 @@ export class BodyMotion {
     // Duck: the shoulders come down, by squatting or bending.
     if (this.ducking) {
       if (drop < c.duckExit) this.ducking = false;
-    } else if (drop >= c.duckEnter) {
+    } else if (
+      drop >= c.duckEnter ||
+      // Not right after a landing: the knees bend quickly then too.
+      (early &&
+        t - this.landedAt > c.quickWindowMs * 2 &&
+        drop >= c.duckEarly &&
+        this.speeds.drop.slope() >= c.duckSpeed)
+    ) {
       this.ducking = true;
       this.emit(events, { type: 'duck' }, 'duck', t);
     }
@@ -395,6 +461,7 @@ export class BodyMotion {
     const extension = dist3(shoulder, wrist) / armLength;
     arm.extension = extension;
     arm.recent.push(t, extension);
+    arm.speed.push(t, extension);
     const dx = Math.abs(wrist.x - shoulder.x);
     const up = shoulder.y - wrist.y;
     const forward = shoulder.z - wrist.z;
@@ -426,6 +493,18 @@ export class BodyMotion {
       arm.armed = false; // one straightening, one decision
       arm.peak = extension;
       if (now.gain >= c.punchQuickGain) hit = now;
+    } else if (
+      c.earlyTriggers &&
+      !this.airborne &&
+      !this.ducking &&
+      extension >= c.punchEarly &&
+      now.gain >= c.punchShortGain &&
+      arm.speed.slope() >= c.punchSpeed
+    ) {
+      // Still straightening fast: count it now rather than when it stops.
+      arm.armed = false;
+      arm.peak = extension;
+      hit = now;
     } else if (last && extension < last.extension && last.gain >= c.punchShortGain) {
       // Arms swing during jumps and ducks: only full punches count then.
       if (this.airborne || this.ducking) return;
@@ -494,8 +573,12 @@ export class BodyMotion {
     if (this.kicking && legs[this.kicking] < c.kickExit) this.kicking = null;
     for (const leg of ['left', 'right'] as const) {
       this.lifts[leg].push(t, legs[leg]);
-      if (this.airborne || this.kicking === leg || legs[leg] < c.kickEnter) continue;
-      if (this.lifts[leg].gain() < c.kickQuickLift) continue;
+      this.liftSpeeds[leg].push(t, legs[leg]);
+      if (this.airborne || this.kicking === leg) continue;
+      const full = legs[leg] >= c.kickEnter && this.lifts[leg].gain() >= c.kickQuickLift;
+      const quick =
+        c.earlyTriggers && legs[leg] >= c.kickEarly && this.liftSpeeds[leg].slope() >= c.kickSpeed;
+      if (!full && !quick) continue;
       this.kicking = leg;
       this.emit(events, { type: 'kick', leg }, `kick:${leg}`, t);
     }

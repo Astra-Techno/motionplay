@@ -12,6 +12,7 @@ import {
   createHostPairing,
   type HostPairing,
   type PhoneTrackingInfo,
+  type TrackRoute,
 } from './session';
 import { SignalingClient } from './signaling';
 
@@ -36,7 +37,9 @@ export interface ActiveConnection {
   getTracking(): PhoneTrackingInfo;
   subscribeTracking(listener: (info: PhoneTrackingInfo) => void): Unsubscribe;
   /** Tracking results the phone sends, as they arrive. `arrivalMs` is performance.now. */
-  subscribeTrackFrames(listener: (message: TrackMessage, arrivalMs: number) => void): Unsubscribe;
+  subscribeTrackFrames(
+    listener: (message: TrackMessage, arrivalMs: number, via: TrackRoute) => void,
+  ): Unsubscribe;
   /** Asks the phone to run this model (null: video only). The game's own pipeline calls this. */
   requestTracking(task: TrackTask | null): void;
 }
@@ -150,7 +153,7 @@ function build(): ActiveConnection {
       };
     },
     subscribeTrackFrames(listener) {
-      return pairing.subscribeTrack((message) => listener(message, performance.now()));
+      return pairing.subscribeTrack((message, via) => listener(message, performance.now(), via));
     },
     requestTracking: (task) => pairing.requestTracking(task),
     subscribeLive(listener) {

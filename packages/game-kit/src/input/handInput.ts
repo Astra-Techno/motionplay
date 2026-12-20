@@ -59,8 +59,11 @@ export interface TrackingDiagnostics {
 export interface TrackingStatsView {
   readonly trackingHz: number;
   readonly inferenceMs: number;
-  /** Where inference runs; null before tracking started or in mock mode. */
-  readonly backend?: 'worker' | 'main' | 'phone' | null;
+  /**
+   * Where inference runs; null before tracking started or in mock mode. `phone-direct`: the
+   * phone tracks and most results come straight over the WebRTC data channel, not the server.
+   */
+  readonly backend?: 'worker' | 'main' | 'phone' | 'phone-direct' | null;
   readonly diag?: TrackingDiagnostics;
 }
 

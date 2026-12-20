@@ -51,14 +51,16 @@ class FakeLink implements PhonePipelineLink {
   provider: FakeProvider | null = null;
   requested: (string | null)[] = [];
   private tl = new Set<(i: PhoneTrackingInfo) => void>();
-  private fl = new Set<(m: TrackMessage, a: number) => void>();
+  private fl = new Set<(m: TrackMessage, a: number, via?: 'direct' | 'server') => void>();
   private pl = new Set<(p: FrameProvider | null) => void>();
   getTracking = (): PhoneTrackingInfo => this.tracking;
   subscribeTracking(l: (i: PhoneTrackingInfo) => void): () => void {
     this.tl.add(l);
     return () => this.tl.delete(l);
   }
-  subscribeTrackFrames(l: (m: TrackMessage, a: number) => void): () => void {
+  subscribeTrackFrames(
+    l: (m: TrackMessage, a: number, via?: 'direct' | 'server') => void,
+  ): () => void {
     this.fl.add(l);
     return () => this.fl.delete(l);
   }
@@ -78,8 +80,8 @@ class FakeLink implements PhonePipelineLink {
     this.provider = p;
     for (const l of [...this.pl]) l(p as unknown as FrameProvider | null);
   }
-  frame(m: TrackMessage, arrival: number): void {
-    for (const l of [...this.fl]) l(m, arrival);
+  frame(m: TrackMessage, arrival: number, via?: 'direct' | 'server'): void {
+    for (const l of [...this.fl]) l(m, arrival, via);
   }
 }
 
@@ -280,6 +282,16 @@ describe('phone pipeline', () => {
     h.pipeline.stop();
     h.link.frame(bodyMsg(9, 400), h.now());
     expect(h.frames).toHaveLength(5);
+  });
+  it('reports how many results came straight from the phone', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    for (let i = 0; i < 4; i++) {
+      h.link.frame(bodyMsg(i, i * 33), h.now() + i * 33, i === 0 ? 'server' : 'direct');
+    }
+    await h.advance(200);
+    expect(h.pipeline.getPhoneStats()).toMatchObject({ hz: 4, directShare: 0.75 });
   });
 });
 

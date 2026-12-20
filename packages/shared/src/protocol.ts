@@ -184,6 +184,12 @@ export const pongSchema = z.strictObject({
 
 /** The phone sends at most this many `track` messages per second. */
 export const TRACK_MAX_HZ = 30;
+/**
+ * Label of the WebRTC data channel that carries `track` messages straight from the phone to
+ * the game, beside the video (unordered, no resends: a late result is worth nothing). The
+ * server relay stays as the fallback when the direct connection is not up.
+ */
+export const TRACK_CHANNEL_LABEL = 'mp-track';
 /** Why the phone cannot track by itself (the host then uses the video). */
 export const TRACK_UNAVAILABLE_REASONS = [
   /** This page or browser cannot run the model (old browser, no WebAssembly). */
@@ -462,6 +468,11 @@ export function parseClientMessage(raw: unknown): ParseResult<ClientMessage> {
 /** Client side: validate an inbound frame from the server. Never throws. */
 export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
   return parseWith(serverMessageSchema, raw);
+}
+
+/** Game side: validate a `track` message that came straight from the phone. Never throws. */
+export function parseTrackMessage(raw: unknown): ParseResult<TrackMessage> {
+  return parseWith(trackSchema, raw);
 }
 
 /** Distributes Omit over a union so each member keeps its own fields. */

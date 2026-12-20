@@ -25,7 +25,7 @@ import {
   type TrackPoint,
   type TrackTask,
 } from '../../../shared/src/index';
-import type { PhoneTrackingInfo } from '../transport/session';
+import type { PhoneTrackingInfo, TrackRoute } from '../transport/session';
 import { PHONE_SOURCE_ID } from './frameProvider';
 
 /** How long start() waits for the phone's moves or video. */
@@ -37,7 +37,10 @@ export const PHONE_MODEL_LOAD_TIMEOUT_MS = 30_000;
 export interface PhonePipelineLink {
   getTracking(): PhoneTrackingInfo;
   subscribeTracking(listener: (info: PhoneTrackingInfo) => void): Unsubscribe;
-  subscribeTrackFrames(listener: (message: TrackMessage, arrivalMs: number) => void): Unsubscribe;
+  /** `via` says whether a message came straight from the phone or through the server. */
+  subscribeTrackFrames(
+    listener: (message: TrackMessage, arrivalMs: number, via?: TrackRoute) => void,
+  ): Unsubscribe;
   requestTracking(task: TrackTask | null): void;
   getProvider(): FrameProvider | null;
   subscribeProvider(listener: (provider: FrameProvider | null) => void): Unsubscribe;
@@ -52,6 +55,8 @@ export interface PhoneTrackingStats {
   readonly inferenceMs: number;
   /** How much later than usual the newest result arrived (network jitter), ms. */
   readonly jitterMs: number;
+  /** Share of last second's results that came straight from the phone, not via the server (0..1). */
+  readonly directShare: number;
   readonly frames: number;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
@@ -110,6 +115,7 @@ export function createPhonePipeline<D>(
   let remoteFrames = 0;
   let lastRemote: TrackMessage | null = null;
   const arrivals: number[] = [];
+  const routes: TrackRoute[] = [];
   let starting: Promise<void> | null = null;
   let resolveReady: (() => void) | null = null;
 
@@ -172,7 +178,7 @@ export function createPhonePipeline<D>(
     }
   }
 
-  function onTrack(message: TrackMessage, arrivalMs: number): void {
+  function onTrack(message: TrackMessage, arrivalMs: number, via: TrackRoute = 'server'): void {
     if (stopped || !started || message.task !== options.task) return;
     if (message.seq <= lastSeq && lastSeq - message.seq < 1000) return; // late or repeated
     if (message.seq < lastSeq) clock.reset(); // the phone page restarted its count
@@ -183,7 +189,11 @@ export function createPhonePipeline<D>(
     remoteFrames += 1;
     lastRemote = message;
     arrivals.push(arrivalMs);
-    while (arrivals.length > 0 && arrivals[0]! < arrivalMs - 1000) arrivals.shift();
+    routes.push(via);
+    while (arrivals.length > 0 && arrivals[0]! < arrivalMs - 1000) {
+      arrivals.shift();
+      routes.shift();
+    }
     if (mode !== 'phone') evaluate();
     if (mode !== 'phone') return;
     emit({
@@ -281,8 +291,11 @@ export function createPhonePipeline<D>(
     getPhoneStats(): PhoneTrackingStats | null {
       if (mode !== 'phone' || !lastRemote) return null;
       const cutoff = now() - 1000;
+      const recent = routes.filter((_, i) => arrivals[i]! >= cutoff);
       return {
-        hz: arrivals.filter((a) => a >= cutoff).length,
+        hz: recent.length,
+        directShare:
+          recent.length > 0 ? recent.filter((r) => r === 'direct').length / recent.length : 0,
         inferenceMs: lastRemote.ms,
         jitterMs: clock.getJitterMs(),
         frames: remoteFrames,

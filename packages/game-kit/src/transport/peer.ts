@@ -3,9 +3,11 @@
  * candidates are gathered (no STUN/TURN). The desktop host is the sole
  * offerer with a recvonly video transceiver; the phone answers and attaches
  * its camera track. A reconnect is a brand-new instance (fresh negotiation).
+ * The host also opens one data channel (TRACK_CHANNEL_LABEL, unordered, no resends) so the
+ * phone's own tracking results can skip the server when the two are on one network.
  * Never logs SDP or ICE candidates.
  */
-import type { IceCandidateInit } from '../../../shared/src/index';
+import { TRACK_CHANNEL_LABEL, type IceCandidateInit } from '../../../shared/src/index';
 import { livePeers } from '../diag/remoteLog';
 
 /** Messages exchanged with signaling (same shape as the protocol, minus `v`). */
@@ -26,6 +28,8 @@ export interface PeerEvents {
   onState(state: PeerState): void;
   onTrack?(stream: MediaStream): void;
   onError?(error: PeerError): void;
+  /** Host: a text message arrived on the data channel (validate before use). */
+  onData?(text: string): void;
 }
 
 export interface PeerHandle {
@@ -46,10 +50,28 @@ export interface PhonePeerHandle extends PeerHandle {
    * phone sends its own tracking results instead. The camera itself keeps running.
    */
   setVideoPaused?(paused: boolean): Promise<void>;
+  /**
+   * Sends a text message straight to the host on the data channel. False when the channel
+   * is not open or is backed up: the caller then uses the server relay.
+   */
+  sendData?(text: string): boolean;
 }
 
 export type HostPeerFactory = (events: PeerEvents) => HostPeerHandle;
 export type PhonePeerFactory = (events: PeerEvents) => PhonePeerHandle;
+
+/** Structural subset of RTCDataChannel. */
+export interface DataChannelLike {
+  readonly label: string;
+  readonly readyState: string;
+  readonly bufferedAmount: number;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  send(data: string): void;
+  close(): void;
+}
+
+/** Above this many queued bytes the channel is backed up and the relay takes the message. */
+export const DATA_CHANNEL_MAX_BUFFERED = 1_024;
 
 /** Structural subset of RTCPeerConnection (lets tests inject a fake). */
 export interface RtcPeerConnectionLike {
@@ -71,6 +93,12 @@ export interface RtcPeerConnectionLike {
   setRemoteDescription(description: { type: 'offer' | 'answer'; sdp: string }): Promise<void>;
   addIceCandidate(candidate: IceCandidateInit): Promise<void>;
   close(): void;
+  /** Optional so fakes and old browsers without data channels still work (video only). */
+  createDataChannel?(
+    label: string,
+    init: { ordered: boolean; maxRetransmits: number },
+  ): DataChannelLike;
+  ondatachannel?: ((ev: { channel: DataChannelLike }) => void) | null;
 }
 
 /** Short side sent to the TV. Tracking works on 360 px, so more only costs bandwidth and delay. */
@@ -217,9 +245,22 @@ abstract class BasePeer implements PeerHandle {
 
   abstract handleSignal(signal: PeerSignal): Promise<void>;
 
+  /** The tracking data channel, once there is one. */
+  protected channel: DataChannelLike | null = null;
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (this.channel) {
+      this.channel.onmessage = null;
+      try {
+        this.channel.close();
+      } catch {
+        /* ignore */
+      }
+      this.channel = null;
+    }
+    if ('ondatachannel' in this.pc) this.pc.ondatachannel = null;
     this.pc.onicecandidate = null;
     this.pc.ontrack = null;
     this.pc.onconnectionstatechange = null;
@@ -252,6 +293,7 @@ export class HostPeer extends BasePeer implements HostPeerHandle {
     this.started = true;
     try {
       this.pc.addTransceiver('video', { direction: 'recvonly' });
+      this.openDataChannel();
       const offer = await this.pc.createOffer();
       await this.pc.setLocalDescription(offer);
       if (this.disposed) return;
@@ -260,6 +302,23 @@ export class HostPeer extends BasePeer implements HostPeerHandle {
       this.releaseLocalCandidates();
     } catch {
       this.fail('Could not create the connection offer.');
+    }
+  }
+
+  /** Best effort: without a data channel the phone's results go through the server. */
+  private openDataChannel(): void {
+    if (!this.pc.createDataChannel) return;
+    try {
+      const channel = this.pc.createDataChannel(TRACK_CHANNEL_LABEL, {
+        ordered: false,
+        maxRetransmits: 0,
+      });
+      channel.onmessage = (ev) => {
+        if (!this.disposed && typeof ev.data === 'string') this.events.onData?.(ev.data);
+      };
+      this.channel = channel;
+    } catch {
+      this.channel = null;
     }
   }
 
@@ -290,6 +349,25 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
     this.trackReady = new Promise<void>((resolve) => {
       this.resolveTrack = resolve;
     });
+    if ('ondatachannel' in this.pc || this.pc.createDataChannel) {
+      this.pc.ondatachannel = (ev) => {
+        if (this.disposed || ev.channel.label !== TRACK_CHANNEL_LABEL) return;
+        this.channel?.close();
+        this.channel = ev.channel;
+      };
+    }
+  }
+
+  sendData(text: string): boolean {
+    const channel = this.channel;
+    if (this.disposed || !channel || channel.readyState !== 'open') return false;
+    if (channel.bufferedAmount > DATA_CHANNEL_MAX_BUFFERED) return false;
+    try {
+      channel.send(text);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async setTrack(track: MediaStreamTrack): Promise<void> {
