@@ -431,6 +431,22 @@ describe('BodyMotion', () => {
     expect(s.frame({}).hint).toBe('stand_still');
   });
 
+  it('recalibrates after a silent camera gap even when tick already reported no body', () => {
+    const s = new Session().ready();
+    s.motion.tick(s.t + 500);
+    s.t += 3500;
+    expect(s.frame({ step: 0.8 }).hint).toBe('stand_still');
+    expect(s.names()).toEqual([]);
+  });
+
+  it('ignores a minority of off-centre samples during child calibration', () => {
+    const s = new Session();
+    s.play(1200, (k) => ({ step: k > 0.2 && k < 0.45 ? 0.15 : 0 }));
+    const state = s.frame({});
+    expect(state.hint).toBe('ok');
+    expect(state.sideways).toBeCloseTo(0, 4);
+  });
+
   it('ends moves when results stop arriving', () => {
     const s = new Session().ready();
     s.play(200, (k) => ({ step: 0.8 * k }));

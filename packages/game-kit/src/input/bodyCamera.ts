@@ -113,6 +113,8 @@ export function createBodyCamera(
     if (remote) {
       return {
         trackingHz: remote.hz,
+        phoneJitterMs: remote.jitterMs,
+        phoneStaleFrames: remote.staleFrames,
         inferenceMs: remote.inferenceMs,
         backend: remote.directShare >= 0.5 ? 'phone-direct' : 'phone',
       };

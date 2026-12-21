@@ -203,3 +203,18 @@ describe('trackerRateForQuality', () => {
     expect(trackerRateForQuality(snap(sched({ paused: true }), 20), true)).toBeNull();
   });
 });
+
+it('distinguishes phone jitter and stale body frames from model time', () => {
+  const sample = snap(null);
+  const d = buildDiagnostics({
+    snap: {
+      ...sample,
+      stats: { ...sample.stats, backend: 'phone-direct', phoneJitterMs: 12.8, phoneStaleFrames: 3 },
+    },
+    engine: 'webgpu',
+    fps: 60,
+    quality,
+    camera: true,
+  });
+  expect(d).toMatchObject({ phoneJitterMs: 13, phoneStaleFrames: 3, inferenceMs: 36 });
+});

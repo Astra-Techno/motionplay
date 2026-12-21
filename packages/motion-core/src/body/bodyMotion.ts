@@ -211,7 +211,12 @@ export class BodyMotion {
       return this.notSeen(typeof seen === 'string' ? seen : 'no_body', timestampMs);
     }
     // A stalled stream must not count the time between distant samples as stillness.
-    if (timestampMs - this.lastSeen > this.cfg.lostMs) this.measuring = [];
+    const gap = timestampMs - this.lastSeen;
+    if (gap > this.cfg.lostMs) {
+      this.measuring = [];
+      this.endMoves();
+      if (gap > this.cfg.forgetMs) this.standing = null;
+    }
     this.lastSeen = timestampMs;
     if (!this.standing && !this.measure(seen, timestampMs)) {
       const first = this.measuring[0]?.t ?? timestampMs;
@@ -221,7 +226,13 @@ export class BodyMotion {
       };
       return { state: this.state, events: [] };
     }
-    const events = this.detectMoves(this.standing!, seen, detection, timestampMs, dt);
+    const events = this.detectMoves(
+      this.standing!,
+      seen,
+      detection,
+      timestampMs,
+      gap > this.cfg.lostMs ? 0 : dt,
+    );
     return { state: this.state, events };
   }
 
@@ -371,14 +382,18 @@ export class BodyMotion {
     }
     this.measuring.push({ t, torso });
     if (t - this.measuring[0]!.t < this.cfg.readyMs) return false;
-    const avg = (f: (x: Torso) => number): number =>
-      this.measuring.reduce((s, m) => s + f(m.torso), 0) / this.measuring.length;
+    // A few wobbly frames during setup should not shift the neutral pose.
+    const median = (f: (x: Torso) => number): number => {
+      const values = this.measuring.map((m) => f(m.torso)).sort((a, b) => a - b);
+      const mid = Math.floor(values.length / 2);
+      return values.length % 2 ? values[mid]! : (values[mid - 1]! + values[mid]!) / 2;
+    };
     this.standing = {
-      shoulderX: avg((x) => x.shoulders.x),
-      shoulderY: avg((x) => x.shoulders.y),
-      hipX: avg((x) => x.hips.x),
-      hipY: avg((x) => x.hips.y),
-      torso: avg((x) => x.length),
+      shoulderX: median((x) => x.shoulders.x),
+      shoulderY: median((x) => x.shoulders.y),
+      hipX: median((x) => x.hips.x),
+      hipY: median((x) => x.hips.y),
+      torso: median((x) => x.length),
     };
     this.measuring = [];
     return true;
