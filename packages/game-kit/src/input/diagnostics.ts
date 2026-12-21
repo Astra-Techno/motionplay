@@ -29,6 +29,8 @@ export interface DiagnosticsView {
   readonly processedHz: number;
   readonly inferenceMs: number;
   readonly backend: string;
+  readonly phoneJitterMs?: number;
+  readonly phoneStaleFrames?: number;
   readonly delegate: string;
   /** `benchmark` | `override` | `fallback`, or `benchmarking` while measuring; `-` if unknown. */
   readonly delegateReason: string;
@@ -92,6 +94,12 @@ export function buildDiagnostics(input: DiagnosticsInput): DiagnosticsView {
     processedHz: Math.round(snap.stats.trackingHz),
     inferenceMs: Math.round(snap.stats.inferenceMs),
     backend: snap.stats.backend ?? '-',
+    ...(snap.stats.phoneJitterMs !== undefined
+      ? {
+          phoneJitterMs: Math.round(snap.stats.phoneJitterMs),
+          phoneStaleFrames: snap.stats.phoneStaleFrames ?? 0,
+        }
+      : {}),
     delegate: s?.delegate ?? '-',
     delegateReason: s?.delegateReport ? (s.delegateReport.reason ?? 'benchmarking') : '-',
     delegateGpuMs: s?.delegateReport?.gpuMedianMs ?? null,

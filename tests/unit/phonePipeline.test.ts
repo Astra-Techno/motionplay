@@ -204,6 +204,27 @@ describe('phone pipeline', () => {
     expect(h.locals).toHaveLength(0);
   });
 
+  it('skips a queued burst after a stall and responds on the first fresh frame', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    h.link.frame(bodyMsg(0, 100), 1000);
+    h.link.frame(bodyMsg(1, 133), 1300);
+    h.link.frame(bodyMsg(2, 166), 1301);
+    h.link.frame(bodyMsg(9, 397), 1302);
+    expect(h.frames.map((f) => f.frameId)).toEqual([0, 9]);
+    expect(h.pipeline.getPhoneStats()?.staleFrames).toBe(2);
+  });
+
+  it('adapts when the new route stays slower', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    h.link.frame(bodyMsg(0, 100), 1000);
+    for (let i = 1; i <= 7; i++) h.link.frame(bodyMsg(i, 100 + i * 50), 1200 + i * 50);
+    expect(h.frames.map((f) => f.frameId)).toEqual([0, 6, 7]);
+  });
+
   it('drops late or repeated results', async () => {
     const h = setup();
     h.link.setTracking('running');

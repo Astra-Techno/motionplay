@@ -90,3 +90,17 @@ endpoint reports `{ "enabled": false }` and the pages send nothing.
 Only numbers and states are logged: tracker rates, drops, timeouts, render fps and quality tier, hand
 positions in logical 1280x720 coordinates, camera size/fps and WebRTC video stats. Never video, images,
 pairing tokens, SDP or ICE candidates (the client and the server both scrub them). `logs/` is git-ignored.
+
+### Checking Skybound response on a TV
+
+Use the same phone position, light and HDMI input for both runs. Compare the TV's normal
+picture setting with Game Mode if available. Calibrate each player standing comfortably
+with shoulders and hips visible. Try ten lane changes, jumps and ducks each, then stand
+still for 30 seconds. Record missed, extra and idle actions separately. After a camera
+pause longer than three seconds, stand still again for calibration.
+
+For phone body tracking, inspect the diagnostics snapshot. Compare `phone-direct` with
+`phone` (server relay). `phoneJitterMs` measures extra delay relative to the fastest
+recent path. `phoneStaleFrames` counts queued results discarded since tracking started.
+Neither measures display latency. To estimate that, record the player and TV together
+at a known frame rate and count frames from movement onset to the first visible response.

@@ -53,10 +53,11 @@ export interface PhoneTrackingStats {
   readonly hz: number;
   /** The phone's own model time for the newest result. */
   readonly inferenceMs: number;
-  /** How much later than usual the newest result arrived (network jitter), ms. */
+  /** Mean extra delay above the fastest recent path, in ms. */
   readonly jitterMs: number;
   /** Share of last second's results that came straight from the phone, not via the server (0..1). */
   readonly directShare: number;
+  readonly staleFrames: number;
   readonly frames: number;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
@@ -112,7 +113,9 @@ export function createPhonePipeline<D>(
   const localUnsubs: Unsubscribe[] = [];
   let provider: FrameProvider | null = link.getProvider();
   let lastSeq = -1;
+  let delayedSince: number | null = null;
   let remoteFrames = 0;
+  let staleFrames = 0;
   let lastRemote: TrackMessage | null = null;
   const arrivals: number[] = [];
   const routes: TrackRoute[] = [];
@@ -183,7 +186,19 @@ export function createPhonePipeline<D>(
     if (message.seq <= lastSeq && lastSeq - message.seq < 1000) return; // late or repeated
     if (message.seq < lastSeq) clock.reset(); // the phone page restarted its count
     lastSeq = message.seq;
-    const timestampMs = clock.map(message.t, arrivalMs);
+    let timestampMs = clock.map(message.t, arrivalMs);
+    // Ignore queued body poses over 120 ms behind the fastest recent path.
+    // Rebase after 250 ms of sustained delay so a route change cannot freeze play.
+    if (message.task === 'body' && arrivalMs - timestampMs > 120) {
+      delayedSince ??= arrivalMs;
+      if (arrivalMs - delayedSince < 250) {
+        staleFrames++;
+        return;
+      }
+      clock.reset();
+      timestampMs = clock.map(message.t, arrivalMs);
+    }
+    delayedSince = null;
     const detections = options.decode(message, timestampMs);
     if (!detections) return;
     remoteFrames += 1;
@@ -298,6 +313,7 @@ export function createPhonePipeline<D>(
           recent.length > 0 ? recent.filter((r) => r === 'direct').length / recent.length : 0,
         inferenceMs: lastRemote.ms,
         jitterMs: clock.getJitterMs(),
+        staleFrames,
         frames: remoteFrames,
         sourceWidth: lastRemote.w,
         sourceHeight: lastRemote.h,
