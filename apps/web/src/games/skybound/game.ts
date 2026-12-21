@@ -1,7 +1,7 @@
 import { defineGame } from '@mp/game-kit';
 import { Run, type Entity, type Effect } from './run';
 import { world } from './world';
-import { easy, practice } from './mode';
+import { easy, mode, practice } from './mode';
 import SkyHUD from './SkyHUD.vue';
 import theme from './art/pursuit.wav';
 import coin from '../hop-kingdom/art/coin.wav';
@@ -69,9 +69,13 @@ export default defineGame({
       }
     };
     const body = game.cameraControls === true;
+    mode.value = body ? 'easy' : 'full';
     let r = new Run(game.random, signal, body, practice.value, easy.value);
     function report() {
+      const cue = r.cue;
       const values = {
+        cue: cue?.action ?? '',
+        timing: cue?.timing ?? '',
         best,
         easyBest,
         practice: +r.practice,

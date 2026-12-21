@@ -1,5 +1,81 @@
 import { expect, test } from '@playwright/test';
 
+test('remote arrows select the camera and skip a disabled choice', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'enumerateDevices', { value: async () => [] });
+  });
+  await page.goto('/play/setup?game=skybound&change=1');
+  await expect(page.getByTestId('card-webcam')).toBeDisabled();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('card-phone')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('card-keyboard')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('card-phone')).toBeFocused();
+});
+
+test('camera play defaults to Easy, teaches the first dodge and keeps its own record', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto('/play/skybound?source=webcam&renderer=webgl&e2e=1');
+  await expect(page.locator('.sb')).toHaveAttribute('data-state', 'ready', { timeout: 55000 });
+  for (const [width, height, aspect] of [
+    [1280, 720, 16 / 9],
+    [640, 360, 9 / 16],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((aspect) => {
+      const { __mpBody } = window as unknown as { __mpBody: { setBody(b: object): void } };
+      __mpBody.setBody({
+        hint: 'ok',
+        readyProgress: 1,
+        sideways: 0,
+        raised: null,
+        placement: {
+          x: 0.5,
+          home: 0.5,
+          unit: 0.2,
+          roomLeft: 0.31,
+          roomRight: 0.31,
+          roomTop: 0.16,
+          roomBottom: 0.25,
+          aspect,
+        },
+      });
+    }, aspect);
+    await expect(page.getByTestId('sky-camera')).toContainText('Raise a hand');
+    await expect(page.getByTestId('sky-start')).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByTestId('sky-view').locator('video')).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByText('Squat to slide')).toBeInViewport({ ratio: 0.99 });
+  }
+  const easy = page.getByTestId('sky-easy');
+  await expect(easy).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowUp');
+  await expect(easy).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('sky-full')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('sky-start')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
+  await expect(easy).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  const cue = page.getByTestId('sky-cue');
+  await expect(cue).toHaveAttribute('data-timing', 'soon', { timeout: 12000 });
+  await expect(cue).toContainText('Step right');
+  await expect(cue).toHaveAttribute('data-timing', 'now');
+  await expect(page.locator('.sb')).toHaveAttribute('data-state', 'finished', { timeout: 9000 });
+  await expect(easy).toHaveAttribute('aria-pressed', 'true');
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem('skybound.easy.v1'),
+      localStorage.getItem('skybound.distance.v1'),
+    ]),
+  ).toEqual(['35', null]);
+});
+
 test('Skybound keeps the wall, retries immediately, pauses, and runs through a clear lane', async ({
   page,
 }) => {

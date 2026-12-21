@@ -78,7 +78,12 @@ export async function world(stage: Stage) {
   const shadow = B.CreateDisc('contact', { radius: 0.5, tessellation: 18 }, scene);
   shadow.rotation.x = Math.PI / 2;
   shadow.material = shade;
-  const tiles = Array.from({ length: 21 }, () => ({ node: art.tile(), shear: Matrix.Identity() }));
+  // Slots recycle in camera order. Keep the same footprint but omit subpixel
+  // bevels and small plants beyond 30 m. The last span ends inside full fog.
+  const tiles = Array.from({ length: 19 }, (_, i) => ({
+    node: i < 8 ? art.tile() : art.distantTile(),
+    shear: Matrix.Identity(),
+  }));
   // Mesh pools are allocated once. Only pickups leave the road on contact.
   const pool = (build: () => TransformNode, n: number) => Array.from({ length: n }, build);
   const pieces = {

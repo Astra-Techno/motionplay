@@ -8,6 +8,7 @@ import {
 } from '../tracking/pipeline';
 import type { TrackingStats } from '../tracking/frameScheduler';
 import { BodyMotion, type BodyMotionOptions } from './bodyMotion';
+import { defaultBodyConfig } from './config';
 import { PlayerLock, type PlayerLockConfig, type PlayerLockView } from './playerLock';
 import type { BodyDetection, BodyFrame, BodyState } from './types';
 
@@ -53,6 +54,7 @@ export function createBodyTracking(
 ): BodyTracking {
   const motion = new BodyMotion(options.motion);
   const lock = new PlayerLock(options.playerLock);
+  const lostMs = options.motion?.config?.lostMs ?? defaultBodyConfig.lostMs;
   const listeners = new Set<(f: BodyFrame) => void>();
   const pipeline = options.pipeline ?? localPipeline(provider, options);
   pipeline.subscribe((result) => {
@@ -82,7 +84,10 @@ export function createBodyTracking(
     lockPlayer: () => lock.lock(),
     unlockPlayer: () => lock.unlock(),
     getPlayerLock: () => lock.getView(),
-    tick: (nowMs) => motion.tick(nowMs),
+    tick(nowMs) {
+      lock.tick(nowMs, lostMs);
+      return motion.tick(nowMs);
+    },
     getState: () => motion.getState(),
     getStats: () => pipeline.getStats(),
   };

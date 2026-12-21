@@ -4,6 +4,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
+import { MorphTarget } from '@babylonjs/core/Morph/morphTarget';
+import { MorphTargetManager } from '@babylonjs/core/Morph/morphTargetManager';
 import type { Stage } from '@mp/game-kit';
 
 type Point = [number, number, number];
@@ -17,6 +19,15 @@ class Section {
   indices: number[] = [];
   colours: number[] = [];
   uv: number[] = [];
+  // Only the near groves and spray need moving vertices. Bake two quadrature
+  // poses once so a travelling wave costs two weights per batch each frame.
+  private waves: [number, number, number, number, number][] = [];
+  constructor(private animated = false) {}
+
+  wave(index: number, phase: number, dx: number, dy: number, dz: number) {
+    this.waves.push([index * 3, phase, dx, dy, dz]);
+    return index;
+  }
 
   vertex(
     x: number,
@@ -88,31 +99,40 @@ class Section {
     const [x, y, z] = p;
     const n = palm ? 11 : 3;
     const height = (t: number) => h * t + 4 * t * (1 - t) * l * (palm ? 0.31 : 0.2);
+    const bend = (index: number, t: number) => {
+      if (!this.animated) return index;
+      const reach = t * t * l;
+      const phase = x * 0.39 + z * 0.46 + cos(a) * 0.85 - t * 1.36;
+      return this.wave(index, phase, reach * 0.081, reach * (0.05 - 0.055 * cos(a)), reach * 0.038);
+    };
     let rib = this.vertex(x, y, z, c, 0.51);
     for (let i = 1; i <= n; i++) {
       const t = i / n;
       const u = (i - 1) / n;
-      const end = this.vertex(
-        x + l * t * cos(a),
-        y + height(t),
-        z + l * t * sin(a),
-        c,
-        0.68 + t * 0.66,
+      const end = bend(
+        this.vertex(x + l * t * cos(a), y + height(t), z + l * t * sin(a), c, 0.68 + t * 0.66),
+        t,
       );
       for (const s of [-1, 1]) {
         const edge = (v: number, split: number) => {
           const size = w * Math.pow(Math.max(0, sin(v * Math.PI)), 0.62);
           const run = v * l + size * (palm ? 0.57 : 0);
           const width = size * split;
-          return this.vertex(
-            x + run * cos(a) - s * width * sin(a),
-            y + height(v) - width * (palm ? 0.86 : 0.46),
-            z + run * sin(a) + s * width * cos(a),
-            c,
-            (0.54 + v * 0.47 + 0.1 * s * cos(a)) * (palm ? 0.89 + 0.12 * sin(i * 2.7) : 1),
+          return bend(
+            this.vertex(
+              x + run * cos(a) - s * width * sin(a),
+              y + height(v) - width * (palm ? 0.86 : 0.46),
+              z + run * sin(a) + s * width * cos(a),
+              c,
+              (0.54 + v * 0.47 + 0.1 * s * cos(a)) * (palm ? 0.89 + 0.12 * sin(i * 2.7) : 1),
+            ),
+            v,
           );
         };
-        this.quad(rib, edge(u, palm ? 0.64 : 1), edge(t, 1), end);
+        // At the two tips the sides meet the rib. Skip collapsed triangles.
+        if (i === 1) this.indices.push(rib, edge(t, 1), end);
+        else if (i === n) this.indices.push(rib, edge(u, palm ? 0.64 : 1), end);
+        else this.quad(rib, edge(u, palm ? 0.64 : 1), edge(t, 1), end);
       }
       rib = end;
     }
@@ -232,6 +252,24 @@ class Section {
     data.colors = this.colours;
     data.uvs = this.uv;
     data.applyToMesh(mesh);
+    if (this.waves.length) {
+      const manager = new MorphTargetManager(stage.scene);
+      manager.useTextureToStoreTargets = false;
+      manager.optimizeInfluencers = false;
+      for (const wave of [sin, cos]) {
+        const pose = new Float32Array(this.positions);
+        for (const [k, phase, dx, dy, dz] of this.waves) {
+          const strength = wave(phase);
+          pose[k] = pose[k]! + dx * strength;
+          pose[k + 1] = pose[k + 1]! + dy * strength;
+          pose[k + 2] = pose[k + 2]! + dz * strength;
+        }
+        const target = new MorphTarget(name + wave.name, 0, stage.scene);
+        target.setPositions(pose);
+        manager.addTarget(target);
+      }
+      mesh.morphTargetManager = manager;
+    }
     mesh.isPickable = false;
     mesh.material = material;
     stage.glow.addExcludedMesh(mesh);
@@ -239,26 +277,35 @@ class Section {
   }
 }
 
+function breeze(mesh: Mesh, phase: number, strength: number) {
+  const manager = mesh.morphTargetManager;
+  if (!manager) return;
+  manager.getTarget(0).influence = cos(phase) * strength;
+  manager.getTarget(1).influence = sin(phase) * strength;
+}
+
 // Smooth ribbons jut out over the edge of the cliff before accelerating down.
 // Long streaks in the UVs simulate the stretching of the water as it descends.
 function falls(sheet: Section, s: number, top: number, z: number, width: number, phase: number) {
-  for (let i = 0; i <= 9; i++) {
-    const t = i / 9;
-    for (let j = 0; j <= 8; j++) {
-      const u = j / 8;
-      const x = s * (16.6 - 4.7 * t + 0.28 * sin(u * 8.4));
+  const columns = width > 2 ? 24 : 6;
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    for (let j = 0; j <= columns; j++) {
+      const u = j / columns;
+      const ridge = sin(3.8 * u * width + phase * tau + t * 1.2);
+      const x = s * (17.1 - 5.4 * t + 0.21 * sin(u * 8.4) + 0.14 * ridge);
       const y = top + 0.16 - (top + 11) * t * t;
-      const color = i === 9 || i === 0 || j === 0 || j === 8 ? 0xe2fffa : 0x7bdefd;
+      const foam = i >= 15 || i < 3 || j === 0 || j === columns;
       const k = sheet.vertex(
         x,
         y,
-        z + width * (u - 0.5),
-        color,
-        1.08 + 0.14 * sin(u * 15),
-        u + phase,
-        phase - t * 1.65,
+        z + width * (u - 0.5) * (1 + 0.12 * t * t),
+        foam ? 0xecffff : 0x8beaff,
+        foam ? 1.19 : 1.02 + 0.11 * ridge,
+        u * width * 0.16 + phase + 0.012 * sin(u * 16 + t * 7),
+        phase - t * (2.15 + 0.42 * phase) + 0.055 * ridge,
       );
-      if (i && j) sheet.quad(k - 10, k - 9, k, k - 1);
+      if (i && j) sheet.quad(k - columns - 2, k - columns - 1, k, k - 1);
     }
   }
 }
@@ -273,10 +320,10 @@ function texture(stage: Stage, flow: boolean) {
     { length: size * size },
     () => (seed = (seed * 48271) % 2147483647) / 2147483647,
   );
-  function field(u: number, v: number, n: number) {
+  function field(u: number, v: number, n: number, rows = n) {
     const x = Math.floor(u),
       y = Math.floor(v);
-    const sample = (i: number, j: number) => values[(i & (n - 1)) + size * (j & (n - 1))]!;
+    const sample = (i: number, j: number) => values[(i & (n - 1)) + size * (j & (rows - 1))]!;
     const a = u - x,
       b = v - y;
     return (
@@ -290,13 +337,17 @@ function texture(stage: Stage, flow: boolean) {
         v = y / size;
       const grit = field(128 * u, 128 * v, 128);
       const warp = field(8 * u, 8 * v, 8) + 0.17 * field(32 * u, 32 * v, 32);
+      if (flow) {
+        const stream = field(16 * u + 0.58 * warp, 4 * v, 16, 4);
+        const spray = field(64 * u + 1.7 * warp, 8 * v, 64, 8);
+        const white = Math.min(1, Math.max(0, 1.48 * stream + 0.92 * spray + 0.32 * grit - 0.85));
+        data.set([67 + 188 * white, 170 + 85 * white, 215 + 40 * white, 255], (x + size * y) * 4);
+        continue;
+      }
       const broad = field(6 * warp + 16 * u, 16 * v, 16);
       const light = Math.min(1, Math.max(0, 2.5 * warp + 1.32 * broad - 1.48));
-      const shade = flow
-        ? field(64 * u + 0.7 * warp, 4 * v, 4) * 0.5 + field(128 * u, 8 * v, 8) * 0.5
-        : light;
-      const c = 155 + shade * 79 + grit * 18;
-      data.set([c, c, Math.min(255, c + (flow ? 25 : 26 * (1 - shade))), 255], (x + size * y) * 4);
+      const c = 155 + light * 79 + grit * 18;
+      data.set([c, c, Math.min(255, c + 26 * (1 - light)), 255], (x + size * y) * 4);
     }
   const map = RawTexture.CreateRGBATexture(
     data,
@@ -311,6 +362,41 @@ function texture(stage: Stage, flow: boolean) {
   return map;
 }
 
+// A single transparent batch per cascade. Broad, soft spray at the plunge pool
+// and smaller glints where the thin stream strikes the outcrop.
+function spray(stage: Stage, material: StandardMaterial, side: number) {
+  const batch = new Section();
+  for (let i = 0; i < 48; i++) {
+    const phase = i * 2.4;
+    const pool = i < 15;
+    const drop = i >= 24;
+    const size = pool ? 2.5 : drop ? 0.095 + 0.055 * sin(i) : 1.34;
+    const x = side * ((pool ? 11.7 : 12.3) + 0.53 * cos(phase));
+    const y = (pool ? -7.1 : -3.52) + (drop ? 1.5 : 0.71) * (1 + sin(phase));
+    const z = pool ? 3.4 * sin(i * 0.93) : -3.92 + 1.25 * cos(i * 0.93);
+    const base = batch.positions.length / 3;
+    for (const [u, v] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ] as const) {
+      const k = batch.vertex(
+        x + (u - 0.5) * size,
+        y + (v - 0.5) * size * 2,
+        z - side * (u - 0.5) * size,
+        0xeaffff,
+        1,
+        u,
+        v,
+      );
+      batch.wave(k, phase, -side * 0.42, drop ? 1.05 : 0.62, 0.27);
+    }
+    batch.quad(base, base + 1, base + 2, base + 3);
+  }
+  return batch.mesh(stage, 'Mist', material);
+}
+
 export async function valley(stage: Stage) {
   const material = (name: string, map: RawTexture) => {
     const m = new StandardMaterial(name, stage.scene);
@@ -323,7 +409,23 @@ export async function valley(stage: Stage) {
   const terrain = material('Sunlit gorge', texture(stage, false));
   const flow = texture(stage, true);
   const water = material('River current', flow);
-  const sections: { shear: Matrix; cliff: Mesh; green: Mesh; falls: Mesh | null }[] = [];
+  const alpha = new Uint8Array(32 * 32 * 4).fill(255);
+  for (let i = 0; i < 1024; i++) {
+    const radius = Math.hypot((i % 32) - 15.5, Math.floor(i / 32) - 15.5) / 15.5;
+    alpha[i * 4 + 3] = 210 * Math.max(0, 1 - radius) ** 2;
+  }
+  const haze = RawTexture.CreateRGBATexture(alpha, 32, 32, stage.scene);
+  haze.hasAlpha = true;
+  const mist = material('Whitewater', haze);
+  mist.useAlphaFromDiffuseTexture = true;
+  mist.disableDepthWrite = true;
+  const sections: {
+    shear: Matrix;
+    cliff: Mesh;
+    green: Mesh;
+    falls: Mesh | null;
+    spray: Mesh | null;
+  }[] = [];
   // Separate the close foliage and the distant cliff wall. The faster foreground
   // parallax comes from perspective, no independent scenery scrolling.
   const length = 16,
@@ -332,8 +434,9 @@ export async function valley(stage: Stage) {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < count; i++) {
     const cliff = new Section();
-    const green = new Section();
+    const green = new Section(!stage.reducedMotion);
     const cascade = new Section();
+    let plume: Mesh | null = null;
     for (const s of [-1, 1]) {
       const index = i + (s > 0 ? 2 : 0);
       const top = 5 + 8 * sin(2.4 * index) + rnd() * 4;
@@ -358,6 +461,8 @@ export async function valley(stage: Stage) {
         if (j % 2 === 1) cliff.vine(shelf - s * 3.1, base + 0.29, z, 3 + rnd() * 5);
       }
       if (waterfall) {
+        cliff.ledge(s * 13.6, -3.6, -3.95, 1.85, 1.34, 9, 0x416a66, 7);
+        if (!stage.reducedMotion) plume = spray(stage, mist, s);
         falls(cascade, s, height + 0.45, 0, 6.17, rnd());
         falls(cascade, s, height + 0.25, -3.94, 1.14, rnd());
       }
@@ -388,6 +493,7 @@ export async function valley(stage: Stage) {
       cliff: cliff.mesh(stage, 'Verdant terraces', terrain),
       green: green.mesh(stage, 'Palm grove', terrain),
       falls: cascade.positions.length ? cascade.mesh(stage, 'Falls', water) : null,
+      spray: plume,
     });
   }
   const channel = new Section();
@@ -422,11 +528,25 @@ export async function valley(stage: Stage) {
         section.green.setPreTransformMatrix(section.shear);
         section.green.position.set((start + end) * 0.5, 0, z);
         section.cliff.position.set(x, 0, z);
+        section.cliff.setEnabled(z > -12 && z < 99);
+        section.falls?.setEnabled(z > -8 && z < 95);
         section.falls?.position.set(x, 0, z);
         section.green.setEnabled(z < 76 && z > -12);
         section.green.position.y = -Math.max(0, z - 55) * 0.44;
+        if (section.green.isEnabled()) {
+          const gust = 0.75 + 0.25 * sin(time * 1.24 - i);
+          breeze(section.green, time * 2.46 + i * 1.34 + 0.39 * sin(time * 4.2 + i), gust);
+        }
+        if (section.spray) {
+          const near = z > 0 && z < 47 && stage.getTier() !== 'low';
+          section.spray.setEnabled(near);
+          if (near) {
+            section.spray.position.set(x, 0, z);
+            breeze(section.spray, time * 3.7 + i, 1);
+          }
+        }
       }
-      flow.vOffset = time * 0.82;
+      flow.vOffset = (time * (stage.reducedMotion ? 0.22 : 1.07)) % 1;
     },
   };
 }

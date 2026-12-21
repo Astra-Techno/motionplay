@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BODY,
+  GameSession,
   PlayerLock,
   bodySignature,
   createBodyTracking,
@@ -24,7 +25,8 @@ interface Person {
 }
 
 /** A front-facing skeleton; only the joints the lock and the moves read are placed. */
-function person(p: Person, t = 0): BodyDetection {
+function person(p: Person, t = 0, portrait = false): BodyDetection {
+  const aspect = portrait ? 1 / ASPECT : ASPECT;
   const lm: BodyLandmark[] = Array.from({ length: 33 }, () => ({
     x: p.x,
     y: 0.5,
@@ -33,7 +35,7 @@ function person(p: Person, t = 0): BodyDetection {
   }));
   const shoulderY = 0.4;
   const set = (i: number, dx: number, dy: number, visibility = 1): void => {
-    lm[i] = { x: p.x + (dx * p.size) / ASPECT, y: shoulderY + dy * p.size, z: 0, visibility };
+    lm[i] = { x: p.x + (dx * p.size) / aspect, y: shoulderY + dy * p.size, z: 0, visibility };
   };
   const sv = p.hideShoulders ? 0 : 1;
   const hv = p.hideHips ? 0 : 1;
@@ -50,7 +52,12 @@ function person(p: Person, t = 0): BodyDetection {
   set(BODY.rightKnee, -0.25, 1.9);
   set(BODY.leftAnkle, 0.25, 2.8);
   set(BODY.rightAnkle, -0.25, 2.8);
-  return { timestampMs: t, landmarks: lm, sourceWidth: 1280, sourceHeight: 720 };
+  return {
+    timestampMs: t,
+    landmarks: lm,
+    sourceWidth: portrait ? 720 : 1280,
+    sourceHeight: portrait ? 1280 : 720,
+  };
 }
 
 const STEP = 33;
@@ -130,6 +137,79 @@ describe('PlayerLock', () => {
     });
     expect(switches).toBe(0);
     expect(new Set(picks)).toEqual(new Set([0.5]));
+  });
+
+  it('keeps a moving player through a same-size crossing despite detection order changes', () => {
+    const lock = new PlayerLock();
+    lock.pick([person({ ...PLAYER, x: 0.44 })], 0);
+    lock.lock();
+    for (let i = 1; i <= 6; i++) {
+      const player = person({ ...PLAYER, x: 0.44 + i * 0.03 }, i * STEP);
+      const other = person({ ...PLAYER, x: 0.59 - i * 0.03 }, i * STEP);
+      const picked = lock.pick(i % 2 ? [other, player] : [player, other], i * STEP);
+      expect(picked.detection).toBe(player);
+      expect(picked.switched).toBe(false);
+    }
+  });
+
+  it('waits for motion evidence at an ambiguous first crossing instead of steering with the passer-by', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER)], 0);
+    lock.lock();
+    const xs = [
+      [0.53, 0.5],
+      [0.56, 0.49],
+      [0.59, 0.46],
+    ] as const;
+    for (const [i, [x, otherX]] of xs.entries()) {
+      const t = STEP * (i + 1);
+      const player = person({ ...PLAYER, x }, t);
+      const other = person({ ...PLAYER, x: otherX }, t);
+      const pick = lock.pick(i % 2 ? [other, player] : [player, other], t);
+      expect(pick.detection).not.toBe(other);
+      expect(pick.switched).toBe(false);
+      if (i === xs.length - 1) expect(pick.detection).toBe(player);
+    }
+  });
+
+  it('does not follow a same-size passer-by away from a stationary player', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER)], 0);
+    lock.lock();
+    for (let i = 1; i <= 12; i++) {
+      const player = person(PLAYER, i * STEP);
+      const other = person({ ...PLAYER, x: 0.38 + 0.02 * i }, i * STEP);
+      const picked = lock.pick([other, player], i * STEP);
+      expect(picked.detection).not.toBe(other);
+      if (i === 12) expect(picked.detection).toBe(player);
+    }
+  });
+
+  it('follows a single player immediately through rapid reversals and a dropped frame', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER)], 0);
+    lock.lock();
+    for (const [t, x] of [
+      [33, 0.56],
+      [66, 0.5],
+      [99, 0.44],
+      [260, 0.55],
+    ] as const) {
+      const player = person({ ...PLAYER, x }, t);
+      expect(lock.pick([player], t).detection).toBe(player);
+    }
+  });
+
+  it('reacquires after a rotated camera scales the torso without picking a larger bystander', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER)], 0);
+    lock.lock();
+    const other = person({ x: 0.85, size: 0.22 }, STEP, true);
+    const rotated = person({ ...PLAYER, size: PLAYER.size / ASPECT }, STEP, true);
+    expect(lock.pick([other, rotated], STEP).detection).toBe(rotated);
+    expect(lock.pick([rotated], STEP * 2).detection).toBe(rotated);
+    const back = person(PLAYER, STEP * 3);
+    expect(lock.pick([back], STEP * 3).detection).toBe(back);
   });
 
   it('waits while the locked player is hidden, instead of taking someone else', () => {
@@ -260,6 +340,46 @@ describe('createBodyTracking with several people', () => {
       },
     };
   }
+
+  it('recalibrates during a locked round after rotation without a phantom move or pause', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, { pipeline: fake.pipeline });
+    const game = new GameSession({ countdownMs: 0 });
+    const moves: BodyFrame['events'][number][] = [];
+    tracking.subscribe((frame) => moves.push(...frame.events));
+    let t = 0;
+    for (; t < 1500; t += STEP) fake.send([person(PLAYER, t)], t);
+    expect(game.update(tracking.getState(), STEP, true).phase).toBe('playing');
+    tracking.lockPlayer();
+    for (const portrait of [true, false]) {
+      for (const end = t + 2000; t < end; t += STEP) {
+        fake.send([person(PLAYER, t, portrait)], t);
+        expect(game.update(tracking.getState(), STEP).phase).toBe('playing');
+      }
+      expect(tracking.getState().hint).toBe('ok');
+      expect(tracking.getState().placement?.aspect).toBeCloseTo(portrait ? 1 / ASPECT : ASPECT);
+      expect(tracking.getPlayerLock()).toEqual({ locked: true, following: true, people: 1 });
+    }
+    expect(moves).toEqual([]);
+  });
+
+  it('expires stale diagnostics at the configured dropout time and keeps the lock', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, {
+      pipeline: fake.pipeline,
+      motion: { config: { lostMs: 200 } },
+    });
+    fake.send([person(PLAYER)], 0);
+    tracking.lockPlayer();
+    tracking.tick(199);
+    expect(tracking.getPlayerLock().following).toBe(true);
+    tracking.tick(201);
+    expect(tracking.getPlayerLock()).toEqual({ locked: true, following: false, people: 0 });
+    fake.send([person({ ...PLAYER, x: 0.9 })], 220);
+    expect(tracking.getPlayerLock()).toEqual({ locked: true, following: false, people: 1 });
+    fake.send([person(PLAYER)], 250);
+    expect(tracking.getPlayerLock().following).toBe(true);
+  });
 
   it('moves and places only the player while a passer-by is first in the results', () => {
     const fake = fakePipeline();

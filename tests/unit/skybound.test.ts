@@ -23,6 +23,42 @@ function approach(kind: Hazard, body = false) {
   return r;
 }
 describe('Skybound course', () => {
+  it.each([0, easyMaxLate])(
+    'can finish Easy by following the cues with %ss camera delay',
+    (late) => {
+      for (const seed of [42, 120, 2345]) {
+        const run = new Run(seededRandom(seed), undefined, true, false, true);
+        const steps = new Set<string>();
+        while (!run.done && run.time < 90) {
+          const cue = run.cue;
+          if (cue?.timing === 'now') {
+            expect(steps.has(cue.action)).toBe(true);
+            steps.clear();
+            if (late) run.advance(late);
+            if (cue.action === 'left' || cue.action === 'right') {
+              run.steer(run.lane === 0 ? (cue.action === 'left' ? -0.4 : 0.4) : 0);
+            } else run.input(cue.action, late);
+          } else if (cue) steps.add(cue.action);
+          run.advance(1 / 30);
+        }
+        expect(run.hit).toBeNull();
+        expect(run.distance).toBeGreaterThanOrEqual(easyDistance);
+        expect(run.cue).toBeNull();
+      }
+    },
+  );
+  it('only cues a wall if the current lane is blocked', () => {
+    const run = new Run(seededRandom(42), undefined, true, false, true);
+    run.advance(1.6);
+    expect(run.cue).toEqual({ action: 'right', timing: 'soon' });
+    run.steer(-0.4);
+    expect(run.cue).toBeNull();
+    run.steer(0);
+    run.advance(0.8);
+    expect(run.cue).toEqual({ action: 'right', timing: 'now' });
+    run.advance(1.6);
+    expect(run.cue).toBeNull();
+  });
   it('continues through a clear lane and leaves the stone wall in the world', () => {
     const r = approach('barrier');
     r.input('left');
@@ -204,6 +240,23 @@ function hazards(r: Run) {
 }
 
 describe('Skybound easy', () => {
+  it('keeps the camera pace predictable during a magnetic rush and preserves the keyboard boost', () => {
+    for (const body of [false, true]) {
+      const r = new Run(seededRandom(42), undefined, body, false, true);
+      r.objects.length = 0;
+      r.charge = chargeGoal - 1;
+      r.objects.push(
+        { kind: 'coin', at: 1, x: 0, y: 0.9, taken: false },
+        { kind: 'coin', at: 4, x: laneWidth, y: 0.9, taken: false },
+      );
+      r.advance(1);
+      expect(r.rush).toBeGreaterThan(0);
+      expect(r.coins).toBe(2);
+      expect(r.bonus).toBe(30);
+      if (body) expect(r.speed).toBe(easySpeed);
+      else expect(r.speed).toBeGreaterThan(easySpeed);
+    }
+  });
   it('lays only simple, single, well-spaced obstacles at a slow steady pace and finishes', () => {
     for (const seed of [1, 5, 9, 23]) {
       for (const body of [false, true]) {
@@ -317,6 +370,90 @@ describe('Skybound with a camera', () => {
     r.steer(-0.4);
     r.advance(0.3);
     expect(r.x).toBe(-laneWidth);
+  });
+  it('holds a noisy lane boundary only in Easy camera play and reacts on the first clear step', () => {
+    const effects: Effect[] = [];
+    const r = new Run(seededRandom(42), (s) => effects.push(s), true, false, true);
+    for (const side of [1, -1]) {
+      // Jitter around the guide, both on the way out and on the way back.
+      for (const lane of [0, side]) {
+        for (const offset of [0.26, 0.12, 0.25, 0.17, 0.13]) {
+          r.steer(side * offset);
+          r.advance(1 / 30);
+          expect(r.lane).toBe(lane);
+        }
+        r.steer(side * (lane ? 0.11 : 0.27));
+        expect(r.lane).toBe(lane ? 0 : side);
+        const prev = r.x;
+        r.advance(fixedStep);
+        expect(Math.sign(r.x - prev)).toBe(lane ? -side : side);
+      }
+    }
+    expect(effects.filter((s) => s === 'dodge')).toHaveLength(4);
+    for (const practice of [false, true]) {
+      const normal = new Run(seededRandom(42), undefined, true, practice);
+      normal.steer(0.24);
+      expect(normal.lane).toBe(1);
+      normal.steer(0.14);
+      expect(normal.lane).toBe(0);
+    }
+  });
+  it.each([false, true])('times the wind-up at camera capture despite delays (Easy=%s)', (easy) => {
+    const cap = easy ? easyMaxLate : maxLate;
+    for (const [duckAge, gap, jumpAge] of [
+      [cap, 0.075, cap],
+      [cap, 0.175, cap],
+      // The jump frame arrives further behind than the crouch. Its capture was 200 ms later.
+      [0.05, 0.15 + cap, cap],
+    ] as const) {
+      const effects: Effect[] = [];
+      const r = new Run(seededRandom(42), (s) => effects.push(s), true, false, easy);
+      r.objects.length = 0;
+      r.input('slide', duckAge);
+      r.advance(gap);
+      r.objects.push({
+        kind: 'hurdle',
+        at: r.distance + (easy ? 1 : 1.95),
+        x: 0,
+        y: 0,
+        taken: false,
+      });
+      r.input('jump', jumpAge);
+      expect(r.y).toBeCloseTo(9.9 * jumpAge - 12 * jumpAge ** 2);
+      expect(r.slide).toBe(0);
+      r.advance(1);
+      expect(r.hit).toBeNull();
+      expect(effects.filter((s) => s === 'launch')).toHaveLength(1);
+    }
+  });
+  it('buffers a jump outside the wind-up window until a deliberate slide can release', () => {
+    const effects: Effect[] = [];
+    const r = new Run(seededRandom(42), (s) => effects.push(s), true, false, true);
+    r.input('slide', 0.1);
+    r.advance(0.175);
+    r.input('jump', 0.01); // 265 ms between captures, past the 250 ms wind-up window
+    r.advance(2 * fixedStep);
+    expect(r.y).toBe(0);
+    r.advance(0.05);
+    expect(r.y).toBeGreaterThan(0);
+    r.advance(1);
+    expect(effects.filter((s) => s === 'launch')).toHaveLength(1);
+  });
+  it('queues at most one next jump until touchdown and never launches in mid-air', () => {
+    const effects: Effect[] = [];
+    const r = new Run(seededRandom(42), (s) => effects.push(s), true, false, true);
+    r.input('jump', 0.2);
+    r.advance(0.56);
+    r.input('jump', 0.03);
+    r.input('jump', 0.03);
+    expect(r.vy).toBeLessThan(0);
+    r.advance(1.1);
+    expect(effects.filter((s) => s === 'launch' || s === 'land')).toEqual([
+      'launch',
+      'land',
+      'launch',
+      'land',
+    ]);
   });
   it('keeps a jump when the crouch before it was read as a duck', () => {
     for (const gapMs of [0, 100, 150, 240]) {

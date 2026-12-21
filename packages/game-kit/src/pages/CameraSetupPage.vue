@@ -211,8 +211,31 @@ function resume(): void {
 }
 
 const heading = ref<HTMLElement | null>(null);
+const cards = ref<HTMLElement | null>(null);
+
+function moveFocus(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  const group = cards.value;
+  if (!group || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+  const choices = Array.from(group.querySelectorAll<HTMLButtonElement>('button:enabled'));
+  const current = choices.findIndex((button) => button === document.activeElement);
+  if (
+    current < 0 &&
+    document.activeElement !== heading.value &&
+    document.activeElement !== document.body
+  )
+    return;
+  const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+  const next =
+    current < 0
+      ? Math.max(0, choices.findIndex((button) => button.classList.contains('preselected')))
+      : (current + step + choices.length) % choices.length;
+  event.preventDefault();
+  choices[next]?.focus();
+}
 
 onMounted(async () => {
+  window.addEventListener('keydown', moveFocus);
   heading.value?.focus({ preventScroll: true }); // screen readers start here
   if (route.query['change']) {
     disposeActiveConnection();
@@ -227,6 +250,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', moveFocus);
   if (clock !== null) clearInterval(clock);
   for (const u of unsubs.splice(0)) u();
   detachProvider();
@@ -246,7 +270,7 @@ onBeforeUnmount(() => {
 
     <template v-if="step === 'choose'">
       <p v-if="hasWebcam === null" role="status" data-testid="detecting">Looking for cameras…</p>
-      <div v-else class="cards" role="group" aria-label="Camera choices">
+      <div v-else ref="cards" class="cards" role="group" aria-label="Camera choices">
         <template v-for="c in order" :key="c">
           <button
             v-if="c === 'webcam'"

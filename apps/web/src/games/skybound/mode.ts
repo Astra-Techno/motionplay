@@ -1,6 +1,11 @@
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
-/** Chosen on the title or end screen; read by the game when a run starts. */
-export const practice = ref(false);
-/** Easy run: a few slow, well-spaced obstacles. Practice and easy are never on together. */
-export const easy = ref(false);
+export const modes = [
+  { id: 'practice', name: 'Practice', detail: 'Coins only' },
+  { id: 'easy', name: 'Easy', detail: 'Slow pace' },
+  { id: 'full', name: 'Full', detail: 'Endless' },
+] as const;
+
+export const mode = ref<(typeof modes)[number]['id']>('full');
+export const practice = computed(() => mode.value === 'practice');
+export const easy = computed(() => mode.value === 'easy');

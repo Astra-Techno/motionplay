@@ -34,13 +34,14 @@ export const laneEdge = 0.19;
  * Body play lane from the upper body's sideways offset (torso lengths, + = right).
  * Hysteresis keeps a player standing near a boundary from flickering between lanes.
  */
-export function laneFor(offset: number, lane: number): number {
+export function laneFor(offset: number, lane: number, easyCamera = false): number {
   // Keep `laneEdge` halfway between these two thresholds.
   if (!Number.isFinite(offset)) return lane;
   const side = offset < 0 ? -1 : 1;
   const size = Math.abs(offset);
-  if (size >= 0.24) return side;
-  if (size <= 0.14 || lane !== side) return 0;
+  // Widen the quiet band around the same guide line without waiting on a filter.
+  if (size >= (easyCamera ? 0.27 : 0.24)) return side;
+  if (size <= (easyCamera ? 0.11 : 0.14) || lane !== side) return 0;
   return lane;
 }
 export type Entity = { kind: Hazard | 'coin'; at: number; x: number; y: number; taken: boolean };
@@ -119,6 +120,28 @@ export class Run {
     if (this.easy && !this.hit && this.distance >= easyDistance) return true;
     return !!this.hit && this.hitTime >= 1.15;
   }
+  /** Only coach a move that still needs doing. Coins at a wall mark the suggested exit. */
+  get cue(): { action: Action; timing: 'soon' | 'now' } | null {
+    if (!this.easy || this.hit || this.done) return null;
+    for (const o of this.objects) {
+      if (o.taken || o.kind === 'coin' || o.kind === 'gap' || o.at <= this.distance) continue;
+      const seconds = (o.at - this.distance) / this.speed;
+      if (seconds > 2.2) return null;
+      if (o.kind === 'barrier') {
+        if (o.x !== this.lane * laneWidth) return null;
+        const exit = this.objects.find((c) => c.kind === 'coin' && c.at === o.at);
+        return {
+          action: (exit?.x ?? 0) < o.x ? 'left' : 'right',
+          timing: seconds <= 1.35 ? 'now' : 'soon',
+        };
+      }
+      const jump = o.kind === 'hurdle';
+      if (jump ? this.y > 0 : this.slideTime > 0) return null;
+      // Even an immediate reaction to Now must still clear the far edge of the obstacle.
+      return { action: jump ? 'jump' : 'slide', timing: seconds <= 0.68 ? 'now' : 'soon' };
+    }
+    return null;
+  }
   private extend() {
     while (this.next < this.distance + 120) {
       const i = this.layout++;
@@ -186,7 +209,11 @@ export class Run {
         break;
       case 'jump':
         // The squat before a real jump often reads as a duck first. Keep the jump.
-        if (this.body && this.slideTime > slideLength - windUp) this.slideTime = 0;
+        // slideTime already accounts for the age of the squat frame. Compare the
+        // capture instants so two equally delayed frames stay the same distance apart.
+        if (this.body && this.slideTime > 0 && slideLength - this.slideTime - late < windUp) {
+          this.slideTime = this.slide = 0;
+        }
         this.jumpBuffer = 0.13;
         if (late > 0 && this.y === 0 && this.slideTime < slideJumpable) {
           // Start the jump where it would be had the camera seen it at once.
@@ -211,7 +238,7 @@ export class Run {
   }
   /** Body play: put the runner in the lane where the player stands. */
   steer(offset: number) {
-    if (!this.hit) this.moveTo(laneFor(offset, this.lane));
+    if (!this.hit) this.moveTo(laneFor(offset, this.lane, this.body && this.easy));
   }
   private moveTo(lane: number) {
     const to = clamp(lane, 1);
@@ -262,7 +289,7 @@ export class Run {
     this.speed +=
       ((this.easy ? easySpeed : 12) +
         (this.practice || this.easy ? 0 : Math.min(9, this.distance / 125)) +
-        (this.rush ? 2 : 0) -
+        (this.rush && !(this.easy && this.body) ? 2 : 0) -
         this.speed) *
       (1 - Math.exp(-dt * 4));
     this.distance += this.speed * dt;

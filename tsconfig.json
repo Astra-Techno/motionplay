@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "noEmit": true, "types": ["node"] },
-  "include": ["tests", "*.ts"]
+  "include": ["tests", "*.ts", "packages/game-kit/src/env.d.ts"]
 }

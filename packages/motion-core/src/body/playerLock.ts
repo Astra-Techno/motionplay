@@ -83,13 +83,28 @@ interface Followed {
   y: number;
   size: number;
   seenAt: TimestampMs;
+  aspect: number;
+  /** Last shoulder velocity in picture units per ms. Used for matching only. */
+  vx: number;
+  vy: number;
 }
+
+interface Candidate {
+  d: BodyDetection;
+  s: BodySignature;
+}
+
+const aspectOf = (d: BodyDetection) =>
+  d.sourceHeight > 0 && d.sourceWidth > 0 ? d.sourceWidth / d.sourceHeight : 1;
+
+/** Don't predict through a long gap or put a delay in the single-player input path. */
+const predictionMs = 100;
 
 export function bodySignature(
   d: BodyDetection,
   config: Pick<PlayerLockConfig, 'minVisibility' | 'shoulderToTorso'> = defaultPlayerLockConfig,
 ): BodySignature | null {
-  const aspect = d.sourceHeight > 0 ? d.sourceWidth / d.sourceHeight : 1;
+  const aspect = aspectOf(d);
   const point = (i: number) => {
     const p = d.landmarks[i];
     return p && p.visibility >= config.minVisibility ? { x: p.x * aspect, y: p.y } : null;
@@ -121,6 +136,8 @@ export class PlayerLock {
   private locked = false;
   private people = 0;
   private lastT = -Infinity;
+  /** Keep only shoulder signatures while two paths overlap, never the camera frames. */
+  private overlap: { first: BodySignature; second: BodySignature; t: number } | null = null;
   /** Another person holding a hand up, and since when (unlocked only). */
   private challenger: { x: number; y: number; size: number; since: TimestampMs } | null = null;
 
@@ -137,19 +154,31 @@ export class PlayerLock {
   /** Let someone else take over again (back on the title or end screen). */
   unlock(): void {
     this.locked = false;
+    this.overlap = null;
   }
 
   /** Forget the player entirely (a new player, "re-centre"). */
   reset(): void {
     this.followed = null;
+    this.overlap = null;
+    this.people = 0;
+    this.lastT = -Infinity;
     this.locked = false;
+    this.challenger = null;
+  }
+
+  /** Expire the last frame without forgetting who the game is waiting for. */
+  tick(nowMs: TimestampMs, lostMs: number): void {
+    if (nowMs - this.lastT <= lostMs) return;
+    this.people = 0;
+    this.overlap = null;
     this.challenger = null;
   }
 
   getView(): PlayerLockView {
     return {
       locked: this.locked,
-      following: this.followed !== null && this.followed.seenAt === this.lastT,
+      following: this.people > 0 && this.followed?.seenAt === this.lastT,
       people: this.people,
     };
   }
@@ -157,8 +186,9 @@ export class PlayerLock {
   /** Picks the player among the bodies of one frame. */
   pick(detections: readonly BodyDetection[], timestampMs: TimestampMs): PlayerPick {
     const t = timestampMs;
-    if (t > this.lastT) this.lastT = t;
-    const bodies: { d: BodyDetection; s: BodySignature }[] = [];
+    if (t <= this.lastT) return { detection: null, switched: false };
+    this.lastT = t;
+    const bodies: Candidate[] = [];
     for (const d of detections) {
       const s = bodySignature(d, this.cfg);
       if (s) bodies.push({ d, s });
@@ -168,7 +198,7 @@ export class PlayerLock {
     if (!f) {
       const first = this.largest(bodies);
       if (!first) return { detection: null, switched: false };
-      this.follow(first.s, t);
+      this.follow(first, t);
       return { detection: first.d, switched: true };
     }
 
@@ -176,30 +206,42 @@ export class PlayerLock {
     if (!this.locked) {
       const raiser = this.raisedChallenger(bodies, match?.s ?? null, t);
       if (raiser) {
-        this.follow(raiser.s, t);
+        this.follow(raiser, t);
         return { detection: raiser.d, switched: true };
       }
       if (!match && t - f.seenAt > this.cfg.switchAfterMs) {
         const next = this.largest(bodies);
         if (next) {
-          this.follow(next.s, t);
+          this.follow(next, t);
           return { detection: next.d, switched: true };
         }
       }
     }
     if (!match) return { detection: null, switched: false };
-    this.keep(f, match.s, t);
+    this.keep(f, match, t);
     return { detection: match.d, switched: false };
   }
 
-  private follow(s: BodySignature, t: TimestampMs): void {
-    this.followed = { x: s.x, y: s.y, size: s.size, seenAt: t };
+  private follow({ s, d }: Candidate, t: TimestampMs): void {
+    this.followed = { x: s.x, y: s.y, size: s.size, seenAt: t, aspect: aspectOf(d), vx: 0, vy: 0 };
+    this.overlap = null;
     this.challenger = null;
   }
 
-  private keep(f: Followed, s: BodySignature, t: TimestampMs): void {
-    const k = 1 - Math.exp(-Math.max(0, t - f.seenAt) / this.cfg.sizeTauMs);
+  private keep(f: Followed, match: Candidate, t: TimestampMs): void {
+    const aspect = aspectOf(match.d);
+    if (Math.abs(aspect / f.aspect - 1) > 0.02) {
+      // BodyMotion remeasures the standing pose on the same frame. Keep the round locked.
+      this.follow(match, t);
+      return;
+    }
+    const { s } = match;
+    const elapsed = t - f.seenAt;
+    const k = 1 - Math.exp(-elapsed / this.cfg.sizeTauMs);
+    f.vx = elapsed <= predictionMs ? (s.x - f.x) / elapsed : 0;
+    f.vy = elapsed <= predictionMs ? (s.y - f.y) / elapsed : 0;
     f.size += (s.size - f.size) * k;
+    f.aspect = aspect;
     f.x = s.x;
     f.y = s.y;
     f.seenAt = t;
@@ -210,26 +252,80 @@ export class PlayerLock {
     return r <= this.cfg.sizeRatio;
   }
 
-  /** The body nearest the followed person's last place, if any is close enough. */
-  private closest<B extends { s: BodySignature }>(
-    bodies: readonly B[],
-    f: Followed,
-    t: TimestampMs,
-  ): B | null {
+  /** Compare the player's position in the new picture before passing it to BodyMotion. */
+  private rotatedCost(s: BodySignature, f: Followed, ratio: number): number {
+    // Some cameras crop to maintain the subject size. Others swap width and height,
+    // changing all distances from the centre by the old/new frame height ratio.
+    const crop = this.sameSize(s.size, f.size)
+      ? Math.hypot(s.x - f.x * ratio, s.y - f.y) / f.size
+      : Infinity;
+    const scale = Math.sqrt(ratio);
+    const size = f.size * scale;
+    if (!this.sameSize(s.size, size)) return crop;
+    const x = (f.x - f.aspect / 2) * scale + (f.aspect * ratio) / 2;
+    const y = (f.y - 0.5) * scale + 0.5;
+    return Math.min(crop, Math.hypot(s.x - x, s.y - y) / size);
+  }
+
+  /** Gate by actual displacement. Prediction only ranks competing detections. */
+  private closest(bodies: readonly Candidate[], f: Followed, t: TimestampMs): Candidate | null {
     const c = this.cfg;
-    const gone = Math.max(0, t - f.seenAt) / 1000;
-    const gate = Math.min(
-      c.followGate + c.followSpeed * gone,
-      Math.max(c.followGate, c.rejoinGate),
-    );
-    let best: B | null = null;
+    const dt = t - f.seenAt;
+    const ratio = bodies.length ? aspectOf(bodies[0]!.d) / f.aspect : 1;
+    const rotated = Math.abs(ratio - 1) > 0.02;
+    const gate = rotated
+      ? c.followGate
+      : Math.min(c.followGate + (c.followSpeed * dt) / 1000, Math.max(c.followGate, c.rejoinGate));
+    const overlap = rotated ? null : this.overlap;
+    this.overlap = null;
+    const predict = dt <= predictionMs && !rotated ? dt : 0;
+    const px = f.x + f.vx * predict;
+    const py = f.y + f.vy * predict;
+    let best: Candidate | null = null;
+    let second: Candidate | null = null;
     let bestCost = Infinity;
+    let secondCost = Infinity;
     for (const b of bodies) {
-      if (!this.sameSize(b.s.size, f.size)) continue;
-      const cost = Math.hypot(b.s.x - f.x, b.s.y - f.y) / f.size;
-      if (cost <= gate && cost < bestCost) {
+      const s = b.s;
+      if (!rotated && !this.sameSize(s.size, f.size)) continue;
+      const distance = rotated
+        ? this.rotatedCost(s, f, ratio)
+        : Math.hypot(s.x - f.x, s.y - f.y) / f.size;
+      if (distance > gate) continue;
+      if (bodies.length === 1) return b;
+      let cost = rotated ? distance : Math.hypot(s.x - px, s.y - py) / f.size;
+      if (overlap && dt <= predictionMs) {
+        // Which candidate's path passed through a shoulder position in the ambiguous frame?
+        const fraction = (overlap.t - f.seenAt) / dt;
+        const x = f.x + (s.x - f.x) * fraction;
+        const y = f.y + (s.y - f.y) * fraction;
+        const error = Math.min(
+          Math.hypot(overlap.first.x - x, overlap.first.y - y),
+          Math.hypot(overlap.second.x - x, overlap.second.y - y),
+        );
+        cost = 0.2 * cost + error / ((1 - fraction) * f.size);
+      }
+      cost += Math.abs(s.size - f.size) / f.size;
+      if (cost < bestCost) {
+        second = best;
+        secondCost = bestCost;
         best = b;
         bestCost = cost;
+      } else if (cost < secondCost) {
+        second = b;
+        secondCost = cost;
+      }
+    }
+    if (this.locked && best && second) {
+      const a = best.s;
+      const b = second.s;
+      const touching = Math.hypot(a.x - b.x, a.y - b.y) < 0.5 * f.size;
+      const uncertain = secondCost - bestCost < 0.1;
+      const noDirection = Math.hypot(px - f.x, py - f.y) < 0.08 * f.size;
+      if (uncertain || (!overlap && touching && noDirection && dt <= predictionMs)) {
+        // Hold the previous pose briefly instead of starting a move from the wrong body.
+        this.overlap = { first: a, second: b, t };
+        return null;
       }
     }
     return best;

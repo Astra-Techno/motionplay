@@ -72,6 +72,7 @@ function limestone(stage: Stage) {
 // Hard edges and vertex ambient occlusion are authored per face.
 // Each batch becomes one mesh shared by all instances of that object.
 class Batch {
+  constructor(private distant = false) {}
   private readonly p: number[] = [];
   private readonly uv: number[] = [];
   private readonly colors: number[] = [];
@@ -106,7 +107,7 @@ class Batch {
     color: number,
     bevel = 0,
   ) {
-    const b = Math.min(bevel, width * 0.23, depth * 0.23, height * 0.42);
+    const b = this.distant ? 0 : Math.min(bevel, width * 0.23, depth * 0.23, height * 0.42);
     const profile = (inset: number, h: number): Point[] => {
       const w = width / 2 - inset,
         d = depth / 2 - inset,
@@ -226,8 +227,8 @@ function bromeliad(a: Batch, x: number, y: number, z: number, r: number) {
   }
 }
 
-function paving() {
-  const a = new Batch();
+function paving(distant = false) {
+  const a = new Batch(distant);
   // Continuous dark mortar backing. Each span ends exactly at z = ±3.
   a.block(0, -0.52, 0, 7.2, 0.94, 6, 0x71523b);
   // Recessed piers anchor the roadway to the gorge below each span.
@@ -277,6 +278,7 @@ function paving() {
     a.block(3.49 * s, 0.43, corner, 0.22, 0.064, 0.73, brass, 0.012);
     a.block(3.49 * s, 0.487, corner, 0.22, 0.067, 0.63, 0xf3c888, 0.014);
     bromeliad(a, s * 3.57, 0.12, -corner, 0.47);
+    if (distant) continue;
     bromeliad(a, s * 3.56, 0.04, -corner + 0.59, 0.35);
     bromeliad(a, s * 3.58, 0.05, corner + 0.54, 0.27);
   }
@@ -542,6 +544,7 @@ export async function trackArt(stage: Stage) {
   const beam = prop('lintel', crossbar, duck);
   return {
     tile: prop('causeway', paving()),
+    distantTile: prop('causeway', paving(true)),
     barrier: prop('mask', mask, eyes, shade(stage, ink, 1.4, 1.57, 0.83)),
     hurdle: prop('jump', log, jump, shade(stage, ink, 3.38, 0.996, 0.7)),
     overhang() {

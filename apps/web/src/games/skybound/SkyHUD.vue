@@ -1,19 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { PositionGuide, usePlacement, type PanelRow } from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
-import { easy, practice } from './mode';
-function togglePractice(event: MouseEvent) {
-  practice.value = !practice.value;
-  if (practice.value) easy.value = false;
-  // Enter starts the run with the keyboard; it must not press this button again.
-  (event.currentTarget as HTMLButtonElement).blur();
-}
-function toggleEasy(event: MouseEvent) {
-  easy.value = !easy.value;
-  if (easy.value) practice.value = false;
-  (event.currentTarget as HTMLButtonElement).blur();
-}
+import { easy, mode, modes, practice } from './mode';
 const props = defineProps<{
   panel: readonly PanelRow[];
   score: number;
@@ -35,6 +24,13 @@ const message: Record<string, string> = {
   hurdle: 'Jump over the log as it approaches.',
 };
 const sections = ['Sunrise Gorge', 'Amber Steps', 'Moonfall', 'Jade Reach'];
+const actions: Record<string, { body: string; key: string }> = {
+  left: { body: 'Step left', key: 'Move left' },
+  right: { body: 'Step right', key: 'Move right' },
+  jump: { body: 'Jump', key: 'Jump' },
+  slide: { body: 'Squat', key: 'Slide' },
+};
+const cue = computed(() => actions[String(m.value.cue)]);
 /** Webcam or phone: the player moves their body, starts with a raised hand. */
 const body = computed(() => props.source === 'webcam' || props.source === 'phone');
 const camera = computed(
@@ -56,6 +52,36 @@ const shownBest = computed(() =>
   (title.value ? easy.value : !!Number(m.value.easy)) ? m.value.easyBest : m.value.best,
 );
 const over = computed(() => props.phase === 'finished');
+const menu = ref<HTMLElement | null>(null);
+const start = ref<HTMLButtonElement | null>(null);
+function selectMode(id: typeof mode.value) {
+  mode.value = id;
+  start.value?.focus({ preventScroll: true });
+}
+// Remote arrows only belong to this menu while the runner is stopped.
+function navigate(e: KeyboardEvent) {
+  if (!menu.value || !start.value || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented)
+    return;
+  const current = document.activeElement;
+  if (current !== document.body && !menu.value.contains(current)) return;
+  const choices = Array.from(menu.value.querySelectorAll<HTMLButtonElement>('.modes button'));
+  const selected = choices.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+  const focused = choices.findIndex((b) => b === current);
+  let next: HTMLButtonElement | undefined;
+  if (e.key === 'ArrowUp') next = choices[selected];
+  else if (e.key === 'ArrowDown') next = start.value;
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    const dir = e.key === 'ArrowLeft' ? -1 : 1;
+    next = choices[((focused < 0 ? selected : focused) + dir + choices.length) % choices.length];
+  } else if ((e.key === 'Enter' || e.key === 'Select') && body.value && current === document.body) {
+    start.value.click();
+  } else return;
+  e.preventDefault();
+  e.stopPropagation();
+  next?.focus({ preventScroll: true });
+}
+onMounted(() => window.addEventListener('keydown', navigate, true));
+onBeforeUnmount(() => window.removeEventListener('keydown', navigate, true));
 const charge = computed(() =>
   Number(m.value.rush) ? Number(m.value.rush) / 60 : Number(m.value.charge) / chargeGoal,
 );
@@ -67,7 +93,7 @@ const charge = computed(() =>
     :data-state="phase"
   >
     <template v-if="title || over">
-      <section class="intro">
+      <section ref="menu" class="intro">
         <div class="eyebrow">
           <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
             <path
@@ -97,67 +123,64 @@ const charge = computed(() =>
           Stay on the aqueduct. Collect {{ chargeGoal }} sun coins to trigger a magnetic rush and
           double their value.
         </p>
-        <p v-else-if="m.practice" class="copy">
-          Well done! Practise again, or turn practice off for the real run with obstacles.
-        </p>
-        <p v-else-if="easyDone" class="copy">
-          Well done! Go again, or turn easy off for the full run.
-        </p>
+        <p v-else-if="m.practice" class="copy">Well done! Try Easy for your first obstacles.</p>
+        <p v-else-if="easyDone" class="copy">Well done! Try Full for an endless run.</p>
         <p v-else class="copy">{{ message[String(m.hit)] }}</p>
-        <div v-if="title && body" class="keys moves">
-          <div><kbd>⇄</kbd><span>Step to a side</span></div>
-          <div><kbd>⤒</kbd><span>Jump</span></div>
-          <div><kbd>⤓</kbd><span>Squat to slide</span></div>
-        </div>
-        <div v-else-if="title" class="keys">
-          <div><kbd>←</kbd><kbd>→</kbd><span>Move</span></div>
-          <div><kbd>↑</kbd><span>Jump</span></div>
-          <div><kbd>↓</kbd><span>Slide</span></div>
-        </div>
-        <div v-else class="stats">
-          <div>
-            <b>{{ score }}</b><span>Score</span>
+        <div class="summary">
+          <div v-if="body" class="view" data-testid="sky-view">
+            <div class="camera-frame" :style="{ '--aspect': placement?.aspect ?? 16 / 9 }">
+              <div v-if="source === 'webcam'" ref="preview" class="picture"></div>
+              <PositionGuide :placement="placement" :lane-edge="laneEdge" variant="frame" />
+            </div>
           </div>
-          <div>
-            <b>{{ m.coins }}</b><span>Coins</span>
+          <div v-if="title && body" class="keys motion-keys">
+            <div><kbd>↔</kbd><span>Step sideways</span></div>
+            <div><kbd>↑</kbd><span>Jump</span></div>
+            <div><kbd>↓</kbd><span>Squat to slide</span></div>
           </div>
-          <div>
-            <b>{{ shownBest }} m</b><span>{{ m.easy ? 'Easy best' : 'Best' }}</span>
+          <div v-else-if="title" class="keys">
+            <div><kbd>←</kbd><kbd>→</kbd><span>Move</span></div>
+            <div><kbd>↑</kbd><span>Jump</span></div>
+            <div><kbd>↓</kbd><span>Slide</span></div>
           </div>
-        </div>
-        <div
-          v-if="body"
-          class="view"
-          :style="{ aspectRatio: String(placement?.aspect ?? 16 / 9) }"
-          data-testid="sky-view"
-        >
-          <div v-if="source === 'webcam'" ref="preview" class="picture"></div>
-          <PositionGuide :placement="placement" :lane-edge="laneEdge" variant="frame" />
+          <div v-else class="stats">
+            <div>
+              <b>{{ score }}</b><span>Score</span>
+            </div>
+            <div>
+              <b>{{ m.coins }}</b><span>Coins</span>
+            </div>
+            <div>
+              <b>{{ shownBest }} m</b><span>{{ m.easy ? 'Easy best' : 'Best' }}</span>
+            </div>
+          </div>
         </div>
         <p v-if="body" class="camera" data-testid="sky-camera" :class="{ ok: hint === 'ok' }">
           {{ camera }}
         </p>
-        <div class="modes">
+        <div class="modes" role="group" aria-label="Run difficulty">
           <button
+            v-for="option in modes"
+            :key="option.id"
             class="practice"
             type="button"
-            :aria-pressed="practice"
-            data-testid="sky-practice"
-            @click="togglePractice"
+            :aria-pressed="mode === option.id"
+            :data-testid="'sky-' + option.id"
+            @click="selectMode(option.id)"
           >
-            <i aria-hidden="true">{{ practice ? '✓' : '' }}</i>Practice · no obstacles
-          </button>
-          <button
-            class="practice"
-            type="button"
-            :aria-pressed="easy"
-            data-testid="sky-easy"
-            @click="toggleEasy"
-          >
-            <i aria-hidden="true">{{ easy ? '✓' : '' }}</i>Easy · slow obstacles
+            <i aria-hidden="true">{{ mode === option.id ? '✓' : '' }}</i>
+            <span
+              >{{ option.name }}<small>{{ option.detail }}</small></span
+            >
           </button>
         </div>
-        <button @click="emit('start')">
+        <button
+          ref="start"
+          type="button"
+          class="start"
+          data-testid="sky-start"
+          @click="emit('start')"
+        >
           {{
             practice
               ? title
@@ -174,7 +197,7 @@ const charge = computed(() =>
           <span v-if="!body">Enter ↵</span>
         </button>
         <div v-if="title && shownBest" class="best">
-          {{ easy ? 'Easy best' : 'Personal best' }} &nbsp; {{ shownBest }} m
+          {{ easy ? 'Easy best' : 'Personal best' }}<b>{{ shownBest }} m</b>
         </div>
       </section>
     </template>
@@ -191,7 +214,23 @@ const charge = computed(() =>
         <div class="meter"><div :style="{ transform: 'scaleX(' + charge + ')' }"></div></div>
       </div>
       <div
-        v-if="!m.hit && (m.practice || m.easy || (Number(m.metres) < 114 && !m.best))"
+        v-if="!m.hit && cue"
+        class="cue"
+        data-testid="sky-cue"
+        :data-cue="m.cue"
+        :data-timing="m.timing"
+        role="status"
+      >
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 28V4M5 15 16 4l11 11" />
+        </svg>
+        <div>
+          <span>{{ m.timing === 'now' ? 'Now' : 'Get ready' }}</span>
+          <b>{{ body ? cue.body : cue.key }}</b>
+        </div>
+      </div>
+      <div
+        v-else-if="!m.hit && (m.practice || m.easy || (Number(m.metres) < 114 && !m.best))"
         class="guide"
       >
         <template v-if="body"
@@ -216,6 +255,32 @@ const charge = computed(() =>
   color: #fff3c7;
   top: 4vh;
 }
+/* The whole warning must fit above the strip, including on a 360p display. */
+[data-game='skybound'] .position-guide.strip .pg-track {
+  height: 1.6vh;
+}
+[data-game='skybound'] .position-guide.strip .pg-warning {
+  position: absolute;
+  bottom: calc(100% + 1.3vh);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92vw;
+  padding: 0.36em 0.8em;
+  font-size: min(3vw, 2.7vh);
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+[data-game='skybound'] .position-guide.strip .pg-dot {
+  width: 3.25vh;
+  height: 3.25vh;
+  border-width: 0.42vh;
+}
+/* The results screen already presents the current camera hint. */
+[data-game='skybound'][data-session='finished'] [data-testid='body-hint'] {
+  display: none;
+}
 </style>
 <style scoped>
 .sb {
@@ -236,16 +301,22 @@ const charge = computed(() =>
 .sb.ready,
 .sb.end {
   background:
-    linear-gradient(90deg, #031b20fc 0%, #042127db 26%, #041b2144 58%, transparent 80%),
+    linear-gradient(90deg, #031b20fc 0%, #042127df 30%, #041b2196 49%, transparent 69%),
     linear-gradient(0deg, #031b2166, transparent 30%);
 }
 .intro {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
   position: absolute;
-  left: 7%;
-  top: 49%;
+  left: 6%;
+  top: 50%;
   transform: translateY(-50%);
-  width: calc(46 * var(--u));
+  width: calc(45 * var(--u));
   font-size: calc(1.6 * var(--u));
+}
+.intro > * {
+  grid-column: 1 / -1;
 }
 .eyebrow,
 .keys,
@@ -265,13 +336,13 @@ const charge = computed(() =>
   gap: 0.8em;
 }
 .eyebrow svg {
-  height: 2.25em;
+  height: 1.95em;
 }
 h1 {
-  margin: 0.04em 0 0.15em;
+  margin: 0.06em 0 0;
   color: #fff5cb;
   font:
-    400 4.6em/1.05 Impact,
+    900 4.05em/1.05 Impact,
     'Arial Black',
     sans-serif;
   letter-spacing: 0.004em;
@@ -287,28 +358,42 @@ h1 small {
   font-size: 0.53em;
 }
 .copy {
-  margin: 1em 0 1.32em;
-  font-weight: 500;
-  line-height: 1.45;
-  width: 85%;
+  margin: 0.8em 0 1em;
+  font-weight: 550;
+  line-height: 1.35;
+  width: 100%;
   text-wrap: balance;
   text-shadow: 0 1px 4px #06171c;
+}
+.summary {
+  display: flex;
+  gap: 1.15em;
+  align-items: center;
+}
+.sb:not(.body-play) .summary {
+  margin: 0.6em 0 1.8em;
 }
 .keys,
 .stats {
   gap: 1.55em;
-  margin-bottom: 2em;
+}
+.motion-keys,
+.body-play .stats {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.05em;
+  flex: 1;
+  text-shadow: 0 1px 4px #06171c;
 }
 .keys > div,
 .stats > div {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.27em;
 }
 .keys span {
   margin-left: 0.27em;
-  font-size: 0.88em;
+  font-size: 0.96em;
   font-weight: 650;
 }
 kbd {
@@ -331,6 +416,18 @@ kbd {
 .stats > div:last-child {
   border: 0;
 }
+.body-play .stats > div {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 0.5em;
+  border: 0;
+  padding: 0;
+}
+.body-play .stats b {
+  font-size: 1.22em;
+  white-space: nowrap;
+}
 .stats b {
   font-size: 1.55em;
 }
@@ -344,6 +441,7 @@ kbd {
 }
 .intro button {
   pointer-events: auto;
+  font-family: inherit;
   background: linear-gradient(165deg, #ffe79b, #ffbc32 68%);
   color: var(--ink);
   height: 3.08em;
@@ -362,7 +460,15 @@ kbd {
 .intro button:hover {
   filter: brightness(1.08);
 }
-.intro button span {
+.intro button:focus-visible {
+  outline: 0.16em solid #fff;
+  outline-offset: 0.18em;
+}
+.intro .start {
+  grid-column: 1;
+  padding-inline: 1.45em;
+}
+.start span {
   font-size: 0.59em;
   border: 1px solid #51341275;
   border-radius: 0.35em;
@@ -370,46 +476,96 @@ kbd {
   letter-spacing: 0.08em;
 }
 .best {
-  margin-top: 2em;
+  grid-column: 2;
+  margin-left: 2em;
+}
+.best b {
+  display: block;
+  font-size: 1.55em;
+  letter-spacing: normal;
+  margin-top: 0.15em;
+  color: #fff5cb;
 }
 .intro button.practice {
   background: #052125cc;
   color: #e8fff9;
-  border: 2px solid #a8d5ce;
+  border: max(1px, 0.09em) solid #a8d5ce;
   box-shadow: none;
-  height: 2.6em;
-  font-size: 0.95em;
-  gap: 0.6em;
-  padding: 0 1.1em 0 0.8em;
+  height: 3.3em;
+  font-size: 0.94em;
+  gap: 0.45em;
+  padding: 0 0.45em;
+  text-align: left;
 }
 .modes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.6em;
-  margin-bottom: 1em;
+  margin-bottom: 0.9em;
 }
 .intro button.practice i {
   display: grid;
   place-items: center;
   width: 1.3em;
   height: 1.3em;
-  border: 2px solid currentColor;
+  border: max(1px, 0.1em) solid currentColor;
   border-radius: 0.25em;
   font-style: normal;
+}
+.practice small {
+  display: block;
+  font-size: 0.85em;
+  text-transform: none;
+  font-weight: 550;
+  color: #e8fff9;
+  margin-top: 0.14em;
 }
 .intro button.practice[aria-pressed='true'] {
   border-color: var(--gold);
   color: var(--gold);
+  background: #173b33;
 }
+.intro button.practice[aria-pressed='true'] i {
+  background: var(--gold);
+  color: var(--ink);
+  border-color: var(--gold);
+}
+/* Fit every camera shape into the same slot so controls never move on rotation. */
 .view {
   position: relative;
-  width: 72%;
-  margin: -0.4em 0 1.2em;
-  border: 1px solid #fff3c475;
+  display: grid;
+  place-items: center;
+  width: calc(26 * var(--u));
+  aspect-ratio: 16 / 9;
+  flex: none;
+  outline: 1px solid #fff3c475;
+  outline-offset: -1px;
   border-radius: 0.6em;
   overflow: hidden;
   background: #04161b;
-  font-size: 0.8em;
+}
+.camera-frame {
+  position: relative;
+  aspect-ratio: var(--aspect);
+  width: min(100%, calc(14.625 * var(--u) * var(--aspect)));
+  max-height: 100%;
+  background: linear-gradient(180deg, #10373a, #145752);
+}
+.view :deep(.pg-warning) {
+  width: max-content;
+  max-width: calc(25 * var(--u));
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance;
+  font-size: 0.93em;
+  line-height: 1.16;
+  padding: 0.35em 0.7em;
+  border-radius: 0.7em;
+}
+.view :deep(.pg-dot) {
+  width: 1.05em;
+  height: 1.05em;
+  border-width: 0.14em;
 }
 .picture {
   position: absolute;
@@ -423,16 +579,17 @@ kbd {
   opacity: 0.85;
 }
 .picture :deep(video) {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: contain;
   transform: scaleX(-1);
 }
 .body-play .guide {
-  bottom: 11%;
+  bottom: 12%;
 }
 .camera {
-  margin: -0.6em 0 1.2em;
+  margin: 0.64em 0 0.85em;
   font-weight: 800;
   color: #a8d5ce;
   letter-spacing: 0.04em;
@@ -521,6 +678,52 @@ kbd {
 }
 .charged .loot span {
   color: #70fff3;
+}
+.cue {
+  position: absolute;
+  left: 3%;
+  bottom: 12%;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.62em 1em;
+  background: #052725eb;
+  border: 0.1em solid #9de5ca;
+  border-radius: 0.9em;
+  color: #dcfff2;
+  font-size: calc(1.8 * var(--u));
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.cue[data-timing='now'] {
+  background: #ffcd56;
+  border-color: #fff1b1;
+  color: #10261f;
+}
+.cue span {
+  font-size: 0.76em;
+  letter-spacing: 0.1em;
+}
+.cue b {
+  display: block;
+  font-size: 1.45em;
+}
+.cue svg {
+  width: 2em;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4;
+  fill: none;
+}
+.cue[data-cue='left'] svg {
+  transform: rotate(-90deg);
+}
+.cue[data-cue='right'] svg {
+  transform: rotate(90deg);
+}
+.cue[data-cue='slide'] svg {
+  transform: rotate(180deg);
 }
 .guide {
   bottom: 4%;
