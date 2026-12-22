@@ -44,6 +44,24 @@ test('home renders and the button opens the playground', async ({ page }) => {
   await expect(page.getByTestId('card-phone')).toBeVisible();
 });
 
+test('the graphics setting is remembered and reachable with a remote', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('graphics-auto')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('play-button').focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByTestId('graphics-auto')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('graphics-tv')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('graphics-tv')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('graphics-note')).toContainText('smooth on a TV');
+  await page.reload();
+  await expect(page.getByTestId('graphics-tv')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Tab'); // the page still has focus somewhere sensible
+  await page.getByTestId('graphics-auto').click();
+  await expect(page.getByTestId('graphics-auto')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('unknown route shows not found with a way home', async ({ page }) => {
   await page.goto('/nope');
   await expect(page.getByTestId('not-found')).toBeVisible();
@@ -89,7 +107,7 @@ test('playground (mock) renders frames, and mock hands move the orbs', async ({ 
   const moved = await hook(page);
   expect(moved.orbs.left.x).toBeGreaterThan(first.orbs.left.x + 300);
   expect(moved.orbs.left.scale).toBeGreaterThan(moved.orbs.right.scale);
-  expect(['high', 'medium', 'low']).toContain(moved.tier);
+  expect(['high', 'medium', 'low', 'lite']).toContain(moved.tier);
   expect(errors).toEqual([]);
 });
 
@@ -158,7 +176,7 @@ test('diagnostics HUD shows camera, tracker and quality numbers, and D toggles i
   await expect(page.getByTestId('diag-dropped')).toHaveText(/^\d+$/);
   await expect(page.getByTestId('diag-timeouts')).toHaveText(/^\d+$/);
   await expect(page.getByTestId('diag-hands')).toHaveText(/^[0-2]$/);
-  await expect(page.getByTestId('diag-tier')).toHaveText(/^(high|medium|low)$/);
+  await expect(page.getByTestId('diag-tier')).toHaveText(/^(high|medium|low|lite)$/);
   await expect(page.getByTestId('diag-tier-reason')).not.toBeEmpty();
   const d = (await hook(page)).diagnostics!;
   expect(d.videoWidth).toBeGreaterThan(0);

@@ -5,9 +5,13 @@
  * only after several consecutive good windows (hysteresis). A step up that is
  * followed by a step down within `regressWindows` doubles the evidence needed
  * for the next step up, so it does not flap.
+ *
+ * `lite` is the TV tier: no post-processing pass at all, no glow layer and at
+ * most 1280x720 rendered pixels, for the weak graphics chips in smart TVs.
+ * A locked controller (a graphics setting picked by hand) never changes tier.
  */
-export type QualityTier = 'high' | 'medium' | 'low';
-export const QUALITY_TIERS: readonly QualityTier[] = ['high', 'medium', 'low'];
+export type QualityTier = 'high' | 'medium' | 'low' | 'lite';
+export const QUALITY_TIERS: readonly QualityTier[] = ['high', 'medium', 'low', 'lite'];
 
 export interface QualitySettings {
   /** Multiplier on the base hardware scaling level (>= 1 renders fewer pixels). */
@@ -15,16 +19,79 @@ export interface QualitySettings {
   readonly bloom: boolean;
   readonly shadows: boolean;
   readonly fxaa: boolean;
+  /** Glow layer (a second render of the glowing meshes plus a blur). */
+  readonly glow: boolean;
+  /** Post-processing pipeline. Off renders straight to the screen, with no half-float target. */
+  readonly post: boolean;
+  /** Upper bound on rendered pixels (width x height), whatever the screen; null for none. */
+  readonly maxPixels: number | null;
 }
 
+/** 1280 x 720: what the TV tier renders at most, scaled up by the TV. */
+export const LITE_MAX_PIXELS = 1280 * 720;
+
 export const TIER_SETTINGS: Readonly<Record<QualityTier, QualitySettings>> = {
-  high: { scaling: 1, bloom: true, shadows: true, fxaa: true },
-  medium: { scaling: 1.25, bloom: true, shadows: false, fxaa: true },
-  low: { scaling: 1.5, bloom: false, shadows: false, fxaa: false },
+  high: {
+    scaling: 1,
+    bloom: true,
+    shadows: true,
+    fxaa: true,
+    glow: true,
+    post: true,
+    maxPixels: null,
+  },
+  medium: {
+    scaling: 1.25,
+    bloom: true,
+    shadows: false,
+    fxaa: true,
+    glow: true,
+    post: true,
+    maxPixels: null,
+  },
+  low: {
+    scaling: 1.5,
+    bloom: false,
+    shadows: false,
+    fxaa: false,
+    glow: true,
+    post: true,
+    maxPixels: null,
+  },
+  lite: {
+    scaling: 1.5,
+    bloom: false,
+    shadows: false,
+    fxaa: false,
+    glow: false,
+    post: false,
+    maxPixels: LITE_MAX_PIXELS,
+  },
 };
+
+/** Low and lite: games leave out optional extras (spray, light shafts, far props). */
+export function isLowDetail(tier: QualityTier): boolean {
+  return tier === 'low' || tier === 'lite';
+}
 
 /** Hardware scaling never goes above this (1.75 looked visibly blurry on a 1080p TV). */
 export const MAX_SCALING = 1.5;
+
+/**
+ * Hardware scaling level for a tier: the tier's multiplier on `base`, and at
+ * least enough to keep the rendered size (canvas CSS size / level) under
+ * `maxPixels`. `base` is the level for native pixels (1 / devicePixelRatio).
+ */
+export function scalingLevelFor(
+  s: QualitySettings,
+  base: number,
+  cssWidth: number,
+  cssHeight: number,
+): number {
+  const level = base * Math.min(s.scaling, MAX_SCALING);
+  if (s.maxPixels === null || cssWidth <= 0 || cssHeight <= 0) return level;
+  return Math.max(level, Math.sqrt((cssWidth * cssHeight) / s.maxPixels));
+}
 
 export interface QualityConfig {
   /** Frames per evaluation window. */
@@ -47,6 +114,8 @@ export interface QualityConfig {
   /** Frame time to ignore after start (shader compilation, first frames), in ms of rendered time. */
   readonly warmupMs: number;
   readonly initial: QualityTier;
+  /** Picked by hand: keep `initial` whatever the frame rate. */
+  readonly locked: boolean;
 }
 
 export const DEFAULT_QUALITY_CONFIG: QualityConfig = {
@@ -59,6 +128,7 @@ export const DEFAULT_QUALITY_CONFIG: QualityConfig = {
   regressWindows: 4,
   warmupMs: 3000,
   initial: 'high',
+  locked: false,
 };
 
 export interface QualityChange {
@@ -79,6 +149,8 @@ export interface QualityController {
   setLoading(loading: boolean): void;
   /** True once the warm-up period has elapsed and the controller is deciding. */
   isWarm(): boolean;
+  /** True when the tier was picked by hand and never changes. */
+  isLocked(): boolean;
   /** The most recent tier change and why (null if never changed). */
   getLastChange(): QualityChange | null;
   getTier(): QualityTier;
@@ -110,6 +182,7 @@ export function createQualityController(overrides: Partial<QualityConfig> = {}):
     count = 0;
     lastAvg = avg;
     windowsSinceUp++;
+    if (cfg.locked) return false;
     const trackingSlow =
       trackingHz !== null &&
       trackingHz > 0 &&
@@ -180,6 +253,7 @@ export function createQualityController(overrides: Partial<QualityConfig> = {}):
       }
     },
     isWarm: () => warmedMs >= cfg.warmupMs,
+    isLocked: () => cfg.locked,
     getLastChange: () => lastChange,
     getTier: () => tier,
     getSettings: () => TIER_SETTINGS[tier],

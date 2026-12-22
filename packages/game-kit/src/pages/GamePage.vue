@@ -9,7 +9,7 @@ import {
   type BodyState,
   type PlayerLockView,
 } from '@mp/motion-core';
-import { createStage, type Stage } from '../stage';
+import { createStage, currentGraphics, type Stage } from '../stage';
 import { describeHint, describePhase } from '../body/moves';
 import PositionGuide from '../body/PositionGuide.vue';
 import { PLACEMENT_KEY } from '../composables/usePlacement';
@@ -373,7 +373,11 @@ onMounted(async () => {
     return;
   }
   try {
+    const graphics = currentGraphics(route.query['graphics']);
     const s = await createStage(el, {
+      initialTier: graphics.initialTier,
+      lockTier: graphics.locked,
+      antialias: graphics.antialias,
       shareWithTracker: entry.positionSteering === true && !keyboard,
       forceWebGL: route.query['renderer'] === 'webgl',
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,

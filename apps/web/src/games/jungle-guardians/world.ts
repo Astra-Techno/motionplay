@@ -100,7 +100,7 @@ export async function world(v: Visuals) {
     Color3.LerpToRef(fog, blue, lagoon, fog);
     scene.clearColor.set(fog.r, fog.g, fog.b, 1);
     stage.keyLight.diffuse.set(1 - 0.28 * cave, 0.9 - 0.34 * cave, 0.73 + 0.27 * cave);
-    const low = stage.getTier() === 'low' || stage.engine.getRenderWidth() <= 640;
+    const low = stage.isLowDetail() || stage.engine.getRenderWidth() <= 640;
     sun.alpha = 0.34 * (1 - cave);
     rays.forEach((ray, i) => {
       const z = ((i * 16 - (d % 48) + 48) % 48) - 6;
