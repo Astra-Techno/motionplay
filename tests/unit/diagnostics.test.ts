@@ -209,12 +209,26 @@ it('distinguishes phone jitter and stale body frames from model time', () => {
   const d = buildDiagnostics({
     snap: {
       ...sample,
-      stats: { ...sample.stats, backend: 'phone-direct', phoneJitterMs: 12.8, phoneStaleFrames: 3 },
+      stats: {
+        ...sample.stats,
+        backend: 'phone-direct',
+        phoneFrame: { width: 480, height: 640 },
+        phoneJitterMs: 12.8,
+        phoneStaleFrames: 3,
+      },
     },
     engine: 'webgpu',
     fps: 60,
     quality,
     camera: true,
   });
-  expect(d).toMatchObject({ phoneJitterMs: 13, phoneStaleFrames: 3, inferenceMs: 36 });
+  expect(d).toMatchObject({
+    backend: 'phone-direct',
+    videoWidth: 480,
+    videoHeight: 640,
+    orientation: 'portrait',
+    phoneJitterMs: 13,
+    phoneStaleFrames: 3,
+    inferenceMs: 36,
+  });
 });

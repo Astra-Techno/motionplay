@@ -75,8 +75,8 @@ export function buildDiagnostics(input: DiagnosticsInput): DiagnosticsView {
   const { snap, quality } = input;
   const d = snap.stats.diag;
   const s = d?.scheduler;
-  const w = s?.sourceWidth ?? 0;
-  const h = s?.sourceHeight ?? 0;
+  const w = snap.stats.phoneFrame?.width ?? s?.sourceWidth ?? 0;
+  const h = snap.stats.phoneFrame?.height ?? s?.sourceHeight ?? 0;
   const r = s?.dropReasons;
   const dropReasons = r
     ? `busy ${r.busy} / old ${r.tooOld} / ts ${r.nonIncreasing} / timeout ${r.timeout} / error ${r.error} / late ${r.late}`

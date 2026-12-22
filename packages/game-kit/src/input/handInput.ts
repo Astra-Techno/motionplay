@@ -57,6 +57,7 @@ export interface TrackingDiagnostics {
 }
 
 export interface TrackingStatsView {
+  readonly phoneFrame?: { readonly width: number; readonly height: number };
   readonly phoneJitterMs?: number;
   readonly phoneStaleFrames?: number;
   readonly trackingHz: number;

@@ -318,6 +318,9 @@ test('menu: arrow keys choose a game, the choice stays after going back', async 
   const chosen = page.getByTestId('chosen-game');
   await expect(chosen).toContainText('Meteor Dodge');
   await page.keyboard.press('ArrowRight');
+  await expect(chosen).toContainText('Magical Animal Mirror');
+  await expect(page.getByTestId('game-animal-mirror')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(chosen).toContainText('Jungle Guardians: The Lost Kingdom');
   await expect(page.getByTestId('game-jungle-guardians')).toBeFocused();
   await page.keyboard.press('ArrowRight');

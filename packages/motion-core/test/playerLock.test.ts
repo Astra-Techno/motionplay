@@ -212,6 +212,47 @@ describe('PlayerLock', () => {
     expect(lock.pick([back], STEP * 3).detection).toBe(back);
   });
 
+  it('waits for a stable match after rotation and ignores a passing shoulder or competing bodies', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER)], 0);
+    lock.lock();
+    lock.tick(4000, 400);
+    const player = { ...PLAYER, x: 0.67 };
+    const other = { ...PLAYER, x: 0.33 };
+    const send = (t: number, ...people: Person[]) =>
+      lock.pick(
+        people.map((p) => person(p, t, true)),
+        t,
+      );
+    expect(send(4033, other).detection).toBeNull();
+    // Equally plausible candidates, then one bystander too far from the old position.
+    for (let t = 4100; t < 4500; t += STEP) expect(send(t, player, other).detection).toBeNull();
+    for (let t = 4500; t < 5000; t += STEP)
+      expect(send(t, { ...PLAYER, x: 0.85, handUp: true }).detection).toBeNull();
+    // A much larger person at the expected spot must not confirm the shifted view.
+    for (let t = 5000; t < 5500; t += STEP)
+      expect(send(t, { ...player, size: 0.22 }).detection).toBeNull();
+    // Two isolated frames separated by silence cannot confirm a new position.
+    expect(send(5500, player).detection).toBeNull();
+    expect(send(7000, player).detection).toBeNull();
+    const centred = person(PLAYER, 7033, true);
+    expect(lock.pick([centred], 7033)).toEqual({ detection: centred, switched: false });
+  });
+
+  it('confirms a shifted player after turning from portrait to landscape without requiring a stall', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER, 0, true)], 0);
+    lock.lock();
+    for (let i = 1; i <= 8; i++) {
+      const t = i * STEP;
+      const player = person({ ...PLAYER, x: 0.56 }, t);
+      const pick = lock.pick([player], t);
+      if (i === 1) expect(pick.detection).toBeNull();
+      if (i === 8) expect(pick.detection).toBe(player);
+      expect(pick.switched).toBe(false);
+    }
+  });
+
   it('waits while the locked player is hidden, instead of taking someone else', () => {
     const lock = new PlayerLock();
     run(lock, 0, 300, () => [PLAYER]);
@@ -361,6 +402,37 @@ describe('createBodyTracking with several people', () => {
       expect(tracking.getPlayerLock()).toEqual({ locked: true, following: true, people: 1 });
     }
     expect(moves).toEqual([]);
+  });
+
+  it('resumes the same round after a camera stall and a shifted portrait view', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, { pipeline: fake.pipeline });
+    const game = new GameSession({ countdownMs: 0 });
+    const moves: BodyFrame['events'][number][] = [];
+    tracking.subscribe((frame) => moves.push(...frame.events));
+    let t = 0;
+    for (; t < 1500; t += STEP) fake.send([person(PLAYER, t)], t);
+    const started = game.update(tracking.getState(), STEP, true);
+    expect(started.phase).toBe('playing');
+    tracking.lockPlayer();
+    for (const end = t + 4000; t < end; t += STEP) game.update(tracking.tick(t), STEP);
+    expect(game.getView().phase).toBe('paused');
+    const shifted = { ...PLAYER, x: 0.67 };
+    for (const end = t + 2000; t < end; t += STEP) {
+      fake.send([person(shifted, t, true)], t);
+      game.update(tracking.getState(), STEP);
+    }
+    expect(tracking.getPlayerLock()).toEqual({ locked: true, following: true, people: 1 });
+    const state = tracking.getState();
+    expect(state.hint).toBe('ok');
+    expect(state.placement?.home).toBeCloseTo(1 - shifted.x);
+    expect(state.sideways).toBeCloseTo(0);
+    expect(moves).toEqual([]);
+    expect(game.getView().phase).toBe('paused');
+    expect(game.update(state, STEP, true)).toMatchObject({
+      phase: 'playing',
+      round: started.round,
+    });
   });
 
   it('expires stale diagnostics at the configured dropout time and keeps the lock', () => {

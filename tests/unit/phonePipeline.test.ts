@@ -225,6 +225,88 @@ describe('phone pipeline', () => {
     expect(h.frames.map((f) => f.frameId)).toEqual([0, 6, 7]);
   });
 
+  it('recovers on a live 10 Hz relay even if individual arrivals vary by 70 ms', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    h.link.frame(bodyMsg(0, 100), 1000, 'direct');
+    for (let i = 1; i <= 10; i++) {
+      const jitter = i % 2 ? 70 : 0;
+      h.link.frame(bodyMsg(i, 100 + i * 100), 1200 + i * 100 + jitter, 'server');
+    }
+    expect(h.frames.map((f) => f.frameId)).toEqual([0, 5, 6, 7, 8, 9, 10]);
+    expect(h.pipeline.getPhoneStats()?.staleFrames).toBe(4);
+  });
+
+  it.each([
+    [3500, 3500], // Prior live clock sample is still within the five-second window.
+    [9500, 9504], // The first fresh arrival sets the new offset after expiry.
+  ] as const)(
+    'rejects old poses after silence until a live capture at %i ms',
+    async (at, expectedTime) => {
+      const h = setup();
+      h.link.setTracking('running');
+      await h.pipeline.start();
+      h.link.frame(bodyMsg(0, 100), 1000, 'direct');
+      h.link.frame(bodyMsg(1, 133), 1300);
+      for (let i = 2; i <= 5; i++) h.link.frame(bodyMsg(i, 100 + 33 * i), at + i - 2);
+      expect(h.frames.map((f) => f.frameId)).toEqual([0]);
+      h.link.frame(bodyMsg(6, at - 900), at + 4, 'direct');
+      expect(h.frames.map((f) => f.frameId)).toEqual([0, 6]);
+      expect(h.frames[1]!.timestampMs).toBe(expectedTime);
+      expect(h.pipeline.getPhoneStats()).toMatchObject({ frames: 2, staleFrames: 5 });
+    },
+  );
+
+  it('does not treat a queue draining over several hundred ms as a stable new path', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    h.link.frame(bodyMsg(0, 100), 1000);
+    for (let i = 1; i <= 11; i++) h.link.frame(bodyMsg(i, 100 + 80 * i), 2000 + 30 * i);
+    h.link.frame(bodyMsg(12, 1460), 2360);
+    expect(h.frames.map((f) => f.frameId)).toEqual([0, 12]);
+  });
+
+  it('does not combine alternating direct and relayed samples into one delay estimate', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    h.link.frame(bodyMsg(0, 100), 1000, 'direct');
+    for (let i = 1; i <= 8; i++)
+      h.link.frame(bodyMsg(i, 100 + i * 50), 1200 + i * 50, i % 2 ? 'direct' : 'server');
+    h.link.frame(bodyMsg(9, 750), 1650, 'direct');
+    expect(h.frames.map((f) => f.frameId)).toEqual([0, 9]);
+    expect(h.pipeline.getPhoneStats()?.staleFrames).toBe(8);
+  });
+
+  it('starts the delay sample again after a gap and still adapts to a steady relay', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    h.link.frame(bodyMsg(0, 100), 1000, 'direct');
+    h.link.frame(bodyMsg(1, 133), 1233);
+    for (let i = 0; i < 5; i++) h.link.frame(bodyMsg(i + 2, 2400 + i * 100), 3500 + i * 100);
+    expect(h.frames.map((f) => f.frameId)).toEqual([0, 5, 6]);
+    expect(h.frames[1]!.timestampMs).toBe(3800);
+    expect(h.pipeline.getPhoneStats()?.staleFrames).toBe(4);
+  });
+
+  it('accepts a restarted phone at sequence zero without reusing stale poses or old route stats', async () => {
+    const h = setup();
+    h.link.setTracking('running');
+    await h.pipeline.start();
+    h.link.frame(bodyMsg(42, 500), 1000, 'direct');
+    h.link.frame(bodyMsg(43, 550), 1300);
+    h.link.setTracking('off');
+    h.link.frame(bodyMsg(44, 600), 1320);
+    h.link.setTracking('running');
+    expect(h.pipeline.getPhoneStats()).toBeNull();
+    h.link.frame(bodyMsg(0, 250), 1400);
+    expect(h.frames.map((f) => f.frameId)).toEqual([42, 0]);
+    expect(h.pipeline.getPhoneStats()).toMatchObject({ hz: 1, directShare: 0, staleFrames: 1 });
+  });
+
   it('drops late or repeated results', async () => {
     const h = setup();
     h.link.setTracking('running');

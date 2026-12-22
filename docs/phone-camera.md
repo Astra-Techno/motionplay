@@ -58,6 +58,8 @@ Phone browsers only allow camera access on HTTPS pages (or `localhost`). The ser
 
 Other settings (environment variables, or a git-ignored `.env` in the repo root): `PORT` (default 9443), `ROOM_TTL_SECONDS` (default 300, how long an unscanned QR code lives; a new one appears by itself).
 
+**TV that cannot trust the certificate** (a built-in TV browser that rejects the secure pairing connection even after you click through the warning): add `TV_HTTP_PORT=9080` and open `http://<LAN IP>:9080` on the TV. The TV only displays; the QR code still sends the phone to `https://<LAN IP>:9443` for the camera. This works only with `LAN_HOST`, `TLS_CERT` and `TLS_KEY` set. Pairing messages to the TV are not encrypted on your Wi-Fi (never video). The TV uses WebGL2 there, because WebGPU needs HTTPS. Windows Firewall may have to allow the port.
+
 Without `TLS_CERT` and `TLS_KEY` the server runs plain HTTP on `127.0.0.1` only. That is fine for the laptop webcam and for trying the phone page on the same computer, but a real phone cannot use it.
 
 ## Test on one computer
@@ -99,8 +101,28 @@ with shoulders and hips visible. Try ten lane changes, jumps and ducks each, the
 still for 30 seconds. Record missed, extra and idle actions separately. After a camera
 pause longer than three seconds, stand still again for calibration.
 
-For phone body tracking, inspect the diagnostics snapshot. Compare `phone-direct` with
-`phone` (server relay). `phoneJitterMs` measures extra delay relative to the fastest
-recent path. `phoneStaleFrames` counts queued results discarded since tracking started.
-Neither measures display latency. To estimate that, record the player and TV together
-at a known frame rate and count frames from movement onset to the first visible response.
+When playing Skybound with a phone, open **Game controls → Show tracking**, or press **D**.
+If the phone is running the pose model, the panel shows its frame size, orientation and
+the route taken by most recent updates. **Direct** means landmarks arrived over WebRTC.
+**Server relay** means they arrived through the signaling server. **Waiting for poses**
+means the game hasn't accepted a result in the last second. If the phone uses the video
+fallback, the panel shows the receiving device's local tracker instead.
+
+- **Updates/s** counts accepted results in the last second. **Inference** is the phone's
+  processing time for the latest accepted result.
+- **Jitter** (`phoneJitterMs`) averages extra delay relative to the fastest recent path.
+  **Stale poses skipped** (`phoneStaleFrames`) counts late results discarded since the
+  game started tracking. A jump in this counter during a network interruption is expected.
+- Neither number measures motion-to-display latency. For an independent check, record
+  the player and TV together locally at a known frame rate. Count frames from movement
+  onset to the first visible response.
+
+The game ignores body results more than 120 ms behind the fastest recent path. It can
+adjust to a slower path after at least three results over 250 ms on the same route, if
+capture and delivery advance at similar rates. Silence and rapidly draining queues do
+not count as stable delivery. A fresh result can pass immediately.
+
+After rotating the phone, stay in view with shoulders and hips visible. If the new framing
+shifts you slightly, the game waits for a consistent match before recalibrating. If the
+round has paused, wait for the hand prompt and raise a hand to resume. Avoid **Start again**
+unless you want to reset the run.

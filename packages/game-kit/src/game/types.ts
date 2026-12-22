@@ -41,8 +41,8 @@ export interface GameDefinition {
   readonly compactHud?: boolean;
   /** Round length. Leave out when the game decides the end itself with `game.finish()`. */
   readonly roundSeconds?: number;
-  /** Word after the score, for example "stars". Default "points". */
-  readonly scoreName?: string;
+  /** Word after the score, optionally selected by count. Default "points". */
+  readonly scoreName?: string | ((score: number) => string);
   /** Puts the start, pause and result card on the left, so the hero stays visible. */
   readonly cardOnLeft?: boolean;
   /** Builds the scene once. May return a clean-up function; scene objects are removed by the kit. */

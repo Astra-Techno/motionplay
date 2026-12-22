@@ -5,7 +5,7 @@ import https from 'node:https';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Config } from '../../apps/server/src/config';
+import { loadConfig, type Config } from '../../apps/server/src/config';
 import { createServer, type RunningServer } from '../../apps/server/src/index';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'mp-origin-'));
@@ -110,6 +110,35 @@ describe('GET /api/pairing-origin', () => {
     ).start();
     const res = await get(`https://127.0.0.1:${server.port}/api/pairing-origin`);
     expect(JSON.parse(res.body)).toEqual({ origin: null });
+  });
+
+  it.skipIf(!hasOpenssl)(
+    'serves the TV over plain HTTP and points the phone to HTTPS',
+    async () => {
+      server = await createServer(
+        {
+          ...base,
+          mode: 'https',
+          lanHost: '192.168.1.20',
+          tlsCertPath: certPath,
+          tlsKeyPath: keyPath,
+          tvHttpPort: 0,
+        },
+        { logLine: () => undefined },
+      ).start();
+      expect(server.tvPort).toBeGreaterThan(0);
+      const res = await get(`http://127.0.0.1:${server.tvPort}/api/pairing-origin`);
+      expect(JSON.parse(res.body)).toEqual({ origin: `https://192.168.1.20:${server.port}` });
+      expect(res.headers['content-security-policy']).toContain(
+        `ws://192.168.1.20:${server.tvPort}`,
+      );
+    },
+  );
+
+  it('ignores TV_HTTP_PORT outside LAN HTTPS mode', () => {
+    const config = loadConfig({ TV_HTTP_PORT: '9080' }, { useDotEnv: false });
+    expect(config.tvHttpPort).toBeUndefined();
+    expect(config.warnings.join(' ')).toContain('TV_HTTP_PORT is ignored');
   });
 
   it('returns the public origin in hosted mode', async () => {

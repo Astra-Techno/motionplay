@@ -37,6 +37,23 @@ export class RemoteClock {
   }
 
   /**
+   * Compare with the last live stream before advancing the window. A queued packet
+   * arriving after a long silence must not get to declare itself the fastest one.
+   * The caller can reset the clock once it confirms a new steady route.
+   */
+  mapIfFresh(remoteMs: number, arrivalMs: number, maxExtraMs: number): number | null {
+    const best = this.offsets[0];
+    if (best) {
+      const extraMs = arrivalMs - remoteMs - best.offset;
+      if (extraMs > maxExtraMs) {
+        this.recordLag(extraMs);
+        return null;
+      }
+    }
+    return this.map(remoteMs, arrivalMs);
+  }
+
+  /**
    * Local timestamp for a frame captured at `remoteMs` (other clock) that arrived at
    * `arrivalMs` (this clock). Strictly increasing and never later than the arrival.
    */
@@ -57,9 +74,13 @@ export class RemoteClock {
     let mapped = Math.min(arrivalMs, remoteMs + best);
     if (mapped <= this.lastMapped) mapped = this.lastMapped + 0.01;
     this.lastMapped = mapped;
-    this.lags.push(arrivalMs - mapped);
-    if (this.lags.length > 30) this.lags.shift();
+    this.recordLag(arrivalMs - mapped);
     return mapped;
+  }
+
+  private recordLag(ms: number): void {
+    this.lags.push(Math.max(0, ms));
+    if (this.lags.length > 30) this.lags.shift();
   }
 
   /** Average extra delay over the fastest recent message (network jitter), in ms. */

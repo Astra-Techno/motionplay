@@ -113,6 +113,7 @@ export function createBodyCamera(
     if (remote) {
       return {
         trackingHz: remote.hz,
+        phoneFrame: { width: remote.sourceWidth, height: remote.sourceHeight },
         phoneJitterMs: remote.jitterMs,
         phoneStaleFrames: remote.staleFrames,
         inferenceMs: remote.inferenceMs,

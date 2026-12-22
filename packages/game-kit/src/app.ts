@@ -9,7 +9,7 @@ import {
   type RouteRecordRaw,
   type Router,
 } from 'vue-router';
-import { initRemoteLog } from './diag/remoteLog';
+import { diagLog, initRemoteLog } from './diag/remoteLog';
 import { APP_INFO, type AppInfo } from './game/registry';
 
 export { gamesFromFolders, type AppInfo } from './game/registry';
@@ -83,6 +83,14 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
     ],
   });
   addMenuTransitions(router);
+  // Diagnostics (only with DIAG_LOG): where each navigation starts, ends or fails.
+  router.beforeEach((to) => diagLog('nav_start', { to: to.path }));
+  router.afterEach((to, _from, failure) =>
+    diagLog('nav_end', { to: to.path, failure: failure ? String(failure.message) : null }),
+  );
+  router.onError((err: unknown) =>
+    diagLog('nav_error', { message: err instanceof Error ? err.message : String(err) }),
+  );
   void initRemoteLog(location.pathname.startsWith('/camera') ? 'phone' : 'desktop');
   createApp(RouterView).provide(APP_INFO, options).use(router).mount(selector);
 }

@@ -51,6 +51,8 @@ export interface ServerOptions {
 
 export interface RunningServer {
   port: number;
+  /** The TV's plain-HTTP port, when TV_HTTP_PORT is set. */
+  tvPort: number | null;
   close(): Promise<void>;
 }
 
@@ -96,21 +98,29 @@ export function createServer(
           })
         : http.createServer();
 
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(config.port, config.host, () => {
-        server.off('error', reject);
-        resolve();
+    const listen = (s: http.Server, p: number): Promise<number> =>
+      new Promise<number>((resolve, reject) => {
+        s.once('error', reject);
+        s.listen(p, config.host, () => {
+          s.off('error', reject);
+          const a = s.address();
+          resolve(typeof a === 'object' && a ? a.port : p);
+        });
       });
-    });
-    const address = server.address();
-    const port = typeof address === 'object' && address ? address.port : config.port;
-    const allowedOrigins = computeAllowedOrigins({
-      mode: config.mode,
-      port,
-      lanHost: config.lanHost,
-      publicOrigin: config.publicOrigin,
-    });
+    const port = await listen(server, config.port);
+    // Optional plain-HTTP twin for a TV that cannot trust our certificate (see Config.tvHttpPort).
+    const tvServer = config.tvHttpPort !== undefined ? http.createServer() : null;
+    const tvPort = tvServer ? await listen(tvServer, config.tvHttpPort ?? 0) : null;
+    const servers = tvServer ? [server, tvServer] : [server];
+    const allowedOrigins = new Set(
+      computeAllowedOrigins({
+        mode: config.mode,
+        port,
+        lanHost: config.lanHost,
+        publicOrigin: config.publicOrigin,
+      }),
+    );
+    if (tvPort !== null && config.lanHost) allowedOrigins.add(`http://${config.lanHost}:${tvPort}`);
 
     // --- HTTP app -----------------------------------------------------------
     const app = express();
@@ -150,7 +160,7 @@ export function createServer(
       }
       res.sendFile(indexHtml);
     });
-    server.on('request', app);
+    for (const s of servers) s.on('request', app);
 
     // --- Signaling ----------------------------------------------------------
     const manager = new RoomManager({ ttlSeconds: config.roomTtlSeconds, now, log });
@@ -163,7 +173,7 @@ export function createServer(
       socket.destroy();
     };
 
-    server.on('upgrade', (req, socket, head) => {
+    const onUpgrade = (req: http.IncomingMessage, socket: Duplex, head: Buffer): void => {
       const pathname = (req.url ?? '').split('?')[0];
       if (pathname !== SIGNALING_PATH) return reject(socket, '404 Not Found');
       if (!isOriginAllowed(req.headers.origin, allowedOrigins)) {
@@ -178,7 +188,8 @@ export function createServer(
       wss.handleUpgrade(req, socket, head, (ws) => {
         wss.emit('connection', ws, ip);
       });
-    });
+    };
+    for (const s of servers) s.on('upgrade', onUpgrade);
 
     wss.on('connection', (ws: WebSocket, ip: string) => {
       const conn: Connection = {
@@ -298,13 +309,18 @@ export function createServer(
       manager.closeAll();
       for (const conn of connections) conn.ws.terminate();
       wss.close();
-      await new Promise<void>((resolve) => {
-        server.close(() => resolve());
-        server.closeAllConnections();
-      });
+      await Promise.all(
+        servers.map(
+          (s) =>
+            new Promise<void>((resolve) => {
+              s.close(() => resolve());
+              s.closeAllConnections();
+            }),
+        ),
+      );
     }
 
-    return { port, close };
+    return { port, tvPort, close };
   }
 
   return { start };
@@ -325,6 +341,10 @@ async function main(): Promise<void> {
     `MotionPlay server listening on ${scheme}://${config.lanHost ?? config.host}:${running.port} (${config.mode.toUpperCase()} mode)`,
   );
   if (config.publicOrigin) console.log(`Public address: ${config.publicOrigin}`);
+  if (running.tvPort !== null)
+    console.log(
+      `TV address (plain HTTP, display only): http://${config.lanHost}:${running.tvPort}`,
+    );
   let closing = false;
   const shutdown = (signal: string): void => {
     if (closing) return;

@@ -91,6 +91,21 @@ function hookErrors(): void {
       });
     };
   }
+  // Which element a tap or remote "OK" landed on (TV menus): tag, class and test id only.
+  document.addEventListener(
+    'click',
+    (e) => {
+      const el = e.target instanceof Element ? e.target : null;
+      const hit = el?.closest('[data-testid]');
+      diagLog('click', {
+        tag: el?.tagName ?? null,
+        cls: typeof el?.className === 'string' ? el.className : null,
+        testid: hit?.getAttribute('data-testid') ?? null,
+        prevented: e.defaultPrevented,
+      });
+    },
+    true,
+  );
   document.addEventListener('visibilitychange', () => {
     diagLog('visibility', { hidden: document.hidden });
     if (document.hidden) void flush();

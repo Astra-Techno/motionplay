@@ -593,6 +593,24 @@ body,
   padding: 1em;
   border-radius: 1em;
 }
+/* Keep the optional tracker below the coin meter and opposite the action prompts. */
+:is([data-game='skybound'], [data-game='animal-mirror']) .hud.collapsed {
+  top: max(15vh, 3.5rem);
+  right: 2vw;
+  left: auto;
+  z-index: 3;
+  pointer-events: none;
+}
+:is([data-game='skybound'], [data-game='animal-mirror']) .hud-details {
+  max-width: 43vw;
+  font-size: clamp(0.69rem, 1.8vh, 1.35rem);
+  background: #041c22ed;
+}
+:is([data-game='skybound'], [data-game='animal-mirror']) .hud:not(.collapsed) {
+  top: max(15vh, 3.5rem);
+  max-height: 82vh;
+  overflow-y: auto;
+}
 [data-game='jungle-guardians'] {
   --gold: #ffd455;
   --edge: #5b2d12;

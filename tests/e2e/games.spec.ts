@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // Tests draw on the CPU: a small picture keeps the rich scenes near real time.
 test.use({ viewport: { width: 640, height: 360 } });
@@ -7,15 +7,23 @@ interface Hook {
   readonly score: number;
   readonly session: { phase: string };
   setBody(body: Record<string, unknown>): void;
+  move(move: { type: 'dodge'; side: 'left' | 'right' }): void;
+}
+
+function cameraErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    // MediaPipe's WASM runtime writes its successful CPU startup notice to stderr.
+    if (m.text() === 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.') return;
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  return errors;
 }
 
 test('the starter game plays from the menu to a score', async ({ page }) => {
   test.setTimeout(120_000); // its own waits add up to more than the default 30 s
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
+  const errors = cameraErrors(page);
   await page.goto('/');
   await page.getByTestId('game-star-catcher').click();
   await page.getByTestId('card-webcam').click();
@@ -34,6 +42,30 @@ test('the starter game plays from the menu to a score', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('Animal Mirror leaves the prompt clear when camera diagnostics are enabled', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors = cameraErrors(page);
+  await page.goto('/play/animal-mirror?source=webcam&e2e=1');
+  await expect(page.getByTestId('body-hint')).toBeVisible({ timeout: 45_000 });
+  const details = page.getByTestId('hud-details');
+  await expect(details).toBeHidden();
+  await page.evaluate(() =>
+    (window as unknown as { __mpBody: Hook }).__mpBody.setBody({ hint: 'ok', raised: 'left' }),
+  );
+  await expect(page.getByTestId('score')).toHaveText('0 Stars', { timeout: 25_000 });
+  await page.evaluate(() =>
+    (window as unknown as { __mpBody: Hook }).__mpBody.move({ type: 'dodge', side: 'left' }),
+  );
+  await expect(page.getByTestId('score')).toHaveText('1 Star');
+  await page.keyboard.press('d');
+  await expect(details).toBeVisible();
+  // The prompt occupies the left third of the scene.
+  expect((await details.boundingBox())!.x).toBeGreaterThan(page.viewportSize()!.width / 2);
+  expect(errors).toEqual([]);
+});
+
 test('old and unknown addresses', async ({ page }) => {
   await page.goto('/body?source=webcam');
   await expect(page).toHaveURL(/\/play\/practice\?source=webcam$/);
@@ -45,11 +77,7 @@ test('Meteor Dodge: the calls come up, dodging scores, and standing still ends t
   page,
 }) => {
   test.setTimeout(150_000);
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
-  });
+  const errors = cameraErrors(page);
   await page.goto('/play/meteor-dodge?source=webcam&e2e=1');
   await expect(page.getByTestId('body-hint')).toBeVisible({ timeout: 45_000 });
   const body = (b: Record<string, unknown>) =>

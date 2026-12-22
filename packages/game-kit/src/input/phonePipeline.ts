@@ -33,6 +33,18 @@ export const PHONE_START_TIMEOUT_MS = 10_000;
 /** Longer while the phone says its model is still loading (a slow phone, a slow network). */
 export const PHONE_MODEL_LOAD_TIMEOUT_MS = 30_000;
 
+const maxExtraDelayMs = 120;
+const routeSampleMs = 250;
+const maxRouteDriftMs = 60;
+
+interface DelayedRoute {
+  via: TrackRoute;
+  firstArrival: number;
+  lastArrival: number;
+  firstCapture: number;
+  samples: number;
+}
+
 /** What the pipeline needs from the phone connection (ActiveConnection fits). */
 export interface PhonePipelineLink {
   getTracking(): PhoneTrackingInfo;
@@ -113,7 +125,7 @@ export function createPhonePipeline<D>(
   const localUnsubs: Unsubscribe[] = [];
   let provider: FrameProvider | null = link.getProvider();
   let lastSeq = -1;
-  let delayedSince: number | null = null;
+  let delayed: DelayedRoute | null = null;
   let remoteFrames = 0;
   let staleFrames = 0;
   let lastRemote: TrackMessage | null = null;
@@ -134,6 +146,15 @@ export function createPhonePipeline<D>(
 
   function setMode(next: PhonePipelineMode): void {
     if (next === mode) return;
+    if (mode === 'phone') {
+      // A rejoined phone may have a new clock and start at sequence zero.
+      // Keep cumulative counters, but report only the current route and cadence.
+      clock.reset();
+      lastSeq = -1;
+      lastRemote = null;
+      delayed = null;
+      arrivals.length = routes.length = 0;
+    }
     mode = next;
     for (const l of [...modeListeners]) l(next);
   }
@@ -181,24 +202,53 @@ export function createPhonePipeline<D>(
     }
   }
 
+  // On a slower live path, capture and arrival advance at about the same rate.
+  // Silence, a burst draining from a queue or another route cannot prove that.
+  function steadyRoute(capture: number, arrival: number, via: TrackRoute): boolean {
+    if (
+      !delayed ||
+      via !== delayed.via ||
+      arrival - delayed.lastArrival >= routeSampleMs ||
+      arrival - delayed.firstArrival > 2 * routeSampleMs
+    ) {
+      delayed = {
+        via,
+        firstArrival: arrival,
+        lastArrival: arrival,
+        firstCapture: capture,
+        samples: 1,
+      };
+      return false;
+    }
+    delayed.lastArrival = arrival;
+    delayed.samples++;
+    // Compare progress across the window. An individual late packet followed by
+    // an early one is common on Wi-Fi and must not restart the observation.
+    const elapsed = arrival - delayed.firstArrival;
+    return (
+      delayed.samples >= 3 &&
+      elapsed >= routeSampleMs &&
+      Math.abs(capture - delayed.firstCapture - elapsed) <= maxRouteDriftMs
+    );
+  }
+
   function onTrack(message: TrackMessage, arrivalMs: number, via: TrackRoute = 'server'): void {
-    if (stopped || !started || message.task !== options.task) return;
-    if (message.seq <= lastSeq && lastSeq - message.seq < 1000) return; // late or repeated
-    if (message.seq < lastSeq) clock.reset(); // the phone page restarted its count
+    if (stopped || !started || message.task !== options.task || !phoneRunning()) return;
+    if (message.seq <= lastSeq) return;
     lastSeq = message.seq;
-    let timestampMs = clock.map(message.t, arrivalMs);
-    // Ignore queued body poses over 120 ms behind the fastest recent path.
-    // Rebase after 250 ms of sustained delay so a route change cannot freeze play.
-    if (message.task === 'body' && arrivalMs - timestampMs > 120) {
-      delayedSince ??= arrivalMs;
-      if (arrivalMs - delayedSince < 250) {
+    let timestampMs =
+      message.task === 'body'
+        ? clock.mapIfFresh(message.t, arrivalMs, maxExtraDelayMs)
+        : clock.map(message.t, arrivalMs);
+    if (timestampMs === null) {
+      if (!steadyRoute(message.t, arrivalMs, via)) {
         staleFrames++;
         return;
       }
       clock.reset();
       timestampMs = clock.map(message.t, arrivalMs);
     }
-    delayedSince = null;
+    delayed = null;
     const detections = options.decode(message, timestampMs);
     if (!detections) return;
     remoteFrames += 1;

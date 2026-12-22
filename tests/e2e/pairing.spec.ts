@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import WebSocket from 'ws';
+import { encodeMessage, SIGNALING_PATH, type ServerMessage } from '../../packages/shared/src/index';
 import {
   PLAY_URL,
   contexts,
@@ -82,6 +84,74 @@ test('scan and play: the phone pairs by itself and the playground runs on phone 
   } finally {
     await desktopCtx.close();
     await phoneCtx.close();
+  }
+});
+
+test('Skybound skips a stalled relay queue and reports the next live phone result', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto('/play/setup?game=skybound&change=1');
+  await page.getByTestId('card-phone').click();
+  await page.getByTestId('local-test').click();
+  const link = page.getByTestId('camera-url');
+  await expect(link).toContainText('/camera#token=');
+  const token = new URLSearchParams(new URL((await link.innerText()).trim()).hash.slice(1)).get(
+    'token',
+  )!;
+  // A numbers-only phone peer lets the test control capture times independently
+  // of the real server's arrival times. No model, camera or test hook is required.
+  const origin = new URL(page.url()).origin;
+  const socket = new WebSocket(origin.replace(/^http/, 'ws') + SIGNALING_PATH, { origin });
+  const send = (msg: Parameters<typeof encodeMessage>[0]) => socket.send(encodeMessage(msg));
+  socket.on('open', () => send({ type: 'join_room', token }));
+  socket.on('message', (data) => {
+    const msg = JSON.parse(data.toString()) as ServerMessage;
+    if (msg.type === 'track_request' && msg.task === 'body') {
+      send({ type: 'track_status', task: 'body', state: 'running', hz: 20 });
+    }
+  });
+  const frame = (seq: number, t: number, portrait = false) =>
+    send({
+      type: 'track',
+      task: 'body',
+      seq,
+      t,
+      w: portrait ? 480 : 640,
+      h: portrait ? 640 : 480,
+      ms: 22,
+      n: 0,
+      wl: false,
+      d: '',
+    });
+  try {
+    const loaded = page.getByTestId('sky-start');
+    await expect(loaded).toBeVisible({ timeout: 55000 });
+    await page.getByRole('button', { name: 'Game controls' }).click();
+    await page.getByTestId('tracking-details').click();
+    const route = page.getByTestId('diag-phone-route');
+    const delay = page.getByTestId('diag-phone-delay');
+    const start = performance.now();
+    frame(0, 1000);
+    await expect(route).toContainText('Server relay');
+    await expect(route).toContainText('landscape');
+    await expect(delay).toContainText('0 stale poses skipped');
+    // Ensure the first delayed result crosses 120 ms, then inject a second
+    // burst after the 250 ms route adaptation window.
+    await page.waitForTimeout(180);
+    frame(1, 1033);
+    await expect(delay).toContainText('1 stale pose skipped');
+    await page.waitForTimeout(300);
+    frame(2, 1066);
+    frame(3, 1099);
+    await expect(delay).toContainText('3 stale poses skipped');
+    await expect(route).toContainText('Waiting for poses');
+    frame(4, 1000 + performance.now() - start, true);
+    await expect(route).toContainText('Server relay');
+    await expect(route).toContainText('480×640 portrait');
+    await expect(delay).toContainText('3 stale poses skipped');
+  } finally {
+    socket.close();
   }
 });
 

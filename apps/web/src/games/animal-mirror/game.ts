@@ -1,30 +1,22 @@
 import { defineGame } from '@mp/game-kit';
 import { makeAvatar } from './avatar';
 import { garden } from './garden';
-import { MirrorRound, animals, pawsUp, prompts } from './rules';
+import { MirrorRound, animals, roundMs } from './rules';
 
 export default defineGame({
-  roundSeconds: 90,
-  scoreName: 'Stars',
+  roundSeconds: roundMs / 1000,
+  compactHud: true,
+  scoreName: (score) => (score === 1 ? 'Star' : 'Stars'),
   setup(game) {
     const avatar = makeAvatar(game),
       view = garden(game);
-    let round = new MirrorRound(),
+    const cameraControls = game.cameraControls === true;
+    let round = new MirrorRound(cameraControls),
       t = 0,
       fx = 0,
       pawMs = 0;
     function draw() {
-      view.label(
-        animals[round.animal]!,
-        round.won
-          ? round.streak % 3 === 0
-            ? 'Superstar! +3'
-            : 'Great! +1'
-          : round.target === 'paws' && !game.player.joints
-            ? 'Press F'
-            : prompts[round.target],
-        round.won,
-      );
+      view.label(animals[round.animal]!, round.prompt, round.won);
     }
     function reward(n: number) {
       if (!n) return;
@@ -34,24 +26,21 @@ export default defineGame({
       draw();
     }
     game.onRoundStart(() => {
-      round = new MirrorRound();
+      round = new MirrorRound(cameraControls);
       fx = 0;
       pawMs = 0;
       avatar.change(0);
       draw();
     });
     game.onMove((e) => {
-      if (e.type === 'punch') {
-        if (game.player.joints) return;
-        pawMs = 550;
-      }
+      if (e.type === 'punch' && !cameraControls) pawMs = 550;
       reward(round.move(e));
     });
-    game.onFrame((dt, p) => {
+    game.onFrame((_, p) => {
       const prev = round.slot,
         animal = round.animal;
-      const n = round.tick(dt, pawsUp(p));
-      view.progress((round.elapsed % 5000) / 5000);
+      const n = round.tick(game.remainingMs, p);
+      view.progress(round.progress);
       if (animal !== round.animal) {
         avatar.change(round.animal);
         fx = 1;

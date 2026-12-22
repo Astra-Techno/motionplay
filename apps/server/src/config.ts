@@ -31,6 +31,11 @@ export interface Config {
   roomTtlSeconds: number;
   /** Absolute path of the built web app. */
   webDist: string;
+  /**
+   * HTTPS mode with LAN_HOST only: extra plain-HTTP port on the same LAN address, for a TV whose
+   * browser cannot trust our certificate. The TV only displays; the phone camera stays on HTTPS.
+   */
+  tvHttpPort?: number | undefined;
   /** Human-readable notes to print at startup. */
   warnings: string[];
 }
@@ -46,6 +51,10 @@ const envSchema = z.object({
   LAN_HOST: z.preprocess(emptyToUndefined, z.string().optional()),
   PUBLIC_ORIGIN: z.preprocess(emptyToUndefined, z.string().optional()),
   PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(0).max(65535).default(9443)),
+  TV_HTTP_PORT: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(65535).optional(),
+  ),
   ROOM_TTL_SECONDS: z.preprocess(
     emptyToUndefined,
     z.coerce.number().int().min(1).max(86_400).default(DEFAULT_ROOM_TTL_SECONDS),
@@ -114,6 +123,16 @@ export function loadConfig(
   const warnings: string[] = [];
   const webDist = path.resolve(repoRoot, 'apps/web/dist');
   const base = { port: e.PORT, roomTtlSeconds: e.ROOM_TTL_SECONDS, webDist };
+  const tvPortOk =
+    e.TV_HTTP_PORT !== undefined &&
+    e.PUBLIC_ORIGIN === undefined &&
+    e.TLS_CERT !== undefined &&
+    e.LAN_HOST !== undefined;
+  if (e.TV_HTTP_PORT !== undefined && !tvPortOk) {
+    warnings.push(
+      'TV_HTTP_PORT is ignored: it needs LAN HTTPS mode (TLS_CERT, TLS_KEY, LAN_HOST).',
+    );
+  }
 
   if (e.PUBLIC_ORIGIN !== undefined) {
     if (e.TLS_CERT !== undefined || e.TLS_KEY !== undefined) {
@@ -161,6 +180,7 @@ export function loadConfig(
       tlsCertPath: path.resolve(repoRoot, e.TLS_CERT),
       tlsKeyPath: path.resolve(repoRoot, e.TLS_KEY),
       publicOrigin: undefined,
+      tvHttpPort: tvPortOk ? e.TV_HTTP_PORT : undefined,
       warnings,
     };
   }

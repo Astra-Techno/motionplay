@@ -57,11 +57,15 @@ const errorText = ref('');
 const canRetry = ref(false);
 const hint = ref<BodyState['hint']>('no_body');
 const readyProgress = ref(0);
-const scoreName = ref('points');
+const scoreLabel = shallowRef<GameDefinition['scoreName']>();
 const cardOnLeft = ref(false);
 const compactHud = ref(false);
 const controlsOpen = ref(false);
 const score = ref(0);
+const scoreName = computed(() => {
+  const label = scoreLabel.value;
+  return typeof label === 'function' ? label(score.value) : (label ?? 'points');
+});
 const panel = shallowRef<readonly PanelRow[]>([]);
 const highlight = ref('');
 const message = ref('');
@@ -332,7 +336,7 @@ async function startGame(s: Stage): Promise<void> {
   cardOnLeft.value = definition.cardOnLeft ?? false;
   compactHud.value = definition.compactHud ?? false;
   if (compactHud.value) showDiag.value = false;
-  scoreName.value = definition.scoreName ?? 'points';
+  scoreLabel.value = definition.scoreName;
   runtime = r;
   s.setLoading(false);
   s.onFrame((dtMs) => {
@@ -352,7 +356,7 @@ function onKey(e: KeyboardEvent): void {
     e.preventDefault(); // no page scrolling
     return;
   }
-  if (e.key === 'd' || e.key === 'D') showDiag.value = !showDiag.value;
+  if (!e.repeat && (e.key === 'd' || e.key === 'D')) showDiag.value = !showDiag.value;
 }
 
 /** A focused button or link keeps its own keys. */
@@ -525,6 +529,16 @@ onBeforeUnmount(() => {
       >
         Sound: {{ muted ? 'off' : 'on' }}
       </button>
+      <button
+        v-if="compactHud && source === 'phone'"
+        class="small-button"
+        type="button"
+        data-testid="tracking-details"
+        :aria-expanded="showDiag"
+        @click="showDiag = !showDiag"
+      >
+        {{ showDiag ? 'Hide tracking' : 'Show tracking' }}
+      </button>
       <span v-if="recording" class="recording" data-testid="recording">Test is being recorded</span>
       <dl v-if="showDiag && diag" class="hud-details" data-testid="hud-details">
         <dt>screen</dt>
@@ -532,19 +546,40 @@ onBeforeUnmount(() => {
           <span data-testid="hud-engine">{{ diag.engine }}</span> · {{ diag.fps }} fps ·
           {{ diag.tier }}
         </dd>
-        <dt>camera</dt>
-        <dd>
-          <span data-testid="diag-camera-hz">{{ diag.cameraHz }}</span> frames/s ·
-          {{ diag.videoWidth }}x{{ diag.videoHeight }} {{ diag.orientation }} · {{ diag.delivery }}
-        </dd>
+        <template v-if="diag.phoneJitterMs !== undefined">
+          <dt>phone</dt>
+          <dd data-testid="diag-phone-route">
+            <template v-if="diag.processedHz === 0">Waiting for poses</template>
+            <template v-else>
+              {{ diag.backend === 'phone-direct' ? 'Direct' : 'Server relay' }} ·
+              {{ diag.videoWidth }}×{{ diag.videoHeight }} {{ diag.orientation }}
+            </template>
+          </dd>
+          <dt>delivery</dt>
+          <dd data-testid="diag-phone-delay">
+            {{ diag.phoneJitterMs }} ms jitter · {{ diag.phoneStaleFrames }} stale
+            {{ diag.phoneStaleFrames === 1 ? 'pose' : 'poses' }} skipped
+          </dd>
+        </template>
+        <template v-else>
+          <dt>camera</dt>
+          <dd>
+            <span data-testid="diag-camera-hz">{{ diag.cameraHz }}</span> frames/s ·
+            {{ diag.videoWidth }}x{{ diag.videoHeight }} {{ diag.orientation }} ·
+            {{ diag.delivery }}
+          </dd>
+        </template>
         <dt>body</dt>
         <dd>
           <span data-testid="diag-processed-hz">{{ diag.processedHz }}</span> updates/s ·
-          {{ diag.inferenceMs }} ms · {{ diag.delegateChoice }}
+          {{ diag.inferenceMs }} ms inference
+          <template v-if="diag.phoneJitterMs === undefined"> · {{ diag.delegateChoice }}</template>
           <span v-if="diag.stalled" class="warn">STALLED</span>
         </dd>
-        <dt>dropped</dt>
-        <dd>{{ diag.dropped }} ({{ diag.dropReasons }})</dd>
+        <template v-if="diag.phoneJitterMs === undefined">
+          <dt>dropped</dt>
+          <dd>{{ diag.dropped }} ({{ diag.dropReasons }})</dd>
+        </template>
         <template v-if="people">
           <dt>people</dt>
           <dd data-testid="diag-people">

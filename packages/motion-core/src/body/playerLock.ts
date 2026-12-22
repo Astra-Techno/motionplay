@@ -14,6 +14,7 @@
  * player's own torso lengths, so near and far players work alike.
  */
 import type { TimestampMs } from '../types';
+import { defaultBodyConfig } from './config';
 import { BODY, type BodyDetection } from './types';
 
 export interface PlayerLockConfig {
@@ -99,6 +100,8 @@ const aspectOf = (d: BodyDetection) =>
 
 /** Don't predict through a long gap or put a delay in the single-player input path. */
 const predictionMs = 100;
+/** For a shifted view, confirm a stationary player before changing the lock's reference. */
+const rotationHoldMs = 150;
 
 export function bodySignature(
   d: BodyDetection,
@@ -138,6 +141,7 @@ export class PlayerLock {
   private lastT = -Infinity;
   /** Keep only shoulder signatures while two paths overlap, never the camera frames. */
   private overlap: { first: BodySignature; second: BodySignature; t: number } | null = null;
+  private rotation: { s: BodySignature; aspect: number; since: TimestampMs } | null = null;
   /** Another person holding a hand up, and since when (unlocked only). */
   private challenger: { x: number; y: number; size: number; since: TimestampMs } | null = null;
 
@@ -155,12 +159,14 @@ export class PlayerLock {
   unlock(): void {
     this.locked = false;
     this.overlap = null;
+    this.rotation = null;
   }
 
   /** Forget the player entirely (a new player, "re-centre"). */
   reset(): void {
     this.followed = null;
     this.overlap = null;
+    this.rotation = null;
     this.people = 0;
     this.lastT = -Infinity;
     this.locked = false;
@@ -172,6 +178,7 @@ export class PlayerLock {
     if (nowMs - this.lastT <= lostMs) return;
     this.people = 0;
     this.overlap = null;
+    this.rotation = null;
     this.challenger = null;
   }
 
@@ -187,6 +194,7 @@ export class PlayerLock {
   pick(detections: readonly BodyDetection[], timestampMs: TimestampMs): PlayerPick {
     const t = timestampMs;
     if (t <= this.lastT) return { detection: null, switched: false };
+    const gap = t - this.lastT;
     this.lastT = t;
     const bodies: Candidate[] = [];
     for (const d of detections) {
@@ -202,7 +210,10 @@ export class PlayerLock {
       return { detection: first.d, switched: true };
     }
 
-    const match = this.closest(bodies, f, t);
+    let match = this.closest(bodies, f, t);
+    if (!match && this.locked && bodies.length === 1)
+      match = this.shiftedAfterRotation(bodies[0]!, f, t, gap);
+    else this.rotation = null;
     if (!this.locked) {
       const raiser = this.raisedChallenger(bodies, match?.s ?? null, t);
       if (raiser) {
@@ -247,24 +258,57 @@ export class PlayerLock {
     f.seenAt = t;
   }
 
-  private sameSize(a: number, b: number): boolean {
+  private sameSize(a: number, b: number, ratio = this.cfg.sizeRatio): boolean {
     const r = a > b ? a / b : b / a;
-    return r <= this.cfg.sizeRatio;
+    return r <= ratio;
   }
 
   /** Compare the player's position in the new picture before passing it to BodyMotion. */
-  private rotatedCost(s: BodySignature, f: Followed, ratio: number): number {
+  private rotatedCost(
+    s: BodySignature,
+    f: Followed,
+    ratio: number,
+    maxRatio = this.cfg.sizeRatio,
+  ): number {
     // Some cameras crop to maintain the subject size. Others swap width and height,
     // changing all distances from the centre by the old/new frame height ratio.
-    const crop = this.sameSize(s.size, f.size)
+    const crop = this.sameSize(s.size, f.size, maxRatio)
       ? Math.hypot(s.x - f.x * ratio, s.y - f.y) / f.size
       : Infinity;
     const scale = Math.sqrt(ratio);
     const size = f.size * scale;
-    if (!this.sameSize(s.size, size)) return crop;
+    if (!this.sameSize(s.size, size, maxRatio)) return crop;
     const x = (f.x - f.aspect / 2) * scale + (f.aspect * ratio) / 2;
     const y = (f.y - 0.5) * scale + 0.5;
     return Math.min(crop, Math.hypot(s.x - x, s.y - y) / size);
+  }
+
+  /** A phone turn may shift the aim. Extend the gate to at most one torso for a lone,
+   * steady player, with a tighter size check than during normal movement. */
+  private shiftedAfterRotation(
+    candidate: Candidate,
+    f: Followed,
+    t: TimestampMs,
+    gap: number,
+  ): Candidate | null {
+    const previous = this.rotation;
+    this.rotation = null;
+    const { s } = candidate;
+    const aspect = aspectOf(candidate.d);
+    const ratio = aspect / f.aspect;
+    if (Math.abs(ratio - 1) <= 0.02) return null;
+    const { stillTolerance, lostMs } = defaultBodyConfig;
+    const sizeRatio = Math.min(this.cfg.sizeRatio, 1 + stillTolerance);
+    if (this.rotatedCost(s, f, ratio, sizeRatio) > Math.min(1, this.cfg.rejoinGate)) return null;
+    const stable =
+      previous &&
+      previous.aspect === aspect &&
+      gap <= lostMs &&
+      Math.hypot(s.x - previous.s.x, s.y - previous.s.y, s.size - previous.s.size) <=
+        previous.s.size * stillTolerance;
+    if (stable && t - previous.since >= rotationHoldMs) return candidate;
+    this.rotation = stable ? previous : { s, aspect, since: t };
+    return null;
   }
 
   /** Gate by actual displacement. Prediction only ranks competing detections. */

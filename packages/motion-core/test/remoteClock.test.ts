@@ -2,6 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { RemoteClock } from '../src/tracking/remoteClock';
 
 describe('RemoteClock', () => {
+  it('rejects an old queue even after the offset window expired without advancing live time', () => {
+    const clock = new RemoteClock({ windowMs: 1000 });
+    expect(clock.mapIfFresh(100, 1100, 120)).toBe(1100);
+    expect(clock.mapIfFresh(140, 1260, 120)).toBe(1140);
+    expect(clock.mapIfFresh(180, 4300, 120)).toBeNull();
+    expect(clock.mapIfFresh(220, 4301, 120)).toBeNull();
+    expect(clock.getJitterMs()).toBeGreaterThan(0);
+    expect(clock.mapIfFresh(3302, 4302, 120)).toBe(4302);
+  });
+
   it('keeps the phone frame spacing whatever the network delay did', () => {
     const clock = new RemoteClock();
     // Phone frames every 33 ms; delays of 40, 90, 45, 120, 41 ms on a clock 5000 ms ahead.
