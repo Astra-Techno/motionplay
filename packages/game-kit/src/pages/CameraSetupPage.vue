@@ -37,10 +37,9 @@ const order = computed(() => cardOrder(hasWebcam.value === true, last.value));
 const step = ref<'choose' | 'phone'>('choose');
 const localTest = ref(false);
 
-// A phone cannot open the camera page unless the host page itself is served securely.
+// A plain-HTTP page (the TV address) is fine: the server gives the phone its HTTPS address.
 const host = window.location.hostname;
 const isLoopback = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-const needsHttps = window.location.protocol !== 'https:' && !isLoopback;
 
 const connection = shallowRef<ActiveConnection | null>(null);
 const snap = shallowRef<HostPairingSnapshot | null>(null);
@@ -171,7 +170,6 @@ watch(phoneReady, (ready) => {
 function startPhone(): void {
   step.value = 'phone';
   localTest.value = false;
-  if (needsHttps) return;
   const conn = ensureActiveConnection();
   connection.value = conn;
   snap.value = conn.pairing.getSnapshot();
@@ -334,20 +332,7 @@ onBeforeUnmount(() => {
     </template>
 
     <template v-else>
-      <section v-if="needsHttps" class="panel" data-testid="needs-https">
-        <h2>Phone camera needs a secure page</h2>
-        <p>
-          Phones only allow camera access on HTTPS pages. This page was opened over plain HTTP on a
-          network address, so the phone camera cannot work. Start the server with a certificate and
-          open this page using its <code>https://</code> address. Steps are in
-          <code>docs/phone-camera.md</code>.
-        </p>
-        <button v-if="hasWebcam" type="button" class="big-button" @click="chooseWebcam">
-          Use this computer's camera instead
-        </button>
-      </section>
-
-      <section v-else class="panel" data-testid="phone-pairing" :data-status="statusKind">
+      <section class="panel" data-testid="phone-pairing" :data-status="statusKind">
         <p class="status" :data-state="statusKind" role="status" data-testid="pair-status">
           {{ statusText }}
         </p>

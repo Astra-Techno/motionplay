@@ -152,6 +152,22 @@ describe('PlayerLock', () => {
     }
   });
 
+  it('keeps a player dodging toward a bystander at a phone rate (5 frames a second)', () => {
+    // Owner report 2026-12-22: with a phone tracking ~5/s, a sideways dodge lands the player
+    // nearer a bystander's spot than their own last one.
+    const lock = new PlayerLock();
+    const at = (x: number, t: number) => person({ x, size: 0.15 }, t, true);
+    lock.pick([at(0.5, 0)], 0);
+    lock.lock();
+    [0.5, 0.3, 0.3, 0.5, 0.7, 0.5, 0.3, 0.5].forEach((x, i) => {
+      const t = (i + 1) * 200;
+      const player = at(x, t);
+      const bystander = person({ x: 0.2, size: 0.13 }, t, true);
+      const picked = lock.pick(i % 2 ? [bystander, player] : [player, bystander], t);
+      expect(picked.detection).toBe(player);
+    });
+  });
+
   it('waits for motion evidence at an ambiguous first crossing instead of steering with the passer-by', () => {
     const lock = new PlayerLock();
     lock.pick([person(PLAYER)], 0);

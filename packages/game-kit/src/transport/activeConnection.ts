@@ -123,7 +123,8 @@ export async function resolvePairingOrigin(
   for (const [i, timeoutMs] of timeoutsMs.entries()) {
     if (i > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs));
     const r = await lookupPairingOrigin(fetchFn, timeoutMs);
-    if (r.ok) return r.origin;
+    if (r.ok && r.origin) return r.origin;
+    if (r.ok) break; // the server answered but has no address for the phone: this page's own
   }
   if (phoneCanUseOrigin(pageOrigin)) return null;
   throw new Error('No secure address for the phone camera');

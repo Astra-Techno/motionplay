@@ -144,6 +144,12 @@ export class PlayerLock {
   private rotation: { s: BodySignature; aspect: number; since: TimestampMs } | null = null;
   /** Another person holding a hand up, and since when (unlocked only). */
   private challenger: { x: number; y: number; size: number; since: TimestampMs } | null = null;
+  /**
+   * Where the other people stood when the player was last picked. At a few frames a second a
+   * quick sideways step can land the player nearer a bystander's spot than their own last one;
+   * a body still standing where a bystander was is that bystander.
+   */
+  private others: { list: BodySignature[]; t: TimestampMs } | null = null;
 
   constructor(config: Partial<PlayerLockConfig> = {}) {
     this.cfg = { ...defaultPlayerLockConfig, ...config };
@@ -171,12 +177,14 @@ export class PlayerLock {
     this.lastT = -Infinity;
     this.locked = false;
     this.challenger = null;
+    this.others = null;
   }
 
   /** Expire the last frame without forgetting who the game is waiting for. */
   tick(nowMs: TimestampMs, lostMs: number): void {
     if (nowMs - this.lastT <= lostMs) return;
     this.people = 0;
+    this.others = null;
     this.overlap = null;
     this.rotation = null;
     this.challenger = null;
@@ -202,6 +210,15 @@ export class PlayerLock {
       if (s) bodies.push({ d, s });
     }
     this.people = bodies.length;
+    const picked = this.choose(bodies, t, gap);
+    if (picked.detection) {
+      const list = bodies.filter((b) => b.d !== picked.detection).map((b) => b.s);
+      this.others = { list, t };
+    }
+    return picked;
+  }
+
+  private choose(bodies: readonly Candidate[], t: TimestampMs, gap: number): PlayerPick {
     const f = this.followed;
     if (!f) {
       const first = this.largest(bodies);
@@ -329,9 +346,11 @@ export class PlayerLock {
     let second: Candidate | null = null;
     let bestCost = Infinity;
     let secondCost = Infinity;
+    const claimed = this.claimedByOthers(bodies, { x: px, y: py }, t, rotated);
     for (const b of bodies) {
       const s = b.s;
       if (!rotated && !this.sameSize(s.size, f.size)) continue;
+      if (claimed.has(b)) continue;
       const distance = rotated
         ? this.rotatedCost(s, f, ratio)
         : Math.hypot(s.x - f.x, s.y - f.y) / f.size;
@@ -373,6 +392,30 @@ export class PlayerLock {
       }
     }
     return best;
+  }
+
+  /**
+   * Each bystander claims the one body nearest their last spot, if it is clearly nearer them than
+   * where the player is expected (`p`). Ties go to the player, so crossings stay with prediction.
+   */
+  private claimedByOthers(
+    bodies: readonly Candidate[],
+    p: { x: number; y: number },
+    t: TimestampMs,
+    rotated: boolean,
+  ): Set<Candidate> {
+    const claimed = new Set<Candidate>();
+    const o = this.others;
+    if (rotated || bodies.length < 2 || !o || t - o.t > defaultBodyConfig.lostMs) return claimed;
+    const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
+      Math.hypot(a.x - b.x, a.y - b.y);
+    for (const other of o.list) {
+      let nearest: Candidate | null = null;
+      for (const b of bodies)
+        if (!nearest || dist(b.s, other) < dist(nearest.s, other)) nearest = b;
+      if (nearest && dist(nearest.s, other) < 0.5 * dist(nearest.s, p)) claimed.add(nearest);
+    }
+    return claimed;
   }
 
   private largest<B extends { s: BodySignature }>(bodies: readonly B[]): B | null {

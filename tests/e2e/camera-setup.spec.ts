@@ -114,7 +114,7 @@ test('the playground with phone source but no pairing goes back to the picker', 
   await expect(page).toHaveURL(/\/play\/setup\?game=practice$/, { timeout: 30_000 });
 });
 
-test('a plain-HTTP LAN page explains that the phone camera needs HTTPS', async ({ page }) => {
+test('a plain-HTTP LAN page without a secure phone address says so', async ({ page }) => {
   // Pretend this page is on a LAN address over HTTP by routing a fake host to the dev server.
   await page.route('http://192.168.1.50:5180/**', (route) => {
     const url = route.request().url().replace('192.168.1.50', 'localhost');
@@ -122,5 +122,9 @@ test('a plain-HTTP LAN page explains that the phone camera needs HTTPS', async (
   });
   await page.goto('http://192.168.1.50:5180/play/setup');
   await page.getByTestId('card-phone').click();
-  await expect(page.getByTestId('needs-https')).toContainText('HTTPS');
+  // The dev server has no HTTPS address for the phone, so no QR with this page's own address.
+  await expect(page.getByTestId('pair-failed')).toContainText('secure address', {
+    timeout: 30_000,
+  });
+  await expect(page.getByTestId('qr')).toHaveCount(0);
 });

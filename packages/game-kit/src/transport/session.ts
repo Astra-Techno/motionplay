@@ -677,8 +677,11 @@ export interface VisibilityLike {
   subscribe(listener: () => void): Unsubscribe;
 }
 
-/** Phone: below this many results per second, the phone sends video instead of moves. */
-export const PHONE_TRACK_MIN_HZ = 10;
+/**
+ * Phone: below this many results per second, the phone sends video instead of moves. Low on
+ * purpose: a smart TV tracking the video itself managed 1/s where a slow phone still did 6/s.
+ */
+export const PHONE_TRACK_MIN_HZ = 5;
 /** Phone: how long the model runs before its speed is judged. */
 export const PHONE_TRACK_WARMUP_MS = 2000;
 /**

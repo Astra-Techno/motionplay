@@ -69,7 +69,14 @@ describe('resolvePairingOrigin', () => {
   it('treats a missing lookup (404) as no override', async () => {
     const notFound = (() =>
       Promise.resolve({ ok: false, status: 404 } as Response)) as unknown as typeof fetch;
-    expect(await resolvePairingOrigin('http://192.168.1.20:8080', notFound, [10], 0)).toBeNull();
+    expect(await resolvePairingOrigin('https://tv.example', notFound, [10], 0)).toBeNull();
+  });
+  it('rejects when the server has no phone address and this page is plain-HTTP LAN', async () => {
+    const f = flaky(0, { origin: null });
+    await expect(
+      resolvePairingOrigin('http://192.168.1.20:9080', f.fetchFn, [10, 10], 0),
+    ).rejects.toThrow();
+    expect(f.calls()).toBe(1);
   });
   it('falls back to a secure or same-computer page after the last attempt', async () => {
     expect(await resolvePairingOrigin('https://tv.example', failing, [10, 10], 0)).toBeNull();

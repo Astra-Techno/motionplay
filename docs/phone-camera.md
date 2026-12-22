@@ -18,7 +18,7 @@ The phone shows "Tracking your moves on this phone. No video is sent." Phones th
 to sending video (the old path below), which needs the same Wi-Fi:
 
 - the model does not load, or the browser cannot read camera frames (no tracker);
-- after a 2 s warm-up the phone tracks fewer than 10 results per second ("too slow").
+- after a 2 s warm-up the phone tracks fewer than 5 results per second ("too slow"; a smart TV tracking the video itself is slower still).
 
 If the direct video link fails while the phone is tracking, nothing changes: tracking keeps going over the
 server. Message rate is limited on the server (35 per second, bursts of 50, extra messages dropped quietly),
