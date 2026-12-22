@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { createStage, type Stage } from '@mp/game-kit/internal/stage/index';
+import { createStage, currentGraphics, type Stage } from '@mp/game-kit/internal/stage/index';
 import { createPlaygroundScene, type PlaygroundScene } from '../playground/playgroundScene';
 import {
   createCameraTracking,
@@ -361,7 +361,11 @@ onMounted(async () => {
   const q = route.query;
   const useMock = source === 'mock';
   try {
+    const graphics = currentGraphics(q['graphics']);
     const s = await createStage(el, {
+      initialTier: graphics.initialTier,
+      lockTier: graphics.locked,
+      antialias: graphics.antialias,
       forceWebGL: q['renderer'] === 'webgl',
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     });

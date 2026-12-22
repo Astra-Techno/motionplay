@@ -20,8 +20,9 @@ import { DefaultRenderingPipeline } from '@babylonjs/core/PostProcesses/RenderPi
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { orthoExtentsFor } from './logicalToWorld';
 import {
-  MAX_SCALING,
   createQualityController,
+  isLowDetail,
+  scalingLevelFor,
   type QualityChange,
   type QualityController,
   type QualitySettings,
@@ -37,6 +38,10 @@ export interface StageOptions {
   forceWebGL?: boolean;
   /** Start quality tier; default 'high'. */
   initialTier?: QualityTier;
+  /** Keep `initialTier` whatever the frame rate (a graphics setting picked by hand). */
+  lockTier?: boolean;
+  /** Multisample anti-aliasing on the canvas; default true. Off for the TV setting. */
+  antialias?: boolean;
   /** Reserve GPU time for pose inference on shared graphics hardware. */
   shareWithTracker?: boolean;
   /** Reduce motion: no bloom pulsing, softer glow. */
@@ -59,7 +64,19 @@ export interface Stage {
   getFps(): number;
   getTier(): QualityTier;
   /** Tier, warm-up/loading state and the reason of the last tier change (HUD diagnostics). */
-  getQualityInfo(): { tier: QualityTier; warm: boolean; change: QualityChange | null };
+  getQualityInfo(): {
+    tier: QualityTier;
+    warm: boolean;
+    change: QualityChange | null;
+    locked: boolean;
+  };
+  /** True on the low and TV tiers: leave out optional extras (spray, light shafts, far props). */
+  isLowDetail(): boolean;
+  /**
+   * Whether this game wants the glow layer (default on). The TV tier keeps it
+   * off either way. Use this rather than `glow.isEnabled`, which the kit owns.
+   */
+  useGlow(on: boolean): void;
   /** True while assets/physics load: the quality controller ignores those frames. */
   setLoading(loading: boolean): void;
   /** Register a mesh to cast shadows (used on the high tier only). */
@@ -77,12 +94,13 @@ export interface Stage {
 async function createEngine(
   canvas: HTMLCanvasElement,
   forceWebGL: boolean,
+  antialias: boolean,
 ): Promise<{ engine: AbstractEngine; kind: EngineKind }> {
   if (!forceWebGL) {
     try {
       const { WebGPUEngine } = await import('@babylonjs/core/Engines/webgpuEngine');
       if (await WebGPUEngine.IsSupportedAsync) {
-        const gpu = new WebGPUEngine(canvas, { antialias: true });
+        const gpu = new WebGPUEngine(canvas, { antialias });
         await gpu.initAsync();
         return { engine: gpu, kind: 'webgpu' };
       }
@@ -91,7 +109,7 @@ async function createEngine(
     }
   }
   return {
-    engine: new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true }),
+    engine: new Engine(canvas, antialias, { preserveDrawingBuffer: false, stencil: true }),
     kind: 'webgl2',
   };
 }
@@ -100,7 +118,11 @@ export async function createStage(
   canvas: HTMLCanvasElement,
   opts: StageOptions = {},
 ): Promise<Stage> {
-  const { engine, kind } = await createEngine(canvas, opts.forceWebGL ?? false);
+  const { engine, kind } = await createEngine(
+    canvas,
+    opts.forceWebGL ?? false,
+    opts.antialias ?? true,
+  );
   const reducedMotion = opts.reducedMotion ?? false;
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.04, 0.05, 0.12, 1);
@@ -128,17 +150,27 @@ export async function createStage(
 
   const glow = new GlowLayer('glow', scene, { blurKernelSize: 24 });
   glow.intensity = reducedMotion ? 0.5 : 0.8;
+  /** The game's wish; the tier can still keep the layer off. */
+  let glowWanted = true;
 
-  const pipeline = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
-  pipeline.bloomEnabled = true;
-  pipeline.bloomThreshold = 0.75;
-  pipeline.bloomWeight = reducedMotion ? 0.25 : 0.4;
-  pipeline.bloomKernel = 48;
-  pipeline.bloomScale = 0.5;
-  pipeline.fxaaEnabled = true;
+  // Made only on tiers with post-processing. The TV tier renders straight to the
+  // screen: no half-float target and no full-screen passes. Disposing the
+  // pipeline hands image processing (tone mapping, contrast) back to the materials.
+  let pipeline: DefaultRenderingPipeline | null = null;
+  function makePipeline(): DefaultRenderingPipeline {
+    const p = new DefaultRenderingPipeline('pipeline', true, scene, [camera]);
+    p.bloomThreshold = 0.75;
+    p.bloomWeight = reducedMotion ? 0.25 : 0.4;
+    p.bloomKernel = 48;
+    p.bloomScale = 0.5;
+    return p;
+  }
 
   if (opts.shareWithTracker) engine.maxFPS = 60;
-  const quality = createQualityController({ initial: opts.initialTier ?? 'high' });
+  const quality = createQualityController({
+    initial: opts.initialTier ?? 'high',
+    locked: opts.lockTier ?? false,
+  });
   const frameCallbacks = new Set<(dtMs: number) => void>();
   let frames = 0;
   let fps = 60;
@@ -152,9 +184,19 @@ export async function createStage(
   }
 
   function applyQuality(s: QualitySettings): void {
-    engine.setHardwareScalingLevel(baseScaling() * Math.min(s.scaling, MAX_SCALING));
-    pipeline.bloomEnabled = !opts.shareWithTracker && s.bloom && engine.getRenderWidth() > 640;
-    pipeline.fxaaEnabled = s.fxaa;
+    engine.setHardwareScalingLevel(
+      scalingLevelFor(s, baseScaling(), canvas.clientWidth, canvas.clientHeight),
+    );
+    if (s.post && !pipeline) pipeline = makePipeline();
+    if (!s.post && pipeline) {
+      pipeline.dispose();
+      pipeline = null;
+    }
+    if (pipeline) {
+      pipeline.bloomEnabled = !opts.shareWithTracker && s.bloom && engine.getRenderWidth() > 640;
+      pipeline.fxaaEnabled = s.fxaa;
+    }
+    glow.isEnabled = glowWanted && s.glow;
     shadows.getShadowMap()!.refreshRate = s.shadows ? 1 : 0;
     keyLight.shadowEnabled = s.shadows;
   }
@@ -210,7 +252,13 @@ export async function createStage(
       tier: quality.getTier(),
       warm: quality.isWarm(),
       change: quality.getLastChange(),
+      locked: quality.isLocked(),
     }),
+    isLowDetail: () => isLowDetail(quality.getTier()),
+    useGlow(on): void {
+      glowWanted = on;
+      glow.isEnabled = on && quality.getSettings().glow;
+    },
     setLoading: (loading) => quality.setLoading(loading),
     addShadowCaster(mesh): void {
       shadows.addShadowCaster(mesh);
@@ -231,7 +279,7 @@ export async function createStage(
       window.removeEventListener('resize', onWindowResize);
       frameCallbacks.clear();
       engine.stopRenderLoop();
-      pipeline.dispose();
+      pipeline?.dispose();
       scene.dispose();
       engine.dispose();
     },

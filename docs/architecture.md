@@ -57,7 +57,7 @@ Paths below are in the kit, except `playground/`, `pages/PlaygroundPage.vue` and
 | Path | Role |
 | --- | --- |
 | `app.ts`, `pages/` | Vue Router: `/` game menu, `/play/<id>` game, `/play/setup` camera picker (+ phone pairing), `/playground?source=webcam\|phone` Hand Playground (`?mock=1` for scripted hands), `/camera` phone page, catch-all NotFound. Styles in `styles.css`. |
-| `stage/` | Renderer-only (no Vue). `createStage`, `logicalToWorld`, `quality`, `physics`. |
+| `stage/` | Renderer-only (no Vue). `createStage`, `logicalToWorld`, `quality`, `graphics` (the home page's graphics setting), `physics`. |
 | `input/` | `frameProvider` (`RemoteVideoFrameProvider` + `VideoElementFrameLoop`), `webcamFrameProvider` (getUserMedia on top of it), `createFrameProvider(source)` (`webcam \| phone \| mock`, the one factory), `cameraSource` (webcam detection, remembered choice, `source` query), `webcamTracking` (`createCameraTracking(source)`, typed errors, start/stop), `handInput` (TrackingFrame -> per-hand view), `mockHands` (`?mock=1`). |
 | `transport/` | Framework-free WebRTC pairing: `signaling` (WebSocket client), `peer` (host offerer, phone answerer, LAN only), `session` (host and phone state machines with retry/renewal), `camera` (phone capture, wake lock), `activeConnection` (module store surviving navigation). |
 | `playground/` | Playground scene (orbs, floor, Havok balls) and pure orb look helpers. |
@@ -67,20 +67,38 @@ Paths below are in the kit, except `playground/`, `pages/PlaygroundPage.vue` and
 
 - `createStage(canvas, opts)` tries `WebGPUEngine` (`IsSupportedAsync`, `initAsync`) and falls back to the WebGL2 `Engine`. `opts.forceWebGL` (page: `?renderer=webgl`) skips WebGPU. `engineKind` is `'webgpu' | 'webgl2'`.
 - Play space: logical 1280x720 maps to 16 x 9 world units (80 px per unit, origin at the centre, +y up) via the pure `logicalToWorld` / `worldToLogical`. A fixed orthographic camera looks down +z; `orthoExtentsFor` letterboxes (extra margin, never crops) for other canvas aspect ratios.
-- Look: hemispheric fill, directional key light with blurred shadows (high tier), `GlowLayer` on hand orbs, `DefaultRenderingPipeline` (bloom, FXAA). Reduced motion lowers glow/bloom and disables orb breathing; nothing pulses faster than 0.25 Hz.
+- Look: hemispheric fill, directional key light with blurred shadows (high tier), `GlowLayer` on hand orbs, `DefaultRenderingPipeline` (bloom, FXAA; made only on tiers with post-processing). Games turn the glow layer off with `stage.useGlow(false)`, never `glow.isEnabled`, because the tier also switches it. Reduced motion lowers glow/bloom and disables orb breathing; nothing pulses faster than 0.25 Hz.
 - Physics: `enableHavokPhysics(scene)` lazily imports `@babylonjs/havok` and its wasm (`?url`) only when a game asks, then enables physics v2. It resolves `null` with a console warning on failure; callers continue without physics. Hand orbs are `ANIMATED` (kinematic) bodies moved with `setTargetTransform`.
 
 ### Auto quality (`stage/quality.ts`)
 
 Pure controller fed frame durations (clamped to 100 ms) and the tracker rate. Window = 60 frames. It ignores a 3 s warm-up (rendered time, so shader compilation and the first frames never count) and everything while `setLoading(true)` (the playground sets it during Havok/asset loading), so it cannot reach `low` during start-up. Average above 24 ms steps down one tier; a slow tracker (rate in (0, 25) Hz) only counts as pressure when frames are also not clearly healthy (average above 20 ms): a slow tracker in a worker is not a render problem, and a 0/unknown/stalled tracker (the page passes `null` when the scheduler reports `stalled` or `paused`) is ignored. Average below 20 ms (a steady 60 fps is 16.7 ms) for 3 consecutive windows steps up one tier; a step down within 4 windows of a step up doubles (max x4) the windows needed next time. Averages between 20 and 24 ms reset the streak. Every change records `{from, to, reason, count}` (`getLastChange()`), shown in the HUD.
 
-| Tier | Hardware scaling | Bloom | Shadows | FXAA |
-| --- | --- | --- | --- | --- |
-| high | 1.0 | on | on | on |
-| medium | 1.25 | on | off | on |
-| low | 1.5 | off | off | off |
+| Tier | Hardware scaling | Bloom | Shadows | FXAA | Glow layer | Post pipeline | Pixel cap |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| high | 1.0 | on | on | on | on | on | - |
+| medium | 1.25 | on | off | on | on | on | - |
+| low | 1.5 | off | off | off | on | on | - |
+| lite (TV) | 1.5 | off | off | off | off | none | 1280x720 |
 
-Scaling multiplies `1 / min(devicePixelRatio, 2)` and is capped at `MAX_SCALING` (1.5; 1.75 looked blurry).
+Scaling multiplies `1 / min(devicePixelRatio, 2)` and is capped at `MAX_SCALING` (1.5; 1.75 looked blurry). `scalingLevelFor` applies it. The lite tier also raises the level until the canvas renders at most 1280x720 pixels, so a TV page at device pixel ratio 2 (960x540 CSS pixels) no longer renders full 1080p, and never renders more pixels than low on the same screen.
+
+The lite tier disposes the `DefaultRenderingPipeline`: the scene renders straight to the screen, with no half-float target and no full-screen passes, and the materials apply image processing (tone mapping, contrast) themselves, so colours stay the same. Stepping back up makes the pipeline again (one shader compile). Games read `stage.isLowDetail()` (low or lite) to leave out optional extras: Skybound's waterfall spray and dust chips, Jungle Guardians' light shafts and far arches, Meteor Dodge's trail and burst particles (half). The auto ladder reaches lite only after low is still over budget, so a computer that keeps up never sees it.
+
+### Graphics setting (`stage/graphics.ts`)
+
+The home page has a **Graphics** row: **Auto**, **TV (smooth)** and **Full detail**, remembered per device in `localStorage` (`motionplay.graphics.v1`, zod-validated) and read when a game or the playground starts. `?graphics=auto|tv|full` overrides it for one visit. With a TV remote, left and right move between the options, OK picks one, down goes to **Play** and up from **Play** comes back.
+
+| Setting | Start tier | Changes with frame rate | Canvas anti-aliasing (MSAA) |
+| --- | --- | --- | --- |
+| Auto on a computer, phone or tablet | high | yes, down to lite | on |
+| Auto on a detected smart TV | lite | yes, up to high | off |
+| TV (smooth) | lite | no (locked) | off |
+| Full detail | high | no (locked) | on |
+
+`isTvBrowser` looks for TV words in the user agent (Android TV, Google TV, Chromecast, BRAVIA, Fire TV `AFT…` models, Tizen, webOS, Mi Box, a bare `TV` device token and others). Some TV browsers (TV Bro, or Chrome asked for the desktop site) send a phone or desktop agent; for those, pick **TV (smooth)** by hand. MSAA is decided when the engine is made, so a change applies from the next game. A locked tier shows "fixed by the graphics setting" as the tier reason in the diagnostics panel.
+
+
 
 ### Webcam tracking (`input/`)
 

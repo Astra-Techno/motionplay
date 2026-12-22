@@ -538,7 +538,7 @@ export async function valley(stage: Stage) {
           breeze(section.green, time * 2.46 + i * 1.34 + 0.39 * sin(time * 4.2 + i), gust);
         }
         if (section.spray) {
-          const near = z > 0 && z < 47 && stage.getTier() !== 'low';
+          const near = z > 0 && z < 47 && !stage.isLowDetail();
           section.spray.setEnabled(near);
           if (near) {
             section.spray.position.set(x, 0, z);

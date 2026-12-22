@@ -8,7 +8,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 
 export function setupConsoleVisuals(stage: Stage) {
   const { scene, keyLight } = stage;
-  stage.glow.isEnabled = false;
+  stage.useGlow(false);
   const image = scene.imageProcessingConfiguration;
   image.toneMappingEnabled = true;
   image.toneMappingType = 1;

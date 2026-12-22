@@ -36,7 +36,7 @@ export async function world(stage: Stage) {
   stage.shadows.bias = 0.0008;
   stage.shadows.normalBias = 0.012;
   // Baked emissive inlays and the kit's bloom are enough. Skip a second scene pass.
-  stage.glow.isEnabled = false;
+  stage.useGlow(false);
   const sky = B.CreatePlane('Horizon', { width: 348, height: 180 }, scene);
   const skyMat = new StandardMaterial('distant ridges', scene);
   skyMat.disableLighting = true;

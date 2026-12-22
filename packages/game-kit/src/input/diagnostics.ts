@@ -10,7 +10,13 @@ export interface DiagnosticsInput {
   readonly snap: HandsSnapshot;
   readonly engine: string;
   readonly fps: number;
-  readonly quality: { tier: QualityTier; warm: boolean; change: QualityChange | null };
+  readonly quality: {
+    tier: QualityTier;
+    warm: boolean;
+    change: QualityChange | null;
+    /** The tier comes from the graphics setting and never changes. */
+    locked?: boolean;
+  };
   /** True while tracking runs from a real camera (false in mock mode / before start). */
   readonly camera: boolean;
 }
@@ -55,6 +61,7 @@ export interface DiagnosticsView {
 }
 
 export function describeTierReason(quality: DiagnosticsInput['quality']): string {
+  if (quality.locked) return 'fixed by the graphics setting';
   if (!quality.warm) return 'warming up';
   const c = quality.change;
   return c ? `${c.from} -> ${c.to}: ${c.reason}` : 'no change';

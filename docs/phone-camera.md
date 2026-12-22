@@ -60,6 +60,8 @@ Other settings (environment variables, or a git-ignored `.env` in the repo root)
 
 **TV that cannot trust the certificate** (a built-in TV browser that rejects the secure pairing connection even after you click through the warning): add `TV_HTTP_PORT=9080` and open `http://<LAN IP>:9080` on the TV. The TV only displays; the QR code still sends the phone to `https://<LAN IP>:9443` for the camera. The TV asks the server for that address up to three times. If it gets no answer, it shows an error with **Try again** instead of a code for the plain-HTTP page, where the phone camera could not open. This works only with `LAN_HOST`, `TLS_CERT` and `TLS_KEY` set. Pairing messages to the TV are not encrypted on your Wi-Fi (never video). The TV uses WebGL2 there, because WebGPU needs HTTPS. Windows Firewall may have to allow the port.
 
+**Smooth play on a TV:** on the TV's home page, set **Graphics** to **TV (smooth)** with the remote (up from **Play**, then left or right and OK). It turns off the glow and post-processing passes and renders at most 1280x720, which the TV scales up. **Auto** picks this by itself when the TV browser names itself as a TV; TV Bro and some others don't, so set it by hand there. **Full detail** keeps every effect and can stutter on a TV. The setting is remembered on that TV.
+
 Without `TLS_CERT` and `TLS_KEY` the server runs plain HTTP on `127.0.0.1` only. That is fine for the laptop webcam and for trying the phone page on the same computer, but a real phone cannot use it.
 
 ## Test on one computer

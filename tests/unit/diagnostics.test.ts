@@ -179,6 +179,9 @@ describe('buildDiagnostics', () => {
   });
 
   it('explains the quality tier', () => {
+    expect(describeTierReason({ tier: 'lite', warm: true, change: null, locked: true })).toBe(
+      'fixed by the graphics setting',
+    );
     expect(describeTierReason({ tier: 'high', warm: false, change: null })).toBe('warming up');
     expect(describeTierReason(quality)).toBe('no change');
     expect(

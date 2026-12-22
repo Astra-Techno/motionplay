@@ -158,7 +158,8 @@ export async function createMeteorView(game: Game): Promise<MeteorView> {
     p.addSizeGradient(1, size * 0.25);
     p.minLifeTime = 0.18;
     p.maxLifeTime = 0.5;
-    p.emitRate = rate;
+    // Additive sprites cost fill rate, which TV graphics chips have least of.
+    p.emitRate = stage.isLowDetail() ? rate * 0.5 : rate;
     p.blendMode = ParticleSystem.BLENDMODE_ADD;
     p.gravity = Vector3.Zero();
     p.direction1 = new Vector3(-1, 0.3, 3);
@@ -333,7 +334,7 @@ export async function createMeteorView(game: Game): Promise<MeteorView> {
       p.createSphereEmitter(0.4);
       p.minEmitPower = 4;
       p.maxEmitPower = 12;
-      p.manualEmitCount = 130;
+      p.manualEmitCount = stage.isLowDetail() ? 65 : 130;
       p.start();
       setTimeout(() => {
         if (!scene.isDisposed) p.dispose(false);

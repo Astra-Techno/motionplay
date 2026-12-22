@@ -5,7 +5,10 @@ import type { Stage } from '@mp/game-kit';
 import type { Run, Entity, Effect } from './run';
 
 /** Small pieces of dust, sunfire and stone, integrated in course space. */
-export function trails({ scene, reducedMotion }: Stage) {
+export function trails(stage: Stage) {
+  const { scene, reducedMotion } = stage;
+  // Fewer chips on the low and TV tiers (decided once, when the run is built).
+  const few = reducedMotion || stage.isLowDetail();
   const fragments = ['#ffbe23', '#d1945a', '#e4fdff'].map((hex, i) => {
     const stone = B.CreatePolyhedron('chip', { type: 1, size: 1 }, scene);
     const m = new StandardMaterial('dust ' + i, scene);
@@ -13,7 +16,7 @@ export function trails({ scene, reducedMotion }: Stage) {
     m.emissiveColor = m.diffuseColor.scale(i === 1 ? 0.26 : 1.28);
     stone.material = m;
     stone.isVisible = false;
-    return Array.from({ length: reducedMotion ? 8 : 42 }, () => ({
+    return Array.from({ length: few ? 8 : 42 }, () => ({
       m: stone.createInstance('chip'),
       x: 0,
       z: 0,
@@ -31,7 +34,7 @@ export function trails({ scene, reducedMotion }: Stage) {
   const index = [0, 0, 0];
   function scatter(group: number, n: number, x: number, y: number, z: number, force: number) {
     const batch = fragments[group]!;
-    for (let j = 0; j < (reducedMotion ? Math.ceil(n * 0.24) : n); j++) {
+    for (let j = 0; j < (few ? Math.ceil(n * 0.24) : n); j++) {
       const k = index[group]!;
       const p = batch[k]!;
       index[group] = (k + 1) % batch.length;

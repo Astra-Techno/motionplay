@@ -4,6 +4,13 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAppInfo } from '../game/registry';
 import { setupRoute } from '../input/cameraSource';
+import {
+  GRAPHICS_MODES,
+  loadGraphicsMode,
+  resolveGraphics,
+  saveGraphicsMode,
+  type GraphicsMode,
+} from '../stage/graphics';
 
 const { title, tagline, games } = useAppInfo();
 
@@ -29,6 +36,53 @@ function choose(id: string): void {
   } catch {
     /* remembering is optional */
   }
+}
+
+/** Graphics setting, remembered on this device; games read it when they start. */
+const graphicsMode = ref<GraphicsMode>(loadGraphicsMode());
+const tvDetected = resolveGraphics('auto', navigator.userAgent).tvDetected;
+const GRAPHICS_LABEL: Record<GraphicsMode, string> = {
+  auto: 'Auto',
+  tv: 'TV (smooth)',
+  full: 'Full detail',
+};
+const graphicsNote = computed(() => {
+  switch (graphicsMode.value) {
+    case 'tv':
+      return 'Fewer effects and a lower resolution, so the game stays smooth on a TV.';
+    case 'full':
+      return 'Every effect, all the time. It can stutter on a TV.';
+    default:
+      return tvDetected
+        ? 'This looks like a TV, so games start with the smooth TV look.'
+        : 'Full detail, and lighter by itself if a game slows down.';
+  }
+});
+function pickGraphics(mode: GraphicsMode): void {
+  graphicsMode.value = mode;
+  saveGraphicsMode(mode);
+}
+const graphicsGroup = ref<HTMLElement | null>(null);
+/** Remote: left and right move between the options, down goes to Play. */
+function onGraphicsKey(e: KeyboardEvent): void {
+  const buttons = [...(graphicsGroup.value?.querySelectorAll<HTMLElement>('button') ?? [])];
+  const at = buttons.indexOf(document.activeElement as HTMLElement);
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    document.querySelector<HTMLElement>('[data-testid="play-button"]')?.focus();
+    return;
+  }
+  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  const next = buttons[at + step];
+  if (!step || at < 0 || !next) return;
+  e.preventDefault();
+  next.focus();
+}
+/** Remote: up from Play reaches the graphics setting. */
+function onPlayKey(e: KeyboardEvent): void {
+  if (e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  graphicsGroup.value?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
 }
 
 const row = ref<HTMLElement | null>(null);
@@ -68,6 +122,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     <header class="top">
       <h1 class="brand" data-testid="home-title">{{ title }}</h1>
       <p class="tagline">{{ tagline }}</p>
+      <div class="graphics" data-testid="graphics-setting">
+        <div
+          ref="graphicsGroup"
+          class="graphics-options"
+          role="group"
+          aria-label="Graphics"
+          aria-describedby="graphics-note"
+          @keydown="onGraphicsKey"
+        >
+          <span class="graphics-label" aria-hidden="true">Graphics</span>
+          <button
+            v-for="m in GRAPHICS_MODES"
+            :key="m"
+            type="button"
+            :aria-pressed="graphicsMode === m"
+            :data-testid="`graphics-${m}`"
+            @click="pickGraphics(m)"
+          >
+            {{ GRAPHICS_LABEL[m] }}
+          </button>
+        </div>
+        <p id="graphics-note" class="graphics-note" data-testid="graphics-note">
+          {{ graphicsNote }}
+        </p>
+      </div>
     </header>
 
     <section v-if="chosen" class="chosen" aria-live="polite" data-testid="chosen-game">
@@ -77,6 +156,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         class="play"
         :to="chosen.titleMenu ? '/play/' + chosen.id : setupRoute(chosen.id)"
         data-testid="play-button"
+        @keydown="onPlayKey"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
         Play
@@ -146,6 +226,48 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 .tagline {
   margin: 0;
   font-size: clamp(1rem, 1.4vw, 1.8rem);
+}
+.graphics {
+  margin-left: auto;
+  text-align: right;
+}
+.graphics-options {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+.graphics-label {
+  margin-right: 0.3rem;
+  font-size: clamp(0.95rem, 1.2vw, 1.5rem);
+  opacity: 0.85;
+}
+.graphics button {
+  padding: 0.3em 0.9em;
+  font: inherit;
+  font-size: clamp(0.95rem, 1.2vw, 1.5rem);
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  background: rgb(8 6 32 / 0.55);
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-radius: 999px;
+}
+.graphics button[aria-pressed='true'] {
+  color: #1c0b3d;
+  background: var(--cyan);
+  border-color: var(--cyan);
+}
+.graphics button:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 3px;
+}
+.graphics-note {
+  max-width: 28rem;
+  margin: 0.4rem 0 0 auto;
+  font-size: clamp(0.85rem, 1vw, 1.25rem);
+  opacity: 0.85;
 }
 .chosen {
   align-self: center;

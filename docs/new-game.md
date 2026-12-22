@@ -38,7 +38,7 @@ export default defineGame({
 
 | Name | Use |
 | --- | --- |
-| `scene`, `stage` | Babylon.js scene, 16 x 9 units, origin in the middle, +y up. `stage.glow`, `stage.addShadowCaster(mesh)`. |
+| `scene`, `stage` | Babylon.js scene, 16 x 9 units, origin in the middle, +y up. `stage.glow`, `stage.useGlow(false)` (no glow in this game), `stage.addShadowCaster(mesh)`, `stage.isLowDetail()` (true on the low and TV tiers: leave out optional extras such as spray, light shafts or extra particles). |
 | `onRoundStart(fn)` | A new round begins: put everything back to the start. |
 | `onFrame(fn)` | Every frame while playing: `(dtMs, player)`. Stops by itself while paused. |
 | `onMove(fn)` | Every move while playing. |
