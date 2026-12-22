@@ -105,7 +105,9 @@ const statusKind = computed<'waiting' | 'connected' | 'camera-on' | 'failed' | '
 const statusText = computed(() => {
   switch (statusKind.value) {
     case 'starting':
-      return 'Connecting to the pairing server…';
+      return snap.value?.slowStart
+        ? 'Still connecting. A server that was asleep can take up to a minute to start…'
+        : 'Connecting to the pairing server…';
     case 'waiting':
       if (showLocalHelp.value) return 'Your phone can’t open localhost';
       return state.value === 'phone_left'
@@ -228,7 +230,10 @@ function moveFocus(event: KeyboardEvent): void {
   const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
   const next =
     current < 0
-      ? Math.max(0, choices.findIndex((button) => button.classList.contains('preselected')))
+      ? Math.max(
+          0,
+          choices.findIndex((button) => button.classList.contains('preselected')),
+        )
       : (current + step + choices.length) % choices.length;
   event.preventDefault();
   choices[next]?.focus();
@@ -430,6 +435,10 @@ onBeforeUnmount(() => {
           <p class="note" data-testid="pair-failed">
             <template v-if="snap?.failure?.code === 'signaling_closed'">
               Check that the game server is running and reachable, then try again.
+            </template>
+            <template v-else-if="snap?.failure?.code === 'no_secure_address'">
+              The game server didn’t send the phone’s secure address, so the phone camera can’t open
+              from this page. Check that the server is running, then try again.
             </template>
             <template v-else>
               Check that your phone and this computer are on the same Wi-Fi network, then try again.

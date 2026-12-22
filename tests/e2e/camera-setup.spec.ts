@@ -83,14 +83,18 @@ test('a configured HTTPS pairing origin shows a scannable phone code immediately
 });
 
 test('a silent pairing server offers a retry that opens a fresh room', async ({ page }) => {
+  test.setTimeout(120_000); // setup keeps trying for a minute before it offers a retry
   let stalled = true;
   await page.routeWebSocket('**/ws', (socket) => {
     if (!stalled) socket.connectToServer();
   });
   await page.goto('/play/setup?game=skybound&change=1');
   await page.getByTestId('card-phone').click();
-  await expect(page.getByTestId('pair-status')).toContainText('Could not reach', {
+  await expect(page.getByTestId('pair-status')).toContainText('Still connecting', {
     timeout: 12_000,
+  });
+  await expect(page.getByTestId('pair-status')).toContainText('Could not reach', {
+    timeout: 70_000,
   });
   await expect(page.getByTestId('pair-failed')).toContainText('game server');
   stalled = false;

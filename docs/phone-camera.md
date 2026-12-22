@@ -58,7 +58,7 @@ Phone browsers only allow camera access on HTTPS pages (or `localhost`). The ser
 
 Other settings (environment variables, or a git-ignored `.env` in the repo root): `PORT` (default 9443), `ROOM_TTL_SECONDS` (default 300, how long an unscanned QR code lives; a new one appears by itself).
 
-**TV that cannot trust the certificate** (a built-in TV browser that rejects the secure pairing connection even after you click through the warning): add `TV_HTTP_PORT=9080` and open `http://<LAN IP>:9080` on the TV. The TV only displays; the QR code still sends the phone to `https://<LAN IP>:9443` for the camera. This works only with `LAN_HOST`, `TLS_CERT` and `TLS_KEY` set. Pairing messages to the TV are not encrypted on your Wi-Fi (never video). The TV uses WebGL2 there, because WebGPU needs HTTPS. Windows Firewall may have to allow the port.
+**TV that cannot trust the certificate** (a built-in TV browser that rejects the secure pairing connection even after you click through the warning): add `TV_HTTP_PORT=9080` and open `http://<LAN IP>:9080` on the TV. The TV only displays; the QR code still sends the phone to `https://<LAN IP>:9443` for the camera. The TV asks the server for that address up to three times. If it gets no answer, it shows an error with **Try again** instead of a code for the plain-HTTP page, where the phone camera could not open. This works only with `LAN_HOST`, `TLS_CERT` and `TLS_KEY` set. Pairing messages to the TV are not encrypted on your Wi-Fi (never video). The TV uses WebGL2 there, because WebGPU needs HTTPS. Windows Firewall may have to allow the port.
 
 Without `TLS_CERT` and `TLS_KEY` the server runs plain HTTP on `127.0.0.1` only. That is fine for the laptop webcam and for trying the phone page on the same computer, but a real phone cannot use it.
 
@@ -70,7 +70,7 @@ Vite starts its own signaling server on a private loopback port and forwards `/w
 
 ## Troubleshooting
 
-- If setup cannot reach the pairing server within eight seconds, it offers **Try again**. Make sure the server is running. On a hosted site, check that the proxy forwards WebSocket upgrades on `/ws` to the same MotionPlay server as the page.
+- Setup keeps trying to reach the pairing server for up to a minute, so a hosted server that was asleep has time to start. After eight seconds it says it is still connecting. If the minute passes, it offers **Try again**. Make sure the server is running. On a hosted site, check that the proxy forwards WebSocket upgrades on `/ws` to the same MotionPlay server as the page.
 - If port 5180 is already in use by MotionPlay, open the existing page and refresh it. Starting a second Vite process on that port will fail.
 - "Phone camera needs a secure page": the host page was opened over plain HTTP on a LAN address. Open the `https://` address instead.
 - Pairing fails or the phone says it cannot reach the game (video fallback only): the phone and computer must be on the same Wi-Fi (not a guest network or mobile data), and the firewall must allow the port.
