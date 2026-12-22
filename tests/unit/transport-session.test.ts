@@ -17,6 +17,7 @@ import {
   CAMERA_UNMUTE_WAIT_MS,
   HOST_RENEGOTIATE_MAX,
   HOST_ROOM_TIMEOUT_MS,
+  HOST_SETUP_BUDGET_MS,
   PHONE_LINK_TIMEOUT_MS,
   RETRY_BUDGET_MS,
   createHostPairing,
@@ -110,7 +111,7 @@ class FakePhonePeer implements PhonePeerHandle {
   }
 }
 
-function hostSetup() {
+function hostSetup(opts: { resolveOrigin?: () => Promise<string | null> } = {}) {
   const sockets: FakeSignaling[] = [];
   const peers: FakeHostPeer[] = [];
   let t = 1000;
@@ -127,6 +128,7 @@ function hostSetup() {
     },
     origin: 'https://192.168.1.5:9443',
     now: () => t,
+    ...(opts.resolveOrigin ? { resolveOrigin: opts.resolveOrigin } : {}),
   });
   const states: string[] = [];
   pairing.subscribe((s: HostPairingSnapshot) => states.push(s.state));
@@ -355,27 +357,58 @@ describe('host pairing state machine', () => {
   });
 
   it.each([false, true])(
-    'bounds the initial wait even when the socket stalls (open=%s)',
+    'opens a new socket when one stalls and gives up after the setup budget (open=%s)',
     (open) => {
       const h = hostSetup();
       h.pairing.start();
       const first = h.sockets[0]!;
       if (open) first.open();
+      expect(h.pairing.getSnapshot().slowStart).toBe(false);
       vi.advanceTimersByTime(HOST_ROOM_TIMEOUT_MS);
+      // One socket's limit: retried, not failed, and the page can say the server may be starting.
       expect(first.closed).toBe(true);
+      expect(h.pairing.getSnapshot()).toMatchObject({ state: 'connecting', slowStart: true });
+      vi.advanceTimersByTime(HOST_SETUP_BUDGET_MS - HOST_ROOM_TIMEOUT_MS);
       expect(h.pairing.getSnapshot()).toMatchObject({
         state: 'failed',
         failure: { code: 'signaling_closed' },
+        slowStart: false,
       });
+      expect(h.sockets.at(-1)!.closed).toBe(true);
+      const count = h.sockets.length;
+      expect(count).toBeGreaterThan(2);
       h.pairing.retry();
-      const second = h.sockets[1]!;
-      second.open();
-      second.msg({ type: 'room_created', roomId: 'r2', token: TOKEN2, ttlSeconds: 300 });
-      vi.advanceTimersByTime(HOST_ROOM_TIMEOUT_MS * 2);
+      const again = h.sockets[count]!;
+      again.open();
+      again.msg({ type: 'room_created', roomId: 'r2', token: TOKEN2, ttlSeconds: 300 });
+      vi.advanceTimersByTime(HOST_SETUP_BUDGET_MS * 2);
       expect(h.pairing.getSnapshot().state).toBe('waiting_for_phone');
-      expect(second.closed).toBe(false);
+      expect(again.closed).toBe(false);
     },
   );
+
+  it('waits for a server that is still starting (room after 25 s)', () => {
+    const h = hostSetup();
+    h.pairing.start();
+    // A sleeping server refuses or holds the first sockets for a while.
+    let dropped = 0;
+    for (let waited = 0; waited < 25_000; waited += 500) {
+      if (h.sockets.length > dropped) {
+        h.sockets.at(-1)!.drop();
+        dropped = h.sockets.length;
+      }
+      vi.advanceTimersByTime(500);
+    }
+    expect(h.pairing.getSnapshot()).toMatchObject({ state: 'connecting', slowStart: true });
+    while (h.sockets.length === dropped) vi.advanceTimersByTime(500);
+    const s = h.sockets.at(-1)!;
+    s.open();
+    s.msg({ type: 'room_created', roomId: 'r9', token: TOKEN2, ttlSeconds: 300 });
+    expect(h.pairing.getSnapshot()).toMatchObject({ state: 'waiting_for_phone', slowStart: false });
+    expect(h.pairing.getSnapshot().cameraUrl).toContain(TOKEN2);
+    vi.advanceTimersByTime(HOST_SETUP_BUDGET_MS);
+    expect(h.pairing.getSnapshot().state).toBe('waiting_for_phone');
+  });
 
   it('includes backoff in the startup deadline and stops retrying until asked', () => {
     const h = hostSetup();
@@ -383,11 +416,28 @@ describe('host pairing state machine', () => {
     h.sockets[0]!.drop();
     vi.advanceTimersByTime(retryDelayMs(0));
     h.sockets[1]!.drop();
-    vi.advanceTimersByTime(HOST_ROOM_TIMEOUT_MS - retryDelayMs(0));
+    vi.advanceTimersByTime(HOST_SETUP_BUDGET_MS - retryDelayMs(0));
     expect(h.pairing.getSnapshot().state).toBe('failed');
-    expect(h.sockets[2]!.closed).toBe(true);
+    expect(h.sockets.at(-1)!.closed).toBe(true);
+    const count = h.sockets.length;
     vi.advanceTimersByTime(RETRY_BUDGET_MS);
-    expect(h.sockets).toHaveLength(3);
+    expect(h.sockets).toHaveLength(count);
+  });
+
+  it('uses the looked-up secure address for the QR code', async () => {
+    const h = hostSetup({ resolveOrigin: () => Promise.resolve('https://10.0.0.7:9443') });
+    toWaiting(h);
+    await vi.waitFor(() => expect(h.pairing.getSnapshot().state).toBe('waiting_for_phone'));
+    expect(h.pairing.getSnapshot().cameraUrl).toMatch(/^https:\/\/10\.0\.0\.7:9443\//);
+  });
+
+  it('fails with no_secure_address instead of a QR code the phone cannot use', async () => {
+    const h = hostSetup({ resolveOrigin: () => Promise.reject(new Error('no address')) });
+    const s = toWaiting(h);
+    await vi.waitFor(() => expect(h.pairing.getSnapshot().state).toBe('failed'));
+    expect(h.pairing.getSnapshot().failure?.code).toBe('no_secure_address');
+    expect(h.pairing.getSnapshot().cameraUrl).toBeNull();
+    expect(s.closed).toBe(true);
   });
 
   it('disposal cancels the startup deadline and pending retries', () => {

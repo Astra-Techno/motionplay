@@ -48,8 +48,16 @@ import type { PhoneTracker, PhoneTrackResult } from '../input/phoneTracker';
 export const RETRY_BACKOFF_MS: readonly number[] = [1000, 2000, 4000, 8000];
 /** Automatic retries stop once this long has passed since the first failure. */
 export const RETRY_BUDGET_MS = 120_000;
-/** Total wait for the first room, including retries. A silent replacement socket gets the same limit. */
+/**
+ * One socket that has not produced a room by then is dropped and opened again. The setup page
+ * also says the server may be starting once the first room takes this long.
+ */
 export const HOST_ROOM_TIMEOUT_MS = 8000;
+/**
+ * Total wait for the first room, including retries. A hosted server that was asleep can take
+ * tens of seconds to start, so this is longer than one socket's limit.
+ */
+export const HOST_SETUP_BUDGET_MS = 60_000;
 /** Host: fresh offers after an ICE failure while the phone is still in the room. */
 export const HOST_RENEGOTIATE_MAX = 3;
 /** Phone: a socket that has not produced `joined` by then is treated as lost. */
@@ -80,7 +88,12 @@ export type HostPairingState =
   | 'failed'
   | 'closed';
 
-export type HostFailureCode = 'connection_failed' | 'signaling_closed' | 'server_error';
+export type HostFailureCode =
+  | 'connection_failed'
+  | 'signaling_closed'
+  | 'server_error'
+  /** The page is not secure and the phone's secure address could not be looked up. */
+  | 'no_secure_address';
 
 /**
  * Tracking on the phone itself (it sends landmarks instead of video). `off` until a page
@@ -117,6 +130,8 @@ export interface HostPairingSnapshot {
   readonly leftReason: string | null;
   /** The phone's own tracking. While it runs, `streaming` needs no video. */
   readonly phoneTracking: PhoneTrackingInfo;
+  /** The first room is taking longer than one socket's limit (the server may be starting). */
+  readonly slowStart: boolean;
 }
 
 export interface HostPairingDeps {
@@ -126,7 +141,8 @@ export interface HostPairingDeps {
   origin?: string;
   /**
    * Optional async override of the origin encoded in the QR (e.g. the LAN
-   * address). Resolve null to use `origin`. Must never throw.
+   * address). Resolve null to use `origin`. Reject only when no address the
+   * phone could use is known (the host then fails with `no_secure_address`).
    */
   resolveOrigin?: () => Promise<string | null>;
   /** Monotonic ms clock. Defaults to performance.now. */
@@ -170,6 +186,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     failure: null,
     leftReason: null,
     phoneTracking: PHONE_TRACKING_OFF,
+    slowStart: false,
   };
   const trackListeners = new Set<(m: TrackMessage, via: TrackRoute) => void>();
   let wantedTask: TrackTask | null = deps.trackTask ?? null;
@@ -184,6 +201,8 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   let roomLive = false;
   /** A single deadline across all initial connection attempts. */
   let setupTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Marks a slow first room for the setup page. */
+  let slowTimer: ReturnType<typeof setTimeout> | null = null;
   /** Pending renegotiation, signaling reconnect or replacement room response. */
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** Fresh offers sent since the last connected peer. */
@@ -206,6 +225,8 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   function clearSetupTimer(): void {
     if (setupTimer !== null) clearTimeout(setupTimer);
     setupTimer = null;
+    if (slowTimer !== null) clearTimeout(slowTimer);
+    slowTimer = null;
   }
 
   function dropPeer(): void {
@@ -231,6 +252,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       failure: { code, message },
       remoteStream: null,
       phoneTracking: PHONE_TRACKING_OFF,
+      slowStart: false,
     });
   }
 
@@ -344,6 +366,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       case 'room_created': {
         clearSetupTimer();
         clearTimer();
+        if (snapshot.slowStart) set({ slowStart: false });
         roomLive = true;
         paired = false;
         reconnects = 0;
@@ -357,6 +380,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
             ttlSeconds,
             expiresAtMs: createdAt + ttlSeconds * 1000,
             failure: null,
+            slowStart: false,
           });
         };
         if (!deps.resolveOrigin) {
@@ -370,8 +394,10 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
               apply(o ?? origin);
           },
           () => {
+            // A QR with this page's own insecure address would open a phone page
+            // that cannot use the camera. Say so instead.
             if (!disposed && signaling === channel && snapshot.state === 'connecting')
-              apply(origin);
+              fail('no_secure_address', 'Could not get the secure address for the phone.');
           },
         );
         return;
@@ -480,8 +506,14 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   }
 
   function startSetup(): void {
+    clearSetupTimer();
+    set({ slowStart: false });
     setupTimer = setTimeout(() => {
       fail('signaling_closed', 'Could not reach the phone pairing server.');
+    }, HOST_SETUP_BUDGET_MS);
+    slowTimer = setTimeout(() => {
+      slowTimer = null;
+      if (setupTimer !== null) set({ slowStart: true });
     }, HOST_ROOM_TIMEOUT_MS);
     connect();
   }
@@ -514,9 +546,9 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       leftReason: null,
       phoneTracking: PHONE_TRACKING_OFF,
     });
-    // Once a room has existed, preserve automatic recovery and its longer budget.
-    // A new socket may hang before opening or never answer create_room.
-    if (setupTimer === null) timer = setTimeout(signalingLost, HOST_ROOM_TIMEOUT_MS);
+    // A new socket may hang before opening or never answer create_room: open another.
+    // During setup the overall deadline still ends the attempts.
+    timer = setTimeout(signalingLost, HOST_ROOM_TIMEOUT_MS);
     channel.connect();
   }
 

@@ -55,32 +55,85 @@ function notify(): void {
   for (const l of [...storeListeners]) l(active);
 }
 
+/** Answer of one pairing-origin request: `failed` when the server could not be asked. */
+type OriginLookup = { readonly ok: true; readonly origin: string | null } | { readonly ok: false };
+
+async function lookupPairingOrigin(
+  fetchFn: typeof fetch,
+  timeoutMs: number,
+): Promise<OriginLookup> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetchFn('/api/pairing-origin', { cache: 'no-store', signal: ctrl.signal });
+    if (res.status === 404) return { ok: true, origin: null }; // a server without the lookup
+    if (!res.ok) return { ok: false };
+    const body = (await res.json()) as { origin?: unknown };
+    if (typeof body.origin !== 'string') return { ok: true, origin: null };
+    const url = new URL(body.origin);
+    return { ok: true, origin: url.protocol === 'https:' ? url.origin : null };
+  } catch {
+    return { ok: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Fetches the LAN origin the phone should use; null (use location.origin) on any problem. */
 export async function fetchPairingOrigin(
   fetchFn: typeof fetch = fetch,
   timeoutMs = 2000,
 ): Promise<string | null> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const r = await lookupPairingOrigin(fetchFn, timeoutMs);
+  return r.ok ? r.origin : null;
+}
+
+/** Waits for each attempt to look up the phone's address (a slow TV browser or network). */
+export const PAIRING_ORIGIN_TIMEOUTS_MS: readonly number[] = [2000, 4000, 8000];
+
+/** A phone camera page needs a secure page; plain http works only on the same computer. */
+export function phoneCanUseOrigin(origin: string): boolean {
   try {
-    const res = await fetchFn('/api/pairing-origin', { cache: 'no-store', signal: ctrl.signal });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { origin?: unknown };
-    if (typeof body.origin !== 'string') return null;
-    const url = new URL(body.origin);
-    return url.protocol === 'https:' ? url.origin : null;
+    const url = new URL(origin);
+    if (url.protocol === 'https:') return true;
+    const host = url.hostname;
+    return (
+      url.protocol === 'http:' &&
+      (host === 'localhost' ||
+        host.endsWith('.localhost') ||
+        /^127\.\d+\.\d+\.\d+$/.test(host) ||
+        host === '[::1]')
+    );
   } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+    return false;
   }
+}
+
+/**
+ * The origin for the QR code. Asks the server again when it does not answer. If it never does
+ * and this page's own address would give the phone a page without camera access (the TV's
+ * plain-HTTP address), rejects so the setup page can say so instead of showing a broken code.
+ */
+export async function resolvePairingOrigin(
+  pageOrigin: string,
+  fetchFn: typeof fetch = fetch,
+  timeoutsMs: readonly number[] = PAIRING_ORIGIN_TIMEOUTS_MS,
+  pauseMs = 1000,
+): Promise<string | null> {
+  for (const [i, timeoutMs] of timeoutsMs.entries()) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    const r = await lookupPairingOrigin(fetchFn, timeoutMs);
+    if (r.ok) return r.origin;
+  }
+  if (phoneCanUseOrigin(pageOrigin)) return null;
+  throw new Error('No secure address for the phone camera');
 }
 
 function build(): ActiveConnection {
   const pairing = createHostPairing({
     signalingFactory: () => new SignalingClient(),
     peerFactory: createHostPeer,
-    resolveOrigin: () => fetchPairingOrigin(),
+    resolveOrigin: () => resolvePairingOrigin(location.origin),
     trackTask: DEFAULT_PHONE_TRACK_TASK,
   });
   let provider: RemoteVideoFrameProvider | null = null;
