@@ -1,0 +1,438 @@
+/**
+ * The MotionPlay Android app (`android/`) runs the games in a WebView and tracks the body
+ * natively with MediaPipe on the device's GPU or CPU. It talks to this page through one
+ * injected object, `window.MotionPlayNative` (androidx.webkit `addWebMessageListener`,
+ * allowed only for the app's own origin), with JSON strings:
+ *
+ *   page -> app  {"t":"hello","v":1}            first message; lets the app answer
+ *                {"t":"start","task":"body"}    open the camera and track
+ *                {"t":"stop"}                   close the camera
+ *                {"t":"report",...}             game numbers for the app's debug overlay
+ *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
+ *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...]}
+ *
+ * The app sends a pose message for every tracked camera frame, also with no body in it.
+ * `cap` is the camera's capture time on the device's wall clock (epoch ms), so the page
+ * can measure camera-to-game delay with `performance.timeOrigin + performance.now()`.
+ * Pure helpers (parsing, timestamps, delay statistics) are exported for tests.
+ */
+import type { BodyDetection, BodyLandmark, DetectionFrame, Unsubscribe } from '@mp/motion-core';
+import type { DetectionPipeline } from '@mp/motion-core';
+import { WebcamTrackingError, type WebcamTrackingErrorCode } from './webcamTracking';
+
+export const NATIVE_PROTOCOL_VERSION = 1;
+/** Pose model landmarks per body. */
+export const POSE_POINTS = 33;
+/** How long start() waits for the camera and the model (first start compiles GPU shaders). */
+export const NATIVE_START_TIMEOUT_MS = 20_000;
+/** A delay outside 0..this is a clock problem, not a real delay: the arrival time is used. */
+export const MAX_PLAUSIBLE_DELAY_MS = 2_000;
+
+/** The object the app injects (a WebMessageListener's JS object). */
+export interface NativeBridgeLike {
+  postMessage(message: string): void;
+  onmessage?: ((event: { data: unknown }) => void) | null;
+  addEventListener?(type: 'message', listener: (event: { data: unknown }) => void): void;
+}
+
+export type NativeErrorCode = Extract<
+  WebcamTrackingErrorCode,
+  'permission_denied' | 'no_camera' | 'model_load_failed' | 'tracking_failed'
+>;
+
+export type NativeMessage =
+  | {
+      readonly t: 'status';
+      readonly state: 'starting' | 'running' | 'error' | 'stopped';
+      readonly code?: NativeErrorCode;
+      readonly message?: string;
+      readonly delegate?: string;
+    }
+  | {
+      readonly t: 'pose';
+      readonly seq: number;
+      readonly cap: number;
+      readonly ms: number;
+      readonly w: number;
+      readonly h: number;
+      readonly p: readonly (readonly number[])[];
+      readonly wp?: readonly (readonly number[])[];
+    };
+
+const ERROR_CODES: readonly NativeErrorCode[] = [
+  'permission_denied',
+  'no_camera',
+  'model_load_failed',
+  'tracking_failed',
+];
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isPoseArray = (v: unknown): v is number[] =>
+  Array.isArray(v) && v.length === POSE_POINTS * 4 && v.every(isNum);
+
+/** One message from the app, or null when it is not one this page understands. */
+export function parseNativeMessage(raw: unknown): NativeMessage | null {
+  let m: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      m = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (typeof m !== 'object' || m === null) return null;
+  const o = m as Record<string, unknown>;
+  if (o['t'] === 'status') {
+    const state = o['state'];
+    if (state !== 'starting' && state !== 'running' && state !== 'error' && state !== 'stopped')
+      return null;
+    const code = ERROR_CODES.find((c) => c === o['code']);
+    return {
+      t: 'status',
+      state,
+      ...(code ? { code } : {}),
+      ...(typeof o['message'] === 'string' ? { message: o['message'] } : {}),
+      ...(typeof o['delegate'] === 'string' ? { delegate: o['delegate'] } : {}),
+    };
+  }
+  if (o['t'] === 'pose') {
+    const { seq, cap, ms, w, h, p, wp } = o;
+    if (!isNum(seq) || !isNum(cap) || !isNum(ms) || !isNum(w) || !isNum(h)) return null;
+    if (w <= 0 || h <= 0 || !Array.isArray(p) || p.length > 4 || !p.every(isPoseArray)) return null;
+    const world = Array.isArray(wp) && wp.length === p.length && wp.every(isPoseArray);
+    return { t: 'pose', seq, cap, ms, w, h, p, ...(world ? { wp } : {}) };
+  }
+  return null;
+}
+
+function toLandmarks(flat: readonly number[]): BodyLandmark[] {
+  const out: BodyLandmark[] = [];
+  for (let i = 0; i < POSE_POINTS; i++) {
+    const k = i * 4;
+    out.push({ x: flat[k]!, y: flat[k + 1]!, z: flat[k + 2]!, visibility: flat[k + 3]! });
+  }
+  return out;
+}
+
+/** Body detections from a pose message, in the same shape the web model gives. */
+export function bodyDetectionsFromNative(
+  message: Extract<NativeMessage, { t: 'pose' }>,
+  timestampMs: number,
+): BodyDetection[] {
+  return message.p.map((flat, i) => {
+    const world = message.wp?.[i];
+    return {
+      timestampMs,
+      landmarks: toLandmarks(flat),
+      ...(world ? { worldLandmarks: toLandmarks(world) } : {}),
+      sourceWidth: message.w,
+      sourceHeight: message.h,
+    };
+  });
+}
+
+export interface PoseTiming {
+  /** Capture time on this page's performance clock, strictly after the previous one. */
+  readonly timestampMs: number;
+  /** Capture to arrival in this page, ms; null when the clocks did not agree. */
+  readonly delayMs: number | null;
+}
+
+/**
+ * Maps the app's capture time (epoch ms) to this page's performance clock. Both read the
+ * same device clock, so the difference to arrival is the real camera-to-game delay.
+ */
+export function poseTiming(
+  captureEpochMs: number,
+  arrivalPerfMs: number,
+  timeOriginMs: number,
+  lastTimestampMs: number,
+): PoseTiming {
+  const capturePerf = captureEpochMs - timeOriginMs;
+  const delay = arrivalPerfMs - capturePerf;
+  const plausible = delay >= 0 && delay <= MAX_PLAUSIBLE_DELAY_MS;
+  const raw = plausible ? capturePerf : arrivalPerfMs;
+  // Motion detection needs increasing timestamps; 1 µs is enough to keep the order.
+  const timestampMs = raw > lastTimestampMs ? raw : lastTimestampMs + 0.001;
+  return { timestampMs, delayMs: plausible ? delay : null };
+}
+
+/** Median and 95th percentile of the values (0 when empty). */
+export function percentiles(values: readonly number[]): { p50: number; p95: number } {
+  if (values.length === 0) return { p50: 0, p95: 0 };
+  const s = [...values].sort((a, b) => a - b);
+  const at = (q: number): number => s[Math.min(s.length - 1, Math.floor(q * s.length))]!;
+  return { p50: at(0.5), p95: at(0.95) };
+}
+
+// ---------------------------------------------------------------------------
+// Link to the app
+// ---------------------------------------------------------------------------
+
+type BridgeWindow = { MotionPlayNative?: unknown };
+
+/** The app's injected object, or null in a normal browser. */
+export function getNativeBridge(
+  win: BridgeWindow | undefined = typeof window === 'undefined'
+    ? undefined
+    : (window as unknown as BridgeWindow),
+): NativeBridgeLike | null {
+  const b = win?.MotionPlayNative as NativeBridgeLike | undefined;
+  return b && typeof b.postMessage === 'function' ? b : null;
+}
+
+/** True when this page runs inside the MotionPlay Android app. */
+export const isNativeApp = (): boolean => getNativeBridge() !== null;
+
+export interface NativeLink {
+  send(message: Record<string, unknown>): void;
+  subscribe(listener: (message: NativeMessage, arrivalMs: number) => void): Unsubscribe;
+}
+
+let sharedLink: NativeLink | null = null;
+
+/** One link per page: the app keeps one answer channel per page. */
+export function getNativeLink(): NativeLink | null {
+  if (sharedLink) return sharedLink;
+  const bridge = getNativeBridge();
+  if (!bridge) return null;
+  sharedLink = createNativeLink(bridge, () => performance.now());
+  return sharedLink;
+}
+
+export function createNativeLink(bridge: NativeBridgeLike, now: () => number): NativeLink {
+  const listeners = new Set<(message: NativeMessage, arrivalMs: number) => void>();
+  const onMessage = (event: { data: unknown }): void => {
+    const arrival = now();
+    const message = parseNativeMessage(event.data);
+    if (!message) return;
+    for (const l of [...listeners]) l(message, arrival);
+  };
+  if (typeof bridge.addEventListener === 'function') bridge.addEventListener('message', onMessage);
+  else bridge.onmessage = onMessage;
+  const send = (message: Record<string, unknown>): void => {
+    try {
+      bridge.postMessage(JSON.stringify(message));
+    } catch {
+      /* the app went away (page closing) */
+    }
+  };
+  send({ t: 'hello', v: NATIVE_PROTOCOL_VERSION });
+  return {
+    send,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Detection pipeline fed by the app
+// ---------------------------------------------------------------------------
+
+export interface NativeTrackingStats {
+  /** Poses per second that reached this page (last second). */
+  readonly hz: number;
+  /** The app's model time for the newest pose. */
+  readonly inferenceMs: number;
+  /** Camera capture to arrival in this page (last ~2 s). */
+  readonly delayP50Ms: number;
+  readonly delayP95Ms: number;
+  /** Poses whose capture time could not be compared with this page's clock. */
+  readonly clockMisses: number;
+  readonly delegate: string | null;
+  readonly sourceWidth: number;
+  readonly sourceHeight: number;
+}
+
+export interface NativePipeline extends DetectionPipeline<BodyDetection> {
+  getNativeStats(): NativeTrackingStats | null;
+}
+
+export interface NativePipelineOptions {
+  readonly now?: () => number;
+  readonly timeOrigin?: number;
+  readonly setTimer?: (fn: () => void, ms: number) => unknown;
+  readonly clearTimer?: (handle: unknown) => void;
+  readonly startTimeoutMs?: number;
+  /** Rendered frames per second, for the app's overlay (null: not known). */
+  readonly fps?: () => number | null;
+  /** How often game numbers go to the app's overlay, ms (0: never). */
+  readonly reportEveryMs?: number;
+}
+
+const DELAY_WINDOW = 60;
+
+export function createNativePipeline(
+  link: NativeLink,
+  options: NativePipelineOptions = {},
+): NativePipeline {
+  const now = options.now ?? (() => performance.now());
+  const timeOrigin = options.timeOrigin ?? performance.timeOrigin;
+  const setTimer = options.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
+  const clearTimer =
+    options.clearTimer ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  const listeners = new Set<(frame: DetectionFrame<BodyDetection>) => void>();
+  const arrivals: number[] = [];
+  const delays: number[] = [];
+  let lastTs = -Infinity;
+  let lastSeq = -1;
+  let lastPose: Extract<NativeMessage, { t: 'pose' }> | null = null;
+  let clockMisses = 0;
+  let delegate: string | null = null;
+  let started = false;
+  let stopped = false;
+  let starting: Promise<void> | null = null;
+  let unsub: Unsubscribe | null = null;
+  let reportTimer: unknown = null;
+
+  function onPose(m: Extract<NativeMessage, { t: 'pose' }>, arrival: number): void {
+    if (m.seq <= lastSeq && lastSeq - m.seq < 1000) return; // old (a restart counts from 0)
+    lastSeq = m.seq;
+    const timing = poseTiming(m.cap, arrival, timeOrigin, lastTs);
+    lastTs = timing.timestampMs;
+    if (timing.delayMs === null) clockMisses++;
+    else {
+      delays.push(timing.delayMs);
+      if (delays.length > DELAY_WINDOW) delays.shift();
+    }
+    arrivals.push(arrival);
+    while (arrivals.length > 0 && arrivals[0]! < arrival - 1000) arrivals.shift();
+    lastPose = m;
+    const frame: DetectionFrame<BodyDetection> = {
+      frameId: m.seq,
+      sourceId: 'native',
+      timestampMs: timing.timestampMs,
+      inferenceMs: m.ms,
+      detections: bodyDetectionsFromNative(m, timing.timestampMs),
+    };
+    for (const l of [...listeners]) l(frame);
+  }
+
+  function stats(): NativeTrackingStats | null {
+    if (!lastPose) return null;
+    const cutoff = now() - 1000;
+    const { p50, p95 } = percentiles(delays);
+    return {
+      hz: arrivals.filter((a) => a >= cutoff).length,
+      inferenceMs: lastPose.ms,
+      delayP50Ms: p50,
+      delayP95Ms: p95,
+      clockMisses,
+      delegate,
+      sourceWidth: lastPose.w,
+      sourceHeight: lastPose.h,
+    };
+  }
+
+  function report(): void {
+    reportTimer = null;
+    if (stopped) return;
+    const s = stats();
+    link.send({
+      t: 'report',
+      fps: Math.round(options.fps?.() ?? -1),
+      hz: s?.hz ?? 0,
+      delayP50: Math.round(s?.delayP50Ms ?? -1),
+      delayP95: Math.round(s?.delayP95Ms ?? -1),
+      clockMisses: s?.clockMisses ?? 0,
+    });
+    const every = options.reportEveryMs ?? 1000;
+    if (every > 0) reportTimer = setTimer(report, every);
+  }
+
+  function begin(): Promise<void> {
+    started = true;
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      let timer: unknown = null;
+      const finish = (err: Error | null): void => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null) clearTimer(timer);
+        if (err) reject(err);
+        else {
+          resolve();
+          if ((options.reportEveryMs ?? 1000) > 0) report();
+        }
+      };
+      unsub = link.subscribe((m, arrival) => {
+        if (stopped) return;
+        if (m.t === 'status') {
+          if (m.delegate) delegate = m.delegate;
+          // "running" only means the model is loaded: the first pose (sent for every
+          // camera frame, with or without a body) shows that the camera works too.
+          if (m.state === 'error') {
+            finish(
+              new WebcamTrackingError(
+                m.code ?? 'tracking_failed',
+                m.message ?? 'The app could not start body tracking.',
+              ),
+            );
+          }
+          return;
+        }
+        finish(null); // a pose also means it runs
+        onPose(m, arrival);
+      });
+      timer = setTimer(
+        () =>
+          finish(
+            new WebcamTrackingError('tracking_failed', 'The app did not start body tracking.'),
+          ),
+        options.startTimeoutMs ?? NATIVE_START_TIMEOUT_MS,
+      );
+      link.send({ t: 'start', task: 'body' });
+    });
+  }
+
+  return {
+    start(): Promise<void> {
+      if (stopped) return Promise.reject(new Error('tracking was stopped'));
+      starting ??= begin();
+      return starting;
+    },
+    stop(): void {
+      if (stopped) return;
+      stopped = true;
+      if (reportTimer !== null) clearTimer(reportTimer);
+      reportTimer = null;
+      unsub?.();
+      listeners.clear();
+      if (started) link.send({ t: 'stop' });
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getStats: () => ({ scheduler: null, fallbackReason: null }),
+    getNativeStats: stats,
+  };
+}
+
+/** Frames per second the page draws, from requestAnimationFrame (null outside a browser). */
+export function createFpsMeter(): { read(): number | null; stop(): void } {
+  if (typeof requestAnimationFrame === 'undefined') return { read: () => null, stop: () => {} };
+  const stamps: number[] = [];
+  let handle = 0;
+  let running = true;
+  const loop = (t: number): void => {
+    if (!running) return;
+    stamps.push(t);
+    while (stamps.length > 0 && stamps[0]! < t - 1000) stamps.shift();
+    handle = requestAnimationFrame(loop);
+  };
+  handle = requestAnimationFrame(loop);
+  return {
+    read: () => stamps.length,
+    stop(): void {
+      running = false;
+      cancelAnimationFrame(handle);
+    },
+  };
+}

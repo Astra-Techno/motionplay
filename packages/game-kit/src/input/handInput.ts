@@ -66,7 +66,15 @@ export interface TrackingStatsView {
    * Where inference runs; null before tracking started or in mock mode. `phone-direct`: the
    * phone tracks and most results come straight over the WebRTC data channel, not the server.
    */
-  readonly backend?: 'worker' | 'main' | 'phone' | 'phone-direct' | null;
+  readonly backend?: 'worker' | 'main' | 'phone' | 'phone-direct' | 'native' | null;
+  /** Inside the Android app: its GPU/CPU choice and camera-to-game delay. */
+  readonly native?: {
+    readonly delegate: string | null;
+    readonly delayP50Ms: number;
+    readonly delayP95Ms: number;
+    readonly width: number;
+    readonly height: number;
+  };
   readonly diag?: TrackingDiagnostics;
 }
 

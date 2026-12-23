@@ -21,6 +21,7 @@ import {
 } from '../transport/activeConnection';
 import type { HostPairingSnapshot } from '../transport/session';
 import { diagLog } from '../diag/remoteLog';
+import { isNativeApp } from '../input/nativeApp';
 import { useAppInfo } from '../game/registry';
 
 const router = useRouter();
@@ -28,12 +29,17 @@ const route = useRoute();
 const { games } = useAppInfo();
 const game = games.find((g) => g.id === route.query['game']) ?? games[0]!;
 
+/** Inside the Android app: the app tracks its own camera, so that is "this device". */
+const inApp = isNativeApp();
 const hasWebcam = ref<boolean | null>(null); // null while detecting
 const last = ref<CameraChoice | null>(loadLastSource());
 const preselected = computed<CameraChoice | null>(() =>
   hasWebcam.value === null ? null : defaultChoice(hasWebcam.value, last.value),
 );
-const order = computed(() => cardOrder(hasWebcam.value === true, last.value));
+// The app has no pairing server, so it offers only its own camera (and the keyboard).
+const order = computed(() =>
+  cardOrder(hasWebcam.value === true, last.value).filter((c) => !inApp || c !== 'phone'),
+);
 const step = ref<'choose' | 'phone'>('choose');
 const localTest = ref(false);
 
@@ -248,8 +254,13 @@ onMounted(async () => {
     void router.replace(gameRoute(game.id, 'phone'));
     return;
   }
+  if (inApp && !route.query['change']) {
+    // The app's camera needs no choice: go straight to the game.
+    void router.replace(gameRoute(game.id, 'webcam'));
+    return;
+  }
   clock = setInterval(() => (nowMs.value = performance.now()), 500);
-  hasWebcam.value = await detectWebcam();
+  hasWebcam.value = inApp ? true : await detectWebcam();
 });
 
 onBeforeUnmount(() => {
@@ -290,7 +301,9 @@ onBeforeUnmount(() => {
               <circle cx="32" cy="27" r="8" />
               <path d="M4 54h56" />
             </svg>
-            <span class="card-title">Use this computer's camera</span>
+            <span class="card-title">{{
+              inApp ? "Use this device's camera" : "Use this computer's camera"
+            }}</span>
             <span v-if="!hasWebcam" class="card-note" data-testid="no-webcam"
               >No camera found on this computer</span
             >
