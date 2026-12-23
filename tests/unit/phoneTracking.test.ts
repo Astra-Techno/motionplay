@@ -27,10 +27,20 @@ import type {
   SignalingEvent,
   SignalingEventMap,
 } from '../../packages/game-kit/src/transport/signaling';
-import type {
-  PhoneTracker,
-  PhoneTrackResult,
+import {
+  phoneBackendOptions,
+  type PhoneTracker,
+  type PhoneTrackResult,
 } from '../../packages/game-kit/src/input/phoneTracker';
+
+it('only trials a second phone worker for body tracking on larger CPUs', () => {
+  expect(phoneBackendOptions('body', 8)).toEqual({
+    delegateMode: 'auto', parallelism: 2, adaptiveCpu: true,
+  });
+  expect(phoneBackendOptions('body', 4).parallelism).toBe(1);
+  expect(phoneBackendOptions('body', NaN).parallelism).toBe(1);
+  expect(phoneBackendOptions('hand', 8).parallelism).toBe(1);
+});
 
 const TOKEN = 'abcdefghijklmnopqrstuA';
 
@@ -245,6 +255,25 @@ function feed(
 }
 
 describe('phone: tracking on the phone', () => {
+  it('reads diagnostics only when requested and only from the live tracker', async () => {
+    const p = phoneSetup();
+    const s = await phoneStreaming(p);
+    expect(p.session.getTrackerStats()).toBeNull();
+    s.msg({ type: 'track_request', task: 'body' });
+    await flush();
+    const tracker = p.trackers[0]!;
+    const getStats = vi.fn(() => null);
+    Object.assign(tracker, { getStats });
+    feed(p, tracker, 10, PHONE_TRACK_WARMUP_MS + 5000);
+    expect(p.session.getTracking().state).toBe('running');
+    expect(getStats).not.toHaveBeenCalled();
+    p.session.getTrackerStats();
+    expect(getStats).toHaveBeenCalledTimes(1);
+    p.session.stop();
+    expect(p.session.getTrackerStats()).toBeNull();
+    expect(getStats).toHaveBeenCalledTimes(1);
+  });
+
   it('starts the model on request, then replaces the video with moves once fast enough', async () => {
     const p = phoneSetup();
     const s = await phoneStreaming(p);

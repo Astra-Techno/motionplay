@@ -64,7 +64,7 @@ export function parseGraphicsQuery(value: unknown): GraphicsMode | null {
 // (TV Bro, Chrome asked for the desktop site) send a phone or desktop agent:
 // the TV setting on the home page covers those.
 const TV_WORDS =
-  /\b(android ?tv|google ?tv|smart-?tv|hbbtv|tizen|web0s|webos|netcast|bravia|crkey|chromecast|mibox\d*|mitv|vidaa|roku|viera|aquos|philipstv)\b/i;
+  /\b(android ?tv|google ?tv|smart-?tv|hbbtv|tizen|web0s|webos|netcast|bravia|crkey|chromecast|mibox\d*|mitv|vidaa|roku|viera|aquos|philipstv|lumio vision)\b/i;
 /** Amazon Fire TV models (AFTMM, AFTKA, ...): case-sensitive so ordinary words never match. */
 const FIRE_TV = /\bAFT[A-Z0-9]{1,6}\b/;
 /** A bare "TV" device token, as in "(Linux; Android 9; TV)". */

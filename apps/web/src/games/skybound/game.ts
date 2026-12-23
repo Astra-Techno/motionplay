@@ -1,6 +1,6 @@
 import { watch } from 'vue';
 import { defineGame } from '@mp/game-kit';
-import { Run, type Entity, type Effect } from './run';
+import { Run, cameraDelay, type Entity, type Effect } from './run';
 import { world } from './world';
 import { easy, mode, party, partyRemembered, practice } from './mode';
 import { Demo } from './demo';
@@ -131,9 +131,7 @@ export default defineGame({
       reset();
     });
     game.onMove((m) => {
-      // Camera time stamps are this page's clock when the frame came in, so the age is the
-      // tracking delay. The run caps it and ignores it with the keyboard.
-      const late = body ? (performance.now() - m.timestampMs) * 0.001 : 0;
+      const late = body ? cameraDelay(performance.now(), m.timestampMs, m.inferenceMs) : 0;
       if (m.type === 'dodge') {
         // With a camera the lane follows where the player stands instead.
         if (!body) r.input(m.side);

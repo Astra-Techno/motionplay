@@ -7,7 +7,8 @@
  *   "start"), so whoever starts the game is the one being followed.
  * - Locked (from the countdown until the round ends): follows only the locked player. While they
  *   are hidden or out of view nobody is followed, and they are taken back once someone of their
- *   size stands near the spot where they were last seen.
+ *   size stands near the spot where they were last seen. If the lock was carried off by a passer
+ *   (the model mixed the two bodies up), it returns to the person standing at the player's spot.
  *
  * Bodies are compared by where their shoulders are and by their size, both in the picture's own
  * units (x scaled by the aspect, so across and down measure the same), and distances in the
@@ -98,10 +99,20 @@ interface Candidate {
 const aspectOf = (d: BodyDetection) =>
   d.sourceHeight > 0 && d.sourceWidth > 0 ? d.sourceWidth / d.sourceHeight : 1;
 
-/** Don't predict through a long gap or put a delay in the single-player input path. */
-const predictionMs = 100;
+/** A 5–7 Hz phone delivers a result every 143–200 ms, before jitter. */
+const predictionMs = 250;
+/** Near-ties in torso lengths are too ambiguous to steer from. */
+const matchMargin = 0.1;
 /** For a shifted view, confirm a stationary player before changing the lock's reference. */
 const rotationHoldMs = 150;
+/** How slowly the player's usual spot follows them: a passer is gone long before it moves. */
+const homeTauMs = 6000;
+/** The followed body is this far (torso lengths) from the usual spot: farther than a dodge. */
+const awayGate = 2;
+/** Someone must stand at the player's spot this long before the lock returns to them. */
+const homeHoldMs = 300;
+/** Returning to the player's spot needs a closer size match than following does. */
+const homeSizeRatio = 1.35;
 
 export function bodySignature(
   d: BodyDetection,
@@ -144,12 +155,12 @@ export class PlayerLock {
   private rotation: { s: BodySignature; aspect: number; since: TimestampMs } | null = null;
   /** Another person holding a hand up, and since when (unlocked only). */
   private challenger: { x: number; y: number; size: number; since: TimestampMs } | null = null;
-  /**
-   * Where the other people stood when the player was last picked. At a few frames a second a
-   * quick sideways step can land the player nearer a bystander's spot than their own last one;
-   * a body still standing where a bystander was is that bystander.
-   */
-  private others: { list: BodySignature[]; t: TimestampMs } | null = null;
+  /** The pose model returns up to two people. Track both paths through a crossing. */
+  private bystander: Followed | null = null;
+  /** Locked only: where the player usually stands, and since when someone is there without us. */
+  private home: { x: number; y: number; size: number; aspect: number; t: TimestampMs } | null =
+    null;
+  private homeSince: TimestampMs | null = null;
 
   constructor(config: Partial<PlayerLockConfig> = {}) {
     this.cfg = { ...defaultPlayerLockConfig, ...config };
@@ -164,8 +175,11 @@ export class PlayerLock {
   /** Let someone else take over again (back on the title or end screen). */
   unlock(): void {
     this.locked = false;
+    this.bystander = null;
     this.overlap = null;
     this.rotation = null;
+    this.home = null;
+    this.homeSince = null;
   }
 
   /** Forget the player entirely (a new player, "re-centre"). */
@@ -177,14 +191,16 @@ export class PlayerLock {
     this.lastT = -Infinity;
     this.locked = false;
     this.challenger = null;
-    this.others = null;
+    this.bystander = null;
+    this.home = null;
+    this.homeSince = null;
   }
 
   /** Expire the last frame without forgetting who the game is waiting for. */
   tick(nowMs: TimestampMs, lostMs: number): void {
     if (nowMs - this.lastT <= lostMs) return;
     this.people = 0;
-    this.others = null;
+    this.bystander = null;
     this.overlap = null;
     this.rotation = null;
     this.challenger = null;
@@ -212,8 +228,8 @@ export class PlayerLock {
     this.people = bodies.length;
     const picked = this.choose(bodies, t, gap);
     if (picked.detection) {
-      const list = bodies.filter((b) => b.d !== picked.detection).map((b) => b.s);
-      this.others = { list, t };
+      const other = bodies.length === 2 && bodies.find((b) => b.d !== picked.detection);
+      this.bystander = other ? this.track(picked.switched ? null : this.bystander, other, t) : null;
     }
     return picked;
   }
@@ -231,7 +247,21 @@ export class PlayerLock {
     if (!match && this.locked && bodies.length === 1)
       match = this.shiftedAfterRotation(bodies[0]!, f, t, gap);
     else this.rotation = null;
-    if (!this.locked) {
+    if (this.locked) {
+      const player = this.atHome(bodies, match, f);
+      if (player) {
+        this.homeSince ??= t;
+        if (t - this.homeSince >= homeHoldMs) {
+          this.follow(player, t);
+          this.bystander = null;
+          this.homeSince = null;
+          return { detection: player.d, switched: false };
+        }
+      } else {
+        this.homeSince = null;
+        if (match) this.updateHome(match, t);
+      }
+    } else {
       const raiser = this.raisedChallenger(bodies, match?.s ?? null, t);
       if (raiser) {
         this.follow(raiser, t);
@@ -246,24 +276,58 @@ export class PlayerLock {
       }
     }
     if (!match) return { detection: null, switched: false };
-    this.keep(f, match, t);
+    this.followed = this.track(f, match, t);
     return { detection: match.d, switched: false };
   }
 
-  private follow({ s, d }: Candidate, t: TimestampMs): void {
-    this.followed = { x: s.x, y: s.y, size: s.size, seenAt: t, aspect: aspectOf(d), vx: 0, vy: 0 };
+  /**
+   * The lock is far from where the player stands (or lost them there) while someone of the
+   * player's size stands at that spot: that is the player, and the lock followed a passer.
+   */
+  private atHome(
+    bodies: readonly Candidate[],
+    match: Candidate | null,
+    f: Followed,
+  ): Candidate | null {
+    const h = this.home;
+    if (!h) return null;
+    const far = (p: { x: number; y: number }) => Math.hypot(p.x - h.x, p.y - h.y) / h.size;
+    if (far(match?.s ?? f) <= awayGate) return null;
+    let best: Candidate | null = null;
+    for (const b of bodies) {
+      if (b === match || Math.abs(aspectOf(b.d) / h.aspect - 1) > 0.02) continue;
+      if (far(b.s) > this.cfg.rejoinGate || !this.sameSize(b.s.size, h.size, homeSizeRatio))
+        continue;
+      if (!best || far(b.s) < far(best.s)) best = b;
+    }
+    return best;
+  }
+
+  private updateHome({ d, s }: Candidate, t: TimestampMs): void {
+    const h = this.home;
+    const aspect = aspectOf(d);
+    if (!h || Math.abs(aspect / h.aspect - 1) > 0.02) {
+      this.home = { x: s.x, y: s.y, size: s.size, aspect, t };
+      return;
+    }
+    const k = 1 - Math.exp(-Math.min(t - h.t, defaultBodyConfig.lostMs) / homeTauMs);
+    h.x += (s.x - h.x) * k;
+    h.y += (s.y - h.y) * k;
+    h.size += (s.size - h.size) * k;
+    h.t = t;
+  }
+
+  private follow(match: Candidate, t: TimestampMs): void {
+    this.followed = this.track(null, match, t);
     this.overlap = null;
     this.challenger = null;
   }
 
-  private keep(f: Followed, match: Candidate, t: TimestampMs): void {
-    const aspect = aspectOf(match.d);
-    if (Math.abs(aspect / f.aspect - 1) > 0.02) {
-      // BodyMotion remeasures the standing pose on the same frame. Keep the round locked.
-      this.follow(match, t);
-      return;
+  private track(f: Followed | null, { d, s }: Candidate, t: TimestampMs): Followed {
+    const aspect = aspectOf(d);
+    if (!f || Math.abs(aspect / f.aspect - 1) > 0.02) {
+      return { x: s.x, y: s.y, size: s.size, seenAt: t, aspect, vx: 0, vy: 0 };
     }
-    const { s } = match;
     const elapsed = t - f.seenAt;
     const k = 1 - Math.exp(-elapsed / this.cfg.sizeTauMs);
     f.vx = elapsed <= predictionMs ? (s.x - f.x) / elapsed : 0;
@@ -273,6 +337,7 @@ export class PlayerLock {
     f.x = s.x;
     f.y = s.y;
     f.seenAt = t;
+    return f;
   }
 
   private sameSize(a: number, b: number, ratio = this.cfg.sizeRatio): boolean {
@@ -328,6 +393,38 @@ export class PlayerLock {
     return null;
   }
 
+  /** The player can reverse a dodge in one sample, so also allow their last
+   * position with a small penalty. A passer continues along their own path. */
+  private pathCost(s: BodySignature, f: Followed, t: TimestampMs): number {
+    const dt = t - f.seenAt;
+    const dx = s.x - f.x;
+    const dy = s.y - f.y;
+    const stopped = Math.hypot(dx, dy) / f.size;
+    if (dt > defaultBodyConfig.lostMs || (!f.vx && !f.vy)) return stopped;
+    // A burst of very close timestamps must not project the next shoulder
+    // position clear across the camera view.
+    const ms = Math.min(dt, (this.cfg.rejoinGate * f.size) / Math.hypot(f.vx, f.vy));
+    const moving = Math.hypot(dx - f.vx * ms, dy - f.vy * ms) / f.size;
+    return f === this.followed ? Math.min(moving, stopped + 0.25) : moving;
+  }
+
+  /** A lone result during occlusion can be the passer. Keep following their
+   * path even outside the player's gate. A tie leaves both paths unchanged. */
+  private singleCandidate(
+    b: Candidate,
+    f: Followed,
+    other: Followed | null,
+    eligible: boolean,
+    t: TimestampMs,
+  ): Candidate | null {
+    const s = b.s;
+    if (!other || !this.sameSize(s.size, other.size)) return eligible ? b : null;
+    const cost = eligible ? this.pathCost(s, f, t) + Math.abs(s.size - f.size) / f.size : Infinity;
+    const alternative = this.pathCost(s, other, t) + Math.abs(s.size - other.size) / other.size;
+    if (alternative + matchMargin < cost) this.bystander = this.track(other, b, t);
+    return cost + matchMargin < alternative ? b : null;
+  }
+
   /** Gate by actual displacement. Prediction only ranks competing detections. */
   private closest(bodies: readonly Candidate[], f: Followed, t: TimestampMs): Candidate | null {
     const c = this.cfg;
@@ -339,25 +436,27 @@ export class PlayerLock {
       : Math.min(c.followGate + (c.followSpeed * dt) / 1000, Math.max(c.followGate, c.rejoinGate));
     const overlap = rotated ? null : this.overlap;
     this.overlap = null;
-    const predict = dt <= predictionMs && !rotated ? dt : 0;
-    const px = f.x + f.vx * predict;
-    const py = f.y + f.vy * predict;
+    const other =
+      this.locked &&
+      !rotated &&
+      this.bystander &&
+      t - this.bystander.seenAt <= defaultBodyConfig.lostMs
+        ? this.bystander
+        : null;
     let best: Candidate | null = null;
     let second: Candidate | null = null;
     let bestCost = Infinity;
     let secondCost = Infinity;
-    const claimed = this.claimedByOthers(bodies, { x: px, y: py }, t, rotated);
     for (const b of bodies) {
       const s = b.s;
-      if (!rotated && !this.sameSize(s.size, f.size)) continue;
-      if (claimed.has(b)) continue;
       const distance = rotated
         ? this.rotatedCost(s, f, ratio)
         : Math.hypot(s.x - f.x, s.y - f.y) / f.size;
-      if (distance > gate) continue;
-      if (bodies.length === 1) return b;
-      let cost = rotated ? distance : Math.hypot(s.x - px, s.y - py) / f.size;
-      if (overlap && dt <= predictionMs) {
+      const eligible = distance <= gate && (rotated || this.sameSize(s.size, f.size));
+      if (bodies.length === 1) return this.singleCandidate(b, f, other, eligible, t);
+      if (!eligible) continue;
+      let cost = rotated ? distance : this.pathCost(s, f, t);
+      if (overlap && !other && dt <= defaultBodyConfig.lostMs) {
         // Which candidate's path passed through a shoulder position in the ambiguous frame?
         const fraction = (overlap.t - f.seenAt) / dt;
         const x = f.x + (s.x - f.x) * fraction;
@@ -369,6 +468,13 @@ export class PlayerLock {
         cost = 0.2 * cost + error / ((1 - fraction) * f.size);
       }
       cost += Math.abs(s.size - f.size) / f.size;
+      if (other && bodies.length === 2) {
+        // Compare both complete assignments. Nearest to the old player position
+        // alone picks the passer when the two exchange places between samples.
+        const remaining = bodies[bodies[0] === b ? 1 : 0]!.s;
+        cost +=
+          this.pathCost(remaining, other, t) + Math.abs(remaining.size - other.size) / other.size;
+      }
       if (cost < bestCost) {
         second = best;
         secondCost = bestCost;
@@ -383,39 +489,15 @@ export class PlayerLock {
       const a = best.s;
       const b = second.s;
       const touching = Math.hypot(a.x - b.x, a.y - b.y) < 0.5 * f.size;
-      const uncertain = secondCost - bestCost < 0.1;
-      const noDirection = Math.hypot(px - f.x, py - f.y) < 0.08 * f.size;
-      if (uncertain || (!overlap && touching && noDirection && dt <= predictionMs)) {
+      const uncertain = secondCost - bestCost < matchMargin;
+      const noDirection = Math.hypot(f.vx, f.vy) * dt < 0.08 * f.size;
+      if (uncertain || (!other && !overlap && touching && noDirection && dt <= predictionMs)) {
         // Hold the previous pose briefly instead of starting a move from the wrong body.
         this.overlap = { first: a, second: b, t };
         return null;
       }
     }
     return best;
-  }
-
-  /**
-   * Each bystander claims the one body nearest their last spot, if it is clearly nearer them than
-   * where the player is expected (`p`). Ties go to the player, so crossings stay with prediction.
-   */
-  private claimedByOthers(
-    bodies: readonly Candidate[],
-    p: { x: number; y: number },
-    t: TimestampMs,
-    rotated: boolean,
-  ): Set<Candidate> {
-    const claimed = new Set<Candidate>();
-    const o = this.others;
-    if (rotated || bodies.length < 2 || !o || t - o.t > defaultBodyConfig.lostMs) return claimed;
-    const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number =>
-      Math.hypot(a.x - b.x, a.y - b.y);
-    for (const other of o.list) {
-      let nearest: Candidate | null = null;
-      for (const b of bodies)
-        if (!nearest || dist(b.s, other) < dist(nearest.s, other)) nearest = b;
-      if (nearest && dist(nearest.s, other) < 0.5 * dist(nearest.s, p)) claimed.add(nearest);
-    }
-    return claimed;
   }
 
   private largest<B extends { s: BodySignature }>(bodies: readonly B[]): B | null {

@@ -3,7 +3,7 @@ import type { FrameProvider, HandDetection, VideoFrameSample } from '../src/type
 import { FrameScheduler } from '../src/tracking/frameScheduler';
 import type { DelegateReport } from '../src/tracking/delegateSelect';
 import type { BackendFrame, TrackingBackend } from '../src/tracking/landmarkerClient';
-import { ParallelBackend } from '../src/tracking/parallelBackend';
+import { CpuTrackerTrial, ParallelBackend } from '../src/tracking/parallelBackend';
 
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
@@ -13,13 +13,14 @@ class Manual implements TrackingBackend {
   readonly fallbackReason = null;
   delegateReport: DelegateReport | null = null;
   closed = false;
+  result: HandDetection[] = [];
   readonly seen: number[] = [];
   readonly open: { ok: () => void; fail: () => void }[] = [];
   init = (): Promise<void> => Promise.resolve();
   detect(f: BackendFrame): Promise<HandDetection[]> {
     this.seen.push(f.timestampMs);
     return new Promise((res, rej) =>
-      this.open.push({ ok: () => res([]), fail: () => rej(new Error('boom')) }),
+      this.open.push({ ok: () => res(this.result), fail: () => rej(new Error('boom')) }),
     );
   }
   close(): void {
@@ -31,6 +32,84 @@ const frame = (timestampMs: number): BackendFrame => ({
   timestampMs,
   sourceWidth: 640,
   sourceHeight: 360,
+});
+
+describe('adaptive CPU tracking', () => {
+  function replay() {
+    const trial = new CpuTrackerTrial();
+    let now = 0;
+    function feed(n: number, interval: number, duration: number, parallel = true, visible = true) {
+      for (let i = 0; i < n; i++) {
+        now += interval;
+        trial.observe(now - duration, now, duration, parallel, visible);
+      }
+    }
+    return { trial, feed };
+  }
+
+  it('keeps one worker for a fast phone, an empty scene or a short spike', () => {
+    const { trial, feed } = replay();
+    feed(30, 167, 144, false, false);
+    feed(14, 33, 20, false);
+    feed(5, 167, 144, false);
+    expect(trial.shouldStart).toBe(false);
+  });
+
+  it('keeps faster delivery across a noisy window, backs off under sustained contention', () => {
+    const { trial, feed } = replay();
+    feed(14, 167, 144, false);
+    expect(trial.shouldStart).toBe(true);
+    feed(15, 95, 150);
+    feed(12, 105, 190);
+    feed(12, 95, 150);
+    feed(12, 105, 190);
+    expect(trial.stopped).toBe(false);
+    feed(12, 105, 190);
+    expect(trial.stopped).toBe(true);
+  });
+
+  it('retires an extra when delivery fails to improve or latency spikes severely', () => {
+    for (const [interval, cost, samples] of [[158, 148, 27], [120, 230, 15]] as const) {
+      const { trial, feed } = replay();
+      feed(14, 167, 144, false);
+      feed(samples, interval, cost);
+      expect(trial.stopped).toBe(true);
+    }
+  });
+
+  it('does not count out-of-order results toward the improved delivery rate', () => {
+    const { trial, feed } = replay();
+    feed(14, 167, 144, false);
+    for (let i = 0; i < 27; i++) {
+      const at = 2500 + i * 90;
+      const duration = i % 2 ? 192 : 96;
+      trial.observe(at - duration, at, duration, true, true);
+    }
+    expect(trial.stopped).toBe(true);
+  });
+
+  it('releases a redundant worker and never starts it again while the primary keeps running', async () => {
+    let t = 0;
+    const primary = new Manual();
+    primary.result = [{} as HandDetection];
+    const extra = new Manual();
+    const create = vi.fn(() => Promise.resolve(extra));
+    const p = new ParallelBackend(primary, create, 2, new CpuTrackerTrial(), () => t);
+    for (let i = 0; i < 50; i++) {
+      const pending = p.detect(frame(t));
+      t += 144;
+      primary.open.at(-1)!.ok();
+      await pending;
+      t += 23;
+      if (i === 13) expect(p.capacity).toBe(1);
+      if (i === 15) expect(p.capacity).toBe(2);
+    }
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(p.capacity).toBe(1);
+    expect(extra.closed).toBe(true);
+    expect(primary.closed).toBe(false);
+    p.close();
+  });
 });
 
 describe('ParallelBackend', () => {

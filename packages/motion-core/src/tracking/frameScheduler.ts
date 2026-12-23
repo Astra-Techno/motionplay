@@ -162,6 +162,11 @@ const DOWN_UTILISATION = 0.9;
 const UP_UTILISATION = 0.6;
 const HZ_UP_STEP = 2;
 
+/** Trim on writes too, since a phone can play for hours without querying diagnostics. */
+function expireRateSamples(times: number[], now: number): void {
+  while (times.length && times[0]! < now - 1000) times.shift();
+}
+
 function defaultCreateBitmap(
   image: FrameImageSource,
   width: number,
@@ -199,7 +204,7 @@ export class FrameScheduler<D = HandDetection> {
   private runCounter = 0;
   private lastTs = -Infinity;
   private framesReceived = 0;
-  private arrivals: number[] = [];
+  private readonly arrivals: number[] = [];
   private adaptedDelegate: TrackingBackend['delegate'] = null;
   private adaptedCapacity = 1;
   /** Newest timestamp handed to the backend / delivered to listeners (both only move forward). */
@@ -239,7 +244,7 @@ export class FrameScheduler<D = HandDetection> {
   private lastAgeMs = 0;
   private lastWidth: number;
   private lastHeight: number;
-  private completions: number[] = [];
+  private readonly completions: number[] = [];
   private unsubs: Unsubscribe[] = [];
   private readonly listeners = new Set<(f: DetectionFrame<D>) => void>();
 
@@ -300,8 +305,8 @@ export class FrameScheduler<D = HandDetection> {
 
   getStats(): TrackingStats {
     const t = this.now();
-    this.completions = this.completions.filter((c) => t - c <= 1000);
-    this.arrivals = this.arrivals.filter((c) => t - c <= 1000);
+    expireRateSamples(this.completions, t);
+    expireRateSamples(this.arrivals, t);
     const sinceProgress = t - Math.max(this.lastCompletionAt, this.firstArrivalAt);
     const stalled = this.arrivals.length > 0 && sinceProgress > STALL_REPORT_MS;
     const r = this.reasons;
@@ -384,6 +389,7 @@ export class FrameScheduler<D = HandDetection> {
     if (this.paused) return;
     const now = this.now();
     this.framesReceived++;
+    expireRateSamples(this.arrivals, now);
     this.arrivals.push(now);
     if (this.firstArrivalAt === -Infinity) this.firstArrivalAt = now;
     this.srcW = frame.sourceWidth;
@@ -542,6 +548,7 @@ export class FrameScheduler<D = HandDetection> {
       this.lastHeight = h;
       this.lastHands = detections.length;
       this.completed++;
+      expireRateSamples(this.completions, done);
       this.completions.push(done);
       this.statWindow.push(inferenceMs);
       if (this.statWindow.length > AVG_WINDOW) this.statWindow.shift();

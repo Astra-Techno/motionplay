@@ -312,6 +312,22 @@ describe('FrameScheduler', () => {
     expect(s.out[0]!.inferenceMs).toBe(12);
   });
 
+  it('bounds both rate windows when a phone runs without a diagnostics reader', async () => {
+    const s = setup();
+    s.backend.autoLatency = 1;
+    await drive(s, 30_000, 30);
+    // Read the retained counts before getStats(), which also expires old timestamps.
+    const arrivals = s.scheduler['arrivals'].length;
+    const completions = s.scheduler['completions'].length;
+    expect(arrivals).toBeLessThanOrEqual(31);
+    expect(completions).toBeLessThanOrEqual(26);
+    expect(s.scheduler.getStats()).toMatchObject({ inputHz: arrivals, trackingHz: completions });
+    expect(s.scheduler.getStats().completedFrames).toBeGreaterThan(600);
+    s.clock.t += 1001;
+    expect(s.scheduler.getStats()).toMatchObject({ inputHz: 0, trackingHz: 0 });
+    s.scheduler.stop();
+  });
+
   it('stop releases the subscription and backend, and is idempotent', async () => {
     const s = setup();
     s.provider.emit();

@@ -63,6 +63,8 @@ export type BodyMove =
 export type BodyEvent = BodyMove & {
   readonly sequence: number;
   readonly timestampMs: TimestampMs;
+  /** Time spent running the detector, even when the capture clock belongs to a phone. */
+  readonly inferenceMs?: number;
 };
 
 export interface BodyJointView extends Vec2 {

@@ -28,7 +28,7 @@ import {
   type TrackTask,
   type TrackUnavailableReason,
 } from '../../../shared/src/index';
-import type { Unsubscribe } from '@mp/motion-core';
+import type { TrackingStats, Unsubscribe } from '@mp/motion-core';
 import { CameraError, type CameraController, type WakeLockController } from './camera';
 import type {
   HostPeerFactory,
@@ -730,6 +730,8 @@ export interface PhoneSession {
   switchCamera(): Promise<void>;
   canSwitchCamera(): Promise<boolean>;
   getLocalStream(): MediaStream | null;
+  /** Live scheduler counters for opt-in diagnostics, independent of the startup speed check. */
+  getTrackerStats(): TrackingStats | null;
   /** Tracking on this phone: `running` means moves are sent and video is paused. */
   getTracking(): PhoneTrackingInfo;
   subscribeTracking(listener: (info: PhoneTrackingInfo) => void): Unsubscribe;
@@ -886,6 +888,7 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   function judgeSpeed(task: TrackTask): void {
     if (tracker === null || tracking.task !== task || tracking.state !== 'starting') return;
     const hz = measuredHz();
+    trackArrivals.length = 0;
     if (hz < PHONE_TRACK_MIN_HZ) {
       trackingUnavailable(task, 'too_slow');
       return;
@@ -898,8 +901,8 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   function onTrackResult(task: TrackTask, result: PhoneTrackResult): void {
     if (result.detections.task !== task) return;
     const t = now();
-    trackArrivals.push(t);
     if (tracking.state === 'starting') {
+      trackArrivals.push(t);
       if (trackerLoadedAt !== null && t - trackerLoadedAt >= PHONE_TRACK_WARMUP_MS)
         judgeSpeed(task);
       return;
@@ -1398,6 +1401,7 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
       return (await camera?.canSwitch()) ?? false;
     },
     getLocalStream: () => camera?.getStream() ?? null,
+    getTrackerStats: () => tracker?.getStats?.() ?? null,
     getTracking: () => tracking,
     subscribeTracking(listener) {
       trackingListeners.add(listener);

@@ -14,6 +14,7 @@ import {
   easySpacing,
   easySpeed,
   easyMaxLate,
+  cameraDelay,
 } from '../../apps/web/src/games/skybound/run';
 
 function approach(kind: Hazard, body = false) {
@@ -23,6 +24,14 @@ function approach(kind: Hazard, body = false) {
   return r;
 }
 describe('Skybound course', () => {
+  it('uses the detector time as a floor for delayed jumps without adding it to camera age', () => {
+    expect(cameraDelay(1000, 953, 144)).toBe(0.144);
+    expect(cameraDelay(1000, 810, 144)).toBe(0.19);
+    expect(cameraDelay(1000, 975)).toBe(0.025);
+    const run = new Run(seededRandom(42), undefined, true, false, true);
+    run.input('jump', cameraDelay(1000, 953, 144));
+    expect(run.y).toBeGreaterThan(1);
+  });
   it.each([0, easyMaxLate])(
     'can finish Easy by following the cues with %ss camera delay',
     (late) => {

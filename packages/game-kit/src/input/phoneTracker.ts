@@ -12,6 +12,7 @@ import {
   type BodyDetection,
   type DetectionPipeline,
   type HandDetection,
+  type TrackingStats,
   type Unsubscribe,
 } from '@mp/motion-core';
 import type { TrackDetections, TrackTask } from '../../../shared/src/index';
@@ -31,6 +32,7 @@ export interface PhoneTracker {
   start(task: TrackTask, stream: MediaStream): Promise<void>;
   /** The camera was switched or restarted: track the new stream. */
   setStream(stream: MediaStream): void;
+  getStats?(): TrackingStats | null;
   /** Idempotent. Releases the model; the camera stays (it belongs to the session). */
   stop(): void;
   subscribe(listener: (result: PhoneTrackResult) => void): Unsubscribe;
@@ -38,7 +40,52 @@ export interface PhoneTracker {
 
 export type PhoneTrackerFactory = () => PhoneTracker;
 
-/** The browser tracker. One model run at a time: a phone has few cores to spare. */
+/** Explicit allowlist. Exclude poses, frames and free-form backend error messages. */
+export function phoneTrackerDiagnostics(s: TrackingStats) {
+  const report = s.delegateReport;
+  const measured = s.completedFrames > 0;
+  return {
+    backend: s.backend,
+    delegate: s.delegate,
+    delegateReason: report?.reason ?? null,
+    benchmarking: report?.benchmarking ?? false,
+    gpuMedianMs: report?.gpuMedianMs ?? null,
+    cpuMedianMs: report?.cpuMedianMs ?? null,
+    trackers: s.trackers,
+    inputHz: s.inputHz,
+    trackingHz: s.trackingHz,
+    targetHz: s.targetHz,
+    sourceWidth: s.sourceWidth,
+    sourceHeight: s.sourceHeight,
+    inferenceWidth: measured ? s.inferenceWidth : null,
+    inferenceHeight: measured ? s.inferenceHeight : null,
+    inferenceMs: measured ? s.inferenceMs : null,
+    inferenceAvgMs: measured ? s.inferenceAvgMs : null,
+    // Arrival at the phone scheduler through the latest completion. Excludes transport and TV.
+    frameAgeMs: measured ? s.frameAgeMs : null,
+    people: measured ? s.lastHandCount : null,
+    completedFrames: s.completedFrames,
+    droppedFrames: s.droppedFrames,
+    busy: s.dropReasons.busy,
+    tooOld: s.dropReasons.tooOld,
+    late: s.dropReasons.late,
+    error: s.dropReasons.error,
+    timeout: s.dropReasons.timeout,
+    nonIncreasing: s.dropReasons.nonIncreasing,
+    restarting: s.dropReasons.restarting,
+    backendRestarts: s.backendRestarts,
+    stalled: s.stalled,
+    paused: s.paused,
+  };
+}
+
+/** Only test concurrent inference on larger CPUs. Always keep both body candidates. */
+export function phoneBackendOptions(task: TrackTask, cores: number) {
+  const adaptiveCpu = task === 'body' && cores >= 6;
+  return { delegateMode: 'auto', parallelism: adaptiveCpu ? 2 : 1, adaptiveCpu } as const;
+}
+
+/** The browser tracker. */
 export function createPhoneTracker(): PhoneTracker {
   const listeners = new Set<(r: PhoneTrackResult) => void>();
   let provider: RemoteVideoFrameProvider | null = null;
@@ -58,7 +105,7 @@ export function createPhoneTracker(): PhoneTracker {
     async start(task, stream): Promise<void> {
       if (stopped || pipeline) throw new Error('This tracker was already started.');
       provider = new RemoteVideoFrameProvider(stream);
-      const backendOptions = { delegateMode: 'auto', parallelism: 1 } as const;
+      const backendOptions = phoneBackendOptions(task, navigator.hardwareConcurrency);
       const config = defaultMotionConfig.tracking;
       if (task === 'body') {
         const p = createDetectionPipeline<BodyDetection>(provider, {
@@ -106,6 +153,7 @@ export function createPhoneTracker(): PhoneTracker {
     setStream(stream): void {
       provider?.setStream(stream);
     },
+    getStats: () => pipeline?.getStats().scheduler ?? null,
     stop(): void {
       if (stopped) return;
       stopped = true;

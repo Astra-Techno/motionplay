@@ -10,7 +10,7 @@ import {
   type PhoneSnapshot,
   type PhoneTrackingInfo,
 } from '../transport/session';
-import { createPhoneTracker } from '../input/phoneTracker';
+import { createPhoneTracker, phoneTrackerDiagnostics } from '../input/phoneTracker';
 import { SignalingClient } from '../transport/signaling';
 import { diagLog, isRemoteLogOn, livePeers, rtcVideoStats } from '../diag/remoteLog';
 
@@ -205,6 +205,9 @@ function logPhone(): void {
     facing: st?.facingMode ?? null,
     hidden: document.hidden,
   });
+  const stats = session.getTrackerStats();
+  if (stats)
+    diagLog('phone_tracker', { task: tracking.value.task, ...phoneTrackerDiagnostics(stats) });
   for (const pc of livePeers) void rtcVideoStats(pc).then((r) => diagLog('rtc_out', r));
 }
 

@@ -36,8 +36,10 @@ export interface CameraController {
 
 export const PREFERRED_VIDEO: MediaTrackConstraints = {
   facingMode: { ideal: 'environment' },
-  width: { ideal: 1280 },
-  height: { ideal: 720 },
+  // Match the tracker's largest input. Avoid capturing four times the pixels
+  // only to downsample them on a phone also running the pose model.
+  width: { ideal: 640 },
+  height: { ideal: 360 },
   frameRate: { ideal: 30 },
 };
 

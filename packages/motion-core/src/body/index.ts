@@ -60,7 +60,10 @@ export function createBodyTracking(
   pipeline.subscribe((result) => {
     const pick = lock.pick(result.detections, result.timestampMs);
     if (pick.switched) motion.reset(); // someone else: measure their standing pose
-    const frame = motion.update(pick.detection, result.timestampMs);
+    const sample = motion.update(pick.detection, result.timestampMs);
+    const frame = sample.events.length
+      ? { state: sample.state, events: sample.events.map((e) => ({ ...e, inferenceMs: result.inferenceMs })) }
+      : sample;
     for (const l of [...listeners]) l(frame);
   });
   return {

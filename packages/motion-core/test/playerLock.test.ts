@@ -168,6 +168,116 @@ describe('PlayerLock', () => {
     });
   });
 
+  it.each([143, 167, 200])(
+    'follows the same person as two paths cross between portrait frames %i ms apart',
+    (step) => {
+      const lock = new PlayerLock();
+      lock.pick([person({ ...PLAYER, x: 0.26 }, 0, true)], 0);
+      lock.lock();
+      for (let i = 1; i <= 6; i++) {
+        const t = i * step;
+        const player = person({ ...PLAYER, x: 0.26 + i * 0.08 }, t, true);
+        const passer = person({ x: 0.83 - i * 0.08, size: 0.155 }, t, true);
+        const picked = lock.pick(i % 2 ? [player, passer] : [passer, player], t);
+        expect(picked.detection === player, `wrong player on frame ${i}`).toBe(true);
+        expect(picked.switched).toBe(false);
+      }
+    },
+  );
+
+  it('does not adopt a visible bystander even if the player is hidden for over a second', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER, 0, true)], 0);
+    lock.lock();
+    const at = (t: number) => person({ ...PLAYER, x: 0.71, handUp: true }, t, true);
+    lock.pick([at(167), person(PLAYER, 167, true)], 167);
+    for (let i = 2; i <= 10; i++) {
+      const t = i * 167;
+      expect(lock.pick([at(t)], t).detection === null).toBe(true);
+      expect(lock.getView()).toEqual({ locked: true, following: false, people: 1 });
+    }
+    const player = person({ ...PLAYER, x: 0.47 }, 1850, true);
+    expect(lock.pick([at(1850), player], 1850).detection).toBe(player);
+  });
+
+  it('remembers a bystander at the edge as they approach the missing player’s spot', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER, 0, true)], 0);
+    lock.lock();
+    for (const [i, x] of [0.03, 0.04, 0.07, 0.16, 0.25, 0.34, 0.43].entries()) {
+      const t = (i + 1) * 167;
+      const other = person({ ...PLAYER, x }, t, true);
+      const bodies = i === 0 ? [person(PLAYER, t, true), other] : [other];
+      expect(lock.pick(bodies, t).detection === other, `passer on frame ${i}`).toBe(false);
+    }
+  });
+
+  it.each([true, false])(
+    'keeps a player reversing a quick dodge beside a same-size bystander (still visible: %s)',
+    (stillVisible) => {
+      const lock = new PlayerLock();
+      lock.pick([person(PLAYER, 0, true)], 0);
+      lock.lock();
+      for (const [i, x] of [0.5, 0.3, 0.5].entries()) {
+        const t = (i + 1) * 167;
+        const player = person({ ...PLAYER, x }, t, true);
+        const other = person({ ...PLAYER, x: 0.2 }, t, true);
+        const bodies = i < 2 || stillVisible ? [other, player] : [player];
+        expect(lock.pick(bodies, t).detection === player, `wrong player on frame ${i}`).toBe(true);
+      }
+    },
+  );
+
+  it('holds a tie when a moving bystander lands on the player’s spot during a dodge', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER, 0, true)], 0);
+    lock.lock();
+    for (let i = 1; i <= 5; i++) {
+      const t = i * 167;
+      const player = person({ ...PLAYER, x: i === 4 ? 0.7 : 0.5 }, t, true);
+      const passer = person({ ...PLAYER, x: 0.5 + (4 - i) * 0.15, handUp: i === 4 }, t, true);
+      const pick = lock.pick([passer, player], t);
+      if (i === 4) expect(pick.detection).toBeNull();
+      else expect(pick.detection).toBe(player);
+    }
+  });
+
+  it.each([33, 67, 125])(
+    'returns to the player after a passer carried the lock off, %i ms apart',
+    (step) => {
+      // Owner report 2026-12-23 (tablet app): while two people overlap the model can report only
+      // one body, which leaves with the passer; the player is seen again at their own spot.
+      const lock = new PlayerLock();
+      lock.pick([person(PLAYER)], 0);
+      lock.lock();
+      let last: BodyDetection | null = null;
+      for (let t = step; t < 3000; t += step) {
+        const x = 0.5 + Math.max(0, t - 500) * 0.00025;
+        const player = person(PLAYER, t);
+        const passer = person({ ...PLAYER, x }, t);
+        const bodies =
+          t < 500 ? [player] : x < 0.62 ? [passer] : x < 0.95 ? [passer, player] : [player];
+        const picked = lock.pick(bodies, t);
+        expect(picked.switched).toBe(false);
+        last = picked.detection;
+        if (t > 2000) expect(last === player, `player at ${t} ms`).toBe(true);
+      }
+      expect(last).not.toBeNull();
+    },
+  );
+
+  it('stays with a player who walked away from their spot when someone else steps into it', () => {
+    const lock = new PlayerLock();
+    lock.pick([person(PLAYER)], 0);
+    lock.lock();
+    for (let t = STEP; t < 16_000; t += STEP) {
+      const x = 0.5 + 0.25 * Math.min(1, t / 3000);
+      const player = person({ ...PLAYER, x }, t);
+      const other = person(PLAYER, t);
+      expect(lock.pick(t > 12_000 ? [other, player] : [player], t).detection).toBe(player);
+    }
+  });
+
   it('waits for motion evidence at an ambiguous first crossing instead of steering with the passer-by', () => {
     const lock = new PlayerLock();
     lock.pick([person(PLAYER)], 0);
@@ -489,6 +599,38 @@ describe('createBodyTracking with several people', () => {
     expect(frames.every((f) => Math.abs((f.state.placement?.x ?? 0) - 0.5) < 1e-6)).toBe(true);
     expect(tracking.getPlayerLock()).toEqual({ locked: true, following: true, people: 2 });
   });
+
+  it.each([-1, 1])(
+    'ignores the only visible passer during a brief occlusion from direction %i at 6 Hz',
+    (side) => {
+      const fake = fakePipeline();
+      const tracking = createBodyTracking(null, { pipeline: fake.pipeline });
+      const game = new GameSession({ countdownMs: 0 });
+      const events: BodyFrame['events'][number][] = [];
+      tracking.subscribe((f) => events.push(...f.events));
+      let t = 0;
+      const step = 167;
+      for (; t < 1500; t += step) fake.send([person(PLAYER, t, true)], t);
+      expect(game.update(tracking.getState(), step, true).phase).toBe('playing');
+      tracking.lockPlayer();
+      // The passer is the same size and raises a hand while hiding the player.
+      for (const offset of [-0.35, -0.21, -0.07, 0.07, 0.21, 0.35]) {
+        const hidden = Math.abs(offset) < 0.1;
+        const other = person({ ...PLAYER, x: 0.5 + side * offset, handUp: hidden }, t, true);
+        const player = person(PLAYER, t, true);
+        fake.send(hidden ? [other] : offset < 0 ? [other, player] : [player, other], t);
+        expect(tracking.getPlayerLock().following).toBe(!hidden);
+        const state = tracking.getState();
+        expect(state.raised).toBeNull();
+        expect(state.sideways).toBeCloseTo(0);
+        expect(game.update(state, step).phase).toBe('playing');
+        t += step;
+      }
+      expect(events).toEqual([]);
+      fake.send([person({ ...PLAYER, x: 0.69 }, t, true)], t);
+      expect(events.map((e) => e.type)).toEqual(['dodge']);
+    },
+  );
 
   it('measures a new player from scratch when someone else takes over', () => {
     const fake = fakePipeline();

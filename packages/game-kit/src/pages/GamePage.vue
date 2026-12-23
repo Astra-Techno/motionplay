@@ -90,9 +90,18 @@ const prompt = computed(() =>
     ? describePhase(round.value.phase, keyboard !== null)
     : null,
 );
-const hintText = computed(() =>
-  state.value === 'running' && !phoneDown.value ? describeHint(hint.value) : '',
+const missingPlayer = computed(() =>
+  round.value.phase === 'paused' && hint.value === 'no_body' &&
+  people.value?.locked && !people.value.following && people.value.people > 0,
 );
+const hintText = computed(() => {
+  if (state.value !== 'running' || phoneDown.value) return '';
+  if (missingPlayer.value)
+    return people.value?.people === 1
+      ? 'Paused · Return to your starting spot or choose Find me again.'
+      : 'Paused · Let the other person step aside, then return to your spot.';
+  return describeHint(hint.value);
+});
 
 const feetHidden = ref(false);
 /** Where the player stands in the camera picture (camera play), for the guide and the overlay. */
@@ -304,6 +313,17 @@ function show(view: typeof round.value): void {
   panel.value = runtime.panel;
   highlight.value = runtime.highlight;
   message.value = runtime.message;
+}
+
+/** The owner can deliberately recalibrate a lone player without losing the paused run. */
+function findPlayer(event: MouseEvent): void {
+  const lock = camera?.getPlayerLock();
+  if (!camera || !missingPlayer.value || !lock?.locked || lock.following || lock.people !== 1) return;
+  (event.currentTarget as HTMLElement).blur();
+  camera.recentre();
+  camera.lockPlayer();
+  people.value = camera.getPlayerLock();
+  diagLog('player_recentre', { game: entry.id, phase: round.value.phase });
 }
 
 function recentre(event: MouseEvent): void {
@@ -752,6 +772,15 @@ onBeforeUnmount(() => {
       role="status"
     >
       {{ hintText }}
+      <button
+        v-if="missingPlayer && people?.people === 1"
+        class="small-button"
+        type="button"
+        data-testid="find-player"
+        @click="findPlayer"
+      >
+        Find me again
+      </button>
       <progress v-if="hint === 'stand_still'" max="1" :value="readyProgress"></progress>
     </p>
     <p

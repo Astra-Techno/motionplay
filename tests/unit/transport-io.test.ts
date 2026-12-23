@@ -146,7 +146,10 @@ describe('camera', () => {
       wakeLock: undefined,
     });
     await cam.start();
-    expect(gum.mock.calls[0]![0]).toMatchObject({ audio: false });
+    expect(gum.mock.calls[0]![0]).toMatchObject({
+      audio: false,
+      video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 30 } },
+    });
     expect(gum.mock.calls[1]![0]).toEqual({ audio: false, video: true });
     cam.stop();
     expect(t.stop).toHaveBeenCalled();

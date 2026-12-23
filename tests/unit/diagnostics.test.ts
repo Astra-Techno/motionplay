@@ -6,6 +6,7 @@ import {
   trackerRateForQuality,
 } from '../../packages/game-kit/src/input/diagnostics';
 import { EMPTY_HAND, type HandsSnapshot } from '../../packages/game-kit/src/input/handInput';
+import { phoneTrackerDiagnostics } from '../../packages/game-kit/src/input/phoneTracker';
 
 const sched = (over: Partial<TrackingStats> = {}): TrackingStats => ({
   inferenceMs: 30,
@@ -73,6 +74,57 @@ function snap(s: TrackingStats | null, hz = 12): HandsSnapshot {
 }
 
 const quality = { tier: 'high' as const, warm: true, change: null };
+
+describe('phone tracker diagnostics', () => {
+  it('records aggregate worker and processing metrics without model output or free text', () => {
+    const sample = {
+      ...sched({
+        delegate: 'CPU',
+        lastRestartReason: 'private error',
+        delegateReport: {
+          delegate: 'CPU',
+          reason: 'benchmark',
+          benchmarking: false,
+          gpuMedianMs: 80,
+          cpuMedianMs: 36,
+          detail: 'private error',
+        },
+      }),
+      landmarks: [{ x: 0.5, y: 0.5 }],
+    };
+    const record = phoneTrackerDiagnostics(sample);
+    expect(record).toMatchObject({
+      delegate: 'CPU',
+      gpuMedianMs: 80,
+      cpuMedianMs: 36,
+      trackers: 2,
+      inputHz: 29,
+      trackingHz: 12,
+      sourceWidth: 720,
+      sourceHeight: 1280,
+      inferenceWidth: 360,
+      inferenceHeight: 640,
+      inferenceMs: 30,
+      frameAgeMs: 40,
+      people: 1,
+      droppedFrames: 9,
+      busy: 5,
+      late: 3,
+    });
+    expect(JSON.stringify(record)).not.toMatch(/private error|landmarks/);
+  });
+
+  it('withholds placeholder latency and image size until a result completes', () => {
+    expect(phoneTrackerDiagnostics(sched({ completedFrames: 0 }))).toMatchObject({
+      frameAgeMs: null,
+      inferenceMs: null,
+      inferenceWidth: null,
+      inferenceHeight: null,
+      cpuMedianMs: null,
+      gpuMedianMs: null,
+    });
+  });
+});
 
 describe('delegate choice in diagnostics', () => {
   it('reports the chosen delegate, both medians and the reason', () => {

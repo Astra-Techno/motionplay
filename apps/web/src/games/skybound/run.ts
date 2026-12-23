@@ -36,6 +36,11 @@ export const partyTopSpeed = 12.5;
 const partyClear = 8;
 /** Easy, body play: a slower phone camera may report a move this late and still be counted. */
 export const easyMaxLate = 0.2;
+/** The remote clock removes the fastest path's delay, including some detection time.
+ * A pose is at least as old as its own inference. The two estimates overlap. */
+export function cameraDelay(nowMs: number, captureMs: number, inferenceMs = 0): number {
+  return Math.max(0, nowMs - captureMs, inferenceMs) / 1000;
+}
 /** Easy: share of each obstacle's depth that can touch the runner (the rest is forgiven). */
 const easyContact = 0.6;
 /** Where the position guide draws a side lane's start: halfway through laneFor's hysteresis. */

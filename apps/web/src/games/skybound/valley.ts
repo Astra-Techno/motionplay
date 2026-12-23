@@ -22,7 +22,10 @@ class Section {
   // Only the near groves and spray need moving vertices. Bake two quadrature
   // poses once so a travelling wave costs two weights per batch each frame.
   private waves: [number, number, number, number, number][] = [];
-  constructor(private animated = false) {}
+  constructor(
+    private animated = false,
+    private liteCliff = false,
+  ) {}
 
   wave(index: number, phase: number, dx: number, dy: number, dz: number) {
     this.waves.push([index * 3, phase, dx, dy, dz]);
@@ -81,7 +84,8 @@ class Section {
     let bottom = this.ring(x, top - h, z, rx, rz, n, c, h > 2 ? 0.51 : 0.77);
     if (n > 4 && h > 10) {
       // Vary the angle and depth of the seams between basalt layers.
-      for (let i = 1; i <= 4; i++) {
+      const step = this.liteCliff ? 2 : 1;
+      for (let i = step; i <= 4; i += step) {
         const dx = 0.7 * sin(z + i * 1.7),
           dy = top - (5 - i) * h * 0.16;
         const size = rx * (1.03 + 0.12 * sin(i * 2 + z));
@@ -97,7 +101,7 @@ class Section {
   // underside on each leaflet. Shorter ground cover uses a simpler broad blade.
   frond(p: Point, a: number, l: number, h: number, w: number, c: number, palm = false) {
     const [x, y, z] = p;
-    const n = palm ? 11 : 3;
+    const n = palm ? 11 : this.liteCliff ? 2 : 3;
     const height = (t: number) => h * t + 4 * t * (1 - t) * l * (palm ? 0.31 : 0.2);
     const bend = (index: number, t: number) => {
       if (!this.animated) return index;
@@ -432,8 +436,11 @@ export async function valley(stage: Stage) {
     count = 8;
   let seed = 13449;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // On a TV start, bake fewer basalt seams and simpler leaves into the far wall.
+  // Keep the foreground groves and waterfalls intact across every tier.
+  const lite = stage.getTier() === 'lite';
   for (let i = 0; i < count; i++) {
-    const cliff = new Section();
+    const cliff = new Section(false, lite);
     const green = new Section(!stage.reducedMotion);
     const cascade = new Section();
     let plume: Mesh | null = null;

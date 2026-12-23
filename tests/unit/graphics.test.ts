@@ -78,6 +78,19 @@ describe('graphics setting', () => {
     });
   });
 
+  it('starts the LUMIO VISION WebView on lite even though it advertises Mobile', () => {
+    const ua =
+      'Mozilla/5.0 (Linux; Android 14; LUMIO VISION Build/UKN6.260116.151; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/159.0.8154.107 Mobile Safari/537.36';
+    expect(currentGraphics(undefined, ua, memory())).toMatchObject({
+      initialTier: 'lite',
+      antialias: false,
+      locked: false,
+      tvDetected: true,
+    });
+    expect(currentGraphics('full', ua, memory()).initialTier).toBe('high');
+    expect(isTvBrowser(ua.replace('LUMIO VISION', 'VISION'))).toBe(false);
+  });
+
   it('TV and Full detail are fixed, whatever the device', () => {
     expect(resolveGraphics('tv', LAPTOP)).toMatchObject({
       initialTier: 'lite',

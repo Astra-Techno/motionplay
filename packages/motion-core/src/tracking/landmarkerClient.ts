@@ -13,7 +13,7 @@ import {
 } from './handLandmarker';
 import type { LandmarkerTask, WorkerRequest, WorkerResponse } from './landmarkerProtocol';
 import { createLandmarkerForTask } from './landmarkerTask';
-import { ParallelBackend } from './parallelBackend';
+import { CpuTrackerTrial, ParallelBackend } from './parallelBackend';
 import {
   BENCHMARK_MAX_CPU_RUNS,
   BENCHMARK_SAMPLES,
@@ -258,6 +258,8 @@ export class WorkerBackend<D = HandDetection> implements TrackingBackend<D> {
 }
 
 export interface CreateBackendOptions extends BackendOptions {
+  /** Test a second CPU worker only if one worker is too slow for motion control. */
+  adaptiveCpu?: boolean;
   /** Try a Worker first (default true). */
   preferWorker?: boolean;
   workerFactory?: () => Worker;
@@ -304,6 +306,7 @@ export async function createTrackingBackend<D = HandDetection>(
       return extra;
     },
     parallelism,
+    options.adaptiveCpu ? new CpuTrackerTrial() : undefined,
   );
 }
 
@@ -354,7 +357,8 @@ async function createDelegateBackend<D = HandDetection>(
         preferWorker: first.kind === 'worker',
       }),
     undefined,
-    tieMarginFor(first.kind === 'worker' ? (options.parallelism ?? 1) : 1),
+    // A possible second phone worker mustn't bias the choice toward a slower CPU.
+    tieMarginFor(first.kind === 'worker' && !options.adaptiveCpu ? (options.parallelism ?? 1) : 1),
   );
 }
 
