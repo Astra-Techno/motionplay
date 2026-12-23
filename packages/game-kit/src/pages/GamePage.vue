@@ -17,7 +17,13 @@ import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
 import { NoPhoneConnectionError } from '../input/createFrameProvider';
 import { KeyboardBody, KEY_HELP } from '../input/keyboardBody';
-import { getNativeLink, isNativeApp, requestNativePhoto } from '../input/nativeApp';
+import {
+  getNativeLink,
+  isNativeApp,
+  requestNativePhoto,
+  type PhoneLinkMessage,
+} from '../input/nativeApp';
+import PhoneCameraPanel from './PhoneCameraPanel.vue';
 import { PHOTO_KEY, cropToJpeg, headBox } from '../body/photo';
 import { parseSourceQuery, setupRoute } from '../input/cameraSource';
 import {
@@ -51,6 +57,10 @@ const phoneLive = phone.live;
 const phoneVideo = phone.video;
 const phoneDown = phone.down;
 const reconnectQr = useQrDataUrl(() => (phoneDown.value ? phone.reconnectUrl.value : null), 240);
+/** In the app on a device with no camera (a TV): a phone running the app can be the camera. */
+const phoneLink = shallowRef<PhoneLinkMessage | null>(null);
+const needPhone = ref(false);
+let stopLinkWatch: (() => void) | null = null;
 
 const canvas = ref<HTMLCanvasElement | null>(null);
 /** Hidden-but-rendered home for the camera video so the browser keeps delivering frames. */
@@ -90,12 +100,18 @@ const prompt = computed(() =>
     ? describePhase(round.value.phase, keyboard !== null)
     : null,
 );
-const missingPlayer = computed(() =>
-  round.value.phase === 'paused' && hint.value === 'no_body' &&
-  people.value?.locked && !people.value.following && people.value.people > 0,
+const missingPlayer = computed(
+  () =>
+    round.value.phase === 'paused' &&
+    hint.value === 'no_body' &&
+    people.value?.locked &&
+    !people.value.following &&
+    people.value.people > 0,
 );
 const hintText = computed(() => {
   if (state.value !== 'running' || phoneDown.value) return '';
+  if (phoneLink.value?.state === 'lost')
+    return 'The phone camera stopped. Keep MotionPlay open on the phone, on the same Wi-Fi as the TV.';
   if (missingPlayer.value)
     return people.value?.people === 1
       ? 'Paused · Return to your starting spot or choose Find me again.'
@@ -250,8 +266,39 @@ async function startCamera(): Promise<void> {
   } catch (err) {
     if (disposed || camera !== c) return;
     errorText.value = errorMessage(err);
+    if (inApp && err instanceof WebcamTrackingError && err.code === 'no_camera') offerPhone();
     state.value = 'error';
   }
+}
+
+/** The app tells this page where its phone camera link stands. */
+function watchPhoneLink(): void {
+  const link = inApp && source === 'webcam' ? getNativeLink() : null;
+  if (!link || stopLinkWatch) return;
+  stopLinkWatch = link.subscribe((m) => {
+    if (m.t !== 'link') return;
+    const before = phoneLink.value?.state;
+    phoneLink.value = m;
+    diagLog('phone_link', { state: m.state });
+    // The phone just joined while the TV waits for a camera: start the game with it.
+    if (
+      m.state === 'connected' &&
+      before !== 'connected' &&
+      needPhone.value &&
+      state.value === 'error'
+    )
+      void startCamera();
+  });
+  link.send({ t: 'linkState' });
+}
+
+/** No camera on this device: show the QR code and wait for a phone. */
+function offerPhone(): void {
+  const link = getNativeLink();
+  if (!link) return;
+  watchPhoneLink();
+  needPhone.value = true;
+  link.send({ t: 'linkStart' });
 }
 
 function attachVideo(c: BodyCamera): void {
@@ -318,7 +365,8 @@ function show(view: typeof round.value): void {
 /** The owner can deliberately recalibrate a lone player without losing the paused run. */
 function findPlayer(event: MouseEvent): void {
   const lock = camera?.getPlayerLock();
-  if (!camera || !missingPlayer.value || !lock?.locked || lock.following || lock.people !== 1) return;
+  if (!camera || !missingPlayer.value || !lock?.locked || lock.following || lock.people !== 1)
+    return;
   (event.currentTarget as HTMLElement).blur();
   camera.recentre();
   camera.lockPlayer();
@@ -483,6 +531,7 @@ onMounted(async () => {
       });
     });
   }
+  watchPhoneLink();
   await startCamera();
 });
 
@@ -493,6 +542,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('blur', onBlur);
   if (timer) clearInterval(timer);
   removeHook?.();
+  stopLinkWatch?.();
   phone.stop();
   camera?.stop();
   // The phone stays connected for the next game; "Change camera" ends it.
@@ -758,6 +808,11 @@ onBeforeUnmount(() => {
               : 'Allow the camera to play'
       }}
     </p>
+    <PhoneCameraPanel
+      v-if="state === 'error' && needPhone"
+      :link="phoneLink"
+      @retry="startCamera"
+    />
     <p v-else-if="state === 'error'" class="banner error" data-testid="status-error" role="alert">
       {{ errorText }}
       <button v-if="canRetry" class="small-button" data-testid="retry-button" @click="startCamera">

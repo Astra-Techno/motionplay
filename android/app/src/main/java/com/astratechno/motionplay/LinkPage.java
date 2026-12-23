@@ -1,0 +1,137 @@
+package com.astratechno.motionplay;
+
+import java.io.UnsupportedEncodingException;
+import java.net.URLEncoder;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The small page behind the TV's QR code, and the addresses in it. The phone's camera app
+ * opens http://TV-ADDRESS:47821/ in the phone's browser; its button opens the MotionPlay app
+ * on the phone, which then sends its moves to that TV. A phone without the app gets the
+ * download link instead. Pure Java (unit-tested).
+ */
+final class LinkPage {
+    /** The newest app built from main. */
+    static final String APK_URL =
+            "https://github.com/Astra-Techno/motionplay/releases/download/android-latest/motionplay-debug.apk";
+    static final String SCHEME = "motionplay";
+
+    private LinkPage() {}
+
+    /** A private IPv4 address of the home network (10.x, 172.16-31.x, 192.168.x). */
+    static boolean isPrivateIpv4(String s) {
+        int[] p = ipv4(s);
+        if (p == null) return false;
+        return p[0] == 10 || (p[0] == 172 && p[1] >= 16 && p[1] <= 31)
+                || (p[0] == 192 && p[1] == 168);
+    }
+
+    private static int[] ipv4(String s) {
+        if (s == null) return null;
+        String[] parts = s.split("\\.", -1);
+        if (parts.length != 4) return null;
+        int[] out = new int[4];
+        for (int i = 0; i < 4; i++) {
+            String part = parts[i];
+            if (part.isEmpty() || part.length() > 3) return null;
+            for (int k = 0; k < part.length(); k++) {
+                if (part.charAt(k) < '0' || part.charAt(k) > '9') return null;
+            }
+            out[i] = Integer.parseInt(part);
+            if (out[i] > 255) return null;
+        }
+        return out;
+    }
+
+    static boolean validPort(int port) {
+        return port > 0 && port <= 65535;
+    }
+
+    /**
+     * The TV's address on the home network from {interface name, IPv4} pairs: private
+     * addresses only, Wi-Fi or Ethernet first; mobile data and VPN tunnels are skipped.
+     */
+    static String pickAddress(List<String[]> candidates) {
+        String best = null;
+        int bestRank = Integer.MAX_VALUE;
+        for (String[] c : candidates) {
+            String name = c[0] == null ? "" : c[0].toLowerCase(Locale.ROOT);
+            String ip = c[1];
+            if (!isPrivateIpv4(ip)) continue;
+            if (name.startsWith("rmnet") || name.startsWith("tun") || name.startsWith("ccmni")
+                    || name.startsWith("dummy")) continue;
+            int rank = name.startsWith("wlan") ? 0 : name.startsWith("eth") ? 1 : 2;
+            if (rank < bestRank) {
+                best = ip;
+                bestRank = rank;
+            }
+        }
+        return best;
+    }
+
+    /** The QR code's address: the TV's page on the home network. */
+    static String pageUrl(String host, int port) {
+        return "http://" + host + ":" + port + "/";
+    }
+
+    /** Opens the app on the phone in camera mode for this TV. */
+    static String appUrl(String host, int port) {
+        return SCHEME + "://link?h=" + host + "&p=" + port;
+    }
+
+    /** Chrome and Samsung Internet open the app with this; without the app, the download. */
+    static String intentUrl(String host, int port, String packageName) {
+        return "intent://link?h=" + host + "&p=" + port + "#Intent;scheme=" + SCHEME
+                + ";package=" + packageName + ";S.browser_fallback_url="
+                + encode(APK_URL) + ";end";
+    }
+
+    /** URLEncoder.encode(String, Charset) needs Android 13; this works on every version. */
+    private static String encode(String s) {
+        try {
+            return URLEncoder.encode(s, "UTF-8");
+        } catch (UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static String html(String host, int port, String packageName, String tvName) {
+        String intent = escape(intentUrl(host, port, packageName));
+        String app = escape(appUrl(host, port));
+        String tv = escape(tvName == null || tvName.isEmpty() ? "the TV" : tvName);
+        return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                + "<title>MotionPlay camera</title><style>"
+                + "body{font-family:system-ui,sans-serif;background:#10152b;color:#fff;margin:0;"
+                + "padding:24px;text-align:center}h1{font-size:1.5rem}p{line-height:1.5}"
+                + "a.go{display:block;margin:24px auto;padding:18px;border-radius:14px;"
+                + "background:#ffcf3f;color:#10152b;font-size:1.3rem;font-weight:700;"
+                + "text-decoration:none;max-width:420px}a{color:#ffcf3f}small{opacity:.8}"
+                + "</style></head><body>"
+                + "<h1>Use this phone as the camera for " + tv + "</h1>"
+                + "<a class=\"go\" href=\"" + intent + "\">Open MotionPlay</a>"
+                + "<p>Then stand the phone sideways near the TV, front camera facing the players."
+                + "</p><p><small>Nothing happens? <a href=\"" + app + "\">Try this link</a>."
+                + " No MotionPlay app on this phone? <a href=\"" + escape(APK_URL)
+                + "\">Download it</a>, install it, then scan the code on the TV again."
+                + " The phone and the TV must use the same version of the app.</small></p>"
+                + "</body></html>";
+    }
+
+    static String escape(String s) {
+        StringBuilder sb = new StringBuilder(s.length() + 16);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '&': sb.append("&amp;"); break;
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&#39;"); break;
+                default: sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+}

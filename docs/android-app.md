@@ -54,6 +54,39 @@ hides the overlay, the red key switches camera. On a touch screen, use the overl
 Stats and Camera buttons. Camera order: a USB camera (TV box), the selfie camera, the back
 camera.
 
+## A phone as the TV's camera
+
+On a device with no camera (an Android TV), the game shows **No camera on this TV. Use your
+phone as the camera** with a QR code, instead of stopping at "No camera found". The phone
+runs this same app: it tracks the players with its own camera and sends the TV only the
+body points over the home Wi-Fi. No server, no internet and no video.
+
+1. Install the same build of the app on the TV and on the phone, and put both on the same
+   Wi-Fi (not a guest network that keeps devices apart).
+2. On the TV open Skybound and press Play. The QR code appears.
+3. Scan it with the phone's camera app. The phone's browser opens the TV's small page; tap
+   **Open MotionPlay**. The app opens on the phone in camera mode and connects to the TV,
+   and the game on the TV starts by itself.
+4. Stand the phone sideways near the TV, front camera facing the players, 2 to 3 m away.
+   Keep the phone's screen on. **Stop** (or Back) on the phone ends camera mode.
+
+Without scanning: open the app on the phone and tap **TV camera** in the overlay at the
+bottom left. It finds the TVs on the Wi-Fi (and connects at once when there is only one);
+or type the address the TV shows.
+
+How it works (`PhoneCameraHost.java` on the TV, `TvCameraSender.java` on the phone,
+`LinkProtocol.java`): the TV listens on UDP and TCP port 47821. The phone sends one UDP
+packet per tracked frame (Int16 points, about 1.1 kB for two bodies with world points);
+lost packets are not resent, the next pose replaces them. The TV pings the phone every half
+second; the round trips line up the two clocks (`ClockSync.java`), so the game's
+camera-to-game delay includes the Wi-Fi. The TCP port serves only the QR code's page, which
+opens the app with `motionplay://link?h=<TV address>&p=<port>` (or offers the download).
+The TV's overlay shows `phone camera <state> <phone> poses/s, clock offset, rtt`.
+
+Not with the phone camera yet: party photos of the players (the photo comes from the TV's
+own camera), and choosing which camera on the phone (the overlay's order: USB, front, back;
+**Switch camera** on the phone's screen).
+
 ## The overlay
 
 | Line | Meaning |
@@ -86,6 +119,7 @@ smooth; under 15 poses/s will feel late on fast moves.
   box) need another runtime (TFLite with NNAPI, or Rockchip RKNN) and are not used yet.
 - Only body tracking runs natively. The hand page (`/playground`) is not linked and would
   not get native hands.
-- Phone pairing is hidden in the app: it tracks its own camera.
+- The web version's phone pairing (QR code to a phone browser through the MotionPlay server)
+  is hidden in the app. The app pairs app to app instead (see "A phone as the TV's camera").
 - Only ARM phones and boxes (arm64-v8a, armeabi-v7a); x86 emulators are left out to keep the APK small.
 - The WebView must support `WEB_MESSAGE_LISTENER` (Android System WebView 82 or newer).
