@@ -4,12 +4,12 @@ import { world } from './world';
 import { easy, mode, practice } from './mode';
 import SkyHUD from './SkyHUD.vue';
 import theme from './art/pursuit.wav';
-import coin from '../hop-kingdom/art/coin.wav';
-import foot from '../hop-kingdom/art/foot.wav';
-import rush from '../hop-kingdom/art/fanfare.wav';
-import crash from '../hop-kingdom/art/crash.wav';
-import gust from '../hop-kingdom/art/wind.wav';
-import land from '../hop-kingdom/art/thud.wav';
+import coin from './art/coin.wav';
+import foot from './art/foot.wav';
+import rush from './art/fanfare.wav';
+import crash from './art/crash.wav';
+import gust from './art/wind.wav';
+import land from './art/thud.wav';
 
 const bestKey = 'skybound.distance.v1';
 /** Easy runs keep their own best, so they never replace the full game's record. */

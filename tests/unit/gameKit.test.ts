@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BodyState } from '@mp/motion-core';
 import { GameRuntime, NO_BODY, seededRandom } from '../../packages/game-kit/src/game/runtime';
 import { gamesFromFolders } from '../../packages/game-kit/src/game/registry';
-import { StarRules, type Lane } from '../../apps/web/src/games/star-catcher/rules';
 
 const OK: BodyState = { ...NO_BODY, hint: 'ok' };
 const UP: BodyState = { ...OK, raised: 'right' };
@@ -116,21 +115,5 @@ describe('gamesFromFolders', () => {
     expect(() => gamesFromFolders({ './games/My Game/info.ts': info }, {})).toThrow(
       'small letters',
     );
-  });
-});
-
-describe('Star Catcher rules', () => {
-  const playRound = (lane: (r: StarRules) => Lane): number => {
-    const r = new StarRules(seededRandom(3));
-    let caught = 0;
-    for (let t = 0; t < 60_000; t += 16) caught += r.update(16, lane(r));
-    return caught;
-  };
-  it('rewards moving: following the stars catches all, standing still only some', () => {
-    const all = playRound((r) => r.stars[0]?.lane ?? 0);
-    expect(all).toBeGreaterThan(35);
-    const still = playRound(() => 0);
-    expect(still).toBeGreaterThan(0);
-    expect(still).toBeLessThan(all * 0.6);
   });
 });

@@ -43,8 +43,8 @@ test('scan and play: the phone pairs by itself and the playground runs on phone 
   try {
     const desktop = await newPage(desktopCtx);
     await desktop.goto('/');
-    await desktop.getByTestId('game-practice').click();
-    await expect(desktop).toHaveURL(/\/play\/setup\?game=practice$/);
+    await desktop.getByTestId('game-skybound').click();
+    await expect(desktop).toHaveURL(/\/play\/setup\?game=skybound$/);
     await desktop.getByTestId('card-phone').click();
     await desktop.getByTestId('local-test').click();
     const urlLocator = desktop.getByTestId('camera-url');
@@ -69,11 +69,10 @@ test('scan and play: the phone pairs by itself and the playground runs on phone 
     expect(await desktop.evaluate(() => localStorage.getItem('motionplay.cameraSource.v1'))).toBe(
       '{"source":"phone"}',
     );
-    // Another game: the phone is still connected, so nothing has to be scanned again.
+    // Back to the menu and in again: the phone is still connected, so nothing is scanned again.
     await desktop.getByTestId('back-button').click();
-    await desktop.getByTestId('game-star-catcher').click();
-    await expect(desktop).toHaveURL(/\/play\/star-catcher\?source=phone$/);
-    await expect(desktop.getByTestId('body-hint')).toBeVisible({ timeout: 45_000 });
+    await desktop.getByTestId('game-skybound').click();
+    await expect(desktop).toHaveURL(/\/play\/skybound\?source=phone$/);
     await expect(desktop.getByTestId('diag-processed-hz')).toHaveText(/^[1-9]\d*$/, {
       timeout: 30_000,
     });

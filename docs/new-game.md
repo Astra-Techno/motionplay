@@ -4,10 +4,11 @@ A game is one folder. The kit (`@mp/game-kit`) already does the menu, the camera
 
 ## Steps
 
-1. Copy the starter game. The folder name becomes the address: small letters, numbers and dashes.
+1. Make a folder for it. The folder name becomes the address: small letters, numbers and dashes. Skybound (`apps/web/src/games/skybound`) is the one game today and a full example. The small starter game, Star Catcher, was removed on 2026-12-23 and can be copied back from git history:
 
    ```bash
-   cp -r apps/web/src/games/star-catcher apps/web/src/games/my-game
+   git checkout f0366e5 -- apps/web/src/games/star-catcher
+   git mv apps/web/src/games/star-catcher apps/web/src/games/my-game
    ```
 
 2. Change the title and the one-line description in `info.ts`, and replace the menu pictures: `cover.webp` (1920 x 1080, hero on the right, calm on the left) and `cover-small.webp` (640 x 360). `featured: true` opens the menu with this game. Without pictures the menu shows colours.
@@ -63,7 +64,7 @@ For a view with depth call `stage.usePerspective()`: things fly towards the play
 - `cardOnLeft: true` next to `roundSeconds` keeps the hero visible beside the start and result card.
 - Only use models with a licence that allows commercial use (best: CC0), and add them to `THIRD_PARTY_NOTICES.md`.
 
-Meteor Dodge uses all of these.
+Meteor Dodge used all of these (removed 2026-12-23; it is in git history at f0366e5).
 
 ## Play without a camera
 

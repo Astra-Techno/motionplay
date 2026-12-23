@@ -16,7 +16,7 @@ test('with a camera: both cards show, the webcam is preselected and starts the p
   await expect(page.getByTestId('card-webcam')).toContainText("Use this computer's camera");
   await expect(page.getByTestId('card-phone')).toContainText('Use my phone as camera');
   await page.getByTestId('card-webcam').click();
-  await expect(page).toHaveURL(/\/play\/practice\?source=webcam$/);
+  await expect(page).toHaveURL(/\/play\/skybound\?source=webcam$/);
   await expect(page.getByTestId('stage-canvas')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('motionplay.cameraSource.v1'))).toBe(
     '{"source":"webcam"}',
@@ -103,15 +103,15 @@ test('a silent pairing server offers a retry that opens a fresh room', async ({ 
 });
 
 test('the playground without a chosen camera sends you to the picker', async ({ page }) => {
-  await page.goto('/play/practice');
-  await expect(page).toHaveURL(/\/play\/setup\?game=practice$/);
+  await page.goto('/play/skybound');
+  await expect(page).toHaveURL(/\/play\/setup\?game=skybound$/);
 });
 
 test('the playground with phone source but no pairing goes back to the picker', async ({
   page,
 }) => {
-  await page.goto('/play/practice?source=phone');
-  await expect(page).toHaveURL(/\/play\/setup\?game=practice$/, { timeout: 30_000 });
+  await page.goto('/play/skybound?source=phone');
+  await expect(page).toHaveURL(/\/play\/setup\?game=skybound$/, { timeout: 30_000 });
 });
 
 test('a plain-HTTP LAN page without a secure phone address says so', async ({ page }) => {

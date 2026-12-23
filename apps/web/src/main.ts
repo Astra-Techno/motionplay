@@ -16,7 +16,7 @@ startGameApp({
   ),
   routes: [
     { path: '/arena', component: () => import('./arena/Arena.vue') },
-    { path: '/body', redirect: (to) => ({ path: '/play/practice', query: to.query }) },
+    { path: '/body', redirect: '/' },
     // Hand tracking, kept for comparison; not linked from the menu.
     { path: '/playground', component: () => import('./pages/PlaygroundPage.vue') },
   ],
