@@ -2,7 +2,8 @@
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { PositionGuide, usePlacement, type PanelRow } from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
-import { easy, mode, modes, practice } from './mode';
+import { easy, mode, modes, party, practice } from './mode';
+import PartyScreens from './PartyScreens.vue';
 const props = defineProps<{
   panel: readonly PanelRow[];
   score: number;
@@ -10,6 +11,7 @@ const props = defineProps<{
   source: string;
   hint?: string;
   progress?: number;
+  people?: number;
 }>();
 const emit = defineEmits<{ start: []; preview: [el: HTMLElement | null] }>();
 /** Camera play: a live picture with the lanes on the title and end screens (webcam only). */
@@ -89,10 +91,21 @@ const charge = computed(() =>
 <template>
   <div
     class="sb"
-    :class="{ end: over, ready: title, charged: m.rush, 'body-play': body }"
+    :class="{ end: over && !party, ready: title && !party, charged: m.rush, 'body-play': body }"
     :data-state="phase"
   >
-    <template v-if="title || over">
+    <PartyScreens
+      v-if="party"
+      :phase="phase"
+      :source="source"
+      :hint="hint"
+      :progress="progress"
+      :people="people"
+      :values="m"
+      @start="emit('start')"
+      @preview="(el) => emit('preview', el)"
+    />
+    <template v-else-if="title || over">
       <section ref="menu" class="intro">
         <div class="eyebrow">
           <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
@@ -492,14 +505,14 @@ kbd {
   border: max(1px, 0.09em) solid #a8d5ce;
   box-shadow: none;
   height: 3.3em;
-  font-size: 0.94em;
-  gap: 0.45em;
+  font-size: 0.84em;
+  gap: 0.35em;
   padding: 0 0.45em;
   text-align: left;
 }
 .modes {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.6em;
   margin-bottom: 0.9em;
 }

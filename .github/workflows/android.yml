@@ -29,7 +29,7 @@ jobs:
     name: Debug APK
     runs-on: ubuntu-24.04
     permissions:
-      contents: write # only the main-branch release step below writes
+      contents: write # only the two release steps below write
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -96,3 +96,24 @@ jobs:
           fi
           gh release upload "$TAG" motionplay-debug.apk --clobber
           echo "::notice title=APK release::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-debug.apk"
+
+      # A pushed work branch (a pull request's) gets its own test download, so a build can be
+      # tried on the phone before merging without replacing main's android-latest APK.
+      - name: Publish a preview APK for this branch
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-preview
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-preview.apk
+          notes="Preview (not merged) debug build of the MotionPlay Android app from branch $BRANCH, commit ${GITHUB_SHA::7}. Install motionplay-preview.apk to try it; it installs over the main build and back. Replaced by the next preview build."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "MotionPlay Android (preview of a pull request)" --notes "$notes"
+          fi
+          gh release upload "$TAG" motionplay-preview.apk --clobber
+          echo "::notice title=Preview APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-preview.apk"

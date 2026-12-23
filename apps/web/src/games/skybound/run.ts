@@ -24,6 +24,16 @@ export const easyDistance = 800;
 export const easySpeed = 10;
 /** Easy: metres between obstacle rows (about four seconds at `easySpeed`). */
 export const easySpacing = 40;
+/** Party: length of one round in seconds; the run ends when the time is up. */
+export const partySeconds = 60;
+/** Party: a crash stops the runner this long, then they get up and run on. */
+export const partyRecover = 1.15;
+/** Party: metres between obstacle rows (about three seconds at the starting pace). */
+export const partySpacing = 30;
+/** Party: the pace reached at the end of a round, starting from `easySpeed`. */
+export const partyTopSpeed = 12.5;
+/** Party: after a crash, obstacles this close ahead are taken away so the runner can restart. */
+const partyClear = 8;
 /** Easy, body play: a slower phone camera may report a move this late and still be counted. */
 export const easyMaxLate = 0.2;
 /** Easy: share of each obstacle's depth that can touch the runner (the rest is forgiven). */
@@ -92,7 +102,10 @@ export class Run {
   private grace = 0;
   private lastClear = -1;
   private slideBuffer = 0;
+  /** Party crashes so far: each one costs the time spent getting up. */
+  stumbles = 0;
   readonly easy: boolean;
+  readonly party: boolean;
   /**
    * `body` is camera play: lanes follow where the player stands, a crouch just before a jump
    * stays part of the jump, and a squat in the air never slams the runner down.
@@ -100,6 +113,8 @@ export class Run {
    * still bends between lanes and arcs over where the jumps would be.
    * `easy` (ignored with `practice`) keeps a few well-spaced simple obstacles at a slow steady
    * pace, forgives near misses and late camera moves, and ends at a finish line.
+   * `party` (ignored with `practice`) plays the Easy course and its coaching for `partySeconds`,
+   * slowly speeding up, with no finish line; a crash only stops the runner for a moment.
    */
   constructor(
     private random: () => number,
@@ -107,8 +122,10 @@ export class Run {
     readonly body = false,
     readonly practice = false,
     easy = false,
+    party = false,
   ) {
-    this.easy = easy && !practice;
+    this.party = party && !practice;
+    this.easy = (easy || this.party) && !practice;
     if (this.easy) this.speed = easySpeed;
     this.extend();
   }
@@ -117,8 +134,13 @@ export class Run {
   }
   get done() {
     if (this.practice) return this.distance >= practiceDistance;
+    if (this.party) return this.time >= partySeconds;
     if (this.easy && !this.hit && this.distance >= easyDistance) return true;
     return !!this.hit && this.hitTime >= 1.15;
+  }
+  /** Party: seconds left in the round. */
+  get timeLeft() {
+    return this.party ? Math.max(0, partySeconds - this.time) : Infinity;
   }
   /** Only coach a move that still needs doing. Coins at a wall mark the suggested exit. */
   get cue(): { action: Action; timing: 'soon' | 'now' } | null {
@@ -184,17 +206,19 @@ export class Run {
       }
       this.previous = at;
       this.last = kind;
-      const spacing = this.easy
-        ? easySpacing
-        : i < 5
-          ? 30
-          : i < 12
-            ? 24
-            : slalom && (i - 12) % 11 < 2
-              ? 12
-              : this.random() < 0.38
-                ? 18
-                : 24;
+      const spacing = this.party
+        ? partySpacing
+        : this.easy
+          ? easySpacing
+          : i < 5
+            ? 30
+            : i < 12
+              ? 24
+              : slalom && (i - 12) % 11 < 2
+                ? 12
+                : this.random() < 0.38
+                  ? 18
+                  : 24;
       this.next += spacing;
     }
   }
@@ -270,11 +294,30 @@ export class Run {
     this.push = clamp((this.x - object.x) * 0.65, 1) || (this.lane === 1 ? -1 : 1) * 0.55;
     this.signal(this.hit === 'gap' ? 'fall' : 'impact', object);
   }
+  /** Party: the runner gets up after a crash, with the way ahead cleared. */
+  private recover() {
+    for (let i = this.objects.length - 1; i >= 0; i--) {
+      const o = this.objects[i]!;
+      if (o.kind !== 'coin' && !o.taken && o.at < this.distance + partyClear)
+        this.objects.splice(i, 1);
+    }
+    this.hit = null;
+    this.hitTime = this.push = 0;
+    this.y = this.vy = 0;
+    this.slide = this.slideTime = 0;
+    this.jumpBuffer = this.slideBuffer = this.grace = 0;
+    this.speed = easySpeed * 0.5;
+    this.stumbles++;
+  }
   private step(dt: number) {
     if (this.done) return;
     this.time += dt;
     if (this.hit) {
       this.hitTime += dt;
+      if (this.party && this.hitTime >= partyRecover) {
+        this.recover();
+        return;
+      }
       if (this.hit === 'gap') {
         this.vy -= gravity * dt;
         this.y += this.vy * dt;
@@ -286,8 +329,13 @@ export class Run {
       return;
     }
     this.rush = Math.max(0, this.rush - dt);
+    const base = this.party
+      ? easySpeed + (partyTopSpeed - easySpeed) * Math.min(1, this.time / partySeconds)
+      : this.easy
+        ? easySpeed
+        : 12;
     this.speed +=
-      ((this.easy ? easySpeed : 12) +
+      (base +
         (this.practice || this.easy ? 0 : Math.min(9, this.distance / 125)) +
         (this.rush && !(this.easy && this.body) ? 2 : 0) -
         this.speed) *
