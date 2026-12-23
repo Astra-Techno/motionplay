@@ -63,6 +63,8 @@ export const partyState = reactive({
   attract: false,
   /** The board could not be saved on this device. */
   unsaved: false,
+  /** The TV graphics setting (or a slow device): fewer fireworks. */
+  lite: false,
 });
 
 export const board = computed(() => topTen(partyState.data.entries));
