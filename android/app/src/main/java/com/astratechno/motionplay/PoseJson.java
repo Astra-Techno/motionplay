@@ -46,6 +46,24 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
+    /**
+     * Where the phone camera link stands on a TV: state "waiting" (with the QR code's url and
+     * the TV's address), "connected" (with the phone's name), "lost" or "off" (no Wi-Fi
+     * address, with a message). note: what the phone last reported, such as a camera error.
+     */
+    public static String link(String state, String url, String address, String tv, String phone,
+            String note) {
+        StringBuilder sb = new StringBuilder(160);
+        sb.append("{\"t\":\"link\",\"state\":");
+        appendString(sb, state);
+        if (url != null) appendField(sb, "url", url);
+        if (address != null) appendField(sb, "address", address);
+        if (tv != null) appendField(sb, "tv", tv);
+        if (phone != null && !phone.isEmpty()) appendField(sb, "phone", phone);
+        if (note != null && !note.isEmpty()) appendField(sb, "note", note);
+        return sb.append('}').toString();
+    }
+
     /** What the app can do with voice: speak (text to speech) and listen (speech recognition). */
     public static String voiceReady(boolean speak, boolean listen) {
         return "{\"t\":\"voice\",\"state\":\"ready\",\"speak\":" + speak

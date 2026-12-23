@@ -50,8 +50,8 @@ import java.util.concurrent.Executors;
  */
 final class PoseTracker {
     interface Listener {
-        /** A pose message for the page (on the tracking thread). */
-        void onPose(String json);
+        /** One tracked camera frame, with or without a body (on the tracking thread). */
+        void onPose(PoseFrame frame);
         /** A status message for the page (on the tracking thread or the main thread). */
         void onStatus(String json);
         /** A photo message for the page (on the tracking thread). */
@@ -323,7 +323,7 @@ final class PoseTracker {
             readyAge.add(capture.ageMs + (t2 - t0) / 1e6, nowMs);
             frameWidth = bitmap.getWidth();
             frameHeight = bitmap.getHeight();
-            listener.onPose(toJson(result, capture.epochMs, inferMs, bitmap));
+            listener.onPose(toFrame(result, capture.epochMs, inferMs, bitmap));
             int want = photoWanted;
             if (want != 0) {
                 photoWanted = 0;
@@ -371,7 +371,7 @@ final class PoseTracker {
         return Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, false);
     }
 
-    private String toJson(PoseLandmarkerResult r, long capEpochMs, double ms, Bitmap b) {
+    private PoseFrame toFrame(PoseLandmarkerResult r, long capEpochMs, double ms, Bitmap b) {
         List<List<NormalizedLandmark>> poses = r.landmarks();
         List<List<Landmark>> world = r.worldLandmarks();
         int n = 0;
@@ -410,7 +410,7 @@ final class PoseTracker {
             k++;
         }
         bodies = n;
-        return PoseJson.pose(seq++, capEpochMs, ms, b.getWidth(), b.getHeight(), flat, flatWorld);
+        return new PoseFrame(seq++, capEpochMs, ms, b.getWidth(), b.getHeight(), flat, flatWorld);
     }
 
     private static float orZero(Optional<Float> v) {
