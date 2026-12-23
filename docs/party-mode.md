@@ -40,3 +40,32 @@ best 30 scores and the newest 10 rounds. Settings → "Clear tonight's scores an
 twice) starts a new night and keeps the settings.
 
 Tell guests that the game takes their photo for tonight's board.
+
+## The New Year look
+
+From December 20 to January 7 party mode wears a New Year look (`newYear.ts`,
+`fireworks.ts`, `FireworksSky.vue`):
+
+- **Night:** the game world stays moonlit for the whole run in party mode, and soft fireworks
+  open over the sky on the start, results and attract screens (none during a round). They fade
+  in and out without flashing. The TV graphics setting (or a slow device) gets fewer sparks at
+  half resolution, and a device that asks for reduced motion gets none.
+- **Pill and clock:** "New Year party · 2027" (the coming year in December). On New Year's Eve
+  a "New Year in hh:mm:ss" countdown shows on the attract screen and under the start screen;
+  other evenings in the season count down to midnight from 6 PM. For two hours after midnight
+  the screens say "Happy New Year 2027!" and the fireworks get busier. The time is the
+  device's own clock and time zone. Outside the season the pill says "Party night" and there is
+  no clock.
+- **Attract loop:** the gold Skybound title, "Step into the box to play" and tonight's top 3
+  in photo medallions (gold, silver, bronze), then every 12 seconds "Tonight's top 10" with a
+  photo podium and rows 4 to 10, in turn.
+- **Start screen:** the camera in a glowing frame with the play box, a speech bubble for the
+  greeting ("Hi Anu!" and what was heard) and three steps (step into the box, say your name,
+  smile for the board) that tick off as they happen.
+- **Results:** "New high score!" with a crown over the player's photo medallion and a gold
+  name plate, the big score, the rank, distance, coins and stumbles, the top 5 and the feedback
+  QR code in the corner.
+
+Type uses the device's own fonts (bold rounded where the device has one). Adobe Fonts can't be
+bundled into the app, and a free display font would need the owner's OK under the assets
+rule, so none is bundled.

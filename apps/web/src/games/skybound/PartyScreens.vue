@@ -22,6 +22,8 @@ import {
   setPlayer,
 } from './partyStore';
 import { nameLength } from './party';
+import { midnightView, partyLabel } from './newYear';
+import FireworksSky from './FireworksSky.vue';
 
 const props = defineProps<{
   phase: string;
@@ -276,73 +278,245 @@ watch(
 const sparks = Array.from({ length: 18 }, (_, i) => ({
   left: `${(i * 37) % 100}%`,
   delay: `${((i * 0.29) % 2.4).toFixed(2)}s`,
-  hue: ['#ffcf59', '#62ffec', '#ff9b6b', '#fff5cb'][i % 4],
+  hue: ['#ffcf59', '#ff7cc4', '#7fe9ff', '#fff5cb'][i % 4],
 }));
+
+// --- the New Year look: the year on the pill, the midnight countdown, the attract loop ---
+const now = ref(new Date());
+const label = computed(() => partyLabel(now.value));
+const midnight = computed(() => midnightView(now.value));
+/** The attract loop shows the call to play, then tonight's top 10, in turn. */
+const attractView = ref<'call' | 'board'>('call');
+let seconds = 0;
+const second = setInterval(() => {
+  now.value = new Date();
+  seconds = screen.value === 'attract' ? seconds + 1 : 0;
+  if (seconds && seconds % 12 === 0 && board.value.length)
+    attractView.value = attractView.value === 'call' ? 'board' : 'call';
+  if (!seconds) attractView.value = 'call';
+}, 1000);
+onBeforeUnmount(() => clearInterval(second));
+const rings = ['gold', 'silver', 'bronze'] as const;
+const ring = (i: number) => rings[i] ?? 'plain';
+const top3 = computed(() => board.value.slice(0, 3));
+/** Podium order: second, first, third. */
+const podium = computed(() =>
+  [1, 0, 2].filter((i) => board.value[i]).map((i) => ({ e: board.value[i]!, i })),
+);
+const rest = computed(() => board.value.slice(3, 10).map((e, k) => ({ e, i: k + 3 })));
+const celebrate = computed(
+  () =>
+    (screen.value === 'results' && !!last.value?.highScore) || midnight.value?.kind === 'cheers',
+);
+/** The three steps beside the camera: done, now, or still to come. */
+const steps = computed(() => {
+  const g = greet.value.step;
+  const list = [
+    {
+      key: 'box',
+      text: 'Step into the box',
+      sub: props.hint === 'ok' ? 'You are in. Great spot!' : step.value,
+      state: props.hint === 'ok' ? 'done' : 'now',
+    },
+    {
+      key: 'name',
+      text: 'Say your name',
+      sub: partyState.named ? partyState.player : g === 'listening' ? 'Listening…' : 'When I ask',
+      state: partyState.named
+        ? 'done'
+        : g === 'asking' || g === 'listening' || g === 'missed'
+          ? 'now'
+          : 'next',
+    },
+  ];
+  if (partyState.data.photos)
+    list.push({
+      key: 'photo',
+      text: 'Smile for the board',
+      sub: partyState.photo
+        ? 'Photo taken'
+        : g === 'smile' && greet.value.count
+          ? `Photo in ${greet.value.count}…`
+          : 'A quick photo',
+      state: partyState.photo ? 'done' : g === 'smile' ? 'now' : 'next',
+    });
+  return list;
+});
+const figure =
+  'M12 2.5a2.2 2.2 0 1 1 0 4.4a2.2 2.2 0 0 1 0-4.4Zm-5.6 4.9 4.1 1.3h3l3.6-3.4 1.2 1.2-3.9 4.1v4.2l2.4 6.7-1.7.6-2.6-6.3h-1l-2.6 6.3-1.7-.6 2.4-6.7v-4.4l-3.6-1.1Z';
 </script>
 
 <template>
   <div ref="root" class="party" :data-screen="screen" data-testid="party">
+    <FireworksSky
+      :active="screen === 'attract' || screen === 'title' || screen === 'results'"
+      :party="celebrate"
+      :lite="partyState.lite"
+    />
+
     <!-- Nobody around: the runner plays by itself behind this. -->
     <section v-if="screen === 'attract'" class="attract" data-testid="party-attract">
-      <div class="eyebrow">Party mode</div>
-      <h1>Skybound</h1>
-      <p class="call">Step into the box to play</p>
-      <p class="sub">
-        60-second rounds.
-        <template v-if="leader">Beat {{ leader.name }}: {{ leader.score }} points</template>
-        <template v-else>Be the first on tonight's board</template>
-      </p>
-      <ol v-if="board.length" class="mini">
-        <li v-for="(e, i) in board.slice(0, 5)" :key="e.id">
-          <span>{{ i + 1 }}</span>
-          <img v-if="photoOf(e)" class="face" :src="photoOf(e)!" alt="" />
-          <i v-else class="face" aria-hidden="true">{{ e.name.charAt(0) }}</i>
-          <em>{{ e.name }}</em><b>{{ e.score }}</b>
-        </li>
-      </ol>
-    </section>
-
-    <section v-else-if="screen === 'title'" class="screen" data-testid="party-title">
-      <div class="card">
-        <div class="eyebrow">Party · {{ partySeconds }}-second rounds</div>
-        <h1>Skybound</h1>
-        <div v-if="body" class="view">
-          <div class="camera-frame" :style="{ '--aspect': placement?.aspect ?? 16 / 9 }">
-            <div v-if="source === 'webcam'" ref="preview" class="picture"></div>
-            <PositionGuide :placement="placement" :lane-edge="laneEdge" variant="frame" />
+      <template v-if="attractView === 'call' || !board.length">
+        <div class="brand">
+          <h1 class="logo">Skybound</h1>
+          <span class="pill">{{ label }}</span>
+        </div>
+        <div class="panel callout">
+          <svg class="figure" viewBox="0 0 24 24" aria-hidden="true"><path :d="figure" /></svg>
+          <div>
+            <p class="call">Step into the box to play</p>
+            <p class="sub">
+              60-second rounds · raise a hand to start
+              <template v-if="leader"> · beat {{ leader.name }}</template>
+            </p>
           </div>
         </div>
-        <p
-          v-if="greetText"
-          class="step greet"
-          :class="greet.step"
-          data-testid="party-greet"
-          role="status"
-        >
-          <span v-if="greet.step === 'listening'" class="mic" aria-hidden="true"></span
-          >{{ greetText }}
-        </p>
-        <p
-          v-else
-          class="step"
-          :class="{ ok: hint === 'ok' || !body }"
-          data-testid="party-step"
-          role="status"
-        >
-          {{ step }}
-        </p>
+        <aside class="panel champions" aria-label="Tonight's champions">
+          <h2>Tonight's champions</h2>
+          <ol v-if="board.length" class="mini">
+            <li v-for="(e, i) in top3" :key="e.id">
+              <span class="medal" :class="ring(i)" :style="{ '--s': i ? '4.2em' : '5em' }">
+                <img v-if="photoOf(e)" class="pic" :src="photoOf(e)!" alt="" />
+                <i v-else class="pic" aria-hidden="true">{{ e.name.charAt(0) }}</i>
+                <b class="badge">{{ i + 1 }}</b>
+              </span>
+              <div>
+                <em>{{ e.name }}</em><strong class="gold-text">{{ e.score }}</strong>
+              </div>
+            </li>
+          </ol>
+          <p class="sub center">
+            {{
+              leader ? `Beat ${leader.score} to take the crown` : "Be the first on tonight's board"
+            }}
+          </p>
+        </aside>
+      </template>
+      <template v-else>
+        <div class="brand">
+          <h1 class="logo small" data-testid="party-scoreboard">Tonight's top 10</h1>
+          <span class="pill">{{ label }}</span>
+        </div>
+        <div class="podium" aria-label="Tonight's top 3">
+          <div v-for="p in podium" :key="p.e.id" class="step-block" :class="ring(p.i)">
+            <span class="medal" :class="ring(p.i)" :style="{ '--s': p.i ? '6em' : '7.4em' }">
+              <img v-if="photoOf(p.e)" class="pic" :src="photoOf(p.e)!" alt="" />
+              <i v-else class="pic" aria-hidden="true">{{ p.e.name.charAt(0) }}</i>
+            </span>
+            <em>{{ p.e.name }}</em>
+            <div class="block">
+              <b class="place">{{ p.i + 1 }}</b><strong>{{ p.e.score }}</strong>
+            </div>
+          </div>
+        </div>
+        <ol class="rows" :start="4">
+          <li v-for="r in rest" :key="r.e.id" :class="{ me: r.e.id === last?.entry.id }">
+            <span class="num">{{ r.i + 1 }}</span>
+            <span class="medal plain" style="--s: 2.4em">
+              <img v-if="photoOf(r.e)" class="pic" :src="photoOf(r.e)!" alt="" />
+              <i v-else class="pic" aria-hidden="true">{{ r.e.name.charAt(0) }}</i>
+            </span>
+            <em>{{ r.e.name }}</em><strong class="gold-text">{{ r.e.score }}</strong>
+          </li>
+        </ol>
+      </template>
+      <div v-if="midnight" class="midnight" data-testid="party-midnight" role="timer">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </svg>
+        <template v-if="midnight.kind === 'countdown'">
+          <span>{{ midnight.label }}</span><b>{{ midnight.time }}</b>
+        </template>
+        <b v-else>{{ midnight.label }}</b>
+        <small>· {{ rounds }} {{ rounds === 1 ? 'round' : 'rounds' }} tonight</small>
+      </div>
+    </section>
+
+    <section v-else-if="screen === 'title'" class="screen title" data-testid="party-title">
+      <div class="brand top">
+        <h1 class="logo small">Skybound</h1>
+        <span class="pill">{{ label }} · {{ partySeconds }}-second rounds</span>
+      </div>
+      <div v-if="body" class="view panel glow">
+        <span class="tag"><i aria-hidden="true"></i>Camera</span>
+        <div class="camera-frame" :style="{ '--aspect': placement?.aspect ?? 16 / 9 }">
+          <div v-if="source === 'webcam'" ref="preview" class="picture"></div>
+          <PositionGuide :placement="placement" :lane-edge="laneEdge" variant="frame" />
+        </div>
+        <span class="box-label">Play box</span>
+      </div>
+      <aside v-else class="panel board" aria-label="Tonight's top 10">
+        <h2>Tonight's top 10</h2>
+        <ol v-if="board.length" data-testid="party-board">
+          <li v-for="(e, i) in board" :key="e.id" :class="{ me: e.id === last?.entry.id }">
+            <span class="num">{{ i + 1 }}</span>
+            <span class="medal" :class="ring(i)" style="--s: 2.2em">
+              <img v-if="photoOf(e)" class="pic" :src="photoOf(e)!" alt="" />
+              <i v-else class="pic" aria-hidden="true">{{ e.name.charAt(0) }}</i>
+            </span>
+            <em>{{ e.name }}</em><strong class="gold-text">{{ e.score }}</strong>
+          </li>
+        </ol>
+        <p v-else class="empty">No scores yet. Be the first!</p>
+      </aside>
+
+      <div class="side">
+        <div class="bubble">
+          <span class="mic-badge" :class="{ on: greet.step === 'listening' }" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="9" y="3" width="6" height="11" rx="3" />
+              <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
+            </svg>
+          </span>
+          <div>
+            <p
+              v-if="greetText"
+              class="say greet"
+              :class="greet.step"
+              data-testid="party-greet"
+              role="status"
+            >
+              {{ greetText }}
+            </p>
+            <p
+              v-else
+              class="say step"
+              :class="{ ok: hint === 'ok' || !body }"
+              data-testid="party-step"
+              role="status"
+            >
+              {{ step }}
+            </p>
+            <p v-if="greet.step === 'heard' && greet.heard" class="heard">
+              I heard “{{ greet.heard }}”
+            </p>
+          </div>
+        </div>
         <p v-if="crowd" class="crowd" data-testid="party-crowd">
           One player at a time. Everyone else, please step back.
         </p>
+        <ol v-if="body" class="steps" aria-label="Before the round">
+          <li v-for="(s, i) in steps" :key="s.key" :class="s.state">
+            <span class="tick" aria-hidden="true">{{ s.state === 'done' ? '✓' : i + 1 }}</span>
+            <div>
+              <b>{{ s.text }}</b><small>{{ s.sub }}</small>
+            </div>
+          </li>
+        </ol>
         <div class="who">
-          <img
-            v-if="partyState.photo"
-            class="face big"
-            :src="partyState.photo"
-            alt=""
-            data-testid="party-photo"
-          />
-          <span>Next player</span><b data-testid="party-player">{{ partyState.player }}</b>
+          <span class="medal gold" style="--s: 3.2em">
+            <img
+              v-if="partyState.photo"
+              class="pic"
+              :src="partyState.photo"
+              alt=""
+              data-testid="party-photo"
+            />
+            <i v-else class="pic" aria-hidden="true">{{ partyState.player.charAt(0) }}</i>
+          </span>
+          <span class="label">Next player</span
+          ><b data-testid="party-player">{{ partyState.player }}</b>
         </div>
         <form v-if="typing" class="type" @submit.prevent="saveName">
           <input
@@ -402,32 +576,26 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
             data-testid="party-start"
             @click="emit('start')"
           >
-            Start round<span v-if="!body">Enter ↵</span>
+            {{ body ? 'Raise a hand to start' : 'Start round' }}<span v-if="!body">Enter ↵</span>
           </button>
           <button type="button" class="small" data-testid="party-settings" @click="openSettings">
             Settings
           </button>
         </div>
         <p v-if="body && partyState.data.photos" class="note" data-testid="party-photo-note">
-          Each player's photo goes on tonight's board. It stays on this device.
+          Your photo goes on tonight's board and stays on this device.
         </p>
         <p class="count" data-testid="party-rounds">
           {{ rounds }} {{ rounds === 1 ? 'round' : 'rounds' }} played tonight
           <template v-if="partyState.unsaved"> · this device can't save the scores</template>
+          <template v-if="midnight">
+            ·
+            {{
+              midnight.kind === 'countdown' ? `${midnight.label} ${midnight.time}` : midnight.label
+            }}
+          </template>
         </p>
       </div>
-      <aside class="board" aria-label="Tonight's top 10">
-        <h2>Tonight's top 10</h2>
-        <ol v-if="board.length" data-testid="party-board">
-          <li v-for="(e, i) in board" :key="e.id" :class="{ me: e.id === last?.entry.id }">
-            <span>{{ i + 1 }}</span>
-            <img v-if="photoOf(e)" class="face" :src="photoOf(e)!" alt="" />
-            <i v-else class="face" aria-hidden="true">{{ e.name.charAt(0) }}</i>
-            <em>{{ e.name }}</em><b>{{ e.score }}</b>
-          </li>
-        </ol>
-        <p v-else class="empty">No scores yet. Be the first!</p>
-      </aside>
       <div
         v-if="settings"
         class="settings"
@@ -486,7 +654,12 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
       </div>
     </section>
 
-    <section v-else-if="screen === 'results' && last" class="screen" data-testid="party-results">
+    <section
+      v-else-if="screen === 'results' && last"
+      class="screen results"
+      :class="{ high: last.highScore }"
+      data-testid="party-results"
+    >
       <div v-if="last.highScore" class="sparks" aria-hidden="true">
         <i
           v-for="(s, i) in sparks"
@@ -495,38 +668,50 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
           >✦</i
         >
       </div>
+      <h1 class="headline" :class="{ pink: last.highScore }" data-testid="party-headline">
+        {{
+          last.highScore
+            ? 'New high score!'
+            : last.rank <= 10
+              ? `Top 10 · number ${last.rank}`
+              : 'Round over'
+        }}
+      </h1>
+      <div class="hero">
+        <span class="laurel" :class="{ crowned: last.highScore }">
+          <span v-if="last.highScore" class="crown" aria-hidden="true"></span>
+          <span class="medal gold" style="--s: 15em">
+            <img
+              v-if="photoOf(last.entry)"
+              class="pic"
+              :src="photoOf(last.entry)!"
+              alt=""
+              data-testid="party-result-photo"
+            />
+            <i v-else class="pic" aria-hidden="true">{{ last.entry.name.charAt(0) }}</i>
+          </span>
+        </span>
+        <p class="name plate">{{ last.entry.name }}</p>
+      </div>
       <div class="card">
-        <div class="eyebrow" data-testid="party-headline">
-          {{
-            last.highScore
-              ? 'New high score!'
-              : last.rank <= 10
-                ? `Top 10 · number ${last.rank}`
-                : 'Round over'
-          }}
-        </div>
-        <p class="name">
-          <img
-            v-if="photoOf(last.entry)"
-            class="face big"
-            :src="photoOf(last.entry)!"
-            alt=""
-            data-testid="party-result-photo"
-          />{{ last.entry.name }}
+        <span class="label">Score</span>
+        <p class="score gold-text" data-testid="party-score">
+          {{ last.entry.score }}<small> pts</small>
         </p>
-        <h1 data-testid="party-score">{{ last.entry.score }}<small> pts</small></h1>
+        <p class="rank pill" data-testid="party-rank">
+          Number {{ last.rank }} of {{ players }} tonight
+        </p>
         <div class="stats">
-          <div>
+          <div class="panel">
             <b>{{ last.entry.metres }} m</b><span>Distance</span>
           </div>
-          <div>
+          <div class="panel">
             <b>{{ last.entry.coins }}</b><span>Coins</span>
           </div>
-          <div>
+          <div class="panel">
             <b>{{ last.stumbles }}</b><span>Stumbles</span>
           </div>
         </div>
-        <p class="rank" data-testid="party-rank">Number {{ last.rank }} of {{ players }} tonight</p>
         <div class="actions" data-row>
           <button
             ref="primary"
@@ -537,28 +722,30 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
           >
             Play again<span v-if="!body">Enter ↵</span>
           </button>
-          <button type="button" class="small" data-testid="party-next" @click="newPlayer">
+          <button type="button" class="small blue" data-testid="party-next" @click="newPlayer">
             Next player
           </button>
         </div>
         <p v-if="body" class="step" :class="{ ok: hint === 'ok' }">{{ step }}</p>
-        <div v-if="qr" class="qr" data-testid="party-qr">
-          <img :src="qr" width="220" height="220" alt="QR code for the feedback form" />
-          <p>How did it feel? Scan to tell us in 3 quick questions.</p>
-        </div>
-      </div>
-      <aside class="board" aria-label="Tonight's top 10">
-        <h2>Tonight's top 10</h2>
-        <ol data-testid="party-board">
-          <li v-for="(e, i) in board" :key="e.id" :class="{ me: e.id === last.entry.id }">
-            <span>{{ i + 1 }}</span>
-            <img v-if="photoOf(e)" class="face" :src="photoOf(e)!" alt="" />
-            <i v-else class="face" aria-hidden="true">{{ e.name.charAt(0) }}</i>
-            <em>{{ e.name }}</em><b>{{ e.score }}</b>
+        <ol class="strip" data-testid="party-board" aria-label="Tonight's top 5">
+          <li
+            v-for="(e, i) in board.slice(0, 5)"
+            :key="e.id"
+            :class="{ me: e.id === last.entry.id }"
+          >
+            <span class="num">{{ i + 1 }}</span><em>{{ e.name }}</em
+            ><b>{{ e.score }}</b>
+          </li>
+          <li v-if="last.rank > 5" class="me">
+            <span class="num">{{ last.rank }}</span><em>{{ last.entry.name }}</em
+            ><b>{{ last.entry.score }}</b>
           </li>
         </ol>
-        <p v-if="last.rank > 10" class="empty">{{ last.entry.name }}: number {{ last.rank }}</p>
-      </aside>
+      </div>
+      <div v-if="qr" class="qr panel" data-testid="party-qr">
+        <img :src="qr" width="220" height="220" alt="QR code for the feedback form" />
+        <p><b>How did it feel?</b> Scan for 3 quick questions.</p>
+      </div>
     </section>
 
     <div
@@ -576,13 +763,19 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
 <style scoped>
 .party {
   --gold: #ffcf59;
-  --ink: #092321;
+  --gold-deep: #c9761a;
+  --pink: #ff5fae;
+  --navy: #0a0f30;
+  --ink: #2b1500;
+  --mist: #c8ccf5;
+  --display:
+    'Cooper Black', 'Cooper Std', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
   --u: min(1vw, 1.78vh);
   position: absolute;
   inset: 0;
   pointer-events: none;
   color: #fffbed;
-  font-family: 'Segoe UI', sans-serif;
+  font-family: Montserrat, 'Segoe UI', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }
@@ -590,74 +783,413 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
 .party[data-screen='results'],
 .party[data-screen='attract'] {
   background:
-    linear-gradient(90deg, #031b20f7 0%, #042127dc 36%, #041b2190 56%, #031b2190 100%),
-    linear-gradient(0deg, #031b2166, transparent 30%);
+    radial-gradient(120% 80% at 50% 0%, transparent 40%, #050820b3 100%),
+    linear-gradient(90deg, #070b25d9 0%, #0a0f30a6 45%, #0a0f3059 70%, #070b2599 100%);
 }
-.screen {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: calc(46 * var(--u)) calc(34 * var(--u));
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 5%;
-  font-size: calc(1.6 * var(--u));
+.party[data-screen='results'] {
+  background: linear-gradient(0deg, #070b25e6, #0a0f30b3 60%, #0a0f3080);
 }
-.card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.55em;
+
+/* --- shared pieces --- */
+.logo,
+.headline,
+.call,
+.say,
+.gold-text,
+.score,
+.place {
+  font-family: var(--display);
+  font-weight: 900;
 }
-.eyebrow {
-  color: var(--gold);
-  text-transform: uppercase;
-  letter-spacing: 0.22em;
-  font-weight: 850;
-  font-size: 0.95em;
-}
-h1 {
+.logo {
   margin: 0;
-  color: #fff5cb;
-  font:
-    900 3.6em/1.02 Impact,
-    'Arial Black',
-    sans-serif;
+  font-size: 7em;
+  line-height: 0.95;
   text-transform: uppercase;
-  text-shadow:
-    0 0.042em #b26625,
-    0 0.095em #481f0b,
-    0 0.14em 0.21em #00161690;
+  letter-spacing: 0.01em;
+  background: linear-gradient(180deg, #fff6c2 0%, #ffd45a 48%, #f19a1e 72%, #ffcf59 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.035em #5a2a06;
+  filter: drop-shadow(0 0.05em 0 #5a2a06) drop-shadow(0 0.1em 0.12em #0009);
   transform: skewX(-6deg);
   transform-origin: left bottom;
 }
-h1 small {
-  font-size: 0.45em;
+.logo.small {
+  font-size: 4em;
+}
+.gold-text {
+  color: var(--gold);
+  text-shadow:
+    0 0.06em 0 #6b3608,
+    0 0.12em 0.2em #0008;
+}
+.pill {
+  display: inline-block;
+  padding: 0.4em 1.2em;
+  border-radius: 99em;
+  background: linear-gradient(180deg, #ff7cc4, #e23f97);
+  border: 0.12em solid #ffd0ea;
+  box-shadow: 0 0 1.2em #ff5fae80;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.brand {
+  display: grid;
+  justify-items: start;
+  gap: 0.8em;
+}
+.panel {
+  background: linear-gradient(180deg, #161c52d9, #0b1038e6);
+  border: 0.14em solid #ffe39a99;
+  border-radius: 1.2em;
+  box-shadow:
+    0 0 1.6em #ffcf5926,
+    inset 0 0.1em 0 #ffffff1f;
+}
+.panel.glow {
+  border-color: #ffe39a;
+  box-shadow:
+    0 0 2.4em #ffb13b80,
+    inset 0 0.1em 0 #ffffff1f;
 }
 h2 {
-  margin: 0 0 0.5em;
+  margin: 0 0 0.6em;
   color: var(--gold);
   text-transform: uppercase;
-  letter-spacing: 0.16em;
-  font-size: 1em;
+  letter-spacing: 0.12em;
+  font-size: 1.1em;
+  font-weight: 900;
+}
+.label,
+.count,
+.note,
+.stats span,
+.who .label {
+  color: var(--mist);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.8em;
+}
+.count,
+.note {
+  margin: 0;
+}
+.center {
+  text-align: center;
+}
+
+/* Photo medallions: a ring of gold, silver or bronze around the face, a number on the rim. */
+.medal {
+  --s: 3em;
+  --ring: linear-gradient(160deg, #fff0a8, #f5b028 55%, #9a5a0a);
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--s);
+  height: var(--s);
+  padding: calc(var(--s) * 0.07);
+  border-radius: 50%;
+  background: var(--ring);
+  box-sizing: border-box;
+}
+.medal.silver {
+  --ring: linear-gradient(160deg, #ffffff, #c4cbe0 55%, #6e7896);
+}
+.medal.bronze {
+  --ring: linear-gradient(160deg, #ffd9b0, #d7833f 55%, #7a3c15);
+}
+.medal.plain {
+  --ring: linear-gradient(160deg, #c8ccf5, #6d74b8);
+}
+.medal.gold {
+  box-shadow: 0 0 calc(var(--s) * 0.25) #ffc84a73;
+}
+.pic {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: linear-gradient(180deg, #6e58e0, #2e2384);
+  font-style: normal;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: calc(var(--s) * 0.42);
+  color: #fff3c4;
+}
+.badge {
+  position: absolute;
+  top: -4%;
+  right: -4%;
+  display: grid;
+  place-items: center;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  background: var(--ring);
+  color: var(--navy);
+  font-size: calc(var(--s) * 0.2);
+  font-weight: 900;
+  border: calc(var(--s) * 0.025) solid #fffbe8;
+}
+
+/* --- attract: the call to play, tonight's champions, then the top 10 --- */
+.attract {
+  position: absolute;
+  inset: 0;
+  font-size: calc(1.6 * var(--u));
+}
+.attract > .brand {
+  position: absolute;
+  left: 5%;
+  top: 9%;
+}
+.callout {
+  position: absolute;
+  left: 5%;
+  top: 46%;
+  width: calc(46 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: 1.4em;
+  padding: 1.5em 1.8em;
+}
+.figure {
+  flex: none;
+  width: 4.6em;
+  height: 4.6em;
+  padding: 0.5em;
+  border: 0.16em solid var(--gold);
+  border-radius: 0.6em;
+  fill: #fff;
+}
+.call {
+  margin: 0 0 0.3em;
+  font-size: 2.6em;
+  line-height: 1.05;
+  color: var(--gold);
+  text-transform: uppercase;
+  animation: breathe 3.2s ease-in-out infinite;
+}
+.sub {
+  margin: 0;
+  color: var(--mist);
+  font-weight: 700;
+}
+.champions {
+  position: absolute;
+  right: 4%;
+  top: 8%;
+  width: calc(24 * var(--u));
+  padding: 1.4em 1.4em 1.2em;
+  text-align: center;
+}
+.mini {
+  margin: 0 0 0.8em;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 1.1em;
+  text-align: left;
+}
+.mini li {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+}
+.mini li div {
+  display: grid;
+}
+.mini em {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 1.5em;
+}
+.mini strong {
+  font-size: 1.7em;
+}
+.midnight {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.55em 1.6em;
+  border-radius: 99em;
+  background: #0b1038e6;
+  border: 0.14em solid #ff7cc4;
+  box-shadow: 0 0 1.4em #ff5fae66;
+  white-space: nowrap;
+  font-size: 1.2em;
+}
+.midnight svg {
+  width: 1.4em;
+  height: 1.4em;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.midnight span {
+  color: #ff9fd2;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.midnight b {
+  color: var(--gold);
+  font-family: var(--display);
+  font-size: 1.5em;
+}
+.midnight small {
+  color: var(--mist);
+  font-weight: 700;
+  font-size: 0.8em;
+}
+.podium {
+  position: absolute;
+  left: 4%;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 1em;
+}
+.step-block {
+  display: grid;
+  justify-items: center;
+  gap: 0.4em;
+}
+.step-block em {
+  font-style: normal;
+  font-weight: 900;
+  font-size: 1.6em;
+}
+.block {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  width: calc(14 * var(--u));
+  padding-top: 0.6em;
+  border-radius: 0.4em 0.4em 0 0;
+  background: linear-gradient(180deg, #e9ecff, #9ea6c8);
+  color: #2a2f52;
+}
+.step-block.gold .block {
+  height: calc(28 * var(--u));
+  background: linear-gradient(180deg, #ffe27e, #d88d1e);
+  color: #4a2200;
+}
+.step-block.silver .block {
+  height: calc(22 * var(--u));
+}
+.step-block.bronze .block {
+  height: calc(17 * var(--u));
+  background: linear-gradient(180deg, #f6b585, #a6562a);
+  color: #3a1606;
+}
+.place {
+  font-size: 4em;
+  line-height: 1;
+}
+.block strong {
+  font-size: 1.8em;
+  font-weight: 900;
+}
+.rows {
+  position: absolute;
+  right: 4%;
+  top: 7%;
+  width: calc(42 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.6em;
+}
+.rows li,
+.board li {
+  display: grid;
+  grid-template-columns: 2.2em auto 1fr auto;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.45em 1em;
+  border-radius: 0.9em;
+  background: linear-gradient(180deg, #161c52d9, #0b1038e6);
+  border: 0.1em solid #8f97d866;
+}
+.rows li.me,
+.board li.me {
+  border-color: var(--pink);
+  box-shadow: 0 0 1em #ff5fae66;
+}
+.rows em,
+.board em {
+  font-style: normal;
+  font-weight: 800;
+  font-size: 1.4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rows strong {
+  font-size: 1.6em;
+}
+.num {
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border-radius: 50%;
+  border: 0.1em solid #8f97d8;
+  font-weight: 900;
+}
+
+/* --- title: the camera, the greeting and the steps --- */
+.screen {
+  position: absolute;
+  inset: 0;
+  font-size: calc(1.5 * var(--u));
+}
+.title {
+  display: grid;
+  grid-template-columns: calc(52 * var(--u)) calc(36 * var(--u));
+  grid-template-rows: auto 1fr;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 3%;
+  padding: 3% 4% 2%;
+  box-sizing: border-box;
+}
+.brand.top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
 }
 .view {
   position: relative;
   display: grid;
   place-items: center;
-  width: calc(30 * var(--u));
-  aspect-ratio: 16 / 9;
-  border: calc(0.35 * var(--u)) dashed var(--gold);
-  border-radius: 0.6em;
+  width: 100%;
+  aspect-ratio: 16 / 11;
   overflow: hidden;
-  background: #04161b;
+  background: #0b0f2c;
 }
 .camera-frame {
   position: relative;
   aspect-ratio: var(--aspect);
-  width: min(100%, calc(16.9 * var(--u) * var(--aspect)));
+  width: 100%;
   max-height: 100%;
-  background: linear-gradient(180deg, #10373a, #145752);
+  background: linear-gradient(180deg, #1b1e48, #2a2350);
 }
 .picture {
   position: absolute;
@@ -668,7 +1200,7 @@ h2 {
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 .picture :deep(video) {
   display: block;
@@ -678,46 +1210,192 @@ h2 {
   transform: scaleX(-1);
 }
 .view :deep(.pg-warning) {
-  max-width: calc(28 * var(--u));
+  max-width: 80%;
   white-space: normal;
   text-align: center;
   font-size: 0.9em;
 }
-.step {
-  margin: 0;
-  font-size: 1.75em;
+.tag,
+.box-label {
+  position: absolute;
+  z-index: 1;
   font-weight: 900;
-  color: #a8d5ce;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
-.step.ok {
-  color: var(--gold);
+.tag {
+  top: 1em;
+  left: 1em;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.3em 0.9em;
+  border-radius: 99em;
+  background: #050820e6;
+}
+.tag i {
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: #ff4f6a;
+}
+.box-label {
+  bottom: 1em;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.3em 0.9em;
+  border-radius: 0.4em;
+  background: var(--gold);
+  color: var(--navy);
+}
+.side {
+  display: grid;
+  gap: 0.8em;
+  align-content: center;
+}
+.bubble {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 1em 1.3em;
+  border-radius: 1.2em;
+  background: #fff7e6f2;
+  color: #3a2e50;
+}
+.mic-badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3.4em;
+  height: 3.4em;
+  border-radius: 50%;
+  background: var(--pink);
+}
+.mic-badge svg {
+  width: 1.7em;
+  height: 1.7em;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.mic-badge.on {
+  animation: breathe 1.2s ease-in-out infinite;
+}
+.say {
+  margin: 0;
+  font-size: 2.1em;
+  line-height: 1.05;
+  color: #e23f97;
+}
+.say.step {
+  color: #4a3f6b;
+}
+.say.step.ok,
+.say.greet {
+  color: #e23f97;
+}
+.say.smile {
+  font-size: 2.6em;
+}
+.heard {
+  margin: 0.3em 0 0;
+  font-weight: 700;
+  color: #6a5f86;
 }
 .crowd {
   margin: 0;
-  padding: 0.35em 0.7em;
-  border-radius: 0.5em;
-  background: #5a2a08d9;
+  padding: 0.45em 0.8em;
+  border-radius: 0.6em;
+  background: #6b1f45e6;
+  border: 0.1em solid var(--pink);
   font-weight: 800;
+}
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5em;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  padding: 0.55em 1em;
+  border-radius: 0.9em;
+  background: #0b1038d9;
+  border: 0.1em solid #8f97d866;
+}
+.steps li.now {
+  border-color: var(--pink);
+  box-shadow: 0 0 1em #ff5fae59;
+}
+.steps li.next {
+  opacity: 0.7;
+}
+.steps li div {
+  display: grid;
+}
+.steps b {
+  font-size: 1.3em;
+  font-weight: 900;
+}
+.steps li.now b {
+  color: #ffb6dc;
+}
+.steps small {
+  color: var(--mist);
+  font-weight: 700;
+}
+.tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2em;
+  height: 2em;
+  border-radius: 50%;
+  border: 0.14em solid var(--pink);
+  color: #ffb6dc;
+  font-weight: 900;
+}
+.steps li.done .tick {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--navy);
 }
 .who {
   display: flex;
   align-items: center;
-  gap: 0.6em;
-}
-.who span,
-.count,
-.rank,
-.note,
-.stats span {
-  color: #a8d5ce;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.8em;
+  gap: 0.7em;
 }
 .who b {
-  font-size: 1.5em;
+  font-size: 1.6em;
+  font-weight: 900;
 }
+.board {
+  align-self: center;
+  padding: 1.2em 1.4em;
+}
+.board ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35em;
+}
+.board li {
+  padding: 0.3em 0.8em;
+}
+.board em {
+  font-size: 1.15em;
+}
+.empty {
+  margin: 0.6em 0 0;
+  color: var(--mist);
+}
+
+/* --- buttons and inputs --- */
 .names,
 .actions,
 .type {
@@ -733,7 +1411,7 @@ input {
 }
 button {
   cursor: pointer;
-  border-radius: 0.55em;
+  border-radius: 99em;
   font-weight: 850;
 }
 button:focus-visible,
@@ -743,14 +1421,23 @@ input:focus-visible {
 }
 .chip,
 .small {
-  background: #052125cc;
-  color: #e8fff9;
-  border: max(1px, 0.09em) solid #a8d5ce;
-  padding: 0.55em 0.9em;
+  background: #0b1038e6;
+  color: #eef0ff;
+  border: max(1px, 0.09em) solid #8f97d8;
+  padding: 0.55em 1em;
 }
 .chip[aria-pressed='true'] {
   border-color: var(--gold);
   color: var(--gold);
+}
+.small.blue {
+  background: linear-gradient(180deg, #4a5bc0, #263296);
+  border-color: #aab4ff;
+  height: 3.2em;
+  padding: 0 1.6em;
+  font-size: 1.15em;
+  text-transform: uppercase;
+  box-shadow: 0 0.22em #141a5c;
 }
 .danger {
   border-color: #ff9b6b;
@@ -759,16 +1446,18 @@ input:focus-visible {
 .start {
   display: flex;
   align-items: center;
-  gap: 1.4em;
-  background: linear-gradient(165deg, #ffe79b, #ffbc32 68%);
+  gap: 1.2em;
+  background: linear-gradient(180deg, #fff0a8, #ffc845 55%, #f0961e);
   color: var(--ink);
-  border: 1px solid #fff2a7;
+  border: 0.1em solid #fff6cf;
   box-shadow:
-    0 0.22em #bf651e,
-    0 0.45em 0.65em #0417198f;
-  height: 3em;
-  padding: 0 1.4em;
+    0 0.22em #a85b10,
+    0 0.45em 0.8em #0009,
+    0 0 1.6em #ffc84a59;
+  height: 3.2em;
+  padding: 0 1.6em;
   font-size: 1.2em;
+  font-weight: 900;
   text-transform: uppercase;
 }
 .start span {
@@ -779,92 +1468,11 @@ input:focus-visible {
 }
 input {
   width: calc(22 * var(--u));
-  padding: 0.55em 0.7em;
-  border-radius: 0.5em;
+  padding: 0.55em 0.9em;
+  border-radius: 0.6em;
   border: max(1px, 0.09em) solid var(--gold);
-  background: #021417;
+  background: #070b25;
   color: #fffbed;
-}
-.count,
-.rank,
-.note {
-  margin: 0;
-}
-.board {
-  align-self: center;
-  padding: 1.2em 1.4em;
-  background: #052125d9;
-  border: 1px solid #fff1bd50;
-  border-radius: 1em;
-  font-size: 1.05em;
-}
-.board ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 0.25em;
-}
-.board li {
-  display: grid;
-  grid-template-columns: 1.8em 1.7em 1fr auto;
-  align-items: center;
-  gap: 0.5em;
-  padding: 0.28em 0.5em;
-  border-radius: 0.4em;
-}
-.board li:first-child {
-  color: var(--gold);
-}
-.board li.me {
-  background: #ffcf5933;
-  outline: 1px solid var(--gold);
-}
-.board em {
-  font-style: normal;
-  font-weight: 750;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.board span {
-  opacity: 0.75;
-}
-.empty {
-  margin: 0.6em 0 0;
-  color: #a8d5ce;
-}
-.name {
-  margin: 0;
-  font-size: 1.8em;
-  font-weight: 900;
-}
-.stats {
-  display: flex;
-  gap: 1.6em;
-}
-.stats div {
-  display: grid;
-  gap: 0.1em;
-}
-.stats b {
-  font-size: 1.5em;
-}
-.qr {
-  display: flex;
-  align-items: center;
-  gap: 0.8em;
-  margin-top: 0.4em;
-}
-.qr img {
-  width: calc(11 * var(--u));
-  height: calc(11 * var(--u));
-  border-radius: 0.4em;
-}
-.qr p {
-  max-width: calc(20 * var(--u));
-  margin: 0;
-  font-weight: 700;
 }
 .settings {
   position: absolute;
@@ -873,7 +1481,7 @@ input {
   flex-direction: column;
   gap: 0.7em;
   padding: 1.6em 2em;
-  background: #031b20f7;
+  background: #0a0f30f7;
   border: 1px solid var(--gold);
   border-radius: 1em;
   pointer-events: auto;
@@ -897,79 +1505,183 @@ input {
   color: #ffb08c;
   font-weight: 800;
 }
-.attract {
-  position: absolute;
-  left: 6%;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: calc(1.8 * var(--u));
+
+/* --- results: the crowned photo, the score and the next step --- */
+.results {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  padding: 2% 5% 3%;
+  box-sizing: border-box;
 }
-.attract h1 {
+.headline {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 0;
   font-size: 4.6em;
-}
-.call {
-  margin: 0.35em 0 0.2em;
-  font-size: 2.1em;
-  font-weight: 900;
+  text-transform: uppercase;
   color: var(--gold);
-  animation: breathe 3.2s ease-in-out infinite;
+  text-shadow:
+    0 0.05em 0 #6b3608,
+    0 0.1em 0.2em #0009;
 }
-.sub {
-  margin: 0 0 0.9em;
-  font-weight: 700;
+.headline.pink {
+  color: #ff8fcb;
+  text-shadow:
+    0 0.05em 0 #7a0f4a,
+    0 0.1em 0.2em #0009,
+    0 0 0.6em #ff5fae80;
 }
-.mini {
+.hero {
+  display: grid;
+  justify-items: center;
+  gap: 0.2em;
+}
+.laurel {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 1.4em;
+  border-radius: 50%;
+}
+.laurel.crowned {
+  background: radial-gradient(circle, transparent 62%, #ffcf5938 63%, transparent 74%);
+}
+.crown {
+  position: absolute;
+  top: -1.2em;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 1;
+  width: 6em;
+  height: 3.6em;
+  background: linear-gradient(180deg, #fff0a8, #f5b028 60%, #b8680e);
+  clip-path: polygon(
+    0 100%,
+    0 30%,
+    20% 60%,
+    35% 10%,
+    50% 55%,
+    65% 10%,
+    80% 60%,
+    100% 30%,
+    100% 100%
+  );
+  filter: drop-shadow(0 0.15em 0.2em #0008);
+}
+.plate {
+  margin: -1.4em 0 0;
+  z-index: 1;
+  padding: 0.25em 1.6em;
+  border-radius: 99em;
+  background: linear-gradient(180deg, #fff0a8, #ffc845 55%, #f0961e);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 2.6em;
+  font-weight: 900;
+  text-transform: uppercase;
+  box-shadow: 0 0.12em #a85b10;
+}
+.card {
+  display: grid;
+  justify-items: start;
+  gap: 0.7em;
+}
+.score {
+  margin: 0;
+  font-size: 9em;
+  line-height: 0.9;
+}
+.score small {
+  font-size: 0.3em;
+}
+.rank {
+  margin: 0;
+  background: linear-gradient(180deg, #161c52, #0b1038);
+  border-color: var(--gold);
+  box-shadow: none;
+  color: #fff;
+}
+.stats {
+  display: flex;
+  gap: 0.7em;
+}
+.stats div {
+  display: grid;
+  justify-items: center;
+  gap: 0.1em;
+  min-width: 6.5em;
+  padding: 0.5em 0.8em;
+  border-radius: 0.8em;
+}
+.stats b {
+  font-size: 1.6em;
+}
+.step {
+  margin: 0;
+  font-size: 1.4em;
+  font-weight: 900;
+  color: var(--mist);
+}
+.step.ok {
+  color: var(--gold);
+}
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
   margin: 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  gap: 0.2em;
-  width: calc(32 * var(--u));
+  font-size: 0.9em;
 }
-.mini li {
-  display: grid;
-  grid-template-columns: 1.6em 1.7em 1fr auto;
+.strip li {
+  display: flex;
   align-items: center;
-  gap: 0.5em;
+  gap: 0.4em;
+  padding: 0.25em 0.8em 0.25em 0.3em;
+  border-radius: 99em;
+  background: #0b1038d9;
+  border: 0.1em solid #8f97d866;
 }
-.mini em {
-  font-style: normal;
+.strip li.me {
+  border-color: var(--pink);
 }
-.face {
-  display: grid;
-  place-items: center;
-  width: 1.7em;
-  height: 1.7em;
-  border-radius: 50%;
-  object-fit: cover;
-  background: #173b33;
-  border: 1px solid #fff1bd80;
+.strip .num {
+  width: 1.6em;
+  height: 1.6em;
+}
+.strip em {
   font-style: normal;
   font-weight: 800;
-  font-size: 0.95em;
-  color: var(--gold);
 }
-.face.big {
-  width: 2.6em;
-  height: 2.6em;
-  vertical-align: middle;
-  margin-right: 0.4em;
+.qr {
+  position: absolute;
+  left: 3%;
+  bottom: 4%;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.7em;
 }
-.greet {
-  color: var(--gold);
+.qr img {
+  width: calc(10 * var(--u));
+  height: calc(10 * var(--u));
+  border-radius: 0.4em;
+  background: #fff;
 }
-.greet.smile {
-  font-size: 2.3em;
+.qr p {
+  max-width: calc(12 * var(--u));
+  margin: 0;
+  font-weight: 700;
 }
-.mic {
-  display: inline-block;
-  width: 0.7em;
-  height: 0.7em;
-  margin-right: 0.4em;
-  border-radius: 50%;
-  background: #ff8b5e;
-  animation: breathe 1.2s ease-in-out infinite;
+.qr b {
+  display: block;
+  font-size: 1.3em;
 }
+
+/* --- the round clock while playing --- */
 .timer {
   position: absolute;
   top: 3%;
@@ -977,24 +1689,26 @@ input {
   translate: -50% 0;
   display: grid;
   justify-items: center;
-  padding: 0.3em 1.1em 0.4em;
-  border-radius: 0.6em;
-  background: #072427d9;
-  border: 1px solid #fff1bd50;
+  padding: 0.3em 1.3em 0.4em;
+  border-radius: 1em;
+  background: #0b1038e0;
+  border: 0.12em solid #ffe39a99;
   font-size: calc(1.6 * var(--u));
-  text-shadow: 0 2px 4px #061823a6;
+  text-shadow: 0 2px 4px #050820a6;
 }
 .timer b {
+  font-family: var(--display);
   font-size: 2.6em;
-  font-weight: 950;
+  font-weight: 900;
   line-height: 1;
+  color: var(--gold);
 }
 .timer span {
   font-weight: 800;
-  color: var(--gold);
+  color: #ffb6dc;
 }
 .timer.late b {
-  color: #ffb08c;
+  color: #ff8fcb;
 }
 .sparks {
   position: absolute;
@@ -1005,8 +1719,8 @@ input {
   position: absolute;
   top: -5%;
   font-style: normal;
-  font-size: calc(3 * var(--u));
-  animation: fall 4.8s linear infinite;
+  font-size: calc(2.4 * var(--u));
+  animation: fall 5.2s linear infinite;
   opacity: 0.85;
 }
 @keyframes fall {
@@ -1021,7 +1735,8 @@ input {
 }
 @media (prefers-reduced-motion: reduce) {
   .sparks i,
-  .call {
+  .call,
+  .mic-badge.on {
     animation: none;
   }
   .sparks i {

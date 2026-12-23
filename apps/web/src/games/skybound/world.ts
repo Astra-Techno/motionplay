@@ -55,15 +55,17 @@ export async function world(stage: Stage) {
   const twilight = new Color3(1, 0.76, 0.52);
   const night = new Color3(0.39, 0.54, 0.78);
   const noon = Color3.White();
+  /** Party mode on New Year's Eve: the whole run is moonlit, for the fireworks. */
+  let nightSky = false;
   function lightCourse(distance: number) {
     const cycle = distance % 1000;
-    const amber = ease((cycle - 195) / 55) * (1 - ease((cycle - 700) / 65));
-    const evening = ease((cycle - 440) / 60) * (1 - ease((cycle - 690) / 60));
+    const amber = nightSky ? 0 : ease((cycle - 195) / 55) * (1 - ease((cycle - 700) / 65));
+    const evening = nightSky ? 1 : ease((cycle - 440) / 60) * (1 - ease((cycle - 690) / 60));
     Color3.LerpToRef(sunlit, sunset, amber, horizon);
     Color3.LerpToRef(horizon, moonlit, evening, scene.fogColor);
     Color3.LerpToRef(noon, twilight, amber, horizon);
     Color3.LerpToRef(horizon, night, evening, terrain.emissiveColor);
-    skyMat.emissiveTexture!.level = 1 - 0.18 * amber - 0.59 * evening;
+    skyMat.emissiveTexture!.level = 1 - 0.18 * amber - (nightSky ? 0.7 : 0.59) * evening;
     keyLight.diffuse.set(
       1 - 0.42 * evening,
       0.9 - 0.21 * amber,
@@ -207,6 +209,13 @@ export async function world(stage: Stage) {
   return {
     signal,
     draw,
+    /** A night sky for party mode, or the usual day that turns to evening along the run. */
+    setNight(on: boolean) {
+      nightSky = on;
+      if (on) scene.clearColor.set(0.05, 0.07, 0.17, 1);
+      else scene.clearColor.set(0.67, 0.87, 0.96, 1);
+      lightCourse(road);
+    },
     reset() {
       lean = follow = phase = clock = 0;
       landAt = -10;

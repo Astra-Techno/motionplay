@@ -78,6 +78,7 @@ export default defineGame({
     };
     const body = game.cameraControls === true;
     mode.value = partyRemembered() ? 'party' : body ? 'easy' : 'full';
+    view.setNight(party.value);
     const newRun = () =>
       new Run(game.random, signal, body, practice.value, easy.value, party.value);
     let r = newRun();
@@ -165,6 +166,7 @@ export default defineGame({
     game.onAnyFrame((ms, player) => {
       const dt = ms * 0.001;
       const phase = game.phase;
+      partyState.lite = game.stage.isLowDetail();
       if (!party.value) {
         partyState.attract = false;
         if (phase === 'ready') view.draw(r, dt, true);
@@ -229,6 +231,7 @@ export default defineGame({
     view.draw(r, 0, true);
     // Switching party mode on or off between rounds shows that mode's start screen at once.
     const stopWatch = watch(party, () => {
+      view.setNight(party.value);
       if (game.phase !== 'ready' && game.phase !== 'finished') return;
       idle.poke();
       partyState.attract = false;

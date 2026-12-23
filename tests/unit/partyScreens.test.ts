@@ -149,4 +149,52 @@ describe('party screens', () => {
     expect(partyState.greeted).toBe(true);
     vi.useRealTimers();
   });
+  it("shows tonight's champions with photos, then the top 10 on the podium", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 31, 22, 0, 0));
+    for (const [name, score] of [
+      ['Anu', 1240],
+      ['Ravi', 1105],
+      ['Meena', 980],
+      ['Arun', 812],
+    ] as const) {
+      nextPlayer();
+      partyState.player = name;
+      recordRound({ score, metres: 500, coins: 20, stumbles: 0 });
+    }
+    partyState.attract = true;
+    const { el } = mount({ phase: 'ready', hint: 'no_body' });
+    await tick();
+    const attract = el.querySelector('[data-testid="party-attract"]')!;
+    expect(attract.textContent).toContain("Tonight's champions");
+    expect(attract.textContent).toContain('Beat 1240 to take the crown');
+    expect(attract.textContent).toContain('New Year party · 2027');
+    expect(el.querySelector('[data-testid="party-midnight"]')!.textContent).toContain('02:00:00');
+    expect(attract.querySelectorAll('.mini li')).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(12_000);
+    await tick();
+    expect(el.querySelector('[data-testid="party-scoreboard"]')).not.toBeNull();
+    expect(el.querySelector('.podium')!.textContent).toContain('Anu');
+    expect(el.querySelector('.rows')!.textContent).toContain('Arun');
+    partyState.attract = false;
+    vi.useRealTimers();
+  });
+  it('lists the steps beside the camera and crowns a new high score', async () => {
+    nextPlayer();
+    partyState.player = 'Anu';
+    partyState.named = true;
+    const { el, p } = mount({ hint: 'ok' });
+    await tick();
+    const steps = Array.from(el.querySelectorAll('.steps li')).map((li) => li.className);
+    expect(steps[0]).toBe('done');
+    expect(steps[1]).toBe('done');
+    expect(el.querySelector('.steps')!.textContent).toContain('Smile for the board');
+    recordRound({ score: 99999, metres: 900, coins: 40, stumbles: 0 });
+    p.phase = 'finished';
+    await tick();
+    expect(el.querySelector('[data-testid="party-headline"]')!.textContent).toContain(
+      'New high score!',
+    );
+    expect(el.querySelector('.crown')).not.toBeNull();
+  });
 });
