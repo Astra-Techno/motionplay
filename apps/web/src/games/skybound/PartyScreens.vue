@@ -761,6 +761,18 @@ const figure =
 </template>
 
 <style scoped>
+/* Festive type, bundled with their SIL Open Font Licence files (see THIRD_PARTY_NOTICES.md). */
+@font-face {
+  font-family: 'Skybound Lilita';
+  src: url('./art/fonts/LilitaOne-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Skybound Baloo';
+  src: url('./art/fonts/Baloo2.ttf') format('truetype');
+  font-weight: 400 800;
+  font-display: swap;
+}
 .party {
   --gold: #ffcf59;
   --gold-deep: #c9761a;
@@ -775,7 +787,7 @@ const figure =
   inset: 0;
   pointer-events: none;
   color: #fffbed;
-  font-family: Montserrat, 'Segoe UI', system-ui, sans-serif;
+  font-family: 'Skybound Baloo', 'Segoe UI', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }

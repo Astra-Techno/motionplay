@@ -66,6 +66,7 @@ From December 20 to January 7 party mode wears a New Year look (`newYear.ts`,
   name plate, the big score, the rank, distance, coins and stumbles, the top 5 and the feedback
   QR code in the corner.
 
-Type uses the device's own fonts (bold rounded where the device has one). Adobe Fonts can't be
-bundled into the app, and a free display font would need the owner's OK under the assets
-rule, so none is bundled.
+Type: Lilita One for titles, scores and big words and Baloo 2 for labels, both bundled under
+the SIL Open Font License (owner OK 2026-12-23, see `THIRD_PARTY_NOTICES.md`). They stand in
+for the Adobe Fonts on the design page (Cooper Black, Montserrat), which can't be bundled
+into an app.
