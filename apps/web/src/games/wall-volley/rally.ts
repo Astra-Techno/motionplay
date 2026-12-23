@@ -202,7 +202,7 @@ export class Rally {
       const step = Math.min(left, 1 / 120);
       this.step(step);
       left -= step;
-      if (this.phase === 'over') break;
+      if (this.done) break;
     }
   }
 
