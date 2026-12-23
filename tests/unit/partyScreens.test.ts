@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import PartyScreens from '../../apps/web/src/games/skybound/PartyScreens.vue';
 import { partyState, recordRound, nextPlayer } from '../../apps/web/src/games/skybound/partyStore';
@@ -127,5 +127,26 @@ describe('party screens', () => {
       'Step into the box to play',
     );
     partyState.attract = false;
+  });
+  it('greets a new player who holds still in the box with a smile countdown', async () => {
+    vi.useFakeTimers();
+    nextPlayer();
+    const { el, p } = mount({ hint: 'stand_still' });
+    await tick();
+    p.hint = 'ok';
+    await tick();
+    expect(el.querySelector('[data-testid="party-greet"]')).toBeNull();
+    await vi.advanceTimersByTimeAsync(750);
+    await tick();
+    // No speech recognition here, so straight to the photo.
+    expect(el.querySelector('[data-testid="party-greet"]')!.textContent).toContain('Smile! 3');
+    expect(el.querySelector('[data-testid="party-photo-note"]')).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(2500);
+    await tick();
+    // No camera picture in this test: no photo, and the usual instruction comes back.
+    expect(el.querySelector('[data-testid="party-greet"]')).toBeNull();
+    expect(el.querySelector('[data-testid="party-step"]')!.textContent).toContain('Raise a hand');
+    expect(partyState.greeted).toBe(true);
+    vi.useRealTimers();
   });
 });

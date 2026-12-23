@@ -46,6 +46,42 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
+    /** What the app can do with voice: speak (text to speech) and listen (speech recognition). */
+    public static String voiceReady(boolean speak, boolean listen) {
+        return "{\"t\":\"voice\",\"state\":\"ready\",\"speak\":" + speak
+                + ",\"listen\":" + listen + "}";
+    }
+
+    /**
+     * The end of one say or listen request: state "spoken", "heard" (with texts, best first),
+     * "none" (nothing understood) or "error" (with a code).
+     */
+    public static String voice(String state, int id, String[] texts, String code) {
+        StringBuilder sb = new StringBuilder(96);
+        sb.append("{\"t\":\"voice\",\"state\":");
+        appendString(sb, state);
+        sb.append(",\"id\":").append(id);
+        if (texts != null) {
+            sb.append(",\"texts\":[");
+            for (int i = 0; i < texts.length; i++) {
+                if (i > 0) sb.append(',');
+                appendString(sb, texts[i] == null ? "" : texts[i]);
+            }
+            sb.append(']');
+        }
+        if (code != null) appendField(sb, "code", code);
+        return sb.append('}').toString();
+    }
+
+    /** One camera frame the page asked for; data is a JPEG data URL, or null when none. */
+    public static String photo(int id, String data) {
+        StringBuilder sb = new StringBuilder(data == null ? 48 : data.length() + 48);
+        sb.append("{\"t\":\"photo\",\"id\":").append(id).append(",\"data\":");
+        if (data == null) sb.append("null");
+        else appendString(sb, data);
+        return sb.append('}').toString();
+    }
+
     private static void appendField(StringBuilder sb, String key, String value) {
         sb.append(',');
         appendString(sb, key);

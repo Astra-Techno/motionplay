@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.os.SystemClock;
+import android.util.Base64;
 import android.util.Log;
 import android.util.Size;
 
@@ -28,6 +29,7 @@ import com.google.mediapipe.tasks.vision.core.RunningMode;
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker;
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult;
 
+import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -48,6 +50,8 @@ final class PoseTracker {
         void onPose(String json);
         /** A status message for the page (on the tracking thread or the main thread). */
         void onStatus(String json);
+        /** A photo message for the page (on the tracking thread). */
+        void onPhoto(String json);
     }
 
     static final String MODEL = "models/pose_landmarker_lite.task";
@@ -79,12 +83,14 @@ final class PoseTracker {
     volatile String cameraName = "-";
     volatile CaptureClock.Source clockSource = CaptureClock.Source.ARRIVAL;
     volatile int bodies;
+    /** A photo the page asked for (its id), taken from the next tracked frame; 0 = none. */
+    private volatile int photoWanted;
 
     private ProcessCameraProvider provider;
     private final List<CameraSelector> cameras = new ArrayList<>();
     private final List<String> cameraNames = new ArrayList<>();
     private int cameraIndex;
-    private boolean running;
+    private volatile boolean running;
 
     // Tracking thread only.
     private PoseLandmarker gpu;
@@ -281,11 +287,43 @@ final class PoseTracker {
             frameWidth = bitmap.getWidth();
             frameHeight = bitmap.getHeight();
             listener.onPose(toJson(result, capture.epochMs, inferMs, bitmap));
+            int want = photoWanted;
+            if (want != 0) {
+                photoWanted = 0;
+                listener.onPhoto(PoseJson.photo(want, jpeg(bitmap)));
+            }
             benchmark(inferMs, result.landmarks().size());
         } catch (Throwable e) {
             Log.w(TAG, "frame failed", e);
         } finally {
             image.close();
+        }
+    }
+
+    /** Any thread. The next tracked frame goes to the page as a JPEG (it stays on the device). */
+    void requestPhoto(int id) {
+        photoWanted = id;
+    }
+
+    boolean isRunning() {
+        return running;
+    }
+
+    /** The frame as a JPEG data URL, at most 960 pixels on the long side; null if it fails. */
+    private static String jpeg(Bitmap b) {
+        try {
+            int longSide = Math.max(b.getWidth(), b.getHeight());
+            Bitmap small = b;
+            if (longSide > 960) {
+                float k = 960f / longSide;
+                small = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k),
+                        Math.round(b.getHeight() * k), true);
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream(96 * 1024);
+            small.compress(Bitmap.CompressFormat.JPEG, 85, out);
+            return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+        } catch (Throwable e) {
+            return null;
         }
     }
 

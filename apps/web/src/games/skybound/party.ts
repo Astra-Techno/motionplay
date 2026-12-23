@@ -18,6 +18,8 @@ export interface PartyEntry {
   readonly coins: number;
   /** Wall-clock milliseconds, only to order ties and recent names. */
   readonly at: number;
+  /** The player's photo (see `PartyPhotos`), if one was taken. */
+  readonly photo?: number;
 }
 
 export interface PartyData {
@@ -27,6 +29,8 @@ export interface PartyData {
   /** Feedback form shown as a QR code on the results screen; '' shows none. */
   readonly feedbackUrl: string;
   readonly nextId: number;
+  /** Take a photo of each new player for the board. */
+  readonly photos: boolean;
 }
 
 export const emptyParty: PartyData = Object.freeze({
@@ -34,6 +38,7 @@ export const emptyParty: PartyData = Object.freeze({
   rounds: 0,
   feedbackUrl: '',
   nextId: 1,
+  photos: true,
 });
 
 const entrySchema = z.object({
@@ -43,12 +48,14 @@ const entrySchema = z.object({
   metres: z.number().finite().nonnegative(),
   coins: z.number().int().nonnegative(),
   at: z.number().finite(),
+  photo: z.number().int().positive().optional(),
 });
 const dataSchema = z.object({
   entries: z.array(entrySchema).max(keepEntries),
   rounds: z.number().int().nonnegative(),
   feedbackUrl: z.string().max(2000),
   nextId: z.number().int().positive(),
+  photos: z.boolean().default(true),
 });
 
 type Store = Pick<Storage, 'getItem' | 'setItem'> | null | undefined;
@@ -99,6 +106,7 @@ export interface RoundResult {
   readonly metres: number;
   readonly coins: number;
   readonly at: number;
+  readonly photo?: number;
 }
 
 export interface Placed {
@@ -118,6 +126,7 @@ export function addResult(data: PartyData, result: RoundResult): Placed {
     metres: Math.max(0, Math.floor(result.metres)),
     coins: Math.max(0, Math.floor(result.coins)),
     at: result.at,
+    ...(result.photo ? { photo: result.photo } : {}),
   };
   let entries = [...data.entries, entry];
   // Over the limit, the weakest older scores go first; the new one always stays.
@@ -135,12 +144,100 @@ export function addResult(data: PartyData, result: RoundResult): Placed {
   return { data: next, entry, rank, highScore: rank === 1 && data.entries.length > 0 };
 }
 
-/** A new night: the board and the round count start again; the feedback link stays. */
+/** A new night: the board, the round count and the photos start again; settings stay. */
 export const clearBoard = (data: PartyData): PartyData => ({
   ...data,
   entries: [],
   rounds: 0,
 });
+
+/** A night ends this long after its last round: the next round starts a new board. */
+export const nightGapMs = 12 * 3600_000;
+
+/** A new night starts by itself when the last round was long ago (photos go with the board). */
+export function startNight(data: PartyData, now: number, gapMs = nightGapMs): PartyData {
+  const last = Math.max(-Infinity, ...data.entries.map((e) => e.at));
+  return data.entries.length && now - last > gapMs ? clearBoard(data) : data;
+}
+
+/** Photos by id, as small JPEG data URLs. Kept apart from the board, which stays small. */
+export type PartyPhotos = Readonly<Record<number, string>>;
+export const photosKey = 'skybound.party.photos.v1';
+/** Photos kept: those of the best `keepPhotos` scores and of the newest rounds. */
+export const keepPhotos = 30;
+const photoSchema = z.record(
+  z.string().regex(/^\d+$/),
+  z
+    .string()
+    .max(200_000)
+    .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/),
+);
+
+export function loadPhotos(storage: Store): PartyPhotos {
+  try {
+    const raw = storage?.getItem(photosKey);
+    if (!raw) return {};
+    const parsed = photoSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) return {};
+    return Object.fromEntries(Object.entries(parsed.data).map(([k, v]) => [Number(k), v]));
+  } catch {
+    return {};
+  }
+}
+
+export function savePhotos(storage: Store, photos: PartyPhotos): boolean {
+  try {
+    if (!storage) return false;
+    storage.setItem(photosKey, JSON.stringify(photos));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Only photos the board can still show; `keep` ids (the coming player's) always stay. */
+export function prunePhotos(
+  photos: PartyPhotos,
+  entries: readonly PartyEntry[],
+  keep: readonly number[] = [],
+): PartyPhotos {
+  const wanted = new Set<number>(keep);
+  for (const e of ranked(entries).slice(0, keepPhotos)) if (e.photo) wanted.add(e.photo);
+  for (const e of [...entries].sort((a, b) => b.at - a.at).slice(0, 10))
+    if (e.photo) wanted.add(e.photo);
+  return Object.fromEntries(Object.entries(photos).filter(([id]) => wanted.has(Number(id))));
+}
+
+const fillers = /^(?:(?:no|nope|sorry|ok|okay|hi|hello|hey|um+|uh+|so|yeah|yes|well)[,.!]?\s+)+/i;
+const intros =
+  /^(?:(?:my|the) name(?:'s| is)|name(?:'s| is)?|i am|i'm|im|it's|it is|its|this is|call me|me)\s+/i;
+const notNames = new Set(['no', 'yes', 'ok', 'okay', 'hello', 'hi', 'what', 'nothing', 'sorry']);
+
+/**
+ * A player's name from what speech recognition heard, best guess first: "my name is anu" and
+ * "no, it's Ravi Kumar" give "Anu" and "Ravi Kumar". Null when none of the guesses is a name.
+ */
+export function nameFromSpeech(texts: readonly string[]): string | null {
+  for (const text of texts) {
+    let t = text
+      .replace(/\p{C}/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[.?!,]+$/g, '')
+      .replace(fillers, '')
+      .replace(intros, '');
+    t = t.replace(/\s+(?:here|please|thanks|thank you)$/i, '').trim();
+    const words = t.split(' ').filter(Boolean);
+    if (!words.length || words.length > 3) continue;
+    if (words.some((w) => !/^[\p{L}\p{M}'-]+$/u.test(w))) continue;
+    if (words.length === 1 && notNames.has(words[0]!.toLowerCase())) continue;
+    const name = cleanName(
+      words.map((w) => w.charAt(0).toLocaleUpperCase() + w.slice(1)).join(' '),
+    );
+    if (name) return name;
+  }
+  return null;
+}
 
 /** Trimmed, single spaces, no control characters, at most `nameLength` characters. */
 export function cleanName(text: string): string {

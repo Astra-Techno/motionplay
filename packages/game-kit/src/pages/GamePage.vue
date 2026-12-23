@@ -17,7 +17,8 @@ import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
 import { NoPhoneConnectionError } from '../input/createFrameProvider';
 import { KeyboardBody, KEY_HELP } from '../input/keyboardBody';
-import { isNativeApp } from '../input/nativeApp';
+import { getNativeLink, isNativeApp, requestNativePhoto } from '../input/nativeApp';
+import { PHOTO_KEY, cropToJpeg, headBox } from '../body/photo';
 import { parseSourceQuery, setupRoute } from '../input/cameraSource';
 import {
   buildDiagnostics,
@@ -97,6 +98,30 @@ const feetHidden = ref(false);
 /** Where the player stands in the camera picture (camera play), for the guide and the overlay. */
 const placement = shallowRef<BodyPlacement | null>(null);
 provide(PLACEMENT_KEY, placement);
+
+/** The player's head and shoulders from the camera picture already in use, kept in the page. */
+async function takePhoto(): Promise<string | null> {
+  const p = placement.value;
+  const box = p && !keyboard ? headBox(p) : null;
+  if (!box) return null;
+  try {
+    const link = inApp ? getNativeLink() : null;
+    if (link) {
+      const data = await requestNativePhoto(link);
+      if (!data) return null;
+      const img = new Image();
+      img.src = data;
+      await img.decode();
+      return cropToJpeg(img, img.naturalWidth, img.naturalHeight, box);
+    }
+    const video = camera?.getVideoElement();
+    if (!video || !video.videoWidth) return null;
+    return cropToJpeg(video, video.videoWidth, video.videoHeight, box);
+  } catch {
+    return null;
+  }
+}
+provide(PHOTO_KEY, takePhoto);
 /** The position strip shows while a round runs, or waits for the player to come back. */
 const positionGuide = computed(() =>
   entry.positionGuide &&
