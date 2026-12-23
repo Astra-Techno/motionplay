@@ -1,7 +1,11 @@
+import { watch } from 'vue';
 import { defineGame } from '@mp/game-kit';
 import { Run, type Entity, type Effect } from './run';
 import { world } from './world';
-import { easy, mode, practice } from './mode';
+import { easy, mode, party, partyRemembered, practice } from './mode';
+import { Demo } from './demo';
+import { IdleTimer } from './party';
+import { nextPlayer, partyState, recordRound } from './partyStore';
 import SkyHUD from './SkyHUD.vue';
 import theme from './art/pursuit.wav';
 import coin from './art/coin.wav';
@@ -14,6 +18,10 @@ import land from './art/thud.wav';
 const bestKey = 'skybound.distance.v1';
 /** Easy runs keep their own best, so they never replace the full game's record. */
 const easyBestKey = 'skybound.easy.v1';
+/** Party: a paused round nobody comes back to ends after this long, so the next player can start. */
+const abandonMs = 12_000;
+/** Party: the player has left the results screen this long: a new player gets a fresh name. */
+const leftMs = 2_500;
 function personalBest(key: string) {
   try {
     return Math.max(0, Number(localStorage.getItem(key)) || 0);
@@ -69,8 +77,19 @@ export default defineGame({
       }
     };
     const body = game.cameraControls === true;
-    mode.value = body ? 'easy' : 'full';
-    let r = new Run(game.random, signal, body, practice.value, easy.value);
+    mode.value = partyRemembered() ? 'party' : body ? 'easy' : 'full';
+    const newRun = () =>
+      new Run(game.random, signal, body, practice.value, easy.value, party.value);
+    let r = newRun();
+    // Party: nobody around for a while plays a demo run to draw people in. It makes no sounds.
+    const idle = new IdleTimer();
+    const demo = new Demo(game.random, (effect, o) => view.signal(effect, demo.run, o));
+    let pausedMs = 0,
+      awayMs = 0,
+      tick = 0;
+    const poke = () => idle.poke();
+    window.addEventListener('keydown', poke, true);
+    window.addEventListener('pointerdown', poke, true);
     function report() {
       const cue = r.cue;
       const values = {
@@ -87,6 +106,9 @@ export default defineGame({
         rush: Math.ceil(r.rush * 10),
         hit: r.hit ?? '',
         clears: r.clears,
+        party: +r.party,
+        left: r.party ? Math.ceil(r.timeLeft) : '',
+        stumbles: r.stumbles,
       };
       const key = Object.values(values).join('/');
       if (key === reported) return;
@@ -94,13 +116,19 @@ export default defineGame({
       game.setPanel(Object.entries(values).map(([key, value]) => ({ key, label: key, value })));
     }
     function reset() {
-      r = new Run(game.random, signal, body, practice.value, easy.value);
+      r = newRun();
       view.reset();
       newRecord = false;
       nextStep = steps = 0;
       report();
     }
-    game.onRoundStart(reset);
+    game.onRoundStart(() => {
+      idle.poke();
+      partyState.attract = false;
+      partyState.results = false;
+      tick = 0;
+      reset();
+    });
     game.onMove((m) => {
       // Camera time stamps are this page's clock when the frame came in, so the age is the
       // tracking delay. The run caps it and ignores it with the keyboard.
@@ -125,13 +153,64 @@ export default defineGame({
       }
       if (r.score > game.score) game.addScore(r.score - game.score);
       view.draw(r, dt);
+      // Party: the last five seconds tick.
+      const left = Math.ceil(r.timeLeft);
+      if (left <= 5 && left > 0 && left !== tick) {
+        tick = left;
+        game.playSound('tick', { volume: 0.6 });
+      }
       report();
       if (r.done) game.finish();
     });
-    game.onAnyFrame((ms) => {
-      if (game.phase === 'ready') view.draw(r, ms * 0.001, true);
+    game.onAnyFrame((ms, player) => {
+      const dt = ms * 0.001;
+      const phase = game.phase;
+      if (!party.value) {
+        partyState.attract = false;
+        if (phase === 'ready') view.draw(r, dt, true);
+        return;
+      }
+      // A round paused because the player walked off ends after a while (score kept).
+      pausedMs = body && phase === 'paused' ? pausedMs + ms : 0;
+      if (pausedMs > abandonMs) {
+        pausedMs = 0;
+        game.finish();
+        return;
+      }
+      const waiting = phase === 'ready' || phase === 'finished';
+      const present = body && player.hint !== 'no_body';
+      // Someone new steps up after the last player left the results screen.
+      awayMs = body && phase === 'finished' && !present ? awayMs + ms : 0;
+      if (awayMs > leftMs && partyState.results) {
+        nextPlayer();
+        reset();
+      }
+      const was = partyState.attract;
+      partyState.attract = waiting && idle.update(ms, present);
+      if (partyState.attract) {
+        if (!was) view.reset();
+        view.draw(demo.advance(dt), dt);
+      } else if (was) {
+        // Back from the demo: a fresh title screen for whoever is there.
+        nextPlayer();
+        reset();
+        view.draw(r, 0, true);
+      } else if (phase === 'ready' || (phase === 'finished' && !partyState.results)) {
+        view.draw(r, dt, true);
+      }
     });
     game.onRoundEnd(() => {
+      if (r.party) {
+        const last = recordRound({
+          score: game.score,
+          metres: r.distance,
+          coins: r.coins,
+          stumbles: r.stumbles,
+        });
+        game.playSound(last.highScore ? 'rush' : 'win', { volume: last.highScore ? 0.8 : 0.5 });
+        report();
+        return;
+      }
       // A practice run has no obstacles, so it never sets a distance record.
       const metres = Math.floor(r.distance);
       if (!r.practice && metres > (r.easy ? easyBest : best)) {
@@ -148,5 +227,29 @@ export default defineGame({
     });
     report();
     view.draw(r, 0, true);
+    // Switching party mode on or off between rounds shows that mode's start screen at once.
+    const stopWatch = watch(party, () => {
+      if (game.phase !== 'ready' && game.phase !== 'finished') return;
+      idle.poke();
+      partyState.attract = false;
+      nextPlayer();
+      reset();
+      view.draw(r, 0, true);
+    });
+    // "Next player" on the results screen: show the start screen with a fresh runner.
+    const stopResults = watch(
+      () => partyState.results,
+      (on) => {
+        if (on || game.phase !== 'finished') return;
+        reset();
+        view.draw(r, 0, true);
+      },
+    );
+    return () => {
+      stopWatch();
+      stopResults();
+      window.removeEventListener('keydown', poke, true);
+      window.removeEventListener('pointerdown', poke, true);
+    };
   },
 });

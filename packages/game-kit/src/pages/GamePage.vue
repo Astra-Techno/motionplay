@@ -486,6 +486,7 @@ onBeforeUnmount(() => {
       :panel="panel"
       :message="message"
       :score="score"
+      :people="people?.people ?? 0"
       @start="runtime?.requestStart()"
       @recalibrate="recentre"
       @preview="mountPreview"

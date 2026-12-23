@@ -91,6 +91,7 @@ export interface Game {
   onAnyMove(callback: (move: BodyEvent) => void): void;
   onAnyFrame(callback: (dtMs: number, player: BodyState) => void): void;
   addScore(points: number): void;
+  /** Ends the round now; also ends a paused round (for example when the player walked away). */
   finish(): void;
   /** Random number 0..1; use this instead of Math.random so rounds can be repeated in tests. */
   random(): number;

@@ -107,9 +107,9 @@ export class GameSession {
     return this.getView();
   }
 
-  /** The game decided the round is over. */
+  /** The game decided the round is over; also ends a paused round nobody came back to. */
   finish(): void {
-    if (this.phase === 'playing') this.enter('finished');
+    if (this.phase === 'playing' || this.phase === 'paused') this.enter('finished');
   }
 
   /** Back to the start screen. */

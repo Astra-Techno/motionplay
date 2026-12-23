@@ -20,4 +20,5 @@ export type {
 export { default as PositionGuide } from './body/PositionGuide.vue';
 export { guideView, type GuideView, type GuideLevel } from './body/positionGuide';
 export { usePlacement } from './composables/usePlacement';
+export { useQrDataUrl } from './composables/useQrDataUrl';
 export { enableHavokPhysics } from './stage/physics';

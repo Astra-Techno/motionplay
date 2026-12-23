@@ -93,4 +93,17 @@ describe('GameSession', () => {
     p.session.reset();
     expect(p.session.getView()).toMatchObject({ phase: 'ready', remainingMs: 10_000 });
   });
+
+  it('can end a paused round that nobody came back to, but not one that has not begun', () => {
+    const p = new Play().start();
+    expect(p.run(1000, 'no_body').phase).toBe('paused');
+    p.session.finish();
+    expect(p.session.getView().phase).toBe('finished');
+    const q = new Play();
+    q.session.finish();
+    expect(q.session.getView().phase).toBe('ready');
+    q.run(1000, 'ok', 'right');
+    q.session.finish();
+    expect(q.session.getView().phase).toBe('countdown');
+  });
 });

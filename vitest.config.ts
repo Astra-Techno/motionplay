@@ -1,7 +1,10 @@
 import { defineConfig } from 'vitest/config';
+import vue from '@vitejs/plugin-vue';
 import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
+  // Lets jsdom tests mount the games' screens (.vue files).
+  plugins: [vue()],
   resolve: {
     alias: {
       '@mp/motion-core': fileURLToPath(new URL('./packages/motion-core/src', import.meta.url)),

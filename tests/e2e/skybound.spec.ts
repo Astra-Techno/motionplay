@@ -109,3 +109,51 @@ test('Skybound keeps the wall, retries immediately, pauses, and runs through a c
     .toBeGreaterThan(39);
   expect(errors).toEqual([]);
 });
+
+test('party mode: a named 60-second round, the results board, and the demo when nobody plays', async ({
+  page,
+}) => {
+  test.setTimeout(150000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/play/skybound?source=keyboard&renderer=webgl');
+  await expect(page.locator('.sb')).toHaveAttribute('data-state', 'ready', { timeout: 50000 });
+  await page.getByTestId('sky-party').click();
+  await expect(page.getByTestId('party-title')).toBeVisible();
+  await expect(page.getByTestId('party-player')).toHaveText('Player 1');
+  await page.getByTestId('party-type').click();
+  await page.getByTestId('party-name-input').fill('Anu');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('party-player')).toHaveText('Anu');
+  await expect(page.getByTestId('party-start')).toBeFocused();
+  await page.keyboard.press('Enter');
+  const timer = page.getByTestId('party-timer');
+  await expect(timer).toContainText(/^0:5\d|^1:00/);
+  await expect(timer).toContainText('Anu');
+  // Nobody steers: the runner crashes, gets up and runs on until the time is up.
+  await expect(page.getByTestId('party-results')).toBeVisible({ timeout: 70000 });
+  await expect(page.getByTestId('party-headline')).toHaveText('Top 10 · number 1');
+  await expect(page.getByTestId('party-board')).toContainText('Anu');
+  await expect(page.getByTestId('party-qr')).toHaveCount(0); // no feedback link set
+  await expect(page.getByTestId('party-again')).toBeFocused();
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('skybound.party.v1')!).rounds),
+  ).toBe(1);
+  // Settings: a feedback link turns on the QR code.
+  await page.getByTestId('party-next').click();
+  await expect(page.getByTestId('party-player')).toHaveText('Player 2');
+  await page.getByTestId('party-settings').click();
+  await page.getByTestId('party-link').fill('forms.gle/abc123');
+  await page.getByTestId('party-link-save').click();
+  await expect(page.getByTestId('party-settings-panel')).toContainText('https://forms.gle/abc123');
+  await page.getByTestId('party-close').click();
+  // Nobody touches anything for 20 seconds: the demo plays.
+  await expect(page.getByTestId('party-attract')).toBeVisible({ timeout: 25000 });
+  await page.keyboard.press('Shift');
+  await expect(page.getByTestId('party-title')).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId('party-title')).toBeVisible({ timeout: 50000 });
+  await expect(page.getByTestId('party-board')).toContainText('Anu');
+  expect(errors).toEqual([]);
+});
