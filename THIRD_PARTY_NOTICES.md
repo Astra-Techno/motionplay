@@ -34,3 +34,8 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 | --- | --- | --- |
 | `LilitaOne-Regular.ttf` | Lilita One by Juan Montoreano, from `ofl/lilitaone` | `OFL-LilitaOne.txt` |
 | `Baloo2.ttf` | Baloo 2 (variable weight) by Ek Type, from `ofl/baloo2/Baloo2[wght].ttf` | `OFL-Baloo2.txt` |
+
+## Wall Volley
+
+- Fonts: the same two unchanged OFL files as Skybound's party mode (above), copied with their licence files into `apps/web/src/games/wall-volley/art/fonts/`, as the approved Wall Volley design uses Lilita One and Baloo 2.
+- The arena, ball, targets and player are built in code from simple shapes and canvas textures (`arena.ts`, `player.ts`). The menu covers and the four move pictures on the title screen are renders of original Blender scenes made for the Wall Volley design (2026-12-23). The ball, smash, wall and target sounds are original synthesized audio from `scripts/wall_volley_sounds.mjs`.

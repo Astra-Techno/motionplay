@@ -67,6 +67,13 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'Wall Volley title',
+    open: async (page) => {
+      await page.goto('/play/wall-volley?source=keyboard&renderer=webgl');
+      await expect(page.getByTestId('wv-start')).toBeVisible({ timeout: 30000 });
+    },
+  },
+  {
     name: 'party: next player',
     open: openParty,
   },

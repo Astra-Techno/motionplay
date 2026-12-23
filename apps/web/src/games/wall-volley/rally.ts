@@ -1,0 +1,444 @@
+/**
+ * Wall Volley rules: one ball, one rebound wall, one player. Pure: no renderer, no wall clock,
+ * random numbers come in from outside. Metres, seconds; x = right, y = up, z = towards the wall.
+ *
+ * The ball flies from the wall to the player's contact plane. While it is close, the player's
+ * current shot (a pose held, or a swing just made) and their position decide whether it goes
+ * back: set (both hands up) for a high ball, bump (forearms together) for a middle one, dig
+ * (squat) for a low one, smash (a swing of either hand) for a high or middle one. The matching
+ * shot is a PERFECT HIT; a smash is a POWER SMASH. The ball then flies back to the wall, where
+ * glowing targets give extra points.
+ */
+export type Shot = 'set' | 'bump' | 'dig' | 'smash';
+export type Height = 'high' | 'mid' | 'low';
+export type Phase = 'serve' | 'incoming' | 'outgoing' | 'missed' | 'over';
+export type Effect =
+  | 'serve'
+  | 'hit'
+  | 'perfect'
+  | 'smash'
+  | 'wall'
+  | 'target'
+  | 'gold'
+  | 'miss'
+  | 'floor'
+  | 'level'
+  | 'combo';
+
+export interface Vec {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface Target {
+  readonly id: number;
+  x: number;
+  y: number;
+  readonly r: number;
+  /** Gold rings count twice. */
+  readonly gold: boolean;
+  /** Seconds since it appeared (for the grow-in animation). */
+  age: number;
+  /** Set when hit: seconds since then; the ring bursts and is replaced. */
+  hitAge: number | null;
+}
+
+export interface Pop {
+  readonly id: number;
+  readonly text: string;
+  readonly kind: 'perfect' | 'smash' | 'target' | 'combo' | 'points' | 'miss' | 'level' | 'hit';
+}
+
+/** The wall's face is at this depth; the player's hands meet the ball at `contactZ`. */
+export const wallZ = 10;
+export const contactZ = 0.45;
+/** A floaty, arcade ball: slower arcs that stay in view and give small players time. */
+export const gravity = 3.6;
+/** The character's reach from side to side. */
+export const courtHalf = 3.2;
+/** Playable part of the wall: the ball and targets stay inside it. */
+export const wallHalf = 4.4;
+export const wallTop = 5.6;
+export const wallBottom = 0.7;
+export const ballRadius = 0.24;
+export const startLives = 3;
+/** Contact height for each kind of ball. */
+export const heights: Readonly<Record<Height, number>> = { high: 2.3, mid: 1.25, low: 0.5 };
+/** Which shots can send each kind of ball back, and which one is perfect. */
+export const allowed: Readonly<Record<Height, readonly Shot[]>> = {
+  high: ['smash', 'set'],
+  mid: ['smash', 'bump', 'set', 'dig'],
+  low: ['dig', 'bump'],
+};
+export const perfectShot: Readonly<Record<Height, Shot>> = { high: 'set', mid: 'bump', low: 'dig' };
+/** Where each shot sends the ball on the wall, before aiming. */
+const shotHeight: Readonly<Record<Shot, number>> = { set: 4.4, bump: 3.3, dig: 2.6, smash: 1.9 };
+/** A pose seen this recently still counts (covers camera delay and a pose held a little early). */
+export const poseMemory = 0.5;
+/** A swing counts for this long. */
+export const swingMemory = 0.45;
+/** The ball can be played from this long before it reaches the contact plane until this long after. */
+export const early = 0.14;
+export const late = 0.3;
+/** Pause at the wall before a new ball, and after a miss. */
+const serveTime = 1.1;
+const missTime = 1.5;
+/** Points. */
+export const points = { hit: 10, perfect: 40, smash: 60, target: 100 } as const;
+/** Hits per level. */
+export const hitsPerLevel = 8;
+export const maxLevel = 9;
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Flight time from the wall to the player at a level (slower for the youngest players). */
+export function flightTime(level: number): number {
+  return Math.max(1.3, 2.25 - (level - 1) * 0.12);
+}
+/** How far from the ball the character may stand and still reach it. */
+export function reach(level: number): number {
+  return Math.max(1.05, 1.45 - (level - 1) * 0.05);
+}
+
+/** Initial velocity for a ballistic flight from `a` to `b` in `t` seconds. */
+export function launch(a: Vec, b: Vec, t: number): Vec {
+  return {
+    x: (b.x - a.x) / t,
+    y: (b.y - a.y) / t + 0.5 * gravity * t,
+    z: (b.z - a.z) / t,
+  };
+}
+
+export class Rally {
+  phase: Phase = 'serve';
+  /** Ball position and velocity. */
+  readonly ball: Vec = { x: 0, y: 3, z: wallZ - ballRadius };
+  readonly velocity: Vec = { x: 0, y: 0, z: 0 };
+  /** Spin for the drawing, radians. */
+  spin = 0;
+  /** Character position across the court and where it is heading. */
+  x = 0;
+  goal = 0;
+  /** -1..1: leaning aims the ball left or right. */
+  aim = 0;
+  score = 0;
+  lives = startLives;
+  rally = 0;
+  bestRally = 0;
+  hits = 0;
+  perfects = 0;
+  smashes = 0;
+  targetsHit = 0;
+  level = 1;
+  /** Seconds since the round began. */
+  time = 0;
+  /** Seconds in the current phase. */
+  phaseTime = 0;
+  /** The incoming ball: where it meets the contact plane, when, and what kind it is. */
+  arrival: Vec = { x: 0, y: heights.mid, z: contactZ };
+  arrivalTime = 0;
+  height: Height = 'mid';
+  /** Seconds of the current flight. */
+  flight = 0;
+  /** Last shot played (for the character's animation) and when. */
+  lastShot: Shot | null = null;
+  lastShotTime = -10;
+  /** Where the last outgoing ball meets the wall. */
+  aimPoint: Vec = { x: 0, y: 3, z: wallZ };
+  /** Where the last ball hit the wall, and when (for the flash). */
+  wallHit: Vec | null = null;
+  wallHitTime = -10;
+  readonly targets: Target[] = [];
+  readonly pops: Pop[] = [];
+  private readonly seen: Record<Shot, number> = { set: -10, bump: -10, dig: -10, smash: -10 };
+  private nextId = 1;
+  private popId = 1;
+
+  constructor(
+    private readonly random: () => number,
+    private readonly signal: (effect: Effect, at?: Vec) => void = () => {},
+  ) {
+    this.fillTargets();
+    this.pickArrival();
+  }
+
+  get done(): boolean {
+    return this.phase === 'over';
+  }
+
+  /** The shot the player shows right now (camera pose or a key), or a swing just made. */
+  show(shot: Shot): void {
+    this.seen[shot] = this.time;
+  }
+
+  /** Where the character should go, in metres across the court. */
+  steer(x: number): void {
+    this.goal = clamp(x, -courtHalf, courtHalf);
+  }
+
+  /** Seconds until the incoming ball reaches the player (negative once it has passed). */
+  get timeToContact(): number {
+    return this.phase === 'incoming' ? this.arrivalTime - this.flight : Infinity;
+  }
+
+  /** What the player should do next: the shot for this ball and which way to move. */
+  get cue(): { shot: Shot; move: 'left' | 'right' | null; now: boolean } | null {
+    if (this.phase !== 'incoming' && this.phase !== 'serve') return null;
+    const dx = this.arrival.x - this.x;
+    const far = Math.abs(dx) > reach(this.level) * 0.7;
+    return {
+      shot: perfectShot[this.height],
+      move: far ? (dx < 0 ? 'left' : 'right') : null,
+      now: this.phase === 'incoming' && this.timeToContact < 0.8,
+    };
+  }
+
+  advance(dt: number): void {
+    if (this.phase === 'over') return;
+    // Small steps keep the ball's path and the contact test the same at any frame rate.
+    let left = Math.min(dt, 0.1);
+    while (left > 1e-9) {
+      const step = Math.min(left, 1 / 120);
+      this.step(step);
+      left -= step;
+      if (this.phase === 'over') break;
+    }
+  }
+
+  private step(dt: number): void {
+    this.time += dt;
+    this.phaseTime += dt;
+    // The character runs towards the goal, quickly but not instantly.
+    const dx = this.goal - this.x;
+    const speed = Math.min(Math.abs(dx) * 14, 7.5);
+    this.x += Math.sign(dx) * Math.min(Math.abs(dx), speed * dt);
+    for (const t of this.targets) {
+      t.age += dt;
+      if (t.hitAge !== null) t.hitAge += dt;
+    }
+    for (let i = this.targets.length - 1; i >= 0; i--)
+      if ((this.targets[i]!.hitAge ?? 0) > 0.6) this.targets.splice(i, 1);
+    if (this.targets.filter((t) => t.hitAge === null).length < this.targetCount())
+      this.fillTargets();
+    switch (this.phase) {
+      case 'serve':
+        this.ball.z = wallZ - ballRadius;
+        if (this.phaseTime >= serveTime) this.throwBall({ ...this.ball });
+        break;
+      case 'incoming':
+        this.fly(dt);
+        this.tryContact();
+        if (this.phase === 'incoming' && this.flight > this.arrivalTime + late) {
+          this.miss();
+        }
+        break;
+      case 'outgoing':
+        this.fly(dt);
+        if (this.ball.z >= wallZ - ballRadius) this.reachWall();
+        break;
+      case 'missed':
+        this.fly(dt);
+        if (this.ball.y < ballRadius && this.velocity.y < 0) {
+          this.ball.y = ballRadius;
+          this.velocity.y *= -0.45;
+          this.velocity.z *= 0.7;
+          this.velocity.x *= 0.7;
+          if (Math.abs(this.velocity.y) > 0.6) this.signal('floor', { ...this.ball });
+        }
+        if (this.phaseTime >= missTime) {
+          if (this.lives <= 0) {
+            this.phase = 'over';
+            return;
+          }
+          this.toServe();
+        }
+        break;
+    }
+  }
+
+  private fly(dt: number): void {
+    this.flight += dt;
+    this.velocity.y -= gravity * dt;
+    this.ball.x += this.velocity.x * dt;
+    this.ball.y += this.velocity.y * dt;
+    this.ball.z += this.velocity.z * dt;
+    this.spin += dt * (6 + Math.hypot(this.velocity.x, this.velocity.z) * 0.8);
+  }
+
+  private toServe(): void {
+    this.phase = 'serve';
+    this.phaseTime = 0;
+    this.ball.x = clamp(this.random() * 4 - 2, -wallHalf, wallHalf);
+    this.ball.y = 3 + this.random();
+    this.ball.z = wallZ - ballRadius;
+    this.velocity.x = this.velocity.y = this.velocity.z = 0;
+    this.pickArrival();
+    this.signal('serve', { ...this.ball });
+  }
+
+  private pickHeight(): Height {
+    // The first balls are middle ones; low and high ones come in as the level rises.
+    if (this.hits < 2) return 'mid';
+    const r = this.random();
+    const high = this.level >= 2 ? 0.34 : 0.25;
+    const low = this.level >= 3 ? 0.28 : 0.18;
+    return r < high ? 'high' : r < high + low ? 'low' : 'mid';
+  }
+
+  private pickArrival(): void {
+    this.height = this.pickHeight();
+    const spread = Math.min(courtHalf - 0.3, 0.9 + this.level * 0.3);
+    // Not straight at the player every time: a ball to run to, but never two far ones in a row.
+    let x = (this.random() * 2 - 1) * spread;
+    if (Math.abs(x - this.x) > spread && this.random() < 0.5) x = (x + this.x) / 2;
+    this.arrival = { x, y: heights[this.height], z: contactZ };
+    this.arrivalTime = flightTime(this.level);
+  }
+
+  private throwBall(from: Vec): void {
+    this.phase = 'incoming';
+    this.phaseTime = 0;
+    this.flight = 0;
+    Object.assign(this.ball, from);
+    Object.assign(this.velocity, launch(from, this.arrival, this.arrivalTime));
+  }
+
+  private tryContact(): void {
+    const t = this.flight;
+    if (t < this.arrivalTime - early) return;
+    const now = this.time;
+    const fresh = (shot: Shot) =>
+      now - this.seen[shot] <= (shot === 'smash' ? swingMemory : poseMemory);
+    const options = allowed[this.height].filter(fresh);
+    if (!options.length) return;
+    if (Math.abs(this.ball.x - this.x) > reach(this.level)) return;
+    const perfect = perfectShot[this.height];
+    const shot = options.includes('smash')
+      ? 'smash'
+      : options.includes(perfect)
+        ? perfect
+        : options[0]!;
+    // A swing or pose is used once.
+    this.seen[shot] = -10;
+    this.hit(shot, shot === perfect);
+  }
+
+  private hit(shot: Shot, perfect: boolean): void {
+    this.rally++;
+    this.hits++;
+    this.bestRally = Math.max(this.bestRally, this.rally);
+    this.lastShot = shot;
+    this.lastShotTime = this.time;
+    const multiplier = 1 + Math.floor(this.rally / 10);
+    let gained = points.hit;
+    if (shot === 'smash') {
+      this.smashes++;
+      gained += points.smash;
+      this.pop('POWER SMASH!', 'smash');
+      this.signal('smash', { ...this.ball });
+    } else if (perfect) {
+      this.perfects++;
+      gained += points.perfect;
+      this.pop('PERFECT HIT!', 'perfect');
+      this.signal('perfect', { ...this.ball });
+    } else {
+      this.pop('NICE!', 'hit');
+      this.signal('hit', { ...this.ball });
+    }
+    this.score += gained * multiplier;
+    if (this.rally % 10 === 0) {
+      this.pop('COMBO ×' + this.rally, 'combo');
+      this.signal('combo');
+    }
+    const level = Math.min(maxLevel, 1 + Math.floor(this.hits / hitsPerLevel));
+    if (level > this.level) {
+      this.level = level;
+      this.pop('LEVEL ' + level, 'level');
+      this.signal('level');
+    }
+    // Aim: where the character stands, pushed by leaning; a good shot is drawn to a near target.
+    let x = clamp(this.x * 1.2 + this.aim * 1.8, -wallHalf + 0.3, wallHalf - 0.3);
+    let y = shotHeight[shot] + (this.random() - 0.5) * 0.4;
+    const pull = perfect || shot === 'smash' ? 1.9 : 1.1;
+    let best: Target | null = null,
+      bestD = pull;
+    for (const t of this.targets) {
+      if (t.hitAge !== null) continue;
+      const d = Math.hypot(t.x - x, t.y - y);
+      if (d < bestD) {
+        best = t;
+        bestD = d;
+      }
+    }
+    if (best) {
+      x = best.x + (this.random() - 0.5) * best.r * 0.5;
+      y = best.y + (this.random() - 0.5) * best.r * 0.5;
+    }
+    this.aimPoint = { x, y, z: wallZ - ballRadius };
+    const t = shot === 'smash' ? 0.55 : shot === 'set' ? 1.05 : 0.85;
+    this.phase = 'outgoing';
+    this.phaseTime = 0;
+    this.flight = 0;
+    Object.assign(this.velocity, launch(this.ball, this.aimPoint, t));
+  }
+
+  private reachWall(): void {
+    this.ball.z = wallZ - ballRadius;
+    this.wallHit = { ...this.ball };
+    this.wallHitTime = this.time;
+    this.signal('wall', { ...this.ball });
+    for (const t of this.targets) {
+      if (t.hitAge !== null) continue;
+      if (Math.hypot(t.x - this.ball.x, t.y - this.ball.y) > t.r + ballRadius * 0.5) continue;
+      t.hitAge = 0;
+      this.targetsHit++;
+      const gained = points.target * (t.gold ? 2 : 1) * (1 + Math.floor(this.rally / 10));
+      this.score += gained;
+      this.pop('TARGET HIT!', 'target');
+      this.pop('+' + gained + ' POINTS', 'points');
+      this.signal(t.gold ? 'gold' : 'target', { x: t.x, y: t.y, z: wallZ });
+      break;
+    }
+    this.pickArrival();
+    this.throwBall({ ...this.ball });
+  }
+
+  private miss(): void {
+    this.lives--;
+    this.rally = 0;
+    this.phase = 'missed';
+    this.phaseTime = 0;
+    this.pop(this.lives > 0 ? 'MISSED!' : 'LAST BALL!', 'miss');
+    this.signal('miss', { ...this.ball });
+  }
+
+  private targetCount(): number {
+    return this.level >= 4 ? 3 : 2;
+  }
+
+  private fillTargets(): void {
+    let tries = 0;
+    while (this.targets.filter((t) => t.hitAge === null).length < this.targetCount() && tries++ < 40) {
+      const gold = this.random() < 0.22;
+      const r = gold ? 0.5 : 0.62;
+      const x = (this.random() * 2 - 1) * (wallHalf - 0.8);
+      const y = wallBottom + 1 + this.random() * (wallTop - wallBottom - 1.8);
+      if (this.targets.some((t) => Math.hypot(t.x - x, t.y - y) < t.r + r + 0.6)) continue;
+      this.targets.push({ id: this.nextId++, x, y, r, gold, age: 0, hitAge: null });
+    }
+  }
+
+  private pop(text: string, kind: Pop['kind']): void {
+    this.pops.push({ id: this.popId++, text, kind });
+    if (this.pops.length > 6) this.pops.shift();
+  }
+}
+
+/** Character position from the player's sideways offset (torso lengths, + = right). */
+export function courtX(sideways: number): number {
+  if (!Number.isFinite(sideways)) return 0;
+  const dead = 0.05;
+  const v = Math.abs(sideways) <= dead ? 0 : sideways - Math.sign(sideways) * dead;
+  return clamp(v * 2.9, -courtHalf, courtHalf);
+}
