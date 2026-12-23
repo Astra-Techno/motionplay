@@ -1,0 +1,76 @@
+name: Android app
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'android/**'
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Web games
+        run: |
+          npm ci
+          npm run setup:assets
+          npm run build
+          npm run android:assets
+
+      - name: Build and test the app
+        working-directory: android
+        run: |
+          set +e
+          ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Show the compiler's and Gradle's own messages on the run's summary page.
+            msg=$(grep -E '^e: |error:|What went wrong|Could not|> ' build.log | grep -v '^> Task' | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Android build failed::$msg"
+          fi
+          exit $status
+
+      - name: APK size
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          echo "::notice title=APK::$(du -h $apk | cut -f1) $(sha256sum $apk | cut -c1-16)"
+          unzip -l $apk | sort -k1 -n -r | head -12 | awk '{printf "%s %s%%0A", $1, $4}' | sed 's/^/::notice title=Largest files::/' | tr -d '\n'; echo
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: motionplay-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

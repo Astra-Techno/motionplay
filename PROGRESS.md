@@ -69,6 +69,9 @@
 - [ ] T28 Webcam at 60 fps (owner request 2026-12-20): the webcam is asked for an ideal 60 fps instead of 30 (`WEBCAM_IDEAL_FPS`); cameras without 60 fps give 30 as before. Fresher frames for the tracker and less blur on fast moves; the tracker keeps its own rate, so the HUD's `busy` drop count rises (frames skipped between runs), which is expected.
   - Checked: lint, typecheck, unit tests, build, prettier. NOT run: browser tests. NOT verified: a real webcam (whether it picks 60 fps, and whether its picture gets darker in a dim room at 60 fps).
 
+- [ ] T29 Android app with native tracking (owner request 2026-12-23: test native tracking on a phone before buying a TV box): `android/` (Java, CameraX, MediaPipe Tasks Vision 1.2.3 on GPU or CPU, WebView with the bundled web build at `https://appassets.androidplatform.net/`). Poses go to the page as messages (`input/nativeApp.ts`); inside the app "this device's camera" uses them and skips the browser tracker. Debug overlay: poses/s, model ms, GPU/CPU benchmark, camera-to-pose and camera-to-game delay, game fps. CI workflow `android.yml` builds a debug APK. See `docs/android-app.md`.
+  - Checked: lint, typecheck, unit tests (14 new for the page side), build, prettier; the app's Java helpers with JUnit locally; the APK build and its unit tests on GitHub Actions. NOT run: browser tests (no browsers here). NOT verified: anything on a real phone (camera, speed, delay, the remote, mirroring to a TV).
+
 ## Jungle Guardians — 2026-12-19
 
 - Replaced the card prototype with a seeded 90-second adventure. Includes 28 cues, two forks, a retry, step alternatives, double fruit, treasure, a five-hit team bonus and a hatchling finale. The reveal occupies the final playable seconds before the platform results screen.

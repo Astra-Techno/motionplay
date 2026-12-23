@@ -17,6 +17,7 @@ import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
 import { NoPhoneConnectionError } from '../input/createFrameProvider';
 import { KeyboardBody, KEY_HELP } from '../input/keyboardBody';
+import { isNativeApp } from '../input/nativeApp';
 import { parseSourceQuery, setupRoute } from '../input/cameraSource';
 import {
   buildDiagnostics,
@@ -42,6 +43,8 @@ function mountPreview(el: HTMLElement | null): void {
   previewTarget.value = el;
 }
 const keyboard = source === 'keyboard' ? new KeyboardBody(onMove) : null;
+/** Inside the Android app, which tracks the camera itself. */
+const inApp = isNativeApp();
 const phone = usePhoneLink(source === 'phone');
 const phoneLive = phone.live;
 const phoneVideo = phone.video;
@@ -565,6 +568,13 @@ onBeforeUnmount(() => {
             {{ diag.phoneStaleFrames === 1 ? 'pose' : 'poses' }} skipped
           </dd>
         </template>
+        <template v-else-if="diag.appDelayMs">
+          <dt>camera</dt>
+          <dd data-testid="diag-app-delay">
+            app · {{ diag.videoWidth }}x{{ diag.videoHeight }} · camera to game
+            {{ diag.appDelayMs.p50 }} ms (p95 {{ diag.appDelayMs.p95 }})
+          </dd>
+        </template>
         <template v-else>
           <dt>camera</dt>
           <dd>
@@ -580,7 +590,7 @@ onBeforeUnmount(() => {
           <template v-if="diag.phoneJitterMs === undefined"> · {{ diag.delegateChoice }}</template>
           <span v-if="diag.stalled" class="warn">STALLED</span>
         </dd>
-        <template v-if="diag.phoneJitterMs === undefined">
+        <template v-if="diag.phoneJitterMs === undefined && !diag.appDelayMs">
           <dt>dropped</dt>
           <dd>{{ diag.dropped }} ({{ diag.dropReasons }})</dd>
         </template>
@@ -697,7 +707,9 @@ onBeforeUnmount(() => {
           ? 'Loading game…'
           : source === 'phone'
             ? 'Starting the phone camera…'
-            : 'Allow the camera to play'
+            : inApp
+              ? 'Starting the camera…'
+              : 'Allow the camera to play'
       }}
     </p>
     <p v-else-if="state === 'error'" class="banner error" data-testid="status-error" role="alert">

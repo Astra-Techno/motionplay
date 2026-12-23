@@ -17,6 +17,12 @@ import { getActiveConnection } from '../transport/activeConnection';
 import { NoPhoneConnectionError, createFrameProvider, ownsProvider } from './createFrameProvider';
 import { EMPTY_HAND, type HandsSnapshot, type TrackingStatsView } from './handInput';
 import {
+  createFpsMeter,
+  createNativePipeline,
+  getNativeLink,
+  type NativePipeline,
+} from './nativeApp';
+import {
   PhoneNotReadyError,
   bodyDetectionsFromTrack,
   createPhonePipeline,
@@ -60,8 +66,16 @@ export function createBodyCamera(
     parallelism: options.trackers ?? defaultTrackers(navigator.hardwareConcurrency),
   } as const;
   let phone: PhonePipeline<BodyDetection> | null = null;
+  let native: NativePipeline | null = null;
+  let fpsMeter: ReturnType<typeof createFpsMeter> | null = null;
   let provider: FrameProvider | null = null;
-  if (source === 'phone') {
+  // Inside the MotionPlay Android app, "this device's camera" is tracked by the app itself.
+  const nativeLink = source === 'webcam' ? getNativeLink() : null;
+  if (nativeLink) {
+    const meter = createFpsMeter();
+    fpsMeter = meter;
+    native = createNativePipeline(nativeLink, { fps: () => meter.read() });
+  } else if (source === 'phone') {
     // The phone tracks by itself when it can and sends moves; otherwise this computer
     // tracks the phone's video. Throws NoPhoneConnectionError without a pairing.
     const conn = getActiveConnection();
@@ -80,7 +94,8 @@ export function createBodyCamera(
     provider = createFrameProvider(source, { compactCapture: options.positionSteering === true });
   }
   const owned = ownsProvider(source);
-  const mirror = defaultMirrorForSource(provider?.kind ?? 'webrtc');
+  // The app's camera frames are not mirrored, like a webcam's: mirror once here.
+  const mirror = defaultMirrorForSource(native ? 'webcam' : (provider?.kind ?? 'webrtc'));
   const tracking: BodyTracking = createBodyTracking(provider, {
     motion: options.positionSteering
       ? {
@@ -94,7 +109,7 @@ export function createBodyCamera(
         }
       : { mirror },
     backendOptions,
-    ...(phone ? { pipeline: phone } : {}),
+    ...(phone ? { pipeline: phone } : native ? { pipeline: native } : {}),
   });
   let timer: ReturnType<typeof setInterval> | null = null;
   let stopped = false;
@@ -104,11 +119,31 @@ export function createBodyCamera(
     if (timer) clearInterval(timer);
     timer = null;
     tracking.stop();
+    fpsMeter?.stop();
     // A phone provider belongs to the pairing connection; only stop what we created.
     if (owned) provider?.stop();
   }
 
   function stats(): TrackingStatsView {
+    if (native) {
+      const n = native.getNativeStats();
+      return {
+        trackingHz: n?.hz ?? 0,
+        inferenceMs: n?.inferenceMs ?? 0,
+        backend: n ? 'native' : null,
+        ...(n
+          ? {
+              native: {
+                delegate: n.delegate,
+                delayP50Ms: n.delayP50Ms,
+                delayP95Ms: n.delayP95Ms,
+                width: n.sourceWidth,
+                height: n.sourceHeight,
+              },
+            }
+          : {}),
+      };
+    }
     const remote = phone?.getPhoneStats() ?? null;
     if (remote) {
       return {
@@ -167,6 +202,7 @@ export function createBodyCamera(
         try {
           await tracking.start();
         } catch (err) {
+          if (err instanceof WebcamTrackingError) throw err; // the app said what failed
           if (err instanceof PhoneNotReadyError) {
             throw new WebcamTrackingError(
               'connection_failed',

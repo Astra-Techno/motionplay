@@ -37,6 +37,8 @@ export interface DiagnosticsView {
   readonly backend: string;
   readonly phoneJitterMs?: number;
   readonly phoneStaleFrames?: number;
+  /** Inside the Android app: camera capture to the game, median and 95th percentile ms. */
+  readonly appDelayMs?: { readonly p50: number; readonly p95: number };
   readonly delegate: string;
   /** `benchmark` | `override` | `fallback`, or `benchmarking` while measuring; `-` if unknown. */
   readonly delegateReason: string;
@@ -82,8 +84,9 @@ export function buildDiagnostics(input: DiagnosticsInput): DiagnosticsView {
   const { snap, quality } = input;
   const d = snap.stats.diag;
   const s = d?.scheduler;
-  const w = snap.stats.phoneFrame?.width ?? s?.sourceWidth ?? 0;
-  const h = snap.stats.phoneFrame?.height ?? s?.sourceHeight ?? 0;
+  const app = snap.stats.native;
+  const w = app?.width ?? snap.stats.phoneFrame?.width ?? s?.sourceWidth ?? 0;
+  const h = app?.height ?? snap.stats.phoneFrame?.height ?? s?.sourceHeight ?? 0;
   const r = s?.dropReasons;
   const dropReasons = r
     ? `busy ${r.busy} / old ${r.tooOld} / ts ${r.nonIncreasing} / timeout ${r.timeout} / error ${r.error} / late ${r.late}`
@@ -107,11 +110,14 @@ export function buildDiagnostics(input: DiagnosticsInput): DiagnosticsView {
           phoneStaleFrames: snap.stats.phoneStaleFrames ?? 0,
         }
       : {}),
-    delegate: s?.delegate ?? '-',
+    ...(app
+      ? { appDelayMs: { p50: Math.round(app.delayP50Ms), p95: Math.round(app.delayP95Ms) } }
+      : {}),
+    delegate: app?.delegate ?? s?.delegate ?? '-',
     delegateReason: s?.delegateReport ? (s.delegateReport.reason ?? 'benchmarking') : '-',
     delegateGpuMs: s?.delegateReport?.gpuMedianMs ?? null,
     delegateCpuMs: s?.delegateReport?.cpuMedianMs ?? null,
-    delegateChoice: describeDelegateChoice(s?.delegateReport),
+    delegateChoice: app ? `app ${app.delegate ?? '?'}` : describeDelegateChoice(s?.delegateReport),
     fallbackReason: d?.fallbackReason ?? '-',
     dropped: s?.droppedFrames ?? 0,
     dropReasons,

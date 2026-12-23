@@ -1,0 +1,112 @@
+package com.astratechno.motionplay;
+
+/**
+ * Builds the JSON messages the web page reads (see packages/game-kit/src/input/nativeApp.ts).
+ * Hand-written so a pose message (2 bodies x 33 points x 4 numbers, twice) costs no
+ * allocations beyond one StringBuilder, 30 times a second.
+ */
+public final class PoseJson {
+    public static final int POINTS = 33;
+
+    private PoseJson() {}
+
+    /**
+     * @param bodies flat x,y,z,visibility arrays of POINTS*4 floats, one per body
+     * @param world  the same for world points in metres, or null
+     */
+    public static String pose(
+            long seq,
+            long captureEpochMs,
+            double inferenceMs,
+            int width,
+            int height,
+            float[][] bodies,
+            float[][] world) {
+        StringBuilder sb = new StringBuilder(256 + bodies.length * 2400);
+        sb.append("{\"t\":\"pose\",\"seq\":").append(seq)
+                .append(",\"cap\":").append(captureEpochMs)
+                .append(",\"ms\":");
+        appendFixed(sb, inferenceMs, 1);
+        sb.append(",\"w\":").append(width).append(",\"h\":").append(height).append(",\"p\":");
+        appendBodies(sb, bodies);
+        if (world != null && world.length == bodies.length) {
+            sb.append(",\"wp\":");
+            appendBodies(sb, world);
+        }
+        return sb.append('}').toString();
+    }
+
+    public static String status(String state, String code, String message, String delegate) {
+        StringBuilder sb = new StringBuilder(96);
+        sb.append("{\"t\":\"status\",\"state\":");
+        appendString(sb, state);
+        if (code != null) appendField(sb, "code", code);
+        if (message != null) appendField(sb, "message", message);
+        if (delegate != null) appendField(sb, "delegate", delegate);
+        return sb.append('}').toString();
+    }
+
+    private static void appendField(StringBuilder sb, String key, String value) {
+        sb.append(',');
+        appendString(sb, key);
+        sb.append(':');
+        appendString(sb, value);
+    }
+
+    private static void appendBodies(StringBuilder sb, float[][] bodies) {
+        sb.append('[');
+        for (int b = 0; b < bodies.length; b++) {
+            if (b > 0) sb.append(',');
+            sb.append('[');
+            float[] f = bodies[b];
+            for (int i = 0; i < f.length; i++) {
+                if (i > 0) sb.append(',');
+                appendFixed(sb, f[i], 4);
+            }
+            sb.append(']');
+        }
+        sb.append(']');
+    }
+
+    /** Appends v with at most `decimals` decimals and no exponent; NaN and infinity become 0. */
+    static void appendFixed(StringBuilder sb, double v, int decimals) {
+        if (Double.isNaN(v) || Double.isInfinite(v)) {
+            sb.append('0');
+            return;
+        }
+        long scale = 1;
+        for (int i = 0; i < decimals; i++) scale *= 10;
+        long n = Math.round(Math.abs(v) * scale);
+        if (n == 0) {
+            sb.append('0');
+            return;
+        }
+        if (v < 0) sb.append('-');
+        sb.append(n / scale);
+        long frac = n % scale;
+        if (frac == 0) return;
+        sb.append('.');
+        // Leading zeros, then the digits without trailing zeros.
+        for (long d = scale / 10; d > frac; d /= 10) sb.append('0');
+        while (frac % 10 == 0) frac /= 10;
+        sb.append(frac);
+    }
+
+    static void appendString(StringBuilder sb, String s) {
+        sb.append('"');
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '"': sb.append("\\\""); break;
+                case '\\': sb.append("\\\\"); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                default:
+                    if (c < 0x20) sb.append(String.format("\\u%04x", (int) c));
+                    else sb.append(c);
+            }
+        }
+        sb.append('"');
+    }
+}

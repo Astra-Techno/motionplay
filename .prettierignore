@@ -5,3 +5,6 @@ package-lock.json
 playwright-report
 test-results
 *.md
+android/app/src/main/assets
+android/**/build
+android/.gradle

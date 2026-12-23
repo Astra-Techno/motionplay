@@ -20,7 +20,8 @@
     "format": "prettier --write .",
     "setup:assets": "node scripts/fetch-assets.mjs",
     "start": "npm run start -w @mp/server",
-    "dev:server": "npm run dev -w @mp/server"
+    "dev:server": "npm run dev -w @mp/server",
+    "android:assets": "node scripts/android-assets.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
