@@ -28,6 +28,8 @@ jobs:
   apk:
     name: Debug APK
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write # only the main-branch release step below writes
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
@@ -74,3 +76,23 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      # Every main build also replaces the APK on one public release page, so the phone can
+      # download the .apk itself (Actions artifacts always come as a zip). Owner OK 2026-12-23.
+      - name: Publish the APK on the release page
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-latest
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-debug.apk
+          notes="Debug build of the MotionPlay Android app from commit ${GITHUB_SHA::7}. Install motionplay-debug.apk on an Android phone. Replaced by every build of main."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "MotionPlay Android (latest debug build)" --notes "$notes"
+          fi
+          gh release upload "$TAG" motionplay-debug.apk --clobber
+          echo "::notice title=APK release::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-debug.apk"
