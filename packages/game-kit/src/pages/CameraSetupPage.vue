@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import type { FrameProviderStatus } from '@mp/motion-core';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
+import { vFitScreen } from '../composables/fitScreen';
 import {
   cardOrder,
   defaultChoice,
@@ -274,9 +275,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="page setup menu-page" :data-step="step" data-testid="camera-setup">
-    <img v-if="game.cover" class="menu-backdrop" :src="game.cover" alt="" fetchpriority="high" />
-    <div class="menu-shade full" aria-hidden="true"></div>
+  <main v-fit-screen class="page setup menu-page" :data-step="step" data-testid="camera-setup">
+    <img
+      v-if="game.cover"
+      class="menu-backdrop"
+      :src="game.cover"
+      alt=""
+      fetchpriority="high"
+      data-fit-ignore
+    />
+    <div class="menu-shade full" aria-hidden="true" data-fit-ignore></div>
     <p class="setup-game">{{ game.title }}</p>
     <h1 ref="heading" class="setup-title" tabindex="-1">
       {{ step === 'choose' ? 'How do you want to play?' : 'Connect your phone' }}
@@ -617,6 +625,108 @@ onBeforeUnmount(() => {
   background: #000;
   border-radius: 1rem;
   overflow: hidden;
+}
+/* Phones: the three choices become short rows (upright) or sit side by side (on its side). */
+@media (orientation: portrait) and (max-width: 40rem) {
+  .setup {
+    gap: 0.8rem;
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+  .setup-title {
+    margin: 0;
+    font-size: min(9vw, 2.4rem);
+  }
+  .cards {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.8rem;
+    width: 100%;
+    max-width: 26rem;
+  }
+  .card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: center;
+    justify-items: start;
+    gap: 0.2rem 1rem;
+    width: 100%;
+    min-height: 0;
+    padding: 0.9rem 1.1rem;
+    text-align: left;
+    border-width: 3px;
+    border-radius: 1.2rem;
+  }
+  .card-icon {
+    grid-row: span 2;
+    width: 3.2rem;
+  }
+  .card-title {
+    font-size: 1.25rem;
+  }
+  .card-note {
+    font-size: 0.95rem;
+  }
+  .card:not(:disabled):is(:hover, :focus-visible) {
+    transform: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .setup {
+    gap: 0.6rem;
+    padding-block: max(0.8rem, env(safe-area-inset-top)) max(0.8rem, env(safe-area-inset-bottom));
+  }
+  .setup-game {
+    font-size: 1rem;
+  }
+  .setup-title,
+  .setup[data-step='phone'] .setup-title {
+    margin: 0;
+    font-size: min(9vh, 2.2rem);
+  }
+  .cards {
+    flex-wrap: nowrap;
+    gap: 1rem;
+  }
+  .card {
+    width: min(14rem, 29vw);
+    min-height: 0;
+    gap: 0.4rem;
+    padding: 0.9rem 0.8rem;
+    border-width: 3px;
+    border-radius: 1.2rem;
+  }
+  .card-icon {
+    width: 3rem;
+  }
+  .card-title {
+    font-size: 1.1rem;
+  }
+  .card-note {
+    font-size: 0.85rem;
+  }
+  .panel {
+    display: grid;
+    grid-auto-flow: dense;
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: center;
+    align-items: center;
+    column-gap: 1.2rem;
+    padding: 0.8rem 1.2rem;
+  }
+  .panel > * {
+    grid-column: 2;
+  }
+  .panel > .qr {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    width: min(62vh, 240px);
+  }
+  .status {
+    font-size: 1.3rem;
+  }
+  .lead {
+    font-size: 1.1rem;
+  }
 }
 .preview :deep(.preview-video) {
   width: 100%;

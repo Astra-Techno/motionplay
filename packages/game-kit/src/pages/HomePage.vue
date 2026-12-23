@@ -3,6 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAppInfo } from '../game/registry';
+import { vFitScreen } from '../composables/fitScreen';
 import { setupRoute } from '../input/cameraSource';
 import {
   GRAPHICS_MODES,
@@ -106,18 +107,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <main class="home menu-page" data-testid="home">
+  <main v-fit-screen class="home menu-page" data-testid="home">
     <template v-for="g in games" :key="g.id">
       <img
         v-if="g.cover"
         class="menu-backdrop cover"
         :class="{ shown: g.id === chosenId }"
+        data-fit-ignore
         :src="g.cover"
         alt=""
         :fetchpriority="g.id === start ? 'high' : 'low'"
       />
     </template>
-    <div class="menu-shade" aria-hidden="true"></div>
+    <div class="menu-shade" aria-hidden="true" data-fit-ignore></div>
 
     <header class="top">
       <h1 class="brand" data-testid="home-title">{{ title }}</h1>
@@ -194,8 +196,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
   display: grid;
   grid-template-rows: auto 1fr auto auto;
   gap: clamp(0.8rem, 2vh, 1.6rem);
-  min-height: 100%;
-  padding: clamp(1.2rem, 4vh, 3rem) 5vw clamp(0.8rem, 2.5vh, 2rem);
+  height: 100%;
+  overflow: hidden;
+  padding: max(clamp(1.2rem, 4vh, 3rem), env(safe-area-inset-top))
+    max(5vw, env(safe-area-inset-right))
+    max(clamp(0.8rem, 2.5vh, 2rem), env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
   background: linear-gradient(120deg, #2a1466, #0a0d20 60%, #7a2a7a);
 }
 .cover {
@@ -389,6 +394,108 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
   .chosen {
     align-self: end;
     max-width: none;
+  }
+}
+/* A phone on its side: the game list moves beside the chosen game, and everything gets smaller. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .home {
+    grid-template:
+      'top top' auto
+      'chosen games' 1fr
+      'privacy privacy' auto / minmax(0, 1fr) auto;
+    gap: 0.4rem 1rem;
+    padding-block: max(0.7rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-bottom));
+  }
+  .top {
+    grid-area: top;
+    align-items: center;
+    gap: 0.2rem 1rem;
+  }
+  .brand {
+    font-size: 1.4rem;
+  }
+  .tagline {
+    font-size: 0.95rem;
+  }
+  .graphics {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .graphics-label,
+  .graphics button {
+    font-size: 0.85rem;
+  }
+  .graphics-note {
+    max-width: 13rem;
+    margin: 0;
+    font-size: 0.72rem;
+    text-align: left;
+  }
+  .chosen {
+    grid-area: chosen;
+    align-self: end;
+    max-width: none;
+  }
+  .chosen h2 {
+    font-size: min(16vh, 9vw);
+  }
+  .chosen p {
+    max-width: 34rem;
+    margin: 0.4rem 0 0.8rem;
+    font-size: min(5vh, 1.2rem);
+  }
+  .play {
+    font-size: min(7.5vh, 1.6rem);
+  }
+  .games {
+    grid-area: games;
+    flex-direction: column;
+    align-self: end;
+    margin: 0;
+    padding: 0.5rem 0.4rem 0.2rem;
+  }
+  .game {
+    width: min(26vw, 30vh * 16 / 9);
+  }
+  .game strong {
+    padding: 1rem 0.6rem 0.4rem;
+    font-size: 0.95rem;
+  }
+  .game.chosen {
+    transform: none;
+  }
+  .privacy {
+    grid-area: privacy;
+    margin: 0;
+    font-size: 0.8rem;
+  }
+}
+/* A small phone upright: tighter spacing so the list and Play stay on screen. */
+@media (orientation: portrait) and (max-width: 30rem) {
+  .home {
+    gap: 0.6rem;
+    padding-top: max(1rem, env(safe-area-inset-top));
+  }
+  .graphics {
+    margin-left: 0;
+    text-align: left;
+  }
+  .graphics-options {
+    justify-content: flex-start;
+  }
+  .graphics-note {
+    margin-left: 0;
+  }
+  .chosen h2 {
+    font-size: min(14vw, 8vh);
+  }
+  .chosen p {
+    margin: 0.6rem 0 1rem;
+    font-size: min(5vw, 2.6vh);
+  }
+  .game {
+    width: min(48vw, 24vh * 16 / 9);
   }
 }
 @media (prefers-reduced-motion: reduce) {

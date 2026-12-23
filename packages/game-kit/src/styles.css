@@ -20,14 +20,27 @@ body,
   color: var(--ink);
 }
 
+/* Every screen fits the window: nothing scrolls (screens shrink to fit, see fitScreen.ts). */
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#app {
+  height: 100dvh;
+}
+
 .page {
-  min-height: 100%;
+  height: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1.5rem;
-  padding: 2rem;
+  padding: max(2rem, env(safe-area-inset-top)) max(2rem, env(safe-area-inset-right))
+    max(2rem, env(safe-area-inset-bottom)) max(2rem, env(safe-area-inset-left));
   text-align: center;
   background:
     radial-gradient(circle at 25% 20%, #16306a 0, transparent 45%),
@@ -162,6 +175,7 @@ body,
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+  max-width: 94vw;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -179,6 +193,8 @@ body,
 }
 
 .rescan img {
+  width: min(240px, 42vh);
+  height: auto;
   background: #fff;
   padding: 0.4rem;
   border-radius: 0.6rem;

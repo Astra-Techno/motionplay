@@ -5,7 +5,14 @@
  * Everything works with a TV remote (arrows and OK) as well as touch and the keyboard.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { PositionGuide, getVoice, usePlacement, usePlayerPhoto, useQrDataUrl } from '@mp/game-kit';
+import {
+  PositionGuide,
+  getVoice,
+  usePlacement,
+  usePlayerPhoto,
+  useQrDataUrl,
+  vFitScreen,
+} from '@mp/game-kit';
 import { Greeter } from './greeter';
 import { laneEdge, partySeconds } from './run';
 import { mode } from './mode';
@@ -355,7 +362,7 @@ const figure =
     />
 
     <!-- Nobody around: the runner plays by itself behind this. -->
-    <section v-if="screen === 'attract'" class="attract" data-testid="party-attract">
+    <section v-if="screen === 'attract'" v-fit-screen class="attract" data-testid="party-attract">
       <template v-if="attractView === 'call' || !board.length">
         <div class="brand">
           <h1 class="logo">Skybound</h1>
@@ -433,7 +440,12 @@ const figure =
       </div>
     </section>
 
-    <section v-else-if="screen === 'title'" class="screen title" data-testid="party-title">
+    <section
+      v-else-if="screen === 'title'"
+      v-fit-screen
+      class="screen next-up"
+      data-testid="party-title"
+    >
       <div class="brand top">
         <h1 class="logo small">Skybound</h1>
         <span class="pill">{{ label }} · {{ partySeconds }}-second rounds</span>
@@ -598,6 +610,8 @@ const figure =
       </div>
       <div
         v-if="settings"
+        v-fit-screen
+        data-fit-ignore
         class="settings"
         role="dialog"
         aria-label="Party settings"
@@ -656,11 +670,12 @@ const figure =
 
     <section
       v-else-if="screen === 'results' && last"
+      v-fit-screen
       class="screen results"
       :class="{ high: last.highScore }"
       data-testid="party-results"
     >
-      <div v-if="last.highScore" class="sparks" aria-hidden="true">
+      <div v-if="last.highScore" class="sparks" aria-hidden="true" data-fit-ignore>
         <i
           v-for="(s, i) in sparks"
           :key="i"
@@ -692,6 +707,10 @@ const figure =
           </span>
         </span>
         <p class="name plate">{{ last.entry.name }}</p>
+        <div v-if="qr" class="qr panel" data-testid="party-qr">
+          <img :src="qr" width="220" height="220" alt="QR code for the feedback form" />
+          <p><b>How did it feel?</b> Scan for 3 quick questions.</p>
+        </div>
       </div>
       <div class="card">
         <span class="label">Score</span>
@@ -741,10 +760,6 @@ const figure =
             ><b>{{ last.entry.score }}</b>
           </li>
         </ol>
-      </div>
-      <div v-if="qr" class="qr panel" data-testid="party-qr">
-        <img :src="qr" width="220" height="220" alt="QR code for the feedback form" />
-        <p><b>How did it feel?</b> Scan for 3 quick questions.</p>
       </div>
     </section>
 
@@ -1171,7 +1186,8 @@ h2 {
   inset: 0;
   font-size: calc(1.5 * var(--u));
 }
-.title {
+/* Not `.title`: the kit's global `.title` (gradient text) would hide every name here. */
+.next-up {
   display: grid;
   grid-template-columns: calc(52 * var(--u)) calc(36 * var(--u));
   grid-template-rows: auto 1fr;
@@ -1582,6 +1598,9 @@ input {
   );
   filter: drop-shadow(0 0.15em 0.2em #0008);
 }
+.hero:has(.qr) .medal {
+  --s: 10em !important;
+}
 .plate {
   margin: -1.4em 0 0;
   z-index: 1;
@@ -1668,10 +1687,9 @@ input {
   font-style: normal;
   font-weight: 800;
 }
+/* Under the player's name, so it never covers the name or the photo. */
 .qr {
-  position: absolute;
-  left: 3%;
-  bottom: 4%;
+  margin-top: 0.8em;
   display: flex;
   align-items: center;
   gap: 0.8em;
@@ -1743,6 +1761,127 @@ input {
 @keyframes breathe {
   50% {
     opacity: 0.72;
+  }
+}
+/* A phone on its side: the top 10 in two columns, so the screen needs little shrinking. */
+@media (min-aspect-ratio: 1/1) and (max-height: 32rem) {
+  .board ol {
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+    column-gap: 0.5em;
+  }
+  .board li {
+    grid-template-columns: 1.9em auto minmax(0, 1fr) auto;
+    gap: 0.5em;
+    padding: 0.3em 0.6em;
+  }
+}
+/* A phone held upright: one column, sized by the width (everything still shrinks to fit). */
+@media (max-aspect-ratio: 1/1) {
+  .party {
+    --u: 2.3vw;
+  }
+  .party[data-screen] {
+    background: linear-gradient(0deg, #070b25f0, #0a0f30c7 55%, #0a0f3080);
+  }
+  .next-up {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    align-content: center;
+    row-gap: 1.2em;
+    padding: max(14%, 4.5em) 5% 5%;
+  }
+  .brand.top {
+    flex-wrap: wrap;
+    gap: 0.6em 1em;
+  }
+  .board ol {
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+    column-gap: 0.5em;
+  }
+  .board li {
+    grid-template-columns: 1.9em auto minmax(0, 1fr) auto;
+    gap: 0.5em;
+    padding: 0.3em 0.6em;
+  }
+  .view {
+    aspect-ratio: 4 / 3;
+  }
+  input {
+    width: 100%;
+    flex: 1;
+  }
+  .type {
+    flex-wrap: nowrap;
+  }
+  .settings {
+    inset: 8% 4%;
+    padding: 1.4em 1.4em;
+  }
+  .results {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    align-content: center;
+    justify-items: center;
+    row-gap: 1em;
+    padding: max(14%, 4.5em) 5% 5%;
+  }
+  .headline {
+    font-size: 3.4em;
+    text-align: center;
+  }
+  .hero .medal {
+    --s: 10em !important;
+  }
+  .card {
+    justify-items: center;
+  }
+  .score {
+    font-size: 7em;
+  }
+  .hero:has(.qr) .medal {
+    --s: 8em !important;
+  }
+  .attract {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.6em;
+    padding: max(14%, 4.5em) 6% 6%;
+    box-sizing: border-box;
+    font-size: calc(1.5 * var(--u));
+  }
+  .attract > .brand,
+  .callout,
+  .champions,
+  .midnight,
+  .podium,
+  .rows {
+    position: static;
+    translate: none;
+    width: auto;
+  }
+  .attract .logo {
+    font-size: 4.6em;
+  }
+  .attract .logo.small {
+    font-size: 3.2em;
+  }
+  .callout {
+    padding: 1.2em 1.4em;
+  }
+  .podium {
+    align-self: center;
+  }
+  .block {
+    width: calc(22 * var(--u));
+  }
+  .midnight {
+    align-self: center;
+    white-space: normal;
+    flex-wrap: wrap;
+    justify-content: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

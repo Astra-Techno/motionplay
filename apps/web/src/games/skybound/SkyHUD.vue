@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import { PositionGuide, usePlacement, type PanelRow } from '@mp/game-kit';
+import { PositionGuide, usePlacement, vFitScreen, type PanelRow } from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
 import { easy, mode, modes, party, practice } from './mode';
 import PartyScreens from './PartyScreens.vue';
@@ -105,7 +105,7 @@ const charge = computed(() =>
       @start="emit('start')"
       @preview="(el) => emit('preview', el)"
     />
-    <template v-else-if="title || over">
+    <div v-else-if="title || over" v-fit-screen class="fit-box">
       <section ref="menu" class="intro">
         <div class="eyebrow">
           <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
@@ -213,7 +213,7 @@ const charge = computed(() =>
           {{ easy ? 'Easy best' : 'Personal best' }}<b>{{ shownBest }} m</b>
         </div>
       </section>
-    </template>
+    </div>
     <template v-if="phase === 'playing'">
       <div class="tally">
         <b>{{ m.metres }}<small> m</small></b
@@ -316,6 +316,11 @@ const charge = computed(() =>
   background:
     linear-gradient(90deg, #031b20fc 0%, #042127df 30%, #041b2196 49%, transparent 69%),
     linear-gradient(0deg, #031b2166, transparent 30%);
+}
+/* The menu's own box: it shrinks as a whole when the menu would not fit the screen. */
+.fit-box {
+  position: absolute;
+  inset: 0;
 }
 .intro {
   display: grid;
