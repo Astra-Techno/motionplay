@@ -18,9 +18,32 @@ android {
         }
     }
 
+    // One fixed test key for every build (the standard Android debug key settings, not a
+    // secret): a new build then installs over the last one instead of needing an uninstall.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    // Compressed native libraries that Android unpacks on install: the most widely accepted
+    // layout for sideloaded APKs, and a smaller download.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 
