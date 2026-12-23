@@ -1,0 +1,197 @@
+/**
+ * Speaking to the player and hearing one short answer, for example their name.
+ * Inside the Android app it uses the phone's own text to speech and speech recognition
+ * (on the device where it can); in a browser the Web Speech API where it exists. Nothing is
+ * recorded or kept: only the recognised text comes back.
+ */
+import { getNativeLink, type NativeLink, type NativeMessage } from './nativeApp';
+
+export interface ListenOptions {
+  /** BCP 47 language, default Indian English. */
+  readonly lang?: string;
+  /** Longest wait for an answer. */
+  readonly ms?: number;
+}
+
+export interface Voice {
+  /** Speech recognition is there (the app may tell this a moment after the page loads). */
+  canListen(): boolean;
+  canSpeak(): boolean;
+  /** Resolves when the words have been spoken, or at once when it cannot speak. */
+  say(text: string, lang?: string): Promise<void>;
+  /** What was heard, best guess first; empty when nothing was understood or it failed. */
+  listen(options?: ListenOptions): Promise<string[]>;
+  /** Stops speaking and listening; pending calls resolve (empty). */
+  cancel(): void;
+}
+
+export const DEFAULT_LANG = 'en-IN';
+const DEFAULT_LISTEN_MS = 5000;
+/** The answer may come a little after the listening time (the recogniser finishes up). */
+const GRACE_MS = 3000;
+
+type Pending = { resolve: (texts: string[]) => void; timer: ReturnType<typeof setTimeout> };
+
+/** The app's voice (testable with a fake link). */
+export function createNativeVoice(
+  link: NativeLink,
+  timers: {
+    set: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+    clear: (t: ReturnType<typeof setTimeout>) => void;
+  } = { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) },
+): Voice {
+  let speak = false,
+    listen = false,
+    nextId = 1;
+  const pending = new Map<number, Pending>();
+  const settle = (id: number, texts: string[]) => {
+    const p = pending.get(id);
+    if (!p) return;
+    pending.delete(id);
+    timers.clear(p.timer);
+    p.resolve(texts);
+  };
+  link.subscribe((m: NativeMessage) => {
+    if (m.t !== 'voice') return;
+    if (m.state === 'ready') {
+      speak = m.speak;
+      listen = m.listen;
+      return;
+    }
+    settle(m.id, m.state === 'heard' ? [...m.texts] : []);
+  });
+  // The app tells what it can do in answer to hello; the link's own hello may have been
+  // answered before this voice listened, so ask again.
+  link.send({ t: 'hello', v: 1 });
+  const request = (message: Record<string, unknown>, waitMs: number): Promise<string[]> =>
+    new Promise((resolve) => {
+      const id = nextId++;
+      pending.set(id, { resolve, timer: timers.set(() => settle(id, []), waitMs) });
+      link.send({ ...message, id });
+    });
+  return {
+    canListen: () => listen,
+    canSpeak: () => speak,
+    async say(text, lang = DEFAULT_LANG) {
+      if (!speak) return;
+      await request({ t: 'say', text, lang }, 4000 + text.length * 120);
+    },
+    listen(options = {}) {
+      if (!listen) return Promise.resolve([]);
+      const ms = options.ms ?? DEFAULT_LISTEN_MS;
+      return request({ t: 'listen', lang: options.lang ?? DEFAULT_LANG, ms }, ms + GRACE_MS);
+    },
+    cancel() {
+      link.send({ t: 'hush' });
+      for (const id of [...pending.keys()]) settle(id, []);
+    },
+  };
+}
+
+interface RecognitionResultLike {
+  readonly length: number;
+  [index: number]: { readonly length: number; [index: number]: { readonly transcript: string } };
+}
+interface RecognitionLike {
+  lang: string;
+  maxAlternatives: number;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: { results: RecognitionResultLike }) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start(): void;
+  abort(): void;
+}
+type RecognitionCtor = new () => RecognitionLike;
+
+/** The browser's Web Speech API, where it exists. */
+export function createWebVoice(win: Window & typeof globalThis = window): Voice {
+  const w = win as unknown as {
+    SpeechRecognition?: RecognitionCtor;
+    webkitSpeechRecognition?: RecognitionCtor;
+  };
+  const Recognition = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+  const synth = 'speechSynthesis' in win ? win.speechSynthesis : null;
+  let active: RecognitionLike | null = null;
+  let done: (() => void) | null = null;
+  return {
+    canListen: () => !!Recognition && win.isSecureContext !== false,
+    canSpeak: () => !!synth,
+    say(text, lang = DEFAULT_LANG) {
+      if (!synth) return Promise.resolve();
+      return new Promise((resolve) => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = lang;
+        const timer = setTimeout(resolve, 4000 + text.length * 120);
+        u.onend = u.onerror = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        synth.cancel();
+        synth.speak(u);
+      });
+    },
+    listen(options = {}) {
+      if (!Recognition) return Promise.resolve([]);
+      return new Promise((resolve) => {
+        let texts: string[] = [];
+        let r: RecognitionLike;
+        try {
+          r = new Recognition();
+        } catch {
+          resolve([]);
+          return;
+        }
+        active = r;
+        r.lang = options.lang ?? DEFAULT_LANG;
+        r.maxAlternatives = 5;
+        r.interimResults = false;
+        r.continuous = false;
+        const timer = setTimeout(() => r.abort(), options.ms ?? DEFAULT_LISTEN_MS);
+        const finish = () => {
+          clearTimeout(timer);
+          if (active === r) active = null;
+          done = null;
+          resolve(texts);
+        };
+        done = finish;
+        r.onresult = (e) => {
+          const first = e.results[0];
+          if (!first) return;
+          texts = Array.from({ length: first.length }, (_, i) => first[i]!.transcript);
+        };
+        r.onerror = () => undefined; // onend follows
+        r.onend = finish;
+        try {
+          r.start();
+        } catch {
+          finish();
+        }
+      });
+    },
+    cancel() {
+      synth?.cancel();
+      active?.abort();
+      done?.();
+    },
+  };
+}
+
+const silent: Voice = {
+  canListen: () => false,
+  canSpeak: () => false,
+  say: () => Promise.resolve(),
+  listen: () => Promise.resolve([]),
+  cancel: () => undefined,
+};
+
+let shared: Voice | null = null;
+/** The app's voice inside the Android app, otherwise the browser's, otherwise a silent one. */
+export function getVoice(): Voice {
+  if (shared) return shared;
+  if (typeof window === 'undefined') return silent;
+  const link = getNativeLink();
+  shared = link ? createNativeVoice(link) : createWebVoice(window);
+  return shared;
+}

@@ -69,6 +69,11 @@ public class MainActivity extends ComponentActivity implements PoseTracker.Liste
     private TextView overlay;
     private LinearLayout overlayBox;
     private PoseTracker tracker;
+    private Voice voice;
+    /** A listen request waiting for the microphone permission (id, language, ms). */
+    private int pendingListenId;
+    private String pendingListenLang;
+    private int pendingListenMs;
     private JavaScriptReplyProxy page;
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Newest pose not yet handed to the page: older ones are dropped, never queued. */
@@ -94,12 +99,22 @@ public class MainActivity extends ComponentActivity implements PoseTracker.Liste
                 }
             });
 
+    private final ActivityResultLauncher<String> micPermission =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                int id = pendingListenId;
+                pendingListenId = 0;
+                if (id == 0) return;
+                if (granted) voice.listen(id, pendingListenLang, pendingListenMs);
+                else voice.listenDenied(id);
+            });
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         tracker = new PoseTracker(this, this, this);
+        voice = new Voice(this, main, this::sendToPage);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -192,6 +207,7 @@ public class MainActivity extends ComponentActivity implements PoseTracker.Liste
 
     @Override
     protected void onPause() {
+        voice.hush();
         web.onPause();
         super.onPause();
     }
@@ -200,6 +216,7 @@ public class MainActivity extends ComponentActivity implements PoseTracker.Liste
     protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
         tracker.release();
+        voice.release();
         web.destroy();
         super.onDestroy();
     }
@@ -216,6 +233,23 @@ public class MainActivity extends ComponentActivity implements PoseTracker.Liste
             switch (m.optString("t")) {
                 case "hello":
                     page = reply; // one answer channel per loaded page
+                    voice.announce();
+                    break;
+                case "say":
+                    page = reply;
+                    voice.say(m.optInt("id"), m.optString("text"));
+                    break;
+                case "listen":
+                    page = reply;
+                    listen(m.optInt("id"), m.optString("lang", "en-IN"), m.optInt("ms", 5000));
+                    break;
+                case "hush":
+                    voice.hush();
+                    break;
+                case "photo":
+                    page = reply;
+                    if (tracker.isRunning()) tracker.requestPhoto(m.optInt("id"));
+                    else sendToPage(PoseJson.photo(m.optInt("id"), null));
                     break;
                 case "start":
                     page = reply;
@@ -249,6 +283,32 @@ public class MainActivity extends ComponentActivity implements PoseTracker.Liste
         } else {
             cameraPermission.launch(Manifest.permission.CAMERA);
         }
+    }
+
+    /** Microphone first: the permission is asked the first time the game listens. */
+    private void listen(int id, String lang, int ms) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            voice.listen(id, lang, ms);
+            return;
+        }
+        if (pendingListenId != 0) voice.listenDenied(pendingListenId); // superseded
+        pendingListenId = id;
+        pendingListenLang = lang;
+        pendingListenMs = ms;
+        micPermission.launch(Manifest.permission.RECORD_AUDIO);
+    }
+
+    @Override
+    public void onPhoto(String json) {
+        sendToPage(json);
+    }
+
+    /** Main thread or not: messages to the page go out on the main thread. */
+    private void sendToPage(String json) {
+        main.post(() -> {
+            if (page != null) page.postMessage(json);
+        });
     }
 
     @Override

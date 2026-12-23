@@ -98,4 +98,21 @@ public class HelpersTest {
         assertEquals(10, s.perSecond(3000));
         assertEquals(0, s.perSecond(10_000));
     }
+
+    @Test
+    public void voiceMessagesMatchThePageFormat() {
+        assertEquals("{\"t\":\"voice\",\"state\":\"ready\",\"speak\":true,\"listen\":false}",
+                PoseJson.voiceReady(true, false));
+        assertEquals("{\"t\":\"voice\",\"state\":\"heard\",\"id\":3,\"texts\":[\"my name is \\\"Anu\\\"\",\"anu\"]}",
+                PoseJson.voice("heard", 3, new String[] {"my name is \"Anu\"", "anu"}, null));
+        assertEquals("{\"t\":\"voice\",\"state\":\"error\",\"id\":4,\"code\":\"permission_denied\"}",
+                PoseJson.voice("error", 4, null, "permission_denied"));
+    }
+
+    @Test
+    public void photoMessageMatchesThePageFormat() {
+        assertEquals("{\"t\":\"photo\",\"id\":2,\"data\":null}", PoseJson.photo(2, null));
+        assertEquals("{\"t\":\"photo\",\"id\":5,\"data\":\"data:image/jpeg;base64,AAA=\"}",
+                PoseJson.photo(5, "data:image/jpeg;base64,AAA="));
+    }
 }

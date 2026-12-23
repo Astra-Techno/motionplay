@@ -6,13 +6,19 @@ import {
   defaultName,
   feedbackUrl,
   loadParty,
+  loadPhotos,
+  prunePhotos,
   recentNames,
   saveParty,
+  savePhotos,
+  startNight,
   topTen,
   cleanName,
   type PartyData,
   type PartyEntry,
+  type PartyPhotos,
 } from './party';
+import type { GreetState } from './greeter';
 
 const storage = (): Storage | null => {
   try {
@@ -29,11 +35,27 @@ export interface LastRound {
   readonly stumbles: number;
 }
 
-const loaded = loadParty(storage());
+const stored = loadParty(storage());
+const loaded = startNight(stored, Date.now());
+// A board from an earlier night is cleared when the game opens, and its photos with it.
+const loadedPhotos = loaded === stored ? prunePhotos(loadPhotos(storage()), loaded.entries) : {};
+if (loaded !== stored) {
+  saveParty(storage(), loaded);
+  savePhotos(storage(), {});
+}
 export const partyState = reactive({
   data: loaded as PartyData,
+  photos: loadedPhotos as PartyPhotos,
   /** Name for the coming round. */
   player: defaultName(loaded),
+  /** The name was said, picked or typed (not the default "Player N"). */
+  named: false,
+  /** The coming player was greeted (asked their name, photographed). */
+  greeted: false,
+  /** The coming player's photo, and its id once saved with a round. */
+  photo: null as string | null,
+  photoId: 0,
+  greet: { step: 'idle', heard: '', count: 0 } as GreetState,
   last: null as LastRound | null,
   /** The results screen is up; false shows the "next player" screen instead. */
   results: false,
@@ -54,12 +76,39 @@ function commit(data: PartyData): void {
 export function setPlayer(name: string): void {
   const clean = cleanName(name);
   partyState.player = clean || defaultName(partyState.data);
+  partyState.named = !!clean;
+}
+
+export function setPhoto(data: string | null): void {
+  partyState.photo = data;
+  partyState.photoId = 0;
+}
+
+export const photoOf = (entry: PartyEntry | null | undefined): string | null =>
+  (entry?.photo && partyState.photos[entry.photo]) || null;
+
+export function setPhotosOn(on: boolean): void {
+  commit({ ...partyState.data, photos: on });
+  if (!on) setPhoto(null);
 }
 
 /** A new person steps up: a fresh default name and the title screen. */
 export function nextPlayer(): void {
   partyState.player = defaultName(partyState.data);
+  partyState.named = false;
+  partyState.greeted = false;
+  setPhoto(null);
   partyState.results = false;
+}
+
+/** Keeps the coming player's photo with their round; "Play again" reuses it. */
+function photoForRound(): number | undefined {
+  if (!partyState.photo || !partyState.data.photos) return undefined;
+  if (!partyState.photoId) {
+    partyState.photoId = Math.max(0, ...Object.keys(partyState.photos).map(Number)) + 1;
+    partyState.photos = { ...partyState.photos, [partyState.photoId]: partyState.photo };
+  }
+  return partyState.photoId;
 }
 
 export function recordRound(result: {
@@ -68,12 +117,16 @@ export function recordRound(result: {
   coins: number;
   stumbles: number;
 }): LastRound {
+  const photo = photoForRound();
   const placed = addResult(partyState.data, {
     ...result,
     name: partyState.player,
     at: Date.now(),
+    ...(photo ? { photo } : {}),
   });
   commit(placed.data);
+  partyState.photos = prunePhotos(partyState.photos, placed.data.entries, photo ? [photo] : []);
+  if (!savePhotos(storage(), partyState.photos)) partyState.unsaved = true;
   const last: LastRound = {
     entry: placed.entry,
     rank: placed.rank,
@@ -84,6 +137,7 @@ export function recordRound(result: {
   partyState.results = true;
   // "Play again" keeps the name; an unnamed player keeps theirs too, so the board reads right.
   partyState.player = placed.entry.name;
+  partyState.named = true;
   return last;
 }
 
@@ -97,6 +151,8 @@ export function setFeedbackUrl(text: string): boolean {
 
 export function clearNight(): void {
   commit(clearBoard(partyState.data));
+  partyState.photos = {};
+  savePhotos(storage(), {});
   partyState.last = null;
   partyState.results = false;
   nextPlayer();

@@ -46,6 +46,8 @@ build once before installing a newer one.
 2. Stand the phone (landscape) where its selfie camera sees your whole body, about 2 to 3 m
    away, and mirror its screen to the TV (Cast / Smart View) or use a USB-C to HDMI cable.
 3. Pick a game. In the app there is no camera choice: the phone's camera is used.
+4. Party mode asks for the microphone the first time it asks a player's name (Allow on the
+   phone). Speech recognition and text to speech are the phone's own; the app keeps no sound.
 
 Remote or keyboard: arrows move, OK presses Enter, Back goes back, Menu or Info shows or
 hides the overlay, the red key switches camera. On a touch screen, use the overlay's Hide,

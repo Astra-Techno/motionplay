@@ -8,8 +8,15 @@
  *                {"t":"start","task":"body"}    open the camera and track
  *                {"t":"stop"}                   close the camera
  *                {"t":"report",...}             game numbers for the app's debug overlay
+ *                {"t":"say","id","text","lang"}  speak (text to speech)
+ *                {"t":"listen","id","lang","ms"} listen once (speech recognition)
+ *                {"t":"hush"}                    stop speaking and listening
+ *                {"t":"photo","id"}              one camera frame as a JPEG
  *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
  *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...]}
+ *                {"t":"voice","state":"ready","speak","listen"}   after hello
+ *                {"t":"voice","state":"spoken"|"heard"|"none"|"error","id","texts"?,"code"?}
+ *                {"t":"photo","id","data"}       data:image/jpeg;base64,... or null
  *
  * The app sends a pose message for every tracked camera frame, also with no body in it.
  * `cap` is the camera's capture time on the device's wall clock (epoch ms), so the page
@@ -57,7 +64,24 @@ export type NativeMessage =
       readonly h: number;
       readonly p: readonly (readonly number[])[];
       readonly wp?: readonly (readonly number[])[];
-    };
+    }
+  | {
+      readonly t: 'voice';
+      readonly state: 'ready';
+      readonly speak: boolean;
+      readonly listen: boolean;
+    }
+  | {
+      readonly t: 'voice';
+      readonly state: 'spoken' | 'heard' | 'none' | 'error';
+      readonly id: number;
+      readonly texts: readonly string[];
+      readonly code?: string;
+    }
+  | { readonly t: 'photo'; readonly id: number; readonly data: string | null };
+
+/** Largest camera frame the app may send as a photo (base64 characters). */
+export const MAX_PHOTO_CHARS = 3_000_000;
 
 const ERROR_CODES: readonly NativeErrorCode[] = [
   'permission_denied',
@@ -101,6 +125,31 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
     if (w <= 0 || h <= 0 || !Array.isArray(p) || p.length > 4 || !p.every(isPoseArray)) return null;
     const world = Array.isArray(wp) && wp.length === p.length && wp.every(isPoseArray);
     return { t: 'pose', seq, cap, ms, w, h, p, ...(world ? { wp } : {}) };
+  }
+  if (o['t'] === 'voice') {
+    const state = o['state'];
+    if (state === 'ready')
+      return { t: 'voice', state, speak: o['speak'] === true, listen: o['listen'] === true };
+    if (state !== 'spoken' && state !== 'heard' && state !== 'none' && state !== 'error')
+      return null;
+    const id = o['id'];
+    if (!isNum(id)) return null;
+    const raw = Array.isArray(o['texts']) ? (o['texts'] as unknown[]) : [];
+    const texts = raw
+      .filter((t): t is string => typeof t === 'string')
+      .slice(0, 10)
+      .map((t) => t.slice(0, 200));
+    const code = typeof o['code'] === 'string' ? o['code'].slice(0, 40) : undefined;
+    return { t: 'voice', state, id, texts, ...(code ? { code } : {}) };
+  }
+  if (o['t'] === 'photo') {
+    const { id, data } = o;
+    if (!isNum(id)) return null;
+    const ok =
+      typeof data === 'string' &&
+      data.length <= MAX_PHOTO_CHARS &&
+      /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(data);
+    return { t: 'photo', id, data: ok ? data : null };
   }
   return null;
 }
@@ -375,6 +424,7 @@ export function createNativePipeline(
           }
           return;
         }
+        if (m.t !== 'pose') return;
         finish(null); // a pose also means it runs
         onPose(m, arrival);
       });
@@ -435,4 +485,22 @@ export function createFpsMeter(): { read(): number | null; stop(): void } {
       cancelAnimationFrame(handle);
     },
   };
+}
+
+let photoId = 0;
+/** One camera frame from the app as a JPEG data URL, or null (no frame in time, old app). */
+export function requestNativePhoto(link: NativeLink, timeoutMs = 3000): Promise<string | null> {
+  const id = ++photoId;
+  return new Promise((resolve) => {
+    const finish = (data: string | null) => {
+      clearTimeout(timer);
+      unsub();
+      resolve(data);
+    };
+    const unsub = link.subscribe((m) => {
+      if (m.t === 'photo' && m.id === id) finish(m.data);
+    });
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    link.send({ t: 'photo', id });
+  });
 }

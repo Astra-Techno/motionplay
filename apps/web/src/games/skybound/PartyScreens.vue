@@ -5,7 +5,8 @@
  * Everything works with a TV remote (arrows and OK) as well as touch and the keyboard.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { PositionGuide, usePlacement, useQrDataUrl } from '@mp/game-kit';
+import { PositionGuide, getVoice, usePlacement, usePlayerPhoto, useQrDataUrl } from '@mp/game-kit';
+import { Greeter } from './greeter';
 import { laneEdge, partySeconds } from './run';
 import { mode } from './mode';
 import {
@@ -13,8 +14,11 @@ import {
   clearNight,
   nextPlayer,
   partyState,
+  photoOf,
   quickNames,
   setFeedbackUrl,
+  setPhoto,
+  setPhotosOn,
   setPlayer,
 } from './partyStore';
 import { nameLength } from './party';
@@ -59,6 +63,71 @@ const step = computed(() => {
   }
 });
 const crowd = computed(() => body.value && (props.people ?? 0) > 1);
+
+// --- the greeting: name by voice, then a photo ---
+const voice = getVoice();
+const takePhoto = usePlayerPhoto();
+let photoOnly = false;
+const greeter = new Greeter(partyState.greet, voice, {
+  wantName: () => !photoOnly && !partyState.named,
+  wantPhoto: () => partyState.data.photos && !partyState.photo,
+  setName: (name) => setPlayer(name),
+  setPhoto: (data) => setPhoto(data),
+  takePhoto,
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+});
+const greet = computed(() => partyState.greet);
+const canAsk = ref(voice.canListen());
+let settle: ReturnType<typeof setTimeout> | null = null;
+function startGreeting(onlyPhoto = false) {
+  photoOnly = onlyPhoto;
+  partyState.greeted = true;
+  greeter.cancel();
+  void greeter.greet();
+}
+// A new player stands in the box and holds still a moment: greet them once.
+watch(
+  () => [screen.value, props.hint, partyState.greeted, body.value] as const,
+  ([s, hint, greeted, cam]) => {
+    canAsk.value = voice.canListen();
+    if (settle) clearTimeout(settle);
+    settle = null;
+    if (s !== 'title') {
+      greeter.cancel();
+      return;
+    }
+    if (!greeted && greeter.state.step !== 'idle') greeter.reset(); // the next player
+    if (cam && hint === 'ok' && !greeted)
+      settle = setTimeout(() => {
+        if (screen.value === 'title' && props.hint === 'ok' && !partyState.greeted) startGreeting();
+      }, 700);
+  },
+  { immediate: true },
+);
+function askAgain() {
+  partyState.named = false;
+  startGreeting();
+}
+function retakePhoto() {
+  setPhoto(null);
+  startGreeting(true);
+}
+/** What the greeting shows instead of the usual instruction while it runs. */
+const greetText = computed(() => {
+  switch (greet.value.step) {
+    case 'asking':
+    case 'listening':
+      return 'Say your name';
+    case 'heard':
+      return `Hi ${greet.value.heard}!`;
+    case 'missed':
+      return `Didn't catch that. You're ${partyState.player}`;
+    case 'smile':
+      return greet.value.count ? `Smile! ${greet.value.count}` : 'Smile!';
+    default:
+      return '';
+  }
+});
 
 const last = computed(() => partyState.last);
 const players = computed(() => partyState.data.entries.length);
@@ -187,7 +256,11 @@ function navigate(e: KeyboardEvent) {
   next?.focus({ preventScroll: true });
 }
 onMounted(() => window.addEventListener('keydown', navigate, true));
-onBeforeUnmount(() => window.removeEventListener('keydown', navigate, true));
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', navigate, true);
+  if (settle) clearTimeout(settle);
+  greeter.cancel();
+});
 // A new screen puts the remote's focus on its main button.
 watch(
   screen,
@@ -221,7 +294,10 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
       </p>
       <ol v-if="board.length" class="mini">
         <li v-for="(e, i) in board.slice(0, 5)" :key="e.id">
-          <span>{{ i + 1 }}</span>{{ e.name }}<b>{{ e.score }}</b>
+          <span>{{ i + 1 }}</span>
+          <img v-if="photoOf(e)" class="face" :src="photoOf(e)!" alt="" />
+          <i v-else class="face" aria-hidden="true">{{ e.name.charAt(0) }}</i>
+          <em>{{ e.name }}</em><b>{{ e.score }}</b>
         </li>
       </ol>
     </section>
@@ -237,6 +313,17 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
           </div>
         </div>
         <p
+          v-if="greetText"
+          class="step greet"
+          :class="greet.step"
+          data-testid="party-greet"
+          role="status"
+        >
+          <span v-if="greet.step === 'listening'" class="mic" aria-hidden="true"></span
+          >{{ greetText }}
+        </p>
+        <p
+          v-else
           class="step"
           :class="{ ok: hint === 'ok' || !body }"
           data-testid="party-step"
@@ -248,6 +335,13 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
           One player at a time. Everyone else, please step back.
         </p>
         <div class="who">
+          <img
+            v-if="partyState.photo"
+            class="face big"
+            :src="partyState.photo"
+            alt=""
+            data-testid="party-photo"
+          />
           <span>Next player</span><b data-testid="party-player">{{ partyState.player }}</b>
         </div>
         <form v-if="typing" class="type" @submit.prevent="saveName">
@@ -281,6 +375,24 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
           <button type="button" class="chip" data-testid="party-type" @click="typeName">
             Type a name
           </button>
+          <button
+            v-if="body && canAsk"
+            type="button"
+            class="chip"
+            data-testid="party-ask"
+            @click="askAgain"
+          >
+            Ask name again
+          </button>
+          <button
+            v-if="body && partyState.data.photos"
+            type="button"
+            class="chip"
+            data-testid="party-retake"
+            @click="retakePhoto"
+          >
+            {{ partyState.photo ? 'Retake photo' : 'Take photo' }}
+          </button>
         </div>
         <div class="actions" data-row>
           <button
@@ -296,6 +408,9 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
             Settings
           </button>
         </div>
+        <p v-if="body && partyState.data.photos" class="note" data-testid="party-photo-note">
+          Each player's photo goes on tonight's board. It stays on this device.
+        </p>
         <p class="count" data-testid="party-rounds">
           {{ rounds }} {{ rounds === 1 ? 'round' : 'rounds' }} played tonight
           <template v-if="partyState.unsaved"> · this device can't save the scores</template>
@@ -305,8 +420,10 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
         <h2>Tonight's top 10</h2>
         <ol v-if="board.length" data-testid="party-board">
           <li v-for="(e, i) in board" :key="e.id" :class="{ me: e.id === last?.entry.id }">
-            <span>{{ i + 1 }}</span><em>{{ e.name }}</em
-            ><b>{{ e.score }}</b>
+            <span>{{ i + 1 }}</span>
+            <img v-if="photoOf(e)" class="face" :src="photoOf(e)!" alt="" />
+            <i v-else class="face" aria-hidden="true">{{ e.name.charAt(0) }}</i>
+            <em>{{ e.name }}</em><b>{{ e.score }}</b>
           </li>
         </ol>
         <p v-else class="empty">No scores yet. Be the first!</p>
@@ -341,11 +458,23 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
           }}
         </p>
         <p class="note">
-          {{ rounds }} rounds and {{ players }} scores tonight, saved on this device only.
+          {{ rounds }} rounds and {{ players }} scores tonight, saved on this device only. A new
+          night starts by itself 12 hours after the last round.
         </p>
         <div class="actions" data-row>
+          <button
+            type="button"
+            class="small"
+            data-testid="party-photos"
+            :aria-pressed="partyState.data.photos"
+            @click="setPhotosOn(!partyState.data.photos)"
+          >
+            Player photos: {{ partyState.data.photos ? 'on' : 'off' }}
+          </button>
+        </div>
+        <div class="actions" data-row>
           <button type="button" class="small danger" data-testid="party-clear" @click="clearScores">
-            {{ confirmClear ? 'Press again to clear' : 'Clear the scoreboard' }}
+            {{ confirmClear ? 'Press again to clear' : "Clear tonight's scores and photos" }}
           </button>
           <button type="button" class="small" data-testid="party-leave" @click="leaveParty">
             Leave party mode
@@ -376,7 +505,15 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
                 : 'Round over'
           }}
         </div>
-        <p class="name">{{ last.entry.name }}</p>
+        <p class="name">
+          <img
+            v-if="photoOf(last.entry)"
+            class="face big"
+            :src="photoOf(last.entry)!"
+            alt=""
+            data-testid="party-result-photo"
+          />{{ last.entry.name }}
+        </p>
         <h1 data-testid="party-score">{{ last.entry.score }}<small> pts</small></h1>
         <div class="stats">
           <div>
@@ -414,8 +551,10 @@ const sparks = Array.from({ length: 18 }, (_, i) => ({
         <h2>Tonight's top 10</h2>
         <ol data-testid="party-board">
           <li v-for="(e, i) in board" :key="e.id" :class="{ me: e.id === last.entry.id }">
-            <span>{{ i + 1 }}</span><em>{{ e.name }}</em
-            ><b>{{ e.score }}</b>
+            <span>{{ i + 1 }}</span>
+            <img v-if="photoOf(e)" class="face" :src="photoOf(e)!" alt="" />
+            <i v-else class="face" aria-hidden="true">{{ e.name.charAt(0) }}</i>
+            <em>{{ e.name }}</em><b>{{ e.score }}</b>
           </li>
         </ol>
         <p v-if="last.rank > 10" class="empty">{{ last.entry.name }}: number {{ last.rank }}</p>
@@ -562,7 +701,7 @@ h2 {
 }
 .who {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 0.6em;
 }
 .who span,
@@ -668,7 +807,8 @@ input {
 }
 .board li {
   display: grid;
-  grid-template-columns: 1.8em 1fr auto;
+  grid-template-columns: 1.8em 1.7em 1fr auto;
+  align-items: center;
   gap: 0.5em;
   padding: 0.28em 0.5em;
   border-radius: 0.4em;
@@ -788,8 +928,47 @@ input {
 }
 .mini li {
   display: grid;
-  grid-template-columns: 1.6em 1fr auto;
+  grid-template-columns: 1.6em 1.7em 1fr auto;
+  align-items: center;
   gap: 0.5em;
+}
+.mini em {
+  font-style: normal;
+}
+.face {
+  display: grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #173b33;
+  border: 1px solid #fff1bd80;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.95em;
+  color: var(--gold);
+}
+.face.big {
+  width: 2.6em;
+  height: 2.6em;
+  vertical-align: middle;
+  margin-right: 0.4em;
+}
+.greet {
+  color: var(--gold);
+}
+.greet.smile {
+  font-size: 2.3em;
+}
+.mic {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  background: #ff8b5e;
+  animation: breathe 1.2s ease-in-out infinite;
 }
 .timer {
   position: absolute;
