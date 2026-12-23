@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { RouterLink } from 'vue-router';
+import { vFitScreen } from '../composables/fitScreen';
 import { CameraCapture, ScreenWakeLock } from '../transport/camera';
 import { createPhonePeer } from '../transport/peer';
 import {
@@ -221,7 +222,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="page phone-layout" :data-state="state" data-testid="camera-page">
+  <main v-fit-screen class="page phone-layout" :data-state="state" data-testid="camera-page">
     <h1 class="title small">Phone camera</h1>
 
     <p class="status" role="status" aria-live="polite" data-testid="camera-status">
@@ -310,6 +311,7 @@ onBeforeUnmount(() => {
 }
 .preview {
   width: 100%;
+  min-height: 0;
   max-height: 50vh;
   background: #000;
   border-radius: var(--radius);
@@ -321,6 +323,22 @@ onBeforeUnmount(() => {
 }
 .landscape-hint {
   display: none;
+}
+/* A phone on its side: less room above and below the preview. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .phone-layout {
+    gap: 0.5rem;
+    padding-block: max(0.6rem, env(safe-area-inset-top)) max(0.6rem, env(safe-area-inset-bottom));
+  }
+  .phone-layout .title.small {
+    font-size: 1.6rem;
+  }
+  .status {
+    font-size: 1.2rem;
+  }
+  .preview {
+    max-height: 45vh;
+  }
 }
 @media (orientation: portrait) {
   .landscape-hint {

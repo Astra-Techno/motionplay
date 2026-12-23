@@ -88,3 +88,4 @@ A player who stays to one side for 3 seconds gets a new middle there, so `dodgin
 - Import only `@mp/game-kit` and `@babylonjs/core/...`. Lint reports anything else from the kit.
 - Keep moves big and simple, texts large (2-3 metres away), no strobing, no brands or known characters.
 - Do not ask for a raised hand inside a game: it starts and continues rounds.
+- Every screen must fit the window with no scrolling, on a phone upright (360x640) and on its side (640x360) as well as on a TV. Give a menu or results overlay its own full-window box with `v-fit-screen` (from `@mp/game-kit`): it shrinks the box with CSS `zoom` only when the content would spill out. Add the screen to `tests/e2e/fit.spec.ts`.

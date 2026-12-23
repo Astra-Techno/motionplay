@@ -1,0 +1,124 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Every screen fits a phone with no scrolling, upright and on its side (owner request
+ * 2026-12-23), and every control on it stays inside the window.
+ */
+const PHONES = [
+  { width: 360, height: 640 },
+  { width: 640, height: 360 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+];
+
+/** A full board of ten, so the party screens show their tallest layout. */
+const SEED_PARTY = `(() => {
+  const now = Date.now();
+  const names = ['Anu', 'Ravi', 'Meena', 'Karthik', 'Divya', 'Arun', 'Priya', 'Selvam', 'Lakshmi', 'Vijay'];
+  const entries = names.map((name, i) => ({ id: i + 1, name, score: 900 - i * 70, metres: 400 - i * 20, coins: 40 - i, at: now - 600000 + i }));
+  localStorage.setItem('skybound.party.v1', JSON.stringify({ entries, rounds: 10, feedbackUrl: '', nextId: 11, photos: false }));
+})();`;
+
+interface Screen {
+  readonly name: string;
+  readonly open: (page: Page) => Promise<void>;
+}
+
+const GAME = '/play/skybound?source=keyboard&renderer=webgl';
+
+/** Opens Skybound in party mode (the game remembers the mode, so it may already be on). */
+async function openParty(page: Page): Promise<void> {
+  await page.addInitScript(SEED_PARTY);
+  await page.goto(GAME);
+  const party = page.getByTestId('sky-party');
+  const title = page.getByTestId('party-title');
+  await expect(party.or(title)).toBeVisible({ timeout: 30000 });
+  if (await party.isVisible()) await party.click();
+  await expect(page.getByTestId('party-board')).toContainText('Vijay');
+}
+
+const SCREENS: readonly Screen[] = [
+  {
+    name: 'home',
+    open: async (page) => {
+      await page.goto('/');
+      await expect(page.getByTestId('play-button')).toBeVisible();
+    },
+  },
+  {
+    name: 'camera choice',
+    open: async (page) => {
+      await page.goto('/play/setup?game=skybound&change=1');
+      await expect(page.getByTestId('card-keyboard')).toBeVisible();
+    },
+  },
+  {
+    name: 'phone camera page',
+    open: async (page) => {
+      await page.goto('/camera');
+      await expect(page.getByTestId('camera-status')).toBeVisible();
+    },
+  },
+  {
+    name: 'Skybound title',
+    open: async (page) => {
+      await page.goto(GAME);
+      await expect(page.getByTestId('sky-start')).toBeVisible({ timeout: 30000 });
+    },
+  },
+  {
+    name: 'party: next player',
+    open: openParty,
+  },
+  {
+    name: 'party: settings',
+    open: async (page) => {
+      await openParty(page);
+      await page.getByTestId('party-settings').click();
+      await expect(page.getByTestId('party-close')).toBeVisible();
+    },
+  },
+];
+
+/** What spills out of the window: the page's scroll size and any control outside it. */
+async function spills(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const doc = document.documentElement;
+    if (doc.scrollHeight > innerHeight + 1 || doc.scrollWidth > innerWidth + 1) {
+      out.push(`page scrolls: ${doc.scrollWidth}x${doc.scrollHeight}`);
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('button, a[href], input, select')) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const style = getComputedStyle(el);
+      if (style.visibility === 'hidden' || style.display === 'none') continue;
+      if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) {
+        const name = el.dataset['testid'] ?? el.textContent?.trim().slice(0, 30) ?? el.tagName;
+        out.push(`${name} at ${Math.round(r.left)},${Math.round(r.top)}`);
+      }
+    }
+    return out;
+  });
+}
+
+for (const screen of SCREENS) {
+  test(`${screen.name} fits a phone without scrolling`, async ({ page }) => {
+    test.setTimeout(120_000);
+    for (const size of PHONES) {
+      await page.setViewportSize(size);
+      await screen.open(page);
+      // Let the screen settle and shrink to fit (one frame after each change).
+      await page.waitForTimeout(600);
+      expect(await spills(page), `${size.width}x${size.height}`).toEqual([]);
+    }
+  });
+}
+
+test('a TV-sized window keeps the home screen at full size', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await expect(page.getByTestId('play-button')).toBeVisible();
+  await page.waitForTimeout(600);
+  await expect(page.getByTestId('home')).toHaveAttribute('data-fit-scale', '1');
+});

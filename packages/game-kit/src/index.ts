@@ -21,6 +21,7 @@ export { default as PositionGuide } from './body/PositionGuide.vue';
 export { guideView, type GuideView, type GuideLevel } from './body/positionGuide';
 export { usePlacement } from './composables/usePlacement';
 export { useQrDataUrl } from './composables/useQrDataUrl';
+export { vFitScreen, fitElement, MIN_FIT_SCALE } from './composables/fitScreen';
 export { usePlayerPhoto, headBox, type PictureBox, type TakePhoto } from './body/photo';
 export { getVoice, type Voice, type ListenOptions } from './input/voice';
 export { enableHavokPhysics } from './stage/physics';
