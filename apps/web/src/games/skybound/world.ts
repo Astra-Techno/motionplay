@@ -9,7 +9,7 @@ import { valley } from './valley';
 import { trackArt } from './trackArt';
 import { runner } from './runner';
 import { type Run, type Entity, type Effect } from './run';
-import skyImage from '../hop-kingdom/art/valley.png';
+import skyImage from './art/valley.png';
 import { trails } from './trails';
 
 const unit = (v: number) => Math.min(1, Math.max(0, v));

@@ -1,7 +1,7 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 /** Pairing specs run against the production server (see playwright.config.ts). */
-export const PLAY_URL = /\/play\/practice\?source=phone$/;
+export const PLAY_URL = /\/play\/skybound\?source=phone$/;
 
 const violations = new WeakMap<Page, string[]>();
 

@@ -63,7 +63,7 @@ delay and any screen-mirroring delay to the TV. Those add to what you feel.
 
 ## What to measure on a phone
 
-1. Open Meteor Dodge and stand in view for 30 seconds after the benchmark line says `faster`.
+1. Open Skybound and stand in view for 30 seconds after the benchmark line says `faster`.
 2. Note `poses/s`, the model ms (median and p95), `camera->game` (median and p95) and
    `game fps`, and which delegate won with both numbers.
 3. Do the same with the phone mirrored to the TV, and say how the moves feel there.

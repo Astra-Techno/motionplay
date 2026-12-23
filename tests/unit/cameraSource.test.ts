@@ -95,7 +95,7 @@ describe('source query', () => {
     expect(parseSourceQuery(['webcam'])).toBe('webcam');
     expect(parseSourceQuery('mock')).toBeNull();
     expect(parseSourceQuery(undefined)).toBeNull();
-    expect(gameRoute('practice', 'phone')).toBe('/play/practice?source=phone');
-    expect(setupRoute('practice', true)).toBe('/play/setup?game=practice&change=1');
+    expect(gameRoute('skybound', 'phone')).toBe('/play/skybound?source=phone');
+    expect(setupRoute('skybound', true)).toBe('/play/setup?game=skybound&change=1');
   });
 });

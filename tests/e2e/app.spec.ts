@@ -38,8 +38,8 @@ test('home renders and the button opens the playground', async ({ page }) => {
   await page.goto('/?renderer=webgl');
   await expect(page.getByTestId('home-title')).toHaveText('MotionPlay');
   await expect(page.getByTestId('privacy-note')).toHaveText('Camera stays on this device');
-  await page.getByTestId('game-practice').click();
-  await expect(page).toHaveURL(/\/play\/setup\?game=practice$/);
+  await page.getByTestId('game-skybound').click();
+  await expect(page).toHaveURL(/\/play\/setup\?game=skybound$/);
   await expect(page.getByTestId('card-webcam')).toBeVisible();
   await expect(page.getByTestId('card-phone')).toBeVisible();
 });
@@ -331,27 +331,17 @@ test('orbs stay fully on screen at every edge and are smaller than before', asyn
   }
 });
 
-test('menu: arrow keys choose a game, the choice stays after going back', async ({ page }) => {
+test('menu: Skybound is the one game, and the choice stays after going back', async ({ page }) => {
   await page.goto('/');
   const chosen = page.getByTestId('chosen-game');
-  await expect(chosen).toContainText('Meteor Dodge');
-  await page.keyboard.press('ArrowRight');
-  await expect(chosen).toContainText('Magical Animal Mirror');
-  await expect(page.getByTestId('game-animal-mirror')).toBeFocused();
-  await page.keyboard.press('ArrowRight');
-  await expect(chosen).toContainText('Jungle Guardians: The Lost Kingdom');
-  await expect(page.getByTestId('game-jungle-guardians')).toBeFocused();
-  await page.keyboard.press('ArrowRight');
-  await expect(chosen).toContainText('Star Catcher');
-  await expect(page.getByTestId('game-star-catcher')).toBeFocused();
-  await page.keyboard.press('ArrowRight'); // the last one: stays
-  await expect(chosen).toContainText('Star Catcher');
+  await expect(chosen).toContainText('Skybound');
+  await page.keyboard.press('ArrowRight'); // the only one: stays
+  await expect(chosen).toContainText('Skybound');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/play\/setup\?game=star-catcher$/);
+  await expect(page).toHaveURL(/\/play\/setup\?game=skybound$/);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await page.goBack();
-  await expect(chosen).toContainText('Star Catcher');
-  await page.getByTestId('game-practice').hover();
+  await expect(chosen).toContainText('Skybound');
   await page.getByTestId('play-button').click();
-  await expect(page).toHaveURL(/\/play\/setup\?game=practice$/);
+  await expect(page).toHaveURL(/\/play\/setup\?game=skybound$/);
 });
