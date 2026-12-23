@@ -3,10 +3,14 @@ package com.astratechno.motionplay;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
+import android.hardware.display.DisplayManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
 import android.util.Size;
+import android.view.Display;
 
 import androidx.annotation.NonNull;
 import androidx.camera.core.CameraSelector;
@@ -86,6 +90,29 @@ final class PoseTracker {
     /** A photo the page asked for (its id), taken from the next tracked frame; 0 = none. */
     private volatile int photoWanted;
 
+    private final DisplayManager displays;
+    /**
+     * Turning the device from one landscape side to the other neither restarts the activity
+     * nor changes its configuration, so the camera must be told, or its picture is upside down.
+     */
+    private final DisplayManager.DisplayListener displayListener =
+            new DisplayManager.DisplayListener() {
+                @Override
+                public void onDisplayAdded(int id) {
+                }
+
+                @Override
+                public void onDisplayRemoved(int id) {
+                }
+
+                @Override
+                public void onDisplayChanged(int id) {
+                    if (id == Display.DEFAULT_DISPLAY) followDisplayRotation();
+                }
+            };
+    /** Main thread. The camera stream in use, or null before the first start. */
+    private ImageAnalysis analysis;
+
     private ProcessCameraProvider provider;
     private final List<CameraSelector> cameras = new ArrayList<>();
     private final List<String> cameraNames = new ArrayList<>();
@@ -108,6 +135,14 @@ final class PoseTracker {
         this.context = context.getApplicationContext();
         this.owner = owner;
         this.listener = listener;
+        displays = this.context.getSystemService(DisplayManager.class);
+        displays.registerDisplayListener(displayListener, new Handler(Looper.getMainLooper()));
+    }
+
+    /** Main thread. Later frames report how to turn them upright for the screen as it is now. */
+    private void followDisplayRotation() {
+        Display display = displays.getDisplay(Display.DEFAULT_DISPLAY);
+        if (analysis != null && display != null) analysis.setTargetRotation(display.getRotation());
     }
 
     /** Main thread. Opens the camera and loads the model (once). */
@@ -155,6 +190,7 @@ final class PoseTracker {
     }
 
     void release() {
+        displays.unregisterDisplayListener(displayListener);
         stop();
         worker.execute(() -> {
             closeModel(gpu);
@@ -192,11 +228,12 @@ final class PoseTracker {
                 .setResolutionStrategy(new ResolutionStrategy(new Size(640, 480),
                         ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
                 .build();
-        ImageAnalysis analysis = new ImageAnalysis.Builder()
+        analysis = new ImageAnalysis.Builder()
                 .setResolutionSelector(resolution)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .build();
+        followDisplayRotation();
         analysis.setAnalyzer(worker, this::analyze);
         cameraName = cameraNames.get(cameraIndex);
         provider.bindToLifecycle(owner, cameras.get(cameraIndex), analysis);
