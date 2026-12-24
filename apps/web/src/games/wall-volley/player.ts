@@ -23,7 +23,41 @@ type ArmPose = readonly [
   upper: readonly [number, number, number],
   fore: readonly [number, number, number],
 ];
-const POSES: Readonly<Record<'ready' | Shot | 'windup', ArmPose>> = {
+type PoseName =
+  | 'ready'
+  | Shot
+  | 'windup'
+  | 'load'
+  | 'setFollow'
+  | 'bumpFollow'
+  | 'smashFollow'
+  | 'point'
+  | 'slump';
+const POSES: Readonly<Record<PoseName, ArmPose>> = {
+  load: [
+    [0.42, 0.45, 0.65],
+    [-0.38, 0.72, 0.45],
+  ],
+  setFollow: [
+    [0.22, 1, 0.18],
+    [0.05, 1, 0.25],
+  ],
+  bumpFollow: [
+    [-0.05, -0.3, 0.95],
+    [-0.1, -0.18, 0.98],
+  ],
+  smashFollow: [
+    [-0.1, -0.85, 0.5],
+    [-0.25, -0.85, 0.3],
+  ],
+  point: [
+    [0.25, 0.75, 0.55],
+    [0.05, 0.75, 0.6],
+  ],
+  slump: [
+    [0.15, -1, 0.05],
+    [0.05, -1, 0.1],
+  ],
   ready: [
     [0.3, -0.85, 0.35],
     [0.05, -0.25, 1],
@@ -62,10 +96,16 @@ function mat(stage: Stage, name: string, hex: string, glow = 0.06) {
 export function volleyPlayer(stage: Stage) {
   const { scene } = stage;
   const skin = mat(stage, 'wv skin', '#b86a43', 0.1);
+  skin.specularColor.setAll(0.22);
+  skin.specularPower = 32;
   const jersey = mat(stage, 'wv jersey', '#ff6a13', 0.14);
+  jersey.specularColor.setAll(0.3);
+  jersey.specularPower = 40;
   const shorts = mat(stage, 'wv shorts', '#3a5cff', 0.12);
   const band = mat(stage, 'wv band', '#2ec4ff', 0.35);
-  const hair = mat(stage, 'wv hair', '#24160f', 0.02);
+  const hair = mat(stage, 'wv hair', '#1a110c', 0.02);
+  hair.specularColor.setAll(0.75);
+  hair.specularPower = 70;
   const white = mat(stage, 'wv white', '#f4f6ff', 0.15);
   const pad = mat(stage, 'wv pad', '#1d2233', 0.02);
   const sole = mat(stage, 'wv sole', '#39ffb4', 0.5);
@@ -129,13 +169,22 @@ export function volleyPlayer(stage: Stage) {
   }
   const head = node('head', torso, 0, 0.63);
   add(B.CreateSphere('head', { diameter: 0.4, segments: 16 }, scene), head, skin);
+  // Glossy hair covers the whole back of the head (that is what the camera sees).
   const cap = add(
-    B.CreateSphere('hair', { diameter: 0.42, segments: 16, slice: 0.6 }, scene),
+    B.CreateSphere('hair', { diameter: 0.425, segments: 18, slice: 0.66 }, scene),
     head,
     hair,
   );
-  cap.position.y = 0.01;
-  cap.rotation.x = -0.25;
+  cap.position.set(0, 0.012, -0.008);
+  cap.rotation.x = -0.6;
+  for (const [cx, cy] of [
+    [-0.11, 0.12],
+    [0.02, 0.16],
+    [0.12, 0.1],
+  ] as const) {
+    const curl = add(B.CreateSphere('curl', { diameter: 0.13, segments: 10 }, scene), head, hair);
+    curl.position.set(cx, cy, -0.12);
+  }
   const headband = add(
     B.CreateTorus('headband', { diameter: 0.4, thickness: 0.05, tessellation: 24 }, scene),
     head,
@@ -155,7 +204,7 @@ export function volleyPlayer(stage: Stage) {
     const sign = side === 'right' ? 1 : -1;
     const shoulder = node(side + ' shoulder', torso, 0.25 * sign, 0.43);
     const sleeve = add(
-      B.CreateSphere('sleeve', { diameter: 0.17, segments: 10 }, scene),
+      B.CreateSphere('sleeve', { diameter: 0.21, segments: 12 }, scene),
       shoulder,
       jersey,
     );
@@ -323,99 +372,234 @@ export function volleyPlayer(stage: Stage) {
     return any;
   }
 
-  /**
-   * Draws one frame. `x` is the court position, `shot` the last shot and seconds since it,
-   * `held` a pose shown right now (keyboard or camera), `player` the camera body (or null).
-   */
-  function update(
-    dt: number,
-    x: number,
-    last: { shot: Shot | null; age: number },
-    held: { set: boolean; bump: boolean; dig: boolean },
-    player: BodyState | null,
-    celebrate = false,
-  ) {
-    const rate = 1 - Math.exp(-dt * 16);
-    // Arms: a shot plays its move; otherwise the camera's arms, else a held pose, else ready.
+  /** What the character needs to know each frame. */
+  interface Frame {
+    dt: number;
+    /** Seconds on the game clock (keeps running in slow motion, but slower). */
+    clock: number;
+    x: number;
+    ball: { x: number; y: number; z: number };
+    last: { shot: Shot | null; age: number };
+    held: { set: boolean; bump: boolean; dig: boolean };
+    player: BodyState | null;
+    /** The next ball's shot and seconds until it arrives (Infinity when none is coming). */
+    coming: { shot: Shot | null; in: number };
+    /** Seconds since the last missed ball. */
+    missAge: number;
+    celebrate: boolean;
+  }
+
+  /** A shot as poses over time: anticipation, contact, follow-through, recovery. */
+  const TIMELINE: Readonly<Record<Shot, readonly (readonly [number, ArmPose])[]>> = {
+    set: [
+      [0, POSES.load],
+      [0.07, POSES.set],
+      [0.3, POSES.setFollow],
+      [0.55, POSES.ready],
+    ],
+    bump: [
+      [0, POSES.bump],
+      [0.1, POSES.bump],
+      [0.32, POSES.bumpFollow],
+      [0.55, POSES.ready],
+    ],
+    dig: [
+      [0, POSES.dig],
+      [0.14, POSES.dig],
+      [0.36, POSES.bumpFollow],
+      [0.6, POSES.ready],
+    ],
+    smash: [
+      [0, POSES.windup],
+      [0.09, POSES.windup],
+      [0.17, POSES.smash],
+      [0.36, POSES.smashFollow],
+      [0.62, POSES.ready],
+    ],
+  };
+  function play(side: Side, shot: Shot, age: number) {
+    const keys = shot === 'smash' && side === 'left' ? SMASH_OFF : TIMELINE[shot];
+    for (let k = 1; k < keys.length; k++) {
+      const [t1, p1] = keys[k]!;
+      const [t0, p0] = keys[k - 1]!;
+      if (age <= t1) {
+        preset(side, p1, smooth((age - t0) / (t1 - t0)), p0);
+        return;
+      }
+    }
+    preset(side, keys[keys.length - 1]![1]);
+  }
+  /** The free arm during a smash points at the ball, then pulls down for balance. */
+  const SMASH_OFF: readonly (readonly [number, ArmPose])[] = [
+    [0, POSES.point],
+    [0.12, POSES.point],
+    [0.3, POSES.ready],
+    [0.62, POSES.ready],
+  ];
+  const prepare: Readonly<Record<Shot, ArmPose>> = {
+    set: POSES.load,
+    bump: POSES.bump,
+    dig: POSES.dig,
+    smash: POSES.load,
+  };
+  const loadSquat: Readonly<Record<Shot, number>> = {
+    set: 0.32,
+    bump: 0.42,
+    dig: 0.95,
+    smash: 0.3,
+  };
+  const neckQ = new Quaternion();
+  let lookYaw = 0,
+    lookPitch = 0;
+
+  function update(f: Frame) {
+    const { dt, x, last, held, player, coming } = f;
+    const rate = 1 - Math.exp(-dt * 18);
     const age = last.age;
-    if (last.shot === 'smash' && age < 0.45) {
-      const w = smooth(age / 0.12);
-      if (age < 0.12) preset('right', POSES.windup, w, POSES.ready);
-      else preset('right', POSES.smash, smooth((age - 0.12) / 0.12), POSES.windup);
-      preset('left', POSES.ready);
-    } else if (last.shot && age < 0.4) {
-      preset('left', POSES[last.shot]);
-      preset('right', POSES[last.shot]);
-    } else if (celebrate) {
-      preset('left', POSES.set);
-      preset('right', POSES.set);
-    } else if (!(player && fromJoints(player))) {
+    const joints = !!player && fromJoints(player);
+    const shotLive = last.shot !== null && age < (last.shot === 'smash' ? 0.62 : 0.58);
+    // How far into the wind-up for the next ball (0 far away .. 1 at contact).
+    const ready = coming.shot && Number.isFinite(coming.in) ? smooth(1 - coming.in / 0.7) : 0;
+    // Arms: a shot plays its timeline; otherwise the camera's arms; else a held key or the
+    // wind-up for the coming ball; else the ready stance.
+    if (f.celebrate) {
+      const wave = Math.sin(f.clock * 7) * 0.15;
+      preset('left', POSES.setFollow, 1);
+      preset('right', [
+        [POSES.setFollow[0][0] + wave, POSES.setFollow[0][1], POSES.setFollow[0][2]],
+        POSES.setFollow[1],
+      ]);
+    } else if (shotLive) {
+      play('left', last.shot!, age);
+      play('right', last.shot!, age);
+    } else if (f.missAge < 0.9) {
+      preset('left', POSES.slump);
+      preset('right', POSES.slump);
+    } else if (!joints) {
       const pose = held.set
         ? POSES.set
         : held.bump
           ? POSES.bump
           : held.dig
             ? POSES.dig
-            : POSES.ready;
-      preset('left', pose);
-      preset('right', pose);
+            : coming.shot && ready > 0
+              ? prepare[coming.shot]
+              : POSES.ready;
+      const w = held.set || held.bump || held.dig ? 1 : ready > 0 ? ready : 1;
+      preset('left', pose, w, POSES.ready);
+      preset('right', pose, w, POSES.ready);
     }
+    // Shots snap faster than idle movement, so contact reads crisply.
+    const armRate = shotLive ? 1 - Math.exp(-dt * 32) : rate;
     for (const side of ['left', 'right'] as const) {
       Quaternion.SlerpToRef(
         arms[side].shoulder.rotationQuaternion!,
         goalUpper[side],
-        rate,
+        armRate,
         arms[side].shoulder.rotationQuaternion!,
       );
       Quaternion.SlerpToRef(
         arms[side].elbow.rotationQuaternion!,
         goalFore[side],
-        rate,
+        armRate,
         arms[side].elbow.rotationQuaternion!,
       );
     }
-    // Legs: squat from the camera, a dig or a bump.
+    // Legs: an athletic stance, the camera's squat, a dig or bump, and loading for the next ball.
     const camDrop = player ? clamp01(player.drop / 0.55) : 0;
+    const shotSquat = !shotLive
+      ? 0
+      : last.shot === 'dig'
+        ? 1 - smooth((age - 0.12) / 0.4)
+        : last.shot === 'bump'
+          ? 0.42 * (1 - smooth((age - 0.05) / 0.3))
+          : 0;
+    const load = !joints && coming.shot ? loadSquat[coming.shot] * ready : 0;
     const want = Math.max(
+      0.12,
       camDrop,
-      held.dig || (last.shot === 'dig' && age < 0.45) ? 1 : 0,
-      held.bump || (last.shot === 'bump' && age < 0.35) ? 0.35 : 0,
+      shotSquat,
+      load,
+      held.dig ? 1 : 0,
+      held.bump ? 0.42 : 0,
+      f.missAge < 0.9 ? 0.2 : 0,
     );
-    squat += (want - squat) * (1 - Math.exp(-dt * 12));
-    // A set or smash lifts the player off the ground a little.
-    if (last.shot && (last.shot === 'set' || last.shot === 'smash') && age < 0.02) jumpT = 0;
-    jumpT = Math.min(1, jumpT + dt / 0.45);
-    const hop = Math.sin(jumpT * Math.PI) * 0.18 * (1 - squat);
+    squat += (want - squat) * (1 - Math.exp(-dt * 14));
+    // A set or smash springs off the floor; the landing gives in the knees.
+    if ((last.shot === 'set' || last.shot === 'smash') && age < 0.03 && jumpT >= 1) jumpT = 0;
+    if (f.celebrate && jumpT >= 1) jumpT = 0;
+    jumpT = Math.min(1, jumpT + dt / 0.5);
+    const air = Math.sin(clamp01(jumpT / 0.85) * Math.PI);
+    const landing =
+      jumpT > 0.85 && jumpT < 1 ? Math.sin(((jumpT - 0.85) / 0.15) * Math.PI) * 0.25 : 0;
+    const hop = air * (last.shot === 'smash' ? 0.26 : 0.18);
+    const crouch = Math.min(1, squat + landing);
     const v = dt > 0 ? (x - lastX) / dt : 0;
     lastX = x;
-    const moving = Math.min(1, Math.abs(v) / 3);
-    stepPhase += dt * 14 * moving;
-    tilt += (-v * 0.035 - tilt) * rate;
-    const bob = Math.abs(Math.sin(stepPhase)) * 0.05 * moving;
-    root.position.set(x, hop + bob, 0);
+    const moving = Math.min(1, Math.abs(v) / 2.5);
+    // Quick side shuffles: feet lift in turn and the body leans into the move.
+    stepPhase += dt * 16 * moving;
+    tilt += (-v * 0.04 - tilt) * rate;
+    const bounce = coming.shot && !moving ? Math.abs(Math.sin(f.clock * 7)) * 0.025 * ready : 0;
+    const bob = Math.abs(Math.sin(stepPhase)) * 0.06 * moving;
+    root.position.set(x, hop + bob + bounce, 0);
     root.rotationQuaternion = Quaternion.RotationYawPitchRollToRef(
       0,
       0,
-      Math.max(-0.2, Math.min(0.2, tilt)),
+      Math.max(-0.22, Math.min(0.22, tilt)),
       root.rotationQuaternion!,
     );
-    hips.position.y = 0.82 - 0.3 * squat;
-    Quaternion.RotationYawPitchRollToRef(0, 0.35 * squat, 0, torso.rotationQuaternion!);
+    hips.position.y = 0.82 - 0.3 * crouch;
+    const slump = f.missAge < 0.9 ? Math.sin(clamp01(f.missAge / 0.9) * Math.PI) * 0.3 : 0;
+    // The body leans back as the arms go up for a set, forward into a smash.
+    const reach =
+      shotLive && last.shot === 'set'
+        ? -0.12 * Math.sin(clamp01(age / 0.4) * Math.PI)
+        : shotLive && last.shot === 'smash'
+          ? 0.25 * Math.sin(clamp01((age - 0.08) / 0.45) * Math.PI)
+          : 0;
+    Quaternion.RotationYawPitchRollToRef(
+      0,
+      0.38 * crouch + slump + reach,
+      0,
+      torso.rotationQuaternion!,
+    );
     for (const side of ['left', 'right'] as const) {
       const s = side === 'left' ? -1 : 1;
-      const swing = Math.sin(stepPhase + (s > 0 ? 0 : Math.PI)) * 0.35 * moving;
+      const lift = Math.max(0, Math.sin(stepPhase + (s > 0 ? 0 : Math.PI))) * moving;
       // Thigh forward and outward, shin back: the knees bend and the feet stay under the hips.
       Quaternion.RotationYawPitchRollToRef(
         0,
-        -1.15 * squat,
-        s * (0.12 * squat + 0.05) + swing * 0.4,
+        -1.15 * crouch - 0.45 * lift + air * 0.25,
+        s * (0.14 * crouch + 0.06 + 0.1 * moving),
         legs[side].hip.rotationQuaternion!,
       );
-      Quaternion.RotationYawPitchRollToRef(0, 2.0 * squat, 0, legs[side].knee.rotationQuaternion!);
+      Quaternion.RotationYawPitchRollToRef(
+        0,
+        2.0 * crouch + 0.9 * lift + air * 0.5,
+        0,
+        legs[side].knee.rotationQuaternion!,
+      );
     }
+    // The head follows the ball.
+    const hx = f.ball.x - x,
+      hy = f.ball.y - (1.55 + hop),
+      hz = Math.max(0.3, f.ball.z);
+    const yaw = Math.max(-0.9, Math.min(0.9, Math.atan2(hx, hz)));
+    const pitch = Math.max(-0.5, Math.min(0.6, -Math.atan2(hy, Math.hypot(hx, hz))));
+    lookYaw += (yaw - lookYaw) * rate;
+    lookPitch += (pitch - lookPitch - 0.38 * crouch - slump) * rate;
+    Quaternion.RotationYawPitchRollToRef(
+      lookYaw,
+      lookPitch + (f.missAge < 0.9 ? 0.35 : 0),
+      0,
+      neckQ,
+    );
+    head.rotationQuaternion!.copyFrom(neckQ);
     shadow.position.x = x;
-    shadow.scaling.setAll(1 - hop * 1.5);
+    shadow.scaling.setAll(1 - hop * 1.8);
+    shade.alpha = 0.38 - hop * 0.6;
   }
 
-  return { root, update };
+  return { root, update, meshes };
 }

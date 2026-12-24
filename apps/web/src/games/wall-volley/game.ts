@@ -8,6 +8,8 @@ import pok from './art/pok.wav';
 import smack from './art/smack.wav';
 import thunk from './art/thunk.wav';
 import chime from './art/chime.wav';
+import cheer from './art/cheer.wav';
+import whoosh from './art/whoosh.wav';
 
 /** Endless Rally: keep the rally going for two minutes; three missed balls end it sooner. */
 export const roundSeconds = 120;
@@ -22,10 +24,19 @@ export default defineGame({
   compactHud: true,
   overlay: VolleyHUD,
   setup(game) {
-    void game.loadSounds({ pok, smack, thunk, chime });
+    void game.loadSounds({ pok, smack, thunk, chime, cheer, whoosh });
     const body = game.cameraControls === true;
     const view = arena(game.stage);
     let best = loadBest();
+    // Big moments play in slow motion for a moment (not with reduced motion).
+    let slowMs = 0,
+      lastSlow = -10_000,
+      now = 0;
+    const slowDown = (ms: number) => {
+      if (game.stage.reducedMotion || now - lastSlow < 2500) return;
+      slowMs = ms;
+      lastSlow = now;
+    };
     const sound = (effect: Effect, at?: Vec) => {
       view.signal(effect, at);
       const pan = at ? Math.max(-1, Math.min(1, at.x / 5)) : 0;
@@ -39,16 +50,22 @@ export default defineGame({
           break;
         case 'smash':
           game.playSound('smack', { volume: 0.95, pan });
+          game.playSound('whoosh', { volume: 0.55, pan });
+          slowDown(260);
           break;
         case 'wall':
           game.playSound('thunk', { volume: 0.55, rate: 0.9 + game.random() * 0.2, pan });
           break;
         case 'target':
           game.playSound('chime', { volume: 0.75, pan });
+          game.playSound('cheer', { volume: 0.35, rate: 0.95 + game.random() * 0.1 });
+          slowDown(320);
           break;
         case 'gold':
           game.playSound('chime', { volume: 0.85, rate: 1.26, pan });
           game.playSound('good', { volume: 0.4, pan });
+          game.playSound('cheer', { volume: 0.5, rate: 1.05 });
+          slowDown(420);
           break;
         case 'miss':
           game.playSound('warn', { volume: 0.6, pan });
@@ -57,6 +74,9 @@ export default defineGame({
           game.playSound('thunk', { volume: 0.3, rate: 0.7, pan });
           break;
         case 'combo':
+          game.playSound('win', { volume: 0.45 });
+          game.playSound('cheer', { volume: 0.55 });
+          break;
         case 'level':
           game.playSound('win', { volume: 0.45 });
           break;
@@ -91,6 +111,7 @@ export default defineGame({
       r = new Rally(game.random, sound);
       view.reset();
       goalKey = holdMs = 0;
+      slowMs = 0;
       lastSide = null;
       keyPose.set = keyPose.bump = keyPose.dig = 0;
       hud.newBest = false;
@@ -128,7 +149,11 @@ export default defineGame({
       }
     });
     game.onFrame((ms, player) => {
-      const dt = ms / 1000;
+      now += ms;
+      // Slow motion eases in and out: 40 % speed at its deepest.
+      const slow = slowMs > 0 ? 0.4 + 0.6 * (1 - Math.sin(Math.PI * Math.min(1, slowMs / 420))) : 1;
+      slowMs = Math.max(0, slowMs - ms);
+      const dt = (ms / 1000) * slow;
       if (body) {
         pose = player.hint === 'ok' ? readPose(player) : NO_POSE;
         for (const shot of shotsOf(pose)) r.show(shot);

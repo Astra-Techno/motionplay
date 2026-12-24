@@ -19,7 +19,27 @@ function track(name, duration, compose) {
       samples[(i + Math.round(start * rate)) % samples.length] += gain * y * env;
     }
   };
-  compose(note);
+  // Band-limited noise: a crowd's roar or a swish, from two one-pole filters.
+  let seed = 7;
+  const noise = (start, len, gain, low, high, shape = 'swell') => {
+    let a = 0,
+      b = 0;
+    const kLow = 1 - Math.exp((-2 * Math.PI * low) / rate);
+    const kHigh = 1 - Math.exp((-2 * Math.PI * high) / rate);
+    for (let i = 0; i < len * rate; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const white = seed / 2147483648 - 1;
+      a += kHigh * (white - a);
+      b += kLow * (a - b);
+      const t = i / (len * rate);
+      const env =
+        shape === 'swell'
+          ? Math.sin(Math.PI * Math.min(1, t * 1.6)) ** 0.7 * (1 - t) ** 0.6
+          : (1 - t) ** 3 * Math.min(1, t * 40);
+      samples[(i + Math.round(start * rate)) % samples.length] += gain * (a - b) * env;
+    }
+  };
+  compose(note, noise);
   const data = Buffer.alloc(44 + samples.length * 2);
   data.write('RIFF');
   data.writeUInt32LE(data.length - 8, 4);
@@ -57,3 +77,9 @@ track('chime', 0.9, (p) => {
   [12, 16, 19, 24].forEach((n, i) => p(i * 0.06, freq(n + 12), 0.7, 0.2));
   p(0.24, freq(36), 0.6, 0.12);
 });
+track('cheer', 1.6, (p, n) => {
+  n(0, 1.6, 2.4, 300, 2600);
+  // A few voices rising inside the roar.
+  for (let i = 0; i < 6; i++) p(0.1 + i * 0.07, 260 + i * 47, 0.9, 0.025, 'air', 90);
+});
+track('whoosh', 0.36, (p, n) => n(0, 0.36, 2.6, 500, 5200, 'hit'));

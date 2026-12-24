@@ -31,11 +31,18 @@ Keep a volleyball rally going against a rebound wall. Folder: `apps/web/src/game
 
 With a camera the character copies the player's arms and squat all the time.
 
+## Look and feel
+
+- Player: shot timelines with wind-up, contact and follow-through (a set springs up and reaches high, a smash winds back, strikes and follows through while the other arm points at the ball, a dig rises out of the squat). Without a camera the player also loads for the coming ball (knees bend, hands ready). Side shuffles lift the feet in turn, the head follows the ball, a miss slumps the shoulders. With a camera the arms copy the player all the time.
+- Ball: spins around the axis across its flight (faster on a smash), squashes on contact, glows orange on a smash, with a soft ribbon trail on the fuller tiers.
+- Hits: wall flash and sparks, the grid cell that was hit lights up, rings burst with a starburst; smashes and ring hits play a short slow motion (not with reduced motion) and the camera pushes in a little. The crowd on both stands jumps and raises its arms; a cheer plays on rings and every 10 in a row.
+- Arena: glossy floor reflections of the wall, banners, rings, ball and player on the top quality tier only (rendered every other frame, at 40 % size); soft light beams and both stands on the fuller tiers; the low and TV tiers keep one stand without arms and no ribbon or beams.
+
 ## Files
 
 - `rally.ts`: the rules, pure (ball flight, contact, scoring, targets, levels). Tested in `tests/unit/wallVolley.test.ts` with automatic players.
 - `poses.ts`: set, bump and dig from the camera's joints (limits in `POSE`, first values, not tuned on real players).
-- `arena.ts`, `player.ts`: the 3D scene and the player, built from simple shapes for mid-range Android devices; the crowd is left out on the low and TV tiers.
+- `arena.ts`, `player.ts`: the 3D scene and the player, built from simple shapes for mid-range Android devices. `tests/unit/wallVolleyScene.test.ts` builds the scene on Babylon's NullEngine and plays rounds through it on both detail levels (it checks that the code runs, not how it looks).
 - `VolleyHUD.vue`, `hud.ts`: title, gameplay HUD and results, in the approved design's colours and fonts.
 - Sounds: `node scripts/wall_volley_sounds.mjs`.
 
