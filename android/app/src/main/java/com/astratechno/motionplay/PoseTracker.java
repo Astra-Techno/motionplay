@@ -52,6 +52,12 @@ final class PoseTracker {
     interface Listener {
         /** One tracked camera frame, with or without a body (on the tracking thread). */
         void onPose(PoseFrame frame);
+        /**
+         * The upright picture that frame was tracked in, right after onPose (on the tracking
+         * thread, so return at once). It is never changed or reused. mirror: the camera faces
+         * the players, so show it like a mirror.
+         */
+        void onPicture(Bitmap picture, PoseFrame frame, boolean mirror);
         /** A status message for the page (on the tracking thread or the main thread). */
         void onStatus(String json);
         /** A photo message for the page (on the tracking thread). */
@@ -234,8 +240,9 @@ final class PoseTracker {
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .build();
         followDisplayRotation();
-        analysis.setAnalyzer(worker, this::analyze);
         cameraName = cameraNames.get(cameraIndex);
+        boolean mirror = cameras.get(cameraIndex) != CameraSelector.DEFAULT_BACK_CAMERA;
+        analysis.setAnalyzer(worker, image -> analyze(image, mirror));
         provider.bindToLifecycle(owner, cameras.get(cameraIndex), analysis);
     }
 
@@ -298,7 +305,7 @@ final class PoseTracker {
         }
     }
 
-    private void analyze(@NonNull ImageProxy image) {
+    private void analyze(@NonNull ImageProxy image, boolean mirror) {
         try {
             if (!running || active == null) return;
             CaptureClock.Capture capture = CaptureClock.capture(
@@ -323,7 +330,9 @@ final class PoseTracker {
             readyAge.add(capture.ageMs + (t2 - t0) / 1e6, nowMs);
             frameWidth = bitmap.getWidth();
             frameHeight = bitmap.getHeight();
-            listener.onPose(toFrame(result, capture.epochMs, inferMs, bitmap));
+            PoseFrame frame = toFrame(result, capture.epochMs, inferMs, bitmap);
+            listener.onPose(frame);
+            listener.onPicture(bitmap, frame, mirror);
             int want = photoWanted;
             if (want != 0) {
                 photoWanted = 0;

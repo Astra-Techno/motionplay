@@ -70,6 +70,21 @@ body points over the home Wi-Fi. No server, no internet and no video.
 4. Stand the phone sideways near the TV, front camera facing the players, 2 to 3 m away.
    Keep the phone's screen on. **Stop** (or Back) on the phone ends camera mode.
 
+The phone's screen shows the live camera picture (like a mirror for the front camera) with
+the tracked body drawn on it, and a big sign in the same colour as the picture's edge:
+
+| Sign | Meaning |
+| --- | --- |
+| Blue, **STARTING** | The camera is opening or the model is loading; no picture yet |
+| Green, **CAMERA ON**, `1 player seen` | Pictures arrive and the player is in them |
+| Yellow, **CAMERA ON**, `Nobody in view` | Pictures arrive, nobody is in them |
+| Red, **CAMERA OFF** | Camera not allowed, an error, or no picture for 3 seconds; **Allow camera** or **Try again** |
+
+The picture is the very one the tracker worked on (`PoseTracker.Listener.onPicture`, after the
+pose was sent), so it adds no second camera stream, runs at the tracking rate and never leaves
+the phone. `CameraHealth.java` decides the sign (unit tested), `CameraPanel.java` and
+`CameraPreviewView.java` draw the screen. `moves/s sent` is still on it, to compare speeds.
+
 Without scanning: open the app on the phone and tap **TV camera** in the overlay at the
 bottom left. It finds the TVs on the Wi-Fi (and connects at once when there is only one);
 or type the address the TV shows.
