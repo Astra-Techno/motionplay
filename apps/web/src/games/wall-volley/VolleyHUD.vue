@@ -1,0 +1,1082 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { vFitScreen } from '@mp/game-kit';
+import { hud } from './hud';
+import poseSet from './art/pose-set.jpg';
+import poseBump from './art/pose-bump.jpg';
+import poseSmash from './art/pose-smash.jpg';
+import poseSquat from './art/pose-squat.jpg';
+
+const props = defineProps<{
+  score: number;
+  phase: string;
+  source: string;
+  hint?: string;
+  progress?: number;
+  remaining?: number;
+}>();
+const emit = defineEmits<{ start: [] }>();
+
+/** Webcam or phone: the player moves their body and starts with a raised hand. */
+const body = computed(() => props.source === 'webcam' || props.source === 'phone');
+const title = computed(() => props.phase === 'ready');
+const over = computed(() => props.phase === 'finished');
+const playing = computed(() => props.phase === 'playing');
+
+const moves = computed(() => [
+  { img: poseSet, name: 'Set', how: body.value ? 'Both hands up' : '↑', tone: 'gold' },
+  { img: poseBump, name: 'Bump', how: body.value ? 'Forearms together' : 'K', tone: 'blue' },
+  { img: poseSmash, name: 'Smash', how: body.value ? 'Swing a hand' : 'F', tone: 'orange' },
+  { img: poseSquat, name: 'Dig', how: body.value ? 'Squat low' : '↓', tone: 'green' },
+]);
+
+const clock = computed(() => {
+  const s = Math.max(0, hud.left);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+});
+
+const tracking = computed(
+  () =>
+    ({
+      no_body: { text: 'Step into view', detail: 'The camera cannot see you', ok: false },
+      stand_still: {
+        text: 'Hold still',
+        detail: 'Measuring · ' + Math.round((props.progress ?? 0) * 100) + '%',
+        ok: false,
+      },
+      step_back: { text: 'Step back', detail: 'Show your hips and hands', ok: false },
+      come_closer: { text: 'Come closer', detail: 'A little nearer the camera', ok: false },
+      ok: { text: 'Tracking: great', detail: 'Whole body in view', ok: true },
+    })[props.hint ?? 'no_body'] ?? { text: '', detail: '', ok: false },
+);
+
+const cue = computed(() => {
+  if (hud.cueMove)
+    return body.value
+      ? { lead: 'Step', key: hud.cueMove.toUpperCase(), tail: 'to the ball' }
+      : { lead: 'Press', key: hud.cueMove === 'left' ? '←' : '→', tail: 'to reach the ball' };
+  switch (hud.cueShot) {
+    case 'set':
+      return body.value
+        ? { lead: 'Raise both hands to', key: 'SET', tail: 'the high ball' }
+        : { lead: 'Press ↑ to', key: 'SET', tail: 'or F to smash' };
+    case 'bump':
+      return body.value
+        ? { lead: 'Join your forearms to', key: 'BUMP', tail: '' }
+        : { lead: 'Press K to', key: 'BUMP', tail: 'or F to smash' };
+    case 'dig':
+      return body.value
+        ? { lead: 'Squat low to', key: 'DIG', tail: 'the low ball' }
+        : { lead: 'Press ↓ to', key: 'DIG', tail: 'the low ball' };
+    default:
+      return null;
+  }
+});
+
+const mainPop = computed(() =>
+  [...hud.pops].reverse().find((p) => p.kind !== 'points' && p.kind !== 'combo'),
+);
+const pointsPop = computed(() => [...hud.pops].reverse().find((p) => p.kind === 'points'));
+const comboPop = computed(() => [...hud.pops].reverse().find((p) => p.kind === 'combo'));
+
+const stars = computed(() =>
+  hud.bestRally >= 20 ? 3 : hud.bestRally >= 10 ? 2 : hud.bestRally >= 3 ? 1 : 0,
+);
+const headline = computed(() =>
+  hud.newBest ? 'NEW BEST RALLY!' : stars.value >= 2 ? 'GREAT RALLY!' : 'NICE PLAY!',
+);
+const badges = computed(() =>
+  [
+    hud.bestRally >= 20 && { name: 'Rally Master', tone: 'gold', icon: 'cup' },
+    hud.targets >= 5 && { name: 'Sharp Shooter', tone: 'orange', icon: 'ring' },
+    hud.smashes >= 5 && { name: 'Smash ×' + hud.smashes, tone: 'pink', icon: 'bolt' },
+    hud.perfects >= 10 && { name: 'Perfect ×' + hud.perfects, tone: 'green', icon: 'star' },
+  ].filter((b): b is { name: string; tone: string; icon: string } => !!b),
+);
+const fmt = (n: number) => n.toLocaleString('en-IN');
+</script>
+
+<template>
+  <div class="wv" :class="{ menu: title || over }" :data-state="phase">
+    <div v-if="title" v-fit-screen class="fit-box">
+      <section class="card intro" data-testid="wv-title">
+        <p class="eyebrow">MotionPlay sports</p>
+        <h1>WALL <span>VOLLEY</span></h1>
+        <p class="mode"><b>Endless Rally</b> · Training Arena</p>
+        <p class="copy">
+          Keep the ball going against the wall. Hit the glowing rings for big points.
+        </p>
+        <ul class="moves" aria-label="Moves">
+          <li v-for="m in moves" :key="m.name" :class="m.tone">
+            <img :src="m.img" alt="" />
+            <b>{{ m.name }}</b>
+            <span :class="{ key: !body }">{{ m.how }}</span>
+          </li>
+        </ul>
+        <p class="steer">
+          <template v-if="body">Step left and right to reach the ball. Lean to aim.</template>
+          <template v-else><kbd>←</kbd><kbd>→</kbd> move · hold to run</template>
+        </p>
+        <p v-if="body" class="camera" :class="{ ok: hint === 'ok' }" data-testid="wv-camera">
+          {{ hint === 'ok' ? 'Raise a hand to start' : tracking.text }}
+        </p>
+        <div class="actions">
+          <button type="button" class="btn play" data-testid="wv-start" @click="emit('start')">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
+            PLAY
+            <small v-if="!body">Enter ↵</small>
+          </button>
+          <div v-if="hud.best" class="best-chip">
+            <span>Best rally</span><b>{{ hud.best }}</b>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div v-else-if="over" v-fit-screen class="fit-box">
+      <section class="card results" data-testid="wv-results">
+        <div class="stars" aria-hidden="true">
+          <svg
+            v-for="i in 3"
+            :key="i"
+            viewBox="0 0 24 24"
+            :class="{ lit: i <= stars, mid: i === 2 }"
+          >
+            <path
+              d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"
+            />
+          </svg>
+        </div>
+        <h1 class="headline">{{ headline }}</h1>
+        <p class="mode"><b>Endless Rally</b> · Training Arena</p>
+        <div class="stats">
+          <div>
+            <span>Final score</span><b>{{ fmt(score) }}</b>
+          </div>
+          <div>
+            <span>Best rally</span><b class="green">{{ hud.bestRally }}</b>
+          </div>
+          <div>
+            <span>Perfect hits</span><b class="gold">{{ hud.perfects }}</b>
+          </div>
+          <div>
+            <span>Targets hit</span><b class="orange">{{ hud.targets }}</b>
+          </div>
+        </div>
+        <ul v-if="badges.length" class="badges">
+          <li v-for="b in badges" :key="b.name" :class="b.tone">
+            <i aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path
+                  v-if="b.icon === 'cup'"
+                  d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a4 4 0 0 1-3 3.9M7 5H4v2a4 4 0 0 0 3 3.9"
+                />
+                <path
+                  v-else-if="b.icon === 'ring'"
+                  d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"
+                />
+                <path v-else-if="b.icon === 'bolt'" d="M13 2L4 14h7l-1 8 9-12h-7z" />
+                <path
+                  v-else
+                  d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"
+                />
+              </svg>
+            </i>
+            <span>{{ b.name }}</span>
+          </li>
+        </ul>
+        <div class="actions">
+          <button type="button" class="btn play" data-testid="wv-again" @click="emit('start')">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 3.5v5h-5" class="stroke" />
+            </svg>
+            AGAIN
+            <small v-if="!body">Enter ↵</small>
+          </button>
+          <p v-if="body" class="camera" :class="{ ok: hint === 'ok' }">
+            {{ hint === 'ok' ? 'Raise a hand to play again' : tracking.text }}
+          </p>
+        </div>
+      </section>
+      <div v-if="hud.newBest" class="confetti" aria-hidden="true">
+        <i v-for="n in 24" :key="n" :style="{ '--n': n }"></i>
+      </div>
+    </div>
+
+    <template v-if="playing">
+      <div class="panel score-box" data-testid="wv-score">
+        <div class="cell">
+          <span>Score</span><b>{{ fmt(score) }}</b>
+        </div>
+        <div class="cell level">
+          <span>Level</span><b>{{ hud.level }}</b>
+        </div>
+      </div>
+      <div class="time">
+        <div class="panel clock" :class="{ low: hud.left <= 10 }">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="13" r="8.5" />
+            <path d="M12 9v4l2.5 2M9.5 2.5h5" />
+          </svg>
+          <b>{{ clock }}</b>
+        </div>
+        <span>Time left</span>
+      </div>
+      <div class="right">
+        <div class="panel rally-box">
+          <div class="cell">
+            <span class="green">Rally</span><b>{{ hud.rally }}</b>
+          </div>
+          <div class="cell best">
+            <span>Best</span><b>{{ hud.best }}</b>
+          </div>
+        </div>
+        <div class="lives" :aria-label="hud.lives + ' lives'">
+          <i v-for="i in 3" :key="i" :class="{ lost: i > hud.lives }"></i>
+        </div>
+      </div>
+      <div class="panel status" :class="{ warn: body && !tracking.ok }">
+        <template v-if="body">
+          <svg class="figure" viewBox="0 0 200 150" aria-hidden="true">
+            <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+              <path
+                d="M100 44 L100 92 M100 54 L74 40 L56 22 M100 54 L126 40 L144 22 M100 92 L86 122 L82 146 M100 92 L114 122 L118 146"
+              />
+              <circle cx="100" cy="30" r="11" />
+            </g>
+          </svg>
+          <div>
+            <b><i class="dot"></i>{{ tracking.text }}</b>
+            <span>{{ tracking.detail }}</span>
+          </div>
+        </template>
+        <div v-else class="keys">
+          <span><kbd>←</kbd><kbd>→</kbd> move</span><span><kbd>↑</kbd> set</span
+          ><span><kbd>K</kbd> bump</span><span><kbd>F</kbd> smash</span
+          ><span><kbd>↓</kbd> dig</span>
+        </div>
+      </div>
+      <div
+        v-if="cue"
+        class="cue"
+        :class="{ now: hud.cueNow, move: !!hud.cueMove }"
+        data-testid="wv-cue"
+        :data-cue="hud.cueMove ?? hud.cueShot ?? ''"
+        role="status"
+      >
+        <i class="cue-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path v-if="hud.cueMove === 'left'" d="M15 5l-7 7 7 7" />
+            <path v-else-if="hud.cueMove === 'right'" d="M9 5l7 7-7 7" />
+            <path
+              v-else
+              d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"
+            />
+          </svg>
+        </i>
+        <p>
+          {{ cue.lead }} <em>{{ cue.key }}</em> {{ cue.tail }}
+        </p>
+      </div>
+      <p
+        v-if="mainPop"
+        :key="'m' + mainPop.id"
+        class="pop main"
+        :class="mainPop.kind"
+        data-testid="wv-pop"
+      >
+        {{ mainPop.text }}
+      </p>
+      <p v-if="pointsPop" :key="'p' + pointsPop.id" class="pop points">{{ pointsPop.text }}</p>
+      <div v-if="comboPop" :key="'c' + comboPop.id" class="pop combo">
+        <span>COMBO</span><b>{{ comboPop.text.replace('COMBO ', '') }}</b>
+      </div>
+    </template>
+  </div>
+</template>
+
+<style>
+/* The kit's own timer and score are replaced by this HUD. */
+[data-game='wall-volley'] .round-time {
+  display: none;
+}
+[data-game='wall-volley'] .hud-toggle {
+  background: #0a1438dd;
+  border: 2px solid #78b4ff59;
+  color: #dbe8ff;
+  top: auto;
+  bottom: 14vh;
+}
+</style>
+
+<style scoped>
+@font-face {
+  font-family: 'WV Lilita';
+  src: url('./art/fonts/LilitaOne-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'WV Baloo';
+  src: url('./art/fonts/Baloo2.ttf') format('truetype');
+  font-weight: 400 800;
+  font-display: swap;
+}
+.wv {
+  --u: min(1vw, 1.78vh);
+  --display: 'WV Lilita', 'Lilita One', 'Arial Black', sans-serif;
+  --orange: #ff6a13;
+  --blue: #1e8bff;
+  --green: #39ff6a;
+  --gold: #ffc531;
+  --navy: #0c1638;
+  --panel: rgba(8, 14, 44, 0.8);
+  --edge: rgba(120, 180, 255, 0.35);
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  color: #fff;
+  font-family: 'WV Baloo', 'Baloo 2', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(4, 8, 30, 0.6), transparent 20%);
+}
+.wv.menu {
+  background: linear-gradient(
+    90deg,
+    rgba(6, 10, 36, 0.95) 0%,
+    rgba(6, 10, 36, 0.82) 38%,
+    rgba(6, 10, 36, 0) 64%
+  );
+}
+.fit-box {
+  position: absolute;
+  inset: 0;
+}
+p,
+h1,
+ul {
+  margin: 0;
+}
+ul {
+  list-style: none;
+  padding: 0;
+}
+/* ---- Title and results cards ---- */
+.card {
+  position: absolute;
+  left: 5%;
+  top: 50%;
+  translate: 0 -50%;
+  width: min(92%, calc(62 * var(--u)));
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.4 * var(--u));
+  pointer-events: auto;
+}
+.eyebrow {
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #9cc8ff;
+  font-size: calc(2 * var(--u));
+}
+h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(10 * var(--u));
+  line-height: 0.92;
+  transform: skewX(-8deg);
+  color: var(--gold);
+  text-shadow:
+    0 calc(0.6 * var(--u)) 0 #7a4a00,
+    0 calc(1.2 * var(--u)) calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
+}
+h1 span {
+  color: var(--orange);
+  text-shadow:
+    0 calc(0.6 * var(--u)) 0 #6a2200,
+    0 calc(1.2 * var(--u)) calc(3 * var(--u)) rgba(0, 0, 0, 0.5);
+}
+.mode {
+  font-size: calc(2.3 * var(--u));
+  font-weight: 700;
+  color: #dbe8ff;
+}
+.mode b {
+  color: var(--green);
+}
+.copy {
+  font-size: calc(2.1 * var(--u));
+  font-weight: 600;
+  color: #cfe0ff;
+  max-width: calc(54 * var(--u));
+}
+.moves {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(1 * var(--u));
+}
+.moves li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(0.3 * var(--u));
+  padding: calc(0.8 * var(--u)) calc(0.6 * var(--u));
+  border-radius: calc(1.6 * var(--u));
+  background: rgba(255, 255, 255, 0.07);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  text-align: center;
+}
+.moves img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: calc(1 * var(--u));
+}
+.moves b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(2.6 * var(--u));
+}
+.moves span {
+  font-size: calc(1.6 * var(--u));
+  font-weight: 700;
+  color: #b9c9ef;
+}
+.moves span.key {
+  font-family: var(--display);
+  font-size: calc(2.2 * var(--u));
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: calc(0.6 * var(--u));
+  padding: 0 calc(0.8 * var(--u));
+}
+.moves .gold {
+  border-color: rgba(255, 197, 49, 0.55);
+}
+.moves .gold b {
+  color: var(--gold);
+}
+.moves .blue {
+  border-color: rgba(30, 139, 255, 0.6);
+}
+.moves .blue b {
+  color: #6fb7ff;
+}
+.moves .orange {
+  border-color: rgba(255, 106, 19, 0.6);
+}
+.moves .orange b {
+  color: var(--orange);
+}
+.moves .green {
+  border-color: rgba(57, 255, 106, 0.55);
+}
+.moves .green b {
+  color: var(--green);
+}
+.steer {
+  font-size: calc(1.9 * var(--u));
+  font-weight: 700;
+  color: #dbe8ff;
+}
+kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  margin: 0 0.12em;
+  padding: 0 0.3em;
+  border-radius: 0.3em;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-family: inherit;
+  font-weight: 800;
+  text-align: center;
+}
+.camera {
+  font-size: calc(2 * var(--u));
+  font-weight: 800;
+  color: var(--gold);
+}
+.camera.ok {
+  color: var(--green);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(1.6 * var(--u));
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  padding: calc(1.1 * var(--u)) calc(3 * var(--u));
+  border-radius: calc(1.6 * var(--u));
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  color: #fff;
+  font-family: var(--display);
+  font-size: calc(3.2 * var(--u));
+  letter-spacing: 0.04em;
+  transform: skewX(-6deg);
+  cursor: pointer;
+  min-height: 44px;
+}
+.btn.play {
+  background: var(--orange);
+  box-shadow: 0 calc(0.6 * var(--u)) 0 #7a2600;
+}
+.btn:focus-visible {
+  outline: 4px solid var(--gold);
+  outline-offset: 4px;
+}
+.btn svg {
+  width: 1em;
+  height: 1em;
+  fill: #fff;
+}
+.btn svg .stroke {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.btn small {
+  font-family: 'WV Baloo', sans-serif;
+  font-weight: 700;
+  font-size: 0.5em;
+  opacity: 0.85;
+}
+.best-chip {
+  display: flex;
+  flex-direction: column;
+  padding: calc(0.6 * var(--u)) calc(1.6 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+  background: rgba(255, 197, 49, 0.16);
+  border: 2px solid rgba(255, 197, 49, 0.5);
+}
+.best-chip span {
+  font-size: calc(1.5 * var(--u));
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.best-chip b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(3.4 * var(--u));
+  color: var(--gold);
+}
+/* Results */
+.stars {
+  display: flex;
+  align-items: center;
+  gap: calc(0.6 * var(--u));
+}
+.stars svg {
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+  fill: rgba(255, 255, 255, 0.15);
+  stroke: rgba(255, 255, 255, 0.3);
+  stroke-width: 1.3;
+}
+.stars svg.mid {
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+}
+.stars svg.lit {
+  fill: var(--gold);
+  stroke: #7a4a00;
+  filter: drop-shadow(0 0 calc(1 * var(--u)) rgba(255, 197, 49, 0.7));
+}
+.headline {
+  font-size: calc(7 * var(--u));
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(1.2 * var(--u));
+}
+.stats div {
+  padding: calc(1 * var(--u)) calc(1.6 * var(--u));
+  border-radius: calc(1.6 * var(--u));
+  background: rgba(255, 255, 255, 0.07);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+}
+.stats span {
+  font-size: calc(1.5 * var(--u));
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9cc8ff;
+}
+.stats b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(3.8 * var(--u));
+}
+.green {
+  color: var(--green);
+}
+.gold {
+  color: var(--gold);
+}
+.orange {
+  color: var(--orange);
+}
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(1.2 * var(--u));
+}
+.badges li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(0.4 * var(--u));
+  width: calc(10 * var(--u));
+  font-size: calc(1.5 * var(--u));
+  font-weight: 800;
+  text-align: center;
+}
+.badges i {
+  width: calc(5.4 * var(--u));
+  height: calc(5.4 * var(--u));
+  border-radius: 50%;
+  border: 3px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  --c: var(--gold);
+  background: radial-gradient(circle at 35% 30%, #ffffff55, var(--c));
+  box-shadow: 0 0 calc(1.8 * var(--u)) var(--c);
+}
+.badges .orange i {
+  --c: var(--orange);
+}
+.badges .pink i {
+  --c: #ff3d8b;
+}
+.badges .green i {
+  --c: #1fbf55;
+}
+.badges svg {
+  width: 55%;
+  height: 55%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.confetti i {
+  position: absolute;
+  top: -4vh;
+  left: calc(var(--n) * 4%);
+  width: 1.1vh;
+  height: 1.8vh;
+  background: hsl(calc(var(--n) * 47deg) 95% 60%);
+  animation: fall calc(2.4s + var(--n) * 0.07s) linear calc(var(--n) * -0.23s) infinite;
+}
+@keyframes fall {
+  to {
+    transform: translateY(110vh) rotate(720deg);
+  }
+}
+/* ---- Gameplay HUD ---- */
+.panel {
+  position: absolute;
+  background: var(--panel);
+  border: 2px solid var(--edge);
+  border-radius: calc(1.8 * var(--u));
+  box-shadow: 0 calc(0.8 * var(--u)) calc(2.4 * var(--u)) rgba(0, 0, 0, 0.35);
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  padding: calc(0.7 * var(--u)) calc(1.8 * var(--u)) calc(0.5 * var(--u));
+}
+.cell span {
+  font-size: calc(1.4 * var(--u));
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #9cc8ff;
+}
+.cell b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(4.2 * var(--u));
+  line-height: 1;
+}
+.score-box {
+  left: calc(2.2 * var(--u));
+  top: calc(1.8 * var(--u));
+  display: flex;
+  overflow: hidden;
+}
+.score-box .level {
+  background: var(--orange);
+  align-items: center;
+}
+.score-box .level span {
+  color: #2b0e00;
+}
+.time {
+  position: absolute;
+  left: 50%;
+  top: calc(1.6 * var(--u));
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(0.3 * var(--u));
+}
+.time > span {
+  font-size: calc(1.5 * var(--u));
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #cfe3ff;
+  text-shadow: 0 3px 0 rgba(4, 8, 30, 0.9);
+}
+.clock {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  padding: calc(0.5 * var(--u)) calc(2.6 * var(--u));
+  border-color: var(--green);
+}
+.clock svg {
+  width: calc(3 * var(--u));
+  height: calc(3 * var(--u));
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.clock b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(4.6 * var(--u));
+  line-height: 1.05;
+}
+.clock.low {
+  border-color: var(--orange);
+}
+.clock.low svg {
+  stroke: var(--orange);
+}
+.right {
+  position: absolute;
+  right: calc(2.2 * var(--u));
+  top: calc(1.8 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(0.8 * var(--u));
+}
+.rally-box {
+  position: static;
+  display: flex;
+  overflow: hidden;
+  text-align: right;
+}
+.rally-box .cell {
+  align-items: flex-end;
+}
+.rally-box .best {
+  background: rgba(255, 197, 49, 0.18);
+  border-left: 2px solid rgba(255, 197, 49, 0.5);
+}
+.rally-box .best span,
+.rally-box .best b {
+  color: var(--gold);
+}
+.rally-box .best b {
+  font-size: calc(3 * var(--u));
+  line-height: 1.2;
+}
+.rally-box .cell span.green {
+  color: #8dffb0;
+}
+.lives {
+  display: flex;
+  gap: calc(0.6 * var(--u));
+}
+.lives i {
+  width: calc(3 * var(--u));
+  height: calc(3 * var(--u));
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background:
+    radial-gradient(circle at 35% 30%, #ffffffcc 0 18%, transparent 19%),
+    conic-gradient(from 20deg, #ffd21a 0 33%, #1e6bff 0 66%, #ffd21a 0);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+.lives i.lost {
+  opacity: 0.2;
+  transform: scale(0.75);
+  filter: grayscale(1);
+}
+.status {
+  left: calc(2.2 * var(--u));
+  bottom: calc(2 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(1.2 * var(--u));
+  padding: calc(0.8 * var(--u)) calc(1.6 * var(--u)) calc(0.8 * var(--u)) calc(0.8 * var(--u));
+  max-width: 30vw;
+}
+.status .figure {
+  width: calc(8 * var(--u));
+  height: calc(6 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(57, 255, 106, 0.6);
+  stroke: var(--green);
+}
+.status div {
+  display: flex;
+  flex-direction: column;
+}
+.status b {
+  display: flex;
+  align-items: center;
+  gap: calc(0.8 * var(--u));
+  font-size: calc(1.8 * var(--u));
+  font-weight: 800;
+}
+.status span {
+  font-size: calc(1.5 * var(--u));
+  font-weight: 600;
+  color: #b9c9ef;
+}
+.dot {
+  width: calc(1.2 * var(--u));
+  height: calc(1.2 * var(--u));
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse 1.6s ease-out infinite;
+}
+.status.warn .figure {
+  border-color: var(--gold);
+  stroke: var(--gold);
+}
+.status.warn .dot {
+  background: var(--gold);
+}
+.status .keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.4 * var(--u)) calc(1.2 * var(--u));
+  padding-left: calc(0.8 * var(--u));
+  font-size: calc(1.6 * var(--u));
+  font-weight: 700;
+  color: #dbe8ff;
+}
+.cue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(2.2 * var(--u));
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+  padding: calc(1 * var(--u)) calc(2.6 * var(--u)) calc(1 * var(--u)) calc(1.2 * var(--u));
+  border-radius: 999px;
+  background: rgba(8, 14, 44, 0.86);
+  border: 3px solid var(--orange);
+  box-shadow: 0 calc(0.8 * var(--u)) calc(2.4 * var(--u)) rgba(0, 0, 0, 0.4);
+  max-width: 44vw;
+}
+.cue.move {
+  border-color: var(--blue);
+}
+.cue.now {
+  border-color: var(--gold);
+  box-shadow: 0 0 calc(2.4 * var(--u)) rgba(255, 197, 49, 0.55);
+}
+.cue-icon {
+  flex: none;
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+  border-radius: 50%;
+  background: var(--orange);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: bob 1.4s ease-in-out infinite;
+}
+.cue.move .cue-icon {
+  background: var(--blue);
+}
+.cue-icon svg {
+  width: 60%;
+  height: 60%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cue p {
+  font-size: calc(2.4 * var(--u));
+  font-weight: 800;
+}
+.cue em {
+  font-style: normal;
+  color: var(--gold);
+}
+.pop {
+  position: absolute;
+  font-family: var(--display);
+  font-weight: 400;
+  white-space: nowrap;
+  text-shadow:
+    0 calc(0.4 * var(--u)) 0 #0a0f2e,
+    0 0 calc(2.4 * var(--u)) currentColor;
+  animation: pop 1.3s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
+}
+.pop.main {
+  left: 58%;
+  top: 25%;
+  font-size: calc(5.8 * var(--u));
+  color: var(--gold);
+}
+.pop.main.smash {
+  color: var(--orange);
+}
+.pop.main.target {
+  color: var(--green);
+}
+.pop.main.hit {
+  color: #bfe9ff;
+  font-size: calc(4.2 * var(--u));
+}
+.pop.main.miss {
+  left: 50%;
+  translate: -50% 0;
+  color: #ff5a6e;
+}
+.pop.main.level {
+  left: 50%;
+  top: 18%;
+  translate: -50% 0;
+  color: var(--green);
+}
+.pop.points {
+  left: 62%;
+  top: 34%;
+  font-size: calc(3.2 * var(--u));
+  color: #fff;
+}
+.combo {
+  left: 22%;
+  top: 27%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  rotate: 3deg;
+}
+.combo span {
+  font-size: calc(2.2 * var(--u));
+  color: #fff;
+}
+.combo b {
+  font-weight: 400;
+  font-size: calc(6.4 * var(--u));
+  line-height: 0.9;
+  color: var(--green);
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.5) rotate(-4deg);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1.08) rotate(-4deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(1) rotate(-4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) translateY(-30%) rotate(-4deg);
+    opacity: 0;
+  }
+}
+@keyframes pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(57, 255, 106, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 calc(1.2 * var(--u)) rgba(57, 255, 106, 0);
+  }
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-12%);
+  }
+}
+/* Phones upright: the cards take the full width and the moves sit two by two. */
+@media (max-aspect-ratio: 1/1) {
+  .wv {
+    --u: min(1.6vw, 1.1vh);
+  }
+  .card {
+    left: 4%;
+    width: 92%;
+  }
+  .moves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wv.menu {
+    background: rgba(6, 10, 36, 0.86);
+  }
+  .status,
+  .cue {
+    max-width: 90vw;
+  }
+  .status {
+    bottom: calc(11 * var(--u));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop {
+    animation: fade 1.3s linear forwards;
+  }
+  .dot,
+  .cue-icon,
+  .confetti i {
+    animation: none;
+  }
+  .confetti {
+    display: none;
+  }
+}
+@keyframes fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+</style>

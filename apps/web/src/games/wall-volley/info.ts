@@ -1,0 +1,13 @@
+import { defineInfo } from '@mp/game-kit';
+import cover from './cover.jpg';
+import coverSmall from './cover-small.jpg';
+export default defineInfo({
+  title: 'Wall Volley',
+  description:
+    'Keep a volleyball rally going against the wall: set, bump, smash and dig, and hit the glowing rings.',
+  // Where the player stands moves the character, so the standing spot must not drift.
+  positionSteering: true,
+  order: 1.9,
+  cover,
+  coverSmall,
+});
