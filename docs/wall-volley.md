@@ -20,9 +20,15 @@ Keep a volleyball rally going against a rebound wall. Folder: `apps/web/src/game
 
 ## Before and between rounds
 
-- **Practice first** (on the title screen, on by default): a player's first round starts with one slow ball for each move (bump, set, dig, smash, step), shown on a card and said out loud. No lives, no score; a missed ball is shown again, three times at most. **Skip practice** ends it (OK on the remote). `practice.ts`.
+- **Warm-up first** (on the title screen, on by default): a player's first round starts with the body check (with a camera) and the practice.
+- **Body check** (`bodyCheck.ts`): hands up, hands together, squat, each held for 0.6 s. The game then asks for a comfortable part of what this player reached (60 % of the reach and of the squat, one and a half times the gap between the hands), within safe bounds, instead of the usual limits in `poses.ts`. A step that does not work out keeps the usual limit after 9 s; **Skip check** ends it. Kept by name on the device for 30 days (`wallvolley.profiles.v1`: numbers only, no pictures).
+- **Practice**: one slow ball for each move (bump, set, dig, smash, step), shown on a card and said out loud. No lives, no score; a missed ball is shown again, three times at most. **Skip practice** ends it (OK on the remote). `practice.ts`.
 - **Auto pause**: the moment the camera loses the player everything stops; after 0.6 s the round pauses and the voice calls them back. When they have been back in view for 1.2 s it goes on after a 3-2-1, with the ball starting from the wall and no life lost. If they come back to another spot and are alone in the picture for 2 s, the camera takes them as the player again. Kit option `autoResume`.
 - **Players: Take turns**: names in line, each with their best rally of the night; after a round the board shows and the turn passes on. A new player is asked their name out loud where the device can listen, or types it with the remote; otherwise they are "Player 3". Kept on the device (`wallvolley.turns.v1`), and a new night starts 12 hours after the last round. `turns.ts`, `turnStore.ts`; names from speech are the kit's `nameFromSpeech`, shared with Skybound's party mode.
+
+## Speed that follows the player
+
+`pace.ts` sets how fast the balls fly, on top of the levels: every hit makes the next balls 1 to 1.6 % faster, a miss 8 % slower, a second miss in a row 14 % slower, between 0.7 and 1.3 times the designed speed. A new player starts at 0.9. Below the designed speed balls also land closer to the player. A change starts with the next throw, never in the middle of a flight. Where a player ended is where their next round begins, a touch easier (kept with the body check, by name).
 
 ## Voice
 
@@ -55,20 +61,23 @@ With a camera the character copies the player's arms and squat all the time.
 
 ## Look and feel
 
-- Player: shot timelines with wind-up, contact and follow-through (a set springs up and reaches high, a smash winds back, strikes and follows through while the other arm points at the ball, a dig rises out of the squat). Without a camera the player also loads for the coming ball (knees bend, hands ready). Side shuffles lift the feet in turn, the head follows the ball, a miss slumps the shoulders. With a camera the arms copy the player all the time.
+- Player: shot timelines with wind-up, contact and follow-through (a set springs up and reaches high, a smash winds back, strikes and follows through while the other arm points at the ball, a dig rises out of the squat). Without a camera the player also loads for the coming ball (knees bend, hands ready). A smash turns the shoulders back and through; standing still the body breathes and shifts its weight; a ring or ten in a row brings a little jump for joy. Side shuffles lift the feet in turn, the head follows the ball, a miss slumps the shoulders. With a camera the arms copy the player all the time.
 - Player size: drawn 1.45 times larger than life (`playerScale`), about 35 % taller on the screen than in the first version, with the whole body in view.
 - Ball: spins around the axis across its flight (faster on a smash), squashes on contact, lights itself and is drawn a little larger near the wall. A halo shines through the player when the ball is behind them and turns gold when it is time to play it. A ribbon trail (`trail.ts`, one draw call, all tiers) is blue, gold after a perfect hit, orange with sparks after a smash.
 - Hits: wall flash and sparks, the grid cell that was hit lights up, rings burst with a starburst; smashes and ring hits play a short slow motion (not with reduced motion) and the camera pushes in a little. The crowd on both stands jumps and raises its arms; a cheer plays on rings and every 10 in a row.
-- Arena: glossy floor reflections of the wall, banners, rings, ball and player on the top quality tier only (rendered every other frame, at 40 % size); soft light beams and both stands on the fuller tiers; the low and TV tiers keep one stand without arms and no beams.
+- Power smash: a deep boom at the hands and at the wall, a short tremble of the view that dies away, a ring of pressure over the floor, orange light, sparks and a second ring where the ball lands, one soft pulse of the screen's edge (once a second at most). With reduced motion the tremble and the pulse are off. The ball's sound rises a little with every hit of a rally.
+- Light: the ball lights the floor under it and the wall where it lands; the neon tubes brighten slowly with the crowd; edges of the player catch the light (`emissiveFresnelParameters`).
+- Court and room: two blues with a centre circle, wood with neon streaks and light pools, sound panels lit by the neon. On every tier below the top one the wall's mirror image is painted into the court for the camera's usual place, so a TV has a glossy floor at no cost per frame.
+- Arena: real floor reflections of the wall, banners, rings, ball and player on the top quality tier only (rendered every other frame, at 40 % size); soft light beams and both stands on the fuller tiers; the low and TV tiers keep one stand without arms and no beams.
 
 ## Files
 
 - `rally.ts`: the rules, pure (ball flight, contact, scoring, targets, levels). Tested in `tests/unit/wallVolley.test.ts` with automatic players.
-- `poses.ts`: set, bump and dig from the camera's joints (limits in `POSE`, first values, not tuned on real players).
+- `poses.ts`: set, bump and dig from the camera's joints (usual limits in `usualFit` and `POSE`, not tuned on real players; the body check replaces the first).
 - `arena.ts`, `player.ts`: the 3D scene and the player, built from simple shapes for mid-range Android devices. `tests/unit/wallVolleyScene.test.ts` builds the scene on Babylon's NullEngine and plays rounds through it on both detail levels (it checks that the code runs, not how it looks).
 - `VolleyHUD.vue`, `hud.ts`: title, gameplay HUD and results, in the approved design's colours and fonts.
 - Sounds: `node scripts/wall_volley_sounds.mjs`.
 
 ## Not built yet
 
-The other six modes (Practice Arena, Target Smash, Time Attack, Brick Breaker, Double Trouble, Family Challenge), arena and character selection, and the calibration screen from the design.
+The other six modes (Practice Arena, Target Smash, Time Attack, Brick Breaker, Double Trouble, Family Challenge) and arena and character selection.

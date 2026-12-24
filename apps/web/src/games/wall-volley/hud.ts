@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import type { Pop, Shot } from './rally';
+import type { CheckStep } from './bodyCheck';
 import type { Lesson } from './practice';
 import type { VoiceStatus } from './speaker';
 
@@ -19,6 +20,13 @@ export const hud = reactive({
   /** The slow practice before the round; null in the real game. */
   lesson: null as Lesson | null,
   lessonNumber: 0,
+  /** The body check before the practice; null when it is not running. */
+  check: null as CheckStep | null,
+  checkNumber: 0,
+  /** How long the pose has been held, 0..1 in tenths. */
+  checkHeld: 0,
+  /** Counts powerful hits: each one lights the screen's edge once. */
+  impact: 0,
   /** Whose turn is being played ('' when nobody takes turns). */
   player: '',
   /** What the chosen voice can do on this device. */
@@ -36,6 +44,7 @@ export const hud = reactive({
 
 /** What the screens' buttons ask of the game (set while it runs). */
 export const actions = {
+  /** Ends the body check, or else the practice. */
   skipPractice: (): void => {},
   /** Asks the current player's name out loud. */
   askName: (): void => {},

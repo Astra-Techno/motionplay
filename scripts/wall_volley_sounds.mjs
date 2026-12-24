@@ -82,4 +82,10 @@ track('cheer', 1.6, (p, n) => {
   // A few voices rising inside the roar.
   for (let i = 0; i < 6; i++) p(0.1 + i * 0.07, 260 + i * 47, 0.9, 0.025, 'air', 90);
 });
+// The weight of a power smash, at the hands and again at the wall.
+track('boom', 0.62, (p, n) => {
+  p(0, 128, 0.6, 1.25, 'drum', -92);
+  p(0, 64, 0.5, 0.5, 'brass', -26);
+  n(0, 0.16, 2.2, 120, 1800, 'hit');
+});
 track('whoosh', 0.36, (p, n) => n(0, 0.36, 2.6, 500, 5200, 'hit'));

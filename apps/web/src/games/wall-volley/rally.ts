@@ -177,7 +177,7 @@ export class Rally {
   wallHitTime = -10;
   /** Practice: the ball to play now; null in the real game. */
   drill: Drill | null = null;
-  /** Speed of the ball's flight: 1 as designed, lower is slower (same path, more time). */
+  /** Speed of the ball's flight: 1 as designed, lower is slower (same path, more time). See `pace.ts`. */
   tempo = 1;
   readonly targets: Target[] = [];
   readonly pops: Pop[] = [];
@@ -349,7 +349,8 @@ export class Rally {
       return;
     }
     this.height = this.pickHeight();
-    const spread = Math.min(courtHalf - 0.3, 0.9 + this.level * 0.3);
+    // A player on slower balls also gets less far to run.
+    const spread = Math.min(courtHalf - 0.3, 0.9 + this.level * 0.3) * Math.min(1, this.tempo);
     // Not straight at the player every time: a ball to run to, but never two far ones in a row.
     let x = (this.random() * 2 - 1) * spread;
     if (Math.abs(x - this.x) > spread && this.random() < 0.5) x = (x + this.x) / 2;

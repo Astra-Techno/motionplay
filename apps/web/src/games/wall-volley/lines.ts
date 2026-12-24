@@ -13,7 +13,8 @@ export const lines = {
   stepBack: { en: 'Step back a little.', ta: 'கொஞ்சம் பின்னாடி போங்க.' },
   comeCloser: { en: 'Come a little closer.', ta: 'கொஞ்சம் கிட்ட வாங்க.' },
   raiseHand: { en: 'Raise one hand to start!', ta: 'ஆரம்பிக்க ஒரு கையை தூக்குங்க!' },
-  // Practice.
+  // Body check and practice.
+  check: { en: "Let's see how high you reach!", ta: 'நீங்க எவ்ளோ உயரம்னு பார்க்கலாம்!' },
   practice: { en: "Let's practise first!", ta: 'முதல்ல பழகலாம்!' },
   teachBump: {
     en: 'Join both hands, down low!',

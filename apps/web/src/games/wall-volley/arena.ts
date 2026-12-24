@@ -39,6 +39,13 @@ const ballGlow = 0.62;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => clamp01(v) ** 2 * (3 - 2 * clamp01(v));
 
+/** Where the camera sees a point's mirror image on the floor, from its usual place. */
+const eye = { y: 3.3, z: -7 };
+function mirrored(x: number, y: number, z: number): { x: number; z: number } {
+  const k = eye.y / (eye.y + y);
+  return { x: x * k, z: eye.z + (z - eye.z) * k };
+}
+
 type Ctx = CanvasRenderingContext2D;
 function canvasTexture(
   stage: Stage,
@@ -118,20 +125,119 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   floorMat.specularColor.setAll(0.35);
   floorMat.specularPower = 48;
   floorMat.emissiveColor.set(0.12, 0.08, 0.06);
+  // The room's lights on the wood: neon streaks towards the camera and soft pools under the light
+  // bars. Painted once, so even the TV tier has a glossy floor at no cost per frame.
+  floorMat.lightmapTexture = canvasTexture(stage, 'wv floor light', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    const at = (x: number, z: number) => [((x + 11) / 22) * w, ((16 - z) / 26) * h] as const;
+    const pool = (x: number, z: number, radius: number, color: string) => {
+      const [px, py] = at(x, z);
+      const r = (radius / 22) * w;
+      const g = ctx.createRadialGradient(px, py, 0, px, py, r);
+      g.addColorStop(0, color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(px - r, py - r, r * 2, r * 2);
+    };
+    for (const z of [-1, 3, 7])
+      for (const s of [-1, 1]) pool(s * 7, z, 5, 'rgba(255,214,160,0.13)');
+    ctx.lineCap = 'round';
+    ctx.shadowBlur = 5;
+    const streak = (x: number, z: number, height: number, rgb: string) => {
+      const end = mirrored(x, height, z);
+      const [ax, ay] = at(x, z);
+      const [bx, by] = at(end.x, end.z);
+      const g = ctx.createLinearGradient(ax, ay, bx, by);
+      g.addColorStop(0, `rgba(${rgb},0.42)`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.strokeStyle = g;
+      ctx.shadowColor = `rgb(${rgb})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      pool(x, z, 3, `rgba(${rgb},0.22)`);
+    };
+    for (const z of [1, 4.5, 8]) {
+      streak(-9.8, z, 8, '255,106,19');
+      streak(9.8, z, 8, '63,216,255');
+    }
+    for (const x of [7.6, 8.4, 9.2]) {
+      streak(-x, 10.3, 7, '255,106,19');
+      streak(x, 10.3, 7, '63,216,255');
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = 0;
+  });
   const floor = B.CreateGround('wv floor', { width: 22, height: 26 }, scene);
   floor.position.z = 3;
   floor.material = floorMat;
   floor.receiveShadows = true;
   const courtMat = solidMat(stage, 'wv court', '#ffffff', 0.42);
-  // Painted court: a lighter middle where the lights fall, and faint panel seams.
-  courtMat.diffuseTexture = canvasTexture(stage, 'wv court paint', 256, 512, (ctx, w, h) => {
+  // Painted court: two blues, a centre circle, a light pool, and the wall's glowing
+  // grid mirrored in the varnish (painted for the camera's usual place).
+  courtMat.diffuseTexture = canvasTexture(stage, 'wv court paint', 512, 1024, (ctx, w, h) => {
     const g = ctx.createRadialGradient(w / 2, h * 0.62, 10, w / 2, h * 0.55, h * 0.7);
     g.addColorStop(0, '#4f86ff');
     g.addColorStop(1, '#2353e6');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    for (let i = 1; i < 6; i++) ctx.fillRect((i * w) / 6, 0, 1.5, h);
+    for (let i = 1; i < 6; i++) ctx.fillRect((i * w) / 6, 0, 2, h);
+    const at = (x: number, z: number) => [((x + 4.7) / 9.4) * w, ((10 - z) / 14) * h] as const;
+    // The front zone, in front of the red line, is a deeper blue.
+    const [, front] = at(0, 6.6);
+    ctx.fillStyle = 'rgba(10,20,110,0.34)';
+    ctx.fillRect(0, 0, w, front);
+    const [cx, cy] = at(0, 3.6);
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, (1.7 / 9.4) * w, (1.7 / 14) * h, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // The top tier has a real mirror instead (below).
+    if (stage.getTier() === 'high') return;
+    // The mirrored wall: brightest near the wall, gone by the player's feet.
+    ctx.globalCompositeOperation = 'lighter';
+    const shine = (
+      ax: number,
+      ay: number,
+      bx: number,
+      by: number,
+      rgb: string,
+      strength: number,
+      width: number,
+    ) => {
+      const a = mirrored(ax, ay, wallZ),
+        b = mirrored(bx, by, wallZ);
+      const [x1, y1] = at(a.x, a.z),
+        [x2, y2] = at(b.x, b.z);
+      const [, top] = at(0, 7.6),
+        [, bottom] = at(0, 0.4);
+      const g = ctx.createLinearGradient(0, top, 0, bottom);
+      g.addColorStop(0, `rgba(${rgb},${strength})`);
+      g.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.strokeStyle = g;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    };
+    for (const [width, strength] of [
+      [11, 0.12],
+      [4, 0.3],
+    ] as const) {
+      for (let i = 0; i <= 6; i++)
+        shine(-4.8 + i * 1.6, 0.55, -4.8 + i * 1.6, 5.95, '63,216,255', strength, width);
+      for (let i = 0; i <= 4; i++)
+        shine(-4.8, 0.55 + i * 1.35, 4.8, 0.55 + i * 1.35, '63,216,255', strength, width);
+    }
+    for (const s of [-1, 1]) shine(s * 4.95, 0.3, s * 4.95, 6.1, '255,170,40', 0.3, 9);
+    ctx.globalCompositeOperation = 'source-over';
   });
   courtMat.emissiveColor.set(0.16, 0.2, 0.42);
   courtMat.specularColor.setAll(0.4);
@@ -171,10 +277,43 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   markerIn.parent = marker;
 
   // ---- The room.
-  const roomMat = solidMat(stage, 'wv room', '#262c5a', 0.16);
+  const paintPanels = (ctx: Ctx, w: number, h: number, count: number) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#0c1130');
+    g.addColorStop(1, '#2b3270');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < count; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.1)';
+      ctx.fillRect((i * w) / count, 0, w / count, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect((i * w) / count, 0, 1.5, h);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(0, h * 0.52, w, 2);
+    ctx.fillStyle = 'rgba(5,8,28,0.85)';
+    ctx.fillRect(0, h * 0.965, w, h * 0.035);
+  };
+  const light = (ctx: Ctx, x: number, y: number, r: number, color: string) => {
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.globalCompositeOperation = 'source-over';
+  };
   const back = B.CreatePlane('wv back wall', { width: 26, height: 14 }, scene);
   back.position.set(0, 7, 10.6);
-  back.material = roomMat;
+  // Sound panels, darker towards the ceiling, lit by the neon at both ends and by the wall.
+  const backMat = glowMat(stage, 'wv back paint', '#000000');
+  backMat.emissiveTexture = canvasTexture(stage, 'wv back paint', 512, 256, (ctx, w, h) => {
+    paintPanels(ctx, w, h, 20);
+    light(ctx, w * 0.17, h * 0.62, w * 0.2, 'rgba(255,106,19,0.4)');
+    light(ctx, w * 0.83, h * 0.62, w * 0.2, 'rgba(63,216,255,0.36)');
+    light(ctx, w * 0.5, h * 0.72, w * 0.32, 'rgba(90,120,255,0.42)');
+  });
+  back.material = backMat;
   for (const s of [-1, 1]) {
     const side = B.CreatePlane(
       'wv side wall',
@@ -183,7 +322,20 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     );
     side.rotation.y = (s * Math.PI) / 2;
     side.position.set(10 * s, 7, 2);
-    side.material = roomMat;
+    const sideMat = glowMat(stage, 'wv side paint', '#000000');
+    sideMat.emissiveTexture = canvasTexture(stage, 'wv side paint', 256, 128, (ctx, w, h) => {
+      paintPanels(ctx, w, h, 14);
+      // The planes face opposite ways, so one of them reads the picture backwards.
+      for (const z of [1, 4.5, 8])
+        light(
+          ctx,
+          ((s < 0 ? z + 11 : 15 - z) / 26) * w,
+          h * 0.68,
+          w * 0.13,
+          s < 0 ? 'rgba(255,106,19,0.5)' : 'rgba(63,216,255,0.42)',
+        );
+    });
+    side.material = sideMat;
   }
   const ceiling = B.CreatePlane(
     'wv ceiling',
@@ -196,6 +348,10 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   // Neon strips: orange on the left, cyan on the right.
   const orangeNeon = glowMat(stage, 'wv neon orange', HEX.orange, 1.1);
   const cyanNeon = glowMat(stage, 'wv neon cyan', HEX.cyan, 1.1);
+  const neonColors = {
+    orange: Color3.FromHexString(HEX.orange),
+    cyan: Color3.FromHexString(HEX.cyan),
+  };
   const strip = (x: number, z: number, h: number, m: StandardMaterial) => {
     const b = B.CreateBox('wv neon', { width: 0.12, height: h, depth: 0.12 }, scene);
     b.position.set(x, h / 2 + 0.3, z);
@@ -567,6 +723,39 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   haloMat.depthFunction = Constants.ALWAYS;
   haloMat.disableDepthWrite = true;
   halo.alphaIndex = 1000;
+  // A soft round light: on the floor under the ball, and on the wall where a ball lands.
+  const softTex = canvasTexture(
+    stage,
+    'wv soft light',
+    64,
+    64,
+    (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.4, 'rgba(255,255,255,0.4)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    },
+    true,
+  );
+  const softLight = (name: string) => {
+    const m = glowMat(stage, name, '#ffffff', 1);
+    m.diffuseColor.setAll(1);
+    m.diffuseTexture = softTex;
+    m.useAlphaFromDiffuseTexture = true;
+    m.alphaMode = Constants.ALPHA_ADD;
+    const mesh = B.CreatePlane(name, { size: 1 }, scene);
+    mesh.material = m;
+    mesh.isPickable = false;
+    return { mesh, m };
+  };
+  const pool = softLight('wv ball light');
+  pool.mesh.rotation.x = Math.PI / 2;
+  const wallGlow = softLight('wv wall light');
+  wallGlow.mesh.setEnabled(false);
+  let wallGlowAge = 9,
+    wallGlowBig = false;
   let smashSpark = 0;
   ball.rotationQuaternion = Quaternion.Identity();
   const spinQ = new Quaternion();
@@ -597,11 +786,31 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   flash.setEnabled(false);
   let flashAge = 9,
     flashBig = false;
+  // A power smash: a ring of pressure runs out over the floor, and later over the wall.
+  const shockMat = glowMat(stage, 'wv shock', '#ffb066', 1.3);
+  const shock = B.CreateTorus(
+    'wv shock',
+    { diameter: 1, thickness: 0.05, tessellation: 36 },
+    scene,
+  );
+  shock.material = shockMat;
+  shock.setEnabled(false);
+  const ripple = B.CreateTorus(
+    'wv ripple',
+    { diameter: 1, thickness: 0.035, tessellation: 40 },
+    scene,
+  );
+  ripple.rotation.x = Math.PI / 2;
+  ripple.material = shockMat;
+  ripple.setEnabled(false);
+  let shockAge = 9,
+    rippleAge = 9,
+    smashed = false;
   const sparks = [HEX.gold, HEX.cyan, HEX.orange, HEX.green].map((hex, i) => {
     const chip = B.CreatePolyhedron('wv spark', { type: 1, size: 1 }, scene);
     chip.material = glowMat(stage, 'wv spark ' + i, hex, 1.4);
     chip.isVisible = false;
-    return Array.from({ length: lite ? 10 : 36 }, () => ({
+    return Array.from({ length: lite ? 16 : 40 }, () => ({
       m: chip.createInstance('wv spark'),
       x: 0,
       y: 0,
@@ -633,6 +842,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   // One grid cell lights up where the ball meets the wall.
   const cellMat = glowMat(stage, 'wv cell', HEX.cyan, 0.9);
   cellMat.alphaMode = Constants.ALPHA_ADD;
+  const cellColor = cellMat.emissiveColor.clone();
   const cell = B.CreatePlane(
     'wv cell',
     { width: wallW / 6 - 0.06, height: wallH / 4 - 0.06 },
@@ -665,7 +875,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   let serial = 0;
   function burst(group: number, n: number, at: Vec, force: number, towardsCamera = 1) {
     if (reducedMotion) n = Math.ceil(n / 3);
-    if (lite) n = Math.ceil(n / 3);
+    if (lite) n = Math.ceil(n / 2);
     const pool = sparks[group]!;
     for (let i = 0; i < n; i++) {
       const p = pool[sparkNext[group]!]!;
@@ -690,7 +900,9 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   let clock = 0,
     camX = 0,
     shake = 0,
-    excite = 0;
+    excite = 0,
+    neon = 0,
+    joyAt = -10;
   const look = new Vector3();
 
   function signal(effect: Effect, at?: Vec) {
@@ -698,6 +910,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     if (effect === 'hit' || effect === 'perfect' || effect === 'smash') trail.clear();
     if (!at) {
       if (effect === 'combo' || effect === 'level') excite = 1;
+      if (effect === 'combo') joyAt = clock;
       return;
     }
     switch (effect) {
@@ -705,7 +918,19 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
         flashAge = 0;
         flashBig = false;
         flash.position.set(at.x, at.y, wallZ - 0.06);
-        burst(1, 8, at, 2.2);
+        wallGlowAge = 0;
+        wallGlowBig = smashed;
+        wallGlow.mesh.position.set(at.x, at.y, wallZ - 0.02);
+        wallGlow.m.emissiveColor.copyFrom(smashed ? trailColors.smash : trailColors.normal);
+        if (smashed) {
+          rippleAge = 0;
+          ripple.position.set(at.x, at.y, wallZ - 0.05);
+          burst(2, 24, at, 5);
+          burst(0, 12, at, 3.5);
+          shake = reducedMotion ? 0 : 0.17;
+          excite = Math.max(excite, 0.7);
+        } else burst(1, 8, at, 2.2);
+        smashed = false;
         squashAge = 0;
         // Light the grid cell that was hit.
         const cw = wallW / 6,
@@ -713,6 +938,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
         const ci = Math.max(0, Math.min(5, Math.floor((at.x + wallW / 2) / cw)));
         const cj = Math.max(0, Math.min(3, Math.floor((at.y - wallY) / ch)));
         cell.position.set(-wallW / 2 + (ci + 0.5) * cw, wallY + (cj + 0.5) * ch, wallZ - 0.01);
+        cellMat.emissiveColor.copyFrom(wallGlowBig ? trailColors.smash : cellColor);
         cellAge = 0;
         break;
       }
@@ -726,11 +952,14 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
         streakAge = 0;
         streakAt.set(at.x, at.y, wallZ - 0.08);
         excite = 1;
+        joyAt = clock;
         punch = reducedMotion ? 0 : 1;
         break;
       case 'smash':
         burst(2, 22, at, 3.4, -1);
-        shake = reducedMotion ? 0 : 0.12;
+        shake = reducedMotion ? 0 : 0.2;
+        smashed = true;
+        shockAge = 0;
         punch = reducedMotion ? 0 : 0.7;
         squashAge = 0;
         break;
@@ -769,11 +998,13 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     camY += (lift - camY) * (1 - Math.exp(-dt * 2.5));
     shake = Math.max(0, shake - dt * 0.6);
     punch = Math.max(0, punch - dt * 2.2);
+    // Hits are felt: a short tremble in two directions that dies away smoothly.
     const jolt = shake * Math.sin(clock * 70);
+    const joltY = shake * 0.7 * Math.cos(clock * 53);
     // Between rounds the card covers the left side, so the player stands to the right of it.
     const aside = preview && aspect > 1.2 ? -2.6 : 0;
     const intro = aside + (preview && !reducedMotion ? Math.sin(clock * 0.25) * 0.5 : 0);
-    camera.position.set(camX + intro + jolt, 3.3 + camY * 0.4 + jolt * 0.5, -7 + punch * 0.5);
+    camera.position.set(camX + intro + jolt, eye.y + camY * 0.4 + joltY, eye.z + punch * 0.5);
     look.set(camX * 0.4 + intro * 0.9, 0.7 + camY, wallZ);
     camera.setTarget(look);
     camera.fov *= 1 - 0.05 * Math.sin(Math.min(1, punch) * Math.PI * 0.5);
@@ -840,6 +1071,26 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     ballShadow.scaling.setAll(1 + hgt * 0.35);
     ballShadowMat.alpha = Math.max(0.08, 0.45 - hgt * 0.06);
 
+    // The glowing ball lights the floor below it, wider and weaker from higher up.
+    pool.mesh.setEnabled(showBall);
+    pool.mesh.position.set(r.ball.x, 0.014, r.ball.z);
+    pool.mesh.scaling.setAll(2 + hgt * 0.5);
+    pool.m.emissiveColor.copyFrom(haloMat.emissiveColor);
+    pool.m.alpha = Math.max(0.1, 0.5 - hgt * 0.08);
+    wallGlowAge += dt;
+    const glowLife = wallGlowBig ? 0.6 : 0.35;
+    wallGlow.mesh.setEnabled(wallGlowAge < glowLife);
+    if (wallGlowAge < glowLife) {
+      const k = wallGlowAge / glowLife;
+      wallGlow.mesh.scaling.setAll((wallGlowBig ? 5 : 2.4) * (0.7 + 0.5 * k));
+      wallGlow.m.alpha = (wallGlowBig ? 0.8 : 0.5) * (1 - k);
+    }
+    // The neon tubes brighten with the crowd, slowly enough never to flicker.
+    neon += (excite - neon) * (1 - Math.exp(-dt * 4));
+    const tubes = reducedMotion ? 1.1 : 1 + 0.5 * neon;
+    orangeNeon.emissiveColor.copyFrom(neonColors.orange).scaleInPlace(tubes);
+    cyanNeon.emissiveColor.copyFrom(neonColors.cyan).scaleInPlace(tubes);
+
     // Where the ball will arrive.
     const showMarker = r.phase === 'incoming' || r.phase === 'serve';
     marker.setEnabled(showMarker);
@@ -888,6 +1139,22 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       const k = flashAge / life;
       flash.scaling.setAll((flashBig ? 0.6 : 0.3) + k * (flashBig ? 2.4 : 1.2));
       flash.visibility = 1 - k;
+    }
+    shockAge += dt;
+    shock.setEnabled(shockAge < 0.45);
+    if (shockAge < 0.45) {
+      const k = shockAge / 0.45;
+      const s = 0.8 + ease(k) * 4.2;
+      shock.position.set(r.x, 0.05, 0);
+      shock.scaling.set(s, 1, s);
+      shock.visibility = 1 - k;
+    }
+    rippleAge += dt;
+    ripple.setEnabled(rippleAge < 0.6);
+    if (rippleAge < 0.6) {
+      const k = rippleAge / 0.6;
+      ripple.scaling.setAll(0.6 + ease(k) * 4.4);
+      ripple.visibility = (1 - k) * 0.9;
     }
     for (const group of sparks)
       for (const p of group) {
@@ -941,6 +1208,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       player,
       coming,
       missAge: clock - missAt,
+      cheerAge: clock - joyAt,
       celebrate: preview && r.phase === 'over',
     });
   }
@@ -973,7 +1241,8 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     draw,
     signal,
     reset() {
-      flashAge = 9;
+      flashAge = wallGlowAge = shockAge = rippleAge = 9;
+      smashed = false;
       excite = 0;
       shake = 0;
       trail.clear();

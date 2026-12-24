@@ -1,6 +1,15 @@
 /** Whose turn it is, shared by the game and its screens. Saved on this device only. */
 import { computed, reactive } from 'vue';
 import {
+  fitOf,
+  loadProfiles,
+  profileOf,
+  saveProfiles,
+  withProfile,
+  type Profile,
+} from './profiles';
+import type { Fit } from './poses';
+import {
   defaultPlayer,
   find,
   finishTurn,
@@ -59,6 +68,16 @@ export function clearPlayers(): void {
   turnState.last = null;
   practised.clear();
 }
+
+// ---- How each player moves ('' without turns): their body check and ball speed.
+let profiles = loadProfiles(storage(), Date.now());
+export const fitFor = (name: string): Fit => fitOf(profiles, name);
+export const paceFor = (name: string): number => profileOf(profiles, name).pace;
+export function keepProfile(name: string, change: Partial<Pick<Profile, 'fit' | 'pace'>>): void {
+  profiles = withProfile(profiles, name, change, Date.now());
+  saveProfiles(storage(), profiles);
+}
+
 export const isUnnamed = (name: string): boolean => /^Player \d+$/.test(name);
 
 export const needsPractice = (name: string): boolean =>
