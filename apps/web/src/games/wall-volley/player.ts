@@ -7,11 +7,13 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { BodyState, Stage } from '@mp/game-kit';
 import type { Shot } from './rally';
+import type { PartName, PlayerModel } from './model';
 
 type Side = 'left' | 'right';
 const down = new Vector3(0, -1, 0);
@@ -93,7 +95,11 @@ function mat(stage: Stage, name: string, hex: string, glow = 0.06) {
   return m;
 }
 
-export function volleyPlayer(stage: Stage) {
+/**
+ * Builds the player. With `model` (the Blender player) its parts hang on the rig's joints; without
+ * it, or if it fails, the player is made of simple shapes. Both move the same way.
+ */
+export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   const { scene } = stage;
   const skin = mat(stage, 'wv skin', '#b86a43', 0.1);
   skin.specularColor.setAll(0.22);
@@ -125,6 +131,7 @@ export function volleyPlayer(stage: Stage) {
   };
   const root = node('wv player', null);
   const hips = node('hips', root, 0, 0.82);
+  let hipY = 0.82;
   const pelvis = add(
     B.CreateSphere('shorts', { diameter: 0.4, segments: 12 }, scene),
     hips,
@@ -292,6 +299,76 @@ export function volleyPlayer(stage: Stage) {
   };
   const arms = { left: arm('left'), right: arm('right') };
   const legs = { left: leg('left'), right: leg('right') };
+
+  /** Swaps the simple shapes for the Blender player: same joints, moved to its proportions. */
+  function attach(m: PlayerModel) {
+    const joints: Record<PartName, TransformNode> = {
+      pelvis: hips,
+      torso,
+      head,
+      upper_r: arms.right.shoulder,
+      upper_l: arms.left.shoulder,
+      fore_r: arms.right.elbow,
+      fore_l: arms.left.elbow,
+      thigh_r: legs.right.hip,
+      thigh_l: legs.left.hip,
+      shin_r: legs.right.knee,
+      shin_l: legs.left.knee,
+    };
+    const looks: Record<string, StandardMaterial> = {
+      jersey,
+      trim: mat(stage, 'wv trim', '#1e8bff', 0.3),
+      shorts,
+      skin,
+      hair,
+      pad,
+      white,
+      sole,
+      eye: mat(stage, 'wv eye', '#ffffff', 0.4),
+      pupil: mat(stage, 'wv pupil', '#1a1020', 0),
+      mouth: mat(stage, 'wv mouth', '#5a1520', 0.05),
+    };
+    const built: Mesh[] = [];
+    for (const piece of m.pieces) {
+      const mesh = new Mesh('wv model ' + piece.part + ' ' + piece.mat, scene);
+      const data = new VertexData();
+      data.positions = piece.positions;
+      data.normals = piece.normals;
+      data.indices = piece.indices;
+      data.applyToMesh(mesh);
+      mesh.material = looks[piece.mat] ?? skin;
+      mesh.parent = joints[piece.part];
+      built.push(mesh);
+    }
+    // The model is complete: retire the simple shapes and move the joints to its rest pose.
+    for (const old of meshes) old.dispose();
+    meshes.length = 0;
+    meshes.push(...built);
+    const at = (p: PartName) => m.rig[p];
+    const rel = (p: PartName, parent: PartName) =>
+      [at(p)[0] - at(parent)[0], at(p)[1] - at(parent)[1], at(p)[2] - at(parent)[2]] as const;
+    hipY = at('pelvis')[1];
+    hips.position.set(0, hipY, 0);
+    torso.position.set(...rel('torso', 'pelvis'));
+    head.position.set(...rel('head', 'torso'));
+    arms.right.shoulder.position.set(...rel('upper_r', 'torso'));
+    arms.left.shoulder.position.set(...rel('upper_l', 'torso'));
+    arms.right.elbow.position.set(...rel('fore_r', 'upper_r'));
+    arms.left.elbow.position.set(...rel('fore_l', 'upper_l'));
+    legs.right.hip.position.set(...rel('thigh_r', 'pelvis'));
+    legs.left.hip.position.set(...rel('thigh_l', 'pelvis'));
+    legs.right.knee.position.set(...rel('shin_r', 'thigh_r'));
+    legs.left.knee.position.set(...rel('shin_l', 'thigh_l'));
+    modelled = true;
+  }
+  let modelled = false;
+  if (model) {
+    try {
+      attach(model);
+    } catch (err) {
+      console.warn('[wall-volley] player model not used:', err);
+    }
+  }
   for (const m of meshes) stage.addShadowCaster(m);
 
   // Soft shadow under the feet.
@@ -549,7 +626,7 @@ export function volleyPlayer(stage: Stage) {
       Math.max(-0.22, Math.min(0.22, tilt)),
       root.rotationQuaternion!,
     );
-    hips.position.y = 0.82 - 0.3 * crouch;
+    hips.position.y = hipY - 0.3 * crouch;
     const slump = f.missAge < 0.9 ? Math.sin(clamp01(f.missAge / 0.9) * Math.PI) * 0.3 : 0;
     // The body leans back as the arms go up for a set, forward into a smash.
     const reach =
@@ -601,5 +678,13 @@ export function volleyPlayer(stage: Stage) {
     shade.alpha = 0.38 - hop * 0.6;
   }
 
-  return { root, update, meshes };
+  return {
+    root,
+    update,
+    meshes,
+    /** True when the Blender player is in use (false: simple shapes). */
+    get modelled() {
+      return modelled;
+    },
+  };
 }

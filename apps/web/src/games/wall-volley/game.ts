@@ -10,6 +10,8 @@ import thunk from './art/thunk.wav';
 import chime from './art/chime.wav';
 import cheer from './art/cheer.wav';
 import whoosh from './art/whoosh.wav';
+import playerUrl from './art/player.bin?url';
+import { parseModel, type PlayerModel } from './model';
 
 /** Endless Rally: keep the rally going for two minutes; three missed balls end it sooner. */
 export const roundSeconds = 120;
@@ -19,14 +21,26 @@ const keyRun = 5;
 /** Keyboard: how long a key's shot shows on the character. */
 const keyShow = 0.35;
 
+/** The Blender-made player; null (simple shapes) if it cannot be loaded. */
+async function loadPlayer(): Promise<PlayerModel | null> {
+  try {
+    const response = await fetch(playerUrl);
+    if (!response.ok) throw new Error(String(response.status));
+    return parseModel(await response.arrayBuffer());
+  } catch (err) {
+    console.warn('[wall-volley] player model not loaded, using simple shapes:', err);
+    return null;
+  }
+}
+
 export default defineGame({
   roundSeconds,
   compactHud: true,
   overlay: VolleyHUD,
-  setup(game) {
+  async setup(game) {
     void game.loadSounds({ pok, smack, thunk, chime, cheer, whoosh });
     const body = game.cameraControls === true;
-    const view = arena(game.stage);
+    const view = arena(game.stage, await loadPlayer());
     let best = loadBest();
     // Big moments play in slow motion for a moment (not with reduced motion).
     let slowMs = 0,

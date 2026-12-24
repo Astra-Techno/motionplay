@@ -22,6 +22,7 @@ import type { BodyState, Stage } from '@mp/game-kit';
 import { ballRadius, contactZ, wallZ, type Effect, type Rally, type Shot, type Vec } from './rally';
 import { volleyPlayer } from './player';
 import type { PoseRead } from './poses';
+import type { PlayerModel } from './model';
 
 const HEX = {
   navy: '#0c1638',
@@ -75,7 +76,7 @@ function solidMat(stage: Stage, name: string, hex: string, emissive = 0.08) {
   return m;
 }
 
-export function arena(stage: Stage) {
+export function arena(stage: Stage, model: PlayerModel | null = null) {
   const { scene, camera, keyLight, reducedMotion } = stage;
   const lite = stage.isLowDetail();
   stage.usePerspective();
@@ -657,7 +658,7 @@ export function arena(stage: Stage) {
     }
   }
 
-  const hero = volleyPlayer(stage);
+  const hero = volleyPlayer(stage, model);
   let punch = 0,
     camY = 0,
     missAt = -10;

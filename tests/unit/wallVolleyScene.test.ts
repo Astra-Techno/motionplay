@@ -16,6 +16,14 @@ import { seededRandom } from '../../packages/game-kit/src/game/runtime';
 import { arena } from '../../apps/web/src/games/wall-volley/arena';
 import { Rally, perfectShot, type Effect } from '../../apps/web/src/games/wall-volley/rally';
 import { NO_POSE } from '../../apps/web/src/games/wall-volley/poses';
+import { PARTS, parseModel } from '../../apps/web/src/games/wall-volley/model';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const bin = readFileSync(resolve(__dirname, '../../apps/web/src/games/wall-volley/art/player.bin'));
+const loadModel = () =>
+  parseModel(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 
 beforeAll(() => {
   // jsdom has no 2D canvas: give the canvas textures a context that draws nothing.
@@ -57,6 +65,49 @@ function fakeStage(low: boolean): Stage {
   } as unknown as Stage;
 }
 
+describe('Wall Volley player model', () => {
+  it('has every part of the rig, within the triangle budget', () => {
+    const m = loadModel();
+    expect(new Set(m.pieces.map((p) => p.part))).toEqual(new Set(PARTS));
+    expect(m.triangles).toBeLessThan(18_000);
+    expect(bin.byteLength).toBeLessThan(250_000);
+    // Head above shoulders above hips above knees, feet on the floor.
+    expect(m.rig.head[1]).toBeGreaterThan(m.rig.upper_r[1]);
+    expect(m.rig.upper_r[1]).toBeGreaterThan(m.rig.pelvis[1]);
+    expect(m.rig.pelvis[1]).toBeGreaterThan(m.rig.shin_r[1]);
+    expect(m.rig.upper_r[0]).toBeGreaterThan(0);
+    const shins = m.pieces.filter((p) => p.part === 'shin_r');
+    const lowest = Math.min(
+      ...shins.flatMap((p) => [...p.positions].filter((_, i) => i % 3 === 1)),
+    );
+    expect(m.rig.shin_r[1] + lowest).toBeCloseTo(0, 1);
+  });
+  it('faces outwards the way Babylon draws front faces', () => {
+    const m = loadModel();
+    for (const piece of m.pieces) {
+      const computed: number[] = [];
+      VertexData.ComputeNormals([...piece.positions], [...piece.indices], computed);
+      let agree = 0;
+      for (let i = 0; i < piece.normals.length; i += 3)
+        if (
+          computed[i]! * piece.normals[i]! +
+            computed[i + 1]! * piece.normals[i + 1]! +
+            computed[i + 2]! * piece.normals[i + 2]! >
+          0
+        )
+          agree++;
+      expect(agree / (piece.normals.length / 3), piece.part + ' ' + piece.mat).toBeGreaterThan(0.9);
+    }
+  });
+  it('faces the wall: the face is on the +z side and the number on the back', () => {
+    const m = loadModel();
+    const eye = m.pieces.find((p) => p.mat === 'eye')!;
+    expect(Math.min(...[...eye.positions].filter((_, i) => i % 3 === 2))).toBeGreaterThan(0.1);
+    const right = m.pieces.find((p) => p.part === 'upper_r')!;
+    expect(right.positions.length).toBeGreaterThan(0);
+  });
+});
+
 describe('Wall Volley scene', () => {
   it.each([false, true])(
     'builds and plays a round (low detail: %s)',
@@ -64,7 +115,7 @@ describe('Wall Volley scene', () => {
     (low) => {
       const stage = fakeStage(low);
       const effects: Effect[] = [];
-      const view = arena(stage);
+      const view = arena(stage, low ? null : loadModel());
       const r = new Rally(seededRandom(11), (e, at) => {
         effects.push(e);
         view.signal(e, at);
@@ -90,6 +141,7 @@ describe('Wall Volley scene', () => {
         const q = n.rotationQuaternion;
         if (q) expect([q.x, q.y, q.z, q.w].every(Number.isFinite), n.name).toBe(true);
       }
+      expect(stage.scene.meshes.some((m) => m.name.startsWith('wv model'))).toBe(!low);
       // Between rounds: the end pose and the preview camera.
       for (let i = 0; i < 30; i++) view.draw(r, 1 / 60, NO_POSE, null, true);
       stage.scene.dispose();

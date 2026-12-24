@@ -31,6 +31,10 @@ Keep a volleyball rally going against a rebound wall. Folder: `apps/web/src/game
 
 With a camera the character copies the player's arms and squat all the time.
 
+## The player model
+
+`art/player.bin` is an original player made in Blender by `scripts/wall_volley_player.py` (run it with the `bpy` package: see the script's first lines; `render DIR` also renders key poses). It has one rigid part per joint of the game's rig (pelvis, torso, head, upper arms, forearms, thighs, shins), about 15,500 triangles and 177 KB (16-bit positions, 8-bit normals). `model.ts` reads it; `player.ts` hangs the parts on the same joints it animates, so every shot, the footwork and the camera's arms work as before. If the file cannot be loaded, the player is built from simple shapes instead.
+
 ## Look and feel
 
 - Player: shot timelines with wind-up, contact and follow-through (a set springs up and reaches high, a smash winds back, strikes and follows through while the other arm points at the ball, a dig rises out of the squat). Without a camera the player also loads for the coming ball (knees bend, hands ready). Side shuffles lift the feet in turn, the head follows the ball, a miss slumps the shoulders. With a camera the arms copy the player all the time.
