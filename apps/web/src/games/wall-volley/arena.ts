@@ -136,9 +136,17 @@ export function arena(stage: Stage) {
   // Glowing contact ring where the next ball arrives.
   const markerMat = glowMat(stage, 'wv marker', HEX.cyan, 1.2);
   markerMat.alpha = 0.85;
-  const marker = B.CreateTorus('wv marker', { diameter: 1.1, thickness: 0.06, tessellation: 40 }, scene);
+  const marker = B.CreateTorus(
+    'wv marker',
+    { diameter: 1.1, thickness: 0.06, tessellation: 40 },
+    scene,
+  );
   marker.material = markerMat;
-  const markerIn = B.CreateTorus('wv marker in', { diameter: 0.55, thickness: 0.05, tessellation: 32 }, scene);
+  const markerIn = B.CreateTorus(
+    'wv marker in',
+    { diameter: 0.55, thickness: 0.05, tessellation: 32 },
+    scene,
+  );
   markerIn.material = markerMat;
   markerIn.parent = marker;
 
@@ -148,12 +156,20 @@ export function arena(stage: Stage) {
   back.position.set(0, 7, 10.6);
   back.material = roomMat;
   for (const s of [-1, 1]) {
-    const side = B.CreatePlane('wv side wall', { width: 26, height: 14, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    const side = B.CreatePlane(
+      'wv side wall',
+      { width: 26, height: 14, sideOrientation: Mesh.DOUBLESIDE },
+      scene,
+    );
     side.rotation.y = (s * Math.PI) / 2;
     side.position.set(10 * s, 7, 2);
     side.material = roomMat;
   }
-  const ceiling = B.CreatePlane('wv ceiling', { width: 22, height: 26, sideOrientation: Mesh.DOUBLESIDE }, scene);
+  const ceiling = B.CreatePlane(
+    'wv ceiling',
+    { width: 22, height: 26, sideOrientation: Mesh.DOUBLESIDE },
+    scene,
+  );
   ceiling.rotation.x = -Math.PI / 2;
   ceiling.position.set(0, 10.5, 2);
   ceiling.material = solidMat(stage, 'wv ceiling', '#11183a', 0.2);
@@ -273,7 +289,11 @@ export function arena(stage: Stage) {
     m.diffuseColor.setAll(0);
     m.emissiveTexture = tex;
     m.disableLighting = true;
-    const banner = B.CreatePlane('wv banner', { width: 1.05, height: 5.6, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    const banner = B.CreatePlane(
+      'wv banner',
+      { width: 1.05, height: 5.6, sideOrientation: Mesh.DOUBLESIDE },
+      scene,
+    );
     banner.position.set(s * 5.75, 0.3 + 2.8, wallZ - 0.4);
     banner.rotation.y = s * 0.12;
     banner.material = m;
@@ -339,10 +359,18 @@ export function arena(stage: Stage) {
   }
   const rings: Ring[] = Array.from({ length: 4 }, (_, i) => {
     const root = new TransformNode('wv target ' + i, scene);
-    const outer = B.CreateTorus('wv ring', { diameter: 1, thickness: 0.09, tessellation: 40 }, scene);
+    const outer = B.CreateTorus(
+      'wv ring',
+      { diameter: 1, thickness: 0.09, tessellation: 40 },
+      scene,
+    );
     outer.rotation.x = Math.PI / 2;
     outer.parent = root;
-    const inner = B.CreateTorus('wv ring in', { diameter: 0.6, thickness: 0.07, tessellation: 32 }, scene);
+    const inner = B.CreateTorus(
+      'wv ring in',
+      { diameter: 0.6, thickness: 0.07, tessellation: 32 },
+      scene,
+    );
     inner.rotation.x = Math.PI / 2;
     inner.parent = root;
     const disc = B.CreateDisc('wv ring disc', { radius: 0.5, tessellation: 32 }, scene);
@@ -368,7 +396,14 @@ export function arena(stage: Stage) {
       ctx.moveTo(x0, 0);
       ctx.bezierCurveTo(x0 + w / 10, h / 3, x0 - w / 14, (2 * h) / 3, x0 + w / 24, h);
       ctx.lineTo(x0 + w / 6 + w / 24, h);
-      ctx.bezierCurveTo(x0 + w / 6 - w / 14, (2 * h) / 3, x0 + w / 6 + w / 10, h / 3, x0 + w / 6, 0);
+      ctx.bezierCurveTo(
+        x0 + w / 6 - w / 14,
+        (2 * h) / 3,
+        x0 + w / 6 + w / 10,
+        h / 3,
+        x0 + w / 6,
+        0,
+      );
       ctx.fill();
     }
     ctx.strokeStyle = 'rgba(30,40,90,0.55)';
@@ -402,13 +437,21 @@ export function arena(stage: Stage) {
   ballShadowMat.diffuseColor.setAll(0);
   ballShadowMat.emissiveColor.setAll(0);
   ballShadowMat.alpha = 0.4;
-  const ballShadow = B.CreateDisc('wv ball shadow', { radius: ballRadius * 1.1, tessellation: 20 }, scene);
+  const ballShadow = B.CreateDisc(
+    'wv ball shadow',
+    { radius: ballRadius * 1.1, tessellation: 20 },
+    scene,
+  );
   ballShadow.rotation.x = Math.PI / 2;
   ballShadow.material = ballShadowMat;
 
   // ---- Effects: a flash ring where the ball meets the wall, and bursts of glowing chips.
   const flashMat = glowMat(stage, 'wv flash', '#ffffff', 1.4);
-  const flash = B.CreateTorus('wv flash', { diameter: 1, thickness: 0.06, tessellation: 36 }, scene);
+  const flash = B.CreateTorus(
+    'wv flash',
+    { diameter: 1, thickness: 0.06, tessellation: 36 },
+    scene,
+  );
   flash.rotation.x = Math.PI / 2;
   flash.material = flashMat;
   flash.setEnabled(false);
@@ -496,13 +539,7 @@ export function arena(stage: Stage) {
     }
   }
 
-  function draw(
-    r: Rally,
-    dt: number,
-    pose: PoseRead,
-    player: BodyState | null,
-    preview = false,
-  ) {
+  function draw(r: Rally, dt: number, pose: PoseRead, player: BodyState | null, preview = false) {
     clock += dt;
     excite = Math.max(0, excite - dt * 0.5);
     cheerCrowd?.(clock, Math.max(0.15, excite));
@@ -602,7 +639,11 @@ export function arena(stage: Stage) {
         p.age += dt;
         p.m.isVisible = p.age < p.life;
         if (!p.m.isVisible) continue;
-        p.m.position.set(p.x + p.dx * p.age, p.y + p.dy * p.age - 4 * p.age * p.age, p.z + p.dz * p.age);
+        p.m.position.set(
+          p.x + p.dx * p.age,
+          p.y + p.dy * p.age - 4 * p.age * p.age,
+          p.z + p.dz * p.age,
+        );
         const s = 0.07 * (1 - p.age / p.life);
         p.m.scaling.setAll(s);
         p.m.rotation.set(p.age * 11, p.age * 7, 0);

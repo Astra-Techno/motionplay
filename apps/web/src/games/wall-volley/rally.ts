@@ -419,7 +419,10 @@ export class Rally {
 
   private fillTargets(): void {
     let tries = 0;
-    while (this.targets.filter((t) => t.hitAge === null).length < this.targetCount() && tries++ < 40) {
+    while (
+      this.targets.filter((t) => t.hitAge === null).length < this.targetCount() &&
+      tries++ < 40
+    ) {
       const gold = this.random() < 0.22;
       const r = gold ? 0.5 : 0.62;
       const x = (this.random() * 2 - 1) * (wallHalf - 0.8);

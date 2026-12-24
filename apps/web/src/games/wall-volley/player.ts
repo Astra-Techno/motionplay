@@ -19,7 +19,10 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (v: number) => clamp01(v) ** 2 * (3 - 2 * clamp01(v));
 
 /** Upper arm and forearm directions in the torso's space, for the right arm (x mirrored for left). */
-type ArmPose = readonly [upper: readonly [number, number, number], fore: readonly [number, number, number]];
+type ArmPose = readonly [
+  upper: readonly [number, number, number],
+  fore: readonly [number, number, number],
+];
 const POSES: Readonly<Record<'ready' | Shot | 'windup', ArmPose>> = {
   ready: [
     [0.3, -0.85, 0.35],
@@ -82,7 +85,11 @@ export function volleyPlayer(stage: Stage) {
   };
   const root = node('wv player', null);
   const hips = node('hips', root, 0, 0.82);
-  const pelvis = add(B.CreateSphere('shorts', { diameter: 0.4, segments: 12 }, scene), hips, shorts);
+  const pelvis = add(
+    B.CreateSphere('shorts', { diameter: 0.4, segments: 12 }, scene),
+    hips,
+    shorts,
+  );
   pelvis.scaling.set(0.95, 0.62, 0.72);
   const torso = node('torso', hips, 0, 0.06);
   const chest = add(
@@ -113,15 +120,27 @@ export function volleyPlayer(stage: Stage) {
   number.rotation.y = Math.PI;
   // Blue side panels on the jersey.
   for (const s of [-1, 1]) {
-    const panel = add(B.CreateBox('panel', { width: 0.03, height: 0.34, depth: 0.2 }, scene), torso, shorts);
+    const panel = add(
+      B.CreateBox('panel', { width: 0.03, height: 0.34, depth: 0.2 }, scene),
+      torso,
+      shorts,
+    );
     panel.position.set(0.205 * s, 0.22, 0);
   }
   const head = node('head', torso, 0, 0.63);
   add(B.CreateSphere('head', { diameter: 0.4, segments: 16 }, scene), head, skin);
-  const cap = add(B.CreateSphere('hair', { diameter: 0.42, segments: 16, slice: 0.6 }, scene), head, hair);
+  const cap = add(
+    B.CreateSphere('hair', { diameter: 0.42, segments: 16, slice: 0.6 }, scene),
+    head,
+    hair,
+  );
   cap.position.y = 0.01;
   cap.rotation.x = -0.25;
-  const headband = add(B.CreateTorus('headband', { diameter: 0.4, thickness: 0.05, tessellation: 24 }, scene), head, band);
+  const headband = add(
+    B.CreateTorus('headband', { diameter: 0.4, thickness: 0.05, tessellation: 24 }, scene),
+    head,
+    band,
+  );
   headband.position.y = 0.06;
   headband.rotation.x = 0.12;
   const neck = add(B.CreateCylinder('neck', { diameter: 0.12, height: 0.12 }, scene), torso, skin);
@@ -135,15 +154,31 @@ export function volleyPlayer(stage: Stage) {
   const arm = (side: Side): Arm => {
     const sign = side === 'right' ? 1 : -1;
     const shoulder = node(side + ' shoulder', torso, 0.25 * sign, 0.43);
-    const sleeve = add(B.CreateSphere('sleeve', { diameter: 0.17, segments: 10 }, scene), shoulder, jersey);
+    const sleeve = add(
+      B.CreateSphere('sleeve', { diameter: 0.17, segments: 10 }, scene),
+      shoulder,
+      jersey,
+    );
     sleeve.scaling.y = 1.25;
     sleeve.position.y = -0.05;
-    const upper = add(B.CreateCapsule('upper arm', { radius: 0.058, height: 0.3, tessellation: 10 }, scene), shoulder, skin);
+    const upper = add(
+      B.CreateCapsule('upper arm', { radius: 0.058, height: 0.3, tessellation: 10 }, scene),
+      shoulder,
+      skin,
+    );
     upper.position.y = -0.15;
     const elbow = node(side + ' elbow', shoulder, 0, -0.29);
-    const fore = add(B.CreateCapsule('forearm', { radius: 0.052, height: 0.28, tessellation: 10 }, scene), elbow, skin);
+    const fore = add(
+      B.CreateCapsule('forearm', { radius: 0.052, height: 0.28, tessellation: 10 }, scene),
+      elbow,
+      skin,
+    );
     fore.position.y = -0.14;
-    const cuff = add(B.CreateTorus('wristband', { diameter: 0.11, thickness: 0.04, tessellation: 14 }, scene), elbow, band);
+    const cuff = add(
+      B.CreateTorus('wristband', { diameter: 0.11, thickness: 0.04, tessellation: 14 }, scene),
+      elbow,
+      band,
+    );
     cuff.position.y = -0.22;
     const hand = add(B.CreateSphere('hand', { diameter: 0.13, segments: 10 }, scene), elbow, skin);
     hand.position.y = -0.3;
@@ -156,21 +191,53 @@ export function volleyPlayer(stage: Stage) {
   const leg = (side: Side): Leg => {
     const sign = side === 'right' ? 1 : -1;
     const hip = node(side + ' hip', hips, 0.11 * sign, -0.06);
-    const cuff = add(B.CreateCylinder('shorts leg', { diameterTop: 0.2, diameterBottom: 0.18, height: 0.2 }, scene), hip, shorts);
+    const cuff = add(
+      B.CreateCylinder(
+        'shorts leg',
+        { diameterTop: 0.2, diameterBottom: 0.18, height: 0.2 },
+        scene,
+      ),
+      hip,
+      shorts,
+    );
     cuff.position.y = -0.08;
-    const thigh = add(B.CreateCapsule('thigh', { radius: 0.072, height: 0.38, tessellation: 10 }, scene), hip, skin);
+    const thigh = add(
+      B.CreateCapsule('thigh', { radius: 0.072, height: 0.38, tessellation: 10 }, scene),
+      hip,
+      skin,
+    );
     thigh.position.y = -0.19;
     const knee = node(side + ' knee', hip, 0, -0.38);
-    const kneePad = add(B.CreateSphere('knee pad', { diameter: 0.15, segments: 10 }, scene), knee, pad);
+    const kneePad = add(
+      B.CreateSphere('knee pad', { diameter: 0.15, segments: 10 }, scene),
+      knee,
+      pad,
+    );
     kneePad.position.z = 0.02;
-    const shin = add(B.CreateCapsule('shin', { radius: 0.064, height: 0.34, tessellation: 10 }, scene), knee, skin);
+    const shin = add(
+      B.CreateCapsule('shin', { radius: 0.064, height: 0.34, tessellation: 10 }, scene),
+      knee,
+      skin,
+    );
     shin.position.y = -0.17;
-    const sock = add(B.CreateCylinder('sock', { diameter: 0.13, height: 0.12 }, scene), knee, white);
+    const sock = add(
+      B.CreateCylinder('sock', { diameter: 0.13, height: 0.12 }, scene),
+      knee,
+      white,
+    );
     sock.position.y = -0.3;
-    const shoe = add(B.CreateCapsule('shoe', { radius: 0.07, height: 0.24, tessellation: 10 }, scene), knee, white);
+    const shoe = add(
+      B.CreateCapsule('shoe', { radius: 0.07, height: 0.24, tessellation: 10 }, scene),
+      knee,
+      white,
+    );
     shoe.rotation.x = Math.PI / 2;
     shoe.position.set(0, -0.37, 0.05);
-    const soleMesh = add(B.CreateBox('sole', { width: 0.12, height: 0.025, depth: 0.24 }, scene), knee, sole);
+    const soleMesh = add(
+      B.CreateBox('sole', { width: 0.12, height: 0.025, depth: 0.24 }, scene),
+      knee,
+      sole,
+    );
     soleMesh.position.set(0, -0.425, 0.05);
     return { hip, knee };
   };
@@ -236,7 +303,14 @@ export function volleyPlayer(stage: Stage) {
         continue;
       }
       any = true;
-      const seg = (ax: number, ay: number, bx: number, by: number, length: number, out: Vector3) => {
+      const seg = (
+        ax: number,
+        ay: number,
+        bx: number,
+        by: number,
+        length: number,
+        out: Vector3,
+      ) => {
         const x = (bx - ax) / torso,
           y = -(by - ay) / torso;
         const z = Math.sqrt(Math.max(0, length * length - x * x - y * y));
@@ -276,13 +350,29 @@ export function volleyPlayer(stage: Stage) {
       preset('left', POSES.set);
       preset('right', POSES.set);
     } else if (!(player && fromJoints(player))) {
-      const pose = held.set ? POSES.set : held.bump ? POSES.bump : held.dig ? POSES.dig : POSES.ready;
+      const pose = held.set
+        ? POSES.set
+        : held.bump
+          ? POSES.bump
+          : held.dig
+            ? POSES.dig
+            : POSES.ready;
       preset('left', pose);
       preset('right', pose);
     }
     for (const side of ['left', 'right'] as const) {
-      Quaternion.SlerpToRef(arms[side].shoulder.rotationQuaternion!, goalUpper[side], rate, arms[side].shoulder.rotationQuaternion!);
-      Quaternion.SlerpToRef(arms[side].elbow.rotationQuaternion!, goalFore[side], rate, arms[side].elbow.rotationQuaternion!);
+      Quaternion.SlerpToRef(
+        arms[side].shoulder.rotationQuaternion!,
+        goalUpper[side],
+        rate,
+        arms[side].shoulder.rotationQuaternion!,
+      );
+      Quaternion.SlerpToRef(
+        arms[side].elbow.rotationQuaternion!,
+        goalFore[side],
+        rate,
+        arms[side].elbow.rotationQuaternion!,
+      );
     }
     // Legs: squat from the camera, a dig or a bump.
     const camDrop = player ? clamp01(player.drop / 0.55) : 0;
@@ -303,14 +393,24 @@ export function volleyPlayer(stage: Stage) {
     tilt += (-v * 0.035 - tilt) * rate;
     const bob = Math.abs(Math.sin(stepPhase)) * 0.05 * moving;
     root.position.set(x, hop + bob, 0);
-    root.rotationQuaternion = Quaternion.RotationYawPitchRollToRef(0, 0, Math.max(-0.2, Math.min(0.2, tilt)), root.rotationQuaternion!);
+    root.rotationQuaternion = Quaternion.RotationYawPitchRollToRef(
+      0,
+      0,
+      Math.max(-0.2, Math.min(0.2, tilt)),
+      root.rotationQuaternion!,
+    );
     hips.position.y = 0.82 - 0.3 * squat;
     Quaternion.RotationYawPitchRollToRef(0, 0.35 * squat, 0, torso.rotationQuaternion!);
     for (const side of ['left', 'right'] as const) {
       const s = side === 'left' ? -1 : 1;
       const swing = Math.sin(stepPhase + (s > 0 ? 0 : Math.PI)) * 0.35 * moving;
       // Thigh forward and outward, shin back: the knees bend and the feet stay under the hips.
-      Quaternion.RotationYawPitchRollToRef(0, -1.15 * squat, s * (0.12 * squat + 0.05) + swing * 0.4, legs[side].hip.rotationQuaternion!);
+      Quaternion.RotationYawPitchRollToRef(
+        0,
+        -1.15 * squat,
+        s * (0.12 * squat + 0.05) + swing * 0.4,
+        legs[side].hip.rotationQuaternion!,
+      );
       Quaternion.RotationYawPitchRollToRef(0, 2.0 * squat, 0, legs[side].knee.rotationQuaternion!);
     }
     shadow.position.x = x;

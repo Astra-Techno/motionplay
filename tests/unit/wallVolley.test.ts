@@ -53,19 +53,22 @@ describe('Wall Volley rally', () => {
     expect(a.y + v.y * 2 - 0.5 * g * 4).toBeCloseTo(b.y);
   });
 
-  it.each([42, 7, 2026])('a player who always moves and plays the right shot never misses (seed %i)', (seed) => {
-    const { r, effects } = play(seed, 120);
-    expect(r.lives).toBe(startLives);
-    expect(r.done).toBe(false);
-    expect(r.hits).toBeGreaterThan(30);
-    expect(r.perfects).toBe(r.hits);
-    expect(r.bestRally).toBe(r.hits);
-    expect(r.level).toBeGreaterThan(4);
-    expect(effects).toContain('wall');
-    expect(effects).toContain('combo');
-    expect(r.targetsHit).toBeGreaterThan(0);
-    expect(r.pops.some((p) => p.text === 'PERFECT HIT!')).toBe(true);
-  });
+  it.each([42, 7, 2026])(
+    'a player who always moves and plays the right shot never misses (seed %i)',
+    (seed) => {
+      const { r, effects } = play(seed, 120);
+      expect(r.lives).toBe(startLives);
+      expect(r.done).toBe(false);
+      expect(r.hits).toBeGreaterThan(30);
+      expect(r.perfects).toBe(r.hits);
+      expect(r.bestRally).toBe(r.hits);
+      expect(r.level).toBeGreaterThan(4);
+      expect(effects).toContain('wall');
+      expect(effects).toContain('combo');
+      expect(r.targetsHit).toBeGreaterThan(0);
+      expect(r.pops.some((p) => p.text === 'PERFECT HIT!')).toBe(true);
+    },
+  );
 
   it('plays the same at 30 and 144 frames per second', () => {
     const slow = play(42, 60, { dt: 1 / 30 }).r;
@@ -142,7 +145,10 @@ describe('Wall Volley rally', () => {
 
 const J = (x: number, y: number, visible = true) => ({ x, y, visible });
 /** A standing player in the 1280 x 720 picture: torso 200 px tall. */
-function body(arms: { lw: [number, number]; rw: [number, number] }, extra: Partial<BodyState> = {}) {
+function body(
+  arms: { lw: [number, number]; rw: [number, number] },
+  extra: Partial<BodyState> = {},
+) {
   const joints = {
     nose: J(640, 150),
     leftShoulder: J(580, 220),

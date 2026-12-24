@@ -110,7 +110,10 @@ export default defineGame({
         return;
       }
       if (m.type === 'dodge') {
-        goalKey = Math.max(-courtHalf, Math.min(courtHalf, goalKey + (m.side === 'left' ? -1 : 1) * keyStep));
+        goalKey = Math.max(
+          -courtHalf,
+          Math.min(courtHalf, goalKey + (m.side === 'left' ? -1 : 1) * keyStep),
+        );
         lastSide = m.side;
         holdMs = 0;
       } else if (m.type === 'jump') {
@@ -159,7 +162,13 @@ export default defineGame({
       const dt = ms / 1000;
       // Between rounds the character still copies the player's arms and squats.
       const shown = body && player.hint === 'ok' ? readPose(player) : NO_POSE;
-      view.draw(r, phase === 'countdown' || phase === 'paused' ? 0 : dt, shown, body ? player : null, phase !== 'countdown' && phase !== 'paused');
+      view.draw(
+        r,
+        phase === 'countdown' || phase === 'paused' ? 0 : dt,
+        shown,
+        body ? player : null,
+        phase !== 'countdown' && phase !== 'paused',
+      );
       if (phase === 'countdown' || phase === 'paused') report();
     });
     game.onRoundEnd(() => {

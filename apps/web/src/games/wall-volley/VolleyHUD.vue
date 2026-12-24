@@ -79,7 +79,9 @@ const mainPop = computed(() =>
 const pointsPop = computed(() => [...hud.pops].reverse().find((p) => p.kind === 'points'));
 const comboPop = computed(() => [...hud.pops].reverse().find((p) => p.kind === 'combo'));
 
-const stars = computed(() => (hud.bestRally >= 20 ? 3 : hud.bestRally >= 10 ? 2 : hud.bestRally >= 3 ? 1 : 0));
+const stars = computed(() =>
+  hud.bestRally >= 20 ? 3 : hud.bestRally >= 10 ? 2 : hud.bestRally >= 3 ? 1 : 0,
+);
 const headline = computed(() =>
   hud.newBest ? 'NEW BEST RALLY!' : stars.value >= 2 ? 'GREAT RALLY!' : 'NICE PLAY!',
 );
@@ -134,26 +136,50 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
     <div v-else-if="over" v-fit-screen class="fit-box">
       <section class="card results" data-testid="wv-results">
         <div class="stars" aria-hidden="true">
-          <svg v-for="i in 3" :key="i" viewBox="0 0 24 24" :class="{ lit: i <= stars, mid: i === 2 }">
-            <path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z" />
+          <svg
+            v-for="i in 3"
+            :key="i"
+            viewBox="0 0 24 24"
+            :class="{ lit: i <= stars, mid: i === 2 }"
+          >
+            <path
+              d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"
+            />
           </svg>
         </div>
         <h1 class="headline">{{ headline }}</h1>
         <p class="mode"><b>Endless Rally</b> · Training Arena</p>
         <div class="stats">
-          <div><span>Final score</span><b>{{ fmt(score) }}</b></div>
-          <div><span>Best rally</span><b class="green">{{ hud.bestRally }}</b></div>
-          <div><span>Perfect hits</span><b class="gold">{{ hud.perfects }}</b></div>
-          <div><span>Targets hit</span><b class="orange">{{ hud.targets }}</b></div>
+          <div>
+            <span>Final score</span><b>{{ fmt(score) }}</b>
+          </div>
+          <div>
+            <span>Best rally</span><b class="green">{{ hud.bestRally }}</b>
+          </div>
+          <div>
+            <span>Perfect hits</span><b class="gold">{{ hud.perfects }}</b>
+          </div>
+          <div>
+            <span>Targets hit</span><b class="orange">{{ hud.targets }}</b>
+          </div>
         </div>
         <ul v-if="badges.length" class="badges">
           <li v-for="b in badges" :key="b.name" :class="b.tone">
             <i aria-hidden="true">
               <svg viewBox="0 0 24 24">
-                <path v-if="b.icon === 'cup'" d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a4 4 0 0 1-3 3.9M7 5H4v2a4 4 0 0 0 3 3.9" />
-                <path v-else-if="b.icon === 'ring'" d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" />
+                <path
+                  v-if="b.icon === 'cup'"
+                  d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a4 4 0 0 1-3 3.9M7 5H4v2a4 4 0 0 0 3 3.9"
+                />
+                <path
+                  v-else-if="b.icon === 'ring'"
+                  d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"
+                />
                 <path v-else-if="b.icon === 'bolt'" d="M13 2L4 14h7l-1 8 9-12h-7z" />
-                <path v-else d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z" />
+                <path
+                  v-else
+                  d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"
+                />
               </svg>
             </i>
             <span>{{ b.name }}</span>
@@ -179,20 +205,31 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
 
     <template v-if="playing">
       <div class="panel score-box" data-testid="wv-score">
-        <div class="cell"><span>Score</span><b>{{ fmt(score) }}</b></div>
-        <div class="cell level"><span>Level</span><b>{{ hud.level }}</b></div>
+        <div class="cell">
+          <span>Score</span><b>{{ fmt(score) }}</b>
+        </div>
+        <div class="cell level">
+          <span>Level</span><b>{{ hud.level }}</b>
+        </div>
       </div>
       <div class="time">
         <div class="panel clock" :class="{ low: hud.left <= 10 }">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.5" /><path d="M12 9v4l2.5 2M9.5 2.5h5" /></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="13" r="8.5" />
+            <path d="M12 9v4l2.5 2M9.5 2.5h5" />
+          </svg>
           <b>{{ clock }}</b>
         </div>
         <span>Time left</span>
       </div>
       <div class="right">
         <div class="panel rally-box">
-          <div class="cell"><span class="green">Rally</span><b>{{ hud.rally }}</b></div>
-          <div class="cell best"><span>Best</span><b>{{ hud.best }}</b></div>
+          <div class="cell">
+            <span class="green">Rally</span><b>{{ hud.rally }}</b>
+          </div>
+          <div class="cell best">
+            <span>Best</span><b>{{ hud.best }}</b>
+          </div>
         </div>
         <div class="lives" :aria-label="hud.lives + ' lives'">
           <i v-for="i in 3" :key="i" :class="{ lost: i > hud.lives }"></i>
@@ -202,7 +239,9 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         <template v-if="body">
           <svg class="figure" viewBox="0 0 200 150" aria-hidden="true">
             <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M100 44 L100 92 M100 54 L74 40 L56 22 M100 54 L126 40 L144 22 M100 92 L86 122 L82 146 M100 92 L114 122 L118 146" />
+              <path
+                d="M100 44 L100 92 M100 54 L74 40 L56 22 M100 54 L126 40 L144 22 M100 92 L86 122 L82 146 M100 92 L114 122 L118 146"
+              />
               <circle cx="100" cy="30" r="11" />
             </g>
           </svg>
@@ -213,7 +252,8 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         </template>
         <div v-else class="keys">
           <span><kbd>←</kbd><kbd>→</kbd> move</span><span><kbd>↑</kbd> set</span
-          ><span><kbd>K</kbd> bump</span><span><kbd>F</kbd> smash</span><span><kbd>↓</kbd> dig</span>
+          ><span><kbd>K</kbd> bump</span><span><kbd>F</kbd> smash</span
+          ><span><kbd>↓</kbd> dig</span>
         </div>
       </div>
       <div
@@ -228,14 +268,23 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           <svg viewBox="0 0 24 24">
             <path v-if="hud.cueMove === 'left'" d="M15 5l-7 7 7 7" />
             <path v-else-if="hud.cueMove === 'right'" d="M9 5l7 7-7 7" />
-            <path v-else d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+            <path
+              v-else
+              d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"
+            />
           </svg>
         </i>
         <p>
           {{ cue.lead }} <em>{{ cue.key }}</em> {{ cue.tail }}
         </p>
       </div>
-      <p v-if="mainPop" :key="'m' + mainPop.id" class="pop main" :class="mainPop.kind" data-testid="wv-pop">
+      <p
+        v-if="mainPop"
+        :key="'m' + mainPop.id"
+        class="pop main"
+        :class="mainPop.kind"
+        data-testid="wv-pop"
+      >
         {{ mainPop.text }}
       </p>
       <p v-if="pointsPop" :key="'p' + pointsPop.id" class="pop points">{{ pointsPop.text }}</p>
@@ -294,7 +343,12 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
   background: linear-gradient(180deg, rgba(4, 8, 30, 0.6), transparent 20%);
 }
 .wv.menu {
-  background: linear-gradient(90deg, rgba(6, 10, 36, 0.95) 0%, rgba(6, 10, 36, 0.82) 38%, rgba(6, 10, 36, 0) 64%);
+  background: linear-gradient(
+    90deg,
+    rgba(6, 10, 36, 0.95) 0%,
+    rgba(6, 10, 36, 0.82) 38%,
+    rgba(6, 10, 36, 0) 64%
+  );
 }
 .fit-box {
   position: absolute;
