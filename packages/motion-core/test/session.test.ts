@@ -56,6 +56,26 @@ describe('GameSession', () => {
     });
   });
 
+  it('goes on by itself once the player is back, when the game asks for that', () => {
+    const session = new GameSession({ roundMs: 10_000, autoResumeMs: 1000 });
+    const run = (ms: number, hint: BodyHint, raised: BodySide | null = null) => {
+      for (let t = 0; t < ms; t += 20) session.update({ hint, raised }, 20);
+      return session.getView();
+    };
+    // Never on the start screen: a raised hand still starts a round.
+    expect(run(5000, 'ok').phase).toBe('ready');
+    run(1000, 'ok', 'right');
+    expect(run(3000, 'ok').phase).toBe('playing');
+    const left = run(2000, 'no_body');
+    expect(left.phase).toBe('paused');
+    // A glimpse is not enough.
+    run(600, 'ok');
+    run(200, 'stand_still');
+    expect(run(600, 'ok').phase).toBe('paused');
+    expect(run(400, 'ok').phase).toBe('countdown');
+    expect(run(3000, 'ok')).toMatchObject({ phase: 'playing', round: 1 });
+  });
+
   it('cancels the countdown when the player leaves', () => {
     const p = new Play();
     p.run(1000, 'ok', 'right');

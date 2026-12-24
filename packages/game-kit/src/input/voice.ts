@@ -17,6 +17,8 @@ export interface Voice {
   /** Speech recognition is there (the app may tell this a moment after the page loads). */
   canListen(): boolean;
   canSpeak(): boolean;
+  /** The device has a voice for this language ("ta-IN", "en-IN"), so `say` will sound right. */
+  canSpeakIn(lang: string): boolean;
   /** Resolves when the words have been spoken, or at once when it cannot speak. */
   say(text: string, lang?: string): Promise<void>;
   /** What was heard, best guess first; empty when nothing was understood or it failed. */
@@ -30,6 +32,8 @@ const DEFAULT_LISTEN_MS = 5000;
 /** The answer may come a little after the listening time (the recogniser finishes up). */
 const GRACE_MS = 3000;
 
+const language = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0]!;
+
 type Pending = { resolve: (texts: string[]) => void; timer: ReturnType<typeof setTimeout> };
 
 /** The app's voice (testable with a fake link). */
@@ -42,6 +46,7 @@ export function createNativeVoice(
 ): Voice {
   let speak = false,
     listen = false,
+    langs: readonly string[] = ['en'],
     nextId = 1;
   const pending = new Map<number, Pending>();
   const settle = (id: number, texts: string[]) => {
@@ -56,6 +61,7 @@ export function createNativeVoice(
     if (m.state === 'ready') {
       speak = m.speak;
       listen = m.listen;
+      if (m.langs) langs = m.langs;
       return;
     }
     settle(m.id, m.state === 'heard' ? [...m.texts] : []);
@@ -72,6 +78,7 @@ export function createNativeVoice(
   return {
     canListen: () => listen,
     canSpeak: () => speak,
+    canSpeakIn: (lang) => speak && langs.includes(language(lang)),
     async say(text, lang = DEFAULT_LANG) {
       if (!speak) return;
       await request({ t: 'say', text, lang }, 4000 + text.length * 120);
@@ -118,6 +125,12 @@ export function createWebVoice(win: Window & typeof globalThis = window): Voice 
   return {
     canListen: () => !!Recognition && win.isSecureContext !== false,
     canSpeak: () => !!synth,
+    canSpeakIn(lang) {
+      if (!synth) return false;
+      const voices = synth.getVoices();
+      // The list may still be loading; English is there wherever speech is.
+      return language(lang) === 'en' || voices.some((v) => language(v.lang) === language(lang));
+    },
     say(text, lang = DEFAULT_LANG) {
       if (!synth) return Promise.resolve();
       return new Promise((resolve) => {
@@ -181,6 +194,7 @@ export function createWebVoice(win: Window & typeof globalThis = window): Voice 
 const silent: Voice = {
   canListen: () => false,
   canSpeak: () => false,
+  canSpeakIn: () => false,
   say: () => Promise.resolve(),
   listen: () => Promise.resolve([]),
   cancel: () => undefined,

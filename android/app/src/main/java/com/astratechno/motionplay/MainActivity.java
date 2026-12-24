@@ -64,8 +64,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * MotionPlay for Android: the web games, bundled in the APK, run in a WebView; the body is
- * tracked natively (PoseTracker) and each pose goes to the page as a message. A debug
- * overlay shows poses per second, model time and camera-to-game delay.
+ * tracked natively (PoseTracker) and each pose goes to the page as a message. A test overlay
+ * with poses per second, model time and camera-to-game delay is hidden until asked for.
  *
  * Remote: arrows move, OK presses Enter, Back goes back, Menu or Info shows/hides the
  * overlay, the red key (or the overlay's Camera button) switches camera.
@@ -82,8 +82,13 @@ public class MainActivity extends ComponentActivity
     private static final String TAG = "MotionPlay";
 
     private WebView web;
+    /** The test numbers (hidden by default) and, on a device with a camera, its two buttons. */
     private TextView overlay;
     private LinearLayout overlayBox;
+    private View cameraButtons;
+    private static final String PREFS = "motionplay";
+    private static final String SHOW_STATS = "showStats";
+    private boolean statsShown;
     private PoseTracker tracker;
     private Voice voice;
     /** A listen request waiting for the microphone permission (id, language, ms). */
@@ -318,7 +323,7 @@ public class MainActivity extends ComponentActivity
                     break;
                 case "say":
                     page = reply;
-                    voice.say(m.optInt("id"), m.optString("text"));
+                    voice.say(m.optInt("id"), m.optString("text"), m.optString("lang", "en-IN"));
                     break;
                 case "listen":
                     page = reply;
@@ -737,7 +742,7 @@ public class MainActivity extends ComponentActivity
             case "connected":
                 text = (cameraOn ? "Sending your moves to " : "Connected to ") + tv
                         + ". Keep this screen open.";
-                detail = !cameraOn ? "" : String.format(Locale.ROOT, "%s · %s · %d moves/s sent",
+                detail = !cameraOn || !statsShown ? "" : String.format(Locale.ROOT, "%s · %s · %d moves/s sent",
                         tracker.cameraName, tracker.delegate.toUpperCase(Locale.ROOT),
                         s.sent.perSecond(System.currentTimeMillis()));
                 break;
@@ -821,7 +826,15 @@ public class MainActivity extends ComponentActivity
 
     // ---------------------------------------------------------------- overlay
 
+    /**
+     * Two things sit at the bottom left, never both. The test numbers, only when asked for (Menu
+     * or Info on the remote, or a long press on a camera button) and remembered. Otherwise, on a
+     * phone or tablet and only outside a game, the two camera buttons. A TV shows nothing.
+     */
     private void buildOverlay(FrameLayout root) {
+        statsShown = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(SHOW_STATS, false);
+        boolean hasCamera =
+                getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
         overlayBox = new LinearLayout(this);
         overlayBox.setOrientation(LinearLayout.VERTICAL);
         overlayBox.setBackgroundColor(0xB0000000);
@@ -836,7 +849,7 @@ public class MainActivity extends ComponentActivity
         LinearLayout buttons = new LinearLayout(this);
         buttons.addView(smallButton("Hide", v -> toggleOverlay()));
         buttons.addView(smallButton("Camera", v -> tracker.switchCamera()));
-        if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+        if (hasCamera) {
             buttons.addView(smallButton("TV camera", v -> enterCameraMode(null, 0)));
         }
         overlayBox.addView(buttons);
@@ -847,15 +860,25 @@ public class MainActivity extends ComponentActivity
         lp.setMargins(dp(8), dp(8), dp(8), dp(8));
         root.addView(overlayBox, lp);
 
-        // A small tab to bring the overlay back by touch.
-        TextView tab = smallButton("Stats", v -> toggleOverlay());
-        tab.setTag("tab");
-        tab.setVisibility(View.GONE);
+        LinearLayout plain = new LinearLayout(this);
+        if (hasCamera) {
+            for (TextView b : new TextView[] {
+                    smallButton("Use as TV camera", v -> enterCameraMode(null, 0)),
+                    smallButton("Switch camera", v -> tracker.switchCamera())}) {
+                b.setOnLongClickListener(v -> {
+                    toggleOverlay();
+                    return true;
+                });
+                plain.addView(b);
+            }
+        }
+        cameraButtons = plain;
+        showOverlay();
         FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.BOTTOM | Gravity.START);
         tlp.setMargins(dp(8), dp(8), dp(8), dp(8));
-        root.addView(tab, tlp);
+        root.addView(plain, tlp);
     }
 
     private TextView smallButton(String label, View.OnClickListener click) {
@@ -876,13 +899,26 @@ public class MainActivity extends ComponentActivity
     }
 
     private void toggleOverlay() {
-        boolean show = overlayBox.getVisibility() != View.VISIBLE;
-        overlayBox.setVisibility(show ? View.VISIBLE : View.GONE);
-        View tab = ((View) overlayBox.getParent()).findViewWithTag("tab");
-        if (tab != null) tab.setVisibility(show ? View.GONE : View.VISIBLE);
+        statsShown = !statsShown;
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(SHOW_STATS, statsShown).apply();
+        if (statsShown) writeStats();
+        showOverlay();
+    }
+
+    private void showOverlay() {
+        overlayBox.setVisibility(statsShown ? View.VISIBLE : View.GONE);
+        // While a game uses the camera nothing covers it.
+        cameraButtons.setVisibility(statsShown || startWanted ? View.GONE : View.VISIBLE);
     }
 
     private void refreshOverlay() {
+        if (statsShown) writeStats();
+        showOverlay();
+        renderCameraPanel();
+        main.postDelayed(this::refreshOverlay, 500);
+    }
+
+    private void writeStats() {
         long now = SystemClock.elapsedRealtime();
         PoseTracker t = tracker;
         StringBuilder sb = new StringBuilder();
@@ -916,8 +952,6 @@ public class MainActivity extends ComponentActivity
                     h.clockOffsetMs(), h.roundTripMs()));
         }
         overlay.setText(sb);
-        renderCameraPanel();
-        main.postDelayed(this::refreshOverlay, 500);
     }
 
     private static String ms(double v) {

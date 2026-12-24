@@ -4,7 +4,7 @@ Keep a volleyball rally going against a rebound wall. Folder: `apps/web/src/game
 
 ## Endless Rally (the first mode)
 
-- A two-minute round with three lives. A ball that gets past the player costs a life and ends the rally; the round ends early when all three are gone.
+- A two-minute round with three lives; the slow practice before it is not counted. A ball that gets past the player costs a life and ends the rally; the round ends early when all three are gone.
 - The ball comes back from the wall at one of three heights. A glowing ring on the floor shows where it will arrive, and the cue at the bottom says what to do.
 
 | Ball | Perfect shot | Also works |
@@ -17,6 +17,24 @@ Keep a volleyball rally going against a rebound wall. Folder: `apps/web/src/game
 - Score: 10 a hit, +40 for a perfect hit, +60 for a smash, +100 for a ring on the wall (gold rings ×2). Every 10 in a row raises the multiplier (×2 at 10, ×3 at 20). Every 8 hits is a level: faster balls, wider spread, more high and low balls, a third ring from level 4.
 - Aim: the ball goes back towards where the character stands; leaning to one side pushes it further that way. A perfect hit or a smash curves to a ring within about 1.9 m, an ordinary hit within 1.1 m.
 - The best rally is kept on the device (`wallvolley.rally.v1`).
+
+## Before and between rounds
+
+- **Practice first** (on the title screen, on by default): a player's first round starts with one slow ball for each move (bump, set, dig, smash, step), shown on a card and said out loud. No lives, no score; a missed ball is shown again, three times at most. **Skip practice** ends it (OK on the remote). `practice.ts`.
+- **Auto pause**: the moment the camera loses the player everything stops; after 0.6 s the round pauses and the voice calls them back. When they have been back in view for 1.2 s it goes on after a 3-2-1, with the ball starting from the wall and no life lost. If they come back to another spot and are alone in the picture for 2 s, the camera takes them as the player again. Kit option `autoResume`.
+- **Players: Take turns**: names in line, each with their best rally of the night; after a round the board shows and the turn passes on. A new player is asked their name out loud where the device can listen, or types it with the remote; otherwise they are "Player 3". Kept on the device (`wallvolley.turns.v1`), and a new night starts 12 hours after the last round. `turns.ts`, `turnStore.ts`; names from speech are the kit's `nameFromSpeech`, shared with Skybound's party mode.
+
+## Voice
+
+Every line is in `lines.ts`, in English and Tamil. `announcer.ts` says one line at a time: a line about the next ball cuts praise short, and nothing waits in a queue. `guide.ts` picks the line during a round (which way to step, which move, combos, last life, last ten seconds), `usher.ts` between rounds and in a pause. During a rally the same move is not called again and again.
+
+What speaks (`speaker.ts`):
+
+1. a recording `art/voice/<en|ta>/<line>.(mp3|ogg|wav|m4a)`, if there is one (there are none yet);
+2. the device's own voice: Android's text to speech in the app (a voice kept on the device first), the browser's elsewhere;
+3. English, with a note on the title screen, when the device has no Tamil voice.
+
+Many TVs have no Tamil voice, so recordings are the sure way: drop files named after the lines into the folder, nothing else to change.
 
 ## Controls
 
@@ -38,9 +56,10 @@ With a camera the character copies the player's arms and squat all the time.
 ## Look and feel
 
 - Player: shot timelines with wind-up, contact and follow-through (a set springs up and reaches high, a smash winds back, strikes and follows through while the other arm points at the ball, a dig rises out of the squat). Without a camera the player also loads for the coming ball (knees bend, hands ready). Side shuffles lift the feet in turn, the head follows the ball, a miss slumps the shoulders. With a camera the arms copy the player all the time.
-- Ball: spins around the axis across its flight (faster on a smash), squashes on contact, glows orange on a smash, with a soft ribbon trail on the fuller tiers.
+- Player size: drawn 1.45 times larger than life (`playerScale`), about 35 % taller on the screen than in the first version, with the whole body in view.
+- Ball: spins around the axis across its flight (faster on a smash), squashes on contact, lights itself and is drawn a little larger near the wall. A halo shines through the player when the ball is behind them and turns gold when it is time to play it. A ribbon trail (`trail.ts`, one draw call, all tiers) is blue, gold after a perfect hit, orange with sparks after a smash.
 - Hits: wall flash and sparks, the grid cell that was hit lights up, rings burst with a starburst; smashes and ring hits play a short slow motion (not with reduced motion) and the camera pushes in a little. The crowd on both stands jumps and raises its arms; a cheer plays on rings and every 10 in a row.
-- Arena: glossy floor reflections of the wall, banners, rings, ball and player on the top quality tier only (rendered every other frame, at 40 % size); soft light beams and both stands on the fuller tiers; the low and TV tiers keep one stand without arms and no ribbon or beams.
+- Arena: glossy floor reflections of the wall, banners, rings, ball and player on the top quality tier only (rendered every other frame, at 40 % size); soft light beams and both stands on the fuller tiers; the low and TV tiers keep one stand without arms and no beams.
 
 ## Files
 
@@ -52,4 +71,4 @@ With a camera the character copies the player's arms and squat all the time.
 
 ## Not built yet
 
-The other six modes (Practice Arena, Target Smash, Time Attack, Brick Breaker, Double Trouble, Family Challenge), arena and character selection, the calibration and tutorial screens and the family leaderboard from the design.
+The other six modes (Practice Arena, Target Smash, Time Attack, Brick Breaker, Double Trouble, Family Challenge), arena and character selection, and the calibration screen from the design.

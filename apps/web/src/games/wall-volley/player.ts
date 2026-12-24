@@ -12,7 +12,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { BodyState, Stage } from '@mp/game-kit';
-import type { Shot } from './rally';
+import { playerScale, type Shot } from './rally';
 import type { PartName, PlayerModel } from './model';
 
 type Side = 'left' | 'right';
@@ -130,6 +130,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     return n;
   };
   const root = node('wv player', null);
+  root.scaling.setAll(playerScale);
   const hips = node('hips', root, 0, 0.82);
   let hipY = 0.82;
   const pelvis = add(
@@ -377,7 +378,11 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   shade.diffuseColor.setAll(0);
   shade.emissiveColor.setAll(0);
   shade.alpha = 0.35;
-  const shadow = B.CreateDisc('wv player shadow', { radius: 0.42, tessellation: 24 }, scene);
+  const shadow = B.CreateDisc(
+    'wv player shadow',
+    { radius: 0.42 * playerScale, tessellation: 24 },
+    scene,
+  );
   shadow.rotation.x = Math.PI / 2;
   shadow.material = shade;
   shadow.position.y = 0.012;
@@ -619,7 +624,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     tilt += (-v * 0.04 - tilt) * rate;
     const bounce = coming.shot && !moving ? Math.abs(Math.sin(f.clock * 7)) * 0.025 * ready : 0;
     const bob = Math.abs(Math.sin(stepPhase)) * 0.06 * moving;
-    root.position.set(x, hop + bob + bounce, 0);
+    root.position.set(x, (hop + bob + bounce) * playerScale, 0);
     root.rotationQuaternion = Quaternion.RotationYawPitchRollToRef(
       0,
       0,
@@ -660,7 +665,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     }
     // The head follows the ball.
     const hx = f.ball.x - x,
-      hy = f.ball.y - (1.55 + hop),
+      hy = f.ball.y - (1.55 + hop) * playerScale,
       hz = Math.max(0.3, f.ball.z);
     const yaw = Math.max(-0.9, Math.min(0.9, Math.atan2(hx, hz)));
     const pitch = Math.max(-0.5, Math.min(0.6, -Math.atan2(hy, Math.hypot(hx, hz))));

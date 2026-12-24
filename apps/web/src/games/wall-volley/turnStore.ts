@@ -1,0 +1,66 @@
+/** Whose turn it is, shared by the game and its screens. Saved on this device only. */
+import { computed, reactive } from 'vue';
+import {
+  defaultPlayer,
+  find,
+  finishTurn,
+  join,
+  loadTurns,
+  noTurns,
+  ranked,
+  rename,
+  saveTurns,
+  type TurnResult,
+  type Turns,
+} from './turns';
+
+const storage = (): Storage | null => {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+};
+
+export const turnState = reactive({
+  data: loadTurns(storage(), Date.now()) as Turns,
+  /** The round that just ended. */
+  last: null as TurnResult | null,
+  /** Asking a new player's name out loud. */
+  asking: 'idle' as 'idle' | 'asking' | 'listening' | 'missed',
+});
+/** Who has practised since the game was opened ('' is the only player when nobody takes turns). */
+const practised = new Set<string>();
+
+export const board = computed(() => ranked(turnState.data.players));
+export const current = computed(() => turnState.data.current);
+
+function commit(data: Turns): void {
+  turnState.data = data;
+  saveTurns(storage(), data);
+}
+export const choose = (name: string): void => commit(join(turnState.data, name));
+/** A new player at the end of the line, "Player 3" until they say or type a name. */
+export function addPlayer(): string {
+  const name = defaultPlayer(turnState.data);
+  commit(join(turnState.data, name));
+  return name;
+}
+export const nameCurrent = (name: string): void =>
+  commit(rename(turnState.data, turnState.data.current, name));
+export function recordTurn(rally: number, score: number): TurnResult {
+  const result = finishTurn(turnState.data, { rally, score, at: Date.now() });
+  commit(result.turns);
+  turnState.last = result;
+  return result;
+}
+export function clearPlayers(): void {
+  commit(noTurns);
+  turnState.last = null;
+  practised.clear();
+}
+export const isUnnamed = (name: string): boolean => /^Player \d+$/.test(name);
+
+export const needsPractice = (name: string): boolean =>
+  !practised.has(name) && !find(turnState.data.players, name)?.rounds;
+export const markPractised = (name: string): void => void practised.add(name);

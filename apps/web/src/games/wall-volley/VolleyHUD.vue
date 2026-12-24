@@ -1,7 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { vFitScreen } from '@mp/game-kit';
-import { hud } from './hud';
+import { computed, nextTick, ref, watch } from 'vue';
+import { nameLength, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import { actions, hud } from './hud';
+import { settings, type VoiceChoice } from './settings';
+import { lessons } from './practice';
+import {
+  addPlayer,
+  board,
+  choose,
+  clearPlayers,
+  current,
+  isUnnamed,
+  nameCurrent,
+  turnState,
+} from './turnStore';
 import poseSet from './art/pose-set.jpg';
 import poseBump from './art/pose-bump.jpg';
 import poseSmash from './art/pose-smash.jpg';
@@ -22,6 +34,9 @@ const body = computed(() => props.source === 'webcam' || props.source === 'phone
 const title = computed(() => props.phase === 'ready');
 const over = computed(() => props.phase === 'finished');
 const playing = computed(() => props.phase === 'playing');
+/** With the keyboard the kit shows its own pause card. */
+const waiting = computed(() => body.value && props.phase === 'paused');
+const teaching = computed(() => playing.value && hud.lesson !== null);
 
 const moves = computed(() => [
   { img: poseSet, name: 'Set', how: body.value ? 'Both hands up' : '↑', tone: 'gold' },
@@ -46,7 +61,7 @@ const tracking = computed(
       },
       step_back: { text: 'Step back', detail: 'Show your hips and hands', ok: false },
       come_closer: { text: 'Come closer', detail: 'A little nearer the camera', ok: false },
-      ok: { text: 'Tracking: great', detail: 'Whole body in view', ok: true },
+      ok: { text: '', detail: '', ok: true },
     })[props.hint ?? 'no_body'] ?? { text: '', detail: '', ok: false },
 );
 
@@ -83,7 +98,13 @@ const stars = computed(() =>
   hud.bestRally >= 20 ? 3 : hud.bestRally >= 10 ? 2 : hud.bestRally >= 3 ? 1 : 0,
 );
 const headline = computed(() =>
-  hud.newBest ? 'NEW BEST RALLY!' : stars.value >= 2 ? 'GREAT RALLY!' : 'NICE PLAY!',
+  last.value
+    ? `${last.value.name.toLocaleUpperCase()}: ${hud.bestRally} IN A ROW!`
+    : hud.newBest
+      ? 'NEW BEST RALLY!'
+      : stars.value >= 2
+        ? 'GREAT RALLY!'
+        : 'NICE PLAY!',
 );
 const badges = computed(() =>
   [
@@ -93,40 +114,216 @@ const badges = computed(() =>
     hud.perfects >= 10 && { name: 'Perfect ×' + hud.perfects, tone: 'green', icon: 'star' },
   ].filter((b): b is { name: string; tone: string; icon: string } => !!b),
 );
+// ---- Practice: one big picture and one short line per move.
+const lesson = computed(() => {
+  switch (hud.lesson) {
+    case 'bump':
+      return { img: poseBump, name: 'Bump', how: body.value ? 'Join both hands, low' : 'Press K' };
+    case 'set':
+      return { img: poseSet, name: 'Set', how: body.value ? 'Both hands up high' : 'Press ↑' };
+    case 'dig':
+      return { img: poseSquat, name: 'Dig', how: body.value ? 'Squat down low' : 'Press ↓' };
+    case 'smash':
+      return { img: poseSmash, name: 'Smash', how: body.value ? 'Swing one hand' : 'Press F' };
+    case 'step':
+      return {
+        img: null,
+        name: 'Move',
+        how: body.value ? 'Step to the glowing ring' : 'Press ← or → to the glowing ring',
+      };
+    default:
+      return null;
+  }
+});
+
+// ---- Choices on the title screen; each button steps to its next value.
+const voiceNames: Readonly<Record<VoiceChoice, string>> = {
+  en: 'English',
+  ta: 'தமிழ்',
+  off: 'Off',
+};
+function nextVoice() {
+  const order: readonly VoiceChoice[] = ['en', 'ta', 'off'];
+  settings.voice = order[(order.indexOf(settings.voice) + 1) % order.length]!;
+  actions.tryVoice();
+}
+const voiceNote = computed(() => {
+  if (settings.voice === 'off' || hud.voice === 'ok') return '';
+  return hud.voice === 'english'
+    ? 'This device has no Tamil voice, so the game speaks English.'
+    : 'This device has no voice. Follow the tips on the screen.';
+});
+
+// ---- Turns.
+const typing = ref(false);
+const typed = ref('');
+const nameInput = ref<HTMLInputElement | null>(null);
+function toggleTurns() {
+  settings.turns = !settings.turns;
+  if (settings.turns && !current.value) newPlayer(false);
+}
+function newPlayer(ask = true) {
+  addPlayer();
+  if (!ask) return;
+  if (hud.canAsk && settings.voice !== 'off') actions.askName();
+  else void typeName();
+}
+async function typeName() {
+  typed.value = isUnnamed(current.value) ? '' : current.value;
+  typing.value = true;
+  await nextTick();
+  nameInput.value?.focus();
+}
+function saveName() {
+  nameCurrent(typed.value);
+  typing.value = false;
+  remote.focusPrimary();
+}
+/** Letters typed into the name must not play the game. */
+function keepKeys(e: KeyboardEvent) {
+  e.stopPropagation();
+  if (e.key !== 'Escape') return;
+  typing.value = false;
+  remote.focusPrimary();
+}
+const nameNote = computed(() => {
+  switch (turnState.asking) {
+    case 'asking':
+    case 'listening':
+      return 'Say your name now';
+    case 'missed':
+      return `I didn't catch that. Playing as ${current.value}`;
+    default:
+      return '';
+  }
+});
+const last = computed(() => (settings.turns ? turnState.last : null));
+const medals = ['🥇', '🥈', '🥉'];
+const place = (i: number) => medals[i] ?? String(i + 1);
+function again(name: string) {
+  choose(name);
+  emit('start');
+}
+
+const root = ref<HTMLElement | null>(null);
+const remote = useRemoteRows(root, {
+  // In a round the arrows play the game; only camera practice has a button.
+  active: () => title.value || over.value || (teaching.value && body.value),
+  enterPresses: () => body.value,
+});
+watch(
+  [title, over, () => teaching.value && body.value],
+  ([t, o, p]) => {
+    typing.value = false;
+    if (t || o || p) remote.focusPrimary();
+  },
+  { immediate: true, flush: 'post' },
+);
+
 const fmt = (n: number) => n.toLocaleString('en-IN');
 </script>
 
 <template>
-  <div class="wv" :class="{ menu: title || over }" :data-state="phase">
+  <div ref="root" class="wv" :class="{ menu: title || over }" :data-state="phase">
     <div v-if="title" v-fit-screen class="fit-box">
       <section class="card intro" data-testid="wv-title">
         <p class="eyebrow">MotionPlay sports</p>
         <h1>WALL <span>VOLLEY</span></h1>
         <p class="mode"><b>Endless Rally</b> · Training Arena</p>
-        <p class="copy">
-          Keep the ball going against the wall. Hit the glowing rings for big points.
-        </p>
-        <ul class="moves" aria-label="Moves">
+        <ul v-if="!settings.turns" class="moves" aria-label="Moves">
           <li v-for="m in moves" :key="m.name" :class="m.tone">
             <img :src="m.img" alt="" />
             <b>{{ m.name }}</b>
             <span :class="{ key: !body }">{{ m.how }}</span>
           </li>
         </ul>
-        <p class="steer">
-          <template v-if="body">Step left and right to reach the ball. Lean to aim.</template>
-          <template v-else><kbd>←</kbd><kbd>→</kbd> move · hold to run</template>
-        </p>
-        <p v-if="body" class="camera" :class="{ ok: hint === 'ok' }" data-testid="wv-camera">
+        <div v-else class="turns" data-testid="wv-turns">
+          <p class="turn-now">
+            <span>Next up</span><b data-testid="wv-current">{{ current }}</b>
+            <em v-if="nameNote" role="status" data-testid="wv-name-note">{{ nameNote }}</em>
+          </p>
+          <form v-if="typing" class="type" @submit.prevent="saveName">
+            <input
+              ref="nameInput"
+              v-model="typed"
+              data-testid="wv-name-input"
+              :maxlength="nameLength"
+              aria-label="Player name"
+              placeholder="Type a name"
+              autocomplete="off"
+              enterkeyhint="done"
+              @keydown="keepKeys"
+            />
+            <button type="submit" class="chip" data-testid="wv-name-save">OK</button>
+          </form>
+          <template v-else>
+            <div class="chips" data-row role="group" aria-label="Whose turn">
+              <button
+                v-for="p in turnState.data.players"
+                :key="p.name"
+                type="button"
+                class="chip name"
+                :aria-pressed="p.name === current"
+                @click="choose(p.name)"
+              >
+                {{ p.name }}<small v-if="p.rounds">{{ p.rally }}</small>
+              </button>
+            </div>
+            <div class="chips" data-row>
+              <button type="button" class="chip" data-testid="wv-new-player" @click="newPlayer()">
+                + New player
+              </button>
+              <button type="button" class="chip" data-testid="wv-type-name" @click="typeName">
+                Type name
+              </button>
+              <button
+                v-if="turnState.data.players.length > 1"
+                type="button"
+                class="chip"
+                @click="
+                  clearPlayers();
+                  newPlayer(false);
+                "
+              >
+                Clear all
+              </button>
+            </div>
+          </template>
+        </div>
+        <p v-if="!body" class="steer"><kbd>←</kbd><kbd>→</kbd> move · hold to run</p>
+        <p v-else class="camera" :class="{ ok: hint === 'ok' }" data-testid="wv-camera">
           {{ hint === 'ok' ? 'Raise a hand to start' : tracking.text }}
         </p>
-        <div class="actions">
-          <button type="button" class="btn play" data-testid="wv-start" @click="emit('start')">
+        <div class="chips options" data-row role="group" aria-label="Choices">
+          <button type="button" class="chip" data-testid="wv-players" @click="toggleTurns">
+            <small>Players</small>{{ settings.turns ? 'Take turns' : 'Just me' }}
+          </button>
+          <button type="button" class="chip" data-testid="wv-voice" @click="nextVoice">
+            <small>Voice</small>{{ voiceNames[settings.voice] }}
+          </button>
+          <button
+            type="button"
+            class="chip"
+            data-testid="wv-practice"
+            @click="settings.practice = !settings.practice"
+          >
+            <small>Practice first</small>{{ settings.practice ? 'On' : 'Off' }}
+          </button>
+        </div>
+        <p v-if="voiceNote" class="note" data-testid="wv-voice-note">{{ voiceNote }}</p>
+        <div class="actions" data-row>
+          <button
+            type="button"
+            class="btn play"
+            data-primary
+            data-testid="wv-start"
+            @click="emit('start')"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
             PLAY
             <small v-if="!body">Enter ↵</small>
           </button>
-          <div v-if="hud.best" class="best-chip">
+          <div v-if="hud.best && !settings.turns" class="best-chip">
             <span>Best rally</span><b>{{ hud.best }}</b>
           </div>
         </div>
@@ -148,8 +345,24 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           </svg>
         </div>
         <h1 class="headline">{{ headline }}</h1>
-        <p class="mode"><b>Endless Rally</b> · Training Arena</p>
-        <div class="stats">
+        <p class="mode">
+          <template v-if="last"
+            ><b>{{ last.leads ? 'First place tonight!' : `Place ${last.rank} tonight` }}</b
+            >{{ hud.newBest ? ' · New best rally!' : '' }}</template
+          >
+          <template v-else><b>Endless Rally</b> · Training Arena</template>
+        </p>
+        <ol v-if="last" class="board" data-testid="wv-board">
+          <li
+            v-for="(p, i) in board.slice(0, 5)"
+            :key="p.name"
+            :class="{ me: p.name === last.name }"
+          >
+            <span>{{ place(i) }}</span><b>{{ p.name }}</b
+            ><strong>{{ p.rally }}</strong>
+          </li>
+        </ol>
+        <div v-else class="stats">
           <div>
             <span>Final score</span><b>{{ fmt(score) }}</b>
           </div>
@@ -163,7 +376,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <span>Targets hit</span><b class="orange">{{ hud.targets }}</b>
           </div>
         </div>
-        <ul v-if="badges.length" class="badges">
+        <ul v-if="badges.length && !last" class="badges">
           <li v-for="b in badges" :key="b.name" :class="b.tone">
             <i aria-hidden="true">
               <svg viewBox="0 0 24 24">
@@ -185,34 +398,113 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <span>{{ b.name }}</span>
           </li>
         </ul>
-        <div class="actions">
-          <button type="button" class="btn play" data-testid="wv-again" @click="emit('start')">
+        <p v-if="last" class="turn-now">
+          <span>Next up</span><b data-testid="wv-next">{{ current }}</b>
+          <em v-if="nameNote" role="status">{{ nameNote }}</em>
+        </p>
+        <div class="actions" data-row>
+          <button
+            type="button"
+            class="btn play"
+            data-primary
+            data-testid="wv-again"
+            @click="emit('start')"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 3.5v5h-5" class="stroke" />
             </svg>
-            AGAIN
+            {{ last ? 'NEXT' : 'AGAIN' }}
             <small v-if="!body">Enter ↵</small>
           </button>
-          <p v-if="body" class="camera" :class="{ ok: hint === 'ok' }">
-            {{ hint === 'ok' ? 'Raise a hand to play again' : tracking.text }}
-          </p>
+          <template v-if="last">
+            <button
+              v-if="last.name !== current"
+              type="button"
+              class="chip"
+              data-testid="wv-same-player"
+              @click="again(last.name)"
+            >
+              {{ last.name }} again
+            </button>
+            <button type="button" class="chip" @click="newPlayer()">+ New player</button>
+            <button type="button" class="chip" @click="typeName">Type name</button>
+          </template>
         </div>
+        <form v-if="last && typing" class="type" @submit.prevent="saveName">
+          <input
+            ref="nameInput"
+            v-model="typed"
+            :maxlength="nameLength"
+            aria-label="Player name"
+            placeholder="Type a name"
+            autocomplete="off"
+            enterkeyhint="done"
+            @keydown="keepKeys"
+          />
+          <button type="submit" class="chip">OK</button>
+        </form>
+        <p v-if="body" class="camera" :class="{ ok: hint === 'ok' }">
+          {{
+            hint !== 'ok'
+              ? tracking.text
+              : last
+                ? `${current}, raise a hand to start`
+                : 'Raise a hand to play again'
+          }}
+        </p>
       </section>
       <div v-if="hud.newBest" class="confetti" aria-hidden="true">
         <i v-for="n in 24" :key="n" :style="{ '--n': n }"></i>
       </div>
     </div>
 
+    <div v-if="waiting" class="waiting" data-testid="wv-paused" role="status">
+      <svg viewBox="0 0 200 150" aria-hidden="true">
+        <path
+          d="M100 44 L100 92 M100 54 L74 40 L56 22 M100 54 L126 40 L144 22 M100 92 L86 122 L82 146 M100 92 L114 122 L118 146"
+        />
+        <circle cx="100" cy="30" r="11" />
+      </svg>
+      <h1>{{ hint === 'ok' ? 'GET READY!' : 'PAUSED' }}</h1>
+      <p>{{ hint === 'ok' ? 'Here we go again' : tracking.text }}</p>
+    </div>
+
+    <template v-if="teaching && lesson">
+      <div class="panel practice" data-testid="wv-practice-card" :data-lesson="hud.lesson">
+        <p>Practice {{ hud.lessonNumber }} of {{ lessons.length }}</p>
+        <img v-if="lesson.img" :src="lesson.img" alt="" />
+        <svg v-else class="arrows" viewBox="0 0 64 32" aria-hidden="true">
+          <path d="M22 4L8 16l14 12M42 4l14 12-14 12M8 16h48" />
+        </svg>
+        <b>{{ lesson.name }}</b>
+        <span>{{ lesson.how }}</span>
+      </div>
+      <div class="skip" data-row>
+        <button
+          type="button"
+          class="chip"
+          data-primary
+          data-testid="wv-skip"
+          @click="actions.skipPractice()"
+        >
+          Skip practice
+        </button>
+      </div>
+    </template>
+
     <template v-if="playing">
-      <div class="panel score-box" data-testid="wv-score">
+      <div v-if="!teaching" class="panel score-box" data-testid="wv-score">
         <div class="cell">
           <span>Score</span><b>{{ fmt(score) }}</b>
         </div>
         <div class="cell level">
           <span>Level</span><b>{{ hud.level }}</b>
         </div>
+        <div v-if="hud.player" class="cell who">
+          <span>Player</span><b>{{ hud.player }}</b>
+        </div>
       </div>
-      <div class="time">
+      <div v-if="!teaching" class="time">
         <div class="panel clock" :class="{ low: hud.left <= 10 }">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="13" r="8.5" />
@@ -222,7 +514,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         </div>
         <span>Time left</span>
       </div>
-      <div class="right">
+      <div v-if="!teaching" class="right">
         <div class="panel rally-box">
           <div class="cell">
             <span class="green">Rally</span><b>{{ hud.rally }}</b>
@@ -245,7 +537,8 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
               <circle cx="100" cy="30" r="11" />
             </g>
           </svg>
-          <div>
+          <i v-if="tracking.ok" class="dot" aria-label="The camera sees you"></i>
+          <div v-else>
             <b><i class="dot"></i>{{ tracking.text }}</b>
             <span>{{ tracking.detail }}</span>
           </div>
@@ -385,7 +678,7 @@ ul {
 h1 {
   font-family: var(--display);
   font-weight: 400;
-  font-size: calc(10 * var(--u));
+  font-size: calc(8.6 * var(--u));
   line-height: 0.92;
   transform: skewX(-8deg);
   color: var(--gold);
@@ -407,11 +700,210 @@ h1 span {
 .mode b {
   color: var(--green);
 }
-.copy {
-  font-size: calc(2.1 * var(--u));
-  font-weight: 600;
-  color: #cfe0ff;
-  max-width: calc(54 * var(--u));
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.9 * var(--u));
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.9 * var(--u));
+  min-height: 40px;
+  padding: calc(0.7 * var(--u)) calc(1.6 * var(--u));
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  font-size: calc(2 * var(--u));
+  cursor: pointer;
+  pointer-events: auto;
+}
+.chip small {
+  font-size: 0.78em;
+  font-weight: 700;
+  color: #9cc8ff;
+}
+.chip[aria-pressed='true'] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #2b1a00;
+}
+.chip[aria-pressed='true'] small {
+  color: #5c3b00;
+}
+.chip:focus-visible,
+.type input:focus-visible {
+  outline: 4px solid var(--gold);
+  outline-offset: 3px;
+}
+.chip[aria-pressed='true']:focus-visible {
+  outline-color: #fff;
+}
+.note {
+  font-size: calc(1.7 * var(--u));
+  font-weight: 700;
+  color: var(--gold);
+}
+.turns {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.2 * var(--u));
+}
+.turn-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: calc(1.2 * var(--u));
+  font-size: calc(2 * var(--u));
+  font-weight: 800;
+}
+.turn-now span {
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #9cc8ff;
+}
+.turn-now b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(5 * var(--u));
+  line-height: 1;
+  color: var(--green);
+}
+.turn-now em {
+  font-style: normal;
+  color: var(--gold);
+}
+.type {
+  display: flex;
+  gap: calc(1 * var(--u));
+  pointer-events: auto;
+}
+.type input {
+  width: calc(30 * var(--u));
+  min-height: 44px;
+  padding: calc(0.8 * var(--u)) calc(1.4 * var(--u));
+  border-radius: calc(1.2 * var(--u));
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  font-size: calc(2.4 * var(--u));
+}
+.board {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.6 * var(--u));
+}
+.board li {
+  display: grid;
+  grid-template-columns: calc(4 * var(--u)) 1fr auto;
+  align-items: center;
+  padding: calc(0.5 * var(--u)) calc(1.6 * var(--u)) calc(0.5 * var(--u)) calc(0.8 * var(--u));
+  border-radius: calc(1.2 * var(--u));
+  background: rgba(255, 255, 255, 0.07);
+  border: 2px solid transparent;
+  font-size: calc(2.6 * var(--u));
+}
+.board li.me {
+  border-color: var(--gold);
+}
+.board span {
+  text-align: center;
+  font-weight: 800;
+}
+.board strong {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.3em;
+  line-height: 1;
+  color: var(--green);
+}
+/* ---- Waiting for the player to come back ---- */
+.waiting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1.6 * var(--u));
+  text-align: center;
+  background: rgba(6, 10, 36, 0.72);
+}
+.waiting svg {
+  width: calc(26 * var(--u));
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.waiting p {
+  font-size: calc(4.4 * var(--u));
+  font-weight: 800;
+}
+/* ---- Practice ---- */
+.practice {
+  left: calc(2.2 * var(--u));
+  top: calc(1.8 * var(--u));
+  width: calc(25 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(0.7 * var(--u));
+  padding: calc(1.4 * var(--u));
+  text-align: center;
+  border-color: var(--gold);
+}
+.practice p {
+  font-size: calc(1.7 * var(--u));
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9cc8ff;
+}
+.practice img {
+  width: calc(19 * var(--u));
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: calc(1.2 * var(--u));
+}
+.practice .arrows {
+  width: calc(15 * var(--u));
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: bob 1.4s ease-in-out infinite;
+}
+.practice b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(4.6 * var(--u));
+  line-height: 1;
+  color: var(--gold);
+}
+.practice span {
+  font-size: calc(2.4 * var(--u));
+  font-weight: 800;
+}
+.skip {
+  position: absolute;
+  right: calc(2.2 * var(--u));
+  bottom: calc(2.2 * var(--u));
+}
+.score-box .who b {
+  font-size: calc(3 * var(--u));
+  line-height: 1.4;
+  color: var(--green);
 }
 .moves {
   display: grid;
@@ -1063,6 +1555,7 @@ kbd {
   }
   .dot,
   .cue-icon,
+  .practice .arrows,
   .confetti i {
     animation: none;
   }

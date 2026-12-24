@@ -15,7 +15,7 @@
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
  *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
  *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...]}
- *                {"t":"voice","state":"ready","speak","listen"}   after hello
+ *                {"t":"voice","state":"ready","speak","listen","langs"?}   after hello
  *                {"t":"voice","state":"spoken"|"heard"|"none"|"error","id","texts"?,"code"?}
  *                {"t":"photo","id","data"}       data:image/jpeg;base64,... or null
  *                {"t":"link","state","url"?,"address"?,"tv"?,"phone"?,"note"?}
@@ -74,6 +74,8 @@ export type NativeMessage =
       readonly state: 'ready';
       readonly speak: boolean;
       readonly listen: boolean;
+      /** Languages (two letters) the device's voice can speak; missing from older apps. */
+      readonly langs?: readonly string[];
     }
   | {
       readonly t: 'voice';
@@ -164,8 +166,20 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
   }
   if (o['t'] === 'voice') {
     const state = o['state'];
-    if (state === 'ready')
-      return { t: 'voice', state, speak: o['speak'] === true, listen: o['listen'] === true };
+    if (state === 'ready') {
+      const langs = Array.isArray(o['langs'])
+        ? (o['langs'] as unknown[]).filter(
+            (l): l is string => typeof l === 'string' && /^[a-z]{2,3}$/.test(l),
+          )
+        : undefined;
+      return {
+        t: 'voice',
+        state,
+        speak: o['speak'] === true,
+        listen: o['listen'] === true,
+        ...(langs ? { langs } : {}),
+      };
+    }
     if (state !== 'spoken' && state !== 'heard' && state !== 'none' && state !== 'error')
       return null;
     const id = o['id'];

@@ -45,6 +45,8 @@ const router = useRouter();
 const entry = useAppInfo().games.find((g) => g.id === route.params['id'])!; // checked by the router
 const source = parseSourceQuery(route.query['source']) ?? (entry.titleMenu ? 'keyboard' : null);
 const overlay = shallowRef<GameDefinition['overlay']>();
+/** This game continues by itself when the player is back, and shows its own pause screen. */
+const autoResume = entry.autoResume === true && source !== 'keyboard';
 const previewTarget = shallowRef<HTMLElement | null>(null);
 function mountPreview(el: HTMLElement | null): void {
   previewTarget.value = el;
@@ -96,7 +98,10 @@ const secondsLeft = computed(() =>
 );
 /** The big message; hidden while the player must first be seen, or while playing. */
 const prompt = computed(() =>
-  state.value === 'running' && !phoneDown.value && hint.value === 'ok'
+  state.value === 'running' &&
+  !phoneDown.value &&
+  hint.value === 'ok' &&
+  !(autoResume && round.value.phase === 'paused')
     ? describePhase(round.value.phase, keyboard !== null)
     : null,
 );
@@ -116,6 +121,7 @@ const hintText = computed(() => {
     return people.value?.people === 1
       ? 'Paused · Return to your starting spot or choose Find me again.'
       : 'Paused · Let the other person step aside, then return to your spot.';
+  if (autoResume && overlay.value && round.value.phase === 'paused') return '';
   return describeHint(hint.value);
 });
 
@@ -312,6 +318,27 @@ function attachVideo(c: BodyCamera): void {
   if (video.paused) void video.play().catch(() => undefined);
 }
 
+/** Back in view this long, a paused player goes on by themselves. */
+const AUTO_RESUME_MS = 1200;
+/** Alone in view but not taken for the player (they came back to another spot) this long: it is them. */
+const TAKE_BACK_MS = 2000;
+let strangerSince: number | null = null;
+/** Auto-resume games: a player who came back somewhere else is followed again without a button. */
+function welcomeBack(c: BodyCamera): void {
+  if (!autoResume || !missingPlayer.value || people.value?.people !== 1) {
+    strangerSince = null;
+    return;
+  }
+  const now = performance.now();
+  strangerSince ??= now;
+  if (now - strangerSince < TAKE_BACK_MS) return;
+  strangerSince = null;
+  c.recentre();
+  c.lockPlayer();
+  people.value = c.getPlayerLock();
+  diagLog('player_recentre', { game: entry.id, phase: round.value.phase, auto: true });
+}
+
 function updateHud(): void {
   if (!stage) return;
   recording.value = isRemoteLogOn();
@@ -321,6 +348,7 @@ function updateHud(): void {
   if (camera) {
     const snap = camera.getStatsSnapshot();
     people.value = camera.getPlayerLock();
+    welcomeBack(camera);
     const running = state.value === 'running';
     stage.setTrackingHz(trackerRateForQuality(snap, running));
     diag.value = buildDiagnostics({
@@ -390,6 +418,7 @@ async function startGame(s: Stage): Promise<void> {
   const r = new GameRuntime(definition, {
     seed: Date.now(),
     instantKeyboard: !!keyboard && entry.instantKeyboard,
+    ...(autoResume ? { autoResumeMs: AUTO_RESUME_MS } : {}),
   });
   const game: Game = {
     cameraControls: source === 'webcam' || source === 'phone',
@@ -415,6 +444,9 @@ async function startGame(s: Stage): Promise<void> {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    get muted() {
+      return sounds.muted;
+    },
     random: r.random,
     setPanel: r.setPanel,
     showMessage: r.showMessage,

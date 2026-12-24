@@ -14,6 +14,7 @@ export type Height = 'high' | 'mid' | 'low';
 export type Phase = 'serve' | 'incoming' | 'outgoing' | 'missed' | 'over';
 export type Effect =
   | 'serve'
+  | 'throw'
   | 'hit'
   | 'perfect'
   | 'smash'
@@ -50,9 +51,27 @@ export interface Pop {
   readonly kind: 'perfect' | 'smash' | 'target' | 'combo' | 'points' | 'miss' | 'level' | 'hit';
 }
 
+/**
+ * A practice ball: one kind, always the same, slowly. It costs no life and scores nothing, and
+ * after the wall the next one waits a moment, so there is time to hear and see what to do.
+ */
+export interface Drill {
+  readonly height: Height;
+  /** The only shot that sends it back; null accepts any that suits the height. */
+  readonly shot: Shot | null;
+  /** The ball arrives away from the player, who has to step to it. */
+  readonly step: boolean;
+}
+
 /** The wall's face is at this depth; the player's hands meet the ball at `contactZ`. */
 export const wallZ = 10;
-export const contactZ = 0.45;
+export const contactZ = 0.65;
+/**
+ * The character is drawn this much larger than life, so children see their moves from across the
+ * room: with the camera in `arena.ts` it stands about 35 % taller on the screen than at first
+ * (owner request 2026-12-24). The contact heights below fit it.
+ */
+export const playerScale = 1.45;
 /** A floaty, arcade ball: slower arcs that stay in view and give small players time. */
 export const gravity = 3.6;
 /** The character's reach from side to side. */
@@ -64,7 +83,7 @@ export const wallBottom = 0.7;
 export const ballRadius = 0.24;
 export const startLives = 3;
 /** Contact height for each kind of ball. */
-export const heights: Readonly<Record<Height, number>> = { high: 2.3, mid: 1.25, low: 0.5 };
+export const heights: Readonly<Record<Height, number>> = { high: 3.2, mid: 1.74, low: 0.68 };
 /** Which shots can send each kind of ball back, and which one is perfect. */
 export const allowed: Readonly<Record<Height, readonly Shot[]>> = {
   high: ['smash', 'set'],
@@ -73,7 +92,7 @@ export const allowed: Readonly<Record<Height, readonly Shot[]>> = {
 };
 export const perfectShot: Readonly<Record<Height, Shot>> = { high: 'set', mid: 'bump', low: 'dig' };
 /** Where each shot sends the ball on the wall, before aiming. */
-const shotHeight: Readonly<Record<Shot, number>> = { set: 4.4, bump: 3.3, dig: 2.6, smash: 1.9 };
+const shotHeight: Readonly<Record<Shot, number>> = { set: 4.4, bump: 3.3, dig: 2.8, smash: 3 };
 /** A pose seen this recently still counts (covers camera delay and a pose held a little early). */
 export const poseMemory = 0.5;
 /** A swing counts for this long. */
@@ -83,6 +102,11 @@ export const early = 0.14;
 export const late = 0.3;
 /** Pause at the wall before a new ball, and after a miss. */
 const serveTime = 1.1;
+const drillServeTime = 1.7;
+/** Practice balls fly at this speed. */
+export const drillTempo = 0.6;
+/** A practice ball to step to arrives this far from the player. */
+export const drillStep = 1.7;
 const missTime = 1.5;
 /** Points. */
 export const points = { hit: 10, perfect: 40, smash: 60, target: 100 } as const;
@@ -144,11 +168,17 @@ export class Rally {
   /** Last shot played (for the character's animation) and when. */
   lastShot: Shot | null = null;
   lastShotTime = -10;
+  /** It was the matching shot for its ball. */
+  lastPerfect = false;
   /** Where the last outgoing ball meets the wall. */
   aimPoint: Vec = { x: 0, y: 3, z: wallZ };
   /** Where the last ball hit the wall, and when (for the flash). */
   wallHit: Vec | null = null;
   wallHitTime = -10;
+  /** Practice: the ball to play now; null in the real game. */
+  drill: Drill | null = null;
+  /** Speed of the ball's flight: 1 as designed, lower is slower (same path, more time). */
+  tempo = 1;
   readonly targets: Target[] = [];
   readonly pops: Pop[] = [];
   private readonly seen: Record<Shot, number> = { set: -10, bump: -10, dig: -10, smash: -10 };
@@ -179,7 +209,24 @@ export class Rally {
 
   /** Seconds until the incoming ball reaches the player (negative once it has passed). */
   get timeToContact(): number {
-    return this.phase === 'incoming' ? this.arrivalTime - this.flight : Infinity;
+    return this.phase === 'incoming' ? (this.arrivalTime - this.flight) / this.speed : Infinity;
+  }
+  private get speed(): number {
+    return this.drill ? drillTempo : this.tempo;
+  }
+
+  /** The game stopped for a while (the player left the view): the ball starts from the wall again. */
+  restart(): void {
+    if (this.phase === 'incoming' || this.phase === 'outgoing' || this.phase === 'serve')
+      this.toServe();
+  }
+
+  /** Practice: the ball to play from the next serve on (this one, if it waits at the wall). */
+  setDrill(drill: Drill): void {
+    this.drill = drill;
+    if (this.phase !== 'serve') return;
+    this.phaseTime = 0;
+    this.pickArrival();
   }
 
   /** What the player should do next: the shot for this ball and which way to move. */
@@ -188,7 +235,7 @@ export class Rally {
     const dx = this.arrival.x - this.x;
     const far = Math.abs(dx) > reach(this.level) * 0.7;
     return {
-      shot: perfectShot[this.height],
+      shot: this.drill?.shot ?? perfectShot[this.height],
       move: far ? (dx < 0 ? 'left' : 'right') : null,
       now: this.phase === 'incoming' && this.timeToContact < 0.8,
     };
@@ -224,7 +271,8 @@ export class Rally {
     switch (this.phase) {
       case 'serve':
         this.ball.z = wallZ - ballRadius;
-        if (this.phaseTime >= serveTime) this.throwBall({ ...this.ball });
+        if (this.phaseTime >= (this.drill ? drillServeTime : serveTime))
+          this.throwBall({ ...this.ball });
         break;
       case 'incoming':
         this.fly(dt);
@@ -257,7 +305,8 @@ export class Rally {
     }
   }
 
-  private fly(dt: number): void {
+  private fly(real: number): void {
+    const dt = this.phase === 'missed' ? real : real * this.speed;
     this.flight += dt;
     this.velocity.y -= gravity * dt;
     this.ball.x += this.velocity.x * dt;
@@ -287,13 +336,24 @@ export class Rally {
   }
 
   private pickArrival(): void {
+    this.arrivalTime = flightTime(this.level);
+    if (this.drill) {
+      const { height, step } = this.drill;
+      this.height = height;
+      const side = this.x > 0 ? -1 : 1;
+      this.arrival = {
+        x: clamp(this.x + (step ? side * drillStep : 0), -courtHalf, courtHalf),
+        y: heights[height],
+        z: contactZ,
+      };
+      return;
+    }
     this.height = this.pickHeight();
     const spread = Math.min(courtHalf - 0.3, 0.9 + this.level * 0.3);
     // Not straight at the player every time: a ball to run to, but never two far ones in a row.
     let x = (this.random() * 2 - 1) * spread;
     if (Math.abs(x - this.x) > spread && this.random() < 0.5) x = (x + this.x) / 2;
     this.arrival = { x, y: heights[this.height], z: contactZ };
-    this.arrivalTime = flightTime(this.level);
   }
 
   private throwBall(from: Vec): void {
@@ -302,6 +362,7 @@ export class Rally {
     this.flight = 0;
     Object.assign(this.ball, from);
     Object.assign(this.velocity, launch(from, this.arrival, this.arrivalTime));
+    this.signal('throw', { ...this.arrival });
   }
 
   private tryContact(): void {
@@ -310,7 +371,8 @@ export class Rally {
     const now = this.time;
     const fresh = (shot: Shot) =>
       now - this.seen[shot] <= (shot === 'smash' ? swingMemory : poseMemory);
-    const options = allowed[this.height].filter(fresh);
+    const only = this.drill?.shot;
+    const options = (only ? [only] : allowed[this.height]).filter(fresh);
     if (!options.length) return;
     if (Math.abs(this.ball.x - this.x) > reach(this.level)) return;
     const perfect = perfectShot[this.height];
@@ -321,7 +383,16 @@ export class Rally {
         : options[0]!;
     // A swing or pose is used once.
     this.seen[shot] = -10;
-    this.hit(shot, shot === perfect);
+    if (this.drill) this.practiceHit(shot);
+    else this.hit(shot, shot === perfect);
+  }
+
+  private practiceHit(shot: Shot): void {
+    this.lastShot = shot;
+    this.lastShotTime = this.time;
+    this.pop('GREAT!', 'perfect');
+    this.signal(shot === 'smash' ? 'smash' : 'perfect', { ...this.ball });
+    this.sendBack(shot, true);
   }
 
   private hit(shot: Shot, perfect: boolean): void {
@@ -357,6 +428,11 @@ export class Rally {
       this.pop('LEVEL ' + level, 'level');
       this.signal('level');
     }
+    this.sendBack(shot, perfect);
+  }
+
+  private sendBack(shot: Shot, perfect: boolean): void {
+    this.lastPerfect = perfect;
     // Aim: where the character stands, pushed by leaning; a good shot is drawn to a near target.
     let x = clamp(this.x * 1.2 + this.aim * 1.8, -wallHalf + 0.3, wallHalf - 0.3);
     let y = shotHeight[shot] + (this.random() - 0.5) * 0.4;
@@ -388,6 +464,10 @@ export class Rally {
     this.wallHit = { ...this.ball };
     this.wallHitTime = this.time;
     this.signal('wall', { ...this.ball });
+    if (this.drill) {
+      this.toServe();
+      return;
+    }
     for (const t of this.targets) {
       if (t.hitAge !== null) continue;
       if (Math.hypot(t.x - this.ball.x, t.y - this.ball.y) > t.r + ballRadius * 0.5) continue;
@@ -405,6 +485,13 @@ export class Rally {
   }
 
   private miss(): void {
+    if (this.drill) {
+      this.phase = 'missed';
+      this.phaseTime = 0;
+      this.pop('TRY AGAIN!', 'miss');
+      this.signal('miss', { ...this.ball });
+      return;
+    }
     this.lives--;
     this.rally = 0;
     this.phase = 'missed';

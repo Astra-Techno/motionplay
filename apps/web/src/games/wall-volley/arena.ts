@@ -8,7 +8,6 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { TrailMesh } from '@babylonjs/core/Meshes/trailMesh';
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
@@ -23,6 +22,7 @@ import { ballRadius, contactZ, wallZ, type Effect, type Rally, type Shot, type V
 import { volleyPlayer } from './player';
 import type { PoseRead } from './poses';
 import type { PlayerModel } from './model';
+import { ballTrail } from './trail';
 
 const HEX = {
   navy: '#0c1638',
@@ -34,6 +34,8 @@ const HEX = {
   court: '#2f63ff',
 };
 const DISPLAY_FONT = "'Lilita One', 'Arial Black', Impact, sans-serif";
+/** How much the ball lights itself: bright all round, still a little shaded so it looks round. */
+const ballGlow = 0.62;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => clamp01(v) ** 2 * (3 - 2 * clamp01(v));
 
@@ -522,27 +524,50 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   });
   const ballMat = new StandardMaterial('wv ball', scene);
   ballMat.diffuseTexture = ballTex;
-  ballMat.emissiveColor.set(0.32, 0.32, 0.34);
+  ballMat.emissiveColor.setAll(ballGlow);
   ballMat.specularColor.setAll(0.6);
   ballMat.specularPower = 40;
   const ball = B.CreateSphere('wv ball', { diameter: ballRadius * 2, segments: 20 }, scene);
   ball.material = ballMat;
   stage.addShadowCaster(ball);
-  const trailMat = glowMat(stage, 'wv trail', '#bfe9ff', 1);
-  trailMat.alpha = 0.32;
-  const trailBase = B.CreateSphere('wv trail', { diameter: ballRadius * 2, segments: 8 }, scene);
-  trailBase.material = trailMat;
-  trailBase.isVisible = false;
-  const trailCount = lite ? 5 : 10;
-  const trail = Array.from({ length: trailCount }, () => trailBase.createInstance('wv trail'));
-  const history: Vector3[] = Array.from({ length: trailCount * 2 }, () => new Vector3(0, -5, 0));
-  // A soft ribbon behind the ball on the fuller tiers.
-  const ribbonMat = glowMat(stage, 'wv ribbon', '#9fdcff', 0.9);
-  ribbonMat.alpha = 0.28;
-  ribbonMat.alphaMode = Constants.ALPHA_ADD;
-  ribbonMat.backFaceCulling = false;
-  const ribbon = lite ? null : new TrailMesh('wv ribbon', ball, scene, ballRadius * 1.5, 26, true);
-  if (ribbon) ribbon.material = ribbonMat;
+  const trail = ballTrail(scene, camera);
+  const trailColors = {
+    normal: Color3.FromHexString('#6fdcff'),
+    perfect: Color3.FromHexString('#ffd84a'),
+    smash: Color3.FromHexString('#ff7a1e'),
+  };
+  // A soft light around the ball lifts it off the bright wall behind it.
+  const haloTex = canvasTexture(
+    stage,
+    'wv halo',
+    128,
+    128,
+    (ctx, w, h) => {
+      // Clear in the middle, so the ball itself keeps its colours.
+      const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.13, w / 2, h / 2, w * 0.5);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.12, 'rgba(255,255,255,1)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    },
+    true,
+  );
+  const haloMat = glowMat(stage, 'wv halo', '#ffffff', 1);
+  haloMat.diffuseColor.setAll(1);
+  haloMat.diffuseTexture = haloTex;
+  haloMat.useAlphaFromDiffuseTexture = true;
+  haloMat.alpha = 0.75;
+  const halo = B.CreatePlane('wv halo', { size: ballRadius * 6 }, scene);
+  halo.material = haloMat;
+  halo.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  halo.isPickable = false;
+  // The light shines through the player, who stands between the camera and an arriving ball.
+  haloMat.depthFunction = Constants.ALWAYS;
+  haloMat.disableDepthWrite = true;
+  halo.alphaIndex = 1000;
+  let smashSpark = 0;
   ball.rotationQuaternion = Quaternion.Identity();
   const spinQ = new Quaternion();
   const spinAxis = new Vector3();
@@ -669,6 +694,8 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   const look = new Vector3();
 
   function signal(effect: Effect, at?: Vec) {
+    // Each flight draws its own trail, from the hands outwards.
+    if (effect === 'hit' || effect === 'perfect' || effect === 'smash') trail.clear();
     if (!at) {
       if (effect === 'combo' || effect === 'level') excite = 1;
       return;
@@ -738,14 +765,16 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     }
     camX += (r.x * 0.3 - camX) * (1 - Math.exp(-dt * 3));
     // The view drifts up a little with a high ball, so its arc stays on screen.
-    const lift = reducedMotion ? 0 : Math.max(0, Math.min(1.1, (r.ball.y - 3.5) * 0.35));
+    const lift = reducedMotion ? 0 : Math.max(0, Math.min(0.8, (r.ball.y - 4.2) * 0.35));
     camY += (lift - camY) * (1 - Math.exp(-dt * 2.5));
     shake = Math.max(0, shake - dt * 0.6);
     punch = Math.max(0, punch - dt * 2.2);
     const jolt = shake * Math.sin(clock * 70);
-    const intro = preview && !reducedMotion ? Math.sin(clock * 0.25) * 1.2 : 0;
-    camera.position.set(camX + intro + jolt, 3.2 + camY * 0.4 + jolt * 0.5, -6.5 + punch * 0.5);
-    look.set(camX * 0.4 + intro * 0.3, 1.25 + camY, wallZ);
+    // Between rounds the card covers the left side, so the player stands to the right of it.
+    const aside = preview && aspect > 1.2 ? -2.6 : 0;
+    const intro = aside + (preview && !reducedMotion ? Math.sin(clock * 0.25) * 0.5 : 0);
+    camera.position.set(camX + intro + jolt, 3.3 + camY * 0.4 + jolt * 0.5, -7 + punch * 0.5);
+    look.set(camX * 0.4 + intro * 0.9, 0.7 + camY, wallZ);
     camera.setTarget(look);
     camera.fov *= 1 - 0.05 * Math.sin(Math.min(1, punch) * Math.PI * 0.5);
 
@@ -767,28 +796,45 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     // A quick squash on contact.
     squashAge += dt;
     const sq = squashAge < 0.14 ? Math.sin((squashAge / 0.14) * Math.PI) * 0.22 : 0;
-    ball.scaling.set(1 + sq * 0.5, 1 + sq * 0.5, 1 - sq);
+    // Drawn a little larger towards the wall, where a true-size ball is only a dot on a TV.
+    const size = 1.12 + 0.5 * clamp01(r.ball.z / wallZ);
+    ball.scaling.set(size * (1 + sq * 0.5), size * (1 + sq * 0.5), size * (1 - sq));
     const serving = r.phase === 'serve';
     const smashing = r.phase === 'outgoing' && r.lastShot === 'smash';
-    const glow = serving ? 0.32 + 0.3 * (0.5 + 0.5 * Math.sin(clock * 10)) : 0.32;
-    if (smashing) ballMat.emissiveColor.set(0.75, 0.38, 0.12);
-    else ballMat.emissiveColor.set(glow, glow, glow + 0.02);
-    if (ribbon) {
-      ribbon.isVisible = !serving && showBall;
-      ribbonMat.emissiveColor.set(smashing ? 1 : 0.62, smashing ? 0.55 : 0.86, smashing ? 0.25 : 1);
+    const pulse = 0.5 + 0.5 * Math.sin(clock * 10);
+    const glow = serving && !reducedMotion ? ballGlow + 0.3 * pulse : ballGlow;
+    if (smashing) ballMat.emissiveColor.set(1, 0.72, 0.4);
+    else ballMat.emissiveColor.setAll(glow);
+    const color = smashing
+      ? trailColors.smash
+      : r.phase === 'outgoing' && r.lastPerfect
+        ? trailColors.perfect
+        : trailColors.normal;
+    halo.setEnabled(showBall);
+    // Just behind the ball as the camera sees it.
+    look.copyFrom(ball.position).subtractInPlace(camera.position).normalize();
+    halo.position.copyFrom(ball.position).addInPlace(look.scaleInPlace(ballRadius));
+    // It turns gold when it is time to play the ball.
+    const due = r.phase === 'incoming' && r.timeToContact < 0.45;
+    halo.scaling.setAll(size * (smashing ? 1.35 : due ? 1.25 : 1));
+    haloMat.emissiveColor.copyFrom(due ? trailColors.perfect : color);
+    if (serving || !showBall || r.phase === 'missed') trail.clear();
+    else
+      trail.draw(dt, r.ball, {
+        color,
+        // Most flights go straight away from the camera, so only a long trail shows behind the ball.
+        life: smashing ? 0.75 : 0.45 + Math.min(0.25, speed * 0.025),
+        width: ballRadius * 2 * size * (smashing ? 1.5 : 1.1),
+        strength: smashing ? 1 : 0.85,
+      });
+    // A smash sheds sparks all the way to the wall.
+    if (smashing && dt > 0) {
+      smashSpark += dt;
+      if (smashSpark > 0.035) {
+        smashSpark = 0;
+        burst(2, 1, r.ball, 0.8);
+      }
     }
-    const oldest = history.pop()!;
-    history.unshift(oldest.set(r.ball.x, r.ball.y, r.ball.z));
-    const fast = r.phase === 'outgoing' && r.lastShot === 'smash';
-    trailMat.emissiveColor = Color3.FromHexString(fast ? '#ffb070' : '#bfe9ff');
-    trail.forEach((t, i) => {
-      const p = history[(i + 1) * 2 - 1]!;
-      const moving = r.phase !== 'serve';
-      t.isVisible = moving;
-      t.position.copyFrom(p);
-      const s = 0.9 * (1 - i / trailCount);
-      t.scaling.setAll(s);
-    });
     ballShadow.position.set(r.ball.x, 0.015, r.ball.z);
     const hgt = Math.max(0, r.ball.y);
     ballShadow.scaling.setAll(1 + hgt * 0.35);
@@ -930,7 +976,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       flashAge = 9;
       excite = 0;
       shake = 0;
-      for (const h of history) h.set(0, -5, 0);
+      trail.clear();
       for (const group of sparks) for (const p of group) p.age = 9;
     },
   };

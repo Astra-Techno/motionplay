@@ -1,5 +1,7 @@
 import { reactive } from 'vue';
 import type { Pop, Shot } from './rally';
+import type { Lesson } from './practice';
+import type { VoiceStatus } from './speaker';
 
 /** What the overlay shows. The game writes it every frame; Vue only redraws what changed. */
 export const hud = reactive({
@@ -14,6 +16,15 @@ export const hud = reactive({
   cueMove: null as 'left' | 'right' | null,
   cueNow: false,
   pops: [] as Pop[],
+  /** The slow practice before the round; null in the real game. */
+  lesson: null as Lesson | null,
+  lessonNumber: 0,
+  /** Whose turn is being played ('' when nobody takes turns). */
+  player: '',
+  /** What the chosen voice can do on this device. */
+  voice: 'ok' as VoiceStatus,
+  /** Speech recognition is there, so a name can be said. */
+  canAsk: false,
   // Results.
   bestRally: 0,
   hits: 0,
@@ -22,6 +33,15 @@ export const hud = reactive({
   targets: 0,
   newBest: false,
 });
+
+/** What the screens' buttons ask of the game (set while it runs). */
+export const actions = {
+  skipPractice: (): void => {},
+  /** Asks the current player's name out loud. */
+  askName: (): void => {},
+  /** Says a line in the voice that was just chosen, so it can be heard. */
+  tryVoice: (): void => {},
+};
 
 const bestKey = 'wallvolley.rally.v1';
 export function loadBest(): number {
