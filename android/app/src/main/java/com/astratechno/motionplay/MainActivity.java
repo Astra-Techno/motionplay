@@ -5,6 +5,7 @@ import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -15,7 +16,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.text.InputType;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -30,9 +30,6 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
-import android.widget.ScrollView;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -43,6 +40,8 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -105,13 +104,11 @@ public class MainActivity extends ComponentActivity
     // Phone side: camera mode for a TV.
     private TvCameraSender sender;
     private volatile boolean cameraMode;
-    private FrameLayout cameraPanel;
-    private TextView panelState;
-    private TextView panelDetail;
-    private LinearLayout panelTvs;
-    private LinearLayout panelFind;
-    private EditText panelAddress;
-    private String cameraError = "";
+    private CameraPanel cameraPanel;
+    /** Whether the phone's camera really works, for the camera screen. */
+    private final CameraHealth cameraHealth = new CameraHealth(SystemClock.elapsedRealtime());
+    /** What went wrong with the typed address, shown instead of the link's state. */
+    private String linkNote = "";
 
     // Numbers the page reports (main thread).
     private int gameFps = -1;
@@ -124,7 +121,10 @@ public class MainActivity extends ComponentActivity
     private final ActivityResultLauncher<String> cameraPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 if (granted) {
-                    if (startWanted) tracker.start();
+                    if (cameraMode) cameraStarting();
+                    if (startWanted || cameraMode) tracker.start();
+                } else if (cameraMode) {
+                    cameraDenied();
                 } else {
                     sendStatus(PoseJson.status("error", "permission_denied",
                             "MotionPlay needs the camera to see your moves.", null));
@@ -263,7 +263,20 @@ public class MainActivity extends ComponentActivity
     protected void onResume() {
         super.onResume();
         hideSystemBars();
-        web.onResume();
+        if (!cameraMode) {
+            web.onResume();
+            return;
+        }
+        // Back from another app or the settings: the camera opens again, or is now allowed.
+        boolean wasDenied = cameraHealth.state(SystemClock.elapsedRealtime())
+                == CameraHealth.State.DENIED;
+        if (tracker.isRunning()) {
+            cameraStarting();
+        } else if (wasDenied && cameraAllowed()) {
+            cameraStarting();
+            startTracking();
+        }
+        renderCameraPanel();
     }
 
     @Override
@@ -362,11 +375,16 @@ public class MainActivity extends ComponentActivity
         }
     }
 
+    private boolean cameraAllowed() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
     private void startTracking() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-                == PackageManager.PERMISSION_GRANTED) {
+        if (cameraAllowed()) {
             tracker.start();
         } else {
+            if (cameraMode) cameraHealth.denied(); // until they tap Allow
             cameraPermission.launch(Manifest.permission.CAMERA);
         }
     }
@@ -406,6 +424,15 @@ public class MainActivity extends ComponentActivity
         }
         if (usingPhone()) return; // a phone is the camera now
         toPage(frame);
+    }
+
+    @Override
+    public void onPicture(Bitmap picture, PoseFrame frame, boolean mirror) {
+        if (!cameraMode) return; // only the camera screen shows it; it goes nowhere else
+        cameraPanel.preview.show(picture, frame.bodies, mirror);
+        if (cameraHealth.frame(frame.bodies.length, SystemClock.elapsedRealtime())) {
+            main.post(this::renderCameraPanel);
+        }
     }
 
     /** The newest pose to the page; an older one still waiting is dropped, never queued. */
@@ -536,8 +563,11 @@ public class MainActivity extends ComponentActivity
     private void enterCameraMode(String tvHost, int tvPort) {
         if (!cameraMode) {
             cameraMode = true;
-            cameraError = "";
+            linkNote = "";
+            cameraStarting();
             web.onPause();
+            web.setVisibility(View.INVISIBLE); // not drawn again under each camera picture
+            cameraPanel.showTvs(null, cameraActions);
             cameraPanel.setVisibility(View.VISIBLE);
             sender = new TvCameraSender(deviceName(), this);
             try {
@@ -545,7 +575,9 @@ public class MainActivity extends ComponentActivity
             } catch (Exception e) {
                 Log.w(TAG, "camera mode could not start", e);
                 sender = null;
-                panelState.setText("This phone could not use the Wi-Fi. Check it is on, then try again.");
+                cameraHealth.failed(
+                        "This phone could not use the Wi-Fi. Check it is on, then tap Try again.");
+                renderCameraPanel();
                 return;
             }
             tracker.stop();
@@ -553,7 +585,10 @@ public class MainActivity extends ComponentActivity
         }
         TvCameraSender s = sender;
         if (s == null) return;
-        if (tvHost != null) s.connect(tvHost, tvPort);
+        if (tvHost != null) {
+            linkNote = "";
+            s.connect(tvHost, tvPort);
+        }
         renderCameraPanel();
     }
 
@@ -563,6 +598,8 @@ public class MainActivity extends ComponentActivity
         stopSender();
         tracker.stop();
         cameraPanel.setVisibility(View.GONE);
+        cameraPanel.preview.clear();
+        web.setVisibility(View.VISIBLE);
         web.onResume();
         web.requestFocus();
         if (startWanted) startTracking(); // a game was open on this phone
@@ -574,19 +611,88 @@ public class MainActivity extends ComponentActivity
         if (s != null) new Thread(s::stop).start();
     }
 
+    private final CameraPanel.Actions cameraActions = new CameraPanel.Actions() {
+        @Override
+        public void switchCamera() {
+            cameraStarting();
+            tracker.switchCamera();
+            renderCameraPanel();
+        }
+
+        @Override
+        public void retryCamera() {
+            MainActivity.this.retryCamera();
+        }
+
+        @Override
+        public void leave() {
+            leaveCameraMode();
+        }
+
+        @Override
+        public void connectTyped(String address) {
+            MainActivity.this.connectTyped(address);
+        }
+
+        @Override
+        public void useTv(TvCameraSender.Tv tv) {
+            enterCameraMode(tv.host, tv.port);
+        }
+    };
+
+    /** Main thread. The sign goes back to "starting", without the last picture. */
+    private void cameraStarting() {
+        cameraHealth.starting(SystemClock.elapsedRealtime());
+        cameraPanel.preview.clear();
+    }
+
+    /** "Try again" or "Allow camera" on the camera screen. */
+    private void retryCamera() {
+        if (sender == null) { // the Wi-Fi part failed: start all of it again
+            leaveCameraMode();
+            enterCameraMode(null, 0);
+            return;
+        }
+        boolean denied = cameraHealth.state(SystemClock.elapsedRealtime())
+                == CameraHealth.State.DENIED;
+        if (denied && !cameraAllowed()
+                && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
+            // Refused for good: Android no longer asks, only the app's settings can allow it.
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", getPackageName(), null)));
+            } catch (Exception e) {
+                Log.w(TAG, "no app settings screen", e);
+            }
+            return;
+        }
+        tracker.stop();
+        cameraStarting();
+        startTracking();
+        renderCameraPanel();
+    }
+
+    private void cameraDenied() {
+        cameraHealth.denied();
+        renderCameraPanel();
+        tellTv("permission_denied", "The camera is not allowed.");
+    }
+
+    private void tellTv(String code, String message) {
+        TvCameraSender s = sender;
+        if (s != null) new Thread(() -> s.sendStatus(code, "Phone: " + message)).start();
+    }
+
     /** The phone's own camera or model failed: show it, and tell the TV. */
     private void cameraStatus(String json) {
         try {
             JSONObject m = new JSONObject(json);
-            if (!"error".equals(m.optString("state"))) return;
+            String state = m.optString("state");
+            if (!"error".equals(state)) return;
             String message = m.optString("message", "The camera could not start.");
-            String code = m.optString("code", "tracking_failed");
-            main.post(() -> {
-                cameraError = message;
-                renderCameraPanel();
-            });
-            TvCameraSender s = sender;
-            if (s != null) new Thread(() -> s.sendStatus(code, "Phone: " + message)).start();
+            cameraHealth.failed(message);
+            main.post(this::renderCameraPanel);
+            tellTv(m.optString("code", "tracking_failed"), message);
         } catch (Exception ignored) {
             // not a status we know
         }
@@ -595,13 +701,8 @@ public class MainActivity extends ComponentActivity
     @Override
     public void onTvsFound(List<TvCameraSender.Tv> tvs) {
         main.post(() -> {
-            if (!cameraMode || panelTvs == null) return;
-            panelTvs.removeAllViews();
-            for (TvCameraSender.Tv tv : tvs) {
-                TextView b = bigButton("Use with " + (tv.name.isEmpty() ? tv.host : tv.name),
-                        v -> enterCameraMode(tv.host, tv.port));
-                panelTvs.addView(b);
-            }
+            if (!cameraMode) return;
+            cameraPanel.showTvs(tvs, cameraActions);
             // One TV on the Wi-Fi: no need to ask which.
             TvCameraSender s = sender;
             if (tvs.size() == 1 && s != null && "searching".equals(s.state())) {
@@ -615,35 +716,48 @@ public class MainActivity extends ComponentActivity
         main.post(this::renderCameraPanel);
     }
 
+    /** Main thread. On every change, and twice a second (a camera that stops says nothing). */
     private void renderCameraPanel() {
+        if (!cameraMode) return;
+        long now = SystemClock.elapsedRealtime();
+        CameraHealth.State camera = cameraHealth.state(now);
+        boolean cameraOn = camera == CameraHealth.State.PLAYER
+                || camera == CameraHealth.State.NOBODY;
+        cameraPanel.showCamera(camera, cameraHealth.players(now),
+                cameraHealth.message());
         TvCameraSender s = sender;
-        if (!cameraMode || panelState == null) return;
-        String state = s == null ? "searching" : s.state();
+        String state = s == null ? "off" : s.state();
         String tv = s == null || s.tvName().isEmpty() ? "the TV" : s.tvName();
         String text;
+        String detail = "";
         switch (state) {
             case "connecting":
                 text = "Connecting to the TV…";
                 break;
             case "connected":
-                text = "Sending your moves to " + tv + ". Keep this screen open.";
+                text = (cameraOn ? "Sending your moves to " : "Connected to ") + tv
+                        + ". Keep this screen open.";
+                detail = !cameraOn ? "" : String.format(Locale.ROOT, "%s · %s · %d moves/s sent",
+                        tracker.cameraName, tracker.delegate.toUpperCase(Locale.ROOT),
+                        s.sent.perSecond(System.currentTimeMillis()));
                 break;
             case "lost":
                 text = "Lost " + tv + ". Keep MotionPlay open on the TV and both on the same Wi-Fi. "
                         + "Trying again…";
                 break;
+            case "off":
+                text = "Not connected to a TV.";
+                break;
             default:
                 text = "Looking for MotionPlay on a TV on this Wi-Fi…";
         }
-        if (!cameraError.isEmpty()) text = cameraError;
-        panelState.setText(text);
         boolean searching = "searching".equals(state);
-        panelFind.setVisibility(searching ? View.VISIBLE : View.GONE);
-        panelTvs.setVisibility(searching ? View.VISIBLE : View.GONE);
+        if (searching && !linkNote.isEmpty()) text = linkNote;
+        cameraPanel.showLink(text, detail, searching);
     }
 
-    private void connectTyped() {
-        String typed = panelAddress.getText().toString().trim();
+    private void connectTyped(String address) {
+        String typed = address.trim();
         String h = typed;
         int p = LinkProtocol.PORT;
         int colon = typed.lastIndexOf(':');
@@ -656,98 +770,24 @@ public class MainActivity extends ComponentActivity
             }
         }
         if (!LinkPage.isPrivateIpv4(h) || !LinkPage.validPort(p)) {
-            panelState.setText("Type the address shown on the TV, like 192.168.1.23.");
+            linkNote = "Type the address shown on the TV, like 192.168.1.23.";
+            renderCameraPanel();
             return;
         }
         enterCameraMode(h, p);
     }
 
     private void buildCameraPanel(FrameLayout root) {
-        cameraPanel = new FrameLayout(this);
-        cameraPanel.setBackgroundColor(0xFF10152B);
+        cameraPanel = new CameraPanel(this, cameraActions);
         cameraPanel.setVisibility(View.GONE);
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        int pad = dp(20);
-        col.setPadding(pad, pad, pad, pad);
-
-        TextView title = text("Camera for a TV", 24, true);
-        col.addView(title);
-        panelState = text("", 20, true);
-        panelState.setTextColor(0xFFFFCF3F);
-        col.addView(panelState);
-        panelDetail = text("", 15, false);
-        col.addView(panelDetail);
-        col.addView(text("Stand this phone sideways near the TV, front camera facing the players, "
-                + "2 to 3 metres away. The video stays on this phone; only the moves go to the TV.",
-                15, false));
-
-        panelTvs = new LinearLayout(this);
-        panelTvs.setOrientation(LinearLayout.VERTICAL);
-        panelTvs.setGravity(Gravity.CENTER_HORIZONTAL);
-        col.addView(panelTvs);
-
-        panelFind = new LinearLayout(this);
-        panelFind.setOrientation(LinearLayout.HORIZONTAL);
-        panelFind.setGravity(Gravity.CENTER);
-        panelAddress = new EditText(this);
-        panelAddress.setHint("TV address, like 192.168.1.23");
-        panelAddress.setHintTextColor(0x99FFFFFF);
-        panelAddress.setTextColor(Color.WHITE);
-        panelAddress.setSingleLine(true);
-        panelAddress.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        panelAddress.setImeOptions(EditorInfo.IME_ACTION_GO);
-        panelAddress.setOnEditorActionListener((v, action, e) -> {
-            connectTyped();
-            return true;
+        cameraPanel.setSafeEdges(0, 0, 0, 0);
+        ViewCompat.setOnApplyWindowInsetsListener(cameraPanel, (v, all) -> {
+            Insets hole = all.getInsets(WindowInsetsCompat.Type.displayCutout());
+            cameraPanel.setSafeEdges(hole.left, hole.top, hole.right, hole.bottom);
+            return all;
         });
-        panelFind.addView(panelAddress, new LinearLayout.LayoutParams(dp(260),
-                LinearLayout.LayoutParams.WRAP_CONTENT));
-        panelFind.addView(bigButton("Connect", v -> connectTyped()));
-        col.addView(panelFind);
-
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER);
-        row.addView(bigButton("Switch camera", v -> tracker.switchCamera()));
-        row.addView(bigButton("Stop", v -> leaveCameraMode()));
-        col.addView(row);
-
-        scroll.addView(col);
-        cameraPanel.addView(scroll, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(cameraPanel, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-    }
-
-    private TextView text(String s, int sp, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextColor(Color.WHITE);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setGravity(Gravity.CENTER);
-        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, dp(6), 0, dp(6));
-        return t;
-    }
-
-    private TextView bigButton(String label, View.OnClickListener click) {
-        TextView b = new TextView(this);
-        b.setText(label);
-        b.setTextColor(0xFF10152B);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setBackgroundColor(0xFFFFCF3F);
-        b.setPadding(dp(18), dp(12), dp(18), dp(12));
-        b.setFocusable(true);
-        b.setClickable(true);
-        b.setOnClickListener(click);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(dp(6), dp(8), dp(6), dp(8));
-        b.setLayoutParams(lp);
-        return b;
     }
 
     private void sendStatus(String json) {
@@ -876,13 +916,7 @@ public class MainActivity extends ComponentActivity
                     h.clockOffsetMs(), h.roundTripMs()));
         }
         overlay.setText(sb);
-        TvCameraSender s = sender;
-        if (cameraMode && s != null && panelDetail != null) {
-            panelDetail.setText(String.format(Locale.ROOT,
-                    "%s · %s · %d players seen · %d moves/s sent",
-                    t.cameraName, t.delegate.toUpperCase(Locale.ROOT), t.bodies,
-                    s.sent.perSecond(System.currentTimeMillis())));
-        }
+        renderCameraPanel();
         main.postDelayed(this::refreshOverlay, 500);
     }
 
