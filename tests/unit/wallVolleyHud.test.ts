@@ -31,7 +31,14 @@ describe('Wall Volley screens', () => {
     for (const app of mounted.splice(0)) app.unmount();
     document.body.innerHTML = '';
     Object.assign(hud, { pops: [], cueShot: null, cueMove: null, newBest: false, bestRally: 0 });
-    Object.assign(hud, { lesson: null, voice: 'ok', canAsk: false, player: '' });
+    Object.assign(hud, {
+      lesson: null,
+      check: null,
+      impact: 0,
+      voice: 'ok',
+      canAsk: false,
+      player: '',
+    });
     Object.assign(settings, { voice: 'en', practice: true, turns: false });
     clearPlayers();
   });
@@ -185,5 +192,23 @@ describe('Wall Volley screens', () => {
     p.hint = 'ok';
     await nextTick();
     expect(el.querySelector('[data-testid="wv-paused"]')!.textContent).toContain('GET READY!');
+  });
+
+  it('shows the body check, how long the pose is held, and one pulse per smash', async () => {
+    const { el } = mount({ phase: 'playing', source: 'webcam', hint: 'ok' });
+    Object.assign(hud, { check: 'squat', checkNumber: 3, checkHeld: 0.5 });
+    await nextTick();
+    expect(el.querySelector('[data-testid="wv-check-card"]')?.textContent).toContain('3 of 3');
+    expect(el.querySelector('.hold i')?.getAttribute('style')).toContain('scaleX(0.5)');
+    expect(el.querySelector('[data-testid="wv-skip"]')?.textContent).toContain('Skip check');
+    expect(el.querySelector('[data-testid="wv-score"]')).toBeNull();
+    expect(el.querySelector('.impact')).toBeNull();
+    Object.assign(hud, { check: null, impact: 1 });
+    await nextTick();
+    const first = el.querySelector('.impact');
+    expect(first).not.toBeNull();
+    hud.impact = 2;
+    await nextTick();
+    expect(el.querySelector('.impact')).not.toBe(first);
   });
 });

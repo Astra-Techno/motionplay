@@ -1,7 +1,9 @@
 import { defineGame, getVoice, nameFromSpeech } from '@mp/game-kit';
 import { arena } from './arena';
 import { Rally, courtX, courtHalf, type Effect, type Vec } from './rally';
-import { NO_POSE, readPose, shotsOf, type PoseRead } from './poses';
+import { NO_POSE, measure, readPose, shotsOf, usualFit, type PoseRead } from './poses';
+import { BodyCheck } from './bodyCheck';
+import { Pace } from './pace';
 import { actions, hud, loadBest, saveBest } from './hud';
 import { Announcer } from './announcer';
 import { Guide } from './guide';
@@ -13,10 +15,13 @@ import { settings } from './settings';
 import {
   addPlayer,
   current,
+  fitFor,
   isUnnamed,
+  keepProfile,
   markPractised,
   nameCurrent,
   needsPractice,
+  paceFor,
   recordTurn,
   turnState,
 } from './turnStore';
@@ -27,6 +32,7 @@ import thunk from './art/thunk.wav';
 import chime from './art/chime.wav';
 import cheer from './art/cheer.wav';
 import whoosh from './art/whoosh.wav';
+import boom from './art/boom.wav';
 import playerUrl from './art/player.bin?url';
 import { parseModel, type PlayerModel } from './model';
 
@@ -55,7 +61,7 @@ export default defineGame({
   compactHud: true,
   overlay: VolleyHUD,
   async setup(game) {
-    void game.loadSounds({ pok, smack, thunk, chime, cheer, whoosh });
+    void game.loadSounds({ pok, smack, thunk, chime, cheer, whoosh, boom });
     const body = game.cameraControls === true;
     const view = arena(game.stage, await loadPlayer());
     let best = loadBest();
@@ -71,9 +77,17 @@ export default defineGame({
     const voice = new Announcer(speaker.speak, speaker.stop, () => performance.now());
     const guide = new Guide(voice);
     const usher = new Usher(voice);
+    let check: BodyCheck | null = null;
     let practice: Practice | null = null;
+    /** How easily this player's poses count, and how fast their balls fly. */
+    let fit = usualFit;
+    let pace = new Pace();
+    /** The ball now flying to the wall was smashed; the last time the screen's edge was lit. */
+    let smashed = false,
+      lastImpact = -10_000;
     /** Practice begins with the round's first frame, after the 3-2-1. */
-    let practiceNext = false;
+    let practiceNext = false,
+      checkNext = false;
     let leftMs = roundSeconds * 1000;
     let wasPaused = false;
     let voiceCheckMs = 0;
@@ -86,26 +100,50 @@ export default defineGame({
       slowMs = ms;
       lastSlow = now;
     };
+    /** The ball sounds a little higher with every hit of a rally, up to twenty. */
+    const risingPitch = () => 0.95 + 0.012 * Math.min(20, r.rally);
+    /** One soft pulse, at most every second: never a flicker. */
+    const lightEdge = () => {
+      if (game.stage.reducedMotion || now - lastImpact < 1000) return;
+      lastImpact = now;
+      hud.impact++;
+    };
     const sound = (effect: Effect, at?: Vec) => {
       view.signal(effect, at);
+      if (!practice) {
+        // A new speed starts with the next ball, never in the middle of a flight.
+        if (effect === 'throw') r.tempo = pace.tempo;
+        else if (effect === 'hit') pace.hit(false);
+        else if (effect === 'perfect' || effect === 'smash') pace.hit(true);
+        else if (effect === 'miss') pace.miss();
+      }
       if (practice) practice.signal(effect);
       else if (game.phase === 'playing') guide.signal(effect, r, best);
       const pan = at ? Math.max(-1, Math.min(1, at.x / 5)) : 0;
       switch (effect) {
         case 'hit':
-          game.playSound('pok', { volume: 0.7, rate: 0.95 + game.random() * 0.1, pan });
+          game.playSound('pok', { volume: 0.7, rate: risingPitch() + game.random() * 0.06, pan });
           break;
         case 'perfect':
-          game.playSound('pok', { volume: 0.85, rate: 1.12, pan });
+          game.playSound('pok', { volume: 0.85, rate: 1.1 * risingPitch(), pan });
           game.playSound('good', { volume: 0.35, pan });
           break;
         case 'smash':
-          game.playSound('smack', { volume: 0.95, pan });
+          game.playSound('smack', { volume: 1, pan });
+          game.playSound('boom', { volume: 0.8, pan });
           game.playSound('whoosh', { volume: 0.55, pan });
+          smashed = true;
+          lightEdge();
           slowDown(260);
           break;
         case 'wall':
-          game.playSound('thunk', { volume: 0.55, rate: 0.9 + game.random() * 0.2, pan });
+          game.playSound('thunk', {
+            volume: smashed ? 0.9 : 0.55,
+            rate: 0.9 + game.random() * 0.2,
+            pan,
+          });
+          if (smashed) game.playSound('boom', { volume: 0.9, rate: 0.8, pan });
+          smashed = false;
           break;
         case 'target':
           game.playSound('chime', { volume: 0.75, pan });
@@ -149,7 +187,10 @@ export default defineGame({
       hud.left = Math.max(0, Math.ceil(leftMs / 1000));
       hud.lesson = practice?.lesson ?? null;
       hud.lessonNumber = practice?.number ?? 0;
-      const cue = r.cue;
+      hud.check = check?.step ?? null;
+      hud.checkNumber = check?.number ?? 0;
+      hud.checkHeld = Math.round((check?.progress ?? 0) * 10) / 10;
+      const cue = check ? null : r.cue;
       hud.cueShot = cue?.shot ?? null;
       hud.cueMove = cue?.move ?? null;
       hud.cueNow = cue?.now ?? false;
@@ -161,10 +202,32 @@ export default defineGame({
       hud.targets = r.targetsHit;
     }
     function newRally() {
-      practice = null;
+      check = practice = null;
+      smashed = false;
       r = new Rally(game.random, sound);
+      r.tempo = pace.tempo;
       guide.startRound();
       leftMs = roundSeconds * 1000;
+    }
+    function startCheck() {
+      checkNext = false;
+      let good = false;
+      check = new BodyCheck({
+        show: (step, first) => {
+          guide.check(step, first, good);
+          good = false;
+        },
+        good: () => {
+          good = true;
+          game.playSound('good', { volume: 0.5 });
+        },
+      });
+    }
+    function endCheck(done: BodyCheck) {
+      check = null;
+      if (!done.measured) return;
+      fit = done.fit;
+      keepProfile(hud.player, { fit });
     }
     function startPractice() {
       practiceNext = false;
@@ -183,7 +246,7 @@ export default defineGame({
       guide.realGame();
       report();
     }
-    actions.skipPractice = () => practice?.skip();
+    actions.skipPractice = () => (check ?? practice)?.skip();
 
     // ---- Names for taking turns: asked out loud, heard once; a miss keeps "Player 3".
     let asking = 0;
@@ -246,6 +309,9 @@ export default defineGame({
       if (settings.turns && !current.value) addPlayer();
       hud.player = settings.turns ? current.value : '';
       practiceNext = settings.practice && needsPractice(hud.player);
+      checkNext = body && practiceNext;
+      fit = fitFor(hud.player);
+      pace = new Pace(paceFor(hud.player));
       reset();
     });
     game.onMove((m) => {
@@ -283,11 +349,20 @@ export default defineGame({
         wasPaused = false;
         r.restart();
       }
-      if (practiceNext) startPractice();
+      if (checkNext) startCheck();
+      if (check?.done) endCheck(check);
+      if (practiceNext && !check) startPractice();
       if (practice?.done) endPractice();
       // The camera lost the player: everything waits at once, before the round even pauses.
       if (body && player.hint !== 'ok') {
         view.draw(r, 0, NO_POSE, null);
+        return;
+      }
+      if (check) {
+        // The ball waits; the character copies the player, so they see that the pose arrives.
+        check.advance(ms, measure(player));
+        view.draw(r, ms / 1000, readPose(player, fit), player);
+        report();
         return;
       }
       // Slow motion eases in and out: 40 % speed at its deepest.
@@ -295,7 +370,7 @@ export default defineGame({
       slowMs = Math.max(0, slowMs - ms);
       const dt = (ms / 1000) * slow;
       if (body) {
-        pose = player.hint === 'ok' ? readPose(player) : NO_POSE;
+        pose = player.hint === 'ok' ? readPose(player, fit) : NO_POSE;
         for (const shot of shotsOf(pose)) r.show(shot);
         r.aim = pose.aim;
         if (player.hint === 'ok') r.steer(courtX(player.sideways));
@@ -343,7 +418,7 @@ export default defineGame({
       if (phase === 'paused') wasPaused = true;
       const dt = ms / 1000;
       // Between rounds the character still copies the player's arms and squats.
-      const shown = body && player.hint === 'ok' ? readPose(player) : NO_POSE;
+      const shown = body && player.hint === 'ok' ? readPose(player, fit) : NO_POSE;
       view.draw(
         r,
         phase === 'countdown' || phase === 'paused' ? 0 : dt,
@@ -377,7 +452,9 @@ export default defineGame({
       }
     }
     game.onRoundEnd(() => {
-      practice = null;
+      // A round without a single ball played says nothing about the player.
+      if (r.hits > 0) keepProfile(hud.player, { pace: pace.next });
+      check = practice = null;
       report();
       const beaten = r.bestRally > best;
       if (settings.turns) recordTurn(r.bestRally, r.score);

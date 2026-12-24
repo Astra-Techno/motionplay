@@ -4,6 +4,7 @@ import { nameLength, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import { actions, hud } from './hud';
 import { settings, type VoiceChoice } from './settings';
 import { lessons } from './practice';
+import { checkSteps } from './bodyCheck';
 import {
   addPlayer,
   board,
@@ -36,7 +37,8 @@ const over = computed(() => props.phase === 'finished');
 const playing = computed(() => props.phase === 'playing');
 /** With the keyboard the kit shows its own pause card. */
 const waiting = computed(() => body.value && props.phase === 'paused');
-const teaching = computed(() => playing.value && hud.lesson !== null);
+/** The body check or the practice: before anything counts. */
+const teaching = computed(() => playing.value && (hud.lesson !== null || hud.check !== null));
 
 const moves = computed(() => [
   { img: poseSet, name: 'Set', how: body.value ? 'Both hands up' : '↑', tone: 'gold' },
@@ -131,6 +133,19 @@ const lesson = computed(() => {
         name: 'Move',
         how: body.value ? 'Step to the glowing ring' : 'Press ← or → to the glowing ring',
       };
+    default:
+      return null;
+  }
+});
+
+const checking = computed(() => {
+  switch (hud.check) {
+    case 'up':
+      return { img: poseSet, name: 'Reach', how: 'Both hands up high' };
+    case 'together':
+      return { img: poseBump, name: 'Join', how: 'Join both hands, low' };
+    case 'squat':
+      return { img: poseSquat, name: 'Squat', how: 'Squat down low' };
     default:
       return null;
   }
@@ -307,7 +322,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             data-testid="wv-practice"
             @click="settings.practice = !settings.practice"
           >
-            <small>Practice first</small>{{ settings.practice ? 'On' : 'Off' }}
+            <small>Warm-up first</small>{{ settings.practice ? 'On' : 'Off' }}
           </button>
         </div>
         <p v-if="voiceNote" class="note" data-testid="wv-voice-note">{{ voiceNote }}</p>
@@ -469,8 +484,33 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
       <p>{{ hint === 'ok' ? 'Here we go again' : tracking.text }}</p>
     </div>
 
-    <template v-if="teaching && lesson">
-      <div class="panel practice" data-testid="wv-practice-card" :data-lesson="hud.lesson">
+    <template v-if="playing">
+      <!-- A new key plays the pulse once more. -->
+      <div v-if="hud.impact" :key="hud.impact" class="impact" aria-hidden="true"></div>
+    </template>
+
+    <div
+      v-if="teaching && checking"
+      class="panel practice"
+      data-testid="wv-check-card"
+      :data-step="hud.check"
+    >
+      <p>Body check {{ hud.checkNumber }} of {{ checkSteps.length }}</p>
+      <img :src="checking.img" alt="" />
+      <b>{{ checking.name }}</b>
+      <span>{{ checking.how }}</span>
+      <div class="hold" :aria-label="'Held ' + Math.round(hud.checkHeld * 100) + '%'">
+        <i :style="{ transform: `scaleX(${hud.checkHeld})` }"></i>
+      </div>
+    </div>
+
+    <template v-if="teaching">
+      <div
+        v-if="lesson"
+        class="panel practice"
+        data-testid="wv-practice-card"
+        :data-lesson="hud.lesson"
+      >
         <p>Practice {{ hud.lessonNumber }} of {{ lessons.length }}</p>
         <img v-if="lesson.img" :src="lesson.img" alt="" />
         <svg v-else class="arrows" viewBox="0 0 64 32" aria-hidden="true">
@@ -487,7 +527,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           data-testid="wv-skip"
           @click="actions.skipPractice()"
         >
-          Skip practice
+          {{ hud.check ? 'Skip check' : 'Skip practice' }}
         </button>
       </div>
     </template>
@@ -894,6 +934,33 @@ h1 span {
 .practice span {
   font-size: calc(2.4 * var(--u));
   font-weight: 800;
+}
+.practice .hold {
+  width: calc(19 * var(--u));
+  height: calc(1.4 * var(--u));
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.practice .hold i {
+  display: block;
+  height: 100%;
+  background: var(--green);
+  transform-origin: left;
+  transition: transform 0.12s linear;
+}
+/* A power smash lights the screen's edge once and softly (the game allows one a second). */
+.impact {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(255, 122, 30, 0.55));
+  opacity: 0;
+  animation: impact 0.5s ease-out;
+}
+@keyframes impact {
+  25% {
+    opacity: 1;
+  }
 }
 .skip {
   position: absolute;
@@ -1559,7 +1626,8 @@ kbd {
   .confetti i {
     animation: none;
   }
-  .confetti {
+  .confetti,
+  .impact {
     display: none;
   }
 }

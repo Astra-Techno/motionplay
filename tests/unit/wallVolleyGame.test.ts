@@ -85,6 +85,30 @@ async function start() {
   };
   return { r, run, stop: stop as () => void };
 }
+/** Both wrists this far below the shoulders (torso lengths, minus is above) and apart. */
+function arms(below: number, apart: number): BodyState {
+  const at = (x: number, y: number) => ({ x, y, visible: true });
+  const y = 250 + below * 165;
+  return {
+    ...ok,
+    arms: { left: 1, right: 1 },
+    joints: {
+      nose: at(640, 190),
+      leftShoulder: at(585, 250),
+      rightShoulder: at(695, 250),
+      leftElbow: at(600, (250 + y) / 2),
+      rightElbow: at(680, (250 + y) / 2),
+      leftWrist: at(640 - (apart * 165) / 2, y),
+      rightWrist: at(640 + (apart * 165) / 2, y),
+      leftHip: at(600, 415),
+      rightHip: at(680, 415),
+      leftKnee: at(600, 540),
+      rightKnee: at(680, 540),
+      leftAnkle: at(600, 660),
+      rightAnkle: at(680, 660),
+    },
+  };
+}
 const raise: BodyState = { ...ok, raised: 'right' };
 
 beforeAll(noCanvas);
@@ -105,6 +129,13 @@ describe('Wall Volley game', () => {
       const g = await start();
       await g.run(1100, raise);
       expect(await g.run(3100, ok)).toBe('playing');
+      // The body check comes first; a player who only stands there is not held up for long.
+      expect(hud.check).toBe('up');
+      expect(hud.lesson).toBeNull();
+      expect(spoken.at(-1)).toContain('Put both hands up');
+      await g.run(27_600, ok);
+      expect(hud.check).toBeNull();
+      expect(hud.lives).toBe(3);
       expect(hud.lesson).toBe('bump');
       expect(spoken.at(-1)).toContain('Join both hands');
       await g.run(9000, ok); // plays nothing
@@ -166,4 +197,41 @@ describe('Wall Volley game', () => {
       g.stop();
     },
   );
+
+  it(
+    'measures the player, keeps it by name, and skips to the practice',
+    { timeout: 30_000 },
+    async () => {
+      settings.turns = true;
+      store.choose('Meena');
+      const g = await start();
+      await g.run(1100, raise);
+      await g.run(3100, ok);
+      expect(hud.check).toBe('up');
+      // A small child: the hands reach only a little above the shoulders.
+      await g.run(1600, arms(-0.4, 0.5));
+      expect(hud.check).toBe('together');
+      expect(store.fitFor('Meena').setAbove).toBe(0.45); // kept when the check is over
+      actions.skipPractice();
+      await g.run(100, ok);
+      expect(hud.check).toBeNull();
+      expect(hud.lesson).toBe('bump');
+      expect(store.fitFor('Meena').setAbove).toBeCloseTo(0.24, 2);
+      expect(store.fitFor('Someone else').setAbove).toBe(0.45);
+      g.stop();
+    },
+  );
+
+  it('gives a player who misses slower balls next time', { timeout: 30_000 }, async () => {
+    settings.practice = false;
+    const g = await start();
+    const before = store.paceFor('');
+    await g.run(1100, raise);
+    await g.run(3100, ok);
+    // Hands together all the time: some middle balls go back, the others are missed.
+    expect(await g.run(60_000, arms(0.8, 0.1))).toBe('finished');
+    expect(hud.hits).toBeGreaterThan(0);
+    expect(store.paceFor('')).toBeLessThan(before);
+    g.stop();
+  });
 });

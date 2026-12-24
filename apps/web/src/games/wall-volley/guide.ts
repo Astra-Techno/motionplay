@@ -3,6 +3,7 @@
  */
 import type { Announcer } from './announcer';
 import type { LineKey } from './lines';
+import type { CheckStep } from './bodyCheck';
 import type { Lesson } from './practice';
 import type { Effect, Rally, Shot } from './rally';
 
@@ -18,6 +19,11 @@ const teachFor: Readonly<Record<Lesson, LineKey>> = {
   dig: 'teachDig',
   smash: 'teachSmash',
   step: 'teachStep',
+};
+const checkFor: Readonly<Record<CheckStep, LineKey>> = {
+  up: 'teachSet',
+  together: 'teachBump',
+  squat: 'teachDig',
 };
 /** A player this far into a rally hears the same call only when the ball changes. */
 const settled = 4;
@@ -35,6 +41,11 @@ export class Guide {
     this.saidTen = false;
   }
 
+  /** The body check's next step; `good` after one that worked. */
+  check(step: CheckStep, first: boolean, good: boolean): void {
+    const keys: LineKey[] = first ? ['check'] : good ? ['good'] : [];
+    this.voice.say([...keys, checkFor[step]], { level: 'must' });
+  }
   teach(lesson: Lesson, again: boolean, first: boolean): void {
     const keys: LineKey[] = first ? ['practice'] : again ? ['again'] : [];
     this.voice.say([...keys, teachFor[lesson]], { level: 'must' });

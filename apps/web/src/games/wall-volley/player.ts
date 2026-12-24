@@ -10,6 +10,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { BodyState, Stage } from '@mp/game-kit';
 import { playerScale, type Shot } from './rally';
@@ -115,6 +116,15 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   const white = mat(stage, 'wv white', '#f4f6ff', 0.15);
   const pad = mat(stage, 'wv pad', '#1d2233', 0.02);
   const sole = mat(stage, 'wv sole', '#39ffb4', 0.5);
+  // Light catches the edges, so the player stands out from the court on every tier.
+  for (const m of [skin, jersey, shorts, hair, white, pad]) {
+    const rim = new FresnelParameters();
+    rim.bias = 0.12;
+    rim.power = 2.2;
+    rim.leftColor = new Color3(3, 4, 6.5);
+    rim.rightColor = Color3.White();
+    m.emissiveFresnelParameters = rim;
+  }
   const meshes: Mesh[] = [];
   const add = <T extends Mesh>(m: T, parent: TransformNode, material: StandardMaterial): T => {
     m.parent = parent;
@@ -468,6 +478,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     coming: { shot: Shot | null; in: number };
     /** Seconds since the last missed ball. */
     missAge: number;
+    /** Seconds since something to be happy about: a ring, or ten in a row. */
+    cheerAge: number;
     celebrate: boolean;
   }
 
@@ -610,6 +622,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     // A set or smash springs off the floor; the landing gives in the knees.
     if ((last.shot === 'set' || last.shot === 'smash') && age < 0.03 && jumpT >= 1) jumpT = 0;
     if (f.celebrate && jumpT >= 1) jumpT = 0;
+    // A little jump for joy, only while there is time before the next ball.
+    if (f.cheerAge < 0.05 && !shotLive && coming.in > 0.9 && jumpT >= 1) jumpT = 0;
     jumpT = Math.min(1, jumpT + dt / 0.5);
     const air = Math.sin(clamp01(jumpT / 0.85) * Math.PI);
     const landing =
@@ -623,15 +637,19 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     stepPhase += dt * 16 * moving;
     tilt += (-v * 0.04 - tilt) * rate;
     const bounce = coming.shot && !moving ? Math.abs(Math.sin(f.clock * 7)) * 0.025 * ready : 0;
+    // Standing still the body breathes and shifts its weight a little.
+    const calm = shotLive || moving > 0.1 ? 0 : 1 - ready;
+    const breath = Math.sin(f.clock * 2.3) * calm;
+    const sway = Math.sin(f.clock * 1.15) * calm;
     const bob = Math.abs(Math.sin(stepPhase)) * 0.06 * moving;
     root.position.set(x, (hop + bob + bounce) * playerScale, 0);
     root.rotationQuaternion = Quaternion.RotationYawPitchRollToRef(
       0,
       0,
-      Math.max(-0.22, Math.min(0.22, tilt)),
+      Math.max(-0.22, Math.min(0.22, tilt)) + sway * 0.012,
       root.rotationQuaternion!,
     );
-    hips.position.y = hipY - 0.3 * crouch;
+    hips.position.y = hipY - 0.3 * crouch - 0.008 * (1 + breath);
     const slump = f.missAge < 0.9 ? Math.sin(clamp01(f.missAge / 0.9) * Math.PI) * 0.3 : 0;
     // The body leans back as the arms go up for a set, forward into a smash.
     const reach =
@@ -640,10 +658,17 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
         : shotLive && last.shot === 'smash'
           ? 0.25 * Math.sin(clamp01((age - 0.08) / 0.45) * Math.PI)
           : 0;
+    // A smash comes from the shoulders: they wind up to the right and swing through to the left.
+    const twist =
+      shotLive && last.shot === 'smash'
+        ? age < 0.09
+          ? 0.4 * smooth(age / 0.09)
+          : 0.4 - 0.85 * smooth((age - 0.09) / 0.14) + 0.45 * smooth((age - 0.34) / 0.28)
+        : 0;
     Quaternion.RotationYawPitchRollToRef(
-      0,
-      0.38 * crouch + slump + reach,
-      0,
+      twist,
+      0.38 * crouch + slump + reach + 0.014 * breath,
+      sway * -0.02,
       torso.rotationQuaternion!,
     );
     for (const side of ['left', 'right'] as const) {
