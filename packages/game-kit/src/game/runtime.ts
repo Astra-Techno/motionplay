@@ -56,13 +56,20 @@ export class GameRuntime {
 
   constructor(
     definition: Pick<GameDefinition, 'roundSeconds'>,
-    options: { seed?: number; onError?: (error: unknown) => void; instantKeyboard?: boolean } = {},
+    options: {
+      seed?: number;
+      onError?: (error: unknown) => void;
+      instantKeyboard?: boolean;
+      /** See `SessionConfig.autoResumeMs`. */
+      autoResumeMs?: number;
+    } = {},
   ) {
     this.random = seededRandom(options.seed ?? 1);
     this.onError = options.onError ?? ((e) => console.error('[game]', e));
     const s = definition.roundSeconds;
     this.session = new GameSession({
       roundMs: s === undefined ? Infinity : s * 1000,
+      ...(options.autoResumeMs === undefined ? {} : { autoResumeMs: options.autoResumeMs }),
       ...(options.instantKeyboard ? { holdMs: 1, countdownMs: 0, awayMs: 0 } : {}),
     });
   }

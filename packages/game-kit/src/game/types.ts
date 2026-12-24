@@ -16,6 +16,11 @@ export interface GameInfo {
    * leave it. `laneEdge` is where a side lane begins, in torso lengths from the standing spot.
    */
   readonly positionGuide?: { readonly laneEdge: number };
+  /**
+   * With a camera, a round that paused because the player left goes on by itself (after the 3-2-1)
+   * once they are back in view; no raised hand needed. The game's overlay shows the pause.
+   */
+  readonly autoResume?: boolean;
   readonly title: string;
   /** One short line: how to play. */
   readonly description: string;
@@ -93,6 +98,8 @@ export interface Game {
   addScore(points: number): void;
   /** Ends the round now; also ends a paused round (for example when the player walked away). */
   finish(): void;
+  /** The player switched the sound off; a game's own voice must stay quiet too. */
+  readonly muted: boolean;
   /** Random number 0..1; use this instead of Math.random so rounds can be repeated in tests. */
   random(): number;
   /** Big words over the game, for example "JUMP!". Replaces the last ones. */

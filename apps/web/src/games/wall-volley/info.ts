@@ -7,6 +7,8 @@ export default defineInfo({
     'Keep a volleyball rally going against the wall: set, bump, smash and dig, and hit the glowing rings.',
   // Where the player stands moves the character, so the standing spot must not drift.
   positionSteering: true,
+  // Children wander off: the game waits, and goes on by itself when they are back.
+  autoResume: true,
   order: 1.9,
   cover,
   coverSmall,

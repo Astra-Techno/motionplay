@@ -1,22 +1,39 @@
 // @vitest-environment jsdom
 import { describe, expect, it, beforeEach } from 'vitest';
-import { createApp, h, nextTick, reactive } from 'vue';
+import { createApp, h, nextTick, reactive, type App } from 'vue';
 import VolleyHUD from '../../apps/web/src/games/wall-volley/VolleyHUD.vue';
-import { hud } from '../../apps/web/src/games/wall-volley/hud';
+import { actions, hud } from '../../apps/web/src/games/wall-volley/hud';
+import { settings } from '../../apps/web/src/games/wall-volley/settings';
+import {
+  choose,
+  clearPlayers,
+  current,
+  recordTurn,
+  turnState,
+} from '../../apps/web/src/games/wall-volley/turnStore';
 
+const mounted: App[] = [];
 function mount(props: Record<string, unknown>) {
   const p = reactive({ phase: 'ready', source: 'keyboard', hint: 'no_body', score: 0, ...props });
   const started: number[] = [];
   const el = document.createElement('div');
   document.body.append(el);
-  createApp({ render: () => h(VolleyHUD, { ...p, onStart: () => started.push(1) }) }).mount(el);
+  const app = createApp({
+    render: () => h(VolleyHUD, { ...p, onStart: () => started.push(1) }),
+  });
+  app.mount(el);
+  mounted.push(app);
   return { el, p, started };
 }
 
 describe('Wall Volley screens', () => {
   beforeEach(() => {
+    for (const app of mounted.splice(0)) app.unmount();
     document.body.innerHTML = '';
     Object.assign(hud, { pops: [], cueShot: null, cueMove: null, newBest: false, bestRally: 0 });
+    Object.assign(hud, { lesson: null, voice: 'ok', canAsk: false, player: '' });
+    Object.assign(settings, { voice: 'en', practice: true, turns: false });
+    clearPlayers();
   });
   it('shows the moves and starts from the title', async () => {
     const { el, started } = mount({});
@@ -35,7 +52,9 @@ describe('Wall Volley screens', () => {
     expect(el.querySelector('[data-testid="wv-cue"]')!.textContent).toContain('SET');
     expect(el.querySelector('[data-testid="wv-pop"]')!.textContent).toContain('PERFECT HIT!');
     expect(el.querySelectorAll('.lives i.lost')).toHaveLength(1);
-    expect(el.textContent).toContain('Tracking: great');
+    // Seen well: a green dot, no text to read.
+    expect(el.querySelector('.status .dot')).not.toBeNull();
+    expect(el.textContent).not.toContain('Tracking');
     hud.cueMove = 'left';
     p.hint = 'step_back';
     await nextTick();
@@ -50,5 +69,121 @@ describe('Wall Volley screens', () => {
     expect(el.querySelectorAll('.stars svg.lit')).toHaveLength(3);
     expect(el.textContent).toContain('Rally Master');
     expect(el.querySelector('.confetti')).not.toBeNull();
+  });
+  const click = (el: Element, id: string) =>
+    (el.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement).click();
+
+  it('steps through the voices and says when a Tamil voice is missing', async () => {
+    const { el } = mount({});
+    let tried = 0;
+    actions.tryVoice = () => {
+      tried++;
+      hud.voice = settings.voice === 'ta' ? 'english' : 'ok';
+    };
+    click(el, 'wv-voice');
+    await nextTick();
+    expect(settings.voice).toBe('ta');
+    expect(el.querySelector('[data-testid="wv-voice"]')!.textContent).toContain('தமிழ்');
+    expect(el.querySelector('[data-testid="wv-voice-note"]')!.textContent).toContain('English');
+    click(el, 'wv-voice');
+    await nextTick();
+    expect(settings.voice).toBe('off');
+    expect(el.querySelector('[data-testid="wv-voice-note"]')).toBeNull();
+    expect(tried).toBe(2);
+  });
+
+  it('takes players by name with a remote, and passes the turn on', async () => {
+    const { el } = mount({ source: 'webcam' });
+    click(el, 'wv-players');
+    await nextTick();
+    expect(current.value).toBe('Player 1');
+    click(el, 'wv-type-name');
+    await nextTick();
+    await nextTick();
+    const input = el.querySelector('[data-testid="wv-name-input"]') as HTMLInputElement;
+    input.value = 'Anu';
+    input.dispatchEvent(new Event('input'));
+    click(el, 'wv-name-save');
+    await nextTick();
+    expect(current.value).toBe('Anu');
+    // No microphone: a new player types the name instead of being asked.
+    click(el, 'wv-new-player');
+    await nextTick();
+    expect(el.querySelector('[data-testid="wv-name-input"]')).not.toBeNull();
+    expect(turnState.data.players.map((p) => p.name)).toEqual(['Anu', 'Player 2']);
+  });
+
+  it('asks a new player their name out loud where the device can listen', async () => {
+    settings.turns = true;
+    choose('Anu');
+    hud.canAsk = true;
+    let asked = 0;
+    actions.askName = () => asked++;
+    const { el } = mount({ source: 'webcam' });
+    click(el, 'wv-new-player');
+    await nextTick();
+    expect(asked).toBe(1);
+    expect(el.querySelector('[data-testid="wv-name-input"]')).toBeNull();
+  });
+
+  it('shows the board and who is next after a turn', async () => {
+    settings.turns = true;
+    choose('Anu');
+    choose('Ravi');
+    recordTurn(4, 100);
+    recordTurn(9, 300);
+    hud.bestRally = 9;
+    const { el, started } = mount({ phase: 'finished', source: 'webcam', hint: 'ok' });
+    await nextTick();
+    expect(el.textContent).toContain('ANU: 9 IN A ROW!');
+    const rows = [...el.querySelectorAll('[data-testid="wv-board"] li b')].map(
+      (b) => b.textContent,
+    );
+    expect(rows).toEqual(['Anu', 'Ravi']);
+    expect(el.querySelector('[data-testid="wv-next"]')!.textContent).toBe('Ravi');
+    click(el, 'wv-same-player');
+    expect(current.value).toBe('Anu');
+    expect(started).toHaveLength(1);
+  });
+
+  it('moves between rows of buttons with the remote and presses with OK', async () => {
+    const { el, started } = mount({ source: 'webcam', hint: 'ok' });
+    await nextTick();
+    await nextTick();
+    expect(document.activeElement).toBe(el.querySelector('[data-testid="wv-start"]'));
+    const key = (k: string) =>
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+      );
+    key('ArrowUp');
+    expect(document.activeElement).toBe(el.querySelector('[data-testid="wv-players"]'));
+    key('ArrowRight');
+    expect(document.activeElement).toBe(el.querySelector('[data-testid="wv-voice"]'));
+    key('ArrowDown');
+    (document.activeElement as HTMLElement).blur();
+    key('Enter');
+    expect(started).toHaveLength(1);
+  });
+
+  it('shows the move and a way out while practising, and the pause while waiting', async () => {
+    const { el, p } = mount({ phase: 'playing', source: 'webcam', hint: 'ok' });
+    hud.lesson = 'dig';
+    hud.lessonNumber = 3;
+    let skipped = 0;
+    actions.skipPractice = () => skipped++;
+    await nextTick();
+    const card = el.querySelector('[data-testid="wv-practice-card"]')!;
+    expect(card.textContent).toContain('Practice 3 of 5');
+    expect(card.textContent).toContain('Squat down low');
+    expect(el.querySelector('[data-testid="wv-score"]')).toBeNull();
+    click(el, 'wv-skip');
+    expect(skipped).toBe(1);
+    p.phase = 'paused';
+    p.hint = 'no_body';
+    await nextTick();
+    expect(el.querySelector('[data-testid="wv-paused"]')!.textContent).toContain('Step into view');
+    p.hint = 'ok';
+    await nextTick();
+    expect(el.querySelector('[data-testid="wv-paused"]')!.textContent).toContain('GET READY!');
   });
 });

@@ -5,13 +5,6 @@
  * shows up here rather than on the TV. It checks that the scene runs, not how it looks.
  */
 import { describe, expect, it, beforeAll } from 'vitest';
-import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
-import { Scene } from '@babylonjs/core/scene';
-import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import type { Stage } from '@mp/game-kit';
 import { seededRandom } from '../../packages/game-kit/src/game/runtime';
 import { arena } from '../../apps/web/src/games/wall-volley/arena';
 import { Rally, perfectShot, type Effect } from '../../apps/web/src/games/wall-volley/rally';
@@ -20,50 +13,13 @@ import { PARTS, parseModel } from '../../apps/web/src/games/wall-volley/model';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fakeStage, noCanvas } from './helpers/nullStage';
 
 const bin = readFileSync(resolve(__dirname, '../../apps/web/src/games/wall-volley/art/player.bin'));
 const loadModel = () =>
   parseModel(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
 
-beforeAll(() => {
-  // jsdom has no 2D canvas: give the canvas textures a context that draws nothing.
-  const noop = new Proxy(
-    {},
-    {
-      get: (_t, key) =>
-        key === 'measureText'
-          ? () => ({ width: 10 })
-          : key === 'createLinearGradient' || key === 'createRadialGradient'
-            ? () => ({ addColorStop() {} })
-            : key === 'getImageData'
-              ? () => ({ data: new Uint8ClampedArray(4) })
-              : () => {},
-      set: () => true,
-    },
-  );
-  HTMLCanvasElement.prototype.getContext = (() => noop) as never;
-});
-
-function fakeStage(low: boolean): Stage {
-  const engine = new NullEngine();
-  const scene = new Scene(engine);
-  const camera = new FreeCamera('camera', new Vector3(0, 0, -10), scene);
-  new HemisphericLight('fill', new Vector3(0, 1, 0), scene);
-  const keyLight = new DirectionalLight('key', new Vector3(0, -1, 0), scene);
-  return {
-    engine,
-    scene,
-    camera,
-    keyLight,
-    shadows: { bias: 0, normalBias: 0 },
-    reducedMotion: false,
-    isLowDetail: () => low,
-    getTier: () => (low ? 'lite' : 'high'),
-    usePerspective: () => {},
-    addShadowCaster: () => {},
-    useGlow: () => {},
-  } as unknown as Stage;
-}
+beforeAll(noCanvas);
 
 describe('Wall Volley player model', () => {
   it('has every part of the rig, within the triangle budget', () => {

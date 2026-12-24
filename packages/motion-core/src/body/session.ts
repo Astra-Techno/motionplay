@@ -18,6 +18,11 @@ export interface SessionConfig {
   readonly awayMs: number;
   /** In view but being measured again: moves are not detected, so this also pauses, later. */
   readonly measuringMs: number;
+  /**
+   * A paused round goes on by itself (after the countdown) once the player has been back in view
+   * this long. `Infinity` (the default) waits for a raised hand.
+   */
+  readonly autoResumeMs: number;
   /** Longest step one update may count. */
   readonly maxStepMs: number;
 }
@@ -29,6 +34,7 @@ export const defaultSessionConfig: SessionConfig = Object.freeze({
   roundMs: 60_000,
   awayMs: 600,
   measuringMs: 2500,
+  autoResumeMs: Infinity,
   maxStepMs: 250,
 });
 
@@ -55,6 +61,8 @@ export class GameSession {
   private countdown = 0;
   private resuming = false;
   private away = 0;
+  /** How long a paused player has been back in view. */
+  private back = 0;
   private remaining: number;
   private round = 0;
 
@@ -98,7 +106,9 @@ export class GameSession {
         if (this.remaining === 0) this.enter('finished');
         break;
       default:
+        this.back = this.phase === 'paused' && body.hint === 'ok' ? this.back + dt : 0;
         if (
+          this.back >= c.autoResumeMs ||
           (startRequested && body.hint === 'ok') ||
           this.handHeld(body.hint === 'ok' && body.raised !== null, dt)
         )
@@ -132,6 +142,7 @@ export class GameSession {
     this.phase = phase;
     this.held = 0;
     this.gap = 0;
+    this.back = 0;
     this.armed = false;
   }
 

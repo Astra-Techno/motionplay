@@ -30,6 +30,10 @@ final class Voice implements TextToSpeech.OnInitListener {
     private final Sink sink;
     private TextToSpeech tts;
     private boolean ttsReady;
+    /** Languages this device's voice can speak, of the ones the games use ("en", "ta"). */
+    private String[] languages = {};
+    /** The language the voice is set to now. */
+    private String speaking = "";
     private SpeechRecognizer recognizer;
     private int listening; // request id, 0 = none
     private final Runnable stopListening = () -> {
@@ -50,7 +54,7 @@ final class Voice implements TextToSpeech.OnInitListener {
 
     /** Tells the page what it can do (after its hello, and once speech is ready). */
     void announce() {
-        sink.send(PoseJson.voiceReady(ttsReady, canListen()));
+        sink.send(PoseJson.voiceReady(ttsReady, canListen(), languages));
     }
 
     @Override
@@ -58,9 +62,14 @@ final class Voice implements TextToSpeech.OnInitListener {
         main.post(() -> {
             ttsReady = status == TextToSpeech.SUCCESS && tts != null;
             if (ttsReady) {
-                Locale india = Locale.forLanguageTag("en-IN");
-                int ok = tts.isLanguageAvailable(india);
-                tts.setLanguage(ok >= TextToSpeech.LANG_AVAILABLE ? india : Locale.US);
+                ArrayList<String> can = new ArrayList<>();
+                for (String tag : new String[] {"en-IN", "ta-IN"}) {
+                    Locale locale = Locale.forLanguageTag(tag);
+                    if (available(locale)) can.add(locale.getLanguage());
+                    else if ("en-IN".equals(tag) && available(Locale.US)) can.add("en");
+                }
+                languages = can.toArray(new String[0]);
+                useLanguage("en-IN");
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override
                     public void onStart(String utteranceId) {
@@ -95,11 +104,45 @@ final class Voice implements TextToSpeech.OnInitListener {
         }
     }
 
-    void say(int id, String text) {
+    private boolean available(Locale locale) {
+        try {
+            return tts.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE;
+        } catch (Exception e) {
+            return false; // a broken speech engine: no voice, not a crash
+        }
+    }
+
+    /** Switches the voice when the language changes; a voice kept on the device comes first. */
+    private void useLanguage(String tag) {
+        if (tag.equals(speaking)) return;
+        Locale locale = Locale.forLanguageTag(tag);
+        if (!available(locale)) locale = Locale.US;
+        tts.setLanguage(locale);
+        speaking = tag;
+        try {
+            android.speech.tts.Voice best = null;
+            for (android.speech.tts.Voice v : tts.getVoices()) {
+                // Engines name languages with two or three letters: compare the long form.
+                if (!locale.getISO3Language().equals(v.getLocale().getISO3Language())
+                        || !locale.getISO3Country().equals(v.getLocale().getISO3Country())
+                        || v.isNetworkConnectionRequired()
+                        || v.getFeatures().contains(
+                                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                if (best == null || v.getQuality() > best.getQuality()) best = v;
+            }
+            // No download, no wait for the internet in the middle of a rally.
+            if (best != null) tts.setVoice(best);
+        } catch (Exception e) {
+            Log.w(TAG, "voice list not available, using the engine's own choice", e);
+        }
+    }
+
+    void say(int id, String text, String lang) {
         if (!ttsReady || text == null || text.isEmpty()) {
             sink.send(PoseJson.voice("spoken", id, null, null));
             return;
         }
+        useLanguage(lang == null || lang.isEmpty() ? "en-IN" : lang);
         Bundle params = new Bundle();
         tts.speak(text.length() > 300 ? text.substring(0, 300) : text,
                 TextToSpeech.QUEUE_FLUSH, params, Integer.toString(id));

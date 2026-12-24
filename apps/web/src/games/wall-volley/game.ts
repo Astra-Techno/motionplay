@@ -1,8 +1,25 @@
-import { defineGame } from '@mp/game-kit';
+import { defineGame, getVoice, nameFromSpeech } from '@mp/game-kit';
 import { arena } from './arena';
 import { Rally, courtX, courtHalf, type Effect, type Vec } from './rally';
 import { NO_POSE, readPose, shotsOf, type PoseRead } from './poses';
-import { hud, loadBest, saveBest } from './hud';
+import { actions, hud, loadBest, saveBest } from './hud';
+import { Announcer } from './announcer';
+import { Guide } from './guide';
+import { Usher } from './usher';
+import { Practice } from './practice';
+import { createSpeaker, playClip } from './speaker';
+import { voiceClips } from './voiceClips';
+import { settings } from './settings';
+import {
+  addPlayer,
+  current,
+  isUnnamed,
+  markPractised,
+  nameCurrent,
+  needsPractice,
+  recordTurn,
+  turnState,
+} from './turnStore';
 import VolleyHUD from './VolleyHUD.vue';
 import pok from './art/pok.wav';
 import smack from './art/smack.wav';
@@ -34,7 +51,7 @@ async function loadPlayer(): Promise<PlayerModel | null> {
 }
 
 export default defineGame({
-  roundSeconds,
+  // The game keeps its own clock: practice does not use up the round.
   compactHud: true,
   overlay: VolleyHUD,
   async setup(game) {
@@ -42,6 +59,24 @@ export default defineGame({
     const body = game.cameraControls === true;
     const view = arena(game.stage, await loadPlayer());
     let best = loadBest();
+    // ---- The voice.
+    const deviceVoice = getVoice();
+    const speaker = createSpeaker({
+      voice: deviceVoice,
+      clips: voiceClips,
+      choice: () => settings.voice,
+      muted: () => game.muted,
+      play: playClip,
+    });
+    const voice = new Announcer(speaker.speak, speaker.stop, () => performance.now());
+    const guide = new Guide(voice);
+    const usher = new Usher(voice);
+    let practice: Practice | null = null;
+    /** Practice begins with the round's first frame, after the 3-2-1. */
+    let practiceNext = false;
+    let leftMs = roundSeconds * 1000;
+    let wasPaused = false;
+    let voiceCheckMs = 0;
     // Big moments play in slow motion for a moment (not with reduced motion).
     let slowMs = 0,
       lastSlow = -10_000,
@@ -53,6 +88,8 @@ export default defineGame({
     };
     const sound = (effect: Effect, at?: Vec) => {
       view.signal(effect, at);
+      if (practice) practice.signal(effect);
+      else if (game.phase === 'playing') guide.signal(effect, r, best);
       const pan = at ? Math.max(-1, Math.min(1, at.x / 5)) : 0;
       switch (effect) {
         case 'hit':
@@ -109,7 +146,9 @@ export default defineGame({
       hud.rally = r.rally;
       hud.best = Math.max(best, r.bestRally);
       hud.lives = r.lives;
-      hud.left = Math.max(0, Math.ceil(game.remainingMs / 1000));
+      hud.left = Math.max(0, Math.ceil(leftMs / 1000));
+      hud.lesson = practice?.lesson ?? null;
+      hud.lessonNumber = practice?.number ?? 0;
       const cue = r.cue;
       hud.cueShot = cue?.shot ?? null;
       hud.cueMove = cue?.move ?? null;
@@ -121,8 +160,74 @@ export default defineGame({
       hud.smashes = r.smashes;
       hud.targets = r.targetsHit;
     }
-    function reset() {
+    function newRally() {
+      practice = null;
       r = new Rally(game.random, sound);
+      guide.startRound();
+      leftMs = roundSeconds * 1000;
+    }
+    function startPractice() {
+      practiceNext = false;
+      let first = true;
+      practice = new Practice(r, {
+        teach: (lesson, again) => {
+          guide.teach(lesson, again, first);
+          first = false;
+        },
+        praise: () => guide.praiseLesson(),
+      });
+    }
+    function endPractice() {
+      markPractised(hud.player);
+      newRally();
+      guide.realGame();
+      report();
+    }
+    actions.skipPractice = () => practice?.skip();
+
+    // ---- Names for taking turns: asked out loud, heard once; a miss keeps "Player 3".
+    let asking = 0;
+    async function askName() {
+      if (!deviceVoice.canListen()) return;
+      const run = ++asking;
+      const live = () => run === asking;
+      turnState.asking = 'asking';
+      await voice.sayAndWait('askName');
+      if (!live()) return;
+      turnState.asking = 'listening';
+      const name = nameFromSpeech(await deviceVoice.listen({ ms: 5000 }));
+      if (!live()) return;
+      turnState.asking = name ? 'idle' : 'missed';
+      if (!name) return;
+      nameCurrent(name);
+      await voice.sayAndWait('hello', name);
+    }
+    function stopAsking() {
+      asking++;
+      turnState.asking = 'idle';
+      voice.hush();
+    }
+    /** New players are asked once by themselves; after that with the button. */
+    const asked = new Set<string>();
+    actions.askName = () => void askName();
+    actions.tryVoice = () => {
+      hud.voice = speaker.status();
+      voice.say('raiseHand', { level: 'must' });
+    };
+    let farewell = 0;
+    /** After a round: how it went, then whose turn it is. */
+    async function sayResult(newBest: boolean) {
+      const run = ++farewell;
+      const last = settings.turns ? turnState.last : null;
+      await voice.sayAndWait(newBest ? 'best' : 'wellDone');
+      if (run !== farewell) return;
+      if (last?.leads) await voice.sayAndWait('topRally', last.name);
+      if (run !== farewell || !last || current.value === last.name) return;
+      await voice.sayAndWait('yourTurn', current.value);
+    }
+
+    function reset() {
+      newRally();
       view.reset();
       goalKey = holdMs = 0;
       slowMs = 0;
@@ -133,7 +238,16 @@ export default defineGame({
       report();
     }
 
-    game.onRoundStart(reset);
+    game.onRoundStart(() => {
+      farewell++;
+      stopAsking();
+      usher.reset();
+      wasPaused = false;
+      if (settings.turns && !current.value) addPlayer();
+      hud.player = settings.turns ? current.value : '';
+      practiceNext = settings.practice && needsPractice(hud.player);
+      reset();
+    });
     game.onMove((m) => {
       if (m.type === 'punch') {
         r.show('smash');
@@ -164,6 +278,18 @@ export default defineGame({
     });
     game.onFrame((ms, player) => {
       now += ms;
+      if (wasPaused) {
+        // The ball starts from the wall again, so nobody comes back to a ball in their face.
+        wasPaused = false;
+        r.restart();
+      }
+      if (practiceNext) startPractice();
+      if (practice?.done) endPractice();
+      // The camera lost the player: everything waits at once, before the round even pauses.
+      if (body && player.hint !== 'ok') {
+        view.draw(r, 0, NO_POSE, null);
+        return;
+      }
       // Slow motion eases in and out: 40 % speed at its deepest.
       const slow = slowMs > 0 ? 0.4 + 0.6 * (1 - Math.sin(Math.PI * Math.min(1, slowMs / 420))) : 1;
       slowMs = Math.max(0, slowMs - ms);
@@ -190,14 +316,31 @@ export default defineGame({
         pose = { set: keyPose.set > 0, bump: keyPose.bump > 0, dig: keyPose.dig > 0, aim: 0 };
       }
       r.advance(dt);
+      if (practice) practice.advance(ms / 1000);
+      else {
+        leftMs -= ms;
+        guide.time(leftMs / 1000);
+      }
       if (r.score > game.score) game.addScore(r.score - game.score);
       view.draw(r, dt, pose, body ? player : null);
       report();
-      if (r.done) game.finish();
+      if (r.done || leftMs <= 0) game.finish();
     });
     game.onAnyFrame((ms, player) => {
       const phase = game.phase;
-      if (phase === 'playing') return;
+      voiceCheckMs -= ms;
+      if (voiceCheckMs <= 0) {
+        // The app tells what its voice can do a moment after the page loads.
+        voiceCheckMs = 1000;
+        hud.voice = speaker.status();
+        hud.canAsk = deviceVoice.canListen();
+      }
+      if (phase === 'playing') {
+        usher.resumed();
+        return;
+      }
+      if (body) guidePlayer(phase, ms, player);
+      if (phase === 'paused') wasPaused = true;
       const dt = ms / 1000;
       // Between rounds the character still copies the player's arms and squats.
       const shown = body && player.hint === 'ok' ? readPose(player) : NO_POSE;
@@ -210,9 +353,36 @@ export default defineGame({
       );
       if (phase === 'countdown' || phase === 'paused') report();
     });
+    /** Between rounds and during a pause: where to stand, how to start, and new players' names. */
+    function guidePlayer(phase: typeof game.phase, ms: number, player: typeof game.player) {
+      if (phase === 'paused') usher.paused(ms, player.hint);
+      else if (phase === 'countdown') usher.resumed();
+      else {
+        const quiet = turnState.asking === 'asking' || turnState.asking === 'listening';
+        const name = current.value;
+        if (
+          settings.turns &&
+          settings.voice !== 'off' &&
+          !quiet &&
+          !voice.busy &&
+          player.hint === 'ok' &&
+          isUnnamed(name) &&
+          !asked.has(name)
+        ) {
+          asked.add(name);
+          void askName();
+          return;
+        }
+        usher.waiting(ms, player.hint, quiet);
+      }
+    }
     game.onRoundEnd(() => {
+      practice = null;
       report();
-      if (r.bestRally > best) {
+      const beaten = r.bestRally > best;
+      if (settings.turns) recordTurn(r.bestRally, r.score);
+      if (settings.voice !== 'off') void sayResult(beaten);
+      if (beaten) {
         best = r.bestRally;
         hud.newBest = true;
         saveBest(best);
@@ -223,5 +393,11 @@ export default defineGame({
     hud.best = best;
     report();
     view.draw(r, 0, NO_POSE, null, true);
+    return () => {
+      asking++;
+      farewell++;
+      speaker.stop();
+      actions.skipPractice = actions.askName = actions.tryVoice = () => {};
+    };
   },
 });

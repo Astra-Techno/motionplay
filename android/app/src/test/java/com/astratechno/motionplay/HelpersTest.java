@@ -101,8 +101,10 @@ public class HelpersTest {
 
     @Test
     public void voiceMessagesMatchThePageFormat() {
-        assertEquals("{\"t\":\"voice\",\"state\":\"ready\",\"speak\":true,\"listen\":false}",
-                PoseJson.voiceReady(true, false));
+        assertEquals("{\"t\":\"voice\",\"state\":\"ready\",\"speak\":true,\"listen\":false,\"langs\":[\"en\",\"ta\"]}",
+                PoseJson.voiceReady(true, false, new String[] {"en", "ta"}));
+        assertEquals("{\"t\":\"voice\",\"state\":\"ready\",\"speak\":false,\"listen\":true,\"langs\":[]}",
+                PoseJson.voiceReady(false, true, new String[0]));
         assertEquals("{\"t\":\"voice\",\"state\":\"heard\",\"id\":3,\"texts\":[\"my name is \\\"Anu\\\"\",\"anu\"]}",
                 PoseJson.voice("heard", 3, new String[] {"my name is \"Anu\"", "anu"}, null));
         assertEquals("{\"t\":\"voice\",\"state\":\"error\",\"id\":4,\"code\":\"permission_denied\"}",

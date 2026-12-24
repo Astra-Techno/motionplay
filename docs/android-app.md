@@ -50,9 +50,10 @@ build once before installing a newer one.
    phone). Speech recognition and text to speech are the phone's own; the app keeps no sound.
 
 Remote or keyboard: arrows move, OK presses Enter, Back goes back, Menu or Info shows or
-hides the overlay, the red key switches camera. On a touch screen, use the overlay's Hide,
-Stats and Camera buttons. Camera order: a USB camera (TV box), the selfie camera, the back
-camera.
+hides the test numbers, the red key switches camera. On a phone or tablet the **Use as TV
+camera** and **Switch camera** buttons are at the bottom left between games; press and hold
+either one for the test numbers. Camera order: a USB camera (TV box), the selfie camera, the
+back camera.
 
 ## A phone as the TV's camera
 
@@ -83,9 +84,9 @@ the tracked body drawn on it, and a big sign in the same colour as the picture's
 The picture is the very one the tracker worked on (`PoseTracker.Listener.onPicture`, after the
 pose was sent), so it adds no second camera stream, runs at the tracking rate and never leaves
 the phone. `CameraHealth.java` decides the sign (unit tested), `CameraPanel.java` and
-`CameraPreviewView.java` draw the screen. `moves/s sent` is still on it, to compare speeds.
+`CameraPreviewView.java` draw the screen. `moves/s sent` is on it only while the test numbers are switched on.
 
-Without scanning: open the app on the phone and tap **TV camera** in the overlay at the
+Without scanning: open the app on the phone and tap **Use as TV camera** at the
 bottom left. It finds the TVs on the Wi-Fi (and connects at once when there is only one);
 or type the address the TV shows.
 
@@ -96,13 +97,16 @@ lost packets are not resent, the next pose replaces them. The TV pings the phone
 second; the round trips line up the two clocks (`ClockSync.java`), so the game's
 camera-to-game delay includes the Wi-Fi. The TCP port serves only the QR code's page, which
 opens the app with `motionplay://link?h=<TV address>&p=<port>` (or offers the download).
-The TV's overlay shows `phone camera <state> <phone> poses/s, clock offset, rtt`.
+The TV's test numbers show `phone camera <state> <phone> poses/s, clock offset, rtt`.
 
 Not with the phone camera yet: party photos of the players (the photo comes from the TV's
-own camera), and choosing which camera on the phone (the overlay's order: USB, front, back;
+own camera), and choosing which camera on the phone (the order is USB, front, back;
 **Switch camera** on the phone's screen).
 
-## The overlay
+## The test numbers
+
+Hidden by default, so players never see them; the choice is remembered on the device. Menu or
+Info on the remote shows them, and so does a long press on a camera button on a phone.
 
 | Line | Meaning |
 | --- | --- |
@@ -120,6 +124,7 @@ delay and any screen-mirroring delay to the TV. Those add to what you feel.
 
 ## What to measure on a phone
 
+0. Show the test numbers (above).
 1. Open Skybound and stand in view for 30 seconds after the benchmark line says `faster`.
 2. Note `poses/s`, the model ms (median and p95), `camera->game` (median and p95) and
    `game fps`, and which delegate won with both numbers.

@@ -64,10 +64,19 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
-    /** What the app can do with voice: speak (text to speech) and listen (speech recognition). */
-    public static String voiceReady(boolean speak, boolean listen) {
-        return "{\"t\":\"voice\",\"state\":\"ready\",\"speak\":" + speak
-                + ",\"listen\":" + listen + "}";
+    /**
+     * What the app can do with voice: speak (text to speech), in which languages, and listen
+     * (speech recognition).
+     */
+    public static String voiceReady(boolean speak, boolean listen, String[] languages) {
+        StringBuilder sb = new StringBuilder(96);
+        sb.append("{\"t\":\"voice\",\"state\":\"ready\",\"speak\":").append(speak)
+                .append(",\"listen\":").append(listen).append(",\"langs\":[");
+        for (int i = 0; i < languages.length; i++) {
+            if (i > 0) sb.append(',');
+            appendString(sb, languages[i]);
+        }
+        return sb.append("]}").toString();
     }
 
     /**

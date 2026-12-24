@@ -54,6 +54,7 @@ export default defineGame({
 | `loadSounds({ jump: url })` | Adds your own sounds (`.ogg`, imported with `?url`). |
 | `setMusic(url)` | Looping music; the kit makes it quieter between rounds. The player can switch all sound off (button or M). |
 | `setPanel(rows, key)` | Small table at the top right, for example lives. |
+| `muted` | The player has switched the sound off: stay silent when the game speaks by itself. |
 
 For a view with depth call `stage.usePerspective()`: things fly towards the player from large z to z = 0. `createBodyFigure(game).root` moves and scales the figure.
 
@@ -62,6 +63,8 @@ For a view with depth call `stage.usePerspective()`: things fly towards the play
 - `const hero = await createHero(game)`: the player as an animated astronaut. Arms follow the player, moves come from `game.onAnyMove(hero.react)`. Place it with `hero.root.position`; also `hero.stumble()` and `hero.setPace(1)`. Make `setup` an `async` function.
 - `const tree = await loadModel(game.scene, url)` with `import url from './assets/tree.glb?url'`: then `tree.createInstance('tree-1')` for as many copies as you like.
 - `cardOnLeft: true` next to `roundSeconds` keeps the hero visible beside the start and result card.
+- `autoResume: true` next to `roundSeconds`: a round that paused because the camera lost the player goes on by itself (after 3-2-1) once they are back. The game says so on its own pause screen.
+- Own screens with buttons: `useRemoteRows` moves the TV remote's focus over them. Speaking: `getVoice()`; ask `canSpeakIn('ta')` before using another language.
 - Only use models with a licence that allows commercial use (best: CC0), and add them to `THIRD_PARTY_NOTICES.md`.
 
 Meteor Dodge used all of these (removed 2026-12-23; it is in git history at f0366e5).

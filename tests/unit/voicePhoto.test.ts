@@ -31,6 +31,15 @@ describe('app voice and photo messages', () => {
       listen: false,
     });
     expect(
+      parseNativeMessage({
+        t: 'voice',
+        state: 'ready',
+        speak: true,
+        listen: false,
+        langs: ['en', 'ta', 7, 'not a language'],
+      }),
+    ).toMatchObject({ langs: ['en', 'ta'] });
+    expect(
       parseNativeMessage({ t: 'voice', state: 'heard', id: 2, texts: ['Anu', 5, 'anu'] }),
     ).toEqual({ t: 'voice', state: 'heard', id: 2, texts: ['Anu', 'anu'] });
     expect(parseNativeMessage({ t: 'voice', state: 'heard' })).toBeNull();
@@ -61,6 +70,11 @@ describe('app voice and photo messages', () => {
     expect(await voice.listen()).toEqual([]);
     app.answer({ t: 'voice', state: 'ready', speak: true, listen: true });
     expect(voice.canListen()).toBe(true);
+    // An app that does not name its languages speaks English.
+    expect(voice.canSpeakIn('en-IN')).toBe(true);
+    expect(voice.canSpeakIn('ta-IN')).toBe(false);
+    app.answer({ t: 'voice', state: 'ready', speak: true, listen: true, langs: ['en', 'ta'] });
+    expect(voice.canSpeakIn('ta-IN')).toBe(true);
     const said = voice.say("What's your name?");
     expect(app.sent.at(-1)).toMatchObject({ t: 'say', text: "What's your name?", lang: 'en-IN' });
     app.answer({ t: 'voice', state: 'spoken', id: app.sent.at(-1)!['id'] });
