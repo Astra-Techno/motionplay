@@ -14,6 +14,7 @@ export type {
   BodyMove,
   BodyPlacement,
   BodySide,
+  BodySkeleton,
   BodyState,
   SessionPhase,
 } from '@mp/motion-core';

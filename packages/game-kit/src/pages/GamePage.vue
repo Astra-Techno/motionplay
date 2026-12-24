@@ -779,7 +779,7 @@ onBeforeUnmount(() => {
         </dl>
       </template>
     </section>
-    <ul v-if="panel.length && !overlay" class="moves" data-testid="moves">
+    <ul v-if="panel.length && !overlay" class="body-moves" data-testid="moves">
       <li
         v-for="row in panel"
         :key="row.key"

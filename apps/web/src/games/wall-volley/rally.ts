@@ -65,7 +65,7 @@ export interface Drill {
 
 /** The wall's face is at this depth; the player's hands meet the ball at `contactZ`. */
 export const wallZ = 10;
-export const contactZ = 0.65;
+export const contactZ = 0.8;
 /**
  * The character is drawn this much larger than life, so children see their moves from across the
  * room: with the camera in `arena.ts` it stands about 35 % taller on the screen than at first
@@ -83,7 +83,7 @@ export const wallBottom = 0.7;
 export const ballRadius = 0.24;
 export const startLives = 3;
 /** Contact height for each kind of ball. */
-export const heights: Readonly<Record<Height, number>> = { high: 3.2, mid: 1.74, low: 0.68 };
+export const heights: Readonly<Record<Height, number>> = { high: 2.86, mid: 1.62, low: 0.9 };
 /** Which shots can send each kind of ball back, and which one is perfect. */
 export const allowed: Readonly<Record<Height, readonly Shot[]>> = {
   high: ['smash', 'set'],
@@ -100,6 +100,21 @@ export const swingMemory = 0.45;
 /** The ball can be played from this long before it reaches the contact plane until this long after. */
 export const early = 0.14;
 export const late = 0.3;
+/** A shot seen in time meets the ball no sooner than this, so the hands are seen to reach it. */
+const strikeTime = 0.08;
+/** The ball bends towards the hands from this long before it arrives. */
+const homeTime = 0.45;
+/** Where each shot meets the ball, from the character's spot, when the real hands are not known. */
+export const contactPoint: Readonly<Record<Shot, { readonly y: number; readonly z: number }>> = {
+  set: { y: 2.86, z: 0.5 },
+  bump: { y: 1.62, z: 0.95 },
+  dig: { y: 1.02, z: 1 },
+  smash: { y: 2.6, z: 0.62 },
+};
+/** A ball nobody has played yet loses its speed in front of the player, */
+const lateDrag = 9;
+/** and once it is missed it drops like a real one. */
+const missGravity = 3;
 /** Pause at the wall before a new ball, and after a miss. */
 const serveTime = 1.1;
 const drillServeTime = 1.7;
@@ -179,6 +194,13 @@ export class Rally {
   drill: Drill | null = null;
   /** Speed of the ball's flight: 1 as designed, lower is slower (same path, more time). See `pace.ts`. */
   tempo = 1;
+  /**
+   * Where the drawn character's hands are now (`both`: the middle between them, `lead`: the one a
+   * swing would hit with), so the ball meets them wherever the player really holds them.
+   */
+  hands: { readonly both: Vec; readonly lead: Vec } | null = null;
+  /** The shot that will play this ball, and the flight time at which it does. */
+  armed: { shot: Shot; perfect: boolean; at: number } | null = null;
   readonly targets: Target[] = [];
   readonly pops: Pop[] = [];
   private readonly seen: Record<Shot, number> = { set: -10, bump: -10, dig: -10, smash: -10 };
@@ -210,6 +232,18 @@ export class Rally {
   /** Seconds until the incoming ball reaches the player (negative once it has passed). */
   get timeToContact(): number {
     return this.phase === 'incoming' ? (this.arrivalTime - this.flight) / this.speed : Infinity;
+  }
+  /** Seconds until the hands meet the ball, once a shot is on its way; null before that. */
+  get timeToStrike(): number | null {
+    return this.phase === 'incoming' && this.armed
+      ? Math.max(0, this.armed.at - this.flight) / this.speed
+      : null;
+  }
+  /** Seconds until the wall sends the next ball (0 when none is waiting). */
+  get timeToServe(): number {
+    return this.phase === 'serve'
+      ? Math.max(0, (this.drill ? drillServeTime : serveTime) - this.phaseTime)
+      : 0;
   }
   private get speed(): number {
     return this.drill ? drillTempo : this.tempo;
@@ -277,9 +311,10 @@ export class Rally {
       case 'incoming':
         this.fly(dt);
         this.tryContact();
-        if (this.phase === 'incoming' && this.flight > this.arrivalTime + late) {
-          this.miss();
-        }
+        this.home(dt);
+        if (this.armed) {
+          if (this.flight >= this.armed.at) this.strike();
+        } else if (this.flight > this.arrivalTime + late) this.miss();
         break;
       case 'outgoing':
         this.fly(dt);
@@ -308,6 +343,13 @@ export class Rally {
   private fly(real: number): void {
     const dt = this.phase === 'missed' ? real : real * this.speed;
     this.flight += dt;
+    const late = this.phase === 'incoming' && !this.armed && this.flight > this.arrivalTime;
+    if (late) {
+      const keep = Math.exp(-lateDrag * dt);
+      this.velocity.x *= keep;
+      this.velocity.y *= keep;
+      this.velocity.z *= keep;
+    } else if (this.phase === 'missed') this.velocity.y -= gravity * (missGravity - 1) * dt;
     this.velocity.y -= gravity * dt;
     this.ball.x += this.velocity.x * dt;
     this.ball.y += this.velocity.y * dt;
@@ -361,31 +403,80 @@ export class Rally {
     this.phase = 'incoming';
     this.phaseTime = 0;
     this.flight = 0;
+    this.armed = null;
     Object.assign(this.ball, from);
     Object.assign(this.velocity, launch(from, this.arrival, this.arrivalTime));
     this.signal('throw', { ...this.arrival });
   }
 
+  /** The best shot the player shows now that suits this ball, when they stand near enough. */
+  private shown(): Shot | null {
+    const fresh = (shot: Shot) =>
+      this.time - this.seen[shot] <= (shot === 'smash' ? swingMemory : poseMemory);
+    const only = this.drill?.shot;
+    const options = (only ? [only] : allowed[this.height]).filter(fresh);
+    if (!options.length || Math.abs(this.ball.x - this.x) > reach(this.level)) return null;
+    const perfect = perfectShot[this.height];
+    return options.includes('smash') ? 'smash' : options.includes(perfect) ? perfect : options[0]!;
+  }
+
+  /**
+   * A shot seen from `early` before until `late` after the ball's arrival counts. It does not play
+   * the ball at once: the ball first flies into the hands, so it never turns round in the air.
+   */
   private tryContact(): void {
     const t = this.flight;
     if (t < this.arrivalTime - early) return;
-    const now = this.time;
-    const fresh = (shot: Shot) =>
-      now - this.seen[shot] <= (shot === 'smash' ? swingMemory : poseMemory);
-    const only = this.drill?.shot;
-    const options = (only ? [only] : allowed[this.height]).filter(fresh);
-    if (!options.length) return;
-    if (Math.abs(this.ball.x - this.x) > reach(this.level)) return;
-    const perfect = perfectShot[this.height];
-    const shot = options.includes('smash')
-      ? 'smash'
-      : options.includes(perfect)
-        ? perfect
-        : options[0]!;
+    const shot = this.shown();
+    if (!shot || (this.armed && (shot !== 'smash' || this.armed.shot === 'smash'))) return;
     // A swing or pose is used once.
     this.seen[shot] = -10;
+    this.armed = {
+      shot,
+      perfect: shot === perfectShot[this.height],
+      at: Math.max(this.armed?.at ?? this.arrivalTime, t + strikeTime),
+    };
+  }
+
+  /** Bends the last part of the flight, so that the ball arrives where the hands are. */
+  private home(dt: number): void {
+    const at = this.armed?.at ?? this.arrivalTime;
+    const left = at - this.flight;
+    if (left <= 0.004 || left > homeTime) return;
+    const shot = this.armed?.shot ?? this.shown();
+    if (!shot) return;
+    const v = launch(this.ball, this.meeting(shot), left);
+    const step = dt * this.speed;
+    const k = Math.min(1, Math.max(1 - Math.exp(-step * 16), step / left));
+    this.velocity.x += (v.x - this.velocity.x) * k;
+    this.velocity.y += (v.y - this.velocity.y) * k;
+    this.velocity.z += (v.z - this.velocity.z) * k;
+  }
+
+  /** Where the ball meets the hands for this shot. */
+  private meeting(shot: Shot): Vec {
+    const usual = contactPoint[shot];
+    const hand = shot === 'smash' ? this.hands?.lead : this.hands?.both;
+    if (!hand)
+      return { x: this.x + clamp(this.ball.x - this.x, -0.3, 0.3), y: usual.y, z: usual.z };
+    // On top of the hands; in front of them for a smash. Never inside the body or far away.
+    const r = ballRadius;
+    return {
+      x: clamp(hand.x, this.x - 1.1, this.x + 1.1),
+      y: clamp(hand.y + (shot === 'smash' ? 0.1 : r), 0.35, 3.5),
+      z: clamp(hand.z + (shot === 'smash' ? r : 0.08), 0.35, 1.5),
+    };
+  }
+
+  private strike(): void {
+    const { shot, perfect } = this.armed!;
+    this.armed = null;
+    // The last step may land a few centimetres beside the hands.
+    const at = this.meeting(shot);
+    const b = this.ball;
+    if (Math.hypot(at.x - b.x, at.y - b.y, at.z - b.z) < 0.25) Object.assign(b, at);
     if (this.drill) this.practiceHit(shot);
-    else this.hit(shot, shot === perfect);
+    else this.hit(shot, perfect);
   }
 
   private practiceHit(shot: Shot): void {

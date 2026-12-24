@@ -6,6 +6,7 @@
  * 3. Moves have separate enter and exit levels, so one movement gives exactly one event.
  */
 import { OneEuroFilter2D } from '../oneEuro';
+import { SkeletonReader } from './skeleton';
 import type { TimestampMs, Vec2 } from '../types';
 import { defaultBodyConfig, type BodyConfig } from './config';
 import {
@@ -129,6 +130,7 @@ export class BodyMotion {
   private standing: Standing | null = null;
   private measuring: Array<{ t: number; torso: Torso }> = [];
   private filters = new Map<BodyJoint, OneEuroFilter2D>();
+  private readonly skeleton: SkeletonReader;
   private readonly rises: RecentValues;
   /** Short windows for how fast the body is moving right now (early triggers). */
   private readonly speeds: Record<'sideways' | 'rise' | 'drop', RecentValues>;
@@ -157,6 +159,7 @@ export class BodyMotion {
   constructor(options: BodyMotionOptions = {}) {
     this.cfg = { ...defaultBodyConfig, ...options.config };
     this.mirror = options.mirror ?? true;
+    this.skeleton = new SkeletonReader(this.mirror);
     const w = this.cfg.quickWindowMs;
     this.rises = new RecentValues(w);
     this.lifts = { left: new RecentValues(w), right: new RecentValues(w) };
@@ -189,6 +192,7 @@ export class BodyMotion {
     this.standing = null;
     this.measuring = [];
     this.endMoves();
+    this.skeleton.reset();
     this.state = this.idle(Math.max(0, this.lastT), 'no_body');
   }
 
@@ -327,6 +331,7 @@ export class BodyMotion {
       arm.peak = 1;
     }
     this.filters.clear();
+    this.skeleton.lost();
   }
 
   private notSeen(hint: BodyHint, t: TimestampMs): BodyFrame {
@@ -483,6 +488,11 @@ export class BodyMotion {
       ducking: this.ducking,
       raised: this.raised,
       joints: this.joints(d, s, t),
+      skeleton: this.skeleton.update(
+        d,
+        t,
+        Math.abs(drop) < c.duckExit / 2 && Math.abs(rise) < c.jumpExit && Math.abs(lean) < 0.15,
+      ),
       placement: this.state.placement,
     };
     return events;

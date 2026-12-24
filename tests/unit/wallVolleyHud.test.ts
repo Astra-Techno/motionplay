@@ -45,8 +45,8 @@ describe('Wall Volley screens', () => {
   it('shows the moves and starts from the title', async () => {
     const { el, started } = mount({});
     await nextTick();
-    expect(el.querySelectorAll('.moves li')).toHaveLength(4);
-    expect(el.textContent).toContain('Endless Rally');
+    expect(el.querySelectorAll('.shots li')).toHaveLength(4);
+    expect(el.querySelectorAll('.shots, .actions, .options')).toHaveLength(3);
     (el.querySelector('[data-testid="wv-start"]') as HTMLButtonElement).click();
     expect(started).toHaveLength(1);
   });
@@ -162,11 +162,11 @@ describe('Wall Volley screens', () => {
       (document.activeElement ?? document.body).dispatchEvent(
         new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
       );
-    key('ArrowUp');
+    key('ArrowDown');
     expect(document.activeElement).toBe(el.querySelector('[data-testid="wv-players"]'));
     key('ArrowRight');
     expect(document.activeElement).toBe(el.querySelector('[data-testid="wv-voice"]'));
-    key('ArrowDown');
+    key('ArrowUp');
     (document.activeElement as HTMLElement).blur();
     key('Enter');
     expect(started).toHaveLength(1);

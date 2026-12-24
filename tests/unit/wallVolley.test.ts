@@ -3,6 +3,7 @@ import { seededRandom } from '../../packages/game-kit/src/game/runtime';
 import {
   Rally,
   allowed,
+  contactPoint,
   contactZ,
   courtHalf,
   courtX,
@@ -14,6 +15,7 @@ import {
   type Effect,
   type Height,
   type Shot,
+  type Vec,
 } from '../../apps/web/src/games/wall-volley/rally';
 import { NO_POSE, readPose, shotsOf } from '../../apps/web/src/games/wall-volley/poses';
 import type { BodyState } from '@mp/motion-core';
@@ -100,7 +102,6 @@ describe('Wall Volley rally', () => {
     const { r, effects } = play(9, 90, { shot: (h) => (h === 'low' ? 'dig' : 'smash') });
     expect(r.smashes).toBeGreaterThan(5);
     expect(effects).toContain('smash');
-    expect(r.pops.some((p) => p.text === 'POWER SMASH!')).toBe(true);
   });
 
   it('misses when the character stands too far from the ball', () => {
@@ -114,6 +115,37 @@ describe('Wall Volley rally', () => {
     }
     expect(effects).toContain('miss');
     expect(r.hits).toBe(0);
+  });
+
+  it('meets the ball at the hands: it never turns round in the air or passes the player', () => {
+    // Every way to be early or late, for every shot; hands held where a real player may hold them.
+    for (const when of [0.4, 0.14, 0.05, 0, -0.1, -0.2, -0.28])
+      for (const held of [null, { x: 0.3, y: 0.25, z: -0.2 }]) {
+        const met: Vec[] = [];
+        const r: Rally = new Rally(seededRandom(8), (e, at) => {
+          if ((e === 'perfect' || e === 'hit' || e === 'smash') && at) met.push({ ...at });
+        });
+        let hits = 0;
+        for (let t = 0; t < 40; t += 1 / 60) {
+          r.lives = 3;
+          r.steer(r.arrival.x);
+          const shot = perfectShot[r.height];
+          const c = contactPoint[shot];
+          const hand = held && { x: r.x + held.x, y: c.y + held.y, z: c.z + held.z };
+          r.hands = hand && { both: hand, lead: hand };
+          if (r.phase === 'incoming' && r.timeToContact <= when) r.show(shot);
+          r.advance(1 / 60);
+          // A ball nobody has played stays in front of the character, never inside or behind.
+          if (r.phase === 'incoming') expect(r.ball.z).toBeGreaterThan(0.25);
+          const at = met.pop();
+          if (!at) continue;
+          hits++;
+          const target = hand ?? { x: at.x, y: c.y, z: c.z };
+          const far = Math.hypot(at.x - target.x, at.y - target.y, at.z - target.z);
+          expect(far).toBeLessThan(0.3);
+        }
+        expect(hits).toBeGreaterThan(8);
+      }
   });
 
   it('gives the first balls at middle height and a slow pace', () => {

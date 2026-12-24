@@ -44,7 +44,7 @@ const keyRun = 5;
 /** Keyboard: how long a key's shot shows on the character. */
 const keyShow = 0.35;
 
-/** The Blender-made player; null (simple shapes) if it cannot be loaded. */
+/** The sculpted player; null (simple shapes) if it cannot be loaded. */
 async function loadPlayer(): Promise<PlayerModel | null> {
   try {
     const response = await fetch(playerUrl);
@@ -134,7 +134,6 @@ export default defineGame({
           game.playSound('whoosh', { volume: 0.55, pan });
           smashed = true;
           lightEdge();
-          slowDown(260);
           break;
         case 'wall':
           game.playSound('thunk', {
@@ -148,13 +147,12 @@ export default defineGame({
         case 'target':
           game.playSound('chime', { volume: 0.75, pan });
           game.playSound('cheer', { volume: 0.35, rate: 0.95 + game.random() * 0.1 });
-          slowDown(320);
           break;
         case 'gold':
           game.playSound('chime', { volume: 0.85, rate: 1.26, pan });
           game.playSound('good', { volume: 0.4, pan });
           game.playSound('cheer', { volume: 0.5, rate: 1.05 });
-          slowDown(420);
+          slowDown(300);
           break;
         case 'miss':
           game.playSound('warn', { volume: 0.6, pan });
@@ -390,6 +388,8 @@ export default defineGame({
         keyPose.dig = Math.max(0, keyPose.dig - dt);
         pose = { set: keyPose.set > 0, bump: keyPose.bump > 0, dig: keyPose.dig > 0, aim: 0 };
       }
+      // The ball goes to where the character's hands are drawn: the player's own hands.
+      r.hands = view.hands();
       r.advance(dt);
       if (practice) practice.advance(ms / 1000);
       else {

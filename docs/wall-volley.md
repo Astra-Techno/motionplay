@@ -53,18 +53,28 @@ Many TVs have no Tamil voice, so recordings are the sure way: drop files named a
 | Squat | ↓ dig |
 | Raise a hand | Enter starts |
 
-With a camera the character copies the player's arms and squat all the time.
+With a camera the character copies the player's whole body all the time (see below).
 
 ## The player model
 
-`art/player.bin` is an original player made in Blender by `scripts/wall_volley_player.py` (run it with the `bpy` package: see the script's first lines; `render DIR` also renders key poses). It has one rigid part per joint of the game's rig (pelvis, torso, head, upper arms, forearms, thighs, shins), about 15,500 triangles and 177 KB (16-bit positions, 8-bit normals). `model.ts` reads it; `player.ts` hangs the parts on the same joints it animates, so every shot, the footwork and the camera's arms work as before. If the file cannot be loaded, the player is built from simple shapes instead.
+`art/player.bin` is an original player sculpted in code by `node scripts/wall_volley_player.mjs` (rounded shapes melted together, turned into a mesh and thinned out; no other program or package needed). It has one rigid part per joint of the game's rig (pelvis, torso, head, upper arms, forearms, thighs, shins, feet), about 25,000 triangles and 335 KB (16-bit positions, 8-bit normals and colours). Colours are in the points, so each part is one draw call; the eyes and the 7 on the back are two more. `model.ts` reads it; `player.ts` hangs the parts on its joints. If the file cannot be loaded, the player is built from simple shapes instead. The four move pictures (`art/pose-*.webp`) show the same player.
+
+## Copying the player
+
+With a camera the character does what the player does, all the time: arms, legs, lean, turned hips and shoulders, squat, jump and head. The pose model's 3D points become `BodyState.skeleton` (`packages/motion-core/src/body/skeleton.ts`: the player's own right, up and forward, smoothed, with the camera's angle taken out while the player stands upright), and `copyBody` in `player.ts` points every limb the same way. The lowest foot stands on the floor. Shots are still judged by `poses.ts`, so copying changes nothing about what counts as a hit.
+
+What it cannot do: one camera only estimates depth, so an arm straight at the camera is less exact than one to the side; there are no fingers; legs are copied only while the camera sees them (otherwise the knees bend with the player's height); it follows with the delay of the camera link. A phone paired through the browser sends 3D points for the arms only; the app sends the whole body.
+
+## How a hit meets the ball
+
+A move counts from a little before the ball arrives to a little after, as before. The ball itself never turns round in the air: a move shown early waits until the ball is at the hands, a late one brings the hands to the ball in 0.08 s, and over the last part of its flight the ball bends towards the character's real hands (`Rally.hands`). A ball nobody plays slows down in front of the player and drops. Before a serve the ball pops out of the wall instead of hanging there.
 
 ## Look and feel
 
-- Player: shot timelines with wind-up, contact and follow-through (a set springs up and reaches high, a smash winds back, strikes and follows through while the other arm points at the ball, a dig rises out of the squat). Without a camera the player also loads for the coming ball (knees bend, hands ready). A smash turns the shoulders back and through; standing still the body breathes and shifts its weight; a ring or ten in a row brings a little jump for joy. Side shuffles lift the feet in turn, the head follows the ball, a miss slumps the shoulders. With a camera the arms copy the player all the time.
+- Player with the keyboard: shot timelines with wind-up, contact and follow-through (a set springs up and reaches high, a smash winds back, strikes and follows through while the other arm points at the ball, a dig rises out of the squat). Without a camera the player also loads for the coming ball (knees bend, hands ready). A smash turns the shoulders back and through; standing still the body breathes and shifts its weight; a ring or ten in a row brings a little jump for joy. Side shuffles lift the feet in turn, the head follows the ball, a miss slumps the shoulders. With a camera the arms copy the player all the time.
 - Player size: drawn 1.45 times larger than life (`playerScale`), about 35 % taller on the screen than in the first version, with the whole body in view.
 - Ball: spins around the axis across its flight (faster on a smash), squashes on contact, lights itself and is drawn a little larger near the wall. A halo shines through the player when the ball is behind them and turns gold when it is time to play it. A ribbon trail (`trail.ts`, one draw call, all tiers) is blue, gold after a perfect hit, orange with sparks after a smash.
-- Hits: wall flash and sparks, the grid cell that was hit lights up, rings burst with a starburst; smashes and ring hits play a short slow motion (not with reduced motion) and the camera pushes in a little. The crowd on both stands jumps and raises its arms; a cheer plays on rings and every 10 in a row.
+- Hits: wall flash and sparks, the grid cell that was hit lights up, rings burst with a starburst; gold rings play a short slow motion (not with reduced motion) and the camera pushes in a little. The crowd on both stands jumps and raises its arms; a cheer plays on rings and every 10 in a row.
 - Power smash: a deep boom at the hands and at the wall, a short tremble of the view that dies away, a ring of pressure over the floor, orange light, sparks and a second ring where the ball lands, one soft pulse of the screen's edge (once a second at most). With reduced motion the tremble and the pulse are off. The ball's sound rises a little with every hit of a rally.
 - Light: the ball lights the floor under it and the wall where it lands; the neon tubes brighten slowly with the crowd; edges of the player catch the light (`emissiveFresnelParameters`).
 - Court and room: two blues with a centre circle, wood with neon streaks and light pools, sound panels lit by the neon. On every tier below the top one the wall's mirror image is painted into the court for the camera's usual place, so a TV has a glossy floor at no cost per frame.

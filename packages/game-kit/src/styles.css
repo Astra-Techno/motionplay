@@ -341,7 +341,7 @@ body {
 }
 
 /* Body page: move counters */
-.moves {
+.body-moves {
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
@@ -354,7 +354,7 @@ body {
   font-size: 1.4rem;
 }
 
-.moves li {
+.body-moves li {
   display: flex;
   justify-content: space-between;
   gap: 1.5rem;
@@ -364,11 +364,11 @@ body {
   border-radius: 0.6rem;
 }
 
-.moves li.last {
+.body-moves li.last {
   border-color: var(--cyan);
 }
 
-.moves strong {
+.body-moves strong {
   font-variant-numeric: tabular-nums;
 }
 
