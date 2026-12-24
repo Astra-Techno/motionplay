@@ -1,6 +1,6 @@
 /**
- * The Blender-made player (scripts/wall_volley_player.py): rigid parts, one per joint of the rig,
- * packed small (16-bit positions, 8-bit normals). Pure parsing: no Babylon, no network.
+ * The sculpted player (scripts/wall_volley_player.mjs): rigid parts, one per joint of the rig,
+ * packed small (16-bit positions, 8-bit normals and colours). Pure parsing: no Babylon, no network.
  */
 export const PARTS = [
   'pelvis',
@@ -14,16 +14,20 @@ export const PARTS = [
   'thigh_l',
   'shin_r',
   'shin_l',
+  'foot_r',
+  'foot_l',
 ] as const;
 export type PartName = (typeof PARTS)[number];
 
 export interface ModelPiece {
   readonly part: PartName;
-  /** Material name from Blender: jersey, trim, shorts, skin, hair, pad, white, sole, eye, pupil, mouth. */
+  /** `body`, `gloss` (the eyes) or `number` (the back's 7: colours are picture coordinates). */
   readonly mat: string;
   /** Metres from the part's joint, in the game's axes (x right, y up, z towards the wall). */
   readonly positions: Float32Array;
   readonly normals: Float32Array;
+  /** Red, green, blue, 1 for every point. */
+  readonly colors: Float32Array;
   readonly indices: Uint16Array;
 }
 
@@ -49,7 +53,7 @@ export function parseModel(buffer: ArrayBuffer): PlayerModel {
   const header = JSON.parse(
     new TextDecoder().decode(new Uint8Array(buffer, 4, headerLength)),
   ) as Header;
-  if (header.version !== 2 || !(header.scale > 0)) throw new Error('unknown player model');
+  if (header.version !== 3 || !(header.scale > 0)) throw new Error('unknown player model');
   for (const p of PARTS) if (!header.rig[p]) throw new Error('player model has no ' + p);
   let offset = 4 + headerLength;
   let triangles = 0;
@@ -58,6 +62,8 @@ export function parseModel(buffer: ArrayBuffer): PlayerModel {
     const p16 = new Int16Array(buffer, offset, e.verts * 3);
     offset += pad4(e.verts * 6);
     const n8 = new Int8Array(buffer, offset, e.verts * 4);
+    offset += e.verts * 4;
+    const c8 = new Uint8Array(buffer, offset, e.verts * 4);
     offset += e.verts * 4;
     const indices = new Uint16Array(buffer.slice(offset, offset + e.indices * 2));
     offset += pad4(e.indices * 2);
@@ -70,9 +76,10 @@ export function parseModel(buffer: ArrayBuffer): PlayerModel {
         normals[i * 3 + k] = n8[i * 4 + k]! / 127;
       }
     }
+    const colors = Float32Array.from(c8, (v) => v / 255);
     for (const index of indices) if (index >= e.verts) throw new Error('bad index in ' + e.part);
     triangles += e.indices / 3;
-    return { part: e.part as PartName, mat: e.mat, positions, normals, indices };
+    return { part: e.part as PartName, mat: e.mat, positions, normals, colors, indices };
   });
   return { rig: header.rig as unknown as PlayerModel['rig'], pieces, triangles };
 }

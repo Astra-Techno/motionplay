@@ -1,7 +1,7 @@
 /**
- * The volleyball player, built from simple shapes so every joint can follow the real player:
- * orange and blue jersey with number 7, headband, knee pads. Faces the wall (+z); the camera
- * sees the back. Origin at the soles.
+ * The volleyball player: number 7 in orange and blue. Faces the wall (+z); the camera sees the
+ * back. Origin at the soles. With a camera it copies the real player's whole body, joint by joint
+ * (`copyBody`); with the keyboard it plays each shot by itself.
  */
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -14,9 +14,11 @@ import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { BodyState, Stage } from '@mp/game-kit';
 import { playerScale, type Shot } from './rally';
+import { displayFont, whenFontReady } from './font';
 import type { PartName, PlayerModel } from './model';
 
 type Side = 'left' | 'right';
+type P3 = { x: number; y: number; z: number };
 const down = new Vector3(0, -1, 0);
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const smooth = (v: number) => clamp01(v) ** 2 * (3 - 2 * clamp01(v));
@@ -96,8 +98,18 @@ function mat(stage: Stage, name: string, hex: string, glow = 0.06) {
   return m;
 }
 
+/** Light on the edges, so the player stands out from the court on every tier. */
+function rimLight(): FresnelParameters {
+  const rim = new FresnelParameters();
+  rim.bias = 0.12;
+  rim.power = 2.2;
+  rim.leftColor = new Color3(3, 4, 6.5);
+  rim.rightColor = Color3.White();
+  return rim;
+}
+
 /**
- * Builds the player. With `model` (the Blender player) its parts hang on the rig's joints; without
+ * Builds the player. With `model` (the sculpted player) its parts hang on the rig's joints; without
  * it, or if it fails, the player is made of simple shapes. Both move the same way.
  */
 export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
@@ -116,14 +128,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   const white = mat(stage, 'wv white', '#f4f6ff', 0.15);
   const pad = mat(stage, 'wv pad', '#1d2233', 0.02);
   const sole = mat(stage, 'wv sole', '#39ffb4', 0.5);
-  // Light catches the edges, so the player stands out from the court on every tier.
   for (const m of [skin, jersey, shorts, hair, white, pad]) {
-    const rim = new FresnelParameters();
-    rim.bias = 0.12;
-    rim.power = 2.2;
-    rim.leftColor = new Color3(3, 4, 6.5);
-    rim.rightColor = Color3.White();
-    m.emissiveFresnelParameters = rim;
+    m.emissiveFresnelParameters = rimLight();
   }
   const meshes: Mesh[] = [];
   const add = <T extends Mesh>(m: T, parent: TransformNode, material: StandardMaterial): T => {
@@ -160,14 +166,22 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   // Number 7 on the back, facing the camera.
   const numTex = new DynamicTexture('wv number', { width: 128, height: 128 }, scene, true);
   const ctx = numTex.getContext() as unknown as CanvasRenderingContext2D;
-  ctx.clearRect(0, 0, 128, 128);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 104px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('7', 64, 70);
+  const paintNumber = () => {
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.font = `116px ${displayFont}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = '#1a2a78';
+    ctx.strokeText('7', 64, 68);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('7', 64, 68);
+    numTex.update();
+  };
   numTex.hasAlpha = true;
-  numTex.update();
+  paintNumber();
+  whenFontReady(paintNumber);
   const numMat = new StandardMaterial('wv number', scene);
   numMat.diffuseTexture = numTex;
   numMat.emissiveColor = new Color3(0.9, 0.9, 0.9);
@@ -175,7 +189,6 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   numMat.disableLighting = true;
   const number = add(B.CreatePlane('number', { size: 0.24 }, scene), torso, numMat);
   number.position.set(0, 0.27, -0.145);
-  number.rotation.y = Math.PI;
   // Blue side panels on the jersey.
   for (const s of [-1, 1]) {
     const panel = add(
@@ -254,6 +267,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   interface Leg {
     hip: TransformNode;
     knee: TransformNode;
+    ankle: TransformNode;
   }
   const leg = (side: Side): Leg => {
     const sign = side === 'right' ? 1 : -1;
@@ -293,25 +307,30 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
       white,
     );
     sock.position.y = -0.3;
+    const ankle = node(side + ' ankle', knee, 0, -0.37);
     const shoe = add(
       B.CreateCapsule('shoe', { radius: 0.07, height: 0.24, tessellation: 10 }, scene),
-      knee,
+      ankle,
       white,
     );
     shoe.rotation.x = Math.PI / 2;
-    shoe.position.set(0, -0.37, 0.05);
+    shoe.position.set(0, 0, 0.05);
     const soleMesh = add(
       B.CreateBox('sole', { width: 0.12, height: 0.025, depth: 0.24 }, scene),
-      knee,
+      ankle,
       sole,
     );
-    soleMesh.position.set(0, -0.425, 0.05);
-    return { hip, knee };
+    soleMesh.position.set(0, -0.055, 0.05);
+    return { hip, knee, ankle };
   };
   const arms = { left: arm('left'), right: arm('right') };
   const legs = { left: leg('left'), right: leg('right') };
 
-  /** Swaps the simple shapes for the Blender player: same joints, moved to its proportions. */
+  let modelled = false;
+  /** Lengths of the character's limbs (simple shapes until the model is attached). */
+  let size = { thigh: 0.38, shin: 0.37, foot: 0.07, hipDrop: 0.06, hand: 0.3 };
+
+  /** Swaps the simple shapes for the sculpted player: same joints, moved to its proportions. */
   function attach(m: PlayerModel) {
     const joints: Record<PartName, TransformNode> = {
       pelvis: hips,
@@ -325,20 +344,17 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
       thigh_l: legs.left.hip,
       shin_r: legs.right.knee,
       shin_l: legs.left.knee,
+      foot_r: legs.right.ankle,
+      foot_l: legs.left.ankle,
     };
-    const looks: Record<string, StandardMaterial> = {
-      jersey,
-      trim: mat(stage, 'wv trim', '#1e8bff', 0.3),
-      shorts,
-      skin,
-      hair,
-      pad,
-      white,
-      sole,
-      eye: mat(stage, 'wv eye', '#ffffff', 0.4),
-      pupil: mat(stage, 'wv pupil', '#1a1020', 0),
-      mouth: mat(stage, 'wv mouth', '#5a1520', 0.05),
-    };
+    // Every point has its own colour, so one mesh per joint is enough.
+    const cloth = mat(stage, 'wv body', '#ffffff', 0.13);
+    cloth.specularColor.setAll(0.16);
+    cloth.specularPower = 26;
+    cloth.emissiveFresnelParameters = rimLight();
+    const gloss = mat(stage, 'wv eyes', '#ffffff', 0.25);
+    gloss.specularColor.setAll(0.9);
+    gloss.specularPower = 90;
     const built: Mesh[] = [];
     for (const piece of m.pieces) {
       const mesh = new Mesh('wv model ' + piece.part + ' ' + piece.mat, scene);
@@ -346,8 +362,16 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
       data.positions = piece.positions;
       data.normals = piece.normals;
       data.indices = piece.indices;
+      if (piece.mat === 'number') {
+        const uvs = new Float32Array((piece.colors.length / 4) * 2);
+        for (let i = 0; i < uvs.length / 2; i++) {
+          uvs[i * 2] = piece.colors[i * 4]!;
+          uvs[i * 2 + 1] = piece.colors[i * 4 + 1]!;
+        }
+        data.uvs = uvs;
+      } else data.colors = piece.colors;
       data.applyToMesh(mesh);
-      mesh.material = looks[piece.mat] ?? skin;
+      mesh.material = piece.mat === 'number' ? numMat : piece.mat === 'gloss' ? gloss : cloth;
       mesh.parent = joints[piece.part];
       built.push(mesh);
     }
@@ -370,9 +394,17 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     legs.left.hip.position.set(...rel('thigh_l', 'pelvis'));
     legs.right.knee.position.set(...rel('shin_r', 'thigh_r'));
     legs.left.knee.position.set(...rel('shin_l', 'thigh_l'));
+    legs.right.ankle.position.set(...rel('foot_r', 'shin_r'));
+    legs.left.ankle.position.set(...rel('foot_l', 'shin_l'));
+    size = {
+      thigh: at('thigh_r')[1] - at('shin_r')[1],
+      shin: at('shin_r')[1] - at('foot_r')[1],
+      foot: at('foot_r')[1],
+      hipDrop: at('pelvis')[1] - at('thigh_r')[1],
+      hand: at('fore_r')[1] - 0.77,
+    };
     modelled = true;
   }
-  let modelled = false;
   if (model) {
     try {
       attach(model);
@@ -464,6 +496,14 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     return any;
   }
 
+  /** When in its timeline each shot meets the ball: it starts this much earlier. */
+  const contactAt: Readonly<Record<Shot, number>> = {
+    set: 0.07,
+    bump: 0.08,
+    dig: 0.08,
+    smash: 0.17,
+  };
+
   /** What the character needs to know each frame. */
   interface Frame {
     dt: number;
@@ -471,6 +511,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     clock: number;
     x: number;
     ball: { x: number; y: number; z: number };
+    /** The last shot and the seconds since it met the ball; below 0 while the hands go there. */
     last: { shot: Shot | null; age: number };
     held: { set: boolean; bump: boolean; dig: boolean };
     player: BodyState | null;
@@ -511,7 +552,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
       [0.62, POSES.ready],
     ],
   };
-  function play(side: Side, shot: Shot, age: number) {
+  function play(side: Side, shot: Shot, sinceContact: number) {
+    const age = sinceContact + contactAt[shot];
     const keys = shot === 'smash' && side === 'left' ? SMASH_OFF : TIMELINE[shot];
     for (let k = 1; k < keys.length; k++) {
       const [t1, p1] = keys[k]!;
@@ -546,12 +588,220 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   let lookYaw = 0,
     lookPitch = 0;
 
+  // ---- Copying the real player.
+  const pelvisQ = new Quaternion();
+  const bodyQ = new Quaternion();
+  const headQ = new Quaternion();
+  const footQ = new Quaternion();
+  const axisX = new Vector3();
+  const axisY = new Vector3();
+  const axisZ = new Vector3();
+  const thighDir = { left: new Vector3(), right: new Vector3() };
+  const shinDir = { left: new Vector3(), right: new Vector3() };
+  /** How the player looks at the screen when they just stand there: that counts as straight. */
+  let faceYaw = 0,
+    facePitch = 0,
+    faceKnown = false;
+
+  /** A rotation from two directions: `right` is kept as far as `up` allows. */
+  function basis(right: Vector3, up: Vector3, out: Quaternion) {
+    axisY.copyFrom(up).normalize();
+    Vector3.CrossToRef(right, axisY, axisZ);
+    axisZ.normalize();
+    Vector3.CrossToRef(axisY, axisZ, axisX);
+    Quaternion.RotationQuaternionFromAxisToRef(axisX, axisY, axisZ, out);
+  }
+  /** Direction from one joint to another; depth is calmed a little, it is only an estimate. */
+  const between = (a: P3, b: P3, out: Vector3, depth = 0.85) =>
+    out.set(b.x - a.x, b.y - a.y, (b.z - a.z) * depth);
+
+  /**
+   * Poses the whole character like the player: hips and shoulders turn, the trunk leans and bends,
+   * arms and legs point where theirs do, feet stay on the floor, and it jumps when they jump.
+   * Returns false when the camera gives no 3D body (then `update` does what it can).
+   */
+  function copyBody(p: BodyState, dt: number): boolean {
+    const s = p.skeleton;
+    if (!s) return false;
+    const j = s.joints;
+    if (!j.leftShoulder.visible || !j.rightShoulder.visible) return false;
+    const soft = 1 - Math.exp(-dt * 16);
+    const quick = 1 - Math.exp(-dt * 30);
+    // Hips: turn, and a little tilt.
+    between(j.leftHip, j.rightHip, dir, 0.7);
+    dir.y *= 0.5;
+    basis(dir, Vector3.UpReadOnly, tmpQ);
+    Quaternion.SlerpToRef(hips.rotationQuaternion!, tmpQ, soft, hips.rotationQuaternion!);
+    pelvisQ.copyFrom(hips.rotationQuaternion!);
+    // Trunk: from the hips to the shoulders, turned with the shoulders.
+    between(j.leftShoulder, j.rightShoulder, dir, 0.8);
+    dir2.set(
+      (j.leftShoulder.x + j.rightShoulder.x) / 2,
+      (j.leftShoulder.y + j.rightShoulder.y) / 2,
+      ((j.leftShoulder.z + j.rightShoulder.z) / 2) * 0.85,
+    );
+    if (dir2.lengthSquared() < 1e-4) return false;
+    basis(dir, dir2, bodyQ);
+    Quaternion.InverseToRef(pelvisQ, inv);
+    inv.multiplyToRef(bodyQ, tmpQ);
+    Quaternion.SlerpToRef(torso.rotationQuaternion!, tmpQ, soft, torso.rotationQuaternion!);
+    pelvisQ.multiplyToRef(torso.rotationQuaternion!, bodyQ);
+    // Head: where the face points, compared with how they usually look at the screen.
+    if (s.face) {
+      const yaw = Math.atan2(s.face.x, Math.max(0.05, s.face.z));
+      const pitch = -Math.asin(Math.max(-1, Math.min(1, s.face.y)));
+      const k = faceKnown ? 1 - Math.exp(-dt / 6) : 1;
+      faceYaw += (yaw - faceYaw) * k;
+      facePitch += (pitch - facePitch) * k;
+      faceKnown = true;
+      Quaternion.RotationYawPitchRollToRef(
+        Math.max(-1.2, Math.min(1.2, yaw - faceYaw)),
+        Math.max(-0.7, Math.min(0.7, pitch - facePitch)),
+        0,
+        headQ,
+      );
+    } else headQ.copyFrom(bodyQ);
+    Quaternion.InverseToRef(bodyQ, inv);
+    inv.multiplyToRef(headQ, tmpQ);
+    Quaternion.SlerpToRef(head.rotationQuaternion!, tmpQ, soft, head.rotationQuaternion!);
+    // Arms, in the trunk's own directions. A hand out of the picture goes on where the arm points.
+    for (const side of ['left', 'right'] as const) {
+      const sh = j[`${side}Shoulder`],
+        el = j[`${side}Elbow`],
+        wr = j[`${side}Wrist`];
+      if (el.visible || wr.visible) {
+        between(sh, el, dir);
+        between(el, wr, dir2);
+        Quaternion.InverseToRef(bodyQ, inv);
+        dir.rotateByQuaternionToRef(inv, dir);
+        dir2.rotateByQuaternionToRef(inv, dir2);
+        if (dir.lengthSquared() > 1e-4 && dir2.lengthSquared() > 1e-4) aimArm(side, dir, dir2);
+      } else preset(side, POSES.ready);
+      const arm = arms[side];
+      const { shoulder, elbow } = arm;
+      Quaternion.SlerpToRef(
+        shoulder.rotationQuaternion!,
+        goalUpper[side],
+        quick,
+        shoulder.rotationQuaternion!,
+      );
+      Quaternion.SlerpToRef(
+        elbow.rotationQuaternion!,
+        goalFore[side],
+        quick,
+        elbow.rotationQuaternion!,
+      );
+    }
+    // Legs. When the picture ends above the knees, they bend as deep as the player has gone down.
+    let reachDown = 0;
+    const bent = clamp01(p.drop / 0.55);
+    for (const side of ['left', 'right'] as const) {
+      const sign = side === 'left' ? -1 : 1;
+      const thigh = thighDir[side],
+        shin = shinDir[side];
+      const hip = j[`${side}Hip`],
+        knee = j[`${side}Knee`],
+        ankle = j[`${side}Ankle`];
+      if (knee.visible) between(hip, knee, dir, 0.8).normalize();
+      else
+        dir
+          .set(sign * (0.06 + 0.2 * bent), -Math.cos(1.1 * bent), Math.sin(1.1 * bent))
+          .normalize();
+      if (knee.visible && ankle.visible) between(knee, ankle, dir2, 0.6).normalize();
+      else dir2.set(sign * 0.03, -Math.cos(0.7 * bent), -Math.sin(0.7 * bent)).normalize();
+      // Straight legs look a little bent to the camera: small bends are smoothed away.
+      const bend = Math.acos(Math.max(-1, Math.min(1, Vector3.Dot(dir, dir2))));
+      const straight = 1 - smooth((bend - 0.2) / 0.35);
+      axisX.copyFrom(dir).addInPlace(dir2).normalize();
+      Vector3.LerpToRef(dir, axisX, straight, dir);
+      Vector3.LerpToRef(dir2, axisX, straight, dir2);
+      if (thigh.lengthSquared() === 0) {
+        thigh.copyFrom(dir);
+        shin.copyFrom(dir2);
+      }
+      Vector3.LerpToRef(thigh, dir, quick, thigh);
+      Vector3.LerpToRef(shin, dir2, quick, shin);
+      thigh.normalize();
+      shin.normalize();
+      reachDown = Math.max(reachDown, -thigh.y * size.thigh - shin.y * size.shin);
+    }
+    Quaternion.InverseToRef(pelvisQ, inv);
+    for (const side of ['left', 'right'] as const) {
+      const leg = legs[side];
+      thighDir[side].rotateByQuaternionToRef(inv, dir);
+      Quaternion.FromUnitVectorsToRef(down, dir, leg.hip.rotationQuaternion!);
+      pelvisQ.multiplyToRef(leg.hip.rotationQuaternion!, tmpQ);
+      Quaternion.InverseToRef(tmpQ, footQ);
+      shinDir[side].rotateByQuaternionToRef(footQ, dir);
+      Quaternion.FromUnitVectorsToRef(down, dir, leg.knee.rotationQuaternion!);
+      // The foot on the floor lies flat; a lifted one hangs from the leg.
+      const lifted = smooth(
+        (reachDown + thighDir[side].y * size.thigh + shinDir[side].y * size.shin - 0.05) / 0.15,
+      );
+      tmpQ.multiplyToRef(leg.knee.rotationQuaternion!, footQ);
+      Quaternion.InverseToRef(footQ, footQ);
+      footQ.multiplyToRef(pelvisQ, footQ);
+      Quaternion.SlerpToRef(
+        footQ,
+        Quaternion.Identity(),
+        lifted * 0.7,
+        leg.ankle.rotationQuaternion!,
+      );
+    }
+    hips.position.y = reachDown + size.foot + size.hipDrop;
+    const jump = p.airborne ? Math.max(0, p.rise) * 0.5 : 0;
+    jumped += (jump - jumped) * quick;
+    return true;
+  }
+  let jumped = 0;
+
+  // ---- Where the hands are, for the ball.
+  const handAt = { left: { x: 0, y: 0, z: 0 }, right: { x: 0, y: 0, z: 0 } };
+  const palm = new Vector3();
+  let withCamera = false;
+  /** The hands in the court, as drawn in the last frame; null with the keyboard. */
+  function hands(): { both: P3; lead: P3 } | null {
+    if (!withCamera) return null;
+    for (const n of [root, hips, torso]) n.computeWorldMatrix(true);
+    for (const side of ['left', 'right'] as const) {
+      arms[side].shoulder.computeWorldMatrix(true);
+      const m = arms[side].elbow.computeWorldMatrix(true);
+      Vector3.TransformCoordinatesFromFloatsToRef(0, -size.hand, 0, m, palm);
+      Object.assign(handAt[side], { x: palm.x, y: palm.y, z: palm.z });
+    }
+    const { left: l, right: r } = handAt;
+    return {
+      both: { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2, z: (l.z + r.z) / 2 },
+      // A smash is hit high and in front: the hand that is more so hits.
+      lead: l.y + 0.4 * l.z > r.y + 0.4 * r.z ? l : r,
+    };
+  }
+
   function update(f: Frame) {
+    withCamera = !!f.player;
+    if (f.player && copyBody(f.player, f.dt)) {
+      jumpT = 1;
+      squat = 0.12;
+      lastX = f.x;
+      root.position.set(f.x, jumped * playerScale, 0);
+      root.rotationQuaternion!.copyFromFloats(0, 0, 0, 1);
+      shadow.position.x = f.x;
+      shadow.scaling.setAll(1 - jumped);
+      shade.alpha = Math.max(0.1, 0.38 - jumped * 0.6);
+      return;
+    }
+    for (const side of ['left', 'right'] as const) thighDir[side].setAll(0);
+    Quaternion.SlerpToRef(
+      hips.rotationQuaternion!,
+      Quaternion.Identity(),
+      1 - Math.exp(-f.dt * 14),
+      hips.rotationQuaternion!,
+    );
     const { dt, x, last, held, player, coming } = f;
     const rate = 1 - Math.exp(-dt * 18);
     const age = last.age;
     const joints = !!player && fromJoints(player);
-    const shotLive = last.shot !== null && age < (last.shot === 'smash' ? 0.62 : 0.58);
+    const shotLive = last.shot !== null && age < 0.5 && age > -contactAt[last.shot];
     // How far into the wind-up for the next ball (0 far away .. 1 at contact).
     const ready = coming.shot && Number.isFinite(coming.in) ? smooth(1 - coming.in / 0.7) : 0;
     // Arms: a shot plays its timeline; otherwise the camera's arms; else a held key or the
@@ -620,7 +870,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     );
     squat += (want - squat) * (1 - Math.exp(-dt * 14));
     // A set or smash springs off the floor; the landing gives in the knees.
-    if ((last.shot === 'set' || last.shot === 'smash') && age < 0.03 && jumpT >= 1) jumpT = 0;
+    if (shotLive && (last.shot === 'set' || last.shot === 'smash') && age < 0.03 && jumpT >= 1)
+      jumpT = 0;
     if (f.celebrate && jumpT >= 1) jumpT = 0;
     // A little jump for joy, only while there is time before the next ball.
     if (f.cheerAge < 0.05 && !shotLive && coming.in > 0.9 && jumpT >= 1) jumpT = 0;
@@ -659,11 +910,12 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
           ? 0.25 * Math.sin(clamp01((age - 0.08) / 0.45) * Math.PI)
           : 0;
     // A smash comes from the shoulders: they wind up to the right and swing through to the left.
+    const swing = age + contactAt.smash;
     const twist =
       shotLive && last.shot === 'smash'
-        ? age < 0.09
-          ? 0.4 * smooth(age / 0.09)
-          : 0.4 - 0.85 * smooth((age - 0.09) / 0.14) + 0.45 * smooth((age - 0.34) / 0.28)
+        ? swing < 0.09
+          ? 0.4 * smooth(swing / 0.09)
+          : 0.4 - 0.85 * smooth((swing - 0.09) / 0.14) + 0.45 * smooth((swing - 0.34) / 0.28)
         : 0;
     Quaternion.RotationYawPitchRollToRef(
       twist,
@@ -686,6 +938,12 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
         2.0 * crouch + 0.9 * lift + air * 0.5,
         0,
         legs[side].knee.rotationQuaternion!,
+      );
+      Quaternion.RotationYawPitchRollToRef(
+        0,
+        -0.85 * crouch - 0.2 * lift + air * 0.35,
+        0,
+        legs[side].ankle.rotationQuaternion!,
       );
     }
     // The head follows the ball.
@@ -711,8 +969,9 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   return {
     root,
     update,
+    hands,
     meshes,
-    /** True when the Blender player is in use (false: simple shapes). */
+    /** True when the sculpted player is in use (false: simple shapes). */
     get modelled() {
       return modelled;
     },

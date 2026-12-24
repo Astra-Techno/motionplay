@@ -155,7 +155,7 @@ The main input for games. Camera frames -> `tracking/pipeline.ts` (shared with h
 
 - Units: 1 = the player's torso length. The player stands still for `readyMs`; spot, height and torso are measured, then everything is relative to that. Mirrored once, in `BodyMotion`: the player's right is screen right.
 - `events`: `dodge` (side), `jump`, `duck`, `punch` (hand, direction), `kick` (leg: one foot quickly above the other, so both feet must be in view). Separate enter and exit levels give one event per movement; `sequence` increases by one.
-- `state`: continuous values for steering (`sideways`, `lean`, `rise`, `drop`, `arms`, `legs`), flags (`dodging`, `airborne`, `ducking`), `hint` for the player, and smoothed `joints` in logical 1280x720 space, the same size whatever the distance.
+- `state`: continuous values for steering (`sideways`, `lean`, `rise`, `drop`, `arms`, `legs`), flags (`dodging`, `airborne`, `ducking`), `hint` for the player, and smoothed `joints` in logical 1280x720 space, the same size whatever the distance. `skeleton` (when the pose model's 3D points are there) is the whole body in metres in the player's own directions, for a character that copies the player.
 - Punches use the model's 3D points, because an arm moving towards the camera hardly moves in the picture.
 - A player who steps aside and stands still there for `asideHoldMaxMs` gets a new standing spot (by the hips, so a held lean stays a dodge).
 - A few missed frames are ignored (`lostMs`); after `forgetMs` the next person is measured again. Turning the phone also measures again.

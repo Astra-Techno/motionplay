@@ -25,18 +25,20 @@ describe('Wall Volley player model', () => {
   it('has every part of the rig, within the triangle budget', () => {
     const m = loadModel();
     expect(new Set(m.pieces.map((p) => p.part))).toEqual(new Set(PARTS));
-    expect(m.triangles).toBeLessThan(18_000);
-    expect(bin.byteLength).toBeLessThan(250_000);
+    expect(m.triangles).toBeLessThan(28_000);
+    expect(bin.byteLength).toBeLessThan(360_000);
+    // One mesh per joint (plus the eyes and the number): few draw calls matter most on a TV.
+    expect(m.pieces.length).toBeLessThanOrEqual(PARTS.length + 2);
     // Head above shoulders above hips above knees, feet on the floor.
     expect(m.rig.head[1]).toBeGreaterThan(m.rig.upper_r[1]);
     expect(m.rig.upper_r[1]).toBeGreaterThan(m.rig.pelvis[1]);
     expect(m.rig.pelvis[1]).toBeGreaterThan(m.rig.shin_r[1]);
     expect(m.rig.upper_r[0]).toBeGreaterThan(0);
-    const shins = m.pieces.filter((p) => p.part === 'shin_r');
+    const shoes = m.pieces.filter((p) => p.part === 'foot_r');
     const lowest = Math.min(
-      ...shins.flatMap((p) => [...p.positions].filter((_, i) => i % 3 === 1)),
+      ...shoes.flatMap((p) => [...p.positions].filter((_, i) => i % 3 === 1)),
     );
-    expect(m.rig.shin_r[1] + lowest).toBeCloseTo(0, 1);
+    expect(m.rig.foot_r[1] + lowest).toBeCloseTo(0, 1);
   });
   it('faces outwards the way Babylon draws front faces', () => {
     const m = loadModel();
@@ -57,10 +59,16 @@ describe('Wall Volley player model', () => {
   });
   it('faces the wall: the face is on the +z side and the number on the back', () => {
     const m = loadModel();
-    const eye = m.pieces.find((p) => p.mat === 'eye')!;
-    expect(Math.min(...[...eye.positions].filter((_, i) => i % 3 === 2))).toBeGreaterThan(0.1);
-    const right = m.pieces.find((p) => p.part === 'upper_r')!;
-    expect(right.positions.length).toBeGreaterThan(0);
+    const eye = m.pieces.find((p) => p.mat === 'gloss')!;
+    const depths = (p: typeof eye) => [...p.positions].filter((_, i) => i % 3 === 2);
+    expect(Math.min(...depths(eye))).toBeGreaterThan(0.09);
+    const number = m.pieces.find((p) => p.mat === 'number')!;
+    expect(number.part).toBe('torso');
+    expect(Math.max(...depths(number))).toBeLessThan(-0.05);
+    for (const piece of m.pieces) {
+      expect(piece.colors.length / 4).toBe(piece.positions.length / 3);
+      expect(piece.colors.every((c) => c >= 0 && c <= 1)).toBe(true);
+    }
   });
 });
 

@@ -15,6 +15,7 @@ import type { BodyDetection, BodyFrame, BodyState } from './types';
 export * from './types';
 export * from './config';
 export * from './bodyMotion';
+export * from './skeleton';
 export * from './session';
 export * from './playerLock';
 export { mapPoseResult, DEFAULT_BODY_MODEL_PATH } from './bodyLandmarker';

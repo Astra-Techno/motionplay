@@ -15,10 +15,10 @@ import {
   nameCurrent,
   turnState,
 } from './turnStore';
-import poseSet from './art/pose-set.jpg';
-import poseBump from './art/pose-bump.jpg';
-import poseSmash from './art/pose-smash.jpg';
-import poseSquat from './art/pose-squat.jpg';
+import poseSet from './art/pose-set.webp';
+import poseBump from './art/pose-bump.webp';
+import poseSmash from './art/pose-smash.webp';
+import poseSquat from './art/pose-squat.webp';
 
 const props = defineProps<{
   score: number;
@@ -242,10 +242,8 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
   <div ref="root" class="wv" :class="{ menu: title || over }" :data-state="phase">
     <div v-if="title" v-fit-screen class="fit-box">
       <section class="card intro" data-testid="wv-title">
-        <p class="eyebrow">MotionPlay sports</p>
         <h1>WALL <span>VOLLEY</span></h1>
-        <p class="mode"><b>Endless Rally</b> · Training Arena</p>
-        <ul v-if="!settings.turns" class="moves" aria-label="Moves">
+        <ul v-if="!settings.turns" class="shots" aria-label="Moves">
           <li v-for="m in moves" :key="m.name" :class="m.tone">
             <img :src="m.img" alt="" />
             <b>{{ m.name }}</b>
@@ -305,10 +303,26 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             </div>
           </template>
         </div>
-        <p v-if="!body" class="steer"><kbd>←</kbd><kbd>→</kbd> move · hold to run</p>
-        <p v-else class="camera" :class="{ ok: hint === 'ok' }" data-testid="wv-camera">
-          {{ hint === 'ok' ? 'Raise a hand to start' : tracking.text }}
-        </p>
+        <div class="actions" data-row>
+          <button
+            type="button"
+            class="btn play"
+            data-primary
+            data-testid="wv-start"
+            @click="emit('start')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
+            PLAY
+            <small v-if="!body">Enter ↵</small>
+          </button>
+          <p v-if="!body" class="camera steer"><kbd>←</kbd><kbd>→</kbd> move · hold to run</p>
+          <p v-else class="camera" :class="{ ok: hint === 'ok' }" data-testid="wv-camera">
+            {{ hint === 'ok' ? 'Raise a hand to start' : tracking.text }}
+          </p>
+          <div v-if="hud.best && !settings.turns" class="best-chip">
+            <span>Best rally</span><b>{{ hud.best }}</b>
+          </div>
+        </div>
         <div class="chips options" data-row role="group" aria-label="Choices">
           <button type="button" class="chip" data-testid="wv-players" @click="toggleTurns">
             <small>Players</small>{{ settings.turns ? 'Take turns' : 'Just me' }}
@@ -326,22 +340,6 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           </button>
         </div>
         <p v-if="voiceNote" class="note" data-testid="wv-voice-note">{{ voiceNote }}</p>
-        <div class="actions" data-row>
-          <button
-            type="button"
-            class="btn play"
-            data-primary
-            data-testid="wv-start"
-            @click="emit('start')"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
-            PLAY
-            <small v-if="!body">Enter ↵</small>
-          </button>
-          <div v-if="hud.best && !settings.turns" class="best-chip">
-            <span>Best rally</span><b>{{ hud.best }}</b>
-          </div>
-        </div>
       </section>
     </div>
 
@@ -705,15 +703,8 @@ ul {
   width: min(92%, calc(62 * var(--u)));
   display: flex;
   flex-direction: column;
-  gap: calc(1.4 * var(--u));
+  gap: calc(1.8 * var(--u));
   pointer-events: auto;
-}
-.eyebrow {
-  font-weight: 800;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: #9cc8ff;
-  font-size: calc(2 * var(--u));
 }
 h1 {
   font-family: var(--display);
@@ -910,10 +901,9 @@ h1 span {
   color: #9cc8ff;
 }
 .practice img {
-  width: calc(19 * var(--u));
-  aspect-ratio: 1;
+  height: calc(24 * var(--u));
+  width: auto;
   object-fit: contain;
-  border-radius: calc(1.2 * var(--u));
 }
 .practice .arrows {
   width: calc(15 * var(--u));
@@ -972,39 +962,41 @@ h1 span {
   line-height: 1.4;
   color: var(--green);
 }
-.moves {
+.shots {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: calc(1 * var(--u));
 }
-.moves li {
+.shots li {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(0.3 * var(--u));
-  padding: calc(0.8 * var(--u)) calc(0.6 * var(--u));
+  padding: calc(0.6 * var(--u)) calc(0.6 * var(--u)) calc(1 * var(--u));
   border-radius: calc(1.6 * var(--u));
-  background: rgba(255, 255, 255, 0.07);
-  border: 2px solid rgba(255, 255, 255, 0.12);
+  background: rgba(20, 34, 92, 0.72);
+  border-bottom: calc(0.5 * var(--u)) solid var(--tone, #fff);
   text-align: center;
 }
-.moves img {
-  width: 100%;
-  aspect-ratio: 1;
+.shots img {
+  height: calc(12 * var(--u));
+  width: auto;
+  max-width: 100%;
   object-fit: contain;
-  border-radius: calc(1 * var(--u));
 }
-.moves b {
+.shots b {
   font-family: var(--display);
   font-weight: 400;
-  font-size: calc(2.6 * var(--u));
+  font-size: calc(2.8 * var(--u));
+  line-height: 1.15;
+  color: var(--tone, #fff);
 }
-.moves span {
-  font-size: calc(1.6 * var(--u));
+.shots span {
+  font-size: calc(1.7 * var(--u));
   font-weight: 700;
-  color: #b9c9ef;
+  white-space: nowrap;
+  color: #dbe8ff;
 }
-.moves span.key {
+.shots span.key {
   font-family: var(--display);
   font-size: calc(2.2 * var(--u));
   color: #fff;
@@ -1012,29 +1004,17 @@ h1 span {
   border-radius: calc(0.6 * var(--u));
   padding: 0 calc(0.8 * var(--u));
 }
-.moves .gold {
-  border-color: rgba(255, 197, 49, 0.55);
+.shots .gold {
+  --tone: var(--gold);
 }
-.moves .gold b {
-  color: var(--gold);
+.shots .blue {
+  --tone: #6fb7ff;
 }
-.moves .blue {
-  border-color: rgba(30, 139, 255, 0.6);
+.shots .orange {
+  --tone: #ff8a3d;
 }
-.moves .blue b {
-  color: #6fb7ff;
-}
-.moves .orange {
-  border-color: rgba(255, 106, 19, 0.6);
-}
-.moves .orange b {
-  color: var(--orange);
-}
-.moves .green {
-  border-color: rgba(57, 255, 106, 0.55);
-}
-.moves .green b {
-  color: var(--green);
+.shots .green {
+  --tone: var(--green);
 }
 .steer {
   font-size: calc(1.9 * var(--u));
@@ -1054,7 +1034,7 @@ kbd {
   text-align: center;
 }
 .camera {
-  font-size: calc(2 * var(--u));
+  font-size: calc(2.4 * var(--u));
   font-weight: 800;
   color: var(--gold);
 }
@@ -1602,7 +1582,7 @@ kbd {
     left: 4%;
     width: 92%;
   }
-  .moves {
+  .shots {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .wv.menu {

@@ -23,6 +23,7 @@ import { volleyPlayer } from './player';
 import type { PoseRead } from './poses';
 import type { PlayerModel } from './model';
 import { ballTrail } from './trail';
+import { displayFont, whenFontReady } from './font';
 
 const HEX = {
   navy: '#0c1638',
@@ -33,9 +34,10 @@ const HEX = {
   gold: '#ffc531',
   court: '#2f63ff',
 };
-const DISPLAY_FONT = "'Lilita One', 'Arial Black', Impact, sans-serif";
 /** How much the ball lights itself: bright all round, still a little shaded so it looks round. */
 const ballGlow = 0.62;
+/** The ball grows out of the wall during this long before a serve. */
+const popTime = 0.4;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => clamp01(v) ** 2 * (3 - 2 * clamp01(v));
 
@@ -53,7 +55,7 @@ function canvasTexture(
   width: number,
   height: number,
   paint: (ctx: Ctx, w: number, h: number) => void,
-  alpha = false,
+  { alpha = false, text = false } = {},
 ) {
   const tex = new DynamicTexture(name, { width, height }, stage.scene, true);
   tex.hasAlpha = alpha;
@@ -64,8 +66,7 @@ function canvasTexture(
     tex.update();
   };
   draw();
-  // Text uses the game's display font once the page has it.
-  void document.fonts?.ready.then(draw).catch(() => {});
+  if (text) whenFontReady(draw);
   return tex;
 }
 
@@ -447,17 +448,24 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   bar(wallW + 0.5, 0.25, 0, wallY + wallH + 0.12);
   bar(0.25, wallH + 0.5, -wallW / 2 - 0.12, wallY + wallH / 2);
   bar(0.25, wallH + 0.5, wallW / 2 + 0.12, wallY + wallH / 2);
-  const signTex = canvasTexture(stage, 'wv sign', 1024, 192, (ctx, w, h) => {
-    ctx.fillStyle = '#05060c';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffe84a';
-    ctx.shadowColor = '#ffe84a';
-    ctx.shadowBlur = 18;
-    ctx.font = `120px ${DISPLAY_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('WALL VOLLEY', w / 2, h / 2 + 6);
-  });
+  const signTex = canvasTexture(
+    stage,
+    'wv sign',
+    1024,
+    192,
+    (ctx, w, h) => {
+      ctx.fillStyle = '#05060c';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ffe84a';
+      ctx.shadowColor = '#ffe84a';
+      ctx.shadowBlur = 18;
+      ctx.font = `120px ${displayFont}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('WALL VOLLEY', w / 2, h / 2 + 6);
+    },
+    { text: true },
+  );
   const signMat = new StandardMaterial('wv sign', scene);
   signMat.diffuseColor.setAll(0);
   signMat.emissiveTexture = signTex;
@@ -470,22 +478,29 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     [-1, HEX.orange],
     [1, HEX.blue],
   ] as const) {
-    const tex = canvasTexture(stage, 'wv banner', 192, 1024, (ctx, w, h) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(255,255,255,0.9)';
-      ctx.fillRect(10, 0, 6, h);
-      ctx.fillRect(w - 16, 0, 6, h);
-      ctx.save();
-      ctx.translate(w / 2, h / 2);
-      ctx.rotate(Math.PI / 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `118px ${DISPLAY_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('MOTIONPLAY', 0, 6);
-      ctx.restore();
-    });
+    const tex = canvasTexture(
+      stage,
+      'wv banner',
+      192,
+      1024,
+      (ctx, w, h) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(10, 0, 6, h);
+        ctx.fillRect(w - 16, 0, 6, h);
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `118px ${displayFont}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('MOTIONPLAY', 0, 6);
+        ctx.restore();
+      },
+      { text: true },
+    );
     const m = new StandardMaterial('wv banner', scene);
     m.diffuseColor.setAll(0);
     m.emissiveTexture = tex;
@@ -708,7 +723,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     },
-    true,
+    { alpha: true },
   );
   const haloMat = glowMat(stage, 'wv halo', '#ffffff', 1);
   haloMat.diffuseColor.setAll(1);
@@ -737,7 +752,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     },
-    true,
+    { alpha: true },
   );
   const softLight = (name: string) => {
     const m = glowMat(stage, name, '#ffffff', 1);
@@ -1010,7 +1025,9 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     camera.fov *= 1 - 0.05 * Math.sin(Math.min(1, punch) * Math.PI * 0.5);
 
     // Ball and trail.
-    const showBall = !preview || r.phase !== 'over';
+    const showBall = !preview;
+    // The page shows the name itself between rounds; the sign would only repeat it.
+    sign.setEnabled(!preview);
     ball.setEnabled(showBall);
     ball.position.set(r.ball.x, r.ball.y, r.ball.z);
     // Spin rolls around the axis across the flight, faster for a smash.
@@ -1028,7 +1045,10 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     squashAge += dt;
     const sq = squashAge < 0.14 ? Math.sin((squashAge / 0.14) * Math.PI) * 0.22 : 0;
     // Drawn a little larger towards the wall, where a true-size ball is only a dot on a TV.
-    const size = 1.12 + 0.5 * clamp01(r.ball.z / wallZ);
+    // A waiting ball is not left hanging on the wall: its place glows, and it pops out just before
+    // it is thrown.
+    const out = r.phase === 'serve' ? ease(1 - r.timeToServe / popTime) : 1;
+    const size = (1.12 + 0.5 * clamp01(r.ball.z / wallZ)) * Math.max(0.001, out);
     ball.scaling.set(size * (1 + sq * 0.5), size * (1 + sq * 0.5), size * (1 - sq));
     const serving = r.phase === 'serve';
     const smashing = r.phase === 'outgoing' && r.lastShot === 'smash';
@@ -1047,7 +1067,11 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     halo.position.copyFrom(ball.position).addInPlace(look.scaleInPlace(ballRadius));
     // It turns gold when it is time to play the ball.
     const due = r.phase === 'incoming' && r.timeToContact < 0.45;
-    halo.scaling.setAll(size * (smashing ? 1.35 : due ? 1.25 : 1));
+    halo.scaling.setAll(
+      serving
+        ? 0.55 + 0.35 * pulse * (reducedMotion ? 0 : 1) + 0.5 * out
+        : size * (smashing ? 1.35 : due ? 1.25 : 1),
+    );
     haloMat.emissiveColor.copyFrom(due ? trailColors.perfect : color);
     if (serving || !showBall || r.phase === 'missed') trail.clear();
     else
@@ -1092,7 +1116,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     cyanNeon.emissiveColor.copyFrom(neonColors.cyan).scaleInPlace(tubes);
 
     // Where the ball will arrive.
-    const showMarker = r.phase === 'incoming' || r.phase === 'serve';
+    const showMarker = !preview && (r.phase === 'incoming' || r.phase === 'serve');
     marker.setEnabled(showMarker);
     if (showMarker) {
       const soon = r.phase === 'incoming' ? clamp01(1 - r.timeToContact / 1.6) : 0;
@@ -1203,7 +1227,10 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       clock,
       x: r.x,
       ball: r.ball,
-      last: { shot: r.lastShot, age: r.time - r.lastShotTime },
+      last:
+        r.timeToStrike !== null
+          ? { shot: r.armed!.shot, age: -r.timeToStrike }
+          : { shot: r.lastShot, age: r.time - r.lastShotTime },
       held: pose,
       player,
       coming,
@@ -1240,6 +1267,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   return {
     draw,
     signal,
+    hands: hero.hands,
     reset() {
       flashAge = wallGlowAge = shockAge = rippleAge = 9;
       smashed = false;

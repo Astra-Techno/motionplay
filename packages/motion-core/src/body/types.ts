@@ -5,6 +5,7 @@
  * an adult far away produce the same numbers.
  */
 import type { Landmark, TimestampMs, Vec2 } from '../types';
+import type { BodySkeleton } from './skeleton';
 
 export const BODY_LANDMARK_COUNT = 33;
 
@@ -117,6 +118,11 @@ export interface BodyState {
   readonly raised: BodySide | null;
   /** Smoothed joints in logical 1280x720 space, sized by the player's own body. Null until ready. */
   readonly joints: Readonly<Record<BodyJoint, BodyJointView>> | null;
+  /**
+   * The whole body in 3D, to copy the player with a character (see `skeleton.ts`). Null or missing
+   * until ready, and when the tracking has no 3D points (then use `joints`).
+   */
+  readonly skeleton?: BodySkeleton | null;
   /** Where the player is in the camera picture; null while nobody is seen (and with the keyboard). */
   readonly placement: BodyPlacement | null;
 }
