@@ -8,12 +8,14 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { BodyState, Stage } from '@mp/game-kit';
 import { playerScale, type Shot } from './rally';
+import { Cloth, shirtJoint, shortsJoints } from './cloth';
 import { displayFont, whenFontReady } from './font';
 import type { PartName, PlayerModel } from './model';
 
@@ -327,6 +329,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   const legs = { left: leg('left'), right: leg('right') };
 
   let modelled = false;
+  /** Cloth over the hips and the waist, bent to the pose every frame. */
+  const cloths: { mesh: Mesh; cloth: Cloth; over: 'hips' | 'waist' }[] = [];
   /** Lengths of the character's limbs (simple shapes until the model is attached). */
   let size = { thigh: 0.38, shin: 0.37, foot: 0.07, hipDrop: 0.06, hand: 0.3 };
 
@@ -356,6 +360,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     gloss.specularColor.setAll(0.9);
     gloss.specularPower = 90;
     const built: Mesh[] = [];
+    const offset = (p: PartName, from: PartName) =>
+      [0, 1, 2].map((i) => m.rig[p][i]! - m.rig[from][i]!) as [number, number, number];
     for (const piece of m.pieces) {
       const mesh = new Mesh('wv model ' + piece.part + ' ' + piece.mat, scene);
       const data = new VertexData();
@@ -370,7 +376,15 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
         }
         data.uvs = uvs;
       } else data.colors = piece.colors;
-      data.applyToMesh(mesh);
+      const over = piece.part === 'pelvis' ? 'hips' : piece.part === 'torso' ? 'waist' : null;
+      data.applyToMesh(mesh, over !== null);
+      if (over) {
+        const joint =
+          over === 'hips'
+            ? shortsJoints(offset('thigh_r', 'pelvis'), offset('thigh_l', 'pelvis'))
+            : shirtJoint();
+        cloths.push({ mesh, cloth: new Cloth(piece.positions, piece.normals, joint), over });
+      }
       mesh.material = piece.mat === 'number' ? numMat : piece.mat === 'gloss' ? gloss : cloth;
       mesh.parent = joints[piece.part];
       built.push(mesh);
@@ -777,7 +791,26 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     };
   }
 
+  /** Bends the shorts to the thighs and keeps the shirt's hem at the hips. */
+  function drape() {
+    if (!cloths.length) return;
+    const { right, left } = legs;
+    Quaternion.InverseToRef(torso.rotationQuaternion!, inv);
+    for (const { mesh, cloth, over } of cloths) {
+      cloth.bend(
+        over === 'hips' ? [right.hip.rotationQuaternion!, left.hip.rotationQuaternion!] : [inv],
+      );
+      mesh.updateVerticesData(VertexBuffer.PositionKind, cloth.positions);
+      mesh.updateVerticesData(VertexBuffer.NormalKind, cloth.normals);
+    }
+  }
+
   function update(f: Frame) {
+    pose(f);
+    drape();
+  }
+
+  function pose(f: Frame) {
     withCamera = !!f.player;
     if (f.player && copyBody(f.player, f.dt)) {
       jumpT = 1;
