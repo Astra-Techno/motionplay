@@ -229,7 +229,9 @@ export function stadium(stage: Stage) {
   paint();
   whenBoardFontReady(paint);
   const printed = new StandardMaterial('cr board', scene);
-  printed.diffuseTexture = printed.emissiveTexture = picture;
+  // Unlit: the picture times this white is the picture as painted.
+  printed.diffuseTexture = picture;
+  printed.emissiveColor.setAll(1);
   printed.disableLighting = true;
   printed.backFaceCulling = false;
   printed.specularColor.setAll(0);

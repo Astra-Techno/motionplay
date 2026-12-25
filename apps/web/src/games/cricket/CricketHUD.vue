@@ -589,6 +589,7 @@ h1 span {
   white-space: nowrap;
 }
 .sign i {
+  flex: none;
   width: calc(1.55 * var(--u));
   height: calc(1.55 * var(--u));
   border-radius: 50%;
