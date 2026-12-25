@@ -25,6 +25,19 @@ import {
   turnsKey,
 } from '../../apps/web/src/games/wall-volley/turns';
 
+import {
+  addRound,
+  isOver,
+  loadBattle,
+  newBattle,
+  roundOf,
+  saveBattle,
+  teamsKey,
+  teamUp,
+  totals,
+  winner,
+} from '../../apps/web/src/games/wall-volley/teams';
+
 describe('Wall Volley shirts', () => {
   const line = () => {
     let t = noTurns;
@@ -87,6 +100,51 @@ describe('Wall Volley shirts', () => {
     expect([...out.slice(4, 8)]).toEqual([...from.slice(4, 8)]);
     expect(out[8]).toBeCloseTo(rgb(shirts[1]!.trim)[0]);
     expect(from[0]).toBeCloseTo(1);
+  });
+});
+
+describe('Wall Volley team battle', () => {
+  const play = (...scores: number[]) =>
+    scores.reduce((b, s, i) => addRound(b, s, 1000 + i), newBattle);
+  it('alternates the teams, adds up their scores and names the winner', () => {
+    let b = newBattle;
+    const up: number[] = [];
+    for (const s of [100, 50, 200, 400.4, 10, 0]) {
+      expect(winner(b)).toBeNull();
+      up.push(teamUp(b));
+      b = addRound(b, s, 1);
+    }
+    expect(up).toEqual([0, 1, 0, 1, 0, 1]);
+    expect(totals(b)).toEqual([310, 450]);
+    expect(isOver(b)).toBe(true);
+    expect(winner(b)).toBe(1);
+    expect(addRound(b, 999, 2)).toBe(b);
+    expect(winner(play(1, 1, 2, 2, 3, 3))).toBe('draw');
+  });
+  it('counts the rounds', () => {
+    expect(
+      [[], [1], [1, 1], [1, 1, 1, 1], [1, 1, 1, 1, 1, 1]].map((s) => roundOf(play(...s))),
+    ).toEqual([1, 1, 2, 3, 3]);
+  });
+  it('goes on after a restart the same night only', () => {
+    const map = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => void map.set(k, v),
+    };
+    const b = play(100, 50, 70);
+    saveBattle(store, b);
+    expect(loadBattle(store, 2000)).toEqual(b);
+    expect(loadBattle(store, 2000 + 13 * 3600_000)).toEqual(newBattle);
+    for (const bad of [
+      'oops',
+      '{"at":1,"scores":[[1],[2,3]]}',
+      '{"at":1,"scores":[["x"],[]]}',
+      '{"at":1}',
+    ]) {
+      map.set(teamsKey, bad);
+      expect(loadBattle(store, 2)).toEqual(newBattle);
+    }
   });
 });
 

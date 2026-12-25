@@ -48,6 +48,10 @@ export const lines = {
   miss: { en: 'No problem, next ball!', ta: 'பரவாயில்ல, அடுத்த பந்து!' },
   lastLife: { en: 'Last chance! Watch the ball!', ta: 'கடைசி வாய்ப்பு! பந்தை பாருங்க!' },
   tenSeconds: { en: 'Ten seconds left!', ta: 'இன்னும் பத்து வினாடி!' },
+  // Party balls.
+  coconut: { en: 'A coconut!', ta: 'தேங்காய் வருது!' },
+  balloon: { en: 'A balloon!', ta: 'பலூன் வருது!' },
+  firework: { en: 'A firework ball!', ta: 'பட்டாசு பந்து!' },
   // The dance after a round.
   dance: { en: 'Dance time! Show me your moves!', ta: 'இப்போ ஆட்டம் போடலாம்! ஆடுங்க!' },
   danceNice: { en: 'Nice moves!', ta: 'நல்லா ஆடுறீங்க!' },
@@ -63,6 +67,8 @@ export const lines = {
   askName: { en: "What's your name?", ta: 'உங்க பேர் என்ன?' },
   hello: { en: 'Hi {name}!', ta: 'வணக்கம் {name}!' },
   yourTurn: { en: '{name}, your turn!', ta: '{name}, உங்க முறை!' },
+  teamWins: { en: '{name} wins!', ta: '{name} ஜெயிச்சுட்டாங்க!' },
+  draw: { en: "It's a draw! What a match!", ta: 'ரெண்டு அணியும் சமம்! செம போட்டி!' },
   topRally: { en: '{name} is in first place!', ta: '{name} தான் முதல் இடம்!' },
 } as const satisfies Record<string, Record<Language, string>>;
 

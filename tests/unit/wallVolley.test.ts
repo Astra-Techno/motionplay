@@ -44,6 +44,37 @@ function play(
   return { r, effects };
 }
 
+describe('Wall Volley party balls', () => {
+  it('come now and then, never the same twice, and give extra points at the wall', () => {
+    const kinds: (string | null)[] = [];
+    const gained: number[] = [];
+    const r = new Rally(seededRandom(5), (e) => {
+      if (e === 'throw') kinds.push(r.party);
+      if (e === 'coconut' || e === 'balloon' || e === 'firework') gained.push(r.partyHits);
+    });
+    for (let t = 0; t < 120; t += 1 / 60) {
+      r.steer(r.arrival.x);
+      if (r.phase === 'incoming' && r.timeToContact < 0.3) r.show(perfectShot[r.height]);
+      r.advance(1 / 60);
+    }
+    expect(r.lives).toBe(startLives);
+    expect(kinds.slice(0, 3)).toEqual([null, null, null]);
+    const party = kinds.filter((k) => k !== null);
+    expect(new Set(party).size).toBe(3);
+    expect(party.length).toBeGreaterThan(5);
+    expect(party.length).toBeLessThan(kinds.length / 3);
+    party.forEach((k, i) => i && expect(k).not.toBe(party[i - 1]));
+    expect(gained).toHaveLength(r.partyHits);
+    expect(r.partyHits).toBeGreaterThanOrEqual(party.length - 1);
+  });
+  it('are left out of the practice', () => {
+    const r = new Rally(seededRandom(5));
+    r.hits = 10;
+    r.setDrill({ height: 'mid', shot: 'bump', step: false });
+    expect(r.party).toBeNull();
+  });
+});
+
 describe('Wall Volley rally', () => {
   it('launches a ball that lands exactly where it was aimed', () => {
     const a = { x: -2, y: 3, z: wallZ };

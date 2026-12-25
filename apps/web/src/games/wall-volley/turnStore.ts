@@ -10,6 +10,7 @@ import {
 } from './profiles';
 import type { Fit } from './poses';
 import { soloWear, type Wear } from './shirts';
+import { loadBattle, saveBattle, type Battle } from './teams';
 import {
   changeShirt,
   defaultPlayer,
@@ -82,6 +83,13 @@ export const paceFor = (name: string): number => profileOf(profiles, name).pace;
 export function keepProfile(name: string, change: Partial<Pick<Profile, 'fit' | 'pace'>>): void {
   profiles = withProfile(profiles, name, change, Date.now());
   saveProfiles(storage(), profiles);
+}
+
+// ---- Team battle.
+export const battleState = reactive({ data: loadBattle(storage(), Date.now()) });
+export function commitBattle(data: Battle): void {
+  battleState.data = data;
+  saveBattle(storage(), data);
 }
 
 export const isUnnamed = (name: string): boolean => /^Player \d+$/.test(name);

@@ -30,6 +30,9 @@ const { hud, actions } = await import('../../apps/web/src/games/wall-volley/hud'
 const { settings } = await import('../../apps/web/src/games/wall-volley/settings');
 const store = await import('../../apps/web/src/games/wall-volley/turnStore');
 
+const { newBattle, totals } = await import('../../apps/web/src/games/wall-volley/teams');
+const { rallySong } = await import('../../apps/web/src/games/wall-volley/songs');
+
 const ok: BodyState = { ...NO_BODY, hint: 'ok', readyProgress: 1 };
 const gone: BodyState = { ...NO_BODY };
 
@@ -120,7 +123,14 @@ beforeEach(() => {
   spoken.length = 0;
   vi.stubGlobal('fetch', () => Promise.reject(new Error('no files here')));
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  Object.assign(settings, { voice: 'en', practice: true, turns: false, dance: false });
+  Object.assign(settings, {
+    voice: 'en',
+    practice: true,
+    turns: false,
+    teams: false,
+    music: false,
+    dance: false,
+  });
   songs.length = 0;
   store.clearPlayers();
 });
@@ -243,7 +253,7 @@ describe('Wall Volley game', () => {
     'lets the player dance after the rally, then shows the results',
     { timeout: 30_000 },
     async () => {
-      Object.assign(settings, { practice: false, dance: true });
+      Object.assign(settings, { practice: false, music: true, dance: true });
       const g = await start();
       await g.run(1100, raise);
       await g.run(3100, ok);
@@ -273,7 +283,7 @@ describe('Wall Volley game', () => {
   );
 
   it('ends the dance when the player skips it or walks off', { timeout: 30_000 }, async () => {
-    Object.assign(settings, { practice: false, dance: true });
+    Object.assign(settings, { practice: false, music: true, dance: true });
     for (const how of ['skip', 'leave']) {
       const g = await start();
       await g.run(1100, raise);
@@ -285,5 +295,34 @@ describe('Wall Volley game', () => {
       expect(hud.danceStar).toBe(false);
       g.stop();
     }
+  });
+
+  it('lets two teams take turns and announces the winner', { timeout: 60_000 }, async () => {
+    Object.assign(settings, { practice: false, teams: true, music: true });
+    store.commitBattle(newBattle);
+    const g = await start();
+    for (let i = 0; i < 6; i++) {
+      await g.run(400, ok);
+      await g.run(1100, raise);
+      expect(await g.run(3100, ok)).toBe('playing');
+      expect(hud.team).toBe(i % 2);
+      expect(hud.teamRound).toBe(Math.floor(i / 2) + 1);
+      expect(songs.at(-1)).toBe(rallySong);
+      // Orange plays its middle balls, Blue only stands there.
+      expect(await g.run(125_000, i % 2 ? ok : arms(0.8, 0.1))).toBe('finished');
+      expect(songs.at(-1)).toBeNull();
+      await g.run(1500, ok);
+    }
+    const [orange, blue] = totals(store.battleState.data);
+    expect(orange).toBeGreaterThan(0);
+    expect(blue).toBe(0);
+    expect(spoken).toContain('Blue team, your turn!');
+    expect(spoken).toContain('Orange team wins!');
+    // The next round begins a new battle.
+    await g.run(400, ok);
+    await g.run(1100, raise);
+    await g.run(3100, ok);
+    expect(totals(store.battleState.data)).toEqual([0, 0]);
+    g.stop();
   });
 });

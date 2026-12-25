@@ -7,9 +7,11 @@ import { lessons } from './practice';
 import { checkSteps } from './bodyCheck';
 import {
   addPlayer,
+  battleState,
   board,
   choose,
   clearPlayers,
+  commitBattle,
   current,
   isUnnamed,
   nameCurrent,
@@ -18,6 +20,18 @@ import {
   wearOf,
 } from './turnStore';
 import { shirts, type Wear } from './shirts';
+import {
+  isOver,
+  newBattle,
+  played,
+  roundOf,
+  roundsEach,
+  teamUp,
+  teamWear,
+  teams,
+  totals,
+  winner,
+} from './teams';
 import poseSet from './art/pose-set.webp';
 import poseBump from './art/pose-bump.webp';
 import poseSmash from './art/pose-smash.webp';
@@ -180,10 +194,38 @@ const voiceNote = computed(() => {
 const typing = ref(false);
 const typed = ref('');
 const nameInput = ref<HTMLInputElement | null>(null);
-function toggleTurns() {
-  settings.turns = !settings.turns;
+/** Just me, then taking turns, then two teams. */
+function nextMode() {
+  const { turns, teams: battle } = settings;
+  Object.assign(settings, { turns: !turns && !battle, teams: turns });
   if (settings.turns && !current.value) newPlayer(false);
 }
+const modeName = computed(() =>
+  settings.teams ? 'Two teams' : settings.turns ? 'Take turns' : 'Just me',
+);
+/** Music, with a dance after the round where a camera sees the player. */
+function nextMusic() {
+  const { music, dance } = settings;
+  if (!body.value) settings.music = !music;
+  else if (music && dance) settings.dance = false;
+  else Object.assign(settings, { music: !music, dance: !music });
+}
+const musicName = computed(() =>
+  settings.music && settings.dance && body.value ? 'On + dance' : settings.music ? 'On' : 'Off',
+);
+
+// ---- Team battle.
+const battle = computed(() => battleState.data);
+const teamTotals = computed(() => totals(battle.value));
+const nextTeam = computed(() => teams[teamUp(battle.value)]);
+/** The round that just ended was a team's. */
+const teamResult = computed(() => over.value && hud.team !== null);
+const outcome = computed(() => winner(battle.value));
+const teamHeadline = computed(() => {
+  if (outcome.value === 'draw') return "IT'S A DRAW!";
+  if (outcome.value !== null) return `${teams[outcome.value].name.toUpperCase()} TEAM WINS!`;
+  return `${teams[hud.team ?? 0].name.toUpperCase()} TEAM +${fmt(props.score)}`;
+});
 function newPlayer(ask = true) {
   addPlayer();
   if (!ask) return;
@@ -219,7 +261,7 @@ const nameNote = computed(() => {
       return '';
   }
 });
-const last = computed(() => (settings.turns ? turnState.last : null));
+const last = computed(() => (settings.turns && hud.team === null ? turnState.last : null));
 /** A player's shirt as a small badge: its colours and number. */
 const shirtStyle = (wear: Wear) => {
   const s = shirts[wear.shirt]!;
@@ -255,7 +297,38 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
     <div v-if="title" v-fit-screen class="fit-box">
       <section class="card intro" data-testid="wv-title">
         <h1>WALL <span>VOLLEY</span></h1>
-        <ul v-if="!settings.turns" class="shots" aria-label="Moves">
+        <div v-if="settings.teams" class="turns" data-testid="wv-teams">
+          <p class="turn-now">
+            <span>Next up</span
+            ><b data-testid="wv-team-up">{{
+              isOver(battle) ? 'New battle' : nextTeam.name + ' team'
+            }}</b>
+          </p>
+          <div class="versus">
+            <div v-for="(t, i) in teams" :key="t.name" :style="shirtStyle(teamWear(i as 0 | 1, 1))">
+              <span>{{ t.name }}</span><b>{{ fmt(teamTotals[i]!) }}</b>
+            </div>
+          </div>
+          <div class="chips" data-row>
+            <p class="mode">
+              {{
+                isOver(battle)
+                  ? 'Last battle is over'
+                  : `Round ${roundOf(battle)} of ${roundsEach} · a new player each time`
+              }}
+            </p>
+            <button
+              v-if="played(battle)"
+              type="button"
+              class="chip"
+              data-testid="wv-new-battle"
+              @click="commitBattle(newBattle)"
+            >
+              Start over
+            </button>
+          </div>
+        </div>
+        <ul v-else-if="!settings.turns" class="shots" aria-label="Moves">
           <li v-for="m in moves" :key="m.name" :class="m.tone">
             <img :src="m.img" alt="" />
             <b>{{ m.name }}</b>
@@ -335,13 +408,13 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           <p v-else class="camera" :class="{ ok: hint === 'ok' }" data-testid="wv-camera">
             {{ hint === 'ok' ? 'Raise a hand to start' : tracking.text }}
           </p>
-          <div v-if="hud.best && !settings.turns" class="best-chip">
+          <div v-if="hud.best && !settings.turns && !settings.teams" class="best-chip">
             <span>Best rally</span><b>{{ hud.best }}</b>
           </div>
         </div>
         <div class="chips options" data-row role="group" aria-label="Choices">
-          <button type="button" class="chip" data-testid="wv-players" @click="toggleTurns">
-            <small>Players</small>{{ settings.turns ? 'Take turns' : 'Just me' }}
+          <button type="button" class="chip" data-testid="wv-players" @click="nextMode">
+            <small>Players</small>{{ modeName }}
           </button>
           <button type="button" class="chip" data-testid="wv-voice" @click="nextVoice">
             <small>Voice</small>{{ voiceNames[settings.voice] }}
@@ -354,14 +427,8 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           >
             <small>Warm-up</small>{{ settings.practice ? 'On' : 'Off' }}
           </button>
-          <button
-            v-if="body"
-            type="button"
-            class="chip"
-            data-testid="wv-dance"
-            @click="settings.dance = !settings.dance"
-          >
-            <small>Dance</small>{{ settings.dance ? 'On' : 'Off' }}
+          <button type="button" class="chip" data-testid="wv-music" @click="nextMusic">
+            <small>Music</small>{{ musicName }}
           </button>
         </div>
         <p v-if="voiceNote" class="note" data-testid="wv-voice-note">{{ voiceNote }}</p>
@@ -382,9 +449,13 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             />
           </svg>
         </div>
-        <h1 class="headline">{{ headline }}</h1>
+        <h1 class="headline">{{ teamResult ? teamHeadline : headline }}</h1>
         <p class="mode">
-          <template v-if="last"
+          <template v-if="teamResult">
+            {{ outcome === null ? 'Team battle' : `After ${roundsEach} rounds each` }} · Best rally
+            <b>{{ hud.bestRally }}</b>{{ hud.danceStar ? ' · Dance star!' : '' }}
+          </template>
+          <template v-else-if="last"
             ><b>{{ last.leads ? 'First place tonight!' : `Place ${last.rank} tonight` }}</b
             >{{
               hud.newBest ? ' · New best rally!' : hud.danceStar ? ' · Dance star!' : ''
@@ -392,7 +463,18 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           >
           <template v-else><b>Endless Rally</b> · Training Arena</template>
         </p>
-        <ol v-if="last" class="board" data-testid="wv-board">
+        <div v-if="teamResult" class="versus" data-testid="wv-battle">
+          <div
+            v-for="(t, i) in teams"
+            :key="t.name"
+            :class="{ won: outcome === i }"
+            :style="shirtStyle(teamWear(i as 0 | 1, 1))"
+          >
+            <span>{{ t.name }}</span><b>{{ fmt(teamTotals[i]!) }}</b>
+            <small>{{ battle.scores[i]!.map(fmt).join(' + ') }}</small>
+          </div>
+        </div>
+        <ol v-else-if="last" class="board" data-testid="wv-board">
           <li
             v-for="(p, i) in board.slice(0, 5)"
             :key="p.name"
@@ -418,7 +500,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <span>Targets hit</span><b class="orange">{{ hud.targets }}</b>
           </div>
         </div>
-        <ul v-if="badges.length && !last" class="badges">
+        <ul v-if="badges.length && !last && !teamResult" class="badges">
           <li v-for="b in badges" :key="b.name" :class="b.tone">
             <i aria-hidden="true">
               <svg viewBox="0 0 24 24">
@@ -440,6 +522,9 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <span>{{ b.name }}</span>
           </li>
         </ul>
+        <p v-if="teamResult && outcome === null" class="turn-now">
+          <span>Next up</span><b data-testid="wv-next-team">{{ nextTeam.name }} team</b>
+        </p>
         <p v-if="last" class="turn-now">
           <span>Next up</span><b data-testid="wv-next">{{ current }}</b>
           <em v-if="nameNote" role="status">{{ nameNote }}</em>
@@ -455,7 +540,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 3.5v5h-5" class="stroke" />
             </svg>
-            {{ last ? 'NEXT' : 'AGAIN' }}
+            {{ last || (teamResult && outcome === null) ? 'NEXT' : 'AGAIN' }}
             <small v-if="!body">Enter ↵</small>
           </button>
           <template v-if="last">
@@ -491,11 +576,17 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
               ? tracking.text
               : last
                 ? `${current}, raise a hand to start`
-                : 'Raise a hand to play again'
+                : teamResult && outcome === null
+                  ? `${nextTeam.name} team, raise a hand to start`
+                  : 'Raise a hand to play again'
           }}
         </p>
       </section>
-      <div v-if="hud.newBest" class="confetti" aria-hidden="true">
+      <div
+        v-if="hud.newBest || (teamResult && outcome !== null)"
+        class="confetti"
+        aria-hidden="true"
+      >
         <i v-for="n in 24" :key="n" :style="{ '--n': n }"></i>
       </div>
     </div>
@@ -589,7 +680,15 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         <div class="cell level">
           <span>Level</span><b>{{ hud.level }}</b>
         </div>
-        <div v-if="hud.player" class="cell who">
+        <div v-if="hud.team !== null" class="cell who">
+          <span
+            >Round {{ hud.teamRound }}
+            <i class="shirt" :style="shirtStyle(teamWear(hud.team, 1))">{{
+              hud.teamRound
+            }}</i></span
+          ><b>{{ teams[hud.team].name }}</b>
+        </div>
+        <div v-if="hud.player && hud.team === null" class="cell who">
           <span
             >Player
             <i class="shirt" :style="shirtStyle(wearOf(hud.player))">{{
@@ -808,6 +907,10 @@ h1 span {
   cursor: pointer;
   pointer-events: auto;
 }
+.options .chip {
+  padding-inline: calc(1.2 * var(--u));
+  font-size: calc(1.75 * var(--u));
+}
 .chip small {
   font-size: 0.78em;
   font-weight: 700;
@@ -1007,6 +1110,37 @@ h1 span {
   25% {
     opacity: 1;
   }
+}
+/* ---- Team battle ---- */
+.versus {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(1.4 * var(--u));
+}
+.versus > div {
+  display: flex;
+  flex-direction: column;
+  padding: calc(1 * var(--u)) calc(1.8 * var(--u));
+  border-radius: calc(1.8 * var(--u));
+  border: calc(0.4 * var(--u)) solid transparent;
+}
+.versus > div.won {
+  outline: calc(0.5 * var(--u)) solid var(--gold);
+}
+.versus span {
+  font-size: calc(2.2 * var(--u));
+  font-weight: 800;
+}
+.versus b {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(6.4 * var(--u));
+  line-height: 1;
+}
+.versus small {
+  min-height: 1.2em;
+  font-size: calc(1.7 * var(--u));
+  font-weight: 700;
 }
 /* ---- The dance after a round ---- */
 .dance {

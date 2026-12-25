@@ -20,7 +20,7 @@ export const shirts: readonly Shirt[] = [
   { name: 'Yellow', main: '#ffcc1a', deep: '#eba000', trim: '#1e8bff', light: true },
   { name: 'Purple', main: '#9347ff', deep: '#6b22d6', trim: '#ffd23f' },
   { name: 'Red', main: '#ee2a30', deep: '#b81220', trim: '#ffffff' },
-  { name: 'Sky', main: '#25bdff', deep: '#0c8ad6', trim: '#ffd23f' },
+  { name: 'Blue', main: '#25bdff', deep: '#0c8ad6', trim: '#ffd23f' },
   { name: 'White', main: '#f3f5ff', deep: '#c5cfee', trim: '#ff4fa3', light: true },
   { name: 'Teal', main: '#12ccb4', deep: '#089383', trim: '#ff6a13' },
   { name: 'Lime', main: '#abea26', deep: '#77b00c', trim: '#6b22d6', light: true },

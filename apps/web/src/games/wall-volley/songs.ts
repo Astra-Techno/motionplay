@@ -229,3 +229,137 @@ export const danceSong: Song = {
     { sound: 'reed', notes: tune(danceTune, 0.62, 0.1) },
   ],
 };
+
+const rallyBars = 8;
+const rallyTune: readonly (readonly Tone[])[] = [
+  [
+    [0, 0],
+    [3, 4],
+    [6, 7],
+  ],
+  [
+    [3, 9, 0.8],
+    [6, 7],
+    [9, 4, 0.8],
+  ],
+  [
+    [0, 2],
+    [3, 4],
+    [6, 2],
+  ],
+  [],
+  [
+    [0, 0],
+    [3, 4],
+    [6, 9],
+  ],
+  [
+    [3, 12, 0.8],
+    [6, 9],
+    [9, 7, 0.8],
+  ],
+  [
+    [0, 4],
+    [3, 2],
+    [6, 0],
+  ],
+  [
+    [6, -5, 0.8],
+    [9, -3, 0.8],
+  ],
+];
+const rallyRoots = [0, -3, -5, -5, 0, -3, -5, 0];
+/** Plays softly under the rally; every few hits in a row another instrument joins in. */
+export const rallySong: Song = {
+  bpm: 112,
+  stepsPerBeat: 3,
+  steps: rallyBars * bar,
+  parts: [
+    {
+      sound: 'dum',
+      notes: beats(
+        [
+          [0, 0.55],
+          [6, 0.45],
+        ],
+        range(rallyBars),
+      ),
+    },
+    {
+      sound: 'tik',
+      notes: beats(
+        [
+          [3, 0.25],
+          [9, 0.25],
+        ],
+        range(rallyBars),
+        -0.3,
+      ),
+    },
+    {
+      sound: 'cha',
+      from: 0.1,
+      notes: beats(
+        [
+          [2, 0.3],
+          [5, 0.35],
+          [8, 0.3],
+          [11, 0.35],
+        ],
+        range(rallyBars),
+        0.35,
+      ),
+    },
+    {
+      sound: 'bass',
+      from: 0.2,
+      notes: tune(
+        rallyRoots.map(
+          (r) =>
+            [
+              [0, r],
+              [5, r, 0.6],
+              [6, r],
+            ] as const,
+        ),
+        0.32,
+      ),
+    },
+    {
+      sound: 'tak',
+      from: 0.35,
+      notes: beats(
+        [
+          [3, 0.4],
+          [8, 0.25],
+          [9, 0.4],
+        ],
+        range(rallyBars),
+        0.2,
+      ),
+    },
+    {
+      sound: 'pluck',
+      from: 0.5,
+      notes: tune(
+        rallyRoots.map((r) => [2, 8].flatMap((s) => chordOf[r]!.map((n) => [s, n] as const))),
+        0.24,
+        -0.2,
+      ),
+    },
+    {
+      sound: 'clap',
+      from: 0.65,
+      notes: beats(
+        [
+          [3, 0.4],
+          [9, 0.4],
+        ],
+        range(rallyBars),
+      ),
+    },
+    { sound: 'reed', from: 0.8, notes: tune(rallyTune, 0.36, 0.1) },
+  ],
+};
+/** A rally this long has the whole band playing. */
+export const fullBandRally = 20;

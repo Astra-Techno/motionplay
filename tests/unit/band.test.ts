@@ -5,7 +5,7 @@ import {
   type PlannedNote,
   type Song,
 } from '../../packages/game-kit/src/game/band';
-import { danceSong, instruments } from '../../apps/web/src/games/wall-volley/songs';
+import { danceSong, instruments, rallySong } from '../../apps/web/src/games/wall-volley/songs';
 
 const song: Song = {
   bpm: 120,
@@ -64,11 +64,14 @@ describe('the band', () => {
     expect(cut).toHaveBeenCalledTimes(2);
     band.dispose();
   });
-  it('has only notes the dance song’s instruments can play', () => {
-    for (const part of danceSong.parts) {
+  it.each([
+    ['dance', danceSong],
+    ['rally', rallySong],
+  ])('has only notes the %s song’s instruments can play', (_, song) => {
+    for (const part of song.parts) {
       expect(Object.keys(instruments)).toContain(part.sound);
       for (const n of part.notes) {
-        expect(Number.isInteger(n.step) && n.step >= 0 && n.step < danceSong.steps).toBe(true);
+        expect(Number.isInteger(n.step) && n.step >= 0 && n.step < song.steps).toBe(true);
         expect(n.volume!).toBeGreaterThan(0);
         expect(n.volume!).toBeLessThanOrEqual(1);
       }

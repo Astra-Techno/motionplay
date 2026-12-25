@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import type { Pop, Shot } from './rally';
+import type { TeamId } from './teams';
 import type { CheckStep } from './bodyCheck';
 import type { Lesson } from './practice';
 import type { VoiceStatus } from './speaker';
@@ -35,6 +36,9 @@ export const hud = reactive({
   impact: 0,
   /** Whose turn is being played ('' when nobody takes turns). */
   player: '',
+  /** Which team plays this round, and its round; null without a team battle. */
+  team: null as TeamId | null,
+  teamRound: 1,
   /** What the chosen voice can do on this device. */
   voice: 'ok' as VoiceStatus,
   /** Speech recognition is there, so a name can be said. */

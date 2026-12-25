@@ -87,13 +87,26 @@ describe('Wall Volley turns', () => {
       voice: 'en',
       practice: true,
       turns: false,
+      teams: false,
+      music: true,
       dance: true,
     });
     expect(
       loadSettings(
         memory({ [settingsKey]: '{"voice":"ta","practice":false,"turns":true,"dance":false}' }),
       ),
-    ).toEqual({ voice: 'ta', practice: false, turns: true, dance: false });
+    ).toEqual({
+      voice: 'ta',
+      practice: false,
+      turns: true,
+      teams: false,
+      music: true,
+      dance: false,
+    });
+    // Never both ways of taking turns.
+    expect(
+      loadSettings(memory({ [settingsKey]: '{"teams":true,"turns":true,"music":false}' })),
+    ).toMatchObject({ teams: true, turns: false, music: false });
     expect(loadSettings(memory({ [settingsKey]: '{"voice":"fr"}' })).voice).toBe('en');
   });
 });
