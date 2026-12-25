@@ -54,8 +54,11 @@ function leg(hip: P, swing: number, bend: number): { knee: P; ankle: P } {
 /** How far the bowler still is from where he lets go, `ms` after his run-up began. */
 export const runUpAway = (ms: number): number => 6.5 * Math.max(0, 1 - ms / (runUpMs - 60)) ** 1.05;
 
-/** The bowler `ms` after his run-up began: a jog, the arm over, and a few steps to stop. */
-export function bowler(ms: number, clock: number): BodySkeleton {
+/**
+ * The bowler `ms` after his run-up began: a jog, the arm over, and a few steps to stop. With `woe`
+ * (0..1) he holds his head: that ball went for four or six.
+ */
+export function bowler(ms: number, clock: number, woe = 0): BodySkeleton {
   const toGo = runUpMs - ms;
   const running = ms <= 0 ? 0 : toGo > 380 ? smooth(ms / 200) : smooth((toGo + 60) / 440);
   const after = smooth(-toGo / 500);
@@ -85,7 +88,8 @@ export function bowler(ms: number, clock: number): BodySkeleton {
       ],
       t,
     );
-  const lead = along(
+  const sorry = smooth(woe);
+  const swung = along(
     [
       [-420, mix([-0.24, 0.02, 0.1], [-0.24, 0.18, 0.18 + 0.28 * step], running)],
       [-200, [-0.2, 0.98, 0.3]],
@@ -95,13 +99,14 @@ export function bowler(ms: number, clock: number): BodySkeleton {
     ],
     -toGo,
   );
-  const hand = arm(-toGo);
+  const lead = mix(swung, [-0.13, 0.86, 0.06], sorry);
+  const hand = mix(arm(-toGo), [0.13, 0.86, 0.06], sorry);
   return skeleton(
     {
       leftShoulder: ls,
       rightShoulder: rs,
-      leftElbow: elbow(ls, lead, -0.05),
-      rightElbow: elbow(rs, hand, Math.abs(toGo) < 200 ? 0 : 0.05),
+      leftElbow: elbow(ls, lead, -0.05 - 0.2 * sorry),
+      rightElbow: elbow(rs, hand, (Math.abs(toGo) < 200 ? 0 : 0.05) + 0.2 * sorry),
       leftWrist: lead,
       rightWrist: hand,
       leftHip: hips.l,

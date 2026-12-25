@@ -2,16 +2,24 @@
 
 Six balls to find out whether batting without a bat feels right, before the full cricket game is built. Folder: `apps/web/src/games/cricket/`. Open `/play/cricket` (add `?source=keyboard` to try it without a camera: F swings).
 
-On purpose there is no stadium, fielders, wickets, leaderboard, commentary or other mode yet.
+It has the look of the cricket game to come (night stadium, score, timing bar, ball speed, Moti's lines). On purpose there are no wickets, targets, leaderboard, spoken commentary or other mode yet; the fielders only stand there.
 
 ## Playing it
 
-- Stand side-on with the front shoulder to the TV, hold an imaginary bat in both hands, and swing as the white ring closes on the ball.
+- Stand side-on with the front shoulder to the TV, hold an imaginary bat in both hands, and swing as the white ring closes on the green one.
 - The start screen shows what the camera sees right now: the player, both hands, which hand they bat with, and every practice swing it noticed.
 - **Batting**: Auto reads the stance (the shoulder nearer the camera is the front one; facing the camera, the side the hands wait on). Right-handed and Left-handed fix it.
 - **Ball**: slow, medium or fast (1.9, 1.5 or 1.15 s from hand to bat).
 - The character copies the player and holds a bat where their hands are. The bat's angle is only drawn, never judged.
 - When the camera loses the player, everything waits and goes on by itself; the same ball is bowled again.
+
+## What is on the screen
+
+- Top left: runs, balls left, and a circle for every ball with the runs it made.
+- Top right while a ball is on its way: the camera's sign, green `Motion locked`, or red with what is wrong with the hands. Bottom right: the ball's speed, worked out from its real time in the air over a 17.7 m pitch (34, 42 or 55 km/h).
+- After the ball the top right shows the word, the runs, the timing bar with a marker (white is the swing, green is perfect) and the power of the hands. Bottom right: Moti's line for a six, a four or the player's own miss, never when the camera lost them. Text only, from the owner's concept (`moti.ts`).
+- The font is Anek Tamil, packed in `fonts/` (English and Tamil).
+- **Shirts:** `kit.ts`. The batter wears violet with a 21; the comment there says how to get the first drawing's yellow 7 back.
 
 ## Early, perfect, late, missed
 
@@ -55,4 +63,4 @@ Per ball: verdict, reason, ms off after / before taking out the delay, power 0 t
 
 ## Files
 
-`over.ts` (balls, timing, delay), `flight.ts` (where the ball is), `explain.ts` (reasons and the text) and `acting.ts` (the bowler, and the batter without a camera) are pure and tested. `ground.ts` draws. The two figures, their shirts, the ball's trail and most sounds are Wall Volley's, imported from its folder: keep that folder, or move them to the kit first.
+`over.ts` (balls, timing, delay), `flight.ts` (where the ball is), `explain.ts` (reasons and the text) and `acting.ts` (the bowler, and the batter without a camera) are pure and tested. `ground.ts` draws the play, `stadium.ts` the place around it, `sculpt.ts` makes solid shapes with a colour in every point (no pictures to load), and `kit.ts` dresses the player: helmet, pads and gloves join the player's own pieces, so they cost no extra drawing calls. In all about 50 drawing calls and 100,000 triangles at the TV setting. The two figures, the ball's trail and most sounds are Wall Volley's, imported from its folder: keep that folder, or move them to the kit first.

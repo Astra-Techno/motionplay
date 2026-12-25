@@ -17,6 +17,10 @@ export const bounceZ = 4.2;
 export const contactAt: Vec = { x: 0.42, y: 1.05, z: 1.1 };
 export const ballRadius = 0.11;
 
+/** A real pitch, from crease to crease: what a ball's speed on the screen is worked out from. */
+const pitchMetres = 17.7;
+export const kmh = (flightMs: number): number => Math.round((pitchMetres / flightMs) * 3600);
+
 /** The ball eases off as it reaches the bat, so a swing seen a moment later still meets it. */
 const easeFromMs = -220;
 const easeToMs = 380;
@@ -69,7 +73,8 @@ export interface Shot {
   /** How far it goes, in metres. */
   readonly far: number;
 }
-export const boundary = 46;
+/** The rope: an ellipse round the middle of the field. */
+export const rope = { z: 8, across: 50, along: 43 } as const;
 const gravity = 9.8;
 
 export function shotAt(s: Shot, seconds: number): Vec {

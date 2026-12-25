@@ -4,7 +4,9 @@ import { useQrDataUrl, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import { hud, type BallRow } from './hud';
 import { settings, type HandChoice } from './settings';
 import { onBar } from './explain';
-import { ballsInTest, contactMs, perfectMs, type Pace } from './over';
+import { kmh } from './flight';
+import { motiSays } from './moti';
+import { ballsInTest, contactMs, flightMs, perfectMs, type Pace } from './over';
 
 const props = defineProps<{
   phase: string;
@@ -22,15 +24,45 @@ const playing = computed(() => props.phase === 'playing');
 const waiting = computed(() => body.value && props.phase === 'paused');
 
 const words = { perfect: 'PERFECT!', early: 'EARLY', late: 'LATE', missed: 'MISSED' } as const;
-const dots = computed(() =>
-  Array.from({ length: ballsInTest }, (_, i) => hud.rows[i]?.result.verdict ?? null),
+/** One circle a ball: the runs it made, the next ball in white. */
+const circles = computed(() =>
+  Array.from({ length: ballsInTest }, (_, i) => {
+    const runs = hud.rows[i]?.result.runs;
+    if (runs === undefined)
+      return { text: '', look: i === hud.rows.length && !card.value ? 'next' : '' };
+    const look = runs === 6 ? 'six' : runs === 4 ? 'four' : runs ? 'some' : 'none';
+    return {
+      text: String(runs),
+      look: i === hud.rows.length - 1 && card.value ? look + ' just' : look,
+    };
+  }),
 );
+const left = computed(() => {
+  const n = ballsInTest - hud.rows.length;
+  return n === 0 ? 'Last ball done' : n === 1 ? '1 ball left' : `${n} balls left`;
+});
 /** The ball just decided, until the bowler runs in again. */
 const card = computed<BallRow | null>(() =>
   playing.value && (hud.phase === 'shot' || hud.phase === 'past')
     ? (hud.rows.at(-1) ?? null)
     : null,
 );
+const moti = computed(() =>
+  card.value ? motiSays(card.value.result.runs, card.value.said.why) : null,
+);
+/** The camera's own sign: is the player being followed, hands and all? */
+const sign = computed(() => {
+  if (hud.hands === 'ok') return { ok: true, text: 'Motion locked' };
+  return {
+    ok: false,
+    text: hud.hands === 'apart' ? 'Both hands on the bat' : 'I cannot see your hands',
+  };
+});
+/** The speed of the hands, as a share of a full swing. */
+const power = computed(() =>
+  Math.round(100 * Math.min(1, Math.max(0, card.value?.result.power ?? 0))),
+);
+const coming = computed(() => playing.value && (hud.phase === 'runup' || hud.phase === 'flight'));
 const runsOf = (n: number) => (n === 1 ? '1 run' : `${n} runs`);
 
 const find = computed(() => {
@@ -138,33 +170,59 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
 
     <template v-if="playing || phase === 'countdown'">
       <div class="score" data-testid="cricket-score">
-        <p>
-          <strong>{{ hud.runs }}</strong> runs
-        </p>
-        <ol class="dots" :aria-label="`Ball ${hud.ball} of ${ballsInTest}`">
-          <li v-for="(d, i) in dots" :key="i" :class="[d, { now: !d && i === hud.ball - 1 }]"></li>
+        <div class="line">
+          <p>
+            <strong>{{ hud.runs }}</strong> {{ hud.runs === 1 ? 'run' : 'runs' }}
+          </p>
+          <span class="left">{{ left }}</span>
+        </div>
+        <ol class="dots" :aria-label="left">
+          <li v-for="(c, i) in circles" :key="i" :class="c.look">{{ c.text }}</li>
         </ol>
       </div>
-      <p v-if="playing && body && hud.hands !== 'ok' && !card" class="lost">
-        {{ hud.hands === 'apart' ? 'Both hands on the bat' : 'I cannot see your hands' }}
+      <p
+        v-if="playing && body && !card"
+        class="sign"
+        :class="{ ok: sign.ok }"
+        data-testid="cricket-sign"
+      >
+        <i aria-hidden="true"></i>{{ sign.text }}
       </p>
-      <p v-else-if="playing && hud.ball === 1 && !card" class="lost tip">
-        {{ body ? 'Swing' : 'Press F' }} as the ring closes on the ball
+      <div v-if="coming" class="pace-card" data-testid="cricket-speed">
+        <span>{{ paceNames[settings.pace] }} ball</span>
+        <p>
+          <strong>{{ kmh(flightMs[settings.pace]) }}</strong> km/h
+        </p>
+      </div>
+      <p v-if="playing && hud.ball === 1 && !card" class="tip">
+        {{ body ? 'Swing' : 'Press F' }} as the white ring closes on the green one
       </p>
     </template>
 
-    <div v-if="card" class="verdict" :class="card.result.verdict" data-testid="cricket-verdict">
-      <b>{{ words[card.result.verdict] }}</b>
-      <span v-if="card.result.runs">{{ runsOf(card.result.runs) }}</span>
-      <p>{{ card.said.text }}</p>
-      <p v-if="card.said.tip" class="advice">{{ card.said.tip }}</p>
-      <div v-if="card.result.off !== null" class="bar big" aria-hidden="true">
-        <i class="touch" :style="{ width: touch + '%' }"></i>
-        <i class="good" :style="{ width: good + '%' }"></i>
-        <i class="mark" :style="{ left: onBar(card.result.off) * 100 + '%' }"></i>
-        <small>early</small><small>late</small>
+    <template v-if="card">
+      <div class="verdict" :class="card.result.verdict" data-testid="cricket-verdict">
+        <b>{{ words[card.result.verdict] }}</b>
+        <strong v-if="card.result.runs">{{ runsOf(card.result.runs) }}</strong>
+        <p v-if="card.result.verdict !== 'perfect'">{{ card.said.text }}</p>
+        <p v-if="card.said.tip" class="advice">{{ card.said.tip }}</p>
+        <template v-if="card.result.off !== null">
+          <div class="bar big" aria-hidden="true">
+            <i class="touch" :style="{ width: touch + '%' }"></i>
+            <i class="good" :style="{ width: good + '%' }"></i>
+            <i class="mark" :style="{ left: onBar(card.result.off) * 100 + '%' }"></i>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Early</span><span>Late</span></div>
+        </template>
+        <div v-if="card.result.runs" class="power">
+          <span>Power</span>
+          <span class="full"><i :style="{ width: power + '%' }"></i></span>
+          <span>{{ power }}%</span>
+        </div>
       </div>
-    </div>
+      <p v-if="moti" class="moti" lang="ta" data-testid="cricket-moti">
+        <b>{{ moti.shout }}</b>{{ moti.rest }}
+      </p>
+    </template>
 
     <section v-if="waiting" class="waiting" data-testid="cricket-paused">
       <b>Paused</b>
@@ -246,53 +304,81 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
 [data-game='cricket'] .round-time {
   display: none;
 }
+/* Bottom left is the one corner nothing else needs. */
 [data-game='cricket'] .hud-toggle {
   top: auto;
-  bottom: 4vh;
+  bottom: 5vh;
+  right: auto;
+  left: 3.75vw;
+  color: #fff;
+  border-color: #7c8aa3;
+  background: #16243a;
+  box-shadow: none;
 }
 </style>
 
 <style scoped>
+/* Anek Tamil (fonts/OFL-AnekTamil.txt): one family for English and Tamil, packed in the app. */
 @font-face {
-  font-family: 'CR Lilita';
-  src: url('../wall-volley/art/fonts/LilitaOne-Regular.ttf') format('truetype');
+  font-family: 'CR Display';
+  src: url('./fonts/AnekTamil-ExpandedExtraBold-latin.woff2') format('woff2');
   font-display: swap;
 }
 @font-face {
-  font-family: 'CR Baloo';
-  src: url('../wall-volley/art/fonts/Baloo2.ttf') format('truetype');
-  font-weight: 400 800;
+  font-family: 'CR Text';
+  src: url('./fonts/AnekTamil-Bold-latin.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CR Tamil';
+  src: url('./fonts/AnekTamil-Bold-tamil.woff2') format('woff2');
+  font-display: swap;
+}
+/* The number on the shirts is painted with Wall Volley's font (its player.ts). */
+@font-face {
+  font-family: 'WV Lilita';
+  src: url('../wall-volley/art/fonts/LilitaOne-Regular.ttf') format('truetype');
   font-display: swap;
 }
 .cr {
   --u: min(1vw, 1.78vh);
-  --display: 'CR Lilita', 'Lilita One', 'Arial Black', sans-serif;
-  --perfect: #ffd23f;
-  --early: #46c8ff;
-  --late: #ff8a3c;
-  --missed: #ff5d6c;
-  --ink: #06240f;
-  --panel: rgba(5, 32, 18, 0.86);
+  --display: 'CR Display', 'Arial Black', sans-serif;
+  --green: #00e676;
+  --gold: #ffd600;
+  --grey: #bbc7df;
+  --perfect: #00e676;
+  --early: #5cc8ff;
+  --late: #ff9a3c;
+  --missed: #ff6b61;
+  --ink: #00210b;
+  --panel: rgba(22, 36, 58, 0.95);
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
   overflow: hidden;
   color: #fff;
-  font-family: 'CR Baloo', 'Baloo 2', system-ui, sans-serif;
+  font-family: 'CR Text', 'CR Tamil', 'Noto Sans Tamil', system-ui, sans-serif;
+  /* The packed letters are bold already: no second, smeared bold on top. */
+  font-weight: 400;
+  font-synthesis: none;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
+}
+.cr b,
+.cr strong {
+  font-weight: 400;
 }
 .cr.menu {
   background: linear-gradient(
     90deg,
-    rgba(4, 30, 16, 0.95) 0%,
-    rgba(4, 30, 16, 0.84) 42%,
-    rgba(4, 30, 16, 0) 66%
+    rgba(10, 22, 40, 0.96) 0%,
+    rgba(10, 22, 40, 0.86) 42%,
+    rgba(10, 22, 40, 0) 66%
   );
 }
 .cr.results {
-  background: rgba(4, 30, 16, 0.93);
+  background: rgba(10, 22, 40, 0.95);
 }
 .fit-box {
   position: absolute;
@@ -311,13 +397,12 @@ ul {
 }
 h1 {
   font-family: var(--display);
-  font-weight: 400;
-  font-size: calc(8 * var(--u));
+  font-size: calc(6.4 * var(--u));
   line-height: 0.95;
   color: #fff;
 }
 h1 span {
-  color: var(--perfect);
+  color: var(--green);
 }
 .card {
   position: absolute;
@@ -335,7 +420,6 @@ h1 span {
   display: grid;
   gap: calc(0.8 * var(--u));
   font-size: calc(2.5 * var(--u));
-  font-weight: 700;
 }
 .how li {
   counter-increment: how;
@@ -344,9 +428,8 @@ h1 span {
 }
 .how li::before {
   content: counter(how);
-  color: var(--perfect);
+  color: var(--gold);
   font-family: var(--display);
-  font-weight: 400;
 }
 .checks {
   display: flex;
@@ -356,7 +439,6 @@ h1 span {
   border-radius: calc(1.6 * var(--u));
   background: rgba(255, 255, 255, 0.09);
   font-size: calc(1.8 * var(--u));
-  font-weight: 700;
   color: #ffd9a8;
 }
 .checks li {
@@ -389,14 +471,13 @@ h1 span {
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
   font: inherit;
-  font-weight: 800;
   font-size: calc(2 * var(--u));
   cursor: pointer;
   pointer-events: auto;
 }
 .chip small {
   font-size: 0.8em;
-  color: #b8f5c6;
+  color: #bbc7df;
 }
 .chip.go {
   background: var(--perfect);
@@ -409,91 +490,156 @@ h1 span {
 }
 .or {
   font-size: calc(2 * var(--u));
-  font-weight: 700;
 }
-/* ---- During the six balls ---- */
-.score {
+/* ---- During the six balls: score top left, the camera top right, the ball's speed below ---- */
+.score,
+.pace-card,
+.verdict,
+.moti,
+.sign {
   position: absolute;
-  left: calc(2.4 * var(--u));
-  top: calc(2 * var(--u));
-  padding: calc(1 * var(--u)) calc(2 * var(--u));
-  border-radius: calc(1.8 * var(--u));
+  box-sizing: border-box;
+  margin: 0;
   background: var(--panel);
+  border: 1px solid #253144;
+  border-radius: calc(1.875 * var(--u));
+}
+.score {
+  left: calc(3.75 * var(--u));
+  top: calc(2.8 * var(--u));
+  width: calc(31 * var(--u));
+  padding: calc(1.1 * var(--u)) calc(1.875 * var(--u)) calc(1.55 * var(--u));
+}
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.score p {
+  font-size: calc(2.65 * var(--u));
+  line-height: 1;
+  white-space: nowrap;
 }
 .score strong {
   font-family: var(--display);
-  font-weight: 400;
-  font-size: calc(6 * var(--u));
+  font-variant-numeric: normal;
+  font-size: calc(6.55 * var(--u));
   line-height: 1;
 }
-.score p {
-  font-size: calc(2.2 * var(--u));
-  font-weight: 700;
-  line-height: 1;
+.score .left {
+  font-size: calc(2.35 * var(--u));
+  line-height: 1.1;
+  color: var(--green);
+  white-space: nowrap;
 }
 .dots {
   display: flex;
-  gap: calc(0.7 * var(--u));
+  justify-content: space-between;
   margin-top: calc(0.8 * var(--u));
 }
 .dots li {
-  width: calc(2 * var(--u));
-  height: calc(2 * var(--u));
+  width: calc(3.75 * var(--u));
+  height: calc(3.75 * var(--u));
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
-  border: calc(0.3 * var(--u)) solid rgba(255, 255, 255, 0.45);
+  border: calc(0.24 * var(--u)) solid #7c8aa3;
+  background: #060e1a;
+  font-size: calc(2.35 * var(--u));
+  line-height: 1;
 }
-.dots .now {
-  border-color: #fff;
-  background: rgba(255, 255, 255, 0.35);
+.dots .next {
+  border: calc(0.4 * var(--u)) solid #fff;
 }
-.dots .perfect {
-  background: var(--perfect);
-  border-color: var(--perfect);
+.dots .six {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #221b00;
 }
-.dots .early {
-  background: var(--early);
-  border-color: var(--early);
+.dots .four {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--ink);
 }
-.dots .late {
-  background: var(--late);
-  border-color: var(--late);
+.dots .some {
+  background: var(--grey);
+  border-color: var(--grey);
+  color: #101c2e;
 }
-.dots .missed {
-  background: var(--missed);
+.dots .none {
   border-color: var(--missed);
+  color: var(--missed);
 }
-.lost {
-  position: absolute;
-  left: 50%;
-  bottom: calc(3 * var(--u));
-  translate: -50% 0;
-  padding: calc(0.9 * var(--u)) calc(2.6 * var(--u));
+.dots .just {
+  border: calc(0.4 * var(--u)) solid #fff;
+}
+.sign {
+  right: calc(3.75 * var(--u));
+  top: calc(2.8 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(0.95 * var(--u));
+  padding: calc(0.8 * var(--u)) calc(1.8 * var(--u));
   border-radius: 999px;
-  background: var(--missed);
-  color: #fff;
-  font-size: calc(2.6 * var(--u));
-  font-weight: 800;
+  background: #8c1d18;
+  font-size: calc(2.2 * var(--u));
+  line-height: 1.2;
   white-space: nowrap;
 }
-.lost.tip {
+.sign i {
+  width: calc(1.55 * var(--u));
+  height: calc(1.55 * var(--u));
+  border-radius: 50%;
+  background: #fff;
+}
+.sign.ok {
   background: var(--panel);
+}
+.sign.ok i {
+  background: var(--green);
+}
+.pace-card {
+  right: calc(3.75 * var(--u));
+  bottom: calc(2.8 * var(--u));
+  padding: calc(1.1 * var(--u)) calc(1.875 * var(--u));
+  font-size: calc(2.2 * var(--u));
+  line-height: 1.1;
+}
+.pace-card span {
+  color: var(--grey);
+}
+.pace-card p {
+  margin-top: calc(0.3 * var(--u));
+  font-size: calc(2.35 * var(--u));
+  line-height: 1;
+}
+.pace-card strong {
+  font-family: var(--display);
+  font-size: calc(4.05 * var(--u));
+}
+.tip {
+  position: absolute;
+  left: calc(3.75 * var(--u));
+  bottom: 14.5vh;
+  width: calc(27 * var(--u));
+  font-size: calc(2.35 * var(--u));
+  text-shadow:
+    0 0 calc(0.5 * var(--u)) #06200c,
+    0 1px 2px #06200c;
 }
 .verdict {
   --tone: var(--missed);
-  /* Beside the ball's way up into the sky, never over it. */
-  position: absolute;
-  right: calc(2.4 * var(--u));
-  top: calc(2 * var(--u));
-  width: calc(36 * var(--u));
-  box-sizing: border-box;
+  right: calc(3.75 * var(--u));
+  top: calc(2.8 * var(--u));
+  width: calc(37.8 * var(--u));
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: calc(0.5 * var(--u));
-  padding: calc(1.6 * var(--u)) calc(3 * var(--u));
-  border-radius: calc(2.4 * var(--u));
-  background: var(--panel);
+  gap: calc(0.8 * var(--u));
+  padding: calc(1.4 * var(--u)) calc(2.2 * var(--u)) calc(1.7 * var(--u));
+  font-size: calc(2.2 * var(--u));
+  line-height: 1.1;
   text-align: center;
 }
 .perfect {
@@ -510,21 +656,52 @@ h1 span {
 }
 .verdict b {
   font-family: var(--display);
-  font-weight: 400;
-  font-size: calc(8 * var(--u));
+  font-size: calc(6.25 * var(--u));
   line-height: 1;
   color: var(--tone);
+  white-space: nowrap;
 }
-.verdict span {
-  font-size: calc(3.4 * var(--u));
-  font-weight: 800;
-}
-.verdict p {
-  font-size: calc(2.4 * var(--u));
-  font-weight: 700;
+.verdict strong {
+  font-family: var(--display);
+  font-size: calc(3.75 * var(--u));
+  line-height: 1;
+  color: var(--gold);
 }
 .verdict .advice {
-  color: var(--perfect);
+  color: var(--gold);
+}
+.ends,
+.power {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(1.25 * var(--u));
+}
+.power .full {
+  flex: 1;
+  height: calc(1.4 * var(--u));
+  border-radius: 99px;
+  background: #3b4a63;
+}
+.power i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--gold);
+}
+.moti {
+  right: calc(3.75 * var(--u));
+  bottom: calc(2.8 * var(--u));
+  width: calc(37.8 * var(--u));
+  padding: calc(1.1 * var(--u)) calc(1.875 * var(--u));
+  font-size: calc(2.2 * var(--u));
+  line-height: 1.3;
+  text-align: center;
+}
+.moti b {
+  display: block;
+  font-size: calc(2.8 * var(--u));
+  color: var(--gold);
 }
 /* ---- Timing: early on the left, late on the right ---- */
 .bar {
@@ -532,12 +709,11 @@ h1 span {
   display: block;
   height: calc(1.4 * var(--u));
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.16);
+  background: #3b4a63;
 }
 .bar.big {
-  width: calc(28 * var(--u));
-  height: calc(1.8 * var(--u));
-  margin: calc(0.6 * var(--u)) 0 calc(2.4 * var(--u));
+  height: calc(2 * var(--u));
+  margin-top: calc(1.2 * var(--u));
 }
 .bar i {
   position: absolute;
@@ -547,29 +723,22 @@ h1 span {
   translate: -50% 0;
 }
 .bar .touch {
-  background: rgba(255, 255, 255, 0.26);
+  background: #7c8aa3;
 }
 .bar .good {
-  background: #46d86a;
+  background: var(--green);
 }
 .bar .mark {
   width: calc(0.8 * var(--u));
   top: calc(-0.6 * var(--u));
   bottom: calc(-0.6 * var(--u));
   border-radius: 99px;
-  background: var(--tone, #fff);
-  outline: 2px solid #052012;
+  background: #fff;
+  outline: calc(0.24 * var(--u)) solid #060e1a;
 }
-.bar small {
-  position: absolute;
-  top: calc(2.4 * var(--u));
-  left: 0;
-  font-size: calc(1.7 * var(--u));
-  font-weight: 700;
-}
-.bar small:last-child {
-  left: auto;
-  right: 0;
+.bar.big .mark {
+  top: calc(-0.8 * var(--u));
+  bottom: calc(-0.8 * var(--u));
 }
 .waiting {
   position: absolute;
@@ -580,17 +749,15 @@ h1 span {
   justify-content: center;
   gap: calc(1.4 * var(--u));
   text-align: center;
-  background: rgba(4, 30, 16, 0.78);
+  background: rgba(10, 22, 40, 0.82);
 }
 .waiting b {
   font-family: var(--display);
-  font-weight: 400;
   font-size: calc(8 * var(--u));
 }
 .waiting p {
   font-size: calc(4.2 * var(--u));
-  font-weight: 800;
-  color: var(--perfect);
+  color: var(--gold);
 }
 .waiting small {
   font-size: calc(2.2 * var(--u));
@@ -616,12 +783,11 @@ h1 span {
   gap: calc(3 * var(--u));
 }
 .report h1 {
-  font-size: calc(7 * var(--u));
-  color: var(--perfect);
+  font-size: calc(5.6 * var(--u));
+  color: var(--gold);
 }
 .report header p {
   font-size: calc(2.5 * var(--u));
-  font-weight: 700;
 }
 .balls {
   flex: 1;
@@ -638,7 +804,6 @@ h1 span {
   border-radius: calc(1.2 * var(--u));
   background: rgba(255, 255, 255, 0.08);
   font-size: calc(1.8 * var(--u));
-  font-weight: 700;
 }
 .balls .n {
   flex: none;
@@ -657,15 +822,13 @@ h1 span {
 }
 .balls strong {
   flex: none;
-  width: calc(11 * var(--u));
+  width: calc(11.4 * var(--u));
   font-family: var(--display);
-  font-weight: 400;
-  font-size: calc(2.6 * var(--u));
+  font-size: calc(2.1 * var(--u));
   color: var(--tone);
 }
 .balls .runs {
   font-family: var(--display);
-  font-weight: 400;
   flex: none;
   width: calc(2.4 * var(--u));
   font-size: calc(3.4 * var(--u));
@@ -685,7 +848,7 @@ h1 span {
   vector-effect: non-scaling-stroke;
 }
 .balls line {
-  stroke: #46d86a;
+  stroke: #00e676;
 }
 .balls rect {
   fill: rgba(255, 93, 108, 0.55);
@@ -697,7 +860,6 @@ h1 span {
   flex-direction: column;
   gap: calc(0.8 * var(--u));
   font-size: calc(1.6 * var(--u));
-  font-weight: 700;
 }
 .report aside img {
   width: 100%;
@@ -705,15 +867,36 @@ h1 span {
   image-rendering: pixelated;
 }
 .report .key {
-  font-weight: 500;
 }
 /* An upright phone: one column, larger letters. */
 @media (max-aspect-ratio: 1 / 1) {
+  .score,
+  .verdict,
+  .moti {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .score {
+    top: 12px;
+  }
+  .verdict {
+    top: calc(17.6 * var(--u));
+  }
+  .sign {
+    right: 12px;
+    top: calc(17.6 * var(--u));
+  }
+  .moti,
+  .pace-card {
+    bottom: 12px;
+    right: 12px;
+  }
   .cr {
-    --u: min(1.7vw, 1.1vh);
+    --u: min(1.84vw, 0.98vh);
   }
   .cr.menu {
-    background: rgba(4, 30, 16, 0.84);
+    background: rgba(10, 22, 40, 0.88);
   }
   .both {
     flex-direction: column;

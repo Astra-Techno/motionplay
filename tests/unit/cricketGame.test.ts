@@ -6,6 +6,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import type { Game } from '@mp/game-kit';
+import { explain } from '../../apps/web/src/games/cricket/explain';
+import type { BallRow } from '../../apps/web/src/games/cricket/hud';
+import type { BallResult } from '../../apps/web/src/games/cricket/over';
 import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
 import { BodyMotion } from '../../packages/motion-core/src';
 import {
@@ -169,6 +172,40 @@ describe('Cricket Swing Test', () => {
     expect(hud.rows.every((b) => b.said.rate === null && b.trace === null)).toBe(true);
     expect(chosen).toEqual([null]);
     stop();
+  });
+
+  it('shows the score, the camera, the speed of the ball, and what came of it', async () => {
+    const props = reactive({ phase: 'playing', source: 'phone', hint: 'ok', progress: 1 });
+    const el = document.createElement('div');
+    const app = createApp({ render: () => h(CricketHUD, { ...props }) });
+    app.mount(el);
+    const part = (id: string) => el.querySelector(`[data-testid="cricket-${id}"]`);
+    const text = (id: string) => part(id)?.textContent?.replace(/\s+/g, ' ').trim();
+    const ball = (n: number, verdict: string, off: number | null, power: number, runs: number) => {
+      const result = { n, verdict, off, raw: off, power, path: '', runs, arrival: 0, delay: 0 };
+      return { result, said: explain(result as BallResult, null), trace: null } as BallRow;
+    };
+    const rows = [ball(1, 'perfect', 20, 0.94, 6), ball(2, 'missed', null, 0, 0)];
+    Object.assign(hud, { phase: 'runup', ball: 1, runs: 0, rows: [], hands: 'ok' });
+    settings.pace = 'medium';
+    await nextTick();
+    expect(text('score')).toContain('0 runs6 balls left');
+    expect(text('sign')).toBe('Motion locked');
+    expect(text('speed')).toBe('Medium ball42 km/h');
+    hud.hands = 'hidden';
+    await nextTick();
+    expect(text('sign')).toBe('I cannot see your hands');
+    Object.assign(hud, { phase: 'shot', runs: 6, rows: rows.slice(0, 1) });
+    await nextTick();
+    expect(text('score')).toContain('5 balls left');
+    expect(text('verdict')).toMatch(/PERFECT!.*6 runs.*Early.*Late.*Power.*94%/);
+    expect(text('moti')).toContain('அடேங்கப்பா!');
+    expect(part('speed')).toBeNull();
+    Object.assign(hud, { phase: 'past', rows });
+    await nextTick();
+    expect(text('verdict')).toContain('MISSED');
+    expect(text('verdict')).not.toContain('Power');
+    app.unmount();
   });
 
   it('shows what the camera sees before the start, and all six balls after it', async () => {
