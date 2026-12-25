@@ -153,15 +153,33 @@ part('torso', 0.0105, [
   { d: band([0, 1.352, -0.006], 0.066, 0.062, 0.013), c: C.blue, k: 0.004 },
 ]);
 
-part('pelvis', 0.012, [
+// The shorts are one piece: the game bends the cloth over the hips (cloth.ts).
+const shortsLeg = (s) => ({
+  d: loft(s * 0.094, [
+    [0.635, 0.077, 0.086, 0.002],
+    [0.72, 0.075, 0.086, 0],
+    [0.79, 0.074, 0.092, -0.002],
+    [0.87, 0.05, 0.078, 0],
+  ]),
+  c: (p) => {
+    const out = (p[0] - s * 0.094) * s;
+    if (p[1] < 0.652) return C.white;
+    return out > 0 && out / Math.hypot(out, p[2]) > 0.95 ? C.orange : C.shorts;
+  },
+  k: 0.012,
+});
+part('pelvis', 0.0105, [
+  shortsLeg(1),
+  shortsLeg(-1),
   {
     d: loft(0, [
       [0.775, 0.12, 0.095, 0],
-      [0.82, 0.152, 0.113, -0.004],
-      [0.88, 0.138, 0.102, -0.004],
-      [0.95, 0.11, 0.088, 0],
+      [0.82, 0.15, 0.11, -0.004],
+      [0.88, 0.143, 0.106, -0.004],
+      [0.955, 0.128, 0.098, 0],
     ]),
     c: C.shorts,
+    k: 0.02,
   },
   { d: ell([0.06, 0.82, -0.04], [0.075, 0.07, 0.068]), c: C.shorts, k: 0.04 },
   { d: ell([-0.06, 0.82, -0.04], [0.075, 0.07, 0.068]), c: C.shorts, k: 0.04 },
@@ -298,26 +316,11 @@ for (const [s, side] of [
       k: 0.012,
     },
   ]);
-  // ---- Leg: wide shorts leg, thigh, knee pad, calf, striped sock.
+  // ---- Leg: thigh, knee pad, calf, striped sock.
   const lx = s * 0.088;
   part('thigh_' + side, 0.0115, [
-    { d: rod([lx, 0.83, 0], [lx, 0.47, 0], 0.07, 0.046), c: C.skin },
-    { d: ell([lx, 0.68, 0.014], [0.064, 0.13, 0.062]), c: C.skin, k: 0.04 },
-    {
-      d: loft(lx, [
-        [0.635, 0.092, 0.094, 0.002],
-        [0.72, 0.084, 0.088, 0],
-        [0.82, 0.08, 0.086, 0],
-        [0.89, 0.06, 0.066, 0],
-      ]),
-      c: (p) =>
-        p[1] < 0.652
-          ? C.white
-          : Math.abs((p[0] - lx) * s) / Math.hypot(p[0] - lx, p[2]) > 0.95 && (p[0] - lx) * s > 0
-            ? C.orange
-            : C.shorts,
-      k: 0.003,
-    },
+    { d: rod([lx, 0.72, 0], [lx, 0.47, 0], 0.058, 0.046), c: C.skin },
+    { d: ell([lx, 0.64, 0.01], [0.061, 0.1, 0.061]), c: C.skin, k: 0.04 },
     { d: ell([lx, 0.475, 0], [0.046, 0.05, 0.046]), c: C.skin, k: 0.01 },
   ]);
   part('shin_' + side, 0.0105, [
@@ -386,7 +389,11 @@ function colourAt(shapes, p) {
 /** Surface nets: one vertex per cell the surface passes through, moved onto the surface. */
 function mesh(name, { cell, shapes }) {
   // Shoes and joints are small, and the back is what the camera sees: they keep more points.
-  const keep = /foot|shin|thigh/.test(name) ? KEEP * 1.7 : name === 'torso' ? KEEP * 1.4 : KEEP;
+  const keep = /foot|shin|thigh|pelvis/.test(name)
+    ? KEEP * 1.7
+    : name === 'torso'
+      ? KEEP * 1.4
+      : KEEP;
   const f = field(shapes);
   const lo = [Infinity, Infinity, Infinity],
     hi = [-Infinity, -Infinity, -Infinity];
