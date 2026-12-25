@@ -22,6 +22,8 @@ export const perfectMs = 110;
 export const contactMs = 300;
 /** Waiting this much longer for a swing that is still on its way from the phone. */
 const graceMs = 220;
+/** After the ball by more than this, a swing has nothing to do with it. */
+const tooLateMs = 1000;
 /** The delay to begin with, until this player's swings show theirs. */
 export const delayStart = 90;
 const delayMin = -60,
@@ -155,6 +157,7 @@ export class Over {
     if (this.phase !== 'flight') {
       // The end of a hit's follow-through, or a swing for fun.
       if (this.phase === 'runup' || this.phase === 'wait') this.spare++;
+      else if (this.phase === 'past') this.tooLate(s);
       return;
     }
     if (this.pending) return;
@@ -166,6 +169,15 @@ export class Over {
     }
     if (!this.wide || Math.abs(raw - this.delay) < Math.abs(this.wide.raw - this.delay))
       this.wide = { raw, path: s.path, power: s.power() };
+  }
+
+  /** The ball is gone, but it was meant for it: "too late" says more than "no swing". */
+  private tooLate(s: SwingIn): void {
+    const r = this.results.at(-1)!;
+    const raw = s.at - r.arrival;
+    if (r.raw !== null || raw - r.delay > tooLateMs) return;
+    const now = { ...r, raw, off: raw - r.delay, power: s.power(), path: s.path };
+    this.results[this.results.length - 1] = now;
   }
 
   private enter(phase: Phase): void {

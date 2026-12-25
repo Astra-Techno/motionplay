@@ -125,6 +125,17 @@ describe('six balls', () => {
     while (over.phase === 'flight') over.advance(16);
     expect(over.results[0]!.verdict).toBe('perfect');
   });
+  it('calls a swing after the ball has gone too late, not missing', () => {
+    const over = new Over({ delay: 0, pace: 'slow' });
+    while (over.phase !== 'past') over.advance(16);
+    expect(over.results[0]!.raw).toBeNull();
+    over.swing({ at: over.arrival + 600, side: 'right', path: 'down', power: () => 0.5 });
+    expect(over.results[0]).toMatchObject({ verdict: 'missed', raw: 600, runs: 0 });
+    // The next one, long after, is not about this ball.
+    over.swing({ at: over.arrival + 1500, side: 'right', path: 'down', power: () => 0.5 });
+    expect(over.results[0]!.raw).toBe(600);
+    expect(explain(over.results[0]!, { readings: [] }).why).toBe('tooLate');
+  });
   it('learns the delay of the camera and the TV from the swings', () => {
     // Every swing is seen 230 ms after the ball: after a few balls that is on time.
     const over = bowl(Array(6).fill(230), { delay: 90 });

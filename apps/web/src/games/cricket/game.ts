@@ -65,7 +65,7 @@ export default defineGame({
     let framedAt = performance.now();
     let over: Over | null = null;
     /** Decided balls whose last readings are still coming in. */
-    let open: { result: BallResult; until: number }[] = [];
+    let open: { n: number; until: number }[] = [];
     let turned = 0;
     /** Keyboard: ms since the swing key. */
     let acted: number | null = null;
@@ -123,7 +123,7 @@ export default defineGame({
           },
           result(r) {
             if (r.verdict === 'missed') game.playSound('warn', { volume: 0.35 });
-            open.push({ result: r, until: r.arrival + r.delay + viewToMs + 150 });
+            open.push({ n: r.n, until: r.arrival + r.delay + 1200 });
             show(r);
           },
         },
@@ -185,7 +185,7 @@ export default defineGame({
         turned = Math.max(turned, player.batting?.turned ?? 0);
         settings.delay = over.delay;
       }
-      for (const b of open) show(b.result);
+      for (const b of open) show(over.results[b.n - 1]!);
       open = open.filter((b) => over!.clock < b.until);
       report();
       draw(ms);
@@ -216,7 +216,7 @@ export default defineGame({
     }
     game.onRoundEnd(() => {
       if (!over) return;
-      for (const b of open) show(b.result);
+      for (const b of open) show(over.results[b.n - 1]!);
       open = [];
       report();
       const balls = hud.rows.map((r) => ({ result: r.result, said: r.said }));
