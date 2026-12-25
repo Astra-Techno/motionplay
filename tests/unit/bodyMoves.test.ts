@@ -17,6 +17,7 @@ describe('move names', () => {
       moveKey({ type: 'punch', hand: 'right', direction: 'up' }),
       moveKey({ type: 'kick', leg: 'left' }),
       moveKey({ type: 'kick', leg: 'right' }),
+      moveKey({ type: 'swing', side: 'right', atMs: 0, power: 1 }),
     ];
     expect(keys).toEqual(MOVES.map((m) => m.key));
   });

@@ -40,6 +40,8 @@ export interface PlayerLockConfig {
   readonly raiseSwitchMs: number;
   /** How fast the remembered size follows the player (time constant). */
   readonly sizeTauMs: number;
+  /** The player stands side-on (batting): one shoulder and one hip in view are enough. */
+  readonly sideOn: boolean;
 }
 
 export const defaultPlayerLockConfig: PlayerLockConfig = Object.freeze({
@@ -52,6 +54,7 @@ export const defaultPlayerLockConfig: PlayerLockConfig = Object.freeze({
   switchAfterMs: 500,
   raiseSwitchMs: 500,
   sizeTauMs: 500,
+  sideOn: false,
 });
 
 /** One body reduced to what tells people apart. */
@@ -116,24 +119,32 @@ const homeSizeRatio = 1.35;
 
 export function bodySignature(
   d: BodyDetection,
-  config: Pick<PlayerLockConfig, 'minVisibility' | 'shoulderToTorso'> = defaultPlayerLockConfig,
+  config: Pick<PlayerLockConfig, 'minVisibility' | 'shoulderToTorso'> &
+    Partial<Pick<PlayerLockConfig, 'sideOn'>> = defaultPlayerLockConfig,
 ): BodySignature | null {
   const aspect = aspectOf(d);
   const point = (i: number) => {
     const p = d.landmarks[i];
     return p && p.visibility >= config.minVisibility ? { x: p.x * aspect, y: p.y } : null;
   };
-  const ls = point(BODY.leftShoulder);
-  const rs = point(BODY.rightShoulder);
-  if (!ls || !rs) return null;
+  /** Both joints; side-on the model's guess stands in for the hidden one. */
+  const pair = (a: number, b: number) => {
+    const p = point(a),
+      q = point(b);
+    if (p && q) return [p, q] as const;
+    if (!config.sideOn || (!p && !q)) return null;
+    const guess = (i: number) => ({ x: d.landmarks[i]!.x * aspect, y: d.landmarks[i]!.y });
+    return [p ?? guess(a), q ?? guess(b)] as const;
+  };
+  const shoulders = pair(BODY.leftShoulder, BODY.rightShoulder);
+  if (!shoulders) return null;
+  const [ls, rs] = shoulders;
   const x = (ls.x + rs.x) / 2;
   const y = (ls.y + rs.y) / 2;
-  const lh = point(BODY.leftHip);
-  const rh = point(BODY.rightHip);
-  const size =
-    lh && rh
-      ? Math.hypot(x - (lh.x + rh.x) / 2, y - (lh.y + rh.y) / 2)
-      : Math.hypot(ls.x - rs.x, ls.y - rs.y) * config.shoulderToTorso;
+  const hips = pair(BODY.leftHip, BODY.rightHip);
+  const size = hips
+    ? Math.hypot(x - (hips[0].x + hips[1].x) / 2, y - (hips[0].y + hips[1].y) / 2)
+    : Math.hypot(ls.x - rs.x, ls.y - rs.y) * config.shoulderToTorso;
   if (!(size > 0)) return null;
   const nose = point(BODY.nose);
   const top = nose?.y ?? y - size / 2;

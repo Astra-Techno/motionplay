@@ -10,12 +10,13 @@ import type { TrackingStats } from '../tracking/frameScheduler';
 import { BodyMotion, type BodyMotionOptions } from './bodyMotion';
 import { defaultBodyConfig } from './config';
 import { PlayerLock, type PlayerLockConfig, type PlayerLockView } from './playerLock';
-import type { BodyDetection, BodyFrame, BodyState } from './types';
+import type { BodyDetection, BodyFrame, BodySide, BodyState } from './types';
 
 export * from './types';
 export * from './config';
 export * from './bodyMotion';
 export * from './skeleton';
+export * from './swing';
 export * from './session';
 export * from './playerLock';
 export { mapPoseResult, DEFAULT_BODY_MODEL_PATH } from './bodyLandmarker';
@@ -38,6 +39,8 @@ export interface BodyTracking {
   subscribe(listener: (frame: BodyFrame) => void): Unsubscribe;
   /** Measures the standing pose again, and forgets who the player is. */
   recentre(): void;
+  /** The hand the player bats with, in games with `batting`; null lets the stance decide. */
+  setBattingSide(side: BodySide | null): void;
   /** Follow only the current player from now on: others in the picture are ignored. */
   lockPlayer(): void;
   /** Let another person take over again (by stepping in after the player left, or raising a hand). */
@@ -54,7 +57,10 @@ export function createBodyTracking(
   options: BodyTrackingOptions = {},
 ): BodyTracking {
   const motion = new BodyMotion(options.motion);
-  const lock = new PlayerLock(options.playerLock);
+  const lock = new PlayerLock({
+    ...(options.motion?.batting ? { sideOn: true } : {}),
+    ...options.playerLock,
+  });
   const lostMs = options.motion?.config?.lostMs ?? defaultBodyConfig.lostMs;
   const listeners = new Set<(f: BodyFrame) => void>();
   const pipeline = options.pipeline ?? localPipeline(provider, options);
@@ -63,7 +69,10 @@ export function createBodyTracking(
     if (pick.switched) motion.reset(); // someone else: measure their standing pose
     const sample = motion.update(pick.detection, result.timestampMs);
     const frame = sample.events.length
-      ? { state: sample.state, events: sample.events.map((e) => ({ ...e, inferenceMs: result.inferenceMs })) }
+      ? {
+          state: sample.state,
+          events: sample.events.map((e) => ({ ...e, inferenceMs: result.inferenceMs })),
+        }
       : sample;
     for (const l of [...listeners]) l(frame);
   });
@@ -85,6 +94,7 @@ export function createBodyTracking(
       motion.reset();
       lock.reset();
     },
+    setBattingSide: (side) => motion.setBattingSide(side),
     lockPlayer: () => lock.lock(),
     unlockPlayer: () => lock.unlock(),
     getPlayerLock: () => lock.getView(),

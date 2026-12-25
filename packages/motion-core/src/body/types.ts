@@ -6,6 +6,7 @@
  */
 import type { Landmark, TimestampMs, Vec2 } from '../types';
 import type { BodySkeleton } from './skeleton';
+import type { BattingState } from './swing';
 
 export const BODY_LANDMARK_COUNT = 33;
 
@@ -58,6 +59,14 @@ export type BodyMove =
       readonly type: 'punch';
       readonly hand: BodySide;
       readonly direction: 'forward' | 'up' | 'side';
+    }
+  | {
+      /** A two-handed swing of an imaginary bat; only in games with `batting` (see `swing.ts`). */
+      readonly type: 'swing';
+      readonly side: BodySide;
+      /** When the bat meets a ball, on the same clock as `timestampMs`. */
+      readonly atMs: TimestampMs;
+      readonly power: number;
     };
 
 /** One discrete move. `sequence` increases by one per event, for exactly-once handling. */
@@ -125,6 +134,8 @@ export interface BodyState {
   readonly skeleton?: BodySkeleton | null;
   /** Where the player is in the camera picture; null while nobody is seen (and with the keyboard). */
   readonly placement: BodyPlacement | null;
+  /** The bat in the player's hands; only in games with `batting` (see `swing.ts`). */
+  readonly batting?: BattingState;
 }
 
 export interface BodyFrame {

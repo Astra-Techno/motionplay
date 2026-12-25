@@ -7,6 +7,7 @@
  */
 import { OneEuroFilter2D } from '../oneEuro';
 import { SkeletonReader } from './skeleton';
+import { SwingReader } from './swing';
 import type { TimestampMs, Vec2 } from '../types';
 import { defaultBodyConfig, type BodyConfig } from './config';
 import {
@@ -122,6 +123,11 @@ export interface BodyMotionOptions {
   readonly config?: Partial<BodyConfig>;
   /** Flip x so the player's right is screen right (default true; cameras are unmirrored). */
   readonly mirror?: boolean;
+  /**
+   * The player bats: two-handed swings are read (`swing.ts`), and one shoulder and one hip in view
+   * are enough, because a batter stands side-on. The pose model still places the hidden ones.
+   */
+  readonly batting?: boolean;
 }
 
 export class BodyMotion {
@@ -131,6 +137,7 @@ export class BodyMotion {
   private measuring: Array<{ t: number; torso: Torso }> = [];
   private filters = new Map<BodyJoint, OneEuroFilter2D>();
   private readonly skeleton: SkeletonReader;
+  private readonly swings: SwingReader | null;
   private readonly rises: RecentValues;
   /** Short windows for how fast the body is moving right now (early triggers). */
   private readonly speeds: Record<'sideways' | 'rise' | 'drop', RecentValues>;
@@ -160,6 +167,7 @@ export class BodyMotion {
     this.cfg = { ...defaultBodyConfig, ...options.config };
     this.mirror = options.mirror ?? true;
     this.skeleton = new SkeletonReader(this.mirror);
+    this.swings = options.batting ? new SwingReader(this.mirror) : null;
     const w = this.cfg.quickWindowMs;
     this.rises = new RecentValues(w);
     this.lifts = { left: new RecentValues(w), right: new RecentValues(w) };
@@ -187,12 +195,18 @@ export class BodyMotion {
     return this.state;
   }
 
+  /** The hand the player bats with; null lets the stance decide. Only with `batting`. */
+  setBattingSide(side: BodySide | null): void {
+    this.swings?.choose(side);
+  }
+
   /** Measure the standing pose again (new player, or "re-centre"). */
   reset(): void {
     this.standing = null;
     this.measuring = [];
     this.endMoves();
     this.skeleton.reset();
+    this.swings?.reset();
     this.state = this.idle(Math.max(0, this.lastT), 'no_body');
   }
 
@@ -203,7 +217,16 @@ export class BodyMotion {
     // Kept through brief dropouts like the rest of the state; gone with the player.
     const placement = detection ? this.place(detection) : null;
     if (placement || this.state.hint === 'no_body') this.state = { ...this.state, placement };
-    return { state: this.state, events: frame.events };
+    if (!this.swings) return { state: this.state, events: frame.events };
+    // Read even while the body is only half seen: the play record shows what was missing.
+    const events = [...frame.events];
+    const swing = this.swings.update(detection, timestampMs);
+    if (swing) {
+      const { side, atMs, power } = swing;
+      this.emit(events, { type: 'swing', side, atMs, power }, 'swing', timestampMs);
+    }
+    this.state = { ...this.state, batting: this.swings.getState() };
+    return { state: this.state, events };
   }
 
   private read(detection: BodyDetection | null, timestampMs: TimestampMs): BodyFrame {
@@ -279,14 +302,14 @@ export class BodyMotion {
 
   /** Where the torso sits in the picture; null when the shoulders are not seen. */
   private place(d: BodyDetection): BodyPlacement | null {
-    if (!this.visible(d, 'leftShoulder') || !this.visible(d, 'rightShoulder')) return null;
+    if (!this.pairVisible(d, 'leftShoulder', 'rightShoulder')) return null;
     const at = (joint: BodyJoint) => d.landmarks[BODY[joint]]!;
     const across = (x: number) => (this.mirror ? 1 - x : x);
     const torso = (['leftShoulder', 'rightShoulder', 'leftHip', 'rightHip'] as const).map(at);
     // Joints outside the picture are extrapolated past 0..1, so they read as cut off.
     const xs = torso.map((p) => across(p.x));
     const shoulders = (xs[0]! + xs[1]!) / 2;
-    const hipsSeen = this.visible(d, 'leftHip') && this.visible(d, 'rightHip');
+    const hipsSeen = this.pairVisible(d, 'leftHip', 'rightHip');
     const head = Math.min(at('nose').y, torso[0]!.y, torso[1]!.y);
     const aspect = d.sourceHeight > 0 ? d.sourceWidth / d.sourceHeight : 1;
     const s = this.standing;
@@ -360,10 +383,17 @@ export class BodyMotion {
     return (d.landmarks[BODY[joint]]?.visibility ?? 0) >= this.cfg.minVisibility;
   }
 
+  /** Both are seen; side-on (batting) one of them is enough. */
+  private pairVisible(d: BodyDetection, a: BodyJoint, b: BodyJoint): boolean {
+    return this.swings
+      ? this.visible(d, a) || this.visible(d, b)
+      : this.visible(d, a) && this.visible(d, b);
+  }
+
   private readTorso(d: BodyDetection): Torso | BodyHint {
-    if (!this.visible(d, 'leftShoulder') || !this.visible(d, 'rightShoulder')) return 'no_body';
+    if (!this.pairVisible(d, 'leftShoulder', 'rightShoulder')) return 'no_body';
     // Shoulders without hips: the player is too close, or the camera is too high.
-    if (!this.visible(d, 'leftHip') || !this.visible(d, 'rightHip')) return 'step_back';
+    if (!this.pairVisible(d, 'leftHip', 'rightHip')) return 'step_back';
     const shoulders = mid(this.point(d, 'leftShoulder'), this.point(d, 'rightShoulder'));
     const hips = mid(this.point(d, 'leftHip'), this.point(d, 'rightHip'));
     const length = Math.hypot(shoulders.x - hips.x, shoulders.y - hips.y);

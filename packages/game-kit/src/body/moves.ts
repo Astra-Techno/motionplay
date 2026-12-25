@@ -10,6 +10,7 @@ export const MOVES = [
   { key: 'punch-right', label: 'Right punch' },
   { key: 'kick-left', label: 'Left kick' },
   { key: 'kick-right', label: 'Right kick' },
+  { key: 'swing', label: 'Bat swing' },
 ] as const;
 
 export type MoveKey = (typeof MOVES)[number]['key'];
