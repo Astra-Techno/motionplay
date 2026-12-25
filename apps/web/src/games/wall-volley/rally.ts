@@ -24,7 +24,14 @@ export type Effect =
   | 'miss'
   | 'floor'
   | 'level'
-  | 'combo';
+  | 'combo'
+  | PartyBall;
+
+/**
+ * Now and then the ball is something else for one turn. It is played like any other ball; when it
+ * reaches the wall it bursts and gives extra points.
+ */
+export type PartyBall = 'coconut' | 'balloon' | 'firework';
 
 export interface Vec {
   x: number;
@@ -125,6 +132,18 @@ export const drillStep = 1.7;
 const missTime = 1.5;
 /** Points. */
 export const points = { hit: 10, perfect: 40, smash: 60, target: 100 } as const;
+/** Extra points for a party ball that reaches the wall. */
+export const partyPoints: Readonly<Record<PartyBall, number>> = {
+  coconut: 100,
+  balloon: 100,
+  firework: 200,
+};
+const partyKinds: readonly PartyBall[] = ['coconut', 'balloon', 'firework'];
+/** The first party ball comes after this many hits, the next ones after `partyGap` or a few more. */
+export const firstParty = 3;
+export const partyGap = 4;
+/** A balloon floats: it takes its time to arrive. */
+const balloonTempo = 0.75;
 /** Hits per level. */
 export const hitsPerLevel = 8;
 export const maxLevel = 9;
@@ -201,6 +220,11 @@ export class Rally {
   hands: { readonly both: Vec; readonly lead: Vec } | null = null;
   /** The shot that will play this ball, and the flight time at which it does. */
   armed: { shot: Shot; perfect: boolean; at: number } | null = null;
+  /** This ball is a party ball. */
+  party: PartyBall | null = null;
+  partyHits = 0;
+  private partyAt = firstParty;
+  private lastParty = -1;
   readonly targets: Target[] = [];
   readonly pops: Pop[] = [];
   private readonly seen: Record<Shot, number> = { set: -10, bump: -10, dig: -10, smash: -10 };
@@ -246,7 +270,9 @@ export class Rally {
       : 0;
   }
   private get speed(): number {
-    return this.drill ? drillTempo : this.tempo;
+    if (this.drill) return drillTempo;
+    const floats = this.party === 'balloon' && this.phase === 'incoming';
+    return floats ? this.tempo * balloonTempo : this.tempo;
   }
 
   /** The game stopped for a while (the player left the view): the ball starts from the wall again. */
@@ -379,6 +405,7 @@ export class Rally {
 
   private pickArrival(): void {
     this.arrivalTime = flightTime(this.level);
+    this.party = this.drill ? null : this.pickParty();
     if (this.drill) {
       const { height, step } = this.drill;
       this.height = height;
@@ -397,6 +424,15 @@ export class Rally {
     let x = (this.random() * 2 - 1) * spread;
     if (Math.abs(x - this.x) > spread && this.random() < 0.5) x = (x + this.x) / 2;
     this.arrival = { x, y: heights[this.height], z: contactZ };
+  }
+
+  /** Never the same kind twice in a row. */
+  private pickParty(): PartyBall | null {
+    if (this.hits < this.partyAt) return null;
+    this.partyAt = this.hits + partyGap + Math.floor(this.random() * 3);
+    const step = this.lastParty < 0 ? this.random() * 3 : 1 + this.random() * 2;
+    this.lastParty = (Math.max(0, this.lastParty) + Math.floor(step)) % partyKinds.length;
+    return partyKinds[this.lastParty]!;
   }
 
   private throwBall(from: Vec): void {
@@ -560,6 +596,7 @@ export class Rally {
       this.toServe();
       return;
     }
+    let ring = 0;
     for (const t of this.targets) {
       if (t.hitAge !== null) continue;
       if (Math.hypot(t.x - this.ball.x, t.y - this.ball.y) > t.r + ballRadius * 0.5) continue;
@@ -567,10 +604,19 @@ export class Rally {
       this.targetsHit++;
       const gained = points.target * (t.gold ? 2 : 1) * (1 + Math.floor(this.rally / 10));
       this.score += gained;
+      ring = gained;
       this.pop('TARGET HIT!', 'target');
       this.pop('+' + gained + ' POINTS', 'points');
       this.signal(t.gold ? 'gold' : 'target', { x: t.x, y: t.y, z: wallZ });
       break;
+    }
+    if (this.party) {
+      const gained = partyPoints[this.party] * (1 + Math.floor(this.rally / 10));
+      this.partyHits++;
+      this.score += gained;
+      this.pop(this.party.toUpperCase() + '!', 'target');
+      this.pop('+' + (ring + gained) + ' POINTS', 'points');
+      this.signal(this.party, { ...this.ball });
     }
     this.pickArrival();
     this.throwBall({ ...this.ball });
@@ -613,7 +659,7 @@ export class Rally {
 
   private pop(text: string, kind: Pop['kind']): void {
     this.pops.push({ id: this.popId++, text, kind });
-    if (this.pops.length > 6) this.pops.shift();
+    if (this.pops.length > 8) this.pops.shift();
   }
 }
 

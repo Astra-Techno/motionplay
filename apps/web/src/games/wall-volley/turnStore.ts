@@ -9,7 +9,10 @@ import {
   type Profile,
 } from './profiles';
 import type { Fit } from './poses';
+import { soloWear, type Wear } from './shirts';
+import { loadBattle, saveBattle, type Battle } from './teams';
 import {
+  changeShirt,
   defaultPlayer,
   find,
   finishTurn,
@@ -57,6 +60,10 @@ export function addPlayer(): string {
 }
 export const nameCurrent = (name: string): void =>
   commit(rename(turnState.data, turnState.data.current, name));
+export const nextShirt = (): void => commit(changeShirt(turnState.data, turnState.data.current));
+/** What this player wears ('' or unknown: the game's own shirt). */
+export const wearOf = (name: string): Wear =>
+  (name && find(turnState.data.players, name)?.wear) || soloWear;
 export function recordTurn(rally: number, score: number): TurnResult {
   const result = finishTurn(turnState.data, { rally, score, at: Date.now() });
   commit(result.turns);
@@ -76,6 +83,13 @@ export const paceFor = (name: string): number => profileOf(profiles, name).pace;
 export function keepProfile(name: string, change: Partial<Pick<Profile, 'fit' | 'pace'>>): void {
   profiles = withProfile(profiles, name, change, Date.now());
   saveProfiles(storage(), profiles);
+}
+
+// ---- Team battle.
+export const battleState = reactive({ data: loadBattle(storage(), Date.now()) });
+export function commitBattle(data: Battle): void {
+  battleState.data = data;
+  saveBattle(storage(), data);
 }
 
 export const isUnnamed = (name: string): boolean => /^Player \d+$/.test(name);

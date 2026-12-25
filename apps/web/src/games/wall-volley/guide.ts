@@ -65,6 +65,7 @@ export class Guide {
         const cue = r.cue;
         if (!cue) return;
         const keys: LineKey[] = [];
+        if (r.party) keys.push(r.party);
         if (cue.move) keys.push(cue.move === 'left' ? 'goLeft' : 'goRight');
         if (cue.shot !== this.lastCall || r.rally < settled) keys.push(callFor[cue.shot]);
         this.lastCall = cue.shot;

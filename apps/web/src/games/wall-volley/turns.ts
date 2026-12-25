@@ -3,6 +3,7 @@
  * come in as arguments. Everything stays on the device.
  */
 import { cleanName } from '@mp/game-kit';
+import { checkWear, freshWear, type Wear } from './shirts';
 
 export const turnsKey = 'wallvolley.turns.v1';
 /** More players than this do not fit the screen; the one who played longest ago makes room. */
@@ -19,6 +20,8 @@ export interface TurnPlayer {
   readonly rounds: number;
   /** When they last played (wall clock); 0 if not yet. */
   readonly at: number;
+  /** Their own shirt: colour and number. */
+  readonly wear: Wear;
 }
 
 export interface Turns {
@@ -50,6 +53,10 @@ export function loadTurns(storage: Store, now: number): Turns {
         score: count(p.score),
         rounds: count(p.rounds),
         at: count(p.at),
+        wear: checkWear(
+          (p.wear ?? {}) as Partial<Wear>,
+          players.map((q) => q.wear),
+        ),
       });
     }
     const last = Math.max(0, ...players.map((p) => p.at));
@@ -90,7 +97,8 @@ export function join(turns: Turns, rawName: string): Turns {
     const oldest = players.reduce((a, b) => (b.at < a.at ? b : a));
     players = players.filter((p) => p !== oldest);
   }
-  players.push({ name, rally: 0, score: 0, rounds: 0, at: 0 });
+  const wear = freshWear(players.map((p) => p.wear));
+  players.push({ name, rally: 0, score: 0, rounds: 0, at: 0, wear });
   return { players, current: name };
 }
 
@@ -107,6 +115,18 @@ export function rename(turns: Turns, from: string, rawName: string): Turns {
   return {
     players: turns.players.map((p) => (p.name === from ? { ...p, name } : p)),
     current: turns.current === from ? name : turns.current,
+  };
+}
+
+/** The player's next shirt that nobody else wears; their number stays. */
+export function changeShirt(turns: Turns, name: string): Turns {
+  const player = turns.players.find((p) => p.name === name);
+  if (!player) return turns;
+  const others = turns.players.filter((p) => p !== player).map((p) => p.wear);
+  const { shirt } = freshWear(others, player.wear.shirt + 1);
+  return {
+    ...turns,
+    players: turns.players.map((p) => (p === player ? { ...p, wear: { ...p.wear, shirt } } : p)),
   };
 }
 

@@ -2,6 +2,7 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { BodyEvent, BodyState, SessionPhase } from '@mp/motion-core';
 import type { Stage } from '../stage/createStage';
+import type { Band } from './band';
 
 /** Shown in the menu. Kept apart from the game code, so the menu loads no game. */
 export interface GameInfo {
@@ -110,6 +111,8 @@ export interface Game {
   loadSounds(files: Readonly<Record<string, string>>): Promise<void>;
   /** Music that loops; the kit makes it quieter between rounds. No need to wait for it. */
   setMusic(url: string): Promise<void>;
+  /** Music from single beats, which can grow while it plays (see `band.ts`). */
+  readonly band: Band;
   /** Small table at the top right; `highlight` is the key of the row to mark. */
   setPanel(rows: readonly PanelRow[], highlight?: string): void;
 }

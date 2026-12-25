@@ -74,14 +74,39 @@ describe('Wall Volley turns', () => {
     expect(loadTurns(store, 1001 + nightGapMs)).toEqual(noTurns);
     expect(
       loadTurns(memory({ [turnsKey]: '{"players":[{"name":5},null,{"name":"Anu"}]}' }), 0),
-    ).toEqual({ players: [{ name: 'Anu', rally: 0, score: 0, rounds: 0, at: 0 }], current: 'Anu' });
+    ).toEqual({
+      players: [
+        { name: 'Anu', rally: 0, score: 0, rounds: 0, at: 0, wear: { shirt: 0, number: 7 } },
+      ],
+      current: 'Anu',
+    });
     expect(loadTurns(memory({ [turnsKey]: 'oops' }), 0)).toEqual(noTurns);
   });
   it('remembers the choices and ignores broken ones', () => {
-    expect(loadSettings(memory())).toEqual({ voice: 'en', practice: true, turns: false });
+    expect(loadSettings(memory())).toEqual({
+      voice: 'en',
+      practice: true,
+      turns: false,
+      teams: false,
+      music: true,
+      dance: true,
+    });
     expect(
-      loadSettings(memory({ [settingsKey]: '{"voice":"ta","practice":false,"turns":true}' })),
-    ).toEqual({ voice: 'ta', practice: false, turns: true });
+      loadSettings(
+        memory({ [settingsKey]: '{"voice":"ta","practice":false,"turns":true,"dance":false}' }),
+      ),
+    ).toEqual({
+      voice: 'ta',
+      practice: false,
+      turns: true,
+      teams: false,
+      music: true,
+      dance: false,
+    });
+    // Never both ways of taking turns.
+    expect(
+      loadSettings(memory({ [settingsKey]: '{"teams":true,"turns":true,"music":false}' })),
+    ).toMatchObject({ teams: true, turns: false, music: false });
     expect(loadSettings(memory({ [settingsKey]: '{"voice":"fr"}' })).voice).toBe('en');
   });
 });

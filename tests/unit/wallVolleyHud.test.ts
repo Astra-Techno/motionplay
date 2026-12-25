@@ -146,7 +146,7 @@ describe('Wall Volley screens', () => {
     const rows = [...el.querySelectorAll('[data-testid="wv-board"] li b')].map(
       (b) => b.textContent,
     );
-    expect(rows).toEqual(['Anu', 'Ravi']);
+    expect(rows).toEqual(['7Anu', '10Ravi']);
     expect(el.querySelector('[data-testid="wv-next"]')!.textContent).toBe('Ravi');
     click(el, 'wv-same-player');
     expect(current.value).toBe('Anu');

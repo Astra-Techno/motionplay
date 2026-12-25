@@ -17,8 +17,18 @@ import '@babylonjs/core/Meshes/instancedMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { BodyState, Stage } from '@mp/game-kit';
-import { ballRadius, contactZ, wallZ, type Effect, type Rally, type Shot, type Vec } from './rally';
+import {
+  ballRadius,
+  contactZ,
+  wallZ,
+  type Effect,
+  type PartyBall,
+  type Rally,
+  type Shot,
+  type Vec,
+} from './rally';
 import { volleyPlayer } from './player';
 import type { PoseRead } from './poses';
 import type { PlayerModel } from './model';
@@ -84,6 +94,16 @@ function solidMat(stage: Stage, name: string, hex: string, emissive = 0.08) {
   m.emissiveColor = Color3.FromHexString(hex).scale(emissive);
   m.specularColor.setAll(0.05);
   return m;
+}
+
+/** The dance after a round. */
+export interface DanceView {
+  /** Where the dancer stands. */
+  readonly x: number;
+  /** Beats since the music began. */
+  readonly beat: number;
+  /** How lively the player dances, 0 to 1. */
+  readonly energy: number;
 }
 
 export function arena(stage: Stage, model: PlayerModel | null = null) {
@@ -693,6 +713,67 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       ctx.stroke();
     }
   });
+  // Party balls: a coconut with its three eyes, a shiny balloon, a firework with stars.
+  const partyTex: Readonly<Record<PartyBall, Texture>> = {
+    coconut: canvasTexture(stage, 'wv coconut', 256, 128, (ctx, w, h) => {
+      ctx.fillStyle = '#7a4a22';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 150; i++) {
+        ctx.strokeStyle = ['#5a3315', '#946034', '#a87443'][i % 3]!;
+        ctx.lineWidth = 1 + (i % 2);
+        const x = (i * 67) % w,
+          y = (i * 41) % h;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + ((i * 13) % 11) - 5, y + 14 + ((i * 7) % 12));
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#2a1507';
+      for (const x0 of [0.25, 0.75])
+        for (const [dx, dy] of [
+          [-0.04, 0.42],
+          [0.04, 0.42],
+          [0, 0.62],
+        ] as const) {
+          ctx.beginPath();
+          ctx.arc((x0 + dx) * w, dy * h, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+    }),
+    balloon: canvasTexture(stage, 'wv balloon', 128, 64, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, '#ff8ac4');
+      g.addColorStop(0.5, '#ff2f8e');
+      g.addColorStop(1, '#c4126a');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        ctx.arc(((i * 37 + 8) % w) + 1, 12 + ((i * 23) % (h - 24)), 3.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }),
+    firework: canvasTexture(stage, 'wv firework', 256, 128, (ctx, w, h) => {
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i % 2 ? '#2a1580' : '#e2202c';
+        ctx.fillRect((i * w) / 8, 0, w / 8 + 1, h);
+      }
+      ctx.fillStyle = '#ffd84a';
+      ctx.fillRect(0, h * 0.44, w, h * 0.12);
+      for (let i = 0; i < 16; i++) {
+        const x = ((i + 0.5) * w) / 16,
+          y = i % 2 ? h * 0.24 : h * 0.76;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const a = (k * Math.PI) / 5 - Math.PI / 2,
+            r = k % 2 ? 3 : 7.5;
+          ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        }
+        ctx.fill();
+      }
+    }),
+  };
   const ballMat = new StandardMaterial('wv ball', scene);
   ballMat.diffuseTexture = ballTex;
   ballMat.emissiveColor.setAll(ballGlow);
@@ -701,11 +782,20 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   const ball = B.CreateSphere('wv ball', { diameter: ballRadius * 2, segments: 20 }, scene);
   ball.material = ballMat;
   stage.addShadowCaster(ball);
+  // The balloon's knot hangs below it.
+  const knot = B.CreateCylinder(
+    'wv knot',
+    { diameterTop: 0.02, diameterBottom: 0.1, height: 0.1, tessellation: 10 },
+    scene,
+  );
+  knot.material = solidMat(stage, 'wv knot', '#c4126a', 0.4);
+  knot.setEnabled(false);
   const trail = ballTrail(scene, camera);
   const trailColors = {
     normal: Color3.FromHexString('#6fdcff'),
     perfect: Color3.FromHexString('#ffd84a'),
     smash: Color3.FromHexString('#ff7a1e'),
+    party: Color3.FromHexString('#ff5fc0'),
   };
   // A soft light around the ball lifts it off the bright wall behind it.
   const haloTex = canvasTexture(
@@ -835,6 +925,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       dz: 0,
       age: 9,
       life: 1,
+      size: 1,
     }));
   });
   // Starburst streaks for target hits (the design's spiky flash).
@@ -888,7 +979,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   }
   const sparkNext = [0, 0, 0, 0];
   let serial = 0;
-  function burst(group: number, n: number, at: Vec, force: number, towardsCamera = 1) {
+  function burst(group: number, n: number, at: Vec, force: number, towardsCamera = 1, size = 1) {
     if (reducedMotion) n = Math.ceil(n / 3);
     if (lite) n = Math.ceil(n / 2);
     const pool = sparks[group]!;
@@ -897,6 +988,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       sparkNext[group] = (sparkNext[group]! + 1) % pool.length;
       const a = serial++ * 2.399;
       const b = (serial * 0.731) % 1;
+      p.size = size;
       p.x = at.x;
       p.y = at.y;
       p.z = at.z;
@@ -957,6 +1049,23 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
         cellAge = 0;
         break;
       }
+      case 'coconut':
+        burst(2, 26, at, 3.6);
+        burst(0, 10, at, 2.6);
+        excite = 1;
+        break;
+      case 'balloon':
+        for (const group of [0, 1, 2, 3]) burst(group, 12, at, 3);
+        excite = 1;
+        break;
+      case 'firework':
+        // One big flower of sparks over the wall, slowly raining down.
+        for (const group of [0, 1, 2, 3]) burst(group, 40, at, 5.5, 1, 2);
+        streakAge = 0;
+        streakAt.set(at.x, at.y, wallZ - 0.08);
+        excite = 1;
+        joyAt = clock;
+        break;
       case 'target':
       case 'gold':
         flashAge = 0;
@@ -993,8 +1102,52 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     }
   }
 
-  function draw(r: Rally, dt: number, pose: PoseRead, player: BodyState | null, preview = false) {
+  // ---- The dance: soft coloured pools of light glide over the floor. Nothing blinks: colours and
+  // brightness only drift, in time with the music.
+  const discoColors = ['#ff3d8b', '#ffc531', '#2ec4ff', '#39ff6a', '#9347ff'].map((h) =>
+    Color3.FromHexString(h),
+  );
+  const disco = discoColors.slice(0, lite ? 3 : 5).map((color, i) => {
+    const light = softLight('wv disco ' + i);
+    light.mesh.rotation.x = Math.PI / 2;
+    light.m.emissiveColor.copyFrom(color);
+    light.mesh.setEnabled(false);
+    return light;
+  });
+  /** 0 the game's view .. 1 the dance's: closer, from the front. */
+  let floorShow = 0;
+  const courtGlow = courtMat.emissiveColor.clone();
+  const woodGlow = floorMat.emissiveColor.clone();
+  function drawDisco(dance: DanceView | null) {
+    const beat = dance?.beat ?? clock * 2;
+    // The floor dims, so the coloured lights show.
+    const dim = 1 - 0.6 * ease(floorShow);
+    courtMat.diffuseColor.setAll(dim);
+    courtMat.emissiveColor.copyFrom(courtGlow).scaleInPlace(dim);
+    floorMat.diffuseColor.setAll(dim);
+    floorMat.emissiveColor.copyFrom(woodGlow).scaleInPlace(dim);
+    disco.forEach((light, i) => {
+      light.mesh.setEnabled(floorShow > 0.01);
+      const a = (i / disco.length) * Math.PI * 2 + (reducedMotion ? 0 : beat * 0.2);
+      light.mesh.position.set(camX + Math.cos(a) * 2.3, 0.016 + i * 0.001, 0.7 + Math.sin(a) * 1.5);
+      light.mesh.scaling.setAll(3.4);
+      const swell = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin((beat / 2 + i) * Math.PI);
+      light.m.alpha = floorShow * (0.6 + 0.3 * swell);
+    });
+  }
+
+  function draw(
+    r: Rally,
+    dt: number,
+    pose: PoseRead,
+    player: BodyState | null,
+    preview = false,
+    dance: DanceView | null = null,
+  ) {
     clock += dt;
+    floorShow = Math.max(0, Math.min(1, floorShow + (dance ? dt : -dt) / 0.8));
+    if (dance) excite = Math.max(excite, 0.45 + 0.55 * dance.energy);
+    const standX = dance ? dance.x : r.x;
     reflect(stage.getTier() === 'high');
     excite = Math.max(0, excite - dt * 0.5);
     cheerCrowd?.(clock, Math.max(0.15, excite));
@@ -1007,7 +1160,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       camera.fovMode = Camera.FOVMODE_VERTICAL_FIXED;
       camera.fov = 0.75;
     }
-    camX += (r.x * 0.3 - camX) * (1 - Math.exp(-dt * 3));
+    camX += (standX * (dance ? 0.75 : 0.3) - camX) * (1 - Math.exp(-dt * 3));
     // The view drifts up a little with a high ball, so its arc stays on screen.
     const lift = reducedMotion ? 0 : Math.max(0, Math.min(0.8, (r.ball.y - 4.2) * 0.35));
     camY += (lift - camY) * (1 - Math.exp(-dt * 2.5));
@@ -1021,11 +1174,21 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     const intro = aside + (preview && !reducedMotion ? Math.sin(clock * 0.25) * 0.5 : 0);
     camera.position.set(camX + intro + jolt, eye.y + camY * 0.4 + joltY, eye.z + punch * 0.5);
     look.set(camX * 0.4 + intro * 0.9, 0.7 + camY, wallZ);
+    if (floorShow > 0) {
+      const k = ease(floorShow);
+      look.set(look.x + (camX - look.x) * k, look.y + (1.12 - look.y) * k, look.z * (1 - k));
+      camera.position.set(
+        camera.position.x + (camX - camera.position.x) * k,
+        camera.position.y + (1.5 - camera.position.y) * k,
+        camera.position.z + (-4.7 - camera.position.z) * k,
+      );
+    }
     camera.setTarget(look);
+    drawDisco(dance);
     camera.fov *= 1 - 0.05 * Math.sin(Math.min(1, punch) * Math.PI * 0.5);
 
     // Ball and trail.
-    const showBall = !preview;
+    const showBall = !preview && !dance;
     // The page shows the name itself between rounds; the sign would only repeat it.
     sign.setEnabled(!preview);
     ball.setEnabled(showBall);
@@ -1050,6 +1213,26 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     const out = r.phase === 'serve' ? ease(1 - r.timeToServe / popTime) : 1;
     const size = (1.12 + 0.5 * clamp01(r.ball.z / wallZ)) * Math.max(0.001, out);
     ball.scaling.set(size * (1 + sq * 0.5), size * (1 + sq * 0.5), size * (1 - sq));
+    const party = r.party;
+    ballMat.diffuseTexture = party ? partyTex[party] : ballTex;
+    const floating = party === 'balloon';
+    // Party balls are a little larger, to be seen from the sofa.
+    if (party) ball.scaling.scaleInPlace(1.18);
+    if (floating) {
+      // A balloon does not spin, it rocks a little.
+      const rock = Math.sin(clock * 3) * 0.18;
+      ball.scaling.y *= 1.15;
+      Quaternion.RotationYawPitchRollToRef(0, 0, rock, ball.rotationQuaternion!);
+      const drop = ballRadius * ball.scaling.y + 0.03 * size;
+      knot.position.set(
+        r.ball.x + Math.sin(rock) * drop,
+        r.ball.y - Math.cos(rock) * drop,
+        r.ball.z,
+      );
+      knot.rotation.z = rock;
+      knot.scaling.setAll(size);
+    }
+    knot.setEnabled(floating && showBall);
     const serving = r.phase === 'serve';
     const smashing = r.phase === 'outgoing' && r.lastShot === 'smash';
     const pulse = 0.5 + 0.5 * Math.sin(clock * 10);
@@ -1058,9 +1241,11 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     else ballMat.emissiveColor.setAll(glow);
     const color = smashing
       ? trailColors.smash
-      : r.phase === 'outgoing' && r.lastPerfect
-        ? trailColors.perfect
-        : trailColors.normal;
+      : party
+        ? trailColors.party
+        : r.phase === 'outgoing' && r.lastPerfect
+          ? trailColors.perfect
+          : trailColors.normal;
     halo.setEnabled(showBall);
     // Just behind the ball as the camera sees it.
     look.copyFrom(ball.position).subtractInPlace(camera.position).normalize();
@@ -1083,11 +1268,11 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
         strength: smashing ? 1 : 0.85,
       });
     // A smash sheds sparks all the way to the wall.
-    if (smashing && dt > 0) {
+    if ((smashing || (party === 'firework' && !serving)) && showBall && dt > 0) {
       smashSpark += dt;
       if (smashSpark > 0.035) {
         smashSpark = 0;
-        burst(2, 1, r.ball, 0.8);
+        burst(smashing ? 2 : 0, 1, r.ball, 0.8);
       }
     }
     ballShadow.position.set(r.ball.x, 0.015, r.ball.z);
@@ -1116,7 +1301,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     cyanNeon.emissiveColor.copyFrom(neonColors.cyan).scaleInPlace(tubes);
 
     // Where the ball will arrive.
-    const showMarker = !preview && (r.phase === 'incoming' || r.phase === 'serve');
+    const showMarker = !preview && !dance && (r.phase === 'incoming' || r.phase === 'serve');
     marker.setEnabled(showMarker);
     if (showMarker) {
       const soon = r.phase === 'incoming' ? clamp01(1 - r.timeToContact / 1.6) : 0;
@@ -1127,7 +1312,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     }
 
     // Targets.
-    const live = r.targets;
+    const live = dance ? [] : r.targets;
     for (const ring of rings) {
       const t = live.find((x) => x.id === ring.id);
       if (!t) ring.id = -1;
@@ -1190,7 +1375,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
           p.y + p.dy * p.age - 4 * p.age * p.age,
           p.z + p.dz * p.age,
         );
-        const s = 0.07 * (1 - p.age / p.life);
+        const s = 0.07 * p.size * (1 - p.age / p.life);
         p.m.scaling.setAll(s);
         p.m.rotation.set(p.age * 11, p.age * 7, 0);
       }
@@ -1225,7 +1410,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     hero.update({
       dt,
       clock,
-      x: r.x,
+      x: standX,
       ball: r.ball,
       last:
         r.timeToStrike !== null
@@ -1233,6 +1418,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
           : { shot: r.lastShot, age: r.time - r.lastShotTime },
       held: pose,
       player,
+      facing: !!dance,
       coming,
       missAge: clock - missAt,
       cheerAge: clock - joyAt,
@@ -1268,6 +1454,13 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     draw,
     signal,
     hands: hero.hands,
+    wear: hero.wear,
+    /** Confetti over the dancer. */
+    confetti(x: number, big: boolean) {
+      for (const group of [0, 1, 2, 3])
+        burst(group, big ? 30 : 10, { x, y: 2.4, z: 0.3 }, big ? 4 : 3);
+      excite = 1;
+    },
     reset() {
       flashAge = wallGlowAge = shockAge = rippleAge = 9;
       smashed = false;

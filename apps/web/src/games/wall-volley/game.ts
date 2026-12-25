@@ -9,11 +9,16 @@ import { Announcer } from './announcer';
 import { Guide } from './guide';
 import { Usher } from './usher';
 import { Practice } from './practice';
+import { Dance } from './dance';
+import { danceSong, fullBandRally, instruments, rallySong } from './songs';
+import { addRound, isOver, newBattle, roundOf, teamUp, teamWear, teams, winner } from './teams';
 import { createSpeaker, playClip } from './speaker';
 import { voiceClips } from './voiceClips';
 import { settings } from './settings';
 import {
   addPlayer,
+  battleState,
+  commitBattle,
   current,
   fitFor,
   isUnnamed,
@@ -24,6 +29,7 @@ import {
   paceFor,
   recordTurn,
   turnState,
+  wearOf,
 } from './turnStore';
 import VolleyHUD from './VolleyHUD.vue';
 import pok from './art/pok.wav';
@@ -33,6 +39,9 @@ import chime from './art/chime.wav';
 import cheer from './art/cheer.wav';
 import whoosh from './art/whoosh.wav';
 import boom from './art/boom.wav';
+import crack from './art/crack.wav';
+import pop from './art/pop.wav';
+import rocket from './art/rocket.wav';
 import playerUrl from './art/player.bin?url';
 import { parseModel, type PlayerModel } from './model';
 
@@ -61,7 +70,19 @@ export default defineGame({
   compactHud: true,
   overlay: VolleyHUD,
   async setup(game) {
-    void game.loadSounds({ pok, smack, thunk, chime, cheer, whoosh, boom });
+    void game.loadSounds({
+      pok,
+      smack,
+      thunk,
+      chime,
+      cheer,
+      whoosh,
+      boom,
+      crack,
+      pop,
+      rocket,
+      ...instruments,
+    });
     const body = game.cameraControls === true;
     const view = arena(game.stage, await loadPlayer());
     let best = loadBest();
@@ -79,6 +100,9 @@ export default defineGame({
     const usher = new Usher(voice);
     let check: BodyCheck | null = null;
     let practice: Practice | null = null;
+    let dance: Dance | null = null;
+    /** Where the dancer stands: follows the player without a ball to run to. */
+    let danceX = 0;
     /** How easily this player's poses count, and how fast their balls fly. */
     let fit = usualFit;
     let pace = new Pace();
@@ -154,6 +178,18 @@ export default defineGame({
           game.playSound('cheer', { volume: 0.5, rate: 1.05 });
           slowDown(300);
           break;
+        case 'coconut':
+          game.playSound('crack', { volume: 0.9, pan });
+          game.playSound('cheer', { volume: 0.45 });
+          break;
+        case 'balloon':
+          game.playSound('pop', { volume: 0.9, pan });
+          game.playSound('cheer', { volume: 0.4, rate: 1.1 });
+          break;
+        case 'firework':
+          game.playSound('rocket', { volume: 0.9, pan });
+          game.playSound('cheer', { volume: 0.6 });
+          break;
         case 'miss':
           game.playSound('warn', { volume: 0.6, pan });
           break;
@@ -188,7 +224,9 @@ export default defineGame({
       hud.check = check?.step ?? null;
       hud.checkNumber = check?.number ?? 0;
       hud.checkHeld = Math.round((check?.progress ?? 0) * 10) / 10;
-      const cue = check ? null : r.cue;
+      hud.dance = dance?.secondsLeft ?? null;
+      hud.dancePower = Math.round((dance?.power ?? 0) * 100) / 100;
+      const cue = check || dance ? null : r.cue;
       hud.cueShot = cue?.shot ?? null;
       hud.cueMove = cue?.move ?? null;
       hud.cueNow = cue?.now ?? false;
@@ -207,6 +245,7 @@ export default defineGame({
       guide.startRound();
       leftMs = roundSeconds * 1000;
     }
+    const practiceKey = () => (hud.team === null ? hud.player : 'team ' + hud.team);
     function startCheck() {
       checkNext = false;
       let good = false;
@@ -225,7 +264,8 @@ export default defineGame({
       check = null;
       if (!done.measured) return;
       fit = done.fit;
-      keepProfile(hud.player, { fit });
+      // In a team battle someone else plays the team's next round.
+      if (hud.team === null) keepProfile(hud.player, { fit });
     }
     function startPractice() {
       practiceNext = false;
@@ -239,12 +279,44 @@ export default defineGame({
       });
     }
     function endPractice() {
-      markPractised(hud.player);
+      markPractised(practiceKey());
       newRally();
       guide.realGame();
       report();
     }
-    actions.skipPractice = () => (check ?? practice)?.skip();
+    actions.skipPractice = () => (dance ?? check ?? practice)?.skip();
+    /** The rally is over: with a camera the player dances before the results come. */
+    function endRally() {
+      if (!body || !settings.music || !settings.dance) return game.finish();
+      danceX = r.x;
+      dance = new Dance({
+        mark: (mark) => {
+          view.confetti(danceX, mark === 'star');
+          game.playSound('cheer', { volume: mark === 'star' ? 0.7 : 0.4 });
+          if (mark === 'star') {
+            hud.danceStar = true;
+            game.playSound('good', { volume: 0.5 });
+          } else if (mark === 'nice') voice.say('danceNice', { level: 'call' });
+        },
+      });
+      game.band.energy = 1;
+      game.band.play(danceSong);
+      game.playSound('cheer', { volume: 0.55 });
+      voice.say('dance', { level: 'must' });
+      report();
+    }
+    function danceFrame(d: Dance, ms: number, player: typeof game.player) {
+      const seen = player.hint === 'ok';
+      d.advance(ms, player);
+      if (seen) danceX += (courtX(player.sideways) - danceX) * (1 - Math.exp(-ms / 90));
+      view.draw(r, ms / 1000, seen ? readPose(player, fit) : NO_POSE, seen ? player : null, false, {
+        x: danceX,
+        beat: game.band.beat ?? 0,
+        energy: d.energy,
+      });
+      report();
+      if (d.done) game.finish();
+    }
 
     // ---- Names for taking turns: asked out loud, heard once; a miss keeps "Player 3".
     let asking = 0;
@@ -279,15 +351,30 @@ export default defineGame({
     /** After a round: how it went, then whose turn it is. */
     async function sayResult(newBest: boolean) {
       const run = ++farewell;
+      if (hud.team !== null) return sayBattle(run);
       const last = settings.turns ? turnState.last : null;
-      await voice.sayAndWait(newBest ? 'best' : 'wellDone');
+      await voice.sayAndWait(newBest ? 'best' : hud.danceStar ? 'danceStar' : 'wellDone');
       if (run !== farewell) return;
       if (last?.leads) await voice.sayAndWait('topRally', last.name);
       if (run !== farewell || !last || current.value === last.name) return;
       await voice.sayAndWait('yourTurn', current.value);
     }
 
+    async function sayBattle(run: number) {
+      const language = settings.voice === 'ta' ? 'ta' : 'en';
+      await voice.sayAndWait(hud.danceStar ? 'danceStar' : 'wellDone');
+      if (run !== farewell) return;
+      const battle = battleState.data;
+      const won = winner(battle);
+      if (won === null) await voice.sayAndWait('yourTurn', teams[teamUp(battle)].spoken[language]);
+      else if (won === 'draw') await voice.sayAndWait('draw');
+      else await voice.sayAndWait('teamWins', teams[won].spoken[language]);
+    }
+
     function reset() {
+      dance = null;
+      game.band.play(null);
+      hud.danceStar = false;
       newRally();
       view.reset();
       goalKey = holdMs = 0;
@@ -306,10 +393,16 @@ export default defineGame({
       wasPaused = false;
       if (settings.turns && !current.value) addPlayer();
       hud.player = settings.turns ? current.value : '';
-      practiceNext = settings.practice && needsPractice(hud.player);
+      if (settings.teams) {
+        if (isOver(battleState.data)) commitBattle(newBattle);
+        hud.team = teamUp(battleState.data);
+        hud.teamRound = roundOf(battleState.data);
+      } else hud.team = null;
+      practiceNext = settings.practice && needsPractice(practiceKey());
       checkNext = body && practiceNext;
-      fit = fitFor(hud.player);
-      pace = new Pace(paceFor(hud.player));
+      // Both teams start with the same balls, whoever plays.
+      fit = hud.team === null ? fitFor(hud.player) : usualFit;
+      pace = hud.team === null ? new Pace(paceFor(hud.player)) : new Pace();
       reset();
     });
     game.onMove((m) => {
@@ -342,6 +435,10 @@ export default defineGame({
     });
     game.onFrame((ms, player) => {
       now += ms;
+      if (dance) {
+        danceFrame(dance, ms, player);
+        return;
+      }
       if (wasPaused) {
         // The ball starts from the wall again, so nobody comes back to a ball in their face.
         wasPaused = false;
@@ -388,6 +485,11 @@ export default defineGame({
         keyPose.dig = Math.max(0, keyPose.dig - dt);
         pose = { set: keyPose.set > 0, bump: keyPose.bump > 0, dig: keyPose.dig > 0, aim: 0 };
       }
+      // The music under the real rally: another instrument every few hits, back to the drum on a miss.
+      if (!practice && settings.music) {
+        game.band.energy = r.rally / fullBandRally;
+        game.band.play(rallySong);
+      }
       // The ball goes to where the character's hands are drawn: the player's own hands.
       r.hands = view.hands();
       r.advance(dt);
@@ -399,10 +501,22 @@ export default defineGame({
       if (r.score > game.score) game.addScore(r.score - game.score);
       view.draw(r, dt, pose, body ? player : null);
       report();
-      if (r.done || leftMs <= 0) game.finish();
+      if (r.done || leftMs <= 0) endRally();
     });
     game.onAnyFrame((ms, player) => {
       const phase = game.phase;
+      // On the start screen the character wears the shirt of whoever is next.
+      const wearer = phase === 'ready' ? current.value : hud.player;
+      if (settings.teams) {
+        const team = phase === 'ready' ? null : hud.team;
+        view.wear(
+          team === null
+            ? teamWear(teamUp(battleState.data), roundOf(battleState.data))
+            : teamWear(team, hud.teamRound),
+        );
+      } else view.wear(wearOf(settings.turns ? wearer : ''));
+      // A dancer who walks off has finished dancing.
+      if (dance && phase === 'paused') game.finish();
       voiceCheckMs -= ms;
       if (voiceCheckMs <= 0) {
         // The app tells what its voice can do a moment after the page loads.
@@ -453,11 +567,14 @@ export default defineGame({
     }
     game.onRoundEnd(() => {
       // A round without a single ball played says nothing about the player.
-      if (r.hits > 0) keepProfile(hud.player, { pace: pace.next });
+      if (r.hits > 0 && hud.team === null) keepProfile(hud.player, { pace: pace.next });
       check = practice = null;
+      dance = null;
+      game.band.play(null);
       report();
       const beaten = r.bestRally > best;
-      if (settings.turns) recordTurn(r.bestRally, r.score);
+      if (hud.team !== null) commitBattle(addRound(battleState.data, r.score, Date.now()));
+      else if (settings.turns) recordTurn(r.bestRally, r.score);
       if (settings.voice !== 'off') void sayResult(beaten);
       if (beaten) {
         best = r.bestRally;
@@ -471,6 +588,7 @@ export default defineGame({
     report();
     view.draw(r, 0, NO_POSE, null, true);
     return () => {
+      game.band.play(null);
       asking++;
       farewell++;
       speaker.stop();

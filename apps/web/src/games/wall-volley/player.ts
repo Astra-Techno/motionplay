@@ -18,6 +18,8 @@ import { playerScale, type Shot } from './rally';
 import { Cloth, shirtJoint, shortsJoints } from './cloth';
 import { displayFont, whenFontReady } from './font';
 import type { PartName, PlayerModel } from './model';
+import { mirrored } from './dance';
+import { dye, shirts, soloWear, type Wear } from './shirts';
 
 type Side = 'left' | 'right';
 type P3 = { x: number; y: number; z: number };
@@ -165,20 +167,22 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   );
   chest.position.y = 0.24;
   chest.scaling.set(1.12, 1, 0.74);
-  // Number 7 on the back, facing the camera.
+  // The number on the back, facing the camera.
   const numTex = new DynamicTexture('wv number', { width: 128, height: 128 }, scene, true);
   const ctx = numTex.getContext() as unknown as CanvasRenderingContext2D;
+  let worn: Wear = soloWear;
   const paintNumber = () => {
+    const text = String(worn.number);
     ctx.clearRect(0, 0, 128, 128);
-    ctx.font = `116px ${displayFont}`;
+    ctx.font = `${text.length > 1 ? 92 : 116}px ${displayFont}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 12;
     ctx.strokeStyle = '#1a2a78';
-    ctx.strokeText('7', 64, 68);
+    ctx.strokeText(text, 64, 68);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('7', 64, 68);
+    ctx.fillText(text, 64, 68);
     numTex.update();
   };
   numTex.hasAlpha = true;
@@ -329,6 +333,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   const legs = { left: leg('left'), right: leg('right') };
 
   let modelled = false;
+  /** The parts in the shirt's colours, as sculpted. */
+  const dyed: { mesh: Mesh; colors: Float32Array }[] = [];
   /** Cloth over the hips and the waist, bent to the pose every frame. */
   const cloths: { mesh: Mesh; cloth: Cloth; over: 'hips' | 'waist' }[] = [];
   /** Lengths of the character's limbs (simple shapes until the model is attached). */
@@ -377,7 +383,9 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
         data.uvs = uvs;
       } else data.colors = piece.colors;
       const over = piece.part === 'pelvis' ? 'hips' : piece.part === 'torso' ? 'waist' : null;
-      data.applyToMesh(mesh, over !== null);
+      const ofShirt = piece.mat === 'body' && /torso|upper/.test(piece.part);
+      data.applyToMesh(mesh, over !== null || ofShirt);
+      if (ofShirt) dyed.push({ mesh, colors: piece.colors });
       if (over) {
         const joint =
           over === 'hips'
@@ -531,6 +539,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     player: BodyState | null;
     /** The next ball's shot and seconds until it arrives (Infinity when none is coming). */
     coming: { shot: Shot | null; in: number };
+    /** He faces the room and copies the player like a mirror. */
+    facing?: boolean;
     /** Seconds since the last missed ball. */
     missAge: number;
     /** Seconds since something to be happy about: a ring, or ten in a row. */
@@ -810,7 +820,33 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     drape();
   }
 
-  function pose(f: Frame) {
+  /** Puts on a player's own shirt. */
+  function wear(next: Wear) {
+    if (next.shirt === worn.shirt && next.number === worn.number) return;
+    const colour = next.shirt !== worn.shirt;
+    worn = next;
+    paintNumber();
+    if (!colour) return;
+    const shirt = shirts[next.shirt] ?? shirts[0]!;
+    jersey.diffuseColor = Color3.FromHexString(shirt.main);
+    jersey.emissiveColor = jersey.diffuseColor.scale(0.06);
+    for (const { mesh, colors } of dyed)
+      mesh.updateVerticesData(VertexBuffer.ColorKind, dye(colors, shirt));
+  }
+
+  let turned = 0;
+  function pose(frame: Frame) {
+    // Turning round to dance takes half a second.
+    turned = Math.max(0, Math.min(1, turned + (frame.facing ? frame.dt : -frame.dt) * 2));
+    const f = frame.facing && frame.player ? { ...frame, player: mirrored(frame.player) } : frame;
+    drawPose(f);
+    if (turned > 0) {
+      Quaternion.RotationYawPitchRollToRef(Math.PI * smooth(turned), 0, 0, tmpQ);
+      tmpQ.multiplyToRef(root.rotationQuaternion!, root.rotationQuaternion!);
+    }
+  }
+
+  function drawPose(f: Frame) {
     withCamera = !!f.player;
     if (f.player && copyBody(f.player, f.dt)) {
       jumpT = 1;
@@ -1003,6 +1039,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     root,
     update,
     hands,
+    wear,
     meshes,
     /** True when the sculpted player is in use (false: simple shapes). */
     get modelled() {
