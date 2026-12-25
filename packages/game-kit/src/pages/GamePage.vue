@@ -453,6 +453,7 @@ async function startGame(s: Stage): Promise<void> {
     playSound: sounds.play,
     loadSounds: sounds.load,
     setMusic: sounds.setMusic,
+    band: sounds.band,
   };
   const done = await definition.setup(game);
   if (disposed) {

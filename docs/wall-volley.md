@@ -25,6 +25,8 @@ Keep a volleyball rally going against a rebound wall. Folder: `apps/web/src/game
 - **Practice**: one slow ball for each move (bump, set, dig, smash, step), shown on a card and said out loud. No lives, no score; a missed ball is shown again, three times at most. **Skip practice** ends it (OK on the remote). `practice.ts`.
 - **Auto pause**: the moment the camera loses the player everything stops; after 0.6 s the round pauses and the voice calls them back. When they have been back in view for 1.2 s it goes on after a 3-2-1, with the ball starting from the wall and no life lost. If they come back to another spot and are alone in the picture for 2 s, the camera takes them as the player again. Kit option `autoResume`.
 - **Players: Take turns**: names in line, each with their best rally of the night; after a round the board shows and the turn passes on. A new player is asked their name out loud where the device can listen, or types it with the remote; otherwise they are "Player 3". Kept on the device (`wallvolley.turns.v1`), and a new night starts 12 hours after the last round. `turns.ts`, `turnStore.ts`; names from speech are the kit's `nameFromSpeech`, shared with Skybound's party mode.
+- **Own shirts**: every named player gets a shirt nobody else wears (twelve colours, a number on the back and the chest). It shows on the character, beside the name on every board and in the score box. **Change shirt** goes to the next free colour. Kept with the names. `shirts.ts`; `player.ts` recolours the sculpted shirt's own points.
+- **Dance**: with a camera, the player dances for ten seconds after the rally, before the results. The character turns to the room and copies them like a mirror, the view comes closer, soft coloured lights glide over the floor (they never blink) and the crowd cheers. Moving fills a bar; a full bar makes a Dance Star. It does not change the score or the board. It can be skipped with the remote, ends when the player walks off, and can be switched off on the title screen. `dance.ts`.
 
 ## Speed that follows the player
 
@@ -57,7 +59,7 @@ With a camera the character copies the player's whole body all the time (see bel
 
 ## The player model
 
-`art/player.bin` is an original player sculpted in code by `node scripts/wall_volley_player.mjs` (rounded shapes melted together, turned into a mesh and thinned out; no other program or package needed). It has one part per joint of the game's rig (pelvis, torso, head, upper arms, forearms, thighs, shins, feet), about 26,000 triangles and 346 KB (16-bit positions, 8-bit normals and colours). Colours are in the points, so each part is one draw call; the eyes and the 7 on the back are two more. `model.ts` reads it; `player.ts` hangs the parts on its joints. The shorts (the pelvis part) and the shirt (the torso part) are cloth: `cloth.ts` bends them over the hips and the waist every frame, so nothing opens or sticks out when he leans, squats or lifts a knee. All other parts are stiff. If the file cannot be loaded, the player is built from simple shapes instead. The four move pictures (`art/pose-*.webp`) and the menu picture (`cover.jpg`) show the same player, drawn from the game's own scene.
+`art/player.bin` is an original player sculpted in code by `node scripts/wall_volley_player.mjs` (rounded shapes melted together, turned into a mesh and thinned out; no other program or package needed). It has one part per joint of the game's rig (pelvis, torso, head, upper arms, forearms, thighs, shins, feet), about 26,000 triangles and 346 KB (16-bit positions, 8-bit normals and colours). Colours are in the points, so each part is one draw call; the eyes and the numbers are two more. `model.ts` reads it; `player.ts` hangs the parts on its joints. The shorts (the pelvis part) and the shirt (the torso part) are cloth: `cloth.ts` bends them over the hips and the waist every frame, so nothing opens or sticks out when he leans, squats or lifts a knee. All other parts are stiff. If the file cannot be loaded, the player is built from simple shapes instead. The four move pictures (`art/pose-*.webp`) and the menu picture (`cover.jpg`) show the same player, drawn from the game's own scene.
 
 ## Copying the player
 
@@ -87,6 +89,7 @@ A move counts from a little before the ball arrives to a little after, as before
 - `arena.ts`, `player.ts`: the 3D scene and the player, built from simple shapes for mid-range Android devices. `tests/unit/wallVolleyScene.test.ts` builds the scene on Babylon's NullEngine and plays rounds through it on both detail levels (it checks that the code runs, not how it looks).
 - `VolleyHUD.vue`, `hud.ts`: title, gameplay HUD and results, in the approved design's colours and fonts.
 - Sounds: `node scripts/wall_volley_sounds.mjs`.
+- Music: original. `node scripts/wall_volley_music.mjs` makes the instruments (`art/band/`, 118 KB in all), `songs.ts` says what they play, and the kit's band (`packages/game-kit/src/game/band.ts`) plays it in time.
 
 ## Not built yet
 

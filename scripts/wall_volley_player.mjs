@@ -682,25 +682,31 @@ function add(name, mat, m) {
   blobs.push(pos, nor, col, ind);
   triangles += idx.length / 3;
 }
-// The number on the back: a patch that follows the shirt; the game paints a 7 on it. Its colours
-// carry the picture's coordinates (red = across, green = up).
+// The number on the back and, smaller, on the chest: patches that follow the shirt; the game paints
+// the player's number on them. Their colours carry the picture's coordinates (red = across,
+// green = up).
 {
   const f = field(parts.torso.shapes);
   const m = { pos: [], nor: [], col: [], index: [] };
-  const nx = 10,
-    ny = 10;
-  for (let j = 0; j <= ny; j++)
-    for (let i = 0; i <= nx; i++) {
-      const p = [-0.12 + (0.24 * i) / nx, 0.985 + (0.24 * j) / ny, -0.3];
-      for (let step = 0; step < 60; step++) p[2] += f(p) * 0.8;
-      m.pos.push([p[0], p[1], p[2] - 0.004]);
-      m.nor.push([0, 0, -1]);
-      m.col.push([i / nx, j / ny, 0]);
-      if (i < nx && j < ny) {
-        const a = j * (nx + 1) + i;
-        m.index.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
+  const n = 10;
+  for (const [size, bottom, side] of [
+    [0.24, 0.985, -1],
+    [0.16, 1.045, 1],
+  ]) {
+    const first = m.pos.length;
+    for (let j = 0; j <= n; j++)
+      for (let i = 0; i <= n; i++) {
+        const p = [side * size * (0.5 - i / n), bottom + (size * j) / n, 0.3 * side];
+        for (let step = 0; step < 60; step++) p[2] -= side * f(p) * 0.8;
+        m.pos.push([p[0], p[1], p[2] + 0.004 * side]);
+        m.nor.push([0, 0, side]);
+        m.col.push([i / n, j / n, 0]);
+        if (i < n && j < n) {
+          const a = first + j * (n + 1) + i;
+          m.index.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2);
+        }
       }
-    }
+  }
   add('torso', 'number', m);
 }
 for (const [name, p] of Object.entries(parts)) {

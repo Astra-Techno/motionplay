@@ -4,6 +4,7 @@
  * for a game to fail: a missing file or audio device only means no sound.
  */
 import type { SessionPhase } from '@mp/motion-core';
+import { createBand, type Band } from './band';
 import type { PlayOptions, SoundName } from './types';
 import goUrl from '../../assets/sounds/go.ogg?url';
 import goodUrl from '../../assets/sounds/good.ogg?url';
@@ -45,6 +46,8 @@ export interface Sounds {
   play(name: string, options?: PlayOptions): void;
   /** Loops this file from now on. */
   setMusic(url: string): Promise<void>;
+  /** Music played beat by beat from the loaded sounds; mixed like other music. */
+  readonly band: Band;
   setPhase(phase: SessionPhase): void;
   readonly muted: boolean;
   setMuted(muted: boolean): void;
@@ -128,10 +131,44 @@ export function createSounds(): Sounds {
     musicTone.frequency.setTargetAtTime(tone, ctx.currentTime, seconds);
   }
 
+  // ---- The band: notes are started ahead of time on the audio clock.
+  let bandGain: GainNode | null = null;
+  const band = createBand({
+    now: () => (ctx?.state === 'running' ? ctx.currentTime : null),
+    start(note) {
+      const buffer = buffers.get(note.sound);
+      if (!ctx || !musicTone || !buffer) return;
+      if (!bandGain) {
+        bandGain = ctx.createGain();
+        bandGain.connect(musicTone);
+        mix(0.05);
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.playbackRate.value = note.rate;
+      const gain = ctx.createGain();
+      gain.gain.value = note.volume;
+      const side = ctx.createStereoPanner();
+      side.pan.value = Math.max(-1, Math.min(1, note.pan));
+      source.connect(gain).connect(side).connect(bandGain);
+      source.onended = () => side.disconnect();
+      source.start(note.at);
+    },
+    cut() {
+      if (!ctx || !bandGain) return;
+      const old = bandGain;
+      bandGain = null;
+      // A short fade, no click.
+      old.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+      setTimeout(() => old.disconnect(), 400);
+    },
+  });
+
   void load(BUILT_IN);
 
   return {
     load,
+    band,
     play(name, { volume = 1, rate = 1, pan = 0 } = {}): void {
       wake();
       const buffer = buffers.get(name);
@@ -183,6 +220,7 @@ export function createSounds(): Sounds {
     },
     dispose(): void {
       disposed = true;
+      band.dispose();
       window.removeEventListener('pointerdown', wake);
       window.removeEventListener('keydown', wake);
       document.removeEventListener('visibilitychange', onVisibility);

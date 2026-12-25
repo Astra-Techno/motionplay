@@ -9,9 +9,11 @@ export interface Settings {
   practice: boolean;
   /** Players take turns, by name. */
   turns: boolean;
+  /** Ten seconds of dancing after a round. */
+  dance: boolean;
 }
 export const settingsKey = 'wallvolley.settings.v1';
-const defaults: Settings = { voice: 'en', practice: true, turns: false };
+const defaults: Settings = { voice: 'en', practice: true, turns: false, dance: true };
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const device = (): Store | null => {
@@ -29,6 +31,7 @@ export function loadSettings(storage: Store | null = device()): Settings {
       voice: raw?.voice === 'ta' || raw?.voice === 'off' ? raw.voice : defaults.voice,
       practice: raw?.practice !== false,
       turns: raw?.turns === true,
+      dance: raw?.dance !== false,
     };
   } catch {
     return { ...defaults };

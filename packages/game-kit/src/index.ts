@@ -2,6 +2,7 @@
 // Vite can evaluate eagerly discovered game info before the app entry point.
 import './zodConfig';
 export * from './game/types';
+export type { Band, Note, Part, Song } from './game/band';
 export { logicalToWorld, WORLD_HEIGHT, WORLD_WIDTH } from './stage/logicalToWorld';
 export type { Stage } from './stage/createStage';
 export { createBodyFigure, type BodyFigure } from './body/bodyFigure';

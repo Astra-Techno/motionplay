@@ -48,6 +48,10 @@ export const lines = {
   miss: { en: 'No problem, next ball!', ta: 'பரவாயில்ல, அடுத்த பந்து!' },
   lastLife: { en: 'Last chance! Watch the ball!', ta: 'கடைசி வாய்ப்பு! பந்தை பாருங்க!' },
   tenSeconds: { en: 'Ten seconds left!', ta: 'இன்னும் பத்து வினாடி!' },
+  // The dance after a round.
+  dance: { en: 'Dance time! Show me your moves!', ta: 'இப்போ ஆட்டம் போடலாம்! ஆடுங்க!' },
+  danceNice: { en: 'Nice moves!', ta: 'நல்லா ஆடுறீங்க!' },
+  danceStar: { en: 'You are a dance star!', ta: 'செம ஆட்டம்! கலக்கிட்டீங்க!' },
   wellDone: { en: 'Well played!', ta: 'நல்லா விளையாடினீங்க!' },
   // The player stepped out of view.
   paused: {

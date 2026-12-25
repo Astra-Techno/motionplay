@@ -9,6 +9,8 @@ import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
 const spoken: string[] = [];
+/** What the band was asked to play. */
+const songs: unknown[] = [];
 vi.mock('../../packages/game-kit/src/input/voice', () => ({
   getVoice: () => ({
     canListen: () => false,
@@ -74,6 +76,7 @@ async function start() {
     playSound: () => undefined,
     loadSounds: () => Promise.resolve(),
     setMusic: () => Promise.resolve(),
+    band: { play: (song: unknown) => void songs.push(song), energy: 0, beat: null },
   } as unknown as Game;
   const stop = await volley.setup(game);
   const run = async (ms: number, body: BodyState | (() => BodyState)) => {
@@ -117,7 +120,8 @@ beforeEach(() => {
   spoken.length = 0;
   vi.stubGlobal('fetch', () => Promise.reject(new Error('no files here')));
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  Object.assign(settings, { voice: 'en', practice: true, turns: false });
+  Object.assign(settings, { voice: 'en', practice: true, turns: false, dance: false });
+  songs.length = 0;
   store.clearPlayers();
 });
 
@@ -233,5 +237,53 @@ describe('Wall Volley game', () => {
     expect(hud.hits).toBeGreaterThan(0);
     expect(store.paceFor('')).toBeLessThan(before);
     g.stop();
+  });
+
+  it(
+    'lets the player dance after the rally, then shows the results',
+    { timeout: 30_000 },
+    async () => {
+      Object.assign(settings, { practice: false, dance: true });
+      const g = await start();
+      await g.run(1100, raise);
+      await g.run(3100, ok);
+      let ran = 0;
+      while (hud.dance === null && ran < 20_000) {
+        await g.run(330, ok);
+        ran += 330;
+      }
+      expect(hud.lives).toBe(0);
+      expect(hud.dance).toBe(10);
+      expect(spoken.at(-1)).toContain('Dance time');
+      expect(songs.at(-1)).not.toBeNull();
+      // Waving both arms fills the bar; a raised hand does not start anything.
+      let t = 0;
+      const wave = () => {
+        t += 33;
+        return { ...arms(Math.sin(t / 110) * 0.9, 1.4), raised: 'right' as const };
+      };
+      expect(await g.run(6000, wave)).toBe('playing');
+      expect(hud.dancePower).toBeGreaterThan(0.6);
+      expect(await g.run(4500, wave)).toBe('finished');
+      expect(hud.dance).toBeNull();
+      expect(hud.danceStar).toBe(true);
+      expect(songs.at(-1)).toBeNull();
+      g.stop();
+    },
+  );
+
+  it('ends the dance when the player skips it or walks off', { timeout: 30_000 }, async () => {
+    Object.assign(settings, { practice: false, dance: true });
+    for (const how of ['skip', 'leave']) {
+      const g = await start();
+      await g.run(1100, raise);
+      await g.run(3100, ok);
+      let ran = 0;
+      while (hud.dance === null && (ran += 330) < 20_000) await g.run(330, ok);
+      if (how === 'skip') actions.skipPractice();
+      expect(await g.run(how === 'skip' ? 100 : 800, how === 'skip' ? ok : gone)).toBe('finished');
+      expect(hud.danceStar).toBe(false);
+      g.stop();
+    }
   });
 });

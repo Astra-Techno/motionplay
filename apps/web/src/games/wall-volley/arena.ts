@@ -86,6 +86,16 @@ function solidMat(stage: Stage, name: string, hex: string, emissive = 0.08) {
   return m;
 }
 
+/** The dance after a round. */
+export interface DanceView {
+  /** Where the dancer stands. */
+  readonly x: number;
+  /** Beats since the music began. */
+  readonly beat: number;
+  /** How lively the player dances, 0 to 1. */
+  readonly energy: number;
+}
+
 export function arena(stage: Stage, model: PlayerModel | null = null) {
   const { scene, camera, keyLight, reducedMotion } = stage;
   const lite = stage.isLowDetail();
@@ -993,8 +1003,52 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     }
   }
 
-  function draw(r: Rally, dt: number, pose: PoseRead, player: BodyState | null, preview = false) {
+  // ---- The dance: soft coloured pools of light glide over the floor. Nothing blinks: colours and
+  // brightness only drift, in time with the music.
+  const discoColors = ['#ff3d8b', '#ffc531', '#2ec4ff', '#39ff6a', '#9347ff'].map((h) =>
+    Color3.FromHexString(h),
+  );
+  const disco = discoColors.slice(0, lite ? 3 : 5).map((color, i) => {
+    const light = softLight('wv disco ' + i);
+    light.mesh.rotation.x = Math.PI / 2;
+    light.m.emissiveColor.copyFrom(color);
+    light.mesh.setEnabled(false);
+    return light;
+  });
+  /** 0 the game's view .. 1 the dance's: closer, from the front. */
+  let floorShow = 0;
+  const courtGlow = courtMat.emissiveColor.clone();
+  const woodGlow = floorMat.emissiveColor.clone();
+  function drawDisco(dance: DanceView | null) {
+    const beat = dance?.beat ?? clock * 2;
+    // The floor dims, so the coloured lights show.
+    const dim = 1 - 0.6 * ease(floorShow);
+    courtMat.diffuseColor.setAll(dim);
+    courtMat.emissiveColor.copyFrom(courtGlow).scaleInPlace(dim);
+    floorMat.diffuseColor.setAll(dim);
+    floorMat.emissiveColor.copyFrom(woodGlow).scaleInPlace(dim);
+    disco.forEach((light, i) => {
+      light.mesh.setEnabled(floorShow > 0.01);
+      const a = (i / disco.length) * Math.PI * 2 + (reducedMotion ? 0 : beat * 0.2);
+      light.mesh.position.set(camX + Math.cos(a) * 2.3, 0.016 + i * 0.001, 0.7 + Math.sin(a) * 1.5);
+      light.mesh.scaling.setAll(3.4);
+      const swell = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin((beat / 2 + i) * Math.PI);
+      light.m.alpha = floorShow * (0.6 + 0.3 * swell);
+    });
+  }
+
+  function draw(
+    r: Rally,
+    dt: number,
+    pose: PoseRead,
+    player: BodyState | null,
+    preview = false,
+    dance: DanceView | null = null,
+  ) {
     clock += dt;
+    floorShow = Math.max(0, Math.min(1, floorShow + (dance ? dt : -dt) / 0.8));
+    if (dance) excite = Math.max(excite, 0.45 + 0.55 * dance.energy);
+    const standX = dance ? dance.x : r.x;
     reflect(stage.getTier() === 'high');
     excite = Math.max(0, excite - dt * 0.5);
     cheerCrowd?.(clock, Math.max(0.15, excite));
@@ -1007,7 +1061,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       camera.fovMode = Camera.FOVMODE_VERTICAL_FIXED;
       camera.fov = 0.75;
     }
-    camX += (r.x * 0.3 - camX) * (1 - Math.exp(-dt * 3));
+    camX += (standX * (dance ? 0.75 : 0.3) - camX) * (1 - Math.exp(-dt * 3));
     // The view drifts up a little with a high ball, so its arc stays on screen.
     const lift = reducedMotion ? 0 : Math.max(0, Math.min(0.8, (r.ball.y - 4.2) * 0.35));
     camY += (lift - camY) * (1 - Math.exp(-dt * 2.5));
@@ -1021,11 +1075,21 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     const intro = aside + (preview && !reducedMotion ? Math.sin(clock * 0.25) * 0.5 : 0);
     camera.position.set(camX + intro + jolt, eye.y + camY * 0.4 + joltY, eye.z + punch * 0.5);
     look.set(camX * 0.4 + intro * 0.9, 0.7 + camY, wallZ);
+    if (floorShow > 0) {
+      const k = ease(floorShow);
+      look.set(look.x + (camX - look.x) * k, look.y + (1.12 - look.y) * k, look.z * (1 - k));
+      camera.position.set(
+        camera.position.x + (camX - camera.position.x) * k,
+        camera.position.y + (1.5 - camera.position.y) * k,
+        camera.position.z + (-4.7 - camera.position.z) * k,
+      );
+    }
     camera.setTarget(look);
+    drawDisco(dance);
     camera.fov *= 1 - 0.05 * Math.sin(Math.min(1, punch) * Math.PI * 0.5);
 
     // Ball and trail.
-    const showBall = !preview;
+    const showBall = !preview && !dance;
     // The page shows the name itself between rounds; the sign would only repeat it.
     sign.setEnabled(!preview);
     ball.setEnabled(showBall);
@@ -1116,7 +1180,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     cyanNeon.emissiveColor.copyFrom(neonColors.cyan).scaleInPlace(tubes);
 
     // Where the ball will arrive.
-    const showMarker = !preview && (r.phase === 'incoming' || r.phase === 'serve');
+    const showMarker = !preview && !dance && (r.phase === 'incoming' || r.phase === 'serve');
     marker.setEnabled(showMarker);
     if (showMarker) {
       const soon = r.phase === 'incoming' ? clamp01(1 - r.timeToContact / 1.6) : 0;
@@ -1127,7 +1191,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     }
 
     // Targets.
-    const live = r.targets;
+    const live = dance ? [] : r.targets;
     for (const ring of rings) {
       const t = live.find((x) => x.id === ring.id);
       if (!t) ring.id = -1;
@@ -1225,7 +1289,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     hero.update({
       dt,
       clock,
-      x: r.x,
+      x: standX,
       ball: r.ball,
       last:
         r.timeToStrike !== null
@@ -1233,6 +1297,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
           : { shot: r.lastShot, age: r.time - r.lastShotTime },
       held: pose,
       player,
+      facing: !!dance,
       coming,
       missAge: clock - missAt,
       cheerAge: clock - joyAt,
@@ -1268,6 +1333,13 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     draw,
     signal,
     hands: hero.hands,
+    wear: hero.wear,
+    /** Confetti over the dancer. */
+    confetti(x: number, big: boolean) {
+      for (const group of [0, 1, 2, 3])
+        burst(group, big ? 30 : 10, { x, y: 2.4, z: 0.3 }, big ? 4 : 3);
+      excite = 1;
+    },
     reset() {
       flashAge = wallGlowAge = shockAge = rippleAge = 9;
       smashed = false;

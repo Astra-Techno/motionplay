@@ -25,6 +25,12 @@ export const hud = reactive({
   checkNumber: 0,
   /** How long the pose has been held, 0..1 in tenths. */
   checkHeld: 0,
+  /** Seconds left of the dance after a round; null when nobody dances. */
+  dance: null as number | null,
+  /** How full the dance bar is, 0..1 in hundredths. */
+  dancePower: 0,
+  /** The bar was full in the last dance. */
+  danceStar: false,
   /** Counts powerful hits: each one lights the screen's edge once. */
   impact: 0,
   /** Whose turn is being played ('' when nobody takes turns). */
@@ -44,7 +50,7 @@ export const hud = reactive({
 
 /** What the screens' buttons ask of the game (set while it runs). */
 export const actions = {
-  /** Ends the body check, or else the practice. */
+  /** Ends the body check or the practice, or the dance. */
   skipPractice: (): void => {},
   /** Asks the current player's name out loud. */
   askName: (): void => {},

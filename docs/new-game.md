@@ -52,6 +52,7 @@ export default defineGame({
 | `showMessage(text, ms)` | Big words over the game, for example "JUMP!". |
 | `playSound(name, { volume, rate, pan })` | `good`, `smash`, `hit`, `warn`, `win`, or your own. The kit plays `tick` and `go` for 3-2-1. |
 | `loadSounds({ jump: url })` | Adds your own sounds (`.ogg`, imported with `?url`). |
+| `band.play(song)`, `band.energy`, `band.beat` | Music from single notes of loaded sounds: parts join as `energy` grows, and `beat` tells where the music is. `play(null)` stops it. |
 | `setMusic(url)` | Looping music; the kit makes it quieter between rounds. The player can switch all sound off (button or M). |
 | `setPanel(rows, key)` | Small table at the top right, for example lives. |
 | `muted` | The player has switched the sound off: stay silent when the game speaks by itself. |

@@ -57,14 +57,15 @@ describe('Wall Volley player model', () => {
       expect(agree / (piece.normals.length / 3), piece.part + ' ' + piece.mat).toBeGreaterThan(0.9);
     }
   });
-  it('faces the wall: the face is on the +z side and the number on the back', () => {
+  it('faces the wall: the face is on the +z side and the numbers on back and chest', () => {
     const m = loadModel();
     const eye = m.pieces.find((p) => p.mat === 'gloss')!;
     const depths = (p: typeof eye) => [...p.positions].filter((_, i) => i % 3 === 2);
     expect(Math.min(...depths(eye))).toBeGreaterThan(0.09);
     const number = m.pieces.find((p) => p.mat === 'number')!;
     expect(number.part).toBe('torso');
-    expect(Math.max(...depths(number))).toBeLessThan(-0.05);
+    expect(Math.min(...depths(number))).toBeLessThan(-0.05);
+    expect(Math.max(...depths(number))).toBeGreaterThan(0.05);
     for (const piece of m.pieces) {
       expect(piece.colors.length / 4).toBe(piece.positions.length / 3);
       expect(piece.colors.every((c) => c >= 0 && c <= 1)).toBe(true);

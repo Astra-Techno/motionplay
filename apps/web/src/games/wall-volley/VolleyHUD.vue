@@ -13,8 +13,11 @@ import {
   current,
   isUnnamed,
   nameCurrent,
+  nextShirt,
   turnState,
+  wearOf,
 } from './turnStore';
+import { shirts, type Wear } from './shirts';
 import poseSet from './art/pose-set.webp';
 import poseBump from './art/pose-bump.webp';
 import poseSmash from './art/pose-smash.webp';
@@ -39,6 +42,9 @@ const playing = computed(() => props.phase === 'playing');
 const waiting = computed(() => body.value && props.phase === 'paused');
 /** The body check or the practice: before anything counts. */
 const teaching = computed(() => playing.value && (hud.lesson !== null || hud.check !== null));
+
+/** After the rally: the dance. */
+const dancing = computed(() => playing.value && hud.dance !== null);
 
 const moves = computed(() => [
   { img: poseSet, name: 'Set', how: body.value ? 'Both hands up' : '↑', tone: 'gold' },
@@ -113,6 +119,7 @@ const badges = computed(() =>
     hud.bestRally >= 20 && { name: 'Rally Master', tone: 'gold', icon: 'cup' },
     hud.targets >= 5 && { name: 'Sharp Shooter', tone: 'orange', icon: 'ring' },
     hud.smashes >= 5 && { name: 'Smash ×' + hud.smashes, tone: 'pink', icon: 'bolt' },
+    hud.danceStar && { name: 'Dance Star', tone: 'pink', icon: 'star' },
     hud.perfects >= 10 && { name: 'Perfect ×' + hud.perfects, tone: 'green', icon: 'star' },
   ].filter((b): b is { name: string; tone: string; icon: string } => !!b),
 );
@@ -213,6 +220,11 @@ const nameNote = computed(() => {
   }
 });
 const last = computed(() => (settings.turns ? turnState.last : null));
+/** A player's shirt as a small badge: its colours and number. */
+const shirtStyle = (wear: Wear) => {
+  const s = shirts[wear.shirt]!;
+  return { background: s.main, borderColor: s.trim, color: s.light ? '#141c3c' : '#fff' };
+};
 const medals = ['🥇', '🥈', '🥉'];
 const place = (i: number) => medals[i] ?? String(i + 1);
 function again(name: string) {
@@ -222,12 +234,12 @@ function again(name: string) {
 
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, {
-  // In a round the arrows play the game; only camera practice has a button.
-  active: () => title.value || over.value || (teaching.value && body.value),
+  // In a round the arrows play the game; only camera practice and the dance have a button.
+  active: () => title.value || over.value || ((teaching.value || dancing.value) && body.value),
   enterPresses: () => body.value,
 });
 watch(
-  [title, over, () => teaching.value && body.value],
+  [title, over, () => (teaching.value || dancing.value) && body.value],
   ([t, o, p]) => {
     typing.value = false;
     if (t || o || p) remote.focusPrimary();
@@ -279,7 +291,8 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
                 :aria-pressed="p.name === current"
                 @click="choose(p.name)"
               >
-                {{ p.name }}<small v-if="p.rounds">{{ p.rally }}</small>
+                <i class="shirt" :style="shirtStyle(p.wear)">{{ p.wear.number }}</i>{{ p.name
+                }}<small v-if="p.rounds">{{ p.rally }}</small>
               </button>
             </div>
             <div class="chips" data-row>
@@ -288,6 +301,9 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
               </button>
               <button type="button" class="chip" data-testid="wv-type-name" @click="typeName">
                 Type name
+              </button>
+              <button type="button" class="chip" data-testid="wv-shirt" @click="nextShirt">
+                Change shirt
               </button>
               <button
                 v-if="turnState.data.players.length > 1"
@@ -336,7 +352,16 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             data-testid="wv-practice"
             @click="settings.practice = !settings.practice"
           >
-            <small>Warm-up first</small>{{ settings.practice ? 'On' : 'Off' }}
+            <small>Warm-up</small>{{ settings.practice ? 'On' : 'Off' }}
+          </button>
+          <button
+            v-if="body"
+            type="button"
+            class="chip"
+            data-testid="wv-dance"
+            @click="settings.dance = !settings.dance"
+          >
+            <small>Dance</small>{{ settings.dance ? 'On' : 'Off' }}
           </button>
         </div>
         <p v-if="voiceNote" class="note" data-testid="wv-voice-note">{{ voiceNote }}</p>
@@ -361,7 +386,9 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         <p class="mode">
           <template v-if="last"
             ><b>{{ last.leads ? 'First place tonight!' : `Place ${last.rank} tonight` }}</b
-            >{{ hud.newBest ? ' · New best rally!' : '' }}</template
+            >{{
+              hud.newBest ? ' · New best rally!' : hud.danceStar ? ' · Dance star!' : ''
+            }}</template
           >
           <template v-else><b>Endless Rally</b> · Training Arena</template>
         </p>
@@ -371,7 +398,9 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             :key="p.name"
             :class="{ me: p.name === last.name }"
           >
-            <span>{{ place(i) }}</span><b>{{ p.name }}</b
+            <span>{{ place(i) }}</span><b
+              ><i class="shirt" :style="shirtStyle(p.wear)">{{ p.wear.number }}</i
+              >{{ p.name }}</b
             ><strong>{{ p.rally }}</strong>
           </li>
         </ol>
@@ -530,7 +559,29 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
       </div>
     </template>
 
-    <template v-if="playing">
+    <template v-if="dancing">
+      <div class="dance" data-testid="wv-dance-card">
+        <h1>DANCE!</h1>
+        <b class="count">{{ hud.dance }}</b>
+      </div>
+      <div class="dance-bar" :class="{ full: hud.danceStar }">
+        <p>{{ hud.danceStar ? 'DANCE STAR!' : 'Move to fill the bar' }}</p>
+        <div><i :style="{ transform: `scaleX(${hud.dancePower})` }"></i></div>
+      </div>
+      <div class="skip" data-row>
+        <button
+          type="button"
+          class="chip"
+          data-primary
+          data-testid="wv-skip-dance"
+          @click="actions.skipPractice()"
+        >
+          Skip dance
+        </button>
+      </div>
+    </template>
+
+    <template v-if="playing && !dancing">
       <div v-if="!teaching" class="panel score-box" data-testid="wv-score">
         <div class="cell">
           <span>Score</span><b>{{ fmt(score) }}</b>
@@ -539,7 +590,12 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           <span>Level</span><b>{{ hud.level }}</b>
         </div>
         <div v-if="hud.player" class="cell who">
-          <span>Player</span><b>{{ hud.player }}</b>
+          <span
+            >Player
+            <i class="shirt" :style="shirtStyle(wearOf(hud.player))">{{
+              wearOf(hud.player).number
+            }}</i></span
+          ><b>{{ hud.player }}</b>
         </div>
       </div>
       <div v-if="!teaching" class="time">
@@ -952,10 +1008,82 @@ h1 span {
     opacity: 1;
   }
 }
+/* ---- The dance after a round ---- */
+.dance {
+  position: absolute;
+  left: calc(4 * var(--u));
+  top: calc(2.4 * var(--u));
+  text-align: center;
+}
+.dance h1 {
+  font-size: calc(9 * var(--u));
+}
+.dance .count {
+  display: block;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(8 * var(--u));
+  line-height: 1.1;
+  color: #fff;
+  text-shadow: 0 calc(0.4 * var(--u)) calc(1.6 * var(--u)) rgba(0, 0, 0, 0.6);
+}
+.dance-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(3 * var(--u));
+  text-align: center;
+}
+.dance-bar p {
+  font-size: calc(2.6 * var(--u));
+  font-weight: 800;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+.dance-bar > div {
+  width: calc(46 * var(--u));
+  height: calc(2.6 * var(--u));
+  margin: calc(0.8 * var(--u)) auto 0;
+  border-radius: 99px;
+  border: calc(0.3 * var(--u)) solid #fff;
+  background: rgba(8, 14, 44, 0.8);
+  overflow: hidden;
+}
+.dance-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff3d8b, var(--gold));
+  transform-origin: left;
+  transition: transform 0.15s linear;
+}
+.dance-bar.full p {
+  color: var(--gold);
+}
+.shirt {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 1.9em;
+  margin-right: 0.45em;
+  padding: 0 0.3em;
+  border: 0.14em solid;
+  border-radius: 0.4em;
+  font:
+    800 0.8em/1.3 'WV Baloo',
+    'Baloo 2',
+    system-ui,
+    sans-serif;
+  text-align: center;
+  vertical-align: 0.1em;
+}
 .skip {
   position: absolute;
   right: calc(2.2 * var(--u));
   bottom: calc(2.2 * var(--u));
+}
+.score-box .who .shirt {
+  margin: 0 0 0 0.3em;
+  font-size: 1em;
+  line-height: 1.1;
+  letter-spacing: 0;
 }
 .score-box .who b {
   font-size: calc(3 * var(--u));

@@ -9,7 +9,9 @@ import {
   type Profile,
 } from './profiles';
 import type { Fit } from './poses';
+import { soloWear, type Wear } from './shirts';
 import {
+  changeShirt,
   defaultPlayer,
   find,
   finishTurn,
@@ -57,6 +59,10 @@ export function addPlayer(): string {
 }
 export const nameCurrent = (name: string): void =>
   commit(rename(turnState.data, turnState.data.current, name));
+export const nextShirt = (): void => commit(changeShirt(turnState.data, turnState.data.current));
+/** What this player wears ('' or unknown: the game's own shirt). */
+export const wearOf = (name: string): Wear =>
+  (name && find(turnState.data.players, name)?.wear) || soloWear;
 export function recordTurn(rally: number, score: number): TurnResult {
   const result = finishTurn(turnState.data, { rally, score, at: Date.now() });
   commit(result.turns);
