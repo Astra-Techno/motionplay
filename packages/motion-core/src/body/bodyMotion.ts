@@ -7,6 +7,7 @@
  */
 import { OneEuroFilter2D } from '../oneEuro';
 import { SkeletonReader } from './skeleton';
+import { StandStill, type StandingPose, type Torso } from './standStill';
 import { SwingReader } from './swing';
 import type { TimestampMs, Vec2 } from '../types';
 import { defaultBodyConfig, type BodyConfig } from './config';
@@ -100,24 +101,12 @@ interface ArmSample {
   readonly direction: 'forward' | 'up' | 'side';
 }
 
-/** Torso points in mirrored, aspect-corrected units (1 = frame height). */
-interface Torso {
-  readonly shoulders: Vec2;
-  readonly hips: Vec2;
-  readonly length: number;
-}
-
-interface Standing {
-  shoulderX: number;
-  shoulderY: number;
-  hipX: number;
-  hipY: number;
-  readonly torso: number;
-}
-
 const mid = (a: Vec2, b: Vec2): Vec2 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const dist3 = (a: BodyLandmark, b: BodyLandmark): number =>
   Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+/** However slow the camera, a player who is gone this long is lost. */
+const slowLostMs = 1200;
 
 export interface BodyMotionOptions {
   readonly config?: Partial<BodyConfig>;
@@ -141,8 +130,10 @@ export class BodyMotion {
   private readonly mirror: boolean;
   private readonly sideOn: boolean;
   private readonly dancing: boolean;
-  private standing: Standing | null = null;
-  private measuring: Array<{ t: number; torso: Torso }> = [];
+  private standing: StandingPose | null = null;
+  private readonly still: StandStill;
+  /** Times between the last readings, to know how fast this camera is. */
+  private gaps: number[] = [];
   private filters = new Map<BodyJoint, OneEuroFilter2D>();
   private readonly skeleton: SkeletonReader;
   private readonly swings: SwingReader | null;
@@ -180,6 +171,7 @@ export class BodyMotion {
       ...options.config,
     };
     this.mirror = options.mirror ?? true;
+    this.still = new StandStill(this.cfg);
     this.skeleton = new SkeletonReader(this.mirror);
     this.swings = options.batting ? new SwingReader(this.mirror) : null;
     const w = this.cfg.quickWindowMs;
@@ -217,7 +209,7 @@ export class BodyMotion {
   /** Measure the standing pose again (new player, or "re-centre"). */
   reset(): void {
     this.standing = null;
-    this.measuring = [];
+    this.still.clear();
     this.endMoves();
     this.skeleton.reset();
     this.swings?.reset();
@@ -247,44 +239,63 @@ export class BodyMotion {
   private read(detection: BodyDetection | null, timestampMs: TimestampMs): BodyFrame {
     const dt = Number.isFinite(this.lastT) ? timestampMs - this.lastT : 0;
     this.lastT = timestampMs;
+    const lostMs = this.lostMs(); // as the camera was until now
+    if (dt > 0) this.gaps = [...this.gaps.slice(-4), dt];
     if (detection) this.checkAspect(detection);
     const seen = detection ? this.readTorso(detection) : 'no_body';
     if (typeof seen === 'string' || !detection) {
-      return this.notSeen(typeof seen === 'string' ? seen : 'no_body', timestampMs);
+      if (!this.standing) this.still.miss(timestampMs);
+      return this.notSeen(typeof seen === 'string' ? seen : 'no_body', timestampMs, lostMs);
     }
-    // A stalled stream must not count the time between distant samples as stillness.
     const gap = timestampMs - this.lastSeen;
-    if (gap > this.cfg.lostMs) {
-      this.measuring = [];
+    if (gap > lostMs) {
       this.endMoves();
       if (gap > this.cfg.forgetMs) this.standing = null;
     }
     this.lastSeen = timestampMs;
-    if (!this.standing && !this.measure(seen, timestampMs)) {
-      const first = this.measuring[0]?.t ?? timestampMs;
+    this.standing ??= this.still.add(seen, timestampMs);
+    if (!this.standing) {
       this.state = {
         ...this.idle(timestampMs, 'stand_still'),
-        readyProgress: Math.min(1, (timestampMs - first) / this.cfg.readyMs),
+        readyProgress: this.still.progress,
+        trouble: this.still.trouble(timestampMs, this.paceMs()),
         ...(this.dancing ? { skeleton: this.skeleton.update(detection, timestampMs, true) } : {}),
       };
       return { state: this.state, events: [] };
     }
     const events = this.detectMoves(
-      this.standing!,
+      this.standing,
       seen,
       detection,
       timestampMs,
-      gap > this.cfg.lostMs ? 0 : dt,
+      gap > lostMs ? 0 : dt,
     );
     return { state: this.state, events };
   }
 
-  /** Call when no results arrive, so a vanished player does not keep dodging. */
+  /**
+   * Call when no results arrive, so a vanished player does not keep dodging. `nowMs` is on the
+   * readings' clock: with readings that arrive late, now less that delay (see `createBodyTracking`).
+   */
   tick(nowMs: TimestampMs): BodyState {
-    if (this.state.hint !== 'no_body' && nowMs - this.lastSeen > this.cfg.lostMs) {
-      this.notSeen('no_body', nowMs);
+    const lostMs = this.lostMs();
+    if (this.state.hint !== 'no_body' && nowMs - this.lastSeen > lostMs) {
+      this.notSeen('no_body', nowMs, lostMs);
+      // The camera said nothing at all, not even that nobody is there.
+      if (nowMs - this.lastT > lostMs) this.state = { ...this.state, trouble: 'slow' };
     }
     return this.state;
+  }
+
+  /** The usual time between two readings, ms. */
+  private paceMs(): number {
+    const g = [...this.gaps].sort((a, b) => a - b);
+    return g.length ? g[Math.floor(g.length / 2)]! : 0;
+  }
+
+  /** Without a body for this long the player is lost; a slow camera gets two readings' time. */
+  lostMs(): number {
+    return Math.max(this.cfg.lostMs, Math.min(slowLostMs, 2.2 * this.paceMs()));
   }
 
   // -------------------------------------------------------------------------
@@ -373,18 +384,22 @@ export class BodyMotion {
     this.skeleton.lost();
   }
 
-  private notSeen(hint: BodyHint, t: TimestampMs): BodyFrame {
+  private notSeen(hint: BodyHint, t: TimestampMs, lostMs: number): BodyFrame {
     const gone = t - this.lastSeen;
-    // Preserve progress across brief landmark dropouts, without advancing the timer here.
-    if (this.measuring.length && gone <= Math.min(250, this.cfg.lostMs)) {
-      return { state: this.state, events: [] };
-    }
-    this.measuring = [];
     // A few missed frames are normal (fast moves blur): keep the last state briefly.
-    if (this.standing && gone <= this.cfg.lostMs) return { state: this.state, events: [] };
+    if ((this.standing || this.still.started) && gone <= lostMs)
+      return { state: this.state, events: [] };
     this.endMoves();
-    if (gone > this.cfg.forgetMs) this.standing = null;
-    this.state = this.idle(t, hint);
+    if (gone > this.cfg.forgetMs) {
+      this.standing = null;
+      this.still.clear();
+    }
+    this.state = {
+      ...this.idle(t, hint),
+      ...(this.standing || hint === 'no_body'
+        ? {}
+        : { trouble: this.still.trouble(t, this.paceMs()) }),
+    };
     return { state: this.state, events: [] };
   }
 
@@ -420,38 +435,8 @@ export class BodyMotion {
     return { shoulders, hips, length };
   }
 
-  /** True once the player has stood still long enough. Any real movement starts it over. */
-  private measure(torso: Torso, t: TimestampMs): boolean {
-    const first = this.measuring[0]?.torso;
-    if (first) {
-      const limit = this.cfg.stillTolerance * first.length;
-      const moved = Math.max(
-        Math.hypot(torso.shoulders.x - first.shoulders.x, torso.shoulders.y - first.shoulders.y),
-        Math.hypot(torso.hips.x - first.hips.x, torso.hips.y - first.hips.y),
-      );
-      if (moved > limit) this.measuring = [];
-    }
-    this.measuring.push({ t, torso });
-    if (t - this.measuring[0]!.t < this.cfg.readyMs) return false;
-    // A few wobbly frames during setup should not shift the neutral pose.
-    const median = (f: (x: Torso) => number): number => {
-      const values = this.measuring.map((m) => f(m.torso)).sort((a, b) => a - b);
-      const mid = Math.floor(values.length / 2);
-      return values.length % 2 ? values[mid]! : (values[mid - 1]! + values[mid]!) / 2;
-    };
-    this.standing = {
-      shoulderX: median((x) => x.shoulders.x),
-      shoulderY: median((x) => x.shoulders.y),
-      hipX: median((x) => x.hips.x),
-      hipY: median((x) => x.hips.y),
-      torso: median((x) => x.length),
-    };
-    this.measuring = [];
-    return true;
-  }
-
   private detectMoves(
-    s: Standing,
+    s: StandingPose,
     torso: Torso,
     d: BodyDetection,
     t: TimestampMs,
@@ -553,7 +538,7 @@ export class BodyMotion {
     events: BodyEvent[],
     d: BodyDetection,
     hand: BodySide,
-    s: Standing,
+    s: StandingPose,
     t: TimestampMs,
   ): void {
     const c = this.cfg;
@@ -637,7 +622,7 @@ export class BodyMotion {
   private detectJab(
     arm: Arm,
     d: BodyDetection,
-    s: Standing,
+    s: StandingPose,
     t: TimestampMs,
     j: Record<'elbowJoint' | 'wristJoint', BodyJoint>,
   ): boolean {
@@ -666,7 +651,7 @@ export class BodyMotion {
   private detectKick(
     events: BodyEvent[],
     d: BodyDetection,
-    s: Standing,
+    s: StandingPose,
     t: TimestampMs,
     dt: number,
   ): BodyState['legs'] {
@@ -721,7 +706,7 @@ export class BodyMotion {
     return 0;
   }
 
-  private findRaised(d: BodyDetection, s: Standing): BodySide | null {
+  private findRaised(d: BodyDetection, s: StandingPose): BodySide | null {
     const c = this.cfg;
     const up = (hand: BodySide): boolean => {
       const shoulder = this.point(d, hand === 'left' ? 'leftShoulder' : 'rightShoulder').y;
@@ -749,7 +734,7 @@ export class BodyMotion {
 
   /** Follows slow drift while standing normally; recovers if the player moved nearer or further. */
   private followDrift(
-    s: Standing,
+    s: StandingPose,
     torso: Torso,
     m: { sideways: number; rise: number; drop: number },
     t: TimestampMs,
@@ -788,7 +773,7 @@ export class BodyMotion {
 
   private joints(
     d: BodyDetection,
-    s: Standing,
+    s: StandingPose,
     t: TimestampMs,
   ): Readonly<Record<BodyJoint, BodyJointView>> {
     const c = this.cfg;

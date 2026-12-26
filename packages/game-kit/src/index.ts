@@ -27,6 +27,13 @@ export type {
 export { default as PositionGuide } from './body/PositionGuide.vue';
 export { guideView, type GuideView, type GuideLevel } from './body/positionGuide';
 export { usePlacement } from './composables/usePlacement';
+export { default as CameraHelp } from './body/CameraHelp.vue';
+export {
+  CAMERA_HELP_KEY,
+  noCameraHelp,
+  useCameraHelp,
+  type CameraHelp as CameraHelpView,
+} from './composables/useCameraHelp';
 export { useQrDataUrl } from './composables/useQrDataUrl';
 export { vFitScreen, fitElement, MIN_FIT_SCALE } from './composables/fitScreen';
 export { usePlayerPhoto, headBox, type PictureBox, type TakePhoto } from './body/photo';

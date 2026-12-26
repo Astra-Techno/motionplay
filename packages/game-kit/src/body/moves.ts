@@ -1,5 +1,5 @@
 /** Names of the moves for the screen. */
-import type { BodyHint, BodyMove, SessionPhase } from '@mp/motion-core';
+import type { BodyHint, BodyMove, BodyTrouble, SessionPhase } from '@mp/motion-core';
 
 export const MOVES = [
   { key: 'dodge-left', label: 'Dodge left' },
@@ -38,8 +38,24 @@ export function describeHint(hint: BodyHint): string {
     case 'come_closer':
       return 'Come a little closer';
     case 'stand_still':
-      return 'Hold still for one second. Raise a hand when the bar fills.';
+      return 'Stand still while the bar fills';
     case 'ok':
+      return '';
+  }
+}
+
+/** Why the camera cannot start with the player yet, and what helps; empty when nothing is wrong. */
+export function describeTrouble(trouble: BodyTrouble | 'flat' | null): string {
+  switch (trouble) {
+    case 'flat':
+      return 'The phone lies flat, so its camera sees only the ceiling. Stand it up, facing you.';
+    case 'moving':
+      return 'Too much movement. Lean the phone on something so it cannot move, then stand still.';
+    case 'hidden':
+      return 'I keep losing sight of you. Step back until your shoulders and hips show, with light on you.';
+    case 'slow':
+      return 'The camera is slow right now. Turn on more light and close other apps.';
+    case null:
       return '';
   }
 }

@@ -265,6 +265,7 @@ export function createPhonePipeline<D>(
       frameId: message.seq,
       sourceId: PHONE_SOURCE_ID,
       timestampMs,
+      arrivedMs: arrivalMs,
       inferenceMs: message.ms,
       detections,
     });

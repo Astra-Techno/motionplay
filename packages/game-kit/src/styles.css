@@ -340,6 +340,26 @@ body {
   transform: scaleX(-1);
 }
 
+.camera-sink img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.camera-sink img.mirror {
+  transform: scaleX(-1);
+}
+
+/* In the Android app the picture is for placing the phone: small, clear of every title and card. */
+.camera-sink.setup-preview.app-preview {
+  inset: 0.75rem 0.75rem auto auto;
+  transform: none;
+  width: min(24vw, 36vh);
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
 /* Body page: move counters */
 .body-moves {
   position: absolute;
@@ -372,10 +392,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.banner progress {
-  display: block;
-  width: 100%;
-  margin-top: 0.6rem;
+.banner .camera-help {
+  justify-items: center;
+  margin: 0.6rem auto 0;
 }
 
 /* Hands-free round messages: read from 2-3 metres away. */

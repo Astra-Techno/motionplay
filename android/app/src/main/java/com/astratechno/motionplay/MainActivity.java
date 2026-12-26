@@ -8,6 +8,10 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -103,6 +107,23 @@ public class MainActivity extends ComponentActivity
     private volatile boolean startWanted;
     /** The page's game follows a bat: this device's camera, or the phone's, looks for it. */
     private boolean batWanted;
+    /** The page shows a small picture of this device's camera. */
+    private boolean viewWanted;
+
+    /** A phone that lies flat cannot see the player: the page says so. Main thread. */
+    private final FlatCheck flatCheck = new FlatCheck();
+    private boolean tiltOn;
+    private final SensorEventListener tilt = new SensorEventListener() {
+        @Override
+        public void onSensorChanged(SensorEvent e) {
+            Boolean flat = flatCheck.update(e.values[2], SystemClock.elapsedRealtime());
+            if (flat != null) sendToPage(PoseJson.flat(flat));
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        }
+    };
 
     // TV side: a phone as the camera.
     private PhoneCameraHost host;
@@ -296,6 +317,8 @@ public class MainActivity extends ComponentActivity
     @Override
     protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
+        startWanted = false;
+        followTilt();
         stopSender();
         if (host != null) {
             PhoneCameraHost h = host;
@@ -360,15 +383,25 @@ public class MainActivity extends ComponentActivity
                         sendStatus(PoseJson.status("running", null, null, "phone"));
                     } else {
                         startTracking();
+                        flatCheck.reset(); // tell this page how the phone lies
                     }
+                    followTilt();
                     break;
                 case "bat":
                     batWanted = m.optBoolean("on");
                     if (!cameraMode) tracker.followBat(batWanted);
                     if (host != null) host.wantBat(batWanted);
                     break;
+                case "view":
+                    page = reply;
+                    viewWanted = m.optBoolean("on");
+                    tracker.showView(viewWanted && !cameraMode);
+                    break;
                 case "stop":
                     startWanted = false;
+                    viewWanted = false;
+                    tracker.showView(false);
+                    followTilt();
                     if (!cameraMode) tracker.stop();
                     break;
                 case "report":
@@ -385,6 +418,23 @@ public class MainActivity extends ComponentActivity
         } catch (Exception e) {
             Log.w(TAG, "bad page message", e);
         }
+    }
+
+    /** Listens to how the phone lies only while a game uses this device's own camera. */
+    private void followTilt() {
+        boolean on = startWanted && !cameraMode && !usingPhone();
+        if (on == tiltOn) return;
+        SensorManager sensors = getSystemService(SensorManager.class);
+        if (sensors == null) return;
+        if (!on) {
+            tiltOn = false;
+            sensors.unregisterListener(tilt);
+            return;
+        }
+        Sensor s = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (s == null) return; // a TV box
+        flatCheck.reset();
+        tiltOn = sensors.registerListener(tilt, s, SensorManager.SENSOR_DELAY_NORMAL, main);
     }
 
     private boolean cameraAllowed() {
@@ -595,6 +645,8 @@ public class MainActivity extends ComponentActivity
             }
             tracker.stop();
             tracker.followBat(false); // until the TV asks
+            tracker.showView(false);
+            followTilt();
             startTracking();
         }
         TvCameraSender s = sender;
@@ -612,6 +664,8 @@ public class MainActivity extends ComponentActivity
         stopSender();
         tracker.stop();
         tracker.followBat(batWanted);
+        tracker.showView(viewWanted);
+        followTilt();
         cameraPanel.setVisibility(View.GONE);
         cameraPanel.preview.clear();
         web.setVisibility(View.VISIBLE);

@@ -11,9 +11,12 @@ import {
   type PlayerLockView,
 } from '@mp/motion-core';
 import { createStage, currentGraphics, type Stage } from '../stage';
-import { describeHint, describePhase } from '../body/moves';
+import { describeHint, describePhase, describeTrouble } from '../body/moves';
 import PositionGuide from '../body/PositionGuide.vue';
 import { PLACEMENT_KEY } from '../composables/usePlacement';
+import { CAMERA_HELP_KEY, noCameraHelp, type CameraHelp } from '../composables/useCameraHelp';
+import CameraHelpView from '../body/CameraHelp.vue';
+import { TrackerShare } from '../stage/trackerShare';
 import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
 import { NoPhoneConnectionError } from '../input/createFrameProvider';
@@ -126,6 +129,48 @@ const hintText = computed(() => {
   return describeHint(hint.value);
 });
 
+/** The bar and the reason beside every "hold still". */
+const help = shallowRef<CameraHelp>(noCameraHelp);
+provide(CAMERA_HELP_KEY, help);
+/** The app says so: a phone on its back films the ceiling. */
+const flat = ref(false);
+function updateHelp(body: BodyState): void {
+  const linked = phoneLink.value?.state !== 'lost' && !phoneDown.value; // else that is the reason
+  const on = !keyboard && linked && state.value === 'running' && body.hint !== 'ok';
+  const progress = on && body.hint === 'stand_still' ? body.readyProgress : null;
+  const reason = on ? describeTrouble(flat.value ? 'flat' : (body.trouble ?? null)) : '';
+  if (help.value.progress !== progress || help.value.reason !== reason)
+    help.value = progress === null && !reason ? noCameraHelp : { progress, reason };
+}
+/** The app sends small camera pictures while a start or pause screen shows them. */
+const appView = shallowRef<{ data: string; mirror: boolean } | null>(null);
+const hasPicture = computed(() => (inApp ? appView.value !== null : true));
+const setupPicture = computed(
+  () =>
+    !previewTarget.value &&
+    hasPicture.value &&
+    source === 'webcam' &&
+    state.value === 'running' &&
+    (round.value.phase === 'ready' || round.value.phase === 'paused') &&
+    hint.value !== 'ok',
+);
+let viewOn = false;
+let stopAppWatch: (() => void) | null = null;
+function watchApp(): void {
+  const link = inApp && source === 'webcam' ? getNativeLink() : null;
+  stopAppWatch =
+    link?.subscribe((m) => {
+      if (m.t === 'flat') flat.value = m.on;
+      else if (m.t === 'view' && viewOn) appView.value = m;
+    }) ?? null;
+}
+function wantView(on: boolean): void {
+  if (!inApp || source !== 'webcam' || on === viewOn) return;
+  viewOn = on;
+  getNativeLink()?.send({ t: 'view', on });
+  if (!on) appView.value = null;
+}
+
 const feetHidden = ref(false);
 /** Where the player stands in the camera picture (camera play), for the guide and the overlay. */
 const placement = shallowRef<BodyPlacement | null>(null);
@@ -177,6 +222,7 @@ let removeHook: (() => void) | null = null;
 let scripted: Partial<BodyState> | null = null; // dev tests only
 let disposed = false;
 
+const share = new TrackerShare();
 const bodyLog = createBodyLog();
 function bodyState(): BodyState {
   const s = keyboard?.getState() ?? camera?.getState() ?? NO_BODY;
@@ -268,6 +314,7 @@ async function startCamera(): Promise<void> {
   c.subscribe((frame) => {
     hint.value = scripted?.hint ?? frame.state.hint;
     readyProgress.value = frame.state.readyProgress;
+    updateHelp(bodyState());
     bodyLog.note(frame.state);
     frame.events.forEach(onMove);
   });
@@ -352,11 +399,27 @@ function updateHud(): void {
   const body = bodyState();
   feetHidden.value = body.joints !== null && !feetVisible(body);
   if (!keyboard) hint.value = body.hint; // also changes when results stop arriving
+  updateHelp(body);
+  wantView(
+    state.value === 'running' &&
+      !['countdown', 'playing'].includes(round.value.phase) &&
+      (hint.value !== 'ok' || previewTarget.value !== null),
+  );
   if (camera) {
     const snap = camera.getStatsSnapshot();
     people.value = camera.getPlayerLock();
     welcomeBack(camera);
     const running = state.value === 'running';
+    // Only this device's own camera shares its chip with the picture; a TV's phone does not.
+    const own = snap.stats.native;
+    if (running && own && own.delegate !== 'phone') {
+      const most = share.update(
+        { hz: snap.stats.trackingHz, delayMs: own.delayP50Ms },
+        !['countdown', 'playing'].includes(round.value.phase),
+        performance.now(),
+      );
+      if (most !== null) stage.giveWay(most);
+    }
     stage.setTrackingHz(trackerRateForQuality(snap, running));
     diag.value = buildDiagnostics({
       snap,
@@ -580,6 +643,7 @@ onMounted(async () => {
     });
   }
   watchPhoneLink();
+  watchApp();
   await startCamera();
 });
 
@@ -591,6 +655,8 @@ onBeforeUnmount(() => {
   if (timer) clearInterval(timer);
   removeHook?.();
   stopLinkWatch?.();
+  wantView(false);
+  stopAppWatch?.();
   phone.stop();
   camera?.stop();
   // The phone stays connected for the next game; "Change camera" ends it.
@@ -817,16 +883,14 @@ onBeforeUnmount(() => {
         ref="cameraSink"
         :class="{
           'embedded-preview': !!previewTarget,
-          'setup-preview':
-            !previewTarget &&
-            source === 'webcam' &&
-            state === 'running' &&
-            (round.phase === 'ready' || round.phase === 'paused') &&
-            hint !== 'ok',
+          'setup-preview': setupPicture,
+          'app-preview': setupPicture && inApp,
         }"
         class="camera-sink"
         aria-hidden="true"
-      ></div>
+      >
+        <img v-if="appView" :src="appView.data" :class="{ mirror: appView.mirror }" alt="" />
+      </div>
     </Teleport>
     <section v-if="phoneDown" class="rescan" data-testid="phone-down" role="status">
       <p>Phone disconnected &mdash; reconnecting…</p>
@@ -884,7 +948,7 @@ onBeforeUnmount(() => {
       >
         Find me again
       </button>
-      <progress v-if="hint === 'stand_still'" max="1" :value="readyProgress"></progress>
+      <CameraHelpView />
     </p>
     <p
       v-else-if="

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import { PositionGuide, usePlacement, vFitScreen, type PanelRow } from '@mp/game-kit';
+import { CameraHelp, PositionGuide, usePlacement, vFitScreen, type PanelRow } from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
 import { easy, mode, modes, party, practice } from './mode';
 import PartyScreens from './PartyScreens.vue';
@@ -39,7 +39,7 @@ const camera = computed(
   () =>
     ({
       no_body: 'Step into view',
-      stand_still: 'Stand still · ' + Math.round((props.progress ?? 0) * 100) + '%',
+      stand_still: 'Stand still',
       step_back: 'Step back so your hips show',
       come_closer: 'Move a little closer',
       ok: props.phase === 'finished' ? 'Raise a hand to run again' : 'Raise a hand to start',
@@ -170,6 +170,7 @@ const charge = computed(() =>
         </div>
         <p v-if="body" class="camera" data-testid="sky-camera" :class="{ ok: hint === 'ok' }">
           {{ camera }}
+          <CameraHelp />
         </p>
         <div class="modes" role="group" aria-label="Run difficulty">
           <button
@@ -596,11 +597,14 @@ kbd {
   height: 100%;
   opacity: 0.85;
 }
-.picture :deep(video) {
+.picture :deep(video),
+.picture :deep(img) {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.picture :deep(video) {
   transform: scaleX(-1);
 }
 .body-play .guide {

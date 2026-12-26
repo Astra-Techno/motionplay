@@ -8,7 +8,6 @@ import {
 } from '../tracking/pipeline';
 import type { TrackingStats } from '../tracking/frameScheduler';
 import { BodyMotion, type BodyMotionOptions } from './bodyMotion';
-import { defaultBodyConfig } from './config';
 import { PlayerLock, type PlayerLockConfig, type PlayerLockView } from './playerLock';
 import type { BodyDetection, BodyFrame, BodySide, BodyState } from './types';
 
@@ -16,6 +15,7 @@ export * from './types';
 export * from './config';
 export * from './bodyMotion';
 export * from './skeleton';
+export * from './standStill';
 export * from './swing';
 export * from './bat';
 export * from './session';
@@ -47,7 +47,7 @@ export interface BodyTracking {
   /** Let another person take over again (by stepping in after the player left, or raising a hand). */
   unlockPlayer(): void;
   getPlayerLock(): PlayerLockView;
-  /** Ends moves when results stop arriving; call regularly. */
+  /** Ends moves when results stop arriving; call regularly, on the clock of `arrivedMs`. */
   tick(nowMs: number): BodyState;
   getState(): BodyState;
   getStats(): { readonly scheduler: TrackingStats | null; readonly fallbackReason: string | null };
@@ -62,10 +62,16 @@ export function createBodyTracking(
     ...(options.motion?.batting || options.motion?.dancing ? { sideOn: true } : {}),
     ...options.playerLock,
   });
-  const lostMs = options.motion?.config?.lostMs ?? defaultBodyConfig.lostMs;
+  /**
+   * How late the newest reading was. Readings carry the time the picture was taken; silence counts
+   * from when the last one arrived. Without this, a phone whose readings take 0.4 s to arrive
+   * looks gone at every tick, and nobody is ever measured.
+   */
+  let lateMs = 0;
   const listeners = new Set<(f: BodyFrame) => void>();
   const pipeline = options.pipeline ?? localPipeline(provider, options);
   pipeline.subscribe((result) => {
+    lateMs = Math.max(0, (result.arrivedMs ?? result.timestampMs) - result.timestampMs);
     const pick = lock.pick(result.detections, result.timestampMs);
     if (pick.switched) motion.reset(); // someone else: measure their standing pose
     const sample = motion.update(pick.detection, result.timestampMs);
@@ -100,8 +106,8 @@ export function createBodyTracking(
     unlockPlayer: () => lock.unlock(),
     getPlayerLock: () => lock.getView(),
     tick(nowMs) {
-      lock.tick(nowMs, lostMs);
-      return motion.tick(nowMs);
+      lock.tick(nowMs - lateMs, motion.lostMs());
+      return motion.tick(nowMs - lateMs);
     },
     getState: () => motion.getState(),
     getStats: () => pipeline.getStats(),
