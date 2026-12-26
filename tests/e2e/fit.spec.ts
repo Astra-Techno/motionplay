@@ -74,6 +74,13 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'Cricket swing test title',
+    open: async (page) => {
+      await page.goto('/play/cricket?source=keyboard&renderer=webgl');
+      await expect(page.getByTestId('cricket-start')).toBeVisible({ timeout: 30000 });
+    },
+  },
+  {
     name: 'party: next player',
     open: openParty,
   },

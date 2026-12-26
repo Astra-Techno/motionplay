@@ -7,6 +7,7 @@ import {
   defaultMotionConfig,
   type BodyDetection,
   type BodyFrame,
+  type BodySide,
   type BodyState,
   type BodyTracking,
   type DelegateMode,
@@ -46,6 +47,8 @@ export interface BodyCamera {
   subscribe(listener: (frame: BodyFrame) => void): () => void;
   getState(): BodyState;
   recentre(): void;
+  /** Games with `batting`: the hand the player bats with; null lets their stance decide. */
+  setBattingSide(side: BodySide | null): void;
   /** Keep following the current player only, so people walking past are ignored. */
   lockPlayer(): void;
   /** Let someone else become the player again. */
@@ -58,7 +61,12 @@ export interface BodyCamera {
 
 export function createBodyCamera(
   source: 'webcam' | 'phone',
-  options: { delegate?: DelegateMode; trackers?: number; positionSteering?: boolean } = {},
+  options: {
+    delegate?: DelegateMode;
+    trackers?: number;
+    positionSteering?: boolean;
+    batting?: boolean;
+  } = {},
 ): BodyCamera {
   const backendOptions = {
     delegateMode: options.delegate ?? 'auto',
@@ -107,7 +115,10 @@ export function createBodyCamera(
             duckEnter: 0.35,
           },
         }
-      : { mirror },
+      : options.batting
+        ? // A batter crouches over the bat for a long time: never measured again because of it.
+          { mirror, batting: true, config: { heightHoldMaxMs: Infinity } }
+        : { mirror },
     backendOptions,
     ...(phone ? { pipeline: phone } : native ? { pipeline: native } : {}),
   });
@@ -235,6 +246,7 @@ export function createBodyCamera(
     subscribe: (listener) => tracking.subscribe(listener),
     getState: () => tracking.getState(),
     recentre: () => tracking.recentre(),
+    setBattingSide: (side) => tracking.setBattingSide(side),
     lockPlayer: () => tracking.lockPlayer(),
     unlockPlayer: () => tracking.unlockPlayer(),
     getPlayerLock: () => tracking.getPlayerLock(),

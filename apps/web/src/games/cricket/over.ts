@@ -1,0 +1,281 @@
+/**
+ * The swing test: six balls, one after the other. Pure; time comes in as durations.
+ *
+ * Every ball ends as perfect, early, late or missed, by when the bat met it. The camera, the Wi-Fi
+ * and the TV each add a little delay that nobody can see, so the test learns it from the swings:
+ * what a player does again and again counts as on time.
+ */
+import type { BodySide } from '@mp/game-kit';
+import { bounceZ, delivery, shotAt, type Shot, type Vec } from './flight';
+
+export const ballsInTest = 6;
+export type Pace = 'slow' | 'medium' | 'fast';
+/** From the bowler's hand to the bat. */
+export const flightMs: Readonly<Record<Pace, number>> = { slow: 1900, medium: 1500, fast: 1150 };
+export const runUpMs = 1700;
+/** Before the first ball, and how long the result of a ball stays. */
+const firstWaitMs = 1500;
+const cardMs = 3000;
+
+/** How far off (ms) still counts as perfect, and as touching the ball at all. */
+export const perfectMs = 110;
+export const contactMs = 300;
+/** Waiting this much longer for a swing that is still on its way from the phone. */
+const graceMs = 220;
+/** The batter's bat needs this long to come down: a swing seen now meets the ball then. */
+export const strikeMs = 110;
+/** After the ball by more than this, a swing has nothing to do with it. */
+const tooLateMs = 1000;
+/** The delay to begin with, until this player's swings show theirs. */
+export const delayStart = 90;
+const delayMin = -60,
+  delayMax = 380;
+
+export type Verdict = 'perfect' | 'early' | 'late' | 'missed';
+
+export interface SwingIn {
+  /** On the test's own clock. */
+  readonly at: number;
+  readonly side: BodySide;
+  readonly path: string;
+  /** Read again when the ball is hit: it still rises during the swing. */
+  power(): number;
+}
+
+export interface BallResult {
+  readonly n: number;
+  readonly verdict: Verdict;
+  /** After the ball (+) or before it (-), without the learned delay; null when nobody swung. */
+  readonly off: number | null;
+  /** The same as measured, delay included. */
+  readonly raw: number | null;
+  readonly power: number;
+  readonly path: string;
+  readonly runs: number;
+  /** When the ball should have been hit, on the test's clock. */
+  readonly arrival: number;
+  readonly delay: number;
+}
+
+export type Phase = 'wait' | 'runup' | 'flight' | 'shot' | 'past' | 'done';
+
+export interface OverEvents {
+  release?(): void;
+  bounce?(): void;
+  /**
+   * The player swung. `off` is how far from the right moment, null without a ball; `inMs` when the
+   * bat will meet the ball, null when it cannot any more.
+   */
+  swing?(off: number | null, inMs: number | null): void;
+  /** The bat met the ball. */
+  hit?(result: BallResult): void;
+  /** The ball is decided: hit or missed. */
+  result?(result: BallResult): void;
+}
+
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+
+export class Over {
+  clock = 0;
+  phase: Phase = 'wait';
+  readonly results: BallResult[] = [];
+  /** Swings while no ball was on its way. */
+  spare = 0;
+  delay: number;
+  side: BodySide;
+  pace: Pace;
+  shot: Shot | null = null;
+  private since = 0;
+  private releasedAt = 0;
+  private bounced = false;
+  private hitAt = 0;
+  private pending: SwingIn | null = null;
+  private meetAt = 0;
+  /** The swing nearest to this ball that did not reach it. */
+  private wide: { raw: number; path: string; power: number } | null = null;
+
+  constructor(
+    options: { side?: BodySide; pace?: Pace; delay?: number } = {},
+    private readonly events: OverEvents = {},
+  ) {
+    this.side = options.side ?? 'right';
+    this.pace = options.pace ?? 'medium';
+    this.delay = options.delay ?? delayStart;
+  }
+
+  /** The ball being bowled or just decided, 1 to 6. */
+  get number(): number {
+    const decided = this.phase === 'shot' || this.phase === 'past' || this.phase === 'done';
+    return Math.min(ballsInTest, this.results.length + (decided ? 0 : 1));
+  }
+  get runs(): number {
+    return this.results.reduce((sum, r) => sum + r.runs, 0);
+  }
+  /** When the ball now in the air should be hit. */
+  get arrival(): number {
+    return this.releasedAt + flightMs[this.pace];
+  }
+  /** Ms since the run-up began, or since the ball was released. */
+  get age(): number {
+    return this.clock - this.since;
+  }
+  /** Seconds since the bat met the ball. */
+  get shotAge(): number {
+    return (this.clock - this.hitAt) / 1000;
+  }
+  /** The ball in the air; null while the bowler has it. */
+  get ball(): Vec | null {
+    if (this.phase === 'shot' && this.shot) return shotAt(this.shot, this.shotAge);
+    if (this.phase === 'flight' || this.phase === 'past')
+      return delivery(this.clock - this.arrival, flightMs[this.pace], this.side);
+    return null;
+  }
+
+  advance(ms: number): void {
+    this.clock += ms;
+    switch (this.phase) {
+      case 'wait':
+        if (this.age >= firstWaitMs) this.enter('runup');
+        break;
+      case 'runup':
+        if (this.age >= runUpMs) {
+          this.enter('flight');
+          this.releasedAt = this.clock;
+          this.bounced = false;
+          this.pending = this.wide = null;
+          this.events.release?.();
+        }
+        break;
+      case 'flight':
+        this.fly();
+        break;
+      case 'shot':
+      case 'past':
+        if (this.age >= cardMs) this.enter(this.results.length >= ballsInTest ? 'done' : 'runup');
+        break;
+    }
+  }
+
+  /** The game stopped in the middle of a ball: it is bowled again. */
+  restart(): void {
+    if (this.phase === 'flight' || this.phase === 'runup') this.enter('wait');
+  }
+
+  swing(s: SwingIn): void {
+    if (this.phase !== 'flight') {
+      if (this.phase !== 'shot') this.events.swing?.(null, null);
+      // The end of a hit's follow-through, or a swing for fun.
+      if (this.phase === 'runup' || this.phase === 'wait') this.spare++;
+      else if (this.phase === 'past') this.tooLate(s);
+      return;
+    }
+    if (this.pending) return;
+    const raw = s.at - this.arrival;
+    if (Math.abs(raw - this.delay) <= contactMs) {
+      this.pending = s;
+      // An early swing waits for its ball.
+      this.meetAt = Math.max(this.clock + strikeMs, this.arrival + Math.min(0, this.delay));
+      this.events.swing?.(raw - this.delay, this.meetAt - this.clock);
+      return;
+    }
+    this.events.swing?.(raw - this.delay, null);
+    if (!this.wide || Math.abs(raw - this.delay) < Math.abs(this.wide.raw - this.delay))
+      this.wide = { raw, path: s.path, power: s.power() };
+  }
+
+  /** The ball is gone, but it was meant for it: "too late" says more than "no swing". */
+  private tooLate(s: SwingIn): void {
+    const r = this.results.at(-1)!;
+    const raw = s.at - r.arrival;
+    if (r.raw !== null || raw - r.delay > tooLateMs) return;
+    const now = { ...r, raw, off: raw - r.delay, power: s.power(), path: s.path };
+    this.results[this.results.length - 1] = now;
+  }
+
+  private enter(phase: Phase): void {
+    this.phase = phase;
+    this.since = this.clock;
+  }
+
+  private fly(): void {
+    const late = this.clock - this.arrival;
+    if (!this.bounced && delivery(late, flightMs[this.pace], this.side).z <= bounceZ) {
+      this.bounced = true;
+      this.events.bounce?.();
+    }
+    if (this.pending) {
+      if (this.clock >= this.meetAt) this.meet(this.pending);
+      return;
+    }
+    if (late <= this.delay + contactMs + graceMs) return;
+    const w = this.wide;
+    this.finish('past', {
+      verdict: 'missed',
+      raw: w?.raw ?? null,
+      power: w?.power ?? 0,
+      path: w?.path ?? '',
+      runs: 0,
+    });
+  }
+
+  private meet(s: SwingIn): void {
+    const raw = s.at - this.arrival;
+    const off = raw - this.delay;
+    const power = s.power();
+    const from = delivery(this.clock - this.arrival, flightMs[this.pace], this.side);
+    const { verdict, runs, shot } = play(off, power, from, this.side);
+    this.shot = shot;
+    this.hitAt = this.clock;
+    this.finish('shot', { verdict, raw, power, path: s.path, runs });
+    this.events.hit?.(this.results.at(-1)!);
+  }
+
+  private finish(
+    phase: 'shot' | 'past',
+    r: Pick<BallResult, 'verdict' | 'raw' | 'power' | 'path' | 'runs'>,
+  ): void {
+    const result: BallResult = {
+      ...r,
+      n: this.results.length + 1,
+      off: r.raw === null ? null : r.raw - this.delay,
+      arrival: this.arrival,
+      delay: this.delay,
+    };
+    this.results.push(result);
+    this.learn(r.raw);
+    this.enter(phase);
+    this.events.result?.(result);
+  }
+
+  /** A third of the way to this swing; one far off says nothing about the delay. */
+  private learn(raw: number | null): void {
+    if (raw === null || Math.abs(raw - this.delay) > contactMs * 1.3) return;
+    this.delay = clamp(this.delay + 0.35 * (raw - this.delay), delayMin, delayMax);
+  }
+}
+
+const pastTheRope = 52;
+
+/** What the timing and the power make of a ball: early goes to the leg side, late behind. */
+export function play(
+  off: number,
+  power: number,
+  from: Vec,
+  side: BodySide,
+): { verdict: Verdict; runs: number; shot: Shot } {
+  const m = side === 'right' ? 1 : -1;
+  const by = Math.abs(off);
+  if (by <= perfectMs) {
+    const turn = (off / perfectMs) * 16 * m;
+    if (power >= 0.45)
+      return { verdict: 'perfect', runs: 6, shot: { from, turn, loft: 36, far: 62 } };
+    if (power >= 0.12)
+      return { verdict: 'perfect', runs: 4, shot: { from, turn, loft: 8, far: pastTheRope } };
+    return { verdict: 'perfect', runs: 2, shot: { from, turn, loft: 6, far: 27 } };
+  }
+  const worse = (by - perfectMs) / (contactMs - perfectMs);
+  const verdict = off < 0 ? 'early' : 'late';
+  const turn = (off < 0 ? -22 - 50 * worse : 24 + 90 * worse) * m;
+  const runs = worse < 0.6 && power >= 0.3 ? 2 : 1;
+  return { verdict, runs, shot: { from, turn, loft: 6, far: runs === 2 ? 26 : 14 } };
+}

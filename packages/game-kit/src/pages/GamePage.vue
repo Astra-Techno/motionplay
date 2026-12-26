@@ -6,6 +6,7 @@ import {
   parseDelegateMode,
   type BodyEvent,
   type BodyPlacement,
+  type BodySide,
   type BodyState,
   type PlayerLockView,
 } from '@mp/motion-core';
@@ -169,6 +170,8 @@ let stage: Stage | null = null;
 let runtime: GameRuntime | null = null;
 let cleanUp: (() => void) | null = null;
 let camera: BodyCamera | null = null;
+/** Picked by the game before or after the camera starts. */
+let battingSide: BodySide | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 let removeHook: (() => void) | null = null;
 let scripted: Partial<BodyState> | null = null; // dev tests only
@@ -242,6 +245,7 @@ async function startCamera(): Promise<void> {
   try {
     c = createBodyCamera(source, {
       positionSteering: entry.positionSteering === true,
+      batting: entry.batting === true,
       delegate: parseDelegateMode(route.query['delegate']),
       ...(trackers ? { trackers } : {}),
     });
@@ -256,6 +260,7 @@ async function startCamera(): Promise<void> {
   }
   phone.watch();
   camera = c;
+  c.setBattingSide(battingSide);
   applyPlayerLock();
   state.value = 'starting';
   c.subscribe((frame) => {
@@ -436,6 +441,10 @@ async function startGame(s: Stage): Promise<void> {
     get remainingMs() {
       return r.getView().remainingMs;
     },
+    get health() {
+      const d = diag.value;
+      return d && { fps: d.fps, readingsPerSecond: d.processedHz, modelMs: d.inferenceMs };
+    },
     onRoundStart: r.onRoundStart,
     onRoundEnd: r.onRoundEnd,
     onFrame: r.onFrame,
@@ -444,6 +453,10 @@ async function startGame(s: Stage): Promise<void> {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    setBattingSide(side) {
+      battingSide = side;
+      camera?.setBattingSide(side);
+    },
     get muted() {
       return sounds.muted;
     },

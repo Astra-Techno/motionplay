@@ -1,0 +1,35 @@
+import { reactive } from 'vue';
+import type { BodySide, BattingState } from '@mp/game-kit';
+import type { BallResult, Phase } from './over';
+import type { Explained } from './explain';
+
+/** The hands' speed around one ball, as points for a small picture: x 0..1, y 0..1 (1 is fast). */
+export interface Trace {
+  readonly line: string;
+  /** Moments with the hands out of view, as stretches of x. */
+  readonly gaps: readonly (readonly [from: number, to: number])[];
+}
+export interface BallRow {
+  readonly result: BallResult;
+  readonly said: Explained;
+  readonly trace: Trace | null;
+}
+
+/** What the overlay shows. The game writes it; Vue only redraws what changed. */
+export const hud = reactive({
+  ball: 1,
+  runs: 0,
+  phase: 'wait' as Phase,
+  rows: [] as BallRow[],
+  /** The hand the player bats with, and whether the stance showed it. */
+  side: 'right' as BodySide,
+  sideKnown: false,
+  hands: 'no_body' as BattingState['hands'],
+  /** Goes up with every swing the camera sees, so a swing before the test shows at once. */
+  seenSwings: 0,
+  /** The delay learned from the swings, ms. */
+  delay: 0,
+  advice: '',
+  /** The whole test as text, for the QR code. */
+  record: '',
+});

@@ -1,0 +1,279 @@
+// @vitest-environment jsdom
+/**
+ * Plays the whole swing test on the kit's real round flow, with a made-up batter whose pose goes
+ * through the real body tracking. Babylon's NullEngine draws nothing; there is no camera.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp, h, nextTick, reactive } from 'vue';
+import type { Game } from '@mp/game-kit';
+import { explain } from '../../apps/web/src/games/cricket/explain';
+import type { BallRow } from '../../apps/web/src/games/cricket/hud';
+import type { BallResult } from '../../apps/web/src/games/cricket/over';
+import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
+import { BodyMotion } from '../../packages/motion-core/src';
+import {
+  batter,
+  quiet,
+  seeded,
+  swings,
+  type Batter,
+} from '../../packages/motion-core/test/fixtures/batter';
+import { fakeStage, noCanvas } from './helpers/nullStage';
+
+const { default: cricket } = await import('../../apps/web/src/games/cricket/game');
+const { hud } = await import('../../apps/web/src/games/cricket/hud');
+const { settings } = await import('../../apps/web/src/games/cricket/settings');
+const { flightMs, runUpMs } = await import('../../apps/web/src/games/cricket/over');
+const { default: CricketHUD } = await import('../../apps/web/src/games/cricket/CricketHUD.vue');
+
+let clock = 1000;
+/** Every batting hand that was on the screen during the last test. */
+const handsShown = new Set<string>();
+async function start(cameraControls: boolean) {
+  const r = new GameRuntime(
+    {},
+    {
+      seed: 4,
+      autoResumeMs: 1200,
+      onError: (e) => {
+        throw e;
+      },
+    },
+  );
+  const stage = fakeStage(true);
+  const chosen: unknown[] = [];
+  const game = {
+    cameraControls,
+    scene: stage.scene,
+    stage,
+    muted: false,
+    get score() {
+      return r.score;
+    },
+    get player() {
+      return r.player;
+    },
+    get phase() {
+      return r.getView().phase;
+    },
+    onRoundStart: r.onRoundStart,
+    onRoundEnd: r.onRoundEnd,
+    onFrame: r.onFrame,
+    onAnyFrame: r.onAnyFrame,
+    onMove: r.onMove,
+    onAnyMove: r.onAnyMove,
+    addScore: r.addScore,
+    finish: r.finish,
+    random: r.random,
+    playSound: () => undefined,
+    loadSounds: () => Promise.resolve(),
+    setBattingSide: (side: unknown) => void chosen.push(side),
+  } as unknown as Game;
+  const stop = (await cricket.setup(game)) as () => void;
+  return { r, stop, chosen };
+}
+
+beforeAll(noCanvas);
+beforeEach(() => {
+  clock = 1000;
+  vi.spyOn(performance, 'now').mockImplementation(() => clock);
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('no files here')));
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  Object.assign(settings, { hand: 'auto', pace: 'slow', delay: 90 });
+  Object.assign(hud, { seenSwings: 0, side: 'right' });
+});
+afterEach(() => vi.restoreAllMocks());
+
+/** A player who swings `late` ms after each ball, seen by a camera `lag` ms behind. */
+async function playTest(
+  b: Batter,
+  late: number,
+  swingsAt: (ball: number) => boolean,
+  lag = 110,
+  every = 47,
+  lost: (n: number) => boolean = () => false,
+) {
+  const { r, stop } = await start(true);
+  const motion = new BodyMotion({ batting: true });
+  let swingFrom: number | null = null;
+  let planned = 0;
+  let nextPose = 0;
+  let count = 0;
+  const rnd = seeded(9);
+  handsShown.clear();
+  const waiting: { at: number; pose: ReturnType<typeof batter> }[] = [];
+  r.requestStart();
+  for (let i = 0; i < 6000 && r.getView().phase !== 'finished'; i++) {
+    clock += 16;
+    if (hud.phase === 'runup' && planned < hud.ball) {
+      planned = hud.ball;
+      // The drive meets the ball 1000 ms into its path.
+      if (swingsAt(hud.ball)) swingFrom = clock + runUpMs + flightMs.slow + late - 1000;
+    }
+    if (clock >= nextPose) {
+      nextPose = clock + every; // 47: about 21 readings a second
+      const ms = swingFrom === null ? -1 : clock - swingFrom;
+      const pose =
+        ms >= 0 && ms < 1500
+          ? batter(swings['drive']!, ms, clock, b, rnd)
+          : batter(quiet['stand']!, 0, clock, b, rnd);
+      waiting.push({ at: clock + lag, pose });
+    }
+    while (waiting[0] && waiting[0].at <= clock) {
+      const { pose } = waiting.shift()!;
+      const seen = lost(count++) ? null : pose;
+      for (const e of motion.update(seen, pose.timestampMs).events) r.move(e);
+    }
+    if (r.getView().phase === 'ready' && motion.getState().hint === 'ok') r.requestStart();
+    r.tick(motion.getState(), 16);
+    if (hud.sideKnown) handsShown.add(hud.side);
+  }
+  stop();
+  return r;
+}
+
+describe('Cricket Swing Test', () => {
+  it('is played from a side-on stance with the far shoulder hidden, right- and left-handed', async () => {
+    for (const side of ['right', 'left'] as const) {
+      const far =
+        side === 'right'
+          ? (['rightShoulder', 'rightHip', 'rightWrist'] as const)
+          : (['leftShoulder', 'leftHip', 'leftWrist'] as const);
+      const r = await playTest({ side, hide: () => far, noise: 0 }, 60, () => true);
+      expect(r.getView().phase).toBe('finished');
+      expect(hud.side).toBe(side);
+      expect(hud.rows).toHaveLength(6);
+      expect(hud.rows.map((b) => b.result.verdict)).toEqual(Array(6).fill('perfect'));
+      expect(r.score).toBe(hud.runs);
+      expect(hud.record).toContain(`${side} (stance)`);
+      expect(hud.rows[0]!.said.rate).toBeGreaterThan(17);
+    }
+  });
+
+  it('counts the swings of a phone in a dark room: 7 noisy readings a second, some lost', async () => {
+    for (const side of ['right', 'left'] as const) {
+      await playTest(
+        { side, noise: 1.5 },
+        60,
+        () => true,
+        150,
+        143,
+        (n) => n % 9 === 4,
+      );
+      expect(hud.rows).toHaveLength(6);
+      const hits = hud.rows.filter((b) => b.result.verdict !== 'missed');
+      expect(hits.length, hud.record).toBeGreaterThanOrEqual(5);
+      expect(hud.rows[0]!.said.rate).toBeLessThan(9);
+      expect([...handsShown]).toEqual([side]);
+    }
+  });
+
+  it('explains the balls nobody swung at, and a player who swings late learns the delay', async () => {
+    await playTest({}, 300, (ball) => ball !== 2);
+    expect(hud.rows[0]!.result.verdict).toBe('late');
+    expect(hud.rows[1]).toMatchObject({ result: { verdict: 'missed' }, said: { why: 'noSwing' } });
+    expect(hud.rows[5]!.result.verdict).toBe('perfect');
+    expect(settings.delay).toBeGreaterThan(200);
+    expect(hud.rows[0]!.trace!.line).toMatch(/^M/);
+  });
+
+  it('is played with the F key, and pauses without losing a ball', async () => {
+    const { r, stop, chosen } = await start(false);
+    const ok = { ...NO_BODY, hint: 'ok' as const, readyProgress: 1 };
+    r.requestStart();
+    let pressed = 0,
+      paused = false;
+    for (let i = 0; i < 6000 && r.getView().phase !== 'finished'; i++) {
+      clock += 16;
+      const away = hud.ball === 2 && hud.phase === 'flight' && !paused;
+      if (away) {
+        paused = true;
+        for (let k = 0; k < 60; k++) {
+          clock += 16;
+          r.tick({ ...ok, hint: 'no_body' }, 16);
+        }
+        expect(r.getView().phase).toBe('paused');
+        r.requestStart();
+      }
+      r.tick(ok, 16);
+      if (hud.phase === 'flight' && pressed < hud.ball && i % 40 === 0) {
+        pressed = hud.ball;
+        r.move({ type: 'punch', hand: 'right', direction: 'forward', sequence: i, timestampMs: 0 });
+      }
+    }
+    expect(hud.rows).toHaveLength(6);
+    expect(hud.rows.every((b) => b.said.rate === null && b.trace === null)).toBe(true);
+    expect(chosen).toEqual([null]);
+    stop();
+  });
+
+  it('shows the score, the camera, the speed of the ball, and what came of it', async () => {
+    const props = reactive({ phase: 'playing', source: 'phone', hint: 'ok', progress: 1 });
+    const el = document.createElement('div');
+    const app = createApp({ render: () => h(CricketHUD, { ...props }) });
+    app.mount(el);
+    const part = (id: string) => el.querySelector(`[data-testid="cricket-${id}"]`);
+    const text = (id: string) => part(id)?.textContent?.replace(/\s+/g, ' ').trim();
+    const ball = (n: number, verdict: string, off: number | null, power: number, runs: number) => {
+      const result = { n, verdict, off, raw: off, power, path: '', runs, arrival: 0, delay: 0 };
+      return { result, said: explain(result as BallResult, null), trace: null } as BallRow;
+    };
+    const rows = [ball(1, 'perfect', 20, 0.94, 6), ball(2, 'missed', null, 0, 0)];
+    Object.assign(hud, { phase: 'runup', ball: 1, runs: 0, rows: [], hands: 'ok' });
+    settings.pace = 'medium';
+    await nextTick();
+    expect(text('score')).toContain('0 runs6 balls left');
+    expect(text('sign')).toBe('Motion locked');
+    expect(text('speed')).toBe('Medium ball42 km/h');
+    hud.hands = 'hidden';
+    await nextTick();
+    expect(text('sign')).toBe('I cannot see your hands');
+    Object.assign(hud, { phase: 'shot', runs: 6, rows: rows.slice(0, 1) });
+    await nextTick();
+    expect(text('score')).toContain('5 balls left');
+    expect(text('verdict')).toMatch(/PERFECT!.*6 runs.*Early.*Late.*Power.*94%/);
+    expect(text('moti')).toContain('அடேங்கப்பா!');
+    expect(part('speed')).toBeNull();
+    Object.assign(hud, { phase: 'past', rows });
+    await nextTick();
+    expect(text('verdict')).toContain('MISSED');
+    expect(text('verdict')).not.toContain('Power');
+    app.unmount();
+  });
+
+  it('shows what the camera sees before the start, and all six balls after it', async () => {
+    const props = reactive({ phase: 'ready', source: 'webcam', hint: 'ok', progress: 1 });
+    const el = document.createElement('div');
+    document.body.append(el);
+    let started = 0;
+    const app = createApp({ render: () => h(CricketHUD, { ...props, onStart: () => started++ }) });
+    app.mount(el);
+    Object.assign(hud, { hands: 'hidden', sideKnown: false, seenSwings: 0 });
+    await nextTick();
+    const checks = () => el.querySelector('[data-testid="cricket-checks"]')!;
+    expect(checks().textContent).toContain('I cannot see your hands');
+    Object.assign(hud, { hands: 'ok', sideKnown: true, side: 'left', seenSwings: 2 });
+    await nextTick();
+    expect(checks().textContent).toContain('Batting left-handed');
+    expect(checks().querySelectorAll('.ok')).toHaveLength(4);
+    // One lost reading does not change the words.
+    props.hint = 'no_body';
+    await nextTick();
+    props.hint = 'ok';
+    await nextTick();
+    expect(checks().querySelectorAll('.ok')).toHaveLength(4);
+    el.querySelector<HTMLElement>('[data-testid="cricket-hand"]')!.click();
+    expect(settings.hand).toBe('right');
+    el.querySelector<HTMLElement>('[data-testid="cricket-start"]')!.click();
+    expect(started).toBe(1);
+    app.unmount();
+    await playTest({}, 60, (ball) => ball < 5);
+    const after = createApp({ render: () => h(CricketHUD, { ...props, phase: 'finished' }) });
+    after.mount(el);
+    await nextTick();
+    const text = el.querySelector('[data-testid="cricket-results"]')!.textContent!;
+    expect(text).toContain('I saw no swing');
+    expect(el.querySelectorAll('.balls li')).toHaveLength(6);
+    after.unmount();
+  });
+});

@@ -784,7 +784,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   const palm = new Vector3();
   let withCamera = false;
   /** The hands in the court, as drawn in the last frame; null with the keyboard. */
-  function hands(): { both: P3; lead: P3 } | null {
+  function hands(): { both: P3; lead: P3; left: P3; right: P3 } | null {
     if (!withCamera) return null;
     for (const n of [root, hips, torso]) n.computeWorldMatrix(true);
     for (const side of ['left', 'right'] as const) {
@@ -798,6 +798,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
       both: { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2, z: (l.z + r.z) / 2 },
       // A smash is hit high and in front: the hand that is more so hits.
       lead: l.y + 0.4 * l.z > r.y + 0.4 * r.z ? l : r,
+      left: l,
+      right: r,
     };
   }
 
@@ -1041,6 +1043,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     hands,
     wear,
     meshes,
+    /** The soft disc under the feet; it lies in the scene, not under `root`. */
+    shadow,
     /** True when the sculpted player is in use (false: simple shapes). */
     get modelled() {
       return modelled;

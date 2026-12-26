@@ -1,6 +1,6 @@
 /** What a game is, and what the kit gives it. Games need nothing else. */
 import type { Scene } from '@babylonjs/core/scene';
-import type { BodyEvent, BodyState, SessionPhase } from '@mp/motion-core';
+import type { BodyEvent, BodySide, BodyState, SessionPhase } from '@mp/motion-core';
 import type { Stage } from '../stage/createStage';
 import type { Band } from './band';
 
@@ -22,6 +22,11 @@ export interface GameInfo {
    * once they are back in view; no raised hand needed. The game's overlay shows the pause.
    */
   readonly autoResume?: boolean;
+  /**
+   * The player bats with an imaginary bat: two-handed swings arrive as `swing` moves, and standing
+   * side-on, with one shoulder and hip hidden, does not count as leaving the picture.
+   */
+  readonly batting?: boolean;
   readonly title: string;
   /** One short line: how to play. */
   readonly description: string;
@@ -84,6 +89,15 @@ export interface Game {
   readonly phase: SessionPhase;
   /** Session clock, independent of the smaller animation step cap. */
   readonly remainingMs: number;
+  /**
+   * How well the screen and the camera keep up right now, for a test's own record; null until the
+   * camera runs. `modelMs`: how long the phone or the computer takes to read one picture.
+   */
+  readonly health?: {
+    readonly fps: number;
+    readonly readingsPerSecond: number;
+    readonly modelMs: number;
+  } | null;
   /** The player right now; all values 0 / false while nobody is seen. */
   readonly player: BodyState;
   /** A new round begins (at 3-2-1): put everything back to the start. */
@@ -97,6 +111,8 @@ export interface Game {
   onAnyMove(callback: (move: BodyEvent) => void): void;
   onAnyFrame(callback: (dtMs: number, player: BodyState) => void): void;
   addScore(points: number): void;
+  /** Games with `batting`: the hand the player bats with; null lets their stance decide. */
+  setBattingSide(side: BodySide | null): void;
   /** Ends the round now; also ends a paused round (for example when the player walked away). */
   finish(): void;
   /** The player switched the sound off; a game's own voice must stay quiet too. */
