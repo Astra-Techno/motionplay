@@ -33,11 +33,7 @@ const length = { trunk: 0.5, upper: 0.28, fore: 0.25, thigh: 0.41, shin: 0.4 };
 
 const add = (p: P3, dir: P3, l: number, side: number): P3 => {
   const n = Math.hypot(...dir) || 1;
-  return [
-    p[0] + (side * dir[0] * l) / n,
-    p[1] + (dir[1] * l) / n,
-    p[2] + (dir[2] * l) / n,
-  ];
+  return [p[0] + (side * dir[0] * l) / n, p[1] + (dir[1] * l) / n, p[2] + (dir[2] * l) / n];
 };
 const turned = ([x, y, z]: P3, angle: number): P3 => [
   x * Math.cos(angle) - z * Math.sin(angle),

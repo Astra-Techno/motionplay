@@ -94,12 +94,14 @@ const sleeve = (from, dir, rows, round = 0.01) => {
     return smax(off - r, Math.max(rows[0][0] - s, s - rows[last][0]), round);
   };
 };
-const ring = (c, rx, rz, r, tilt = 0) => (p) => {
-  const x = p[0] - c[0],
-    z = p[2] - c[2],
-    y = p[1] - c[1] - z * tilt;
-  return Math.hypot((Math.hypot(x / rx, z / rz) - 1) * Math.min(rx, rz), y) - r;
-};
+const ring =
+  (c, rx, rz, r, tilt = 0) =>
+  (p) => {
+    const x = p[0] - c[0],
+      z = p[2] - c[2],
+      y = p[1] - c[1] - z * tilt;
+    return Math.hypot((Math.hypot(x / rx, z / rz) - 1) * Math.min(rx, rz), y) - r;
+  };
 /** A flat sole: round heel and toe, [z of the heel's middle, z of the toe's], their radii. */
 const slab = (c, z1, z2, r1, r2, half) => (p) => {
   const x = p[0] - c[0],
@@ -194,7 +196,10 @@ const blush = (p) => {
   if (p[2] < 0.05) return white;
   const cheek = Math.hypot((Math.abs(p[0]) - 0.093) / 0.04, (p[1] - (hy - 0.052)) / 0.03);
   const nose = Math.hypot(p[0] / 0.02, (p[1] - (hy - 0.034)) / 0.018);
-  const w = Math.max(0.85 * Math.exp(-(cheek ** 2)), p[2] > 0.14 ? 0.4 * Math.exp(-(nose ** 2)) : 0);
+  const w = Math.max(
+    0.85 * Math.exp(-(cheek ** 2)),
+    p[2] > 0.14 ? 0.4 * Math.exp(-(nose ** 2)) : 0,
+  );
   return mix3(white, [1.02, 0.7, 0.66], w);
 };
 parts.head = {
@@ -227,11 +232,19 @@ parts.phones = {
     { d: bandArc(0.191, 0.021, 0.0085), c: white },
     ...[1, -1].flatMap((s) => [
       { d: disc([s * (cupX - 0.012), hy - 0.012, -0.01], 0.05, 0.016, 0.014), c: [0.3, 0.3, 0.36] },
-      { d: disc([s * (cupX + 0.014), hy - 0.012, -0.01], 0.057, 0.0185, 0.013), c: white, k: 0.002 },
+      {
+        d: disc([s * (cupX + 0.014), hy - 0.012, -0.01], 0.057, 0.0185, 0.013),
+        c: white,
+        k: 0.002,
+      },
       {
         d: disc([s * (cupX + 0.0305), hy - 0.012, -0.01], 0.034, 0.0065, 0.005),
         c: (p) => {
-          const v = mix(0.8, 1.3, smooth((Math.hypot(p[1] - hy + 0.012, p[2] + 0.01) - 0.014) / 0.01));
+          const v = mix(
+            0.8,
+            1.3,
+            smooth((Math.hypot(p[1] - hy + 0.012, p[2] + 0.01) - 0.014) / 0.01),
+          );
           return [v, v, v];
         },
         k: 0.001,
@@ -329,10 +342,28 @@ parts.trim = {
   cell: 0.0066,
   keep: 0.42,
   shapes: [
-    { d: loft(0, [[0.392, 0.13, 0.114], [0.43, 0.128, 0.112], [0.462, 0.1235, 0.108]], 0.009) },
+    {
+      d: loft(
+        0,
+        [
+          [0.392, 0.13, 0.114],
+          [0.43, 0.128, 0.112],
+          [0.462, 0.1235, 0.108],
+        ],
+        0.009,
+      ),
+    },
     { d: ring([0, 0.84, -0.002], 0.056, 0.057, 0.015, 0.12), k: 0 },
     ...[1, -1].map((s) => ({
-      d: sleeve(shoulder(s), armDir(s), [[0.246, 0.0365], [0.28, 0.034]], 0.007),
+      d: sleeve(
+        shoulder(s),
+        armDir(s),
+        [
+          [0.246, 0.0365],
+          [0.28, 0.034],
+        ],
+        0.007,
+      ),
     })),
   ],
   weights: jumperWeights,
@@ -343,7 +374,11 @@ parts.trim = {
         d = armDir(s);
       return [(Math.atan2(dot(q, [d[1] * s, -d[0] * s, 0]), p[2]) / (2 * Math.PI)) * 12, 0.5, 12];
     }
-    return [(Math.atan2(p[0], p[2]) / (2 * Math.PI)) * (p[1] > 0.7 ? 14 : 34), 0.5, p[1] > 0.7 ? 14 : 34];
+    return [
+      (Math.atan2(p[0], p[2]) / (2 * Math.PI)) * (p[1] > 0.7 ? 14 : 34),
+      0.5,
+      p[1] > 0.7 ? 14 : 34,
+    ];
   },
 };
 
@@ -379,7 +414,14 @@ parts.joggers = {
     { d: legField(-1), k: 0.012 },
     { d: ell([0, 0.4, -0.004], [0.107, 0.062, 0.088]), k: 0.03 },
     ...[1, -1].map((s) => ({
-      d: loft(s * 0.068, [[0.068, 0.043, 0.046], [0.104, 0.0425, 0.0455]], 0.008),
+      d: loft(
+        s * 0.068,
+        [
+          [0.068, 0.043, 0.046],
+          [0.104, 0.0425, 0.0455],
+        ],
+        0.008,
+      ),
       c: [0.84, 0.84, 0.87],
       k: 0.006,
     })),
@@ -486,7 +528,8 @@ const lock = (pts, r, { tip = 0.25, k = 0.0065, root = 0.75 } = {}) => {
     3,
   );
   const m = line.length - 1;
-  const radius = (t) => r * (t < 0.35 ? mix(root, 1, t / 0.35) : mix(1, tip, ((t - 0.35) / 0.65) ** 1.7));
+  const radius = (t) =>
+    r * (t < 0.35 ? mix(root, 1, t / 0.35) : mix(1, tip, ((t - 0.35) / 0.65) ** 1.7));
   const lo = [0, 1, 2].map((a) => Math.min(...line.map((q) => q[a])) - r),
     hi = [0, 1, 2].map((a) => Math.max(...line.map((q) => q[a])) + r);
   const tone = 0.95 + 0.1 * ((lockCount++ * 0.618) % 1);
@@ -520,7 +563,14 @@ const lock = (pts, r, { tip = 0.25, k = 0.0065, root = 0.75 } = {}) => {
     k,
   };
 };
-const both = (pts, r, o) => [1, -1].map((s) => lock(pts.map(([x, y, z]) => [x * s, y, z]), r, o));
+const both = (pts, r, o) =>
+  [1, -1].map((s) =>
+    lock(
+      pts.map(([x, y, z]) => [x * s, y, z]),
+      r,
+      o,
+    ),
+  );
 /** The close cap of hair with the face left free. */
 const cap = (low) => {
   const outer = ell([0, hy + 0.031, hz - 0.018], [0.171, 0.168, 0.166]);
@@ -534,7 +584,11 @@ const hairWeights = (p) => {
   const y = p[1] - hy;
   const w = 1 - smooth((y + 0.155) / 0.17);
   const side = smooth((Math.abs(p[0]) - 0.03) / 0.09);
-  return blend([['head', 1]], blend([['hair_b', 1]], [['hair_' + (p[0] > 0 ? 'r' : 'l'), 1]], side), w);
+  return blend(
+    [['head', 1]],
+    blend([['hair_b', 1]], [['hair_' + (p[0] > 0 ? 'r' : 'l'), 1]], side),
+    w,
+  );
 };
 /** A soft light band around the head, as on brushed hair. */
 const hairTone = (p, _n, tone) => {
@@ -546,24 +600,145 @@ const hairTone = (p, _n, tone) => {
 };
 const up = (pts) => pts.map(([x, y, z], i) => [x, y + 0.004 * i, z]);
 const fringe = [
-  lock(up([[0.035, 0.168, 0.02], [0.005, 0.158, 0.105], [-0.05, 0.112, 0.152], [-0.098, 0.06, 0.142], [-0.128, 0.02, 0.112]]), 0.036, { tip: 0.2 }),
-  lock(up([[0.045, 0.165, 0.02], [0.03, 0.155, 0.11], [-0.008, 0.112, 0.162], [-0.055, 0.072, 0.162], [-0.09, 0.048, 0.146]]), 0.032, { tip: 0.18 }),
-  lock(up([[0.05, 0.166, 0.01], [0.062, 0.15, 0.1], [0.075, 0.112, 0.142], [0.105, 0.066, 0.13], [0.13, 0.022, 0.105]]), 0.034, { tip: 0.2 }),
-  lock(up([[0.05, 0.165, 0.02], [0.05, 0.155, 0.108], [0.052, 0.118, 0.153], [0.075, 0.08, 0.15], [0.098, 0.052, 0.134]]), 0.026, { tip: 0.18 }),
+  lock(
+    up([
+      [0.035, 0.168, 0.02],
+      [0.005, 0.158, 0.105],
+      [-0.05, 0.112, 0.152],
+      [-0.098, 0.06, 0.142],
+      [-0.128, 0.02, 0.112],
+    ]),
+    0.036,
+    { tip: 0.2 },
+  ),
+  lock(
+    up([
+      [0.045, 0.165, 0.02],
+      [0.03, 0.155, 0.11],
+      [-0.008, 0.112, 0.162],
+      [-0.055, 0.072, 0.162],
+      [-0.09, 0.048, 0.146],
+    ]),
+    0.032,
+    { tip: 0.18 },
+  ),
+  lock(
+    up([
+      [0.05, 0.166, 0.01],
+      [0.062, 0.15, 0.1],
+      [0.075, 0.112, 0.142],
+      [0.105, 0.066, 0.13],
+      [0.13, 0.022, 0.105],
+    ]),
+    0.034,
+    { tip: 0.2 },
+  ),
+  lock(
+    up([
+      [0.05, 0.165, 0.02],
+      [0.05, 0.155, 0.108],
+      [0.052, 0.118, 0.153],
+      [0.075, 0.08, 0.15],
+      [0.098, 0.052, 0.134],
+    ]),
+    0.026,
+    { tip: 0.18 },
+  ),
 ];
 const crown = [
-  ...both([[0.02, 0.172, 0.03], [0.08, 0.162, 0.02], [0.135, 0.115, 0.01], [0.16, 0.04, 0.005]], 0.035, { tip: 0.6 }),
-  ...both([[0.02, 0.175, -0.02], [0.09, 0.152, -0.05], [0.142, 0.09, -0.06], [0.158, 0.0, -0.05]], 0.038, { tip: 0.6 }),
-  ...both([[0.01, 0.17, -0.05], [0.05, 0.14, -0.115], [0.085, 0.07, -0.148], [0.095, -0.02, -0.14]], 0.04, { tip: 0.6 }),
-  lock([[0, 0.17, -0.05], [0, 0.135, -0.13], [0, 0.05, -0.165], [0, -0.04, -0.15]], 0.042, { tip: 0.6 }),
+  ...both(
+    [
+      [0.02, 0.172, 0.03],
+      [0.08, 0.162, 0.02],
+      [0.135, 0.115, 0.01],
+      [0.16, 0.04, 0.005],
+    ],
+    0.035,
+    { tip: 0.6 },
+  ),
+  ...both(
+    [
+      [0.02, 0.175, -0.02],
+      [0.09, 0.152, -0.05],
+      [0.142, 0.09, -0.06],
+      [0.158, 0.0, -0.05],
+    ],
+    0.038,
+    { tip: 0.6 },
+  ),
+  ...both(
+    [
+      [0.01, 0.17, -0.05],
+      [0.05, 0.14, -0.115],
+      [0.085, 0.07, -0.148],
+      [0.095, -0.02, -0.14],
+    ],
+    0.04,
+    { tip: 0.6 },
+  ),
+  lock(
+    [
+      [0, 0.17, -0.05],
+      [0, 0.135, -0.13],
+      [0, 0.05, -0.165],
+      [0, -0.04, -0.15],
+    ],
+    0.042,
+    { tip: 0.6 },
+  ),
 ];
 // Long: soft waves that turn out at the shoulders.
 const waves = [
-  ...both([[0.158, 0.03, 0.05], [0.172, -0.06, 0.055], [0.15, -0.13, 0.05], [0.168, -0.185, 0.045], [0.205, -0.205, 0.055]], 0.032),
-  ...both([[0.172, 0.03, -0.045], [0.192, -0.06, -0.03], [0.176, -0.14, -0.02], [0.2, -0.2, -0.015], [0.236, -0.2, -0.01]], 0.041),
-  ...both([[0.15, 0.03, -0.08], [0.168, -0.06, -0.085], [0.148, -0.145, -0.08], [0.166, -0.21, -0.085], [0.2, -0.222, -0.1]], 0.044),
-  ...both([[0.085, 0.02, -0.13], [0.1, -0.07, -0.142], [0.082, -0.15, -0.128], [0.095, -0.215, -0.135], [0.12, -0.232, -0.158]], 0.044),
-  ...both([[0.03, 0.02, -0.15], [0.036, -0.08, -0.158], [0.026, -0.155, -0.138], [0.034, -0.222, -0.142], [0.046, -0.24, -0.168]], 0.042),
+  ...both(
+    [
+      [0.158, 0.03, 0.05],
+      [0.172, -0.06, 0.055],
+      [0.15, -0.13, 0.05],
+      [0.168, -0.185, 0.045],
+      [0.205, -0.205, 0.055],
+    ],
+    0.032,
+  ),
+  ...both(
+    [
+      [0.172, 0.03, -0.045],
+      [0.192, -0.06, -0.03],
+      [0.176, -0.14, -0.02],
+      [0.2, -0.2, -0.015],
+      [0.236, -0.2, -0.01],
+    ],
+    0.041,
+  ),
+  ...both(
+    [
+      [0.15, 0.03, -0.08],
+      [0.168, -0.06, -0.085],
+      [0.148, -0.145, -0.08],
+      [0.166, -0.21, -0.085],
+      [0.2, -0.222, -0.1],
+    ],
+    0.044,
+  ),
+  ...both(
+    [
+      [0.085, 0.02, -0.13],
+      [0.1, -0.07, -0.142],
+      [0.082, -0.15, -0.128],
+      [0.095, -0.215, -0.135],
+      [0.12, -0.232, -0.158],
+    ],
+    0.044,
+  ),
+  ...both(
+    [
+      [0.03, 0.02, -0.15],
+      [0.036, -0.08, -0.158],
+      [0.026, -0.155, -0.138],
+      [0.034, -0.222, -0.142],
+      [0.046, -0.24, -0.168],
+    ],
+    0.042,
+  ),
 ];
 parts.hair_waves = {
   mat: 'hair',
@@ -582,14 +757,81 @@ parts.hair_short = {
   shapes: [
     cap(-0.09),
     ...crown,
-    ...both([[0.155, 0.045, 0.045], [0.163, 0.0, 0.058], [0.156, -0.045, 0.066]], 0.02),
-    ...both([[0.06, 0.0, -0.145], [0.07, -0.06, -0.14], [0.072, -0.115, -0.128]], 0.032, { tip: 0.2 }),
-    lock([[0, 0, -0.15], [0, -0.06, -0.148], [0, -0.125, -0.13]], 0.034, { tip: 0.2 }),
-    lock([[0.09, 0.135, 0.02], [0.075, 0.165, 0.09], [0.02, 0.142, 0.158], [-0.03, 0.1, 0.176]], 0.04, { tip: 0.16 }),
-    lock([[0.03, 0.15, 0.02], [0.01, 0.175, 0.09], [-0.045, 0.14, 0.15], [-0.092, 0.088, 0.152]], 0.042, { tip: 0.16 }),
-    lock([[-0.03, 0.15, 0.02], [-0.06, 0.165, 0.075], [-0.115, 0.12, 0.115], [-0.142, 0.06, 0.108]], 0.038, { tip: 0.16 }),
-    lock([[0.11, 0.11, 0.03], [0.12, 0.125, 0.09], [0.092, 0.092, 0.14], [0.058, 0.066, 0.158]], 0.034, { tip: 0.16 }),
-    lock([[0.12, 0.09, 0.03], [0.142, 0.085, 0.085], [0.132, 0.045, 0.115]], 0.028, { tip: 0.18 }),
+    ...both(
+      [
+        [0.155, 0.045, 0.045],
+        [0.163, 0.0, 0.058],
+        [0.156, -0.045, 0.066],
+      ],
+      0.02,
+    ),
+    ...both(
+      [
+        [0.06, 0.0, -0.145],
+        [0.07, -0.06, -0.14],
+        [0.072, -0.115, -0.128],
+      ],
+      0.032,
+      { tip: 0.2 },
+    ),
+    lock(
+      [
+        [0, 0, -0.15],
+        [0, -0.06, -0.148],
+        [0, -0.125, -0.13],
+      ],
+      0.034,
+      { tip: 0.2 },
+    ),
+    lock(
+      [
+        [0.09, 0.135, 0.02],
+        [0.075, 0.165, 0.09],
+        [0.02, 0.142, 0.158],
+        [-0.03, 0.1, 0.176],
+      ],
+      0.04,
+      { tip: 0.16 },
+    ),
+    lock(
+      [
+        [0.03, 0.15, 0.02],
+        [0.01, 0.175, 0.09],
+        [-0.045, 0.14, 0.15],
+        [-0.092, 0.088, 0.152],
+      ],
+      0.042,
+      { tip: 0.16 },
+    ),
+    lock(
+      [
+        [-0.03, 0.15, 0.02],
+        [-0.06, 0.165, 0.075],
+        [-0.115, 0.12, 0.115],
+        [-0.142, 0.06, 0.108],
+      ],
+      0.038,
+      { tip: 0.16 },
+    ),
+    lock(
+      [
+        [0.11, 0.11, 0.03],
+        [0.12, 0.125, 0.09],
+        [0.092, 0.092, 0.14],
+        [0.058, 0.066, 0.158],
+      ],
+      0.034,
+      { tip: 0.16 },
+    ),
+    lock(
+      [
+        [0.12, 0.09, 0.03],
+        [0.142, 0.085, 0.085],
+        [0.132, 0.045, 0.115],
+      ],
+      0.028,
+      { tip: 0.18 },
+    ),
     tuft([0.03, 0.15, -0.04], [0.045, 0.215, -0.02], [0.085, 0.245, 0.015], 0.04),
     tuft([-0.03, 0.15, -0.03], [-0.03, 0.22, 0.005], [-0.012, 0.25, 0.055], 0.042),
     tuft([-0.06, 0.14, -0.07], [-0.085, 0.2, -0.06], [-0.12, 0.215, -0.03], 0.038),
@@ -604,7 +846,11 @@ const bun = (s) => [
   ...[0, 1, 2].map((i) => {
     const turn = (a) => {
       const q = a + (i * Math.PI * 2) / 3;
-      return [s * (0.112 + 0.052 * Math.cos(q)), 0.19 + 0.05 * Math.sin(q) , -0.052 + 0.036 * Math.sin(a * 1.0)];
+      return [
+        s * (0.112 + 0.052 * Math.cos(q)),
+        0.19 + 0.05 * Math.sin(q),
+        -0.052 + 0.036 * Math.sin(a * 1.0),
+      ];
     };
     return lock([turn(0), turn(0.8), turn(1.6), turn(2.4)], 0.027, { tip: 0.5, k: 0.005 });
   }),
@@ -619,8 +865,25 @@ parts.hair_buns = {
     ...fringe,
     ...bun(1),
     ...bun(-1),
-    ...both([[0.155, 0.04, 0.05], [0.166, -0.03, 0.066], [0.152, -0.095, 0.066], [0.166, -0.135, 0.075]], 0.018, { tip: 0.15 }),
-    ...both([[0.05, 0.0, -0.15], [0.055, -0.06, -0.142], [0.05, -0.105, -0.122]], 0.034, { tip: 0.4 }),
+    ...both(
+      [
+        [0.155, 0.04, 0.05],
+        [0.166, -0.03, 0.066],
+        [0.152, -0.095, 0.066],
+        [0.166, -0.135, 0.075],
+      ],
+      0.018,
+      { tip: 0.15 },
+    ),
+    ...both(
+      [
+        [0.05, 0.0, -0.15],
+        [0.055, -0.06, -0.142],
+        [0.05, -0.105, -0.122],
+      ],
+      0.034,
+      { tip: 0.4 },
+    ),
   ],
   tone: hairTone,
   weights: hairWeights,
@@ -636,8 +899,14 @@ parts.brows = {
   cell: 0.0036,
   keep: 0.8,
   shapes: [1, -1].flatMap((s) => [
-    { d: rod(front(s * 0.043, hy + 0.0555), front(s * 0.067, hy + 0.0605), 0.0048, 0.0064), k: 0.004 },
-    { d: rod(front(s * 0.067, hy + 0.0605), front(s * 0.093, hy + 0.0505), 0.0064, 0.0036), k: 0.004 },
+    {
+      d: rod(front(s * 0.043, hy + 0.0555), front(s * 0.067, hy + 0.0605), 0.0048, 0.0064),
+      k: 0.004,
+    },
+    {
+      d: rod(front(s * 0.067, hy + 0.0605), front(s * 0.093, hy + 0.0505), 0.0064, 0.0036),
+      k: 0.004,
+    },
   ]),
   weights: () => [['brows', 1]],
 };
@@ -734,11 +1003,29 @@ function surface(shapes, cell) {
       for (let i = 1; i < n[0] - 1; i++) {
         const here = v[at(i, j, k)] < 0;
         if (here !== v[at(i + 1, j, k)] < 0)
-          quad(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j, k)], id[at(i, j - 1, k)], !here);
+          quad(
+            id[at(i, j - 1, k - 1)],
+            id[at(i, j, k - 1)],
+            id[at(i, j, k)],
+            id[at(i, j - 1, k)],
+            !here,
+          );
         if (here !== v[at(i, j + 1, k)] < 0)
-          quad(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], !here);
+          quad(
+            id[at(i - 1, j, k - 1)],
+            id[at(i - 1, j, k)],
+            id[at(i, j, k)],
+            id[at(i, j, k - 1)],
+            !here,
+          );
         if (here !== v[at(i, j, k + 1)] < 0)
-          quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], !here);
+          quad(
+            id[at(i - 1, j - 1, k)],
+            id[at(i, j - 1, k)],
+            id[at(i, j, k)],
+            id[at(i - 1, j, k)],
+            !here,
+          );
       }
   return { f, pos, index };
 }
@@ -747,7 +1034,8 @@ function simplify(m, keep) {
   const nv = m.pos.length;
   const Q = new Float64Array(nv * 10);
   let tris = [];
-  for (let t = 0; t < m.index.length; t += 3) tris.push([m.index[t], m.index[t + 1], m.index[t + 2]]);
+  for (let t = 0; t < m.index.length; t += 3)
+    tris.push([m.index[t], m.index[t + 1], m.index[t + 2]]);
   const normalOf = ([a, b, c]) => {
     const u = sub(m.pos[b], m.pos[a]),
       w = sub(m.pos[c], m.pos[a]);
@@ -764,8 +1052,16 @@ function simplify(m, keep) {
   const error = (a, b, [x, y, z]) => {
     const q = (i) => Q[a * 10 + i] + Q[b * 10 + i];
     return (
-      q(0) * x * x + 2 * q(1) * x * y + 2 * q(2) * x * z + 2 * q(3) * x + q(4) * y * y +
-      2 * q(5) * y * z + 2 * q(6) * y + q(7) * z * z + 2 * q(8) * z + q(9)
+      q(0) * x * x +
+      2 * q(1) * x * y +
+      2 * q(2) * x * z +
+      2 * q(3) * x +
+      q(4) * y * y +
+      2 * q(5) * y * z +
+      2 * q(6) * y +
+      q(7) * z * z +
+      2 * q(8) * z +
+      q(9)
     );
   };
   // Where two colours meet every point stays, so the line between them is fine.
@@ -835,9 +1131,19 @@ function simplify(m, keep) {
 
 // ---------------------------------------------------------------- soft shading in the corners
 /** Everything that throws soft shade on the rest (one hair style stands for all). */
-const shaders = ['head', 'phones', 'jumper', 'trim', 'joggers', 'hand_r', 'hand_l', 'shoe_r', 'shoe_l', 'sole_r', 'sole_l'].map(
-  (n) => parts[n].shapes,
-);
+const shaders = [
+  'head',
+  'phones',
+  'jumper',
+  'trim',
+  'joggers',
+  'hand_r',
+  'hand_l',
+  'shoe_r',
+  'shoe_l',
+  'sole_r',
+  'sole_l',
+].map((n) => parts[n].shapes);
 shaders.push([cap(-0.1), ...fringe]);
 /** Each with the box around it: a part far away throws no shade and is not asked. */
 const shades = shaders.map((shapes) => {
@@ -995,7 +1301,10 @@ for (const [name, part] of Object.entries(parts)) {
   if (part.uv) {
     const uv = m.pos.map(part.uv);
     m.uv = uv.map(([u, w]) => [u, w]);
-    splitSeam(m, uv.map((q) => q[2]));
+    splitSeam(
+      m,
+      uv.map((q) => q[2]),
+    );
   }
   write(name, part.mat, m);
 }
@@ -1021,7 +1330,8 @@ function png(file, w, h, rgba) {
     // "Up" filter: smooth pictures pack smaller.
     raw[y * (w * 4 + 1)] = 2;
     for (let x = 0; x < w * 4; x++)
-      raw[y * (w * 4 + 1) + 1 + x] = (rgba[y * w * 4 + x] - (y ? rgba[(y - 1) * w * 4 + x] : 0)) & 255;
+      raw[y * (w * 4 + 1) + 1 + x] =
+        (rgba[y * w * 4 + x] - (y ? rgba[(y - 1) * w * 4 + x] : 0)) & 255;
   }
   const head = Buffer.alloc(13);
   head.writeUInt32BE(w, 0);
@@ -1082,17 +1392,24 @@ const oval = (cx, cy, rx, ry) => (x, y) => {
   return k1 < 1e-9 ? -Math.min(rx, ry) : (k0 * (k0 - 1)) / k1;
 };
 /** A stroke along points, its width going from r1 to r2. */
-const stroke = (pts, r1, r2 = r1) => (x, y) => {
-  let d = Infinity;
-  const m = pts.length - 1;
-  for (let i = 0; i < m; i++) {
-    const [ax, ay] = pts[i],
-      [bx, by] = pts[i + 1];
-    const t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2));
-    d = Math.min(d, Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t) - mix(r1, r2, (i + t) / m));
-  }
-  return d;
-};
+const stroke =
+  (pts, r1, r2 = r1) =>
+  (x, y) => {
+    let d = Infinity;
+    const m = pts.length - 1;
+    for (let i = 0; i < m; i++) {
+      const [ax, ay] = pts[i],
+        [bx, by] = pts[i + 1];
+      const t = clamp(
+        ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2),
+      );
+      d = Math.min(
+        d,
+        Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t) - mix(r1, r2, (i + t) / m),
+      );
+    }
+    return d;
+  };
 const arc = (cx, cy, rx, ry, from, to, n = 18) =>
   Array.from({ length: n + 1 }, (_, i) => {
     const a = mix(from, to, i / n);
@@ -1115,15 +1432,51 @@ function eye(column, row, open) {
       keep: true,
       c: (x, y) => mix3(hex('#a8602c'), hex('#2b1310'), smooth((y + 0.6) / 0.72)),
     },
-    { d: (x, y) => Math.abs(iris(x, y) + 0.02) - 0.035, inside: ball, keep: true, c: hex('#1f0d0c'), a: 0.85, soft: 0.03 },
+    {
+      d: (x, y) => Math.abs(iris(x, y) + 0.02) - 0.035,
+      inside: ball,
+      keep: true,
+      c: hex('#1f0d0c'),
+      a: 0.85,
+      soft: 0.03,
+    },
     { d: oval(-0.04, 0.02, 0.28, 0.44), inside: ball, keep: true, c: hex('#120708'), soft: 0.03 },
     // The lid's shade on the eye.
-    { d: (x, y) => cy + ry * 0.62 - y + 0.25 * x * x, inside: ball, keep: true, c: hex('#1c0c12'), a: 0.4, soft: 0.34 },
+    {
+      d: (x, y) => cy + ry * 0.62 - y + 0.25 * x * x,
+      inside: ball,
+      keep: true,
+      c: hex('#1c0c12'),
+      a: 0.4,
+      soft: 0.34,
+    },
     { d: oval(-0.2, 0.26, 0.15, 0.18), inside: ball, keep: true, c: white },
     { d: oval(0.14, -0.34, 0.075, 0.09), inside: ball, keep: true, c: white, a: 0.85 },
     { d: stroke(arc(0, cy, 0.67, ry + 0.02, P * 0.97, P * 0.03), 0.035, 0.092), c: lash },
-    { d: stroke([[0.62, cy + ry * 0.15], [0.76, cy + ry * 0.32], [0.93, cy + ry * 0.62]], 0.085, 0.014), c: lash },
-    { d: stroke([[0.52, cy + ry * 0.62], [0.64, cy + ry * 0.82], [0.75, cy + ry * 1.08]], 0.07, 0.014), c: lash },
+    {
+      d: stroke(
+        [
+          [0.62, cy + ry * 0.15],
+          [0.76, cy + ry * 0.32],
+          [0.93, cy + ry * 0.62],
+        ],
+        0.085,
+        0.014,
+      ),
+      c: lash,
+    },
+    {
+      d: stroke(
+        [
+          [0.52, cy + ry * 0.62],
+          [0.64, cy + ry * 0.82],
+          [0.75, cy + ry * 1.08],
+        ],
+        0.07,
+        0.014,
+      ),
+      c: lash,
+    },
   ]);
 }
 eye(0, 0, 1);
@@ -1131,12 +1484,34 @@ eye(1, 0, 0.5);
 // Shut and happy: an arch.
 paint(2, 0, [
   { d: stroke(arc(0, -0.42, 0.62, 0.56, P * 0.95, P * 0.05), 0.06, 0.088), c: lash },
-  { d: stroke([[0.59, -0.33], [0.72, -0.26], [0.86, -0.1]], 0.08, 0.014), c: lash },
+  {
+    d: stroke(
+      [
+        [0.59, -0.33],
+        [0.72, -0.26],
+        [0.86, -0.1],
+      ],
+      0.08,
+      0.014,
+    ),
+    c: lash,
+  },
 ]);
 // Shut for a blink: a curve downwards.
 paint(3, 0, [
   { d: stroke(arc(0, -0.02, 0.62, 0.3, P * 1.05, P * 1.95), 0.055, 0.085), c: lash },
-  { d: stroke([[0.58, -0.13], [0.72, -0.16], [0.88, -0.08]], 0.08, 0.014), c: lash },
+  {
+    d: stroke(
+      [
+        [0.58, -0.13],
+        [0.72, -0.16],
+        [0.88, -0.08],
+      ],
+      0.08,
+      0.014,
+    ),
+    c: lash,
+  },
 ]);
 // ---- Mouths, twice as wide as high on the face.
 const lip = hex('#7a2f2a');
@@ -1154,42 +1529,62 @@ paint(0, 1, [
 ]);
 const grin = (column, w, h, top) => {
   const m = openMouth(w, h, top);
-  paint(column, 1, [
-    { d: (x, y) => m(x, y) - 0.05, c: lip },
-    { d: m, c: gum },
-    { d: oval(0, top - h * 0.98, w * 0.62, h * 0.52), inside: m, keep: true, c: (x, y) => mix3(hex('#e8707a'), hex('#c74b5c'), smooth((y - top + h) / (h * 0.5))) },
-    { d: oval(0, top + 0.05, w * 0.86, h * 0.36), inside: m, keep: true, c: hex('#fffaf4') },
-  ], lip);
+  paint(
+    column,
+    1,
+    [
+      { d: (x, y) => m(x, y) - 0.05, c: lip },
+      { d: m, c: gum },
+      {
+        d: oval(0, top - h * 0.98, w * 0.62, h * 0.52),
+        inside: m,
+        keep: true,
+        c: (x, y) => mix3(hex('#e8707a'), hex('#c74b5c'), smooth((y - top + h) / (h * 0.5))),
+      },
+      { d: oval(0, top + 0.05, w * 0.86, h * 0.36), inside: m, keep: true, c: hex('#fffaf4') },
+    ],
+    lip,
+  );
 };
 grin(1, 0.62, 0.95, 0.42);
 grin(2, 0.46, 0.62, 0.3);
 paint(3, 1, [
   { d: oval(0, -0.02, 0.3, 0.42), c: lip },
   { d: oval(0, -0.02, 0.24, 0.35), c: gum },
-  { d: oval(0, -0.3, 0.2, 0.18), inside: oval(0, -0.02, 0.24, 0.35), keep: true, c: hex('#d95f6c') },
+  {
+    d: oval(0, -0.3, 0.2, 0.18),
+    inside: oval(0, -0.02, 0.24, 0.35),
+    keep: true,
+    c: hex('#d95f6c'),
+  },
 ]);
 // ---- The badge on the chest: a play sign with a smile.
-paint(0, 2, [
-  { d: oval(0, 0, 0.86, 0.86), c: white },
-  {
-    d: (x, y) => {
-      const q = [
-        [-0.32, 0.5],
-        [0.56, 0],
-        [-0.32, -0.5],
-      ];
-      let d = -Infinity;
-      for (let i = 0; i < 3; i++) {
-        const [ax, ay] = q[i],
-          [bx, by] = q[(i + 1) % 3];
-        const l = Math.hypot(bx - ax, by - ay);
-        d = Math.max(d, ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / l);
-      }
-      return d;
+paint(
+  0,
+  2,
+  [
+    { d: oval(0, 0, 0.86, 0.86), c: white },
+    {
+      d: (x, y) => {
+        const q = [
+          [-0.32, 0.5],
+          [0.56, 0],
+          [-0.32, -0.5],
+        ];
+        let d = -Infinity;
+        for (let i = 0; i < 3; i++) {
+          const [ax, ay] = q[i],
+            [bx, by] = q[(i + 1) % 3];
+          const l = Math.hypot(bx - ax, by - ay);
+          d = Math.max(d, ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / l);
+        }
+        return d;
+      },
+      c: hex('#ff5d5d'),
     },
-    c: hex('#ff5d5d'),
-  },
-], white);
+  ],
+  white,
+);
 
 /** A picture lying on the surface: middle, half width, half height, how far its middle bulges. */
 function decal(name, f, { x, y, w, h, from, bulge = 0, bone, n = 12, turn = 0 }) {
@@ -1222,10 +1617,34 @@ if (!only || only.includes('face')) {
     for (const s of headShapes.slice(0, 4)) d = d === Infinity ? s.d(p) : smin(d, s.d(p), s.k);
     return d;
   };
-  decal('eye_r', bare, { x: 0.063, y: hy - 0.012, w: 0.049, h: 0.052, from: 0.3, bulge: 0.0035, bone: 'head' });
-  decal('eye_l', bare, { x: -0.063, y: hy - 0.012, w: -0.049, h: 0.052, from: 0.3, bulge: 0.0035, bone: 'head' });
+  decal('eye_r', bare, {
+    x: 0.063,
+    y: hy - 0.012,
+    w: 0.049,
+    h: 0.052,
+    from: 0.3,
+    bulge: 0.0035,
+    bone: 'head',
+  });
+  decal('eye_l', bare, {
+    x: -0.063,
+    y: hy - 0.012,
+    w: -0.049,
+    h: 0.052,
+    from: 0.3,
+    bulge: 0.0035,
+    bone: 'head',
+  });
   decal('mouth', bare, { x: 0, y: hy - 0.073, w: 0.036, h: 0.027, from: 0.3, bone: 'head' });
-  decal('badge', fieldOf(parts.jumper.shapes), { x: -0.05, y: 0.695, w: -0.024, h: 0.024, from: 0.3, bone: 'chest', n: 6 });
+  decal('badge', fieldOf(parts.jumper.shapes), {
+    x: -0.05,
+    y: 0.695,
+    w: -0.024,
+    h: 0.024,
+    from: 0.3,
+    bone: 'chest',
+    n: 6,
+  });
 }
 png('face.png', CELL * SHEET, CELL * SHEET, sheet);
 // ---- Knit: rows of small V stitches, light and dark only; the jumper's colour comes on top.
@@ -1250,7 +1669,11 @@ if (!only) {
     JSON.stringify({
       version: 1,
       scale: SCALE,
-      bones: boneNames.map((n) => ({ name: n, parent: BONES[n][0], at: grown(n === 'head' ? '' : n, BONES[n][1]) })),
+      bones: boneNames.map((n) => ({
+        name: n,
+        parent: BONES[n][0],
+        at: grown(n === 'head' ? '' : n, BONES[n][1]),
+      })),
       entries,
     }),
   );

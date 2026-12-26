@@ -51,13 +51,7 @@ export class Expression {
     if (this.wait < -blinkTime) this.wait = blinks[++this.count % blinks.length]!;
     const into = -this.wait / blinkTime;
     const eyes: Eyes =
-      this.happy > 0
-        ? 'happy'
-        : into <= 0
-          ? 'open'
-          : into < 0.28 || into > 0.72
-            ? 'half'
-            : 'shut';
+      this.happy > 0 ? 'happy' : into <= 0 ? 'open' : into < 0.28 || into > 0.72 ? 'half' : 'shut';
     // A mouth stays for a moment, or it would chatter.
     this.held += dt;
     const next: Mouth = this.happy > 0 || joy > 0.55 ? 'laugh' : joy > 0.22 ? 'grin' : 'smile';

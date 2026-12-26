@@ -166,8 +166,8 @@ export class Puppet {
     // Hips: turn, and a little tilt.
     between(j.leftHip, j.rightHip, a, 0.7);
     a.y *= 0.55;
-    basis(a, Vector3.UpReadOnly, q1);
-    Quaternion.SlerpToRef(this.t.pelvis!, q1, soft, this.t.pelvis!);
+    if (basis(a, Vector3.UpReadOnly, q1))
+      Quaternion.SlerpToRef(this.t.pelvis!, q1, soft, this.t.pelvis!);
     pelvisQ.copyFrom(this.t.pelvis!);
     // Trunk: from the hips to the shoulders. The back bends half at the waist, half at the chest.
     between(j.leftShoulder, j.rightShoulder, a, 0.8);
@@ -176,8 +176,7 @@ export class Puppet {
       (j.leftShoulder.y + j.rightShoulder.y) / 2,
       ((j.leftShoulder.z + j.rightShoulder.z) / 2) * 0.85,
     );
-    if (b.lengthSquared() > 1e-4) {
-      basis(a, b, q1);
+    if (b.lengthSquared() > 1e-4 && basis(a, b, q1)) {
       Quaternion.InverseToRef(pelvisQ, q2);
       q2.multiplyToRef(q1, q1);
       Quaternion.SlerpToRef(chestQ, q1, soft, chestQ); // here still relative to the hips
@@ -199,8 +198,7 @@ export class Puppet {
       this.moveHand(side, dt);
     }
     this.moveLegs(s, f, quick);
-    if (dt > 0)
-      this.energy += (clamp(moved / dt / 1.6) - this.energy) * (1 - Math.exp(-dt * 4));
+    if (dt > 0) this.energy += (clamp(moved / dt / 1.6) - this.energy) * (1 - Math.exp(-dt * 4));
   }
   private readonly trunkQ = new Quaternion();
 
@@ -220,8 +218,7 @@ export class Puppet {
       pitch = clamp(p - this.facePitch, -0.45, 0.45);
     }
     // Tilted to a side: the nose leaves the middle between the shoulders, more than a turn does.
-    const aside =
-      j.nose.x - (j.leftShoulder.x + j.rightShoulder.x) / 2 - 0.09 * Math.sin(yaw);
+    const aside = j.nose.x - (j.leftShoulder.x + j.rightShoulder.x) / 2 - 0.09 * Math.sin(yaw);
     const lean = j.nose.visible ? Math.atan2(-aside, 0.2) : 0;
     const { headTurn } = this;
     headTurn.x += (yaw - headTurn.x) * soft;
@@ -370,7 +367,8 @@ export class Puppet {
         knee = j[`${side}Knee`],
         ankle = j[`${side}Ankle`];
       if (knee.visible) between(hip, knee, a, 0.8).normalize();
-      else a.set(sign * (0.06 + 0.2 * bent), -Math.cos(1.1 * bent), Math.sin(1.1 * bent)).normalize();
+      else
+        a.set(sign * (0.06 + 0.2 * bent), -Math.cos(1.1 * bent), Math.sin(1.1 * bent)).normalize();
       if (knee.visible && ankle.visible) between(knee, ankle, b, 0.6).normalize();
       else b.set(sign * 0.03, -Math.cos(0.7 * bent), -Math.sin(0.7 * bent)).normalize();
       // Straight legs look a little bent to the camera: small bends are smoothed away.
@@ -508,13 +506,16 @@ const axisX = new Vector3(),
 const between = (from: P3, to: P3, out: Vector3, depth = 0.85) =>
   out.set(to.x - from.x, to.y - from.y, (to.z - from.z) * depth);
 
-/** A turn from two directions: `right` is kept as far as `up` allows. */
-function basis(right: Vector3, up: Vector3, out: Quaternion): void {
+/** A turn from two directions: `right` is kept as far as `up` allows. False if they say nothing. */
+function basis(right: Vector3, up: Vector3, out: Quaternion): boolean {
   axisY.copyFrom(up).normalize();
   Vector3.CrossToRef(right, axisY, axisZ);
+  if (axisZ.lengthSquared() < 1e-6) return false;
   axisZ.normalize();
   Vector3.CrossToRef(axisY, axisZ, axisX);
   Quaternion.RotationQuaternionFromAxisToRef(axisX, axisY, axisZ, out);
+  out.normalize();
+  return true;
 }
 /** Turns a direction towards another one. */
 function towards(now: Vector3, goal: Vector3, k: number): void {

@@ -44,3 +44,8 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 
 - Font: Anek Tamil by Ek Type (<https://github.com/EkType/Anek>), SIL Open Font License 1.1, no reserved font name; part of the look the owner asked for on 2026-12-26. Three cuts made from it (Bold with Latin letters, Bold with Tamil letters, Expanded ExtraBold with Latin letters) are in `apps/web/src/games/cricket/fonts/` with the licence, `OFL-AnekTamil.txt`.
 - The stadium, crowd, boards, bat, helmet, pads and stumps are built in code (`stadium.ts`, `kit.ts`, `ground.ts`). The boards carry only MotionPlay's own name. The player, the sounds and the shirt numbers' font (Lilita One) are Wall Volley's, above. The menu covers are pictures of the game's own scene.
+
+## Dance Twin
+
+- Fonts: Lilita One and the Latin letters of Anek Tamil Bold, the same unchanged files as above, copied with their licence files into `apps/web/src/games/dance-twin/art/fonts/`.
+- The twin (`art/twin.bin`, `art/face.png`, `art/knit.png`) is an original character sculpted and painted in code by `scripts/dance_twin.mjs`; the stage is built in code (`stage.ts`). The music is original too: written for this game (`song.ts`) and played on instruments synthesized by `scripts/dance_twin_music.mjs`; no samples, recordings or existing tunes. The menu covers are pictures of the game's own scene.

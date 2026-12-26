@@ -1,0 +1,380 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { useRemoteRows, vFitScreen } from '@mp/game-kit';
+import { change, hud, look, surprise, wear } from './hud';
+import { hairColours, hairStyles, outfits, skinColours, type Look } from './twin/look';
+
+const props = defineProps<{
+  phase: string;
+  source: string;
+  hint?: string;
+  remaining?: number;
+}>();
+const emit = defineEmits<{ start: [] }>();
+
+/** Webcam or phone: the guest dances and starts with a raised hand. */
+const body = computed(() => props.source === 'webcam' || props.source === 'phone');
+const over = computed(() => props.phase === 'finished' && !hud.rested);
+const title = computed(() => props.phase === 'ready' || (props.phase === 'finished' && hud.rested));
+const playing = computed(() => props.phase === 'playing');
+/** With the keyboard the kit shows its own pause card. */
+const waiting = computed(() => body.value && props.phase === 'paused');
+const seconds = computed(() => Math.max(0, Math.ceil((props.remaining ?? 0) / 1000)));
+
+const where = computed(
+  () =>
+    ({
+      no_body: 'Step in front of the camera',
+      stand_still: 'Hold still for a moment',
+      step_back: 'Step back a little',
+      come_closer: 'Come a little closer',
+    })[props.hint ?? 'no_body'] ?? '',
+);
+const headline = computed(
+  () => ['GOOD TRY!', 'NICE MOVES!', 'WOW, WHAT A DANCE!', 'DANCE STAR!'][hud.stars]!,
+);
+
+const rows = computed(() => {
+  const now = look.value;
+  return [
+    {
+      what: 'outfit',
+      label: 'Outfit',
+      name: outfits[now.outfit]!.name,
+      hex: outfits[now.outfit]!.hex,
+    },
+    { what: 'style', label: 'Hair', name: hairStyles.find((s) => s.id === now.style)!.name },
+    {
+      what: 'hair',
+      label: 'Hair colour',
+      name: hairColours[now.hair]!.name,
+      hex: hairColours[now.hair]!.hex,
+    },
+    {
+      what: 'skin',
+      label: 'Skin',
+      name: skinColours[now.skin]!.name,
+      hex: skinColours[now.skin]!.hex,
+    },
+  ] satisfies { what: keyof Look; label: string; name: string; hex?: string }[];
+});
+
+const root = ref<HTMLElement | null>(null);
+const remote = useRemoteRows(root, {
+  active: () => title.value || over.value,
+  enterPresses: () => body.value,
+});
+watch(
+  [title, over],
+  ([t, o]) => {
+    if (t || o) remote.focusPrimary();
+  },
+  { immediate: true, flush: 'post' },
+);
+</script>
+
+<template>
+  <div ref="root" class="dt" :class="{ menu: title || over }" :data-state="phase">
+    <div v-if="title || over" v-fit-screen class="dt-fit">
+      <section class="sheet" :data-testid="title ? 'dt-title' : 'dt-results'">
+        <template v-if="title">
+          <h1>DANCE <span>TWIN</span></h1>
+          <p class="lead">Your cartoon twin copies every move you make.</p>
+        </template>
+        <template v-else>
+          <div class="stars" :aria-label="hud.stars + ' of 3 stars'">
+            <svg v-for="i in 3" :key="i" viewBox="0 0 24 24" :class="{ lit: i <= hud.stars }">
+              <path
+                d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"
+              />
+            </svg>
+          </div>
+          <h1 class="small">{{ headline }}</h1>
+        </template>
+        <div class="go" data-row>
+          <button
+            type="button"
+            class="play"
+            data-primary
+            :data-testid="title ? 'dt-start' : 'dt-again'"
+            @click="emit('start')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
+            {{ title ? 'DANCE' : 'AGAIN' }}
+            <small v-if="!body">Enter ↵</small>
+          </button>
+          <p v-if="body" class="tip" :class="{ ok: hint === 'ok' }" data-testid="dt-camera">
+            {{ hint === 'ok' ? 'Raise a hand to start' : where }}
+          </p>
+          <p v-else class="tip">Arrows, F and K dance</p>
+        </div>
+        <div class="looks" data-row role="group" aria-label="Your twin's look">
+          <button
+            v-for="r in rows"
+            :key="r.what"
+            type="button"
+            class="pick"
+            :data-testid="'dt-' + r.what"
+            @click="wear(change(r.what))"
+          >
+            <small>{{ r.label }}</small>
+            <span><i v-if="r.hex" :style="{ background: r.hex }"></i>{{ r.name }}</span>
+          </button>
+          <button type="button" class="pick" data-testid="dt-surprise" @click="wear(surprise())">
+            <small>New look</small><span>Surprise me</span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <template v-if="playing">
+      <div class="bar lights" data-testid="dt-stars" :aria-label="hud.stars + ' of 3 stars'">
+        <svg v-for="i in 3" :key="i" viewBox="0 0 24 24" :class="{ lit: i <= hud.stars }">
+          <path
+            d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z"
+          />
+        </svg>
+      </div>
+      <div class="bar clock" :class="{ low: seconds <= 5 }" data-testid="dt-time">
+        {{ seconds }}
+      </div>
+      <p v-if="body && !hud.copying" class="bar lost" role="status">{{ where }}</p>
+    </template>
+
+    <div v-if="waiting" class="away" data-testid="dt-paused" role="status">
+      <h1 class="small">{{ hint === 'ok' ? 'HERE WE GO!' : 'COME BACK!' }}</h1>
+      <p>{{ hint === 'ok' ? 'Your twin is ready' : where }}</p>
+    </div>
+  </div>
+</template>
+
+<style>
+/* The kit's own timer and score are replaced by this overlay. */
+[data-game='dance-twin'] .round-time {
+  display: none;
+}
+[data-game='dance-twin'] .hud-toggle {
+  background: #21164fdd;
+  border: 2px solid #b79bff66;
+  color: #f1eaff;
+  top: auto;
+  bottom: 4vh;
+}
+</style>
+
+<style scoped>
+@font-face {
+  font-family: 'DT Lilita';
+  src: url('./art/fonts/LilitaOne-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DT Anek';
+  src: url('./art/fonts/AnekTamil-Bold-latin.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+.dt {
+  --u: min(1vw, 1.78vh);
+  --display: 'DT Lilita', 'Lilita One', 'Arial Black', sans-serif;
+  --coral: #ff6f61;
+  --gold: #ffc145;
+  --teal: #45e0d2;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fff;
+  font-family: 'DT Anek', system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.dt.menu {
+  background: linear-gradient(
+    90deg,
+    rgba(24, 14, 62, 0.94) 0%,
+    rgba(24, 14, 62, 0.8) 40%,
+    rgba(24, 14, 62, 0) 64%
+  );
+}
+.dt-fit {
+  position: absolute;
+  inset: 0;
+}
+h1,
+p {
+  margin: 0;
+}
+.sheet {
+  position: absolute;
+  left: 5%;
+  top: 50%;
+  translate: 0 -50%;
+  width: min(92%, calc(52 * var(--u)));
+  display: flex;
+  flex-direction: column;
+  gap: calc(2.4 * var(--u));
+  pointer-events: auto;
+}
+h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(9.4 * var(--u));
+  line-height: 0.94;
+  color: var(--gold);
+  text-shadow: 0 calc(0.6 * var(--u)) 0 #7a3a00;
+}
+h1 span {
+  color: var(--coral);
+  text-shadow: 0 calc(0.6 * var(--u)) 0 #7a1f2a;
+}
+h1.small {
+  font-size: calc(6.6 * var(--u));
+}
+.lead {
+  font-size: calc(2.7 * var(--u));
+}
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(1.8 * var(--u));
+}
+.play {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  min-height: 44px;
+  padding: calc(1.1 * var(--u)) calc(3.4 * var(--u));
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: var(--coral);
+  box-shadow: 0 calc(0.6 * var(--u)) 0 #8f2433;
+  color: #fff;
+  font-family: var(--display);
+  font-size: calc(3.6 * var(--u));
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.play svg {
+  width: 0.9em;
+  height: 0.9em;
+  fill: #fff;
+}
+.play small {
+  font-family: 'DT Anek', sans-serif;
+  font-size: 0.45em;
+}
+.tip {
+  font-size: calc(2.5 * var(--u));
+  color: var(--gold);
+}
+.tip.ok {
+  color: var(--teal);
+}
+.looks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(1 * var(--u));
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(0.2 * var(--u));
+  min-width: calc(14 * var(--u));
+  min-height: 44px;
+  padding: calc(0.8 * var(--u)) calc(1.5 * var(--u));
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: calc(1.5 * var(--u));
+  background: rgba(122, 92, 214, 0.38);
+  color: #fff;
+  font: inherit;
+  font-size: calc(2.1 * var(--u));
+  text-align: left;
+  cursor: pointer;
+}
+.pick small {
+  font-size: 0.76em;
+  color: #d9ccff;
+}
+.pick span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.pick i {
+  width: 1em;
+  height: 1em;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+.play:focus-visible,
+.pick:focus-visible {
+  outline: 4px solid var(--gold);
+  outline-offset: 4px;
+}
+.stars,
+.lights {
+  display: flex;
+  gap: calc(0.7 * var(--u));
+}
+.stars svg,
+.lights svg {
+  width: calc(4.6 * var(--u));
+  height: calc(4.6 * var(--u));
+  fill: rgba(255, 255, 255, 0.16);
+  stroke: rgba(255, 255, 255, 0.4);
+  stroke-width: 1.3;
+}
+.stars svg {
+  width: calc(8 * var(--u));
+  height: calc(8 * var(--u));
+}
+svg.lit {
+  fill: var(--gold);
+  stroke: #7a3a00;
+}
+/* ---- While dancing: small, in the corners, so the twin has the screen. */
+.bar {
+  position: absolute;
+  top: calc(2 * var(--u));
+  padding: calc(0.8 * var(--u)) calc(1.6 * var(--u));
+  border-radius: 999px;
+  background: rgba(24, 14, 62, 0.72);
+}
+.lights {
+  left: calc(2 * var(--u));
+}
+.clock {
+  right: calc(2 * var(--u));
+  min-width: 2.2em;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(4.4 * var(--u));
+  line-height: 1.05;
+  text-align: center;
+}
+.clock.low {
+  color: var(--gold);
+}
+.lost {
+  top: auto;
+  bottom: calc(3 * var(--u));
+  left: 50%;
+  translate: -50% 0;
+  font-size: calc(2.8 * var(--u));
+  color: var(--gold);
+}
+.away {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: calc(2.4 * var(--u));
+  text-align: center;
+  font-size: calc(3.2 * var(--u));
+  background: linear-gradient(0deg, rgba(24, 14, 62, 0.92), rgba(24, 14, 62, 0.72));
+}
+</style>
