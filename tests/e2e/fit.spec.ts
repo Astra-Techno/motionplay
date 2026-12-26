@@ -81,6 +81,13 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'Dance Twin title',
+    open: async (page) => {
+      await page.goto('/play/dance-twin?source=keyboard&renderer=webgl');
+      await expect(page.getByTestId('dt-start')).toBeVisible({ timeout: 30000 });
+    },
+  },
+  {
     name: 'party: next player',
     open: openParty,
   },

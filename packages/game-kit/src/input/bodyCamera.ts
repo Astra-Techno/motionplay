@@ -67,6 +67,7 @@ export function createBodyCamera(
     trackers?: number;
     positionSteering?: boolean;
     batting?: boolean;
+    dancing?: boolean;
     crowd?: boolean;
   } = {},
 ): BodyCamera {
@@ -120,7 +121,9 @@ export function createBodyCamera(
       : options.batting
         ? // A batter crouches over the bat for a long time: never measured again because of it.
           { mirror, batting: true, config: { heightHoldMaxMs: Infinity } }
-        : { mirror },
+        : options.dancing
+          ? { mirror, dancing: true }
+          : { mirror },
     ...(options.crowd ? { playerLock: crowdPlayerLock } : {}),
     backendOptions,
     ...(phone ? { pipeline: phone } : native ? { pipeline: native } : {}),

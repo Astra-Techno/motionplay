@@ -59,7 +59,7 @@ export function createBodyTracking(
 ): BodyTracking {
   const motion = new BodyMotion(options.motion);
   const lock = new PlayerLock({
-    ...(options.motion?.batting ? { sideOn: true } : {}),
+    ...(options.motion?.batting || options.motion?.dancing ? { sideOn: true } : {}),
     ...options.playerLock,
   });
   const lostMs = options.motion?.config?.lostMs ?? defaultBodyConfig.lostMs;

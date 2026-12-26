@@ -40,7 +40,7 @@ export interface PlayerLockConfig {
   readonly raiseSwitchMs: number;
   /** How fast the remembered size follows the player (time constant). */
   readonly sizeTauMs: number;
-  /** The player stands side-on (batting): one shoulder and one hip in view are enough. */
+  /** The player stands side-on (batting, dancing): one shoulder and one hip in view are enough. */
   readonly sideOn: boolean;
   /**
    * Unlocked: a raised hand takes over only when that person looks at least this large compared
