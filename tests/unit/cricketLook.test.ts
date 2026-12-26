@@ -86,8 +86,7 @@ describe('the look of the cricket game', () => {
     const stage = fakeStage(true);
     const view = ground(stage, model());
     const over = new Over({ pace: 'slow', delay: 0 });
-    const show = () =>
-      view.draw(16, { over, side: 'right', player: null, acted: null, preview: false });
+    const show = () => view.draw(16, { over, side: 'right', preview: false });
     const arms = () => stage.scene.meshes.filter((m) => m.name.startsWith('cr cheer'));
     while (over.phase !== 'flight') over.advance(16);
     show();
@@ -99,6 +98,41 @@ describe('the look of the cricket game', () => {
     for (let i = 0; i < 300 && !over.shot; i++) over.advance(16);
     show();
     expect(arms().every((m) => m.isVisible)).toBe(true);
+    view.dispose();
+  });
+
+  it('never moves the picture during a ball, a six or a wrong guess of the stance', () => {
+    const stage = fakeStage(true);
+    const over: Over = new Over(
+      { pace: 'slow', delay: 0 },
+      { swing: (o, i) => view.swing(over, o, i) },
+    );
+    const view = ground(stage, model());
+    const eye = () => {
+      const p = stage.camera.position;
+      return [p.x, p.y, p.z, ...stage.camera.getViewMatrix(true).asArray()];
+    };
+    view.draw(16, { over, side: 'right', preview: false });
+    const still = eye();
+    const crowd = () =>
+      stage.scene.meshes.filter((m) => /^cr crowd/.test(m.name)).map((m) => m.position.y);
+    for (let i = 0; i < 900; i++) {
+      over.advance(16);
+      if (over.phase === 'flight' && over.clock > over.arrival + 100)
+        over.swing({ at: over.arrival, side: 'right', path: '', power: () => 0.9 });
+      view.draw(16, { over, side: 'right', preview: false });
+      expect(eye()).toEqual(still);
+      expect(crowd().every((y) => y === 0)).toBe(true);
+    }
+    expect(over.results.some((r) => r.runs === 6)).toBe(true);
+    // Changing hands slides across instead of jumping.
+    let last = stage.camera.position.x;
+    for (let i = 0; i < 200; i++) {
+      view.draw(16, { over, side: 'left', preview: false });
+      expect(Math.abs(stage.camera.position.x - last)).toBeLessThan(0.06);
+      last = stage.camera.position.x;
+    }
+    expect(last).toBeCloseTo(-0.55, 1);
     view.dispose();
   });
 });

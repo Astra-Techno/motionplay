@@ -32,14 +32,16 @@ export interface Explained {
   readonly seen: number;
 }
 
-/** The stretch of a ball that counts: from the backswing to the last moment for a late swing. */
-export const viewFromMs = -800;
+/** The stretch of a ball that is drawn: a swing far too early must show in it too. */
+export const viewFromMs = -1200;
 export const viewToMs = 600;
+/** The reasons look only from the backswing on. */
+const lookFromMs = -800;
 /** What `swing.ts` asks of a swing (kit defaults): only to say how much was missing. */
 const minSpeed = 2.6;
 
 export function explain(r: BallResult, view: BallView | null): Explained {
-  const all = (view?.readings ?? []).filter((q) => q.t >= viewFromMs && q.t <= viewToMs);
+  const all = (view?.readings ?? []).filter((q) => q.t >= lookFromMs && q.t <= viewToMs);
   const share = (hands: SwingReading['hands']) =>
     all.length ? all.filter((q) => q.hands === hands).length / all.length : 0;
   const span = all.length > 1 ? (all.at(-1)!.t - all[0]!.t) / 1000 : 0;
@@ -68,11 +70,12 @@ export function explain(r: BallResult, view: BallView | null): Explained {
     return say('handsHidden', 'Your hands were hidden', 'Turn a little towards the camera');
   if (share('apart') > 0.4 && best >= minSpeed * 0.8)
     return say('handsApart', 'Your hands were apart', 'Hold the bat with both hands');
-  if (base.rate !== null && base.rate < 10)
+  // With few readings a swing can fall between two of them; standing still shows at any rate.
+  if (base.rate !== null && (base.rate < 5 || (base.rate < 10 && best >= minSpeed * 0.4)))
     return say(
       'fewReadings',
       `Only ${base.rate} readings a second`,
-      'Too few to see a swing: add light',
+      'Too few to see every swing: add light',
     );
   if (best >= minSpeed * 0.4)
     return say('tooSoft', 'The swing was too small', 'Swing bigger and faster');
@@ -87,6 +90,9 @@ export interface TestRecord {
   readonly delay: number;
   readonly spare: number;
   readonly runs: number;
+  /** Usual during the test: pictures a second on the TV, and ms to read one camera picture. */
+  readonly fps?: number | null;
+  readonly modelMs?: number | null;
   readonly balls: readonly { readonly result: BallResult; readonly said: Explained }[];
 }
 
@@ -95,7 +101,7 @@ const signed = (v: number) => (v >= 0 ? '+' : '') + Math.round(v);
 /** The whole test as a few short lines: small enough for a QR code, readable by a person. */
 export function recordText(t: TestRecord): string {
   const head = [
-    'MotionPlay swing test 1',
+    'MotionPlay swing test 2',
     t.when,
     t.side,
     `turned ${Math.round(t.turned * 100)}%`,
@@ -103,6 +109,8 @@ export function recordText(t: TestRecord): string {
     `delay ${Math.round(t.delay)}`,
     `extra ${t.spare}`,
     `runs ${t.runs}`,
+    ...(t.fps ? [`tv ${t.fps}fps`] : []),
+    ...(t.modelMs ? [`model ${t.modelMs}ms`] : []),
   ].join('|');
   // off/measured in ms, p power, v best speed, readings a second, h hands in view.
   const lines = t.balls.map(({ result: r, said: s }) =>

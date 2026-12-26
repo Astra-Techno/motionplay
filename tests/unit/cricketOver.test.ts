@@ -3,6 +3,7 @@ import type { SwingReading } from '@mp/game-kit';
 import { defaultSwingConfig } from '../../packages/motion-core/src/body/swing';
 import {
   Over,
+  strikeMs,
   ballsInTest,
   contactMs,
   flightMs,
@@ -136,6 +137,21 @@ describe('six balls', () => {
     expect(over.results[0]!.raw).toBe(600);
     expect(explain(over.results[0]!, { readings: [] }).why).toBe('tooLate');
   });
+  it('gives the bat time to come down, and says when it will meet the ball', () => {
+    const told: (number | null)[][] = [];
+    const over = new Over({ delay: 0, pace: 'slow' }, { swing: (...a) => told.push(a) });
+    while (over.phase !== 'flight') over.advance(16);
+    over.swing({ at: over.arrival - 900, side: 'right', path: '', power: () => 0.5 });
+    while (over.clock < over.arrival + 40) over.advance(10);
+    over.swing({ at: over.arrival + 10, side: 'right', path: '', power: () => 0.5 });
+    expect(told).toEqual([
+      [-900, null],
+      [10, strikeMs],
+    ]);
+    const from = over.clock;
+    while (over.phase === 'flight') over.advance(1);
+    expect(over.clock - from).toBeCloseTo(strikeMs, 0);
+  });
   it('learns the delay of the camera and the TV from the swings', () => {
     // Every swing is seen 230 ms after the ball: after a few balls that is on time.
     const over = bowl(Array(6).fill(230), { delay: 90 });
@@ -193,7 +209,8 @@ describe('why a ball was missed', () => {
     expect(why(readings('no_body'))).toBe('playerLost');
     expect(why([])).toBe('playerLost');
     expect(why(readings('apart', 5))).toBe('handsApart');
-    expect(why(readings('ok', 0, 140))).toBe('fewReadings');
+    expect(why(readings('ok', 1.8, 140))).toBe('fewReadings');
+    expect(why(readings('ok', 0, 140))).toBe('noSwing');
     expect(why(readings('ok'), { off: -500, raw: -500 })).toBe('tooEarly');
     expect(why(readings('ok'), { off: 450, raw: 450 })).toBe('tooLate');
     expect(explain(ball({}), null).why).toBe('keyboard');
@@ -217,12 +234,15 @@ describe('why a ball was missed', () => {
       delay: 143.6,
       spare: 2,
       runs: 14,
+      fps: 31,
+      modelMs: 120,
       balls,
     });
     expect(text.split('\n')).toHaveLength(7);
     expect(text).toContain('turned 83%');
+    expect(text).toContain('tv 31fps|model 120ms');
     expect(text).toContain('-123/+20 p0.5 across');
-    expect(text.length).toBeLessThan(450);
+    expect(text.length).toBeLessThan(480);
     expect(advice(balls)).toContain('early');
   });
 });

@@ -20,6 +20,15 @@ export interface SwingConfig {
   /** How far the hands must travel, in arm lengths, and how fast, in arm lengths per second. */
   readonly minTravel: number;
   readonly minSpeed: number;
+  /**
+   * The same with few readings, 8 a second or less (a phone in a dark room): a swing falls between
+   * two of them, so its start and its fastest moment are not seen. More readings bring more noise,
+   * so the lower numbers are only for then.
+   */
+  readonly fewTravel: number;
+  readonly fewSpeed: number;
+  /** How much faster the hands really were than few readings show. */
+  readonly fewPeak: number;
   /** A swing is looked for over this window; it also bridges readings lost to blur. */
   readonly windowMs: number;
   /** One reading may jump; a swing needs two steps, or one that took at least this long. */
@@ -43,6 +52,9 @@ export const defaultSwingConfig: SwingConfig = Object.freeze({
   apartMax: 0.9,
   minTravel: 0.6,
   minSpeed: 2.6,
+  fewTravel: 0.5,
+  fewSpeed: 2,
+  fewPeak: 1.35,
   windowMs: 420,
   singleStepMs: 85,
   contactTravel: 0.8,
@@ -130,6 +142,8 @@ export class SwingReader {
   private startT = -Infinity;
   private lastT = -Infinity;
   private count = 0;
+  /** Usual time between two readings, ms; slow to follow. */
+  private every = 47;
 
   constructor(
     private readonly mirror = true,
@@ -156,6 +170,7 @@ export class SwingReader {
   /** One reading; `d` is null when the player was not found. Returns a swing once, as it starts. */
   update(d: BodyDetection | null, t: TimestampMs): Swing | null {
     if (!(t > this.lastT)) return null;
+    if (t - this.lastT < 400) this.every += (t - this.lastT - this.every) * 0.12;
     this.lastT = t;
     const w = d?.worldLandmarks;
     if (!d || !w || w.length < 33) {
@@ -276,7 +291,9 @@ export class SwingReader {
     }
     const from = f.from;
     if (!from || t - this.firedAt < c.cooldownMs || from.t < this.startT) return null;
-    if (f.travel < c.minTravel || f.speed < c.minSpeed) return null;
+    const few = this.few();
+    if (f.travel < c.minTravel + (c.fewTravel - c.minTravel) * few) return null;
+    if (f.speed < c.minSpeed + (c.fewSpeed - c.minSpeed) * few) return null;
     if (f.steps < 2 && t - from.t < c.singleStepMs) return null;
     const inside = this.points.filter((p) => p.t >= from.t);
     if (inside.filter((p) => p.apart).length * 2 > inside.length) return null;
@@ -295,8 +312,15 @@ export class SwingReader {
     return this.swing;
   }
 
+  /** 0 with 14 readings a second or more .. 1 with 8 or fewer. */
+  private few(): number {
+    return clamp01((this.every - 70) / 50);
+  }
+
   private power(speed: number): number {
-    return clamp01((speed - this.cfg.softSpeed) / (this.cfg.fullSpeed - this.cfg.softSpeed));
+    const { softSpeed, fullSpeed, fewPeak } = this.cfg;
+    const real = speed * (1 + (fewPeak - 1) * this.few());
+    return clamp01((real - softSpeed) / (fullSpeed - softSpeed));
   }
 }
 

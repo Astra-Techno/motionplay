@@ -7,12 +7,12 @@ import thunk from '../wall-volley/art/thunk.wav';
 import whoosh from '../wall-volley/art/whoosh.wav';
 import cheer from '../wall-volley/art/cheer.wav';
 import crack from '../wall-volley/art/crack.wav';
-import { actedContactMs } from './acting';
 import { advice, explain, recordText, viewFromMs, viewToMs, type BallView } from './explain';
 import { ground } from './ground';
 import { hud, type Trace } from './hud';
-import { Over, type BallResult } from './over';
+import { Over, strikeMs, type BallResult } from './over';
 import { settings } from './settings';
+import { Steady } from './steady';
 import CricketHUD from './CricketHUD.vue';
 
 async function loadPlayer(): Promise<PlayerModel | null> {
@@ -28,6 +28,9 @@ async function loadPlayer(): Promise<PlayerModel | null> {
 
 /** A full swing fills the small picture's height, in arm lengths per second. */
 const fullHeight = 9;
+
+const middle = (list: number[]): number | null =>
+  list.sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? null;
 
 /** The readings around a ball as a small picture. */
 export function traceOf(view: BallView): Trace {
@@ -67,13 +70,21 @@ export default defineGame({
     /** Decided balls whose last readings are still coming in. */
     let open: { n: number; until: number }[] = [];
     let turned = 0;
+    /** The middle of what the TV and the camera managed during the six balls. */
+    let health: { fps: number; modelMs: number }[] = [];
+    let healthAt = 0;
     /** Keyboard: ms since the swing key. */
-    let acted: number | null = null;
+    let pressed = Infinity;
+    /** How long the camera has not seen the player, while playing. */
+    let unseen = 0;
+    /** One odd reading must not turn the whole picture round, or make the words jump. */
+    const stance = new Steady<BodySide>(900);
+    const hands = new Steady<typeof hud.hands>(600);
     let wasPaused = false;
 
-    /** The hand to bat with: chosen, else as the stance shows it, else as last time. */
+    /** The hand to bat with: chosen, else as the stance shows it for a while, else as last time. */
     const sideNow = (): BodySide =>
-      settings.hand !== 'auto' ? settings.hand : (game.player.batting?.side ?? hud.side);
+      settings.hand !== 'auto' ? settings.hand : (stance.value ?? hud.side);
     /** A moment on the page's clock, on the test's clock. */
     const onTest = (at: number) => (over ? over.clock - (framedAt - at) : 0);
 
@@ -103,14 +114,17 @@ export default defineGame({
 
     function newTest() {
       open = [];
-      acted = null;
+      pressed = Infinity;
+      unseen = 0;
       turned = 0;
+      health = [];
       hud.rows = [];
       hud.record = hud.advice = '';
       hud.side = sideNow();
       over = new Over(
         { side: hud.side, pace: settings.pace, delay: body ? settings.delay : 0 },
         {
+          swing: (off, inMs) => view.swing(over, off, inMs),
           release: () => game.playSound('whoosh', { volume: 0.3, rate: 0.8 }),
           bounce: () => game.playSound('thunk', { volume: 0.45, rate: 1.3 }),
           hit(r) {
@@ -136,7 +150,10 @@ export default defineGame({
       newTest();
     });
     game.onAnyMove((m) => {
-      if (m.type === 'swing') hud.seenSwings++;
+      if (m.type !== 'swing') return;
+      hud.seenSwings++;
+      // Before the test he shows at once that a swing was seen.
+      if (game.phase !== 'playing') view.swing(null, null, null);
     });
     game.onMove((m) => {
       if (!over) return;
@@ -153,10 +170,10 @@ export default defineGame({
           },
         });
       } else if (!body && m.type === 'punch') {
-        if (acted !== null && acted < 450) return;
-        acted = 0;
+        if (pressed < 450) return;
+        pressed = 0;
         over.swing({
-          at: onTest(performance.now()) + actedContactMs,
+          at: onTest(performance.now()) + strikeMs,
           side: over.side,
           path: 'key',
           power: () => 0.35 + 0.65 * game.random(),
@@ -171,8 +188,10 @@ export default defineGame({
         wasPaused = false;
         over.restart();
       }
-      // The camera lost the player: the ball waits at once, before the round even pauses.
-      if (body && player.hint !== 'ok') {
+      // The camera lost the player: the ball waits, before the round even pauses. A few lost
+      // readings are normal, and stopping for each of them would make the whole game stutter.
+      unseen = body && player.hint !== 'ok' ? unseen + ms : 0;
+      if (unseen > 350) {
         draw(0);
         return;
       }
@@ -185,6 +204,11 @@ export default defineGame({
         turned = Math.max(turned, player.batting?.turned ?? 0);
         settings.delay = over.delay;
       }
+      healthAt += ms;
+      if (healthAt > 1000 && game.health) {
+        healthAt = 0;
+        health.push(game.health);
+      }
       for (const b of open) show(over.results[b.n - 1]!);
       open = open.filter((b) => over!.clock < b.until);
       report();
@@ -192,12 +216,11 @@ export default defineGame({
       if (over.phase === 'done') game.finish();
     });
     game.onAnyFrame((ms, player) => {
-      if (acted !== null) {
-        acted += ms;
-        if (acted > actedContactMs + 1100) acted = null;
-      }
-      hud.hands = player.batting?.hands ?? 'no_body';
-      hud.sideKnown = settings.hand !== 'auto' || !!player.batting?.side;
+      pressed += ms;
+      const side = player.batting?.side;
+      if (side) stance.update(side, ms);
+      hud.hands = hands.update(player.batting?.hands ?? 'no_body', ms);
+      hud.sideKnown = settings.hand !== 'auto' || stance.value !== null;
       if (game.phase === 'playing') return;
       if (game.phase === 'paused') wasPaused = true;
       if (game.phase === 'ready' || game.phase === 'finished') hud.side = sideNow();
@@ -205,12 +228,9 @@ export default defineGame({
       draw(waiting ? 0 : ms);
     });
     function draw(ms: number) {
-      const player = game.player;
       view.draw(ms, {
         over: game.phase === 'ready' ? null : over,
         side: hud.side,
-        player: body && player.hint === 'ok' ? player : null,
-        acted,
         preview: game.phase === 'ready' || game.phase === 'finished',
       });
     }
@@ -229,6 +249,8 @@ export default defineGame({
         delay: over.delay,
         spare: over.spare,
         runs: over.runs,
+        fps: middle(health.map((h) => h.fps)),
+        modelMs: body ? middle(health.map((h) => h.modelMs)) : null,
         balls,
       });
       game.playSound('win', { volume: 0.5 });

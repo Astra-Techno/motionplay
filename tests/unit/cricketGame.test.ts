@@ -14,6 +14,7 @@ import { BodyMotion } from '../../packages/motion-core/src';
 import {
   batter,
   quiet,
+  seeded,
   swings,
   type Batter,
 } from '../../packages/motion-core/test/fixtures/batter';
@@ -26,6 +27,8 @@ const { flightMs, runUpMs } = await import('../../apps/web/src/games/cricket/ove
 const { default: CricketHUD } = await import('../../apps/web/src/games/cricket/CricketHUD.vue');
 
 let clock = 1000;
+/** Every batting hand that was on the screen during the last test. */
+const handsShown = new Set<string>();
 async function start(cameraControls: boolean) {
   const r = new GameRuntime(
     {},
@@ -82,12 +85,22 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 /** A player who swings `late` ms after each ball, seen by a camera `lag` ms behind. */
-async function playTest(b: Batter, late: number, swingsAt: (ball: number) => boolean, lag = 110) {
+async function playTest(
+  b: Batter,
+  late: number,
+  swingsAt: (ball: number) => boolean,
+  lag = 110,
+  every = 47,
+  lost: (n: number) => boolean = () => false,
+) {
   const { r, stop } = await start(true);
   const motion = new BodyMotion({ batting: true });
   let swingFrom: number | null = null;
   let planned = 0;
   let nextPose = 0;
+  let count = 0;
+  const rnd = seeded(9);
+  handsShown.clear();
   const waiting: { at: number; pose: ReturnType<typeof batter> }[] = [];
   r.requestStart();
   for (let i = 0; i < 6000 && r.getView().phase !== 'finished'; i++) {
@@ -98,20 +111,22 @@ async function playTest(b: Batter, late: number, swingsAt: (ball: number) => boo
       if (swingsAt(hud.ball)) swingFrom = clock + runUpMs + flightMs.slow + late - 1000;
     }
     if (clock >= nextPose) {
-      nextPose = clock + 47; // about 21 readings a second
+      nextPose = clock + every; // 47: about 21 readings a second
       const ms = swingFrom === null ? -1 : clock - swingFrom;
       const pose =
         ms >= 0 && ms < 1500
-          ? batter(swings['drive']!, ms, clock, b)
-          : batter(quiet['stand']!, 0, clock, b);
+          ? batter(swings['drive']!, ms, clock, b, rnd)
+          : batter(quiet['stand']!, 0, clock, b, rnd);
       waiting.push({ at: clock + lag, pose });
     }
     while (waiting[0] && waiting[0].at <= clock) {
       const { pose } = waiting.shift()!;
-      for (const e of motion.update(pose, pose.timestampMs).events) r.move(e);
+      const seen = lost(count++) ? null : pose;
+      for (const e of motion.update(seen, pose.timestampMs).events) r.move(e);
     }
     if (r.getView().phase === 'ready' && motion.getState().hint === 'ok') r.requestStart();
     r.tick(motion.getState(), 16);
+    if (hud.sideKnown) handsShown.add(hud.side);
   }
   stop();
   return r;
@@ -132,6 +147,24 @@ describe('Cricket Swing Test', () => {
       expect(r.score).toBe(hud.runs);
       expect(hud.record).toContain(`${side} (stance)`);
       expect(hud.rows[0]!.said.rate).toBeGreaterThan(17);
+    }
+  });
+
+  it('counts the swings of a phone in a dark room: 7 noisy readings a second, some lost', async () => {
+    for (const side of ['right', 'left'] as const) {
+      await playTest(
+        { side, noise: 1.5 },
+        60,
+        () => true,
+        150,
+        143,
+        (n) => n % 9 === 4,
+      );
+      expect(hud.rows).toHaveLength(6);
+      const hits = hud.rows.filter((b) => b.result.verdict !== 'missed');
+      expect(hits.length, hud.record).toBeGreaterThanOrEqual(5);
+      expect(hud.rows[0]!.said.rate).toBeLessThan(9);
+      expect([...handsShown]).toEqual([side]);
     }
   });
 
@@ -222,6 +255,12 @@ describe('Cricket Swing Test', () => {
     Object.assign(hud, { hands: 'ok', sideKnown: true, side: 'left', seenSwings: 2 });
     await nextTick();
     expect(checks().textContent).toContain('Batting left-handed');
+    expect(checks().querySelectorAll('.ok')).toHaveLength(4);
+    // One lost reading does not change the words.
+    props.hint = 'no_body';
+    await nextTick();
+    props.hint = 'ok';
+    await nextTick();
     expect(checks().querySelectorAll('.ok')).toHaveLength(4);
     el.querySelector<HTMLElement>('[data-testid="cricket-hand"]')!.click();
     expect(settings.hand).toBe('right');

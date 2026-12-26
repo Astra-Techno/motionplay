@@ -441,6 +441,10 @@ async function startGame(s: Stage): Promise<void> {
     get remainingMs() {
       return r.getView().remainingMs;
     },
+    get health() {
+      const d = diag.value;
+      return d && { fps: d.fps, readingsPerSecond: d.processedHz, modelMs: d.inferenceMs };
+    },
     onRoundStart: r.onRoundStart,
     onRoundEnd: r.onRoundEnd,
     onFrame: r.onFrame,

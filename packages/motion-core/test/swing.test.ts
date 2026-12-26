@@ -25,7 +25,7 @@ function play(keys: readonly Key[], b: Batter = {}, hz = 21, seed = 5, start = 0
 const sides: readonly BodySide[] = ['right', 'left'];
 
 describe('two-handed swing', () => {
-  for (const hz of [12, 21, 30])
+  for (const hz of [7, 8, 12, 21, 30])
     it(`sees every kind of swing once, for both hands, at ${hz} readings a second`, () => {
       for (const [name, keys] of Object.entries(swings))
         for (const side of sides)
@@ -42,7 +42,8 @@ describe('two-handed swing', () => {
     for (const [name, keys] of Object.entries(quiet))
       for (let seed = 1; seed <= 20; seed++)
         for (const side of sides)
-          expect(play(keys, { side, noise: 1.5 }, 21, seed * 77).found, name).toHaveLength(0);
+          for (const hz of [7, 21])
+            expect(play(keys, { side, noise: 1.5 }, hz, seed * 77).found, name).toHaveLength(0);
   });
 
   it('times a swing the same whenever the camera happens to look', () => {
@@ -59,6 +60,18 @@ describe('two-handed swing', () => {
     const full = play(swings['drive']!).state.swing!;
     expect(soft.power).toBeLessThan(0.45);
     expect(full.power).toBeGreaterThan(0.7);
+  });
+
+  it('gives a full swing the same credit when the phone sends only 7 readings a second', () => {
+    const power = (name: string, hz: number) => {
+      const all = [0, 20, 40, 60, 80, 100, 120].map(
+        (start) => play(swings[name]!, { noise: 1 }, hz, 3 + start, start).state.swing!.power,
+      );
+      return all.reduce((a, b) => a + b, 0) / all.length;
+    };
+    expect(power('drive', 7)).toBeGreaterThan(0.6);
+    expect(power('push', 7)).toBeLessThan(0.5);
+    expect(power('drive', 7) - power('push', 7)).toBeGreaterThan(0.25);
   });
 
   it('bridges hands lost to blur, and a hand hidden behind the other', () => {

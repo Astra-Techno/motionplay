@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useQrDataUrl, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import { hud, type BallRow } from './hud';
 import { settings, type HandChoice } from './settings';
-import { onBar } from './explain';
+import { onBar, viewFromMs, viewToMs } from './explain';
 import { kmh } from './flight';
 import { motiSays } from './moti';
 import { ballsInTest, contactMs, flightMs, perfectMs, type Pace } from './over';
@@ -65,8 +65,19 @@ const power = computed(() =>
 const coming = computed(() => playing.value && (hud.phase === 'runup' || hud.phase === 'flight'));
 const runsOf = (n: number) => (n === 1 ? '1 run' : `${n} runs`);
 
+/** The hint, but only once it has stayed: one lost reading must not change the words. */
+const hint = ref(props.hint);
+let changing: ReturnType<typeof setTimeout> | undefined;
+watch(
+  () => props.hint,
+  (now) => {
+    clearTimeout(changing);
+    if (now !== hint.value) changing = setTimeout(() => (hint.value = now), 500);
+  },
+);
+onBeforeUnmount(() => clearTimeout(changing));
 const find = computed(() => {
-  switch (props.hint) {
+  switch (hint.value) {
     case 'stand_still':
       return `Hold still · ${Math.round((props.progress ?? 0) * 100)}%`;
     case 'step_back':
@@ -81,7 +92,7 @@ const find = computed(() => {
 });
 /** What the camera sees right now, so a problem shows before the first ball. */
 const checks = computed(() => [
-  { ok: props.hint === 'ok', text: props.hint === 'ok' ? 'I see you' : find.value },
+  { ok: hint.value === 'ok', text: hint.value === 'ok' ? 'I see you' : find.value },
   {
     ok: hud.hands === 'ok',
     text:
@@ -93,7 +104,7 @@ const checks = computed(() => [
   },
   {
     ok: hud.sideKnown,
-    text: hud.sideKnown ? `Batting ${hud.side}-handed` : 'Turn sideways, front shoulder to the TV',
+    text: hud.sideKnown ? `Batting ${hud.side}-handed` : 'Turn sideways to the TV',
   },
   {
     ok: hud.seenSwings > 0,
@@ -117,6 +128,8 @@ const nextPace = () => (settings.pace = step(paceNames, settings.pace));
 const qr = useQrDataUrl(() => (over.value && hud.record ? hud.record : null), 360);
 /** The perfect stretch of the timing bar, in percent. */
 const good = 100 * (onBar(perfectMs) - onBar(-perfectMs));
+/** Where in the small charts the ball should be hit. */
+const ballAt = -viewFromMs / (viewToMs - viewFromMs);
 const touch = 100 * (onBar(contactMs) - onBar(-contactMs));
 
 const root = ref<HTMLElement | null>(null);
@@ -261,7 +274,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
                     :width="Math.max(0.01, to - from)"
                     height="1"
                   />
-                  <line x1="0.571" y1="0" x2="0.571" y2="1" />
+                  <line :x1="ballAt" y1="0" :x2="ballAt" y2="1" />
                   <path v-if="b.trace.line" :d="b.trace.line" /></svg
               ></span>
               <span class="runs">{{ b.result.runs }}</span>
@@ -314,6 +327,20 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
   border-color: #7c8aa3;
   background: #16243a;
   box-shadow: none;
+}
+/* The kit's camera box and hint line wait a moment, so that a few lost readings do not make them
+   jump in and out; without a picture (a phone sends only points) there is no box at all. */
+[data-game='cricket'] .camera-sink.setup-preview:empty {
+  display: none;
+}
+[data-game='cricket'] .camera-sink.setup-preview,
+[data-game='cricket'] .banner[data-testid='body-hint'] {
+  animation: cricket-wait 0.2s 1.2s both;
+}
+@keyframes cricket-wait {
+  from {
+    opacity: 0;
+  }
 }
 </style>
 
@@ -378,7 +405,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
   );
 }
 .cr.results {
-  background: rgba(10, 22, 40, 0.95);
+  background: #0a1628;
 }
 .fit-box {
   position: absolute;
@@ -443,6 +470,9 @@ h1 span {
 }
 .checks li {
   flex: 0 0 50%;
+  /* Room for two lines, whatever it says: the card must not move while the words change. */
+  height: 2.3em;
+  align-items: center;
   display: flex;
   gap: calc(0.8 * var(--u));
 }
@@ -772,6 +802,10 @@ h1 span {
   justify-content: center;
   gap: calc(1.6 * var(--u));
   pointer-events: auto;
+}
+/* The kit's round button is in the corner below. */
+.report .chips {
+  padding-left: max(4rem, calc(6 * var(--u)));
 }
 .report header {
   display: flex;

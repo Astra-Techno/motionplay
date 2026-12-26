@@ -15,12 +15,13 @@ import { volleyPlayer } from '../wall-volley/player';
 import type { PlayerModel } from '../wall-volley/model';
 import { playerScale } from '../wall-volley/rally';
 import { ballTrail } from '../wall-volley/trail';
-import { batter, bowler, holding, runUpAway } from './acting';
-import { ballRadius, contactAt, releaseAt, type Vec } from './flight';
+import { bowler, runUpAway } from './acting';
+import { ballRadius, contactAt, delivery, releaseAt, type Vec } from './flight';
 import { batterKit, bowlerKit, dress, type Kit } from './kit';
-import { flightMs, runUpMs, type Over, type Verdict } from './over';
+import { flightMs, perfectMs, runUpMs, type Over, type Verdict } from './over';
 import { rgb, Sculpt } from './sculpt';
 import { stadium } from './stadium';
+import { Batsman, figureOf, practiceMs, strokeFor } from './strokes';
 
 const colours: Readonly<Record<Verdict, string>> = {
   perfect: '#ffd600',
@@ -36,6 +37,20 @@ const ringMs = 900;
 const still = { set: false, bump: false, dig: false };
 const nothing = { shot: null, age: 99 };
 const noBall = { shot: null, in: Infinity };
+/** What Wall Volley's player also asks for, and nobody here does. */
+const plain = {
+  dt: 0,
+  clock: 0,
+  ball: { x: 0, y: 2, z: 14 },
+  last: nothing,
+  held: still,
+  coming: noBall,
+  missAge: 99,
+  cheerAge: 99,
+  celebrate: false,
+};
+/** Changing from right- to left-handed takes this long. */
+const changeMs = 420;
 
 /** A body state that only carries a 3D body. */
 function acted(skeleton: BodySkeleton): BodyState {
@@ -62,15 +77,11 @@ function acted(skeleton: BodySkeleton): BodyState {
 export interface View {
   over: Over | null;
   side: BodySide;
-  /** The real player; null with the keyboard and while nobody is seen. */
-  player: BodyState | null;
-  /** Ms since the swing key was pressed; null with a camera or when nobody swung. */
-  acted: number | null;
   preview: boolean;
 }
 
 export function ground(stage: Stage, model: PlayerModel | null) {
-  const { scene, camera, keyLight, reducedMotion } = stage;
+  const { scene, camera, keyLight } = stage;
   stage.usePerspective();
   stage.useGlow(false);
   scene.clearColor.set(0.07, 0.19, 0.37, 1);
@@ -208,40 +219,68 @@ export function ground(stage: Stage, model: PlayerModel | null) {
   const flash = place.mesh('flash', spikes, flashColour, false);
   flash.billboardMode = Mesh.BILLBOARDMODE_ALL;
 
-  const hands = new Vector3(0, 1.3, 0.3);
-  const down = new Vector3(0, -1, 0);
-  const batDir = new Vector3(0, -1, 0);
-  const wanted = new Vector3();
-  const goal = new Quaternion();
-  const look = new Vector3();
+  // ---- The batter plays his own strokes; the player's swing says when.
+  const batsman = new Batsman();
+  /** The hand he is drawn with, and how far he is through changing it (ms left). */
+  let shown: BodySide | null = null;
+  let changing = 0;
+  const across = new Vector3(),
+    handle = new Vector3(),
+    face = new Vector3();
   let clock = 0;
   let lastBall: Vec | null = null;
-  let lookY = 1.05,
-    lookX = 0;
+  const look = new Vector3();
+  /** Which side the camera stands on: 1 right-handed .. -1 left-handed. */
+  let eye: number | null = null;
+  let aside = 0;
 
-  function drawBat(dt: number, m: number) {
+  /** The player swung: `off` ms from the right moment, the bat meets the ball in `inMs`. */
+  function swing(over: Over | null, off: number | null, inMs: number | null) {
+    if (!over || off === null) {
+      if (!batsman.playing) batsman.play('drive', practiceMs);
+      return;
+    }
+    const m = over.side === 'right' ? 1 : -1;
+    if (inMs === null) return batsman.play(strokeFor(off, perfectMs));
+    const at = delivery(over.clock + inMs - over.arrival, flightMs[over.pace], over.side);
+    const k = playerScale;
+    batsman.play(strokeFor(off, perfectMs), inMs, [(at.x * m - batterX) / k, at.y / k, at.z / k]);
+  }
+
+  function drawBatter(ms: number, side: BodySide, toBat: number, frame: object) {
+    // Changing hands: he turns away and comes back the other way round, instead of jumping.
+    if (shown === null) shown = side;
+    if (side !== shown && changing <= 0) changing = changeMs;
+    if (changing > 0) {
+      const before = changing;
+      changing -= ms;
+      if (before > changeMs / 2 && changing <= changeMs / 2) shown = side;
+    }
+    const m = shown === 'right' ? 1 : -1;
+    batsman.advance(ms, toBat);
+    const f = figureOf(batsman.pose(), shown);
+    const size = changing > 0 ? Math.max(0.02, Math.abs((2 * changing) / changeMs - 1)) : 1;
+    batterPlace.scaling.set(size, 1, 1);
+    batterPlace.position.set(batterX * m + f.x * playerScale, 0, f.z * playerScale);
+    // `dt` 1: the figure is exactly where the pose says, not on its way there.
+    hitter.update({ ...plain, ...frame, dt: 1, x: 0, player: acted(f.skeleton) });
+    hitter.shadow.position.set(batterPlace.position.x, 0.014, batterPlace.position.z);
     batterPlace.computeWorldMatrix(true);
     const at = hitter.hands();
     if (!at) return;
-    hands.set(at.both.x, at.both.y, at.both.z);
-    // The camera sees hands, not a bat: it goes on where the arms point, and stands up behind the
-    // batter when the hands go back.
-    const chest = { x: batterX * m, y: 1.32 * playerScale, z: 0 };
-    wanted.set(hands.x - chest.x, hands.y - chest.y, hands.z - chest.z);
-    const reach = Math.max(0.2, wanted.length());
-    wanted.scaleInPlace(1 / reach);
-    const back = Math.min(1, Math.max(0, (-hands.z - 0.05) / 0.4));
-    const over = Math.min(1, Math.max(0, (hands.y - chest.y + 0.1) / 0.5));
-    wanted.y += 1.7 * back + 0.5 * over;
-    wanted.x += 0.12 * m;
-    wanted.normalize();
-    const k = 1 - Math.exp(-dt * 22);
-    Vector3.LerpToRef(batDir, wanted, k, batDir);
-    if (batDir.lengthSquared() < 1e-4) batDir.copyFrom(wanted);
-    batDir.normalize();
-    Quaternion.FromUnitVectorsToRef(down, batDir, goal);
-    bat.rotationQuaternion!.copyFrom(goal);
-    bat.position.copyFrom(hands);
+    // The bat lies in both hands, and its face looks where the stroke goes.
+    bat.position.set(at.both.x, at.both.y, at.both.z);
+    handle.set(-f.bat[0], -f.bat[1], -f.bat[2]);
+    face.set(f.face[0], f.face[1], f.face[2]);
+    Vector3.CrossToRef(handle, face, across);
+    Vector3.CrossToRef(across, handle, face);
+    Quaternion.RotationQuaternionFromAxisToRef(
+      across.normalize(),
+      handle.normalize(),
+      face.normalize(),
+      bat.rotationQuaternion!,
+    );
+    bat.scaling.set(playerScale * size, playerScale, playerScale);
   }
 
   function draw(ms: number, v: View) {
@@ -254,25 +293,8 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const at = over?.ball ?? null;
     const toBat = over && phase === 'flight' ? over.arrival - over.clock : Infinity;
 
-    // The batter copies the player; without a camera he waits and plays by himself.
-    const body = v.player?.skeleton
-      ? { ...v.player, skeleton: holding(v.player.skeleton) }
-      : acted(batter(v.side, clock, Number.isFinite(toBat) ? 1.5 - toBat / 700 : 0, v.acted));
-    const frame = {
-      dt,
-      clock,
-      ball: at ?? { x: 0, y: 2, z: 14 },
-      last: nothing,
-      held: still,
-      coming: noBall,
-      missAge: 99,
-      cheerAge: 99,
-      celebrate: false,
-    };
-    batterPlace.position.set(batterX * m, 0, 0);
-    hitter.update({ ...frame, x: 0, player: body });
-    hitter.shadow.position.set(batterX * m, 0.014, 0);
-    drawBat(dt, m);
+    const frame = { dt, clock, ball: at ?? { x: 0, y: 2, z: 14 } };
+    drawBatter(ms, v.side, toBat, frame);
 
     // The bowler.
     const run =
@@ -291,7 +313,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const big = phase === 'shot' && over!.results.at(-1)!.runs >= 4;
     const since = big ? over!.shotAge : 99;
     const woe = big ? Math.min(1, (since - 0.35) * 3) : 0;
-    thrower.update({ ...frame, x: 0, player: acted(bowler(run, clock, woe)) });
+    thrower.update({ ...plain, ...frame, x: 0, player: acted(bowler(run, clock, woe)) });
     place.draw(since);
     thrower.shadow.position.set(bx, 0.014, bowlerPlace.position.z);
 
@@ -346,10 +368,10 @@ export function ground(stage: Stage, model: PlayerModel | null) {
       flashColour.emissiveColor = Color3.FromHexString(colours[over!.results.at(-1)!.verdict]);
       flashColour.alpha = Math.min(1, (0.4 - age) / 0.2);
     }
-    moveCamera(dt, v, at, phase, m);
+    moveCamera(dt, v, m);
   }
 
-  function moveCamera(dt: number, v: View, at: Vec | null, phase: string, m: number) {
+  function moveCamera(dt: number, v: View, m: number) {
     const aspect = stage.engine.getAspectRatio(camera) || 16 / 9;
     const upright = aspect < 1;
     if (aspect < 1.5) {
@@ -359,23 +381,21 @@ export function ground(stage: Stage, model: PlayerModel | null) {
       camera.fovMode = Camera.FOVMODE_VERTICAL_FIXED;
       camera.fov = 0.8;
     }
-    // Follows a hit ball with its eyes only, gently; the menu covers the left side.
-    const rest = upright ? 2.2 : 1.05;
-    const follow = phase === 'shot' && at && !reducedMotion;
-    const wantY = follow ? Math.min(2.6, rest + Math.max(0, at.y - 3) * 0.22) : rest;
-    const wantX = follow ? Math.max(-7, Math.min(7, (at.x / Math.max(12, at.z + 6)) * 9)) : 0;
-    const k = 1 - Math.exp(-dt * 2.6);
-    lookY += (wantY - lookY) * k;
-    lookX += (wantX - lookX) * k;
-    const aside = v.preview && aspect > 1.2 ? -1.9 : 0;
-    if (upright) camera.position.set(0.1 * m, 3.5, -7.4);
-    else camera.position.set(0.55 * m + aside, 3.05, -5.4);
-    look.set((upright ? 0.1 : 0.35) * m + aside * 1.05 + lookX, lookY, 9);
+    // The camera never follows, turns or shakes: on a big TV that is hard to look at. It only
+    // slides across, slowly, when the batter changes hands.
+    const k = eye === null ? 1 : 1 - Math.exp(-dt * 3);
+    eye = (eye ?? m) + (m - (eye ?? m)) * k;
+    // The menu covers the left side.
+    aside += ((v.preview && aspect > 1.2 ? -1.9 : 0) - aside) * k;
+    if (upright) camera.position.set(0.1 * eye, 3.5, -7.4);
+    else camera.position.set(0.55 * eye + aside, 3.05, -5.4);
+    look.set((upright ? 0.1 : 0.35) * eye + aside * 1.05, upright ? 2.2 : 1.05, 9);
     camera.setTarget(look);
   }
 
   return {
     draw,
+    swing,
     dispose() {
       for (const m of made) m.dispose();
     },

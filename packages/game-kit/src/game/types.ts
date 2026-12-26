@@ -89,6 +89,15 @@ export interface Game {
   readonly phase: SessionPhase;
   /** Session clock, independent of the smaller animation step cap. */
   readonly remainingMs: number;
+  /**
+   * How well the screen and the camera keep up right now, for a test's own record; null until the
+   * camera runs. `modelMs`: how long the phone or the computer takes to read one picture.
+   */
+  readonly health?: {
+    readonly fps: number;
+    readonly readingsPerSecond: number;
+    readonly modelMs: number;
+  } | null;
   /** The player right now; all values 0 / false while nobody is seen. */
   readonly player: BodyState;
   /** A new round begins (at 3-2-1): put everything back to the start. */

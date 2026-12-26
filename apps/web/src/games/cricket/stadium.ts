@@ -1,7 +1,8 @@
 /**
  * The night stadium round the pitch: sky, grass, stands full of people, boards and floodlights.
  * Everything is built from coloured points, so there is no picture to load and the whole place
- * costs the TV about ten drawing calls. Only the crowd moves, and only after a four or a six.
+ * costs the TV about ten drawing calls. Only the crowd's arms change, after a four or a six:
+ * a crowd that jumps looks like a shaking picture on a TV.
  */
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -62,7 +63,7 @@ function fielder(s: Sculpt, x: number, z: number) {
 }
 
 export function stadium(stage: Stage) {
-  const { scene, reducedMotion } = stage;
+  const { scene } = stage;
   const made: { dispose(): void }[] = [];
   const random = dice(11);
 
@@ -435,19 +436,12 @@ export function stadium(stage: Stage) {
   mesh('fielders', team, lit);
   mesh('fielder shadows', shadows);
 
-  let hop = 0;
   return {
     painted,
     /** `age`: seconds since a four or a six; anything over 3 is a quiet crowd. */
     draw(age: number) {
       const loud = age >= 0 && age < 3;
       for (const m of cheering) m.isVisible = loud;
-      const want = loud && !reducedMotion ? Math.min(1, age * 5, (3 - age) * 2) : 0;
-      if (want === 0 && hop === 0) return;
-      hop = want;
-      crowd.forEach((m, i) => {
-        m.position.y = 0.3 * hop * Math.abs(Math.sin(age * 5.5 + i * 1.57));
-      });
     },
     mesh,
     dispose() {

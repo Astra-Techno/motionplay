@@ -22,6 +22,8 @@ export const perfectMs = 110;
 export const contactMs = 300;
 /** Waiting this much longer for a swing that is still on its way from the phone. */
 const graceMs = 220;
+/** The batter's bat needs this long to come down: a swing seen now meets the ball then. */
+export const strikeMs = 110;
 /** After the ball by more than this, a swing has nothing to do with it. */
 const tooLateMs = 1000;
 /** The delay to begin with, until this player's swings show theirs. */
@@ -60,6 +62,11 @@ export type Phase = 'wait' | 'runup' | 'flight' | 'shot' | 'past' | 'done';
 export interface OverEvents {
   release?(): void;
   bounce?(): void;
+  /**
+   * The player swung. `off` is how far from the right moment, null without a ball; `inMs` when the
+   * bat will meet the ball, null when it cannot any more.
+   */
+  swing?(off: number | null, inMs: number | null): void;
   /** The bat met the ball. */
   hit?(result: BallResult): void;
   /** The ball is decided: hit or missed. */
@@ -83,6 +90,7 @@ export class Over {
   private bounced = false;
   private hitAt = 0;
   private pending: SwingIn | null = null;
+  private meetAt = 0;
   /** The swing nearest to this ball that did not reach it. */
   private wide: { raw: number; path: string; power: number } | null = null;
 
@@ -155,6 +163,7 @@ export class Over {
 
   swing(s: SwingIn): void {
     if (this.phase !== 'flight') {
+      if (this.phase !== 'shot') this.events.swing?.(null, null);
       // The end of a hit's follow-through, or a swing for fun.
       if (this.phase === 'runup' || this.phase === 'wait') this.spare++;
       else if (this.phase === 'past') this.tooLate(s);
@@ -164,9 +173,12 @@ export class Over {
     const raw = s.at - this.arrival;
     if (Math.abs(raw - this.delay) <= contactMs) {
       this.pending = s;
-      this.fly();
+      // An early swing waits for its ball.
+      this.meetAt = Math.max(this.clock + strikeMs, this.arrival + Math.min(0, this.delay));
+      this.events.swing?.(raw - this.delay, this.meetAt - this.clock);
       return;
     }
+    this.events.swing?.(raw - this.delay, null);
     if (!this.wide || Math.abs(raw - this.delay) < Math.abs(this.wide.raw - this.delay))
       this.wide = { raw, path: s.path, power: s.power() };
   }
@@ -192,8 +204,7 @@ export class Over {
       this.events.bounce?.();
     }
     if (this.pending) {
-      // An early swing waits for its ball.
-      if (late >= Math.min(0, this.delay)) this.meet(this.pending);
+      if (this.clock >= this.meetAt) this.meet(this.pending);
       return;
     }
     if (late <= this.delay + contactMs + graceMs) return;

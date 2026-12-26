@@ -1,8 +1,8 @@
 /**
- * Bodies that nobody plays: the bowler, and the batter when there is no camera. Pure: joints in
+ * The bowler, whom nobody plays (the batter is in `strokes.ts`). Pure: joints in
  * metres from the hips (right, up, forward), as the camera gives them for a real player.
  */
-import type { BodySide, BodySkeleton } from '@mp/game-kit';
+import type { BodySkeleton } from '@mp/game-kit';
 import { runUpMs } from './over';
 
 type P = readonly [x: number, y: number, z: number];
@@ -118,101 +118,4 @@ export function bowler(ms: number, clock: number, woe = 0): BodySkeleton {
     },
     [0, 0, 1],
   );
-}
-
-/** Ms of the acted swing until the bat is at the ball. */
-export const actedContactMs = 130;
-
-/**
- * A right- or left-handed batter without a camera: waits side-on, lifts the bat as the ball comes
- * (`lift` 0..1), and swings `swingMs` after the key (null: no swing).
- */
-export function batter(
-  side: BodySide,
-  clock: number,
-  lift: number,
-  swingMs: number | null,
-): BodySkeleton {
-  const m = side === 'right' ? 1 : -1;
-  const low: P = [0.12, 0.02 + 0.012 * Math.sin(clock * 2.2), 0.16];
-  const high: P = [0.16, 0.42, -0.3];
-  const wait = mix(low, high, smooth(lift));
-  const hands =
-    swingMs === null
-      ? wait
-      : along(
-          [
-            [0, wait],
-            [actedContactMs, [0.14, 0.02, 0.34]],
-            [actedContactMs + 130, [-0.02, 0.45, 0.46]],
-            [actedContactMs + 260, [-0.16, 0.66, 0.2]],
-            [actedContactMs + 600, [-0.16, 0.62, 0.18]],
-            [actedContactMs + 1100, low],
-          ],
-          swingMs,
-        );
-  // Side-on: the front shoulder points at the bowler, and opens with the swing.
-  const open = swingMs === null ? 0 : smooth(swingMs / 260) - smooth((swingMs - 730) / 500);
-  const yaw = 1.25 - 0.75 * open;
-  const c = Math.cos(yaw),
-    s = Math.sin(yaw);
-  const pair = (half: number, y: number, z = 0): [P, P] => [
-    [-half * c * m, y, half * s + z],
-    [half * c * m, y, -half * s + z],
-  ];
-  const [frontS, backS] = pair(0.18, shoulder - 0.02, 0.05);
-  const [frontH, backH] = pair(0.11, 0);
-  const [frontK, backK] = pair(0.17, -0.4, 0.05);
-  const [frontA, backA] = pair(0.2, -0.8);
-  const bend = (k: P): P => [k[0] + 0.12 * m * s, k[1], k[2]];
-  const hand = (up: number): P => [hands[0] * m, hands[1] + up, hands[2]];
-  const top = hand(0.05),
-    bottom = hand(-0.05);
-  const names = side === 'right' ? (['left', 'right'] as const) : (['right', 'left'] as const);
-  const [f, b] = names;
-  return skeleton(
-    {
-      [`${f}Shoulder`]: frontS,
-      [`${b}Shoulder`]: backS,
-      [`${f}Hip`]: frontH,
-      [`${b}Hip`]: backH,
-      [`${f}Knee`]: bend(frontK),
-      [`${b}Knee`]: bend(backK),
-      [`${f}Ankle`]: frontA,
-      [`${b}Ankle`]: backA,
-      [`${f}Wrist`]: top,
-      [`${b}Wrist`]: bottom,
-      [`${f}Elbow`]: elbow(frontS, top, 0.1 * m),
-      [`${b}Elbow`]: elbow(backS, bottom, 0.1 * m),
-    },
-    [0, 0, 1],
-  );
-}
-
-/**
- * The real player, holding one bat: a hand hidden behind the body is where the other one is, and a
- * hidden shoulder does not stop the character from copying them.
- */
-export function holding(s: BodySkeleton): BodySkeleton {
-  const j = s.joints;
-  const joints: { -readonly [K in keyof Joints]: Joints[K] } = { ...j };
-  joints.leftShoulder = { ...j.leftShoulder, visible: true };
-  joints.rightShoulder = { ...j.rightShoulder, visible: true };
-  for (const [hid, other] of [
-    ['left', 'right'],
-    ['right', 'left'],
-  ] as const) {
-    const wrist = j[`${hid}Wrist`],
-      seen = j[`${other}Wrist`];
-    if (wrist.visible || !seen.visible) continue;
-    const at = j[`${hid}Shoulder`];
-    joints[`${hid}Wrist`] = { ...seen, y: seen.y - 0.05 };
-    joints[`${hid}Elbow`] = {
-      x: (at.x + seen.x) / 2,
-      y: (at.y + seen.y) / 2 - 0.08,
-      z: (at.z + seen.z) / 2,
-      visible: true,
-    };
-  }
-  return { ...s, joints };
 }
