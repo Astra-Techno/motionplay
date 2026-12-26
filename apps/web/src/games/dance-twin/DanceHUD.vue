@@ -138,7 +138,7 @@ watch(
       <div class="bar clock" :class="{ low: seconds <= 5 }" data-testid="dt-time">
         {{ seconds }}
       </div>
-      <p v-if="body && !hud.copying" class="bar lost" role="status">{{ where }}</p>
+      <p v-if="body && !hud.copying && where" class="bar lost" role="status">{{ where }}</p>
     </template>
 
     <div v-if="waiting" class="away" data-testid="dt-paused" role="status">
