@@ -246,6 +246,7 @@ async function startCamera(): Promise<void> {
     c = createBodyCamera(source, {
       positionSteering: entry.positionSteering === true,
       batting: entry.batting === true,
+      dancing: entry.dancing === true,
       crowd: entry.crowd === true,
       delegate: parseDelegateMode(route.query['delegate']),
       ...(trackers ? { trackers } : {}),

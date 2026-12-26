@@ -142,8 +142,8 @@ for (const [n, s] of [
   BONES['fore~' + n] = ['upper_' + n, elbow(s)];
   BONES['fore_' + n] = ['upper_' + n, elbow(s)];
   BONES['hand_' + n] = ['fore_' + n, wrist(s)];
-  BONES['thigh~' + n] = ['pelvis', [s * 0.062, 0.445, 0]];
-  BONES['thigh_' + n] = ['pelvis', [s * 0.062, 0.445, 0]];
+  BONES['thigh~' + n] = ['pelvis', [s * 0.056, 0.435, 0]];
+  BONES['thigh_' + n] = ['pelvis', [s * 0.056, 0.435, 0]];
   BONES['shin~' + n] = ['thigh_' + n, [s * 0.066, 0.255, 0.004]];
   BONES['shin_' + n] = ['thigh_' + n, [s * 0.066, 0.255, 0.004]];
   BONES['foot_' + n] = ['shin_' + n, [s * 0.068, 0.07, 0]];
@@ -179,10 +179,10 @@ const white = [1, 1, 1];
 // ---- Head: round cheeks, a small chin, a button nose.
 const [, hy, hz] = HEAD;
 const headShapes = [
-  { d: ell([0, hy + 0.022, hz - 0.01], [0.162, 0.152, 0.15]) },
-  { d: ell([0.06, hy - 0.05, hz + 0.05], [0.09, 0.074, 0.08]), k: 0.05 },
-  { d: ell([-0.06, hy - 0.05, hz + 0.05], [0.09, 0.074, 0.08]), k: 0.05 },
-  { d: ell([0, hy - 0.105, hz + 0.052], [0.056, 0.036, 0.05]), k: 0.05 },
+  { d: ell([0, hy + 0.024, hz - 0.01], [0.156, 0.152, 0.15]) },
+  { d: ell([0.053, hy - 0.044, hz + 0.056], [0.085, 0.07, 0.08]), k: 0.05 },
+  { d: ell([-0.053, hy - 0.044, hz + 0.056], [0.085, 0.07, 0.08]), k: 0.05 },
+  { d: ell([0, hy - 0.11, hz + 0.066], [0.046, 0.04, 0.05]), k: 0.055 },
   { d: ell([0, hy - 0.034, hz + 0.146], [0.0135, 0.0105, 0.0145]), k: 0.016 },
 ];
 const headField = (p) => {
@@ -192,7 +192,7 @@ const headField = (p) => {
 };
 const blush = (p) => {
   if (p[2] < 0.05) return white;
-  const cheek = Math.hypot((Math.abs(p[0]) - 0.098) / 0.042, (p[1] - (hy - 0.052)) / 0.03);
+  const cheek = Math.hypot((Math.abs(p[0]) - 0.093) / 0.04, (p[1] - (hy - 0.052)) / 0.03);
   const nose = Math.hypot(p[0] / 0.02, (p[1] - (hy - 0.034)) / 0.018);
   const w = Math.max(0.85 * Math.exp(-(cheek ** 2)), p[2] > 0.14 ? 0.4 * Math.exp(-(nose ** 2)) : 0);
   return mix3(white, [1.02, 0.7, 0.66], w);
@@ -209,7 +209,7 @@ parts.head = {
 };
 
 // ---- Headphones: soft cushions, round cups with a bright ring, a wide band.
-const cupX = 0.172;
+const cupX = 0.166;
 const bandArc = (r, half, thick) => (p) => {
   const y = p[1] - (hy - 0.005),
     a = Math.hypot(p[0] / 0.99, Math.max(y, 0) / 1.08) - r;
@@ -224,7 +224,7 @@ parts.phones = {
   cell: 0.0058,
   keep: 0.36,
   shapes: [
-    { d: bandArc(0.195, 0.021, 0.0085), c: white },
+    { d: bandArc(0.191, 0.021, 0.0085), c: white },
     ...[1, -1].flatMap((s) => [
       { d: disc([s * (cupX - 0.012), hy - 0.012, -0.01], 0.05, 0.016, 0.014), c: [0.3, 0.3, 0.36] },
       { d: disc([s * (cupX + 0.014), hy - 0.012, -0.01], 0.057, 0.0185, 0.013), c: white, k: 0.002 },
@@ -267,8 +267,18 @@ const jumperWeights = (p) => {
   const s = armSide(p),
     n = s > 0 ? 'r' : 'l';
   const y = p[1];
-  const trunk = blend(
+  // The hem rides on the thighs: it lifts with a knee and widens with the legs.
+  const right = smooth(0.5 + p[0] / 0.17);
+  const hem = blend(
     [['pelvis', 1]],
+    [
+      ['thigh~r', right],
+      ['thigh~l', 1 - right],
+    ],
+    smooth((0.56 - y) / 0.15),
+  );
+  const trunk = blend(
+    hem,
     [
       ['spine', 1 - smooth((y - 0.56) / 0.16)],
       ['chest', smooth((y - 0.56) / 0.16)],
@@ -278,13 +288,13 @@ const jumperWeights = (p) => {
   const a = rod(shoulder(s), wrist(s), 0.048)(p),
     t = torsoField(p);
   // How much of the arm's turn a point follows, from the trunk to well down the sleeve.
-  const w = smooth(0.5 + (t - a) / 0.085) * smooth((along(p, s) + 0.035) / 0.06);
+  const w = smooth(0.5 + (t - a) / 0.12) * smooth((along(p, s) + 0.05) / 0.1);
   if (w <= 0) return trunk;
   const l = along(p, s);
-  if (l > 0.085) return bend('upper_' + n, 'fore~' + n, 'fore_' + n, smooth((l - 0.097) / 0.09));
+  const arm = bend('upper_' + n, 'fore~' + n, 'fore_' + n, smooth((l - 0.097) / 0.09));
   return w < 0.5
     ? blend(trunk, [['upper~' + n, 1]], 2 * w)
-    : blend([['upper~' + n, 1]], [['upper_' + n, 1]], 2 * w - 1);
+    : blend([['upper~' + n, 1]], arm, 2 * w - 1);
 };
 /** Knit: stitches run around the body and around each sleeve. */
 const jumperUv = (p) => {
@@ -303,13 +313,13 @@ parts.jumper = {
   keep: 0.45,
   shapes: [
     { d: torsoField },
-    { d: sleeveField(1), k: 0.034 },
-    { d: sleeveField(-1), k: 0.034 },
+    { d: sleeveField(1), k: 0.042 },
+    { d: sleeveField(-1), k: 0.042 },
     // A few soft folds where cloth gathers.
-    { d: ell([0.075, 0.515, 0.088], [0.05, 0.016, 0.03]), k: 0.03 },
-    { d: ell([-0.062, 0.535, 0.09], [0.055, 0.014, 0.03]), k: 0.03 },
-    { d: ell([-0.07, 0.505, -0.085], [0.055, 0.016, 0.03]), k: 0.03 },
-    { d: ell([0.06, 0.53, -0.088], [0.05, 0.014, 0.03]), k: 0.03 },
+    { d: ell([0.06, 0.515, 0.093], [0.045, 0.014, 0.024]), k: 0.03 },
+    { d: ell([-0.055, 0.537, 0.094], [0.045, 0.013, 0.024]), k: 0.03 },
+    { d: ell([-0.055, 0.508, -0.092], [0.045, 0.014, 0.024]), k: 0.03 },
+    { d: ell([0.055, 0.532, -0.093], [0.045, 0.013, 0.024]), k: 0.03 },
   ],
   weights: jumperWeights,
   uv: jumperUv,
@@ -319,7 +329,7 @@ parts.trim = {
   cell: 0.0066,
   keep: 0.42,
   shapes: [
-    { d: loft(0, [[0.414, 0.127, 0.111], [0.462, 0.1235, 0.108]], 0.009) },
+    { d: loft(0, [[0.392, 0.13, 0.114], [0.43, 0.128, 0.112], [0.462, 0.1235, 0.108]], 0.009) },
     { d: ring([0, 0.84, -0.002], 0.056, 0.057, 0.015, 0.12), k: 0 },
     ...[1, -1].map((s) => ({
       d: sleeve(shoulder(s), armDir(s), [[0.246, 0.0365], [0.28, 0.034]], 0.007),
@@ -342,31 +352,32 @@ const legRows = [
   [0.094, 0.046, 0.049, 0],
   [0.128, 0.0575, 0.061, 0.001],
   [0.18, 0.0585, 0.062, 0.003],
-  [0.26, 0.059, 0.063, 0.006],
-  [0.35, 0.064, 0.074, 0.002],
-  [0.41, 0.053, 0.078, 0],
-  [0.45, 0.042, 0.06, 0],
+  [0.26, 0.057, 0.062, 0.006],
+  [0.34, 0.0565, 0.066, 0.002],
+  [0.4, 0.049, 0.068, 0],
+  [0.44, 0.042, 0.06, 0],
 ];
-const legX = (y) => mix(0.068, 0.061, clamp((y - 0.1) / 0.34));
+const legX = (y) => mix(0.068, 0.055, clamp((y - 0.1) / 0.3));
 const legField = (s) => (p) => loft(0, legRows, 0.012)([p[0] - s * legX(p[1]), p[1], p[2]]);
 const legWeights = (p) => {
   // Above the crotch both legs share the cloth.
-  const right = smooth(0.5 + p[0] / (0.02 + 0.13 * smooth((p[1] - 0.36) / 0.1)));
+  const right = smooth(0.5 + p[0] / (0.02 + 0.16 * smooth((p[1] - 0.35) / 0.09)));
   const one = (n) => {
     if (p[1] < 0.33)
       return bend('thigh_' + n, 'shin~' + n, 'shin_' + n, 1 - smooth((p[1] - 0.205) / 0.1));
-    return bend('pelvis', 'thigh~' + n, 'thigh_' + n, 1 - smooth((p[1] - 0.29) / 0.15));
+    // Most of the bend is under the jumper's hem.
+    return bend('pelvis', 'thigh~' + n, 'thigh_' + n, 1 - smooth((p[1] - 0.32) / 0.13));
   };
   return blend(one('l'), one('r'), right);
 };
 parts.joggers = {
   mat: 'joggers',
-  cell: 0.0088,
-  keep: 0.42,
+  cell: 0.0084,
+  keep: 0.55,
   shapes: [
     { d: legField(1) },
     { d: legField(-1), k: 0.012 },
-    { d: ell([0, 0.42, -0.004], [0.106, 0.055, 0.092]), k: 0.03 },
+    { d: ell([0, 0.4, -0.004], [0.107, 0.062, 0.088]), k: 0.03 },
     ...[1, -1].map((s) => ({
       d: loft(s * 0.068, [[0.068, 0.043, 0.046], [0.104, 0.0425, 0.0455]], 0.008),
       c: [0.84, 0.84, 0.87],
@@ -415,9 +426,9 @@ for (const [n, s] of [
     shapes: [
       { d: ell([fx, 0.052, -0.012], [0.044, 0.045, 0.054]) },
       { d: ell([fx + s * 0.004, 0.042, 0.062], [0.047, 0.036, 0.06]), k: 0.03 },
-      { d: ring([fx, 0.082, -0.008], 0.034, 0.036, 0.012), c: [0.94, 0.94, 0.97], k: 0.008 },
+      { d: ring([fx, 0.072, -0.008], 0.03, 0.033, 0.011), c: [0.94, 0.94, 0.97], k: 0.008 },
       {
-        d: rod([fx, 0.082, 0.026], [fx, 0.064, 0.062], 0.016, 0.014),
+        d: rod([fx, 0.07, 0.03], [fx, 0.06, 0.062], 0.016, 0.014),
         c: [0.93, 0.93, 0.97],
         k: 0.008,
       },
@@ -433,8 +444,8 @@ for (const [n, s] of [
     shapes: [
       { d: slab([fx + s * 0.002, 0.015, 0], -0.018, 0.068, 0.046, 0.052, 0.015) },
       { d: ell([fx + s * 0.003, 0.034, 0.104], [0.036, 0.017, 0.018]), k: 0.008 },
-      ...[0.03, 0.047].map((z, i) => ({
-        d: rod([fx - 0.02, 0.089 - i * 0.0085, z], [fx + 0.02, 0.089 - i * 0.0085, z], 0.0056),
+      ...[0.05, 0.066].map((z, i) => ({
+        d: rod([fx - 0.02, 0.078 - i * 0.0075, z], [fx + 0.02, 0.078 - i * 0.0075, z], 0.0056),
         k: 0.001,
       })),
     ],
@@ -512,7 +523,7 @@ const lock = (pts, r, { tip = 0.25, k = 0.0065, root = 0.75 } = {}) => {
 const both = (pts, r, o) => [1, -1].map((s) => lock(pts.map(([x, y, z]) => [x * s, y, z]), r, o));
 /** The close cap of hair with the face left free. */
 const cap = (low) => {
-  const outer = ell([0, hy + 0.03, hz - 0.018], [0.176, 0.168, 0.166]);
+  const outer = ell([0, hy + 0.031, hz - 0.018], [0.171, 0.168, 0.166]);
   const faceHole = ell([0, hy - 0.055, hz + 0.17], [0.15, 0.17, 0.16]);
   return {
     d: (p) => smax(smax(outer(p), -faceHole(p), 0.02), low - (p[1] - hy) - p[2] * 0.25, 0.02),

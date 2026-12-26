@@ -28,6 +28,11 @@ export interface GameInfo {
    */
   readonly batting?: boolean;
   /**
+   * The player dances and a character copies them: turning side-on, coming nearer and never standing
+   * still do not count as leaving, and `player.skeleton` is there as soon as somebody is seen.
+   */
+  readonly dancing?: boolean;
+  /**
    * Played with an audience in the camera picture: between rounds the player is whoever stands
    * clearly nearest the camera, and somebody who waves far behind them does not take over.
    */

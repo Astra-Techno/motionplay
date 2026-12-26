@@ -79,7 +79,13 @@ export class Puppet {
     left: { thigh: new Vector3(0, -1, 0), shin: new Vector3(0, -1, 0) },
     right: { thigh: new Vector3(0, -1, 0), shin: new Vector3(0, -1, 0) },
   };
-  private readonly size: { thigh: number; shin: number; foot: number; hipDrop: number };
+  private readonly size: {
+    thigh: number;
+    shin: number;
+    foot: number;
+    hipDrop: number;
+    hipOut: number;
+  };
   private readonly swings: Swing[];
   private readonly pelvisQ = new Quaternion();
   private readonly chestQ = new Quaternion();
@@ -126,6 +132,7 @@ export class Puppet {
       shin: at('shin_r').y - at('foot_r').y,
       foot: at('foot_r').y,
       hipDrop: at('pelvis').y - at('thigh_r').y,
+      hipOut: at('thigh_r').x,
     };
     this.hips = at('pelvis').clone();
     const swing = (bone: string, rest: Vector3): Swing => ({
@@ -376,6 +383,10 @@ export class Puppet {
       a.x += sign * 0.05;
       towards(thigh, a.normalize(), quick);
       towards(shin, b.normalize(), quick);
+    }
+    this.spread();
+    for (const side of sides) {
+      const { thigh, shin } = this.legs[side];
       reach = Math.max(reach, -thigh.y * size.thigh - shin.y * size.shin);
     }
     for (const side of sides) {
@@ -404,6 +415,28 @@ export class Puppet {
     const jump = Math.max(0, f.jump ?? 0) * 0.6;
     this.lift += (jump - this.lift) * quick;
     this.hips.set(0, reach + size.foot + size.hipDrop + this.lift, 0);
+  }
+
+  /** Roomy joggers and big shoes: feet beside each other stay a shoe apart, legs never cross. */
+  private spread(): void {
+    const { left, right } = this.legs;
+    const { size } = this;
+    const foot = (l: Leg, key: 'x' | 'z') => l.thigh[key] * size.thigh + l.shin[key] * size.shin;
+    const apart = 2 * size.hipOut + foot(right, 'x') - foot(left, 'x');
+    // One foot well in front of the other may cross.
+    const free = smooth((Math.abs(foot(right, 'z') - foot(left, 'z')) - 0.1) / 0.1);
+    const missing = Math.max(0, 0.125 - apart) * (1 - 0.6 * free);
+    if (missing === 0) return;
+    const push = missing / 2 / (size.thigh + size.shin);
+    for (const [l, sign] of [
+      [left, -1],
+      [right, 1],
+    ] as const) {
+      l.thigh.x += sign * push;
+      l.shin.x += sign * push;
+      l.thigh.normalize();
+      l.shin.normalize();
+    }
   }
 
   // ------------------------------------------------------------------ hair

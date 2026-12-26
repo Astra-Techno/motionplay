@@ -175,6 +175,18 @@ export function createTwin(scene: Scene, model: TwinModel, pictures: TwinPicture
     for (const { id } of hairStyles) byName.get('hair_' + id)?.setEnabled(id === look.style);
   }
 
+  /**
+   * A raised thigh would stick through the jumper's hem. Counted a few centimetres further from the
+   * camera than it is, the hem stays in front. In steps of the depth buffer, which are finer near
+   * the camera.
+   */
+  function tuck() {
+    const camera = scene.activeCamera;
+    if (!camera) return;
+    const far = Vector3.Distance(camera.globalPosition, root.getAbsolutePosition());
+    paint.joggers.zOffsetUnits = (0.04 * root.scaling.x * camera.minZ * 2 ** 24) / (far * far);
+  }
+
   const puppet = new Puppet(model.bones);
   const expression = new Expression();
   const brows = bones.get('brows')!;
@@ -186,6 +198,7 @@ export function createTwin(scene: Scene, model: TwinModel, pictures: TwinPicture
     for (const [name, turn] of puppet.turns)
       bones.get(name)!.bone.setRotationQuaternion(turn, Space.LOCAL);
     bones.get('pelvis')!.bone.setPosition(puppet.hips, Space.LOCAL);
+    tuck();
     lifted.copyFrom(brows.at);
     lifted.y += face.brows * 0.012;
     brows.bone.setPosition(lifted, Space.LOCAL);

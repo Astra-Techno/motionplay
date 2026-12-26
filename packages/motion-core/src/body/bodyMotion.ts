@@ -128,11 +128,19 @@ export interface BodyMotionOptions {
    * are enough, because a batter stands side-on. The pose model still places the hidden ones.
    */
   readonly batting?: boolean;
+  /**
+   * The player dances, and a character copies them (`skeleton`). They may turn side-on, come nearer
+   * and never stand still, so one shoulder and one hip in view are enough, the standing pose is
+   * never measured again in the middle of a dance, and the 3D body is given before it is measured.
+   */
+  readonly dancing?: boolean;
 }
 
 export class BodyMotion {
   private readonly cfg: BodyConfig;
   private readonly mirror: boolean;
+  private readonly sideOn: boolean;
+  private readonly dancing: boolean;
   private standing: Standing | null = null;
   private measuring: Array<{ t: number; torso: Torso }> = [];
   private filters = new Map<BodyJoint, OneEuroFilter2D>();
@@ -164,7 +172,13 @@ export class BodyMotion {
   private state: BodyState;
 
   constructor(options: BodyMotionOptions = {}) {
-    this.cfg = { ...defaultBodyConfig, ...options.config };
+    this.dancing = options.dancing === true;
+    this.sideOn = this.dancing || options.batting === true;
+    this.cfg = {
+      ...defaultBodyConfig,
+      ...(this.dancing ? { heightHoldMaxMs: Infinity, asideHoldMaxMs: Infinity } : {}),
+      ...options.config,
+    };
     this.mirror = options.mirror ?? true;
     this.skeleton = new SkeletonReader(this.mirror);
     this.swings = options.batting ? new SwingReader(this.mirror) : null;
@@ -251,6 +265,7 @@ export class BodyMotion {
       this.state = {
         ...this.idle(timestampMs, 'stand_still'),
         readyProgress: Math.min(1, (timestampMs - first) / this.cfg.readyMs),
+        ...(this.dancing ? { skeleton: this.skeleton.update(detection, timestampMs, true) } : {}),
       };
       return { state: this.state, events: [] };
     }
@@ -384,9 +399,9 @@ export class BodyMotion {
     return (d.landmarks[BODY[joint]]?.visibility ?? 0) >= this.cfg.minVisibility;
   }
 
-  /** Both are seen; side-on (batting) one of them is enough. */
+  /** Both are seen; side-on (batting, dancing) one of them is enough. */
   private pairVisible(d: BodyDetection, a: BodyJoint, b: BodyJoint): boolean {
-    return this.swings
+    return this.sideOn
       ? this.visible(d, a) || this.visible(d, b)
       : this.visible(d, a) && this.visible(d, b);
   }
