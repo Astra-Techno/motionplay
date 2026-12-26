@@ -66,6 +66,34 @@ public class PhoneCameraTest {
     }
 
     @Test
+    public void theBatTravelsAtTheEndOfAPose() {
+        float[][] bats = {{0.41f, 0.52f, 0.38f, 0.81f, 0.77f}, {0, 0, 0, 0, -1}};
+        PoseFrame f = new PoseFrame(1, 5, 1, 640, 480,
+                new float[][] {body(0.5f), body(0.2f)}, new float[][] {body(0.1f), body(0)}, bats);
+        byte[] packet = LinkProtocol.pose(f);
+        assertTrue("fits one Wi-Fi packet: " + packet.length, packet.length <= 1200);
+        PoseFrame g = roundTrip(packet).pose;
+        for (int b = 0; b < 2; b++) assertArrayEquals(bats[b], g.bats[b], 0.0001f);
+        assertNull(roundTrip(LinkProtocol.pose(new PoseFrame(1, 5, 1, 640, 480,
+                new float[][] {body(0)}, null))).pose.bats);
+    }
+
+    /** One of the two devices still has the app from before the bat. */
+    @Test
+    public void anOlderAppOnTheOtherSideStillWorks() {
+        byte[] ping = LinkProtocol.ping(7, LinkProtocol.WISH_BAT);
+        LinkProtocol.Message old = LinkProtocol.decode(ping, ping.length - 1); // as it sent it
+        assertEquals(7, old.t0);
+        assertEquals(0, old.wishes);
+        // What an older app reads of the new packets is exactly what it always was.
+        PoseFrame plain = new PoseFrame(1, 5, 1, 640, 480, new float[][] {body(0.5f)}, null);
+        byte[] before = LinkProtocol.pose(plain);
+        byte[] now = LinkProtocol.pose(new PoseFrame(1, 5, 1, 640, 480,
+                new float[][] {body(0.5f)}, null, new float[][] {{0, 0, 0, 0, 0}}));
+        assertArrayEquals(before, Arrays.copyOf(now, before.length));
+    }
+
+    @Test
     public void outOfRangePointsAreClampedNotWrapped() {
         assertEquals(Short.MAX_VALUE, LinkProtocol.toShort(9f));
         assertEquals(Short.MIN_VALUE, LinkProtocol.toShort(-9f));
@@ -84,7 +112,9 @@ public class PhoneCameraTest {
         LinkProtocol.Message pong = roundTrip(LinkProtocol.pong(100, 250));
         assertEquals(100, pong.t0);
         assertEquals(250, pong.t1);
-        assertEquals(7, roundTrip(LinkProtocol.ping(7)).t0);
+        assertEquals(7, roundTrip(LinkProtocol.ping(7, 0)).t0);
+        assertEquals(0, roundTrip(LinkProtocol.ping(7, 0)).wishes);
+        assertEquals(1, roundTrip(LinkProtocol.ping(7, LinkProtocol.WISH_BAT)).wishes);
         LinkProtocol.Message st = roundTrip(LinkProtocol.status("no_camera", "No camera"));
         assertEquals("no_camera", st.code);
         assertEquals("No camera", st.text);
@@ -231,6 +261,7 @@ public class PhoneCameraTest {
         assertEquals(10_000, got.captureEpochMs);
         assertEquals(PhoneCameraHost.SEQ_BASE, got.seq);
         assertEquals(0.2f, got.bodies[0][0], 0.0001f);
+        assertNull(got.bats);
 
         // Late (reordered) and foreign poses are dropped.
         host.handle(msg(LinkProtocol.pose(new PoseFrame(4, 10_200, 20, 640, 480,

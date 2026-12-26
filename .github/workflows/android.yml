@@ -98,12 +98,13 @@ jobs:
           echo "::notice title=APK release::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-debug.apk"
 
       # A pushed work branch (a pull request's) gets its own test download, so a build can be
-      # tried on the phone before merging without replacing main's android-latest APK.
+      # tried on the phone before merging without replacing main's android-latest APK. The
+      # StartupTN demo branch has a download of its own, so it never replaces another preview.
       - name: Publish a preview APK for this branch
         if: github.event_name == 'push' && github.ref != 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: android-preview
+          TAG: ${{ github.ref_name == 'claude/project-thread-g80oll' && 'android-demo' || 'android-preview' }}
           BRANCH: ${{ github.ref_name }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-preview.apk

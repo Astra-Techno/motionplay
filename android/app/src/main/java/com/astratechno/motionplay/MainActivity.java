@@ -101,6 +101,8 @@ public class MainActivity extends ComponentActivity
     private final AtomicReference<String> pendingPose = new AtomicReference<>();
     private volatile long bridgeDrops;
     private volatile boolean startWanted;
+    /** The page's game follows a bat: this device's camera, or the phone's, looks for it. */
+    private boolean batWanted;
 
     // TV side: a phone as the camera.
     private PhoneCameraHost host;
@@ -360,6 +362,11 @@ public class MainActivity extends ComponentActivity
                         startTracking();
                     }
                     break;
+                case "bat":
+                    batWanted = m.optBoolean("on");
+                    if (!cameraMode) tracker.followBat(batWanted);
+                    if (host != null) host.wantBat(batWanted);
+                    break;
                 case "stop":
                     startWanted = false;
                     if (!cameraMode) tracker.stop();
@@ -473,6 +480,7 @@ public class MainActivity extends ComponentActivity
     private void startHost() {
         if (host != null && host.isRunning()) return;
         host = new PhoneCameraHost(deviceName(), getPackageName(), this);
+        host.wantBat(batWanted);
         try {
             host.start();
         } catch (Exception e) {
@@ -586,6 +594,7 @@ public class MainActivity extends ComponentActivity
                 return;
             }
             tracker.stop();
+            tracker.followBat(false); // until the TV asks
             startTracking();
         }
         TvCameraSender s = sender;
@@ -602,6 +611,7 @@ public class MainActivity extends ComponentActivity
         cameraMode = false;
         stopSender();
         tracker.stop();
+        tracker.followBat(batWanted);
         cameraPanel.setVisibility(View.GONE);
         cameraPanel.preview.clear();
         web.setVisibility(View.VISIBLE);
@@ -719,6 +729,13 @@ public class MainActivity extends ComponentActivity
     @Override
     public void onSenderState(String state, String tvName) {
         main.post(this::renderCameraPanel);
+    }
+
+    @Override
+    public void onBatWanted(boolean on) {
+        main.post(() -> {
+            if (cameraMode) tracker.followBat(on);
+        });
     }
 
     /** Main thread. On every change, and twice a second (a camera that stops says nothing). */
@@ -934,6 +951,10 @@ public class MainActivity extends ComponentActivity
         sb.append(String.format(Locale.ROOT, "camera->pose ready %.0f ms (p95 %.0f)  clock %s%n",
                 t.readyAge.percentile(0.5), t.readyAge.percentile(0.95),
                 t.clockSource.name().toLowerCase(Locale.ROOT)));
+        if (t.batOn()) {
+            sb.append(String.format(Locale.ROOT, "bat search %.1f ms  steady rate %s%n",
+                    t.batSearch.percentile(0.5), t.steadyRate));
+        }
         boolean fresh = now - lastReportMs < 3000;
         if (fresh) {
             sb.append(String.format(Locale.ROOT,

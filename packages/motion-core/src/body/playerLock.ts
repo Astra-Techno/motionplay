@@ -42,6 +42,17 @@ export interface PlayerLockConfig {
   readonly sizeTauMs: number;
   /** The player stands side-on (batting): one shoulder and one hip in view are enough. */
   readonly sideOn: boolean;
+  /**
+   * Unlocked: a raised hand takes over only when that person looks at least this large compared
+   * with the followed one (1 = as large). 0 lets anybody, however far away, take over.
+   */
+  readonly raiseMinSize: number;
+  /**
+   * Unlocked: somebody who looks this much larger than the followed person (so stands nearer the
+   * camera) for `nearerMs` takes over without raising a hand. `Infinity` switches this off.
+   */
+  readonly nearerSize: number;
+  readonly nearerMs: number;
 }
 
 export const defaultPlayerLockConfig: PlayerLockConfig = Object.freeze({
@@ -55,6 +66,15 @@ export const defaultPlayerLockConfig: PlayerLockConfig = Object.freeze({
   raiseSwitchMs: 500,
   sizeTauMs: 500,
   sideOn: false,
+  raiseMinSize: 0,
+  nearerSize: Infinity,
+  nearerMs: 700,
+});
+
+/** With an audience behind the player: see `raiseMinSize` and `nearerSize`. */
+export const crowdPlayerLock: Partial<PlayerLockConfig> = Object.freeze({
+  raiseMinSize: 0.75,
+  nearerSize: 1.3,
 });
 
 /** One body reduced to what tells people apart. */
@@ -166,6 +186,8 @@ export class PlayerLock {
   private rotation: { s: BodySignature; aspect: number; since: TimestampMs } | null = null;
   /** Another person holding a hand up, and since when (unlocked only). */
   private challenger: { x: number; y: number; size: number; since: TimestampMs } | null = null;
+  /** Somebody nearer the camera than the followed person, and since when (unlocked only). */
+  private nearer: { x: number; y: number; size: number; since: TimestampMs } | null = null;
   /** The pose model returns up to two people. Track both paths through a crossing. */
   private bystander: Followed | null = null;
   /** Locked only: where the player usually stands, and since when someone is there without us. */
@@ -181,6 +203,7 @@ export class PlayerLock {
   lock(): void {
     this.locked = true;
     this.challenger = null;
+    this.nearer = null;
   }
 
   /** Let someone else take over again (back on the title or end screen). */
@@ -202,6 +225,7 @@ export class PlayerLock {
     this.lastT = -Infinity;
     this.locked = false;
     this.challenger = null;
+    this.nearer = null;
     this.bystander = null;
     this.home = null;
     this.homeSince = null;
@@ -215,6 +239,7 @@ export class PlayerLock {
     this.overlap = null;
     this.rotation = null;
     this.challenger = null;
+    this.nearer = null;
   }
 
   getView(): PlayerLockView {
@@ -273,6 +298,11 @@ export class PlayerLock {
         if (match) this.updateHome(match, t);
       }
     } else {
+      const front = match && this.nearerPerson(bodies, match, t);
+      if (front) {
+        this.follow(front, t);
+        return { detection: front.d, switched: true };
+      }
       const raiser = this.raisedChallenger(bodies, match?.s ?? null, t);
       if (raiser) {
         this.follow(raiser, t);
@@ -332,6 +362,7 @@ export class PlayerLock {
     this.followed = this.track(null, match, t);
     this.overlap = null;
     this.challenger = null;
+    this.nearer = null;
   }
 
   private track(f: Followed | null, { d, s }: Candidate, t: TimestampMs): Followed {
@@ -517,6 +548,27 @@ export class PlayerLock {
     return best;
   }
 
+  /** Someone who stands clearly nearer the camera than the followed person, for a while. */
+  private nearerPerson(
+    bodies: readonly Candidate[],
+    player: Candidate,
+    t: TimestampMs,
+  ): Candidate | null {
+    const front = this.largest(bodies);
+    if (!front || front === player || front.s.size < player.s.size * this.cfg.nearerSize) {
+      this.nearer = null;
+      return null;
+    }
+    const { x, y, size } = front.s;
+    const prev = this.nearer;
+    const same =
+      prev !== null &&
+      Math.hypot(x - prev.x, y - prev.y) <= this.cfg.followGate * prev.size &&
+      this.sameSize(size, prev.size);
+    this.nearer = { x, y, size, since: same ? prev.since : t };
+    return t - this.nearer.since >= this.cfg.nearerMs ? front : null;
+  }
+
   /** Someone other than the followed person who has held a hand up long enough. */
   private raisedChallenger<B extends { s: BodySignature }>(
     bodies: readonly B[],
@@ -531,6 +583,7 @@ export class PlayerLock {
     let found: B | null = null;
     for (const b of bodies) {
       if (b.s === player || !b.s.handUp) continue;
+      if (player && b.s.size < player.size * this.cfg.raiseMinSize) continue;
       // The same person as last frame, if they are near where the hand was raised.
       if (prev && Math.hypot(b.s.x - prev.x, b.s.y - prev.y) <= this.cfg.followGate * prev.size) {
         found = b;

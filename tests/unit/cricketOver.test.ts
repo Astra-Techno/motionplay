@@ -138,15 +138,15 @@ describe('six balls', () => {
     expect(explain(over.results[0]!, { readings: [] }).why).toBe('tooLate');
   });
   it('gives the bat time to come down, and says when it will meet the ball', () => {
-    const told: (number | null)[][] = [];
+    const told: unknown[][] = [];
     const over = new Over({ delay: 0, pace: 'slow' }, { swing: (...a) => told.push(a) });
     while (over.phase !== 'flight') over.advance(16);
     over.swing({ at: over.arrival - 900, side: 'right', path: '', power: () => 0.5 });
     while (over.clock < over.arrival + 40) over.advance(10);
     over.swing({ at: over.arrival + 10, side: 'right', path: '', power: () => 0.5 });
     expect(told).toEqual([
-      [-900, null],
-      [10, strikeMs],
+      [-900, null, null],
+      [10, strikeMs, null],
     ]);
     const from = over.clock;
     while (over.phase === 'flight') over.advance(1);
@@ -187,6 +187,7 @@ describe('why a ball was missed', () => {
     raw: null,
     power: 0,
     path: '',
+    stroke: null,
     runs: 0,
     arrival: 0,
     delay: 0,

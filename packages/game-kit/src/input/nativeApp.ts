@@ -12,9 +12,12 @@
  *                {"t":"listen","id","lang","ms"} listen once (speech recognition)
  *                {"t":"hush"}                    stop speaking and listening
  *                {"t":"photo","id"}              one camera frame as a JPEG
+ *                {"t":"bat","on"}               also look for a bat or stick in the hands
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
  *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
- *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...]}
+ *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...],
+ *                 "bat":[[handle x,y, tip x,y, sure]...]}  only after "bat" on; sure -1: the room
+ *                                               behind that player is not known yet
  *                {"t":"voice","state":"ready","speak","listen","langs"?}   after hello
  *                {"t":"voice","state":"spoken"|"heard"|"none"|"error","id","texts"?,"code"?}
  *                {"t":"photo","id","data"}       data:image/jpeg;base64,... or null
@@ -27,7 +30,13 @@
  * can measure camera-to-game delay with `performance.timeOrigin + performance.now()`.
  * Pure helpers (parsing, timestamps, delay statistics) are exported for tests.
  */
-import type { BodyDetection, BodyLandmark, DetectionFrame, Unsubscribe } from '@mp/motion-core';
+import type {
+  BodyDetection,
+  BodyLandmark,
+  DetectionFrame,
+  HeldThing,
+  Unsubscribe,
+} from '@mp/motion-core';
 import type { DetectionPipeline } from '@mp/motion-core';
 import { WebcamTrackingError, type WebcamTrackingErrorCode } from './webcamTracking';
 
@@ -68,6 +77,7 @@ export type NativeMessage =
       readonly h: number;
       readonly p: readonly (readonly number[])[];
       readonly wp?: readonly (readonly number[])[];
+      readonly bat?: readonly (readonly number[])[];
     }
   | {
       readonly t: 'voice';
@@ -131,6 +141,8 @@ const ERROR_CODES: readonly NativeErrorCode[] = [
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isPoseArray = (v: unknown): v is number[] =>
   Array.isArray(v) && v.length === POSE_POINTS * 4 && v.every(isNum);
+const isBatArray = (v: unknown): v is number[] =>
+  Array.isArray(v) && v.length === 5 && v.every(isNum);
 
 /** One message from the app, or null when it is not one this page understands. */
 export function parseNativeMessage(raw: unknown): NativeMessage | null {
@@ -158,11 +170,22 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
     };
   }
   if (o['t'] === 'pose') {
-    const { seq, cap, ms, w, h, p, wp } = o;
+    const { seq, cap, ms, w, h, p, wp, bat } = o;
     if (!isNum(seq) || !isNum(cap) || !isNum(ms) || !isNum(w) || !isNum(h)) return null;
     if (w <= 0 || h <= 0 || !Array.isArray(p) || p.length > 4 || !p.every(isPoseArray)) return null;
     const world = Array.isArray(wp) && wp.length === p.length && wp.every(isPoseArray);
-    return { t: 'pose', seq, cap, ms, w, h, p, ...(world ? { wp } : {}) };
+    const bats = Array.isArray(bat) && bat.length === p.length && bat.every(isBatArray);
+    return {
+      t: 'pose',
+      seq,
+      cap,
+      ms,
+      w,
+      h,
+      p,
+      ...(world ? { wp } : {}),
+      ...(bats ? { bat } : {}),
+    };
   }
   if (o['t'] === 'voice') {
     const state = o['state'];
@@ -234,6 +257,15 @@ function toLandmarks(flat: readonly number[]): BodyLandmark[] {
   return out;
 }
 
+function heldFromNative(v: readonly number[]): HeldThing {
+  return {
+    handle: { x: v[0]!, y: v[1]! },
+    tip: { x: v[2]!, y: v[3]! },
+    sure: Math.min(1, Math.max(0, v[4]!)),
+    roomKnown: v[4]! >= 0,
+  };
+}
+
 /** Body detections from a pose message, in the same shape the web model gives. */
 export function bodyDetectionsFromNative(
   message: Extract<NativeMessage, { t: 'pose' }>,
@@ -241,12 +273,14 @@ export function bodyDetectionsFromNative(
 ): BodyDetection[] {
   return message.p.map((flat, i) => {
     const world = message.wp?.[i];
+    const bat = message.bat?.[i];
     return {
       timestampMs,
       landmarks: toLandmarks(flat),
       ...(world ? { worldLandmarks: toLandmarks(world) } : {}),
       sourceWidth: message.w,
       sourceHeight: message.h,
+      ...(bat ? { held: heldFromNative(bat) } : {}),
     };
   });
 }

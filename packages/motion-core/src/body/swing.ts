@@ -1,15 +1,19 @@
 /**
- * Reads a two-handed swing of an imaginary bat. Pure; time comes from the caller.
+ * Reads a two-handed swing of an imaginary bat, or of a real one. Pure; time comes from the caller.
  *
  * It looks at the raw pose, not at `BodyMotion`'s front-facing moves, because a batter stands
  * side-on: one shoulder, hip or hand is often hidden behind the body. Only the hands' path in the
  * model's 3D points counts, in arm lengths, so a child and an adult give the same numbers.
  *
  * A swing is the hands going forward (at the bowler, who is at the camera), round to the leg side
- * or down, far and quickly enough. Lifting the bat goes back and up, so it never counts. The angle
- * of the bat is not judged: a phone gives about 20 readings a second, four or five for a swing.
+ * or down, far and quickly enough. Lifting the bat goes back and up, so it never counts.
+ *
+ * When the camera finds a real bat or stick (`bat.ts`), it says three more things: a flick of the
+ * wrists that hardly moves the hands is a swing too, a fast bat makes a powerful hit, and the way
+ * the bat comes tells the stroke. Without one, everything is read from the hands alone.
  */
 import type { TimestampMs } from '../types';
+import { BatReader, degreesBetween, type BatReading, type BatState } from './bat';
 import { BODY, type BodyDetection, type BodySide } from './types';
 
 export interface SwingConfig {
@@ -42,6 +46,13 @@ export interface SwingConfig {
   /** Speeds (arm lengths per second) of a soft push and of a full swing. */
   readonly softSpeed: number;
   readonly fullSpeed: number;
+  /** A real bat that turns this fast (degrees a second) is a flick, a soft and a full hit. */
+  readonly flickRate: number;
+  readonly softRate: number;
+  readonly fullRate: number;
+  /** A flick turns the bat at least so far (degrees), with a little help from the hands. */
+  readonly flickTurn: number;
+  readonly flickTravel: number;
   /** How long readings are kept for `BattingState.readings`. */
   readonly keepMs: number;
 }
@@ -62,6 +73,11 @@ export const defaultSwingConfig: SwingConfig = Object.freeze({
   cooldownMs: 650,
   softSpeed: 2.6,
   fullSpeed: 8,
+  flickRate: 300,
+  softRate: 450,
+  fullRate: 1200,
+  flickTurn: 70,
+  flickTravel: 0.18,
   keepMs: 4000,
 });
 
@@ -77,6 +93,9 @@ export interface SwingReading {
   readonly travel: number;
 }
 
+/** Straight, round to the leg side, or out to the off side. */
+export type SwingStroke = 'drive' | 'pull' | 'cut';
+
 export interface Swing {
   /** Goes up by one with every swing. */
   readonly id: number;
@@ -89,6 +108,8 @@ export interface Swing {
   readonly peak: number;
   /** Where the hands mostly went: only for the play record, too rough to judge a shot by. */
   readonly path: 'down' | 'across' | 'up' | 'forward';
+  /** The way a real bat came; null without one, or when it could not be told. */
+  readonly stroke: SwingStroke | null;
 }
 
 export interface BattingState {
@@ -100,6 +121,8 @@ export interface BattingState {
   readonly swing: Swing | null;
   /** The last seconds, oldest first, to explain a swing that was missed. */
   readonly readings: readonly SwingReading[];
+  /** The real bat or stick in the hands, when the camera looks for one. */
+  readonly bat: BatState;
 }
 
 interface Point {
@@ -142,6 +165,7 @@ export class SwingReader {
   private startT = -Infinity;
   private lastT = -Infinity;
   private count = 0;
+  private readonly bat: BatReader;
   /** Usual time between two readings, ms; slow to follow. */
   private every = 47;
 
@@ -150,6 +174,7 @@ export class SwingReader {
     config: Partial<SwingConfig> = {},
   ) {
     this.cfg = { ...defaultSwingConfig, ...config };
+    this.bat = new BatReader(mirror);
   }
 
   /** The player picked a batting hand; null lets the stance decide. */
@@ -165,6 +190,7 @@ export class SwingReader {
     this.side = null;
     this.swing = null;
     this.firedAt = this.startT = -Infinity;
+    this.bat.reset();
   }
 
   /** One reading; `d` is null when the player was not found. Returns a swing once, as it starts. */
@@ -172,6 +198,7 @@ export class SwingReader {
     if (!(t > this.lastT)) return null;
     if (t - this.lastT < 400) this.every += (t - this.lastT - this.every) * 0.12;
     this.lastT = t;
+    this.bat.update(d, t, t - this.firedAt < 900 || (this.readings.at(-1)?.speed ?? 0) > 1.5);
     const w = d?.worldLandmarks;
     if (!d || !w || w.length < 33) {
       this.note(t, 'no_body', 0, 0);
@@ -219,6 +246,7 @@ export class SwingReader {
       hands: this.readings.at(-1)?.hands ?? 'no_body',
       swing: this.swing,
       readings: this.readings,
+      bat: this.bat.getState(this.lastT),
     };
   }
 
@@ -283,33 +311,106 @@ export class SwingReader {
     const c = this.cfg;
     const live = this.swing;
     if (live && t - this.firedAt <= c.followMs) {
-      if (f.speed > live.peak) {
-        const peak = f.speed;
-        this.swing = { ...live, peak, power: this.power(peak) };
-      }
+      const peak = Math.max(live.peak, f.speed);
+      const power = Math.max(live.power, this.power(peak), this.batPower());
+      if (peak > live.peak || power > live.power) this.swing = { ...live, peak, power };
       return null;
     }
     const from = f.from;
     if (!from || t - this.firedAt < c.cooldownMs || from.t < this.startT) return null;
-    const few = this.few();
+    if (this.batRests(t)) return null;
+    const flick = this.flick(t) && f.travel >= c.flickTravel;
+    const few = flick ? 1 : this.few();
+    if (flick) return this.fire(f, from, t);
     if (f.travel < c.minTravel + (c.fewTravel - c.minTravel) * few) return null;
     if (f.speed < c.minSpeed + (c.fewSpeed - c.minSpeed) * few) return null;
     if (f.steps < 2 && t - from.t < c.singleStepMs) return null;
     const inside = this.points.filter((p) => p.t >= from.t);
     if (inside.filter((p) => p.apart).length * 2 > inside.length) return null;
+    return this.fire(f, from, t);
+  }
+
+  private fire(f: { speed: number; travel: number }, from: Point, t: number): Swing {
     this.firedAt = t;
     this.startT = t;
     const now = this.points.at(-1)!;
-    const ahead = ((c.contactTravel - f.travel) / f.speed) * 1000;
+    const ahead = ((this.cfg.contactTravel - f.travel) / f.speed) * 1000;
     this.swing = {
       id: ++this.count,
       side: this.chosen ?? this.side ?? 'right',
       atMs: t + Math.max(from.t - t, Math.min(120, ahead)),
       peak: f.speed,
-      power: this.power(f.speed),
+      power: Math.max(this.power(f.speed), this.batPower()),
       path: pathOf(now, from),
+      stroke: this.stroke(t),
     };
     return this.swing;
+  }
+
+  /** The real bat's readings of the last `ms`, x turned to the off side. */
+  private batSince(ms: number): BatReading[] {
+    const m = (this.chosen ?? this.side ?? 'right') === 'right' ? 1 : -1;
+    const { readings } = this.bat.getState(this.lastT);
+    return readings.filter((r) => this.lastT - r.t <= ms).map((r) => ({ ...r, x: r.x * m }));
+  }
+
+  /** The bat is in view and has pointed the same way for a while: whatever the hands seem to do. */
+  private batRests(t: number): boolean {
+    const bat = this.batSince(500);
+    const now = bat.at(-1);
+    return (
+      now !== undefined &&
+      now.t === t &&
+      bat.length >= 3 &&
+      bat.every((r) => degreesBetween(r, now) < 15)
+    );
+  }
+
+  /** The bat came down or round quickly, although the hands stayed where they were. */
+  private flick(t: number): boolean {
+    const bat = this.batSince(330);
+    const now = bat.at(-1);
+    if (!now || now.t !== t) return false;
+    return bat.some((r) => {
+      const turn = degreesBetween(r, now);
+      if (turn < this.cfg.flickTurn || (turn / (now.t - r.t)) * 1000 < this.cfg.flickRate)
+        return false;
+      // From up it comes down; from the ground it goes round to the leg side, or it is only lifted.
+      return r.y > 0 ? now.y < 0.3 : now.x < -0.5;
+    });
+  }
+
+  /** 0 a slow bat .. 1 a full swing, by how fast it turned between two readings. */
+  private batPower(): number {
+    const bat = this.batSince(480);
+    let rate = 0;
+    for (let i = 1; i < bat.length; i++) {
+      const ms = bat[i]!.t - bat[i - 1]!.t;
+      if (ms <= 300)
+        rate = Math.max(rate, (degreesBetween(bat[i - 1]!, bat[i]!) / Math.max(60, ms)) * 1000);
+    }
+    const { softRate, fullRate } = this.cfg;
+    return clamp01((rate - softRate) / (fullRate - softRate));
+  }
+
+  /** Which stroke the bat plays, from where it points while the swing is seen. */
+  private stroke(t: number): SwingStroke | null {
+    const bat = this.batSince(320);
+    const now = bat.at(-1);
+    if (!now) return null;
+    const m = (this.chosen ?? this.side ?? 'right') === 'right' ? 1 : -1;
+    const hand = this.points.at(-1)!;
+    const before = this.points.filter((p) => t - p.t >= 60 && t - p.t <= 230).at(-1) ?? hand;
+    /** How far the hands went round to the leg side just now. */
+    const round = (before.x - hand.x) * m;
+    if (t - now.t <= 170) {
+      if (now.x < -0.55 && now.y < 0.3) return 'pull';
+      if (bat.some((r) => r.y < -0.8)) return 'drive';
+      if (now.x < -0.55 && now.y < 0.6) return 'pull';
+    }
+    // The bat is still on the off side, on its way: the hands say where it goes.
+    if (now.x > 0.55) return round > 0.12 ? 'pull' : round < -0.08 || now.x > 0.9 ? 'cut' : null;
+    return t - now.t <= 170 ? 'drive' : null;
   }
 
   /** 0 with 14 readings a second or more .. 1 with 8 or fewer. */

@@ -40,7 +40,7 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 - Fonts: the same two unchanged OFL files as Skybound's party mode (above), copied with their licence files into `apps/web/src/games/wall-volley/art/fonts/`, as the approved Wall Volley design uses Lilita One and Baloo 2.
 - The arena, ball and targets are built in code from simple shapes and canvas textures (`arena.ts`). The player (`art/player.bin`) is an original model sculpted in code (`scripts/wall_volley_player.mjs`), and the four move pictures on the title screen are pictures of it; the shape-built player in `player.ts` is its fallback. The menu covers are pictures of the game's own scene (2026-12-25). The ball, smash, wall and target sounds are original synthesized audio from `scripts/wall_volley_sounds.mjs`. The music is original too: written for this game (`songs.ts`) and played on instruments synthesized by `scripts/wall_volley_music.mjs`; no samples, recordings or existing tunes.
 
-## Cricket swing test
+## Six Ball Challenge (cricket)
 
 - Font: Anek Tamil by Ek Type (<https://github.com/EkType/Anek>), SIL Open Font License 1.1, no reserved font name; part of the look the owner asked for on 2026-12-26. Three cuts made from it (Bold with Latin letters, Bold with Tamil letters, Expanded ExtraBold with Latin letters) are in `apps/web/src/games/cricket/fonts/` with the licence, `OFL-AnekTamil.txt`.
 - The stadium, crowd, boards, bat, helmet, pads and stumps are built in code (`stadium.ts`, `kit.ts`, `ground.ts`). The boards carry only MotionPlay's own name. The player, the sounds and the shirt numbers' font (Lilita One) are Wall Volley's, above. The menu covers are pictures of the game's own scene.

@@ -29,6 +29,8 @@ final class TvCameraSender {
         void onTvsFound(List<Tv> tvs);
         /** "searching", "connecting", "connected" or "lost" (sender threads). */
         void onSenderState(String state, String tvName);
+        /** The TV's game follows a bat, or no longer (sender thread; only when it changes). */
+        void onBatWanted(boolean on);
     }
 
     static final class Tv {
@@ -58,6 +60,7 @@ final class TvCameraSender {
     private volatile String tvName = "";
     private volatile String state = "searching";
     private volatile long lastHeardMs;
+    private boolean batWanted;
     private int ticks;
 
     TvCameraSender(String phoneName, Listener listener) {
@@ -215,6 +218,11 @@ final class TvCameraSender {
                 case LinkProtocol.PING:
                     send(LinkProtocol.pong(m.t0, System.currentTimeMillis()), from);
                     if (!connected()) setState("connected");
+                    boolean bat = (m.wishes & LinkProtocol.WISH_BAT) != 0;
+                    if (bat != batWanted) {
+                        batWanted = bat;
+                        listener.onBatWanted(bat);
+                    }
                     break;
                 case LinkProtocol.BYE:
                     setState("lost");

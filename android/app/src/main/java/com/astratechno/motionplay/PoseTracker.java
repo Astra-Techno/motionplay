@@ -3,16 +3,23 @@ package com.astratechno.motionplay;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CaptureRequest;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
+import android.util.Range;
 import android.util.Size;
 import android.view.Display;
 
 import androidx.annotation.NonNull;
+import androidx.camera.camera2.interop.Camera2CameraControl;
+import androidx.camera.camera2.interop.Camera2CameraInfo;
+import androidx.camera.camera2.interop.CaptureRequestOptions;
+import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ImageAnalysis;
 import androidx.camera.core.ImageProxy;
@@ -95,6 +102,11 @@ final class PoseTracker {
     volatile int bodies;
     /** A photo the page asked for (its id), taken from the next tracked frame; 0 = none. */
     private volatile int photoWanted;
+    /** A game with a bat is on: look for what the players hold in every picture. */
+    private volatile boolean bat;
+    final RollingStats batSearch = new RollingStats(90);
+    /** The picture rate asked for while a bat is followed, for the overlay. */
+    volatile String steadyRate = "-";
 
     private final DisplayManager displays;
     /**
@@ -116,6 +128,8 @@ final class PoseTracker {
                     if (id == Display.DEFAULT_DISPLAY) followDisplayRotation();
                 }
             };
+    /** Main thread. The open camera, or null. */
+    private Camera camera;
     /** Main thread. The camera stream in use, or null before the first start. */
     private ImageAnalysis analysis;
 
@@ -131,6 +145,9 @@ final class PoseTracker {
     private PoseLandmarker active;
     private Phase phase = Phase.DONE;
     private int phaseFrames;
+    private final BatFinder finder = new BatFinder();
+    private boolean batWas;
+    private int darkFrames;
     private final RollingStats gpuTimes = new RollingStats(MEASURE);
     private final RollingStats cpuTimes = new RollingStats(MEASURE);
     private long lastTimestampMs = -1;
@@ -182,6 +199,7 @@ final class PoseTracker {
     void stop() {
         running = false;
         if (provider != null) provider.unbindAll();
+        camera = null;
     }
 
     /** Main thread. Next camera (external, front, back), if there is more than one. */
@@ -189,6 +207,53 @@ final class PoseTracker {
         if (cameras.size() < 2) return;
         cameraIndex = (cameraIndex + 1) % cameras.size();
         if (running && provider != null) bind();
+    }
+
+    /** Main thread. Also find the bat or stick in the players' hands, or stop doing so. */
+    void followBat(boolean on) {
+        if (bat == on) return;
+        bat = on;
+        steady(on);
+    }
+
+    boolean batOn() {
+        return bat;
+    }
+
+    /**
+     * Main thread. Short pictures at a steady rate while a bat is followed: in a dim room the
+     * camera would slow down to a few long ones, and a swing is over between two of them. Every
+     * other game keeps the camera's own choice.
+     */
+    @SuppressWarnings("UnsafeOptInUsageError")
+    private void steady(boolean on) {
+        Camera c = camera;
+        steadyRate = "-";
+        if (c == null) return;
+        try {
+            Camera2CameraControl control = Camera2CameraControl.from(c.getCameraControl());
+            if (!on) {
+                control.clearCaptureRequestOptions();
+                return;
+            }
+            Range<Integer>[] offered = Camera2CameraInfo.from(c.getCameraInfo())
+                    .getCameraCharacteristic(
+                            CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+            if (offered == null) return;
+            int[][] ranges = new int[offered.length][];
+            for (int i = 0; i < ranges.length; i++) {
+                ranges[i] = new int[] {offered[i].getLower(), offered[i].getUpper()};
+            }
+            int[] best = FpsChoice.steady(ranges);
+            if (best == null) return;
+            control.setCaptureRequestOptions(new CaptureRequestOptions.Builder()
+                    .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
+                            new Range<>(best[0], best[1]))
+                    .build());
+            steadyRate = best[0] + "-" + best[1];
+        } catch (Exception e) {
+            Log.w(TAG, "the camera keeps its own rate", e);
+        }
     }
 
     boolean hasSeveralCameras() {
@@ -243,7 +308,9 @@ final class PoseTracker {
         cameraName = cameraNames.get(cameraIndex);
         boolean mirror = cameras.get(cameraIndex) != CameraSelector.DEFAULT_BACK_CAMERA;
         analysis.setAnalyzer(worker, image -> analyze(image, mirror));
-        provider.bindToLifecycle(owner, cameras.get(cameraIndex), analysis);
+        camera = provider.bindToLifecycle(owner, cameras.get(cameraIndex), analysis);
+        batWas = false; // another view: the room is learned again
+        if (bat) steady(true);
     }
 
     // ---------------------------------------------------------------- tracking thread
@@ -330,7 +397,7 @@ final class PoseTracker {
             readyAge.add(capture.ageMs + (t2 - t0) / 1e6, nowMs);
             frameWidth = bitmap.getWidth();
             frameHeight = bitmap.getHeight();
-            PoseFrame frame = toFrame(result, capture.epochMs, inferMs, bitmap);
+            PoseFrame frame = withBats(toFrame(result, capture.epochMs, inferMs, bitmap), bitmap);
             listener.onPose(frame);
             listener.onPicture(bitmap, frame, mirror);
             int want = photoWanted;
@@ -343,6 +410,54 @@ final class PoseTracker {
             Log.w(TAG, "frame failed", e);
         } finally {
             image.close();
+        }
+    }
+
+    /** What the players hold, when a game asks for it. */
+    private PoseFrame withBats(PoseFrame f, Bitmap picture) {
+        if (!bat) {
+            batWas = false;
+            return f;
+        }
+        try {
+            if (!batWas) finder.reset();
+            batWas = true;
+            long t0 = SystemClock.elapsedRealtimeNanos();
+            finder.look(new BatFinder.Picture() {
+                @Override
+                public int width() {
+                    return picture.getWidth();
+                }
+
+                @Override
+                public int height() {
+                    return picture.getHeight();
+                }
+
+                @Override
+                public void read(int[] out) {
+                    int w = picture.getWidth();
+                    picture.getPixels(out, 0, w, 0, 0, w, picture.getHeight());
+                }
+            }, f.bodies);
+            float[][] bats = new float[f.bodies.length][];
+            for (int i = 0; i < bats.length; i++) bats[i] = finder.find(f.bodies[i], f.captureEpochMs);
+            batSearch.add((SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
+                    SystemClock.elapsedRealtime());
+            tooDark(f.bodies.length);
+            return new PoseFrame(f.seq, f.captureEpochMs, f.inferenceMs, f.width, f.height,
+                    f.bodies, f.world, bats);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "bat search failed", e);
+            return f;
+        }
+    }
+
+    /** Short pictures can be too dark to see anybody: then the camera gets its own choice back. */
+    private void tooDark(int players) {
+        darkFrames = players == 0 && finder.brightness() < 26 ? darkFrames + 1 : 0;
+        if (darkFrames == 90) {
+            new Handler(Looper.getMainLooper()).post(() -> steady(false));
         }
     }
 

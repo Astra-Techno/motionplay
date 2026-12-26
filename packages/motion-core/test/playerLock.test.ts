@@ -5,6 +5,7 @@ import {
   PlayerLock,
   bodySignature,
   createBodyTracking,
+  crowdPlayerLock,
   type BodyDetection,
   type BodyFrame,
   type BodyLandmark,
@@ -106,6 +107,44 @@ describe('bodySignature', () => {
 
   it('has no signature without both shoulders', () => {
     expect(bodySignature(person({ x: 0.5, size: 0.2, hideShoulders: true }))).toBeNull();
+  });
+});
+
+describe('PlayerLock with an audience', () => {
+  const FAR = { x: 0.25, size: 0.07 };
+
+  it('ignores somebody far behind who waves, and still lets the next player in line take over', () => {
+    const lock = new PlayerLock(crowdPlayerLock);
+    lock.pick([person(PLAYER)], 0);
+    const waving = run(lock, 33, 3000, () => [PLAYER, { ...FAR, handUp: true }]);
+    expect(waving.switches).toBe(0);
+    const next = run(lock, waving.end, 1500, () => [PLAYER, { x: 0.8, size: 0.14, handUp: true }]);
+    expect(next.switches).toBe(1);
+    expect(next.picks.at(-1)).toBe(0.8);
+    // Without the option the waving hand wins, as Skybound and Wall Volley have it.
+    const plain = new PlayerLock();
+    plain.pick([person(PLAYER)], 0);
+    expect(run(plain, 33, 3000, () => [PLAYER, { ...FAR, handUp: true }]).switches).toBe(1);
+  });
+
+  it('changes to whoever steps up in front, even while somebody behind waves', () => {
+    const lock = new PlayerLock(crowdPlayerLock);
+    lock.pick([person(FAR)], 0);
+    const r = run(lock, 33, 2000, () => [{ ...FAR, handUp: true }, PLAYER]);
+    expect(r.switches).toBe(1);
+    expect(r.picks.at(-1)).toBe(0.5);
+    // Walking past close to the camera is too short to count.
+    const past = run(lock, r.end, 500, () => [PLAYER, { x: 0.8, size: 0.3 }]);
+    expect(past.switches).toBe(0);
+  });
+
+  it('never changes the player during a round', () => {
+    const lock = new PlayerLock(crowdPlayerLock);
+    lock.pick([person(PLAYER)], 0);
+    lock.lock();
+    const r = run(lock, 33, 4000, () => [PLAYER, { x: 0.8, size: 0.3, handUp: true }]);
+    expect(r.switches).toBe(0);
+    expect(new Set(r.picks)).toEqual(new Set([0.5]));
   });
 });
 

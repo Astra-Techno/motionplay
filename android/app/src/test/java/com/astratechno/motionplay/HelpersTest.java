@@ -33,7 +33,7 @@ public class HelpersTest {
         body[0] = 0.5f;
         body[3] = 1f;
         String json = PoseJson.pose(7, 1700000000123L, 21.25, 480, 640,
-                new float[][] {body}, new float[][] {body});
+                new float[][] {body}, new float[][] {body}, null);
         assertTrue(json.startsWith(
                 "{\"t\":\"pose\",\"seq\":7,\"cap\":1700000000123,\"ms\":21.3,\"w\":480,\"h\":640,\"p\":[[0.5,0,0,1,0,"));
         assertTrue(json.contains("],\"wp\":[[0.5,"));
@@ -45,7 +45,14 @@ public class HelpersTest {
     @Test
     public void emptyFrameStillSendsAPose() {
         assertEquals("{\"t\":\"pose\",\"seq\":0,\"cap\":5,\"ms\":3,\"w\":4,\"h\":3,\"p\":[],\"wp\":[]}",
-                PoseJson.pose(0, 5, 3, 4, 3, new float[0][], new float[0][]));
+                PoseJson.pose(0, 5, 3, 4, 3, new float[0][], new float[0][], null));
+    }
+
+    @Test
+    public void theBatStandsBehindTheBodies() {
+        String json = PoseJson.pose(1, 5, 3, 4, 3, new float[][] {new float[PoseJson.POINTS * 4]}, null,
+                new float[][] {{0.5f, 0.6f, 0.52f, 0.9f, 0.8f}});
+        assertTrue(json, json.endsWith("]],\"bat\":[[0.5,0.6,0.52,0.9,0.8]]}"));
     }
 
     @Test

@@ -1,7 +1,8 @@
 import { reactive } from 'vue';
-import type { BodySide, BattingState } from '@mp/game-kit';
+import type { BatLook, BodySide, BattingState } from '@mp/game-kit';
 import type { BallResult, Phase } from './over';
 import type { Explained } from './explain';
+import { emptyBoard, type Board, type Placed } from './board';
 
 /** The hands' speed around one ball, as points for a small picture: x 0..1, y 0..1 (1 is fast). */
 export interface Trace {
@@ -25,6 +26,8 @@ export const hud = reactive({
   side: 'right' as BodySide,
   sideKnown: false,
   hands: 'no_body' as BattingState['hands'],
+  /** A real bat or stick in the player's hands, as far as the camera can tell. */
+  bat: 'off' as BatLook,
   /** Goes up with every swing the camera sees, so a swing before the test shows at once. */
   seenSwings: 0,
   /** The delay learned from the swings, ms. */
@@ -32,4 +35,11 @@ export const hud = reactive({
   advice: '',
   /** The whole test as text, for the QR code. */
   record: '',
+  /** Nobody plays: the batter shows the game by himself. */
+  show: false,
+  /** The results are up; afterwards the start screen waits for the next player. */
+  results: false,
+  board: emptyBoard as Board,
+  /** The round just played, on today's board. */
+  placed: null as Placed | null,
 });

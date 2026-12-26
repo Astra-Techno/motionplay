@@ -64,7 +64,8 @@ For a view with depth call `stage.usePerspective()`: things fly towards the play
 - `const hero = await createHero(game)`: the player as an animated astronaut. Arms follow the player, moves come from `game.onAnyMove(hero.react)`. Place it with `hero.root.position`; also `hero.stumble()` and `hero.setPace(1)`. Make `setup` an `async` function.
 - `const tree = await loadModel(game.scene, url)` with `import url from './assets/tree.glb?url'`: then `tree.createInstance('tree-1')` for as many copies as you like.
 - `cardOnLeft: true` next to `roundSeconds` keeps the hero visible beside the start and result card.
-- `batting: true` in `info.ts`: the player holds an imaginary bat. Two-handed swings arrive as `swing` moves, `player.batting` tells the hand they bat with and what the camera saw of their hands, and standing side-on does not count as leaving the picture. `game.setBattingSide('left')` fixes the hand. Example: the cricket swing test (`docs/cricket.md`).
+- `crowd: true` in `info.ts`: made for a public place. Before a round a raised hand counts only from somebody about as near as the player, and whoever steps up clearly nearer to the camera for 0.7 s becomes the player. During a round nothing changes: the player stays the player.
+- `batting: true` in `info.ts`: the player holds an imaginary bat, or a real one: `player.batting.bat` says whether the phone sees one and where it points. Two-handed swings arrive as `swing` moves, `player.batting` tells the hand they bat with and what the camera saw of their hands, and standing side-on does not count as leaving the picture. `game.setBattingSide('left')` fixes the hand. Example: Six Ball Challenge (`docs/cricket.md`).
 - `autoResume: true` next to `roundSeconds`: a round that paused because the camera lost the player goes on by itself (after 3-2-1) once they are back. The game says so on its own pause screen.
 - Own screens with buttons: `useRemoteRows` moves the TV remote's focus over them. Speaking: `getVoice()`; ask `canSpeakIn('ta')` before using another language.
 - Only use models with a licence that allows commercial use (best: CC0), and add them to `THIRD_PARTY_NOTICES.md`.
@@ -83,7 +84,7 @@ Every game also runs with the keyboard: choose "Use the keyboard", or open `/pla
 | `jump`, `duck` | |
 | `punch` | `hand`: `left` or `right`; `direction`: `forward`, `up`, `side` |
 | `kick` | `leg`: `left` or `right` |
-| `swing` | Only with `batting`. `side`: the hand they bat with; `atMs`: when the bat meets the ball; `power`: 0 to 1 |
+| `swing` | Only with `batting`. `side`: the hand they bat with; `atMs`: when the bat meets the ball; `power`: 0 to 1; `stroke`: what a real bat played, or null |
 
 `player` has the same as continuous values: `dodging` (`left`, `right` or null while held), `airborne`, `ducking`, and `sideways`, `lean`, `rise`, `drop` in body lengths (1 = the player's shoulders to hips).
 

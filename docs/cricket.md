@@ -1,25 +1,71 @@
-# Cricket swing test
+# Six Ball Challenge (cricket)
 
-Six balls to find out whether batting without a bat feels right, before the full cricket game is built. Folder: `apps/web/src/games/cricket/`. Open `/play/cricket` (add `?source=keyboard` to try it without a camera: F swings).
+One over of six balls, batted with a light bat, a stick or empty hands: a turn of about a minute. It began as a test of whether batting without a bat feels right; that test is still inside (**Swing details** after a round). Folder: `apps/web/src/games/cricket/`. Open `/play/cricket` (add `?source=keyboard` to try it without a camera: F swings).
 
-It has the look of the cricket game to come (night stadium, score, timing bar, ball speed, Moti's lines). On purpose there are no wickets, targets, leaderboard, spoken commentary or other mode yet; the fielders only stand there.
+On purpose there are no wickets, chases against another team, spoken commentary or other mode yet; the fielders only stand there.
+
+## At an event
+
+Made for the StartupTN demo in Chennai (owner request 2026-12-26).
+
+- **Show:** 12 s after the last player has left, the game plays an over by itself without sound, with `NO CONTROLLER. JUST SWING.` and the top scores on the screen. It makes room as soon as somebody ready to play has stood there for a moment.
+- **Top scores today** (`board.ts`): the best five as Player 1, Player 2 and so on, kept only on that TV; no names and no pictures. It starts again after 12 hours without a round. During the round the batter reads how many runs are still needed for the top score.
+- **People behind the player** (`crowd: true`, see `docs/new-game.md`): the nearest person is the player, and somebody far behind who waves does not take over.
+- **A player who walks off:** the round is given up after 10 s and does not count.
+
+Setting up at the hall:
+
+1. Bring your own Wi-Fi router. Phone and TV must be on the same Wi-Fi, but it needs no internet. Many hall and guest networks keep devices apart, and then the phone never finds the TV.
+2. Put the phone on a tripod so that it sees the marked playing place from head to feet and as little as possible beside it. The body model sees two people at a time, so two people standing in the picture can hide the player: a rope, a banner or a wall behind the player helps most.
+3. Mark the playing place on the floor, about 2.5 m from the phone.
+4. Light on the player, not into the phone. In a dark room the phone sent only about 7 readings a second (first TV try, 2026-12-26).
+5. Phone on its charger and out of the sun, screen lock off, notifications off.
+6. Install the app and play five rounds the evening before, on the same TV, phone and router.
 
 ## Playing it
 
-- Stand side-on with the front shoulder to the TV, hold an imaginary bat in both hands, and swing as the white ring closes on the green one.
-- The start screen shows what the camera sees right now: the player, both hands, which hand they bat with, and every practice swing it noticed.
+- Stand side-on with the front shoulder to the TV, hold the bat, or an imaginary one, in both hands, and swing as the white ring closes on the green one.
+- The start screen gives one thing to do at a time, and shows what the camera sees right now: the player, both hands, which hand they bat with, and every practice swing it noticed.
 - **Batting**: Auto reads the stance (the shoulder nearer the camera is the front one; facing the camera, the side the hands wait on). Right-handed and Left-handed fix it.
 - **Ball**: slow, medium or fast (1.9, 1.5 or 1.15 s from hand to bat).
-- The batter plays his own cricket (`strokes.ts`): he stands still, lifts the bat as the ball comes, and plays a stroke when the player's swing is seen. On time it is a drive, early a pull, late a cut. He does not copy the player's body: the first try on a real TV (2026-12-26) had about 7 readings a second, and a copied body then looks like dancing.
+- The batter plays his own cricket (`strokes.ts`): he stands still, lifts the bat as the ball comes, and plays a stroke when the player's swing is seen. With empty hands it is a drive on time, a pull early and a cut late; with a real bat it is the stroke the bat played. He does not copy the player's body: the first try on a real TV (2026-12-26) had about 7 readings a second, and a copied body then looks like dancing.
 - After a swing is seen the bat needs 110 ms to come down, and the ball leaves when it is met.
-- **Nothing shakes:** the camera of the scene never moves (it only slides across when the batter changes hands), the crowd stays in its seats, and the batting hand, the camera sign and the hints change only when the new reading has stayed for 0.5 to 0.9 s.
+- **Nothing shakes:** the camera of the scene never moves (it only slides across when the batter changes hands), the crowd stays in its seats (it only puts its arms up after a four or a six), and the batting hand, the camera sign and the hints change only when the new reading has stayed for 0.5 to 0.9 s.
 - When the camera loses the player for more than a third of a second, everything waits and goes on by itself; the same ball is bowled again.
+
+## With a real bat or a stick
+
+Owner request 2026-12-26 ("Bat swing should work based on it"), after a try with a child's plastic bat. Empty hands work exactly as before.
+
+**Both apps must be this version:** the phone looks for the bat, the TV draws it. With an older app on either side everything still works, as with empty hands.
+
+What follows the bat:
+
+- **While the ball is awaited** the batter holds his bat as the player's: tapping on the ground, lifted, or over the shoulder. He is pulled softly after it (`follow.ts`), so a trembling reading does not make him tremble.
+- **The stroke:** drive, pull or cut from the way the bat came, and the ball goes there. When the bat was not seen well enough, the timing chooses as before.
+- **A flick of the wrists** counts as a swing even if the hands hardly move, a bat that is seen resting is never a swing, and a fast bat adds power.
+
+What does not: the blur in the middle of a full swing. The camera cannot see a bat there, so that fifth of a second is the batter's own stroke, started when the swing is seen and from where the bat was. Face, edge and exact height of the bat are not read.
+
+How to set it up:
+
+1. Phone on a stand. It must not move afterwards.
+2. Everybody out of the picture for three seconds. The phone has to see the empty room first; without that it finds no bat, and the start screen asks for it.
+3. Step in. `I see your bat` on the start screen, `Following your bat` during play.
+4. Good light, and a bat in one bright colour that is not the player's shirt. A wooden bat or a thin stick is lost in a dark room: a few turns of bright tape help.
+
+**Safety.** A light plastic or foam bat only, never a wooden one near people. Hold it with both hands, with a loop round the wrist if there is one. Two metres clear all round the player, and the TV and the audience farther away than that. At an event empty hands are the safer choice for visitors: a bat that slips flies into the crowd or the TV.
+
+How the phone finds it (`BatFinder.java`, nothing leaves the phone but five numbers): from the hands outwards it looks for something long that was not there in the empty room, in one colour that is not the player's, and learns the colour while the bat moves. It runs only while a game with `batting: true` asks for it, and then the camera is also asked for a steady 15 to 30 pictures a second (`FpsChoice.java`), because a dark room lets it drop to 7.
+
+Measured on drawn players in three rooms with the real pose model (six bats and sticks; no filmed people): the bat was found in 68 of 100 pictures while it was held, lifted or finished, and right within 20 degrees in 99 of 100 of those. In the fastest part it was right in about half of all pictures. The stroke was right in 21 of 30 played swings. Mostly it is missing because it is behind the player.
 
 ## What is on the screen
 
 - Top left: runs, balls left, and a circle for every ball with the runs it made.
-- Top right while a ball is on its way: the camera's sign, green `Motion locked`, or red with what is wrong with the hands. Bottom right: the ball's speed, worked out from its real time in the air over a 17.7 m pitch (34, 42 or 55 km/h).
-- After the ball the top right shows the word, the runs, the timing bar with a marker (white is the swing, green is perfect) and the power of the hands. Bottom right: Moti's line for a six, a four or the player's own miss, never when the camera lost them. Text only, from the owner's concept (`moti.ts`).
+- Top right while a ball is on its way: the camera's sign, green `Motion locked` (or `Following your bat`), or red with what is wrong with the hands. Bottom right: the ball's speed, worked out from its real time in the air over a 17.7 m pitch (34, 42 or 55 km/h).
+- After the ball the top right shows the word, the runs, the timing bar with a marker (white is the swing, green is perfect) and the power of the hands. For a six the ball leaves in slow motion (the picture only, never the timing), the crowd roars, the umpire lifts both arms, the big screen says SIX and soft fireworks open over the stands; for a four the umpire waves an arm. Bottom right: Moti's line for a six, a four or the player's own miss, never when the camera lost them. Text only, from the owner's concept (`moti.ts`).
+- After the round: runs, place today, fours, sixes, best power and the top scores. One hand up bats again.
 - The font is Anek Tamil, packed in `fonts/` (English and Tamil).
 - **Shirts:** `kit.ts`. The batter wears violet with a 21; the comment there says how to get the first drawing's yellow 7 back.
 
@@ -27,7 +73,7 @@ It has the look of the cricket game to come (night stadium, score, timing bar, b
 
 | | How far off | Where it goes |
 | --- | --- | --- |
-| Perfect | within 110 ms | straight; 6, 4 or 2 by the speed of the hands |
+| Perfect | within 110 ms | straight, or the way a real bat sent it; 6, 4 or 2 by the speed of the hands |
 | Early | up to 300 ms before | leg side, 1 or 2 |
 | Late | up to 300 ms after | off side or behind, 1 or 2 |
 | Missed | more, or no swing | past the bat |
@@ -42,17 +88,19 @@ The windows are wide because a phone gives 7 to 20 readings a second. The ball s
 
 Known limits: lowering both hands quickly after a cheer looks like a swing (it only matters while a ball is in the air), and a push with the arms alone needs the model to see some depth.
 
+A real bat (`bat.ts`) is believed after three readings within 1.5 s and stays for 4 s after the last. One reading that points somewhere else has to be seen twice. A turn of 70 degrees at 300 degrees a second or more is a flick; bat speed counts for the power from 450 to 1,200 degrees a second.
+
 ## Finding out what went wrong
 
-After each ball a card says why; after six balls every ball has a row: the reason, a timing bar, and a small chart of the hands' speed (green: when to hit, red: hands not seen). The QR code holds the same as text:
+After each ball a card says why; after six balls **Swing details** has a row for every ball: the reason, a timing bar, and a small chart of the hands' speed (green: when to hit, red: hands not seen). The QR code holds the same as text:
 
 ```
-MotionPlay swing test 2|2026-12-26 12:30 UTC|right (stance)|turned 83%|slow|delay 140|extra 1|runs 14|tv 30fps|model 45ms
-1 late +180/+320 p0.7 down v7.1 22/s h100 2r
+MotionPlay swing test 3|2026-12-26 12:30 UTC|right (stance)|turned 83%|slow|delay 140|extra 1|runs 14|tv 30fps|model 45ms|bat 71%
+1 late +180/+320 p0.7 down/drive v7.1 22/s h100 2r
 3 missed handsHidden v1.2 21/s h45 0r
 ```
 
-Per ball: verdict, reason, ms off after / before taking out the delay, power 0 to 1, path of the hands, best speed (a swing needs 2.6), readings a second, share of readings with the hands in view, runs. `extra` counts swings between balls. `tv` is the usual number of pictures a second on the TV; `model` is how long the phone took to read one picture. Few readings with a short `model` time mean the camera itself is slow (a dark room); with a long one, the phone is (heat, a slow chip). Nothing is sent anywhere, and there is no picture of the player in it.
+Per ball: verdict, reason, ms off after / before taking out the delay, power 0 to 1, path of the hands, best speed (a swing needs 2.6), readings a second, share of readings with the hands in view, runs. `extra` counts swings between balls. `tv` is the usual number of pictures a second on the TV; `model` is how long the phone took to read one picture. `bat` is the share of readings with a real bat in them (missing when the phone's app does not look for one), and the word after the hands' path is the stroke the bat played. Few readings with a short `model` time mean the camera itself is slow (a dark room); with a long one, the phone is (heat, a slow chip). Nothing is sent anywhere, and there is no picture of the player in it.
 
 | Reason | Meaning |
 | --- | --- |
@@ -65,4 +113,4 @@ Per ball: verdict, reason, ms off after / before taking out the delay, power 0 t
 
 ## Files
 
-`over.ts` (balls, timing, delay), `flight.ts` (where the ball is), `explain.ts` (reasons and the text), `strokes.ts` (the batter), `acting.ts` (the bowler) and `steady.ts` (values that must not flicker) are pure and tested. `ground.ts` draws the play, `stadium.ts` the place around it, `sculpt.ts` makes solid shapes with a colour in every point (no pictures to load), and `kit.ts` dresses the player: helmet, pads and gloves join the player's own pieces, so they cost no extra drawing calls. In all about 50 drawing calls and 100,000 triangles at the TV setting. The two figures, the ball's trail and most sounds are Wall Volley's, imported from its folder: keep that folder, or move them to the kit first.
+`over.ts` (balls, timing, delay), `flight.ts` (where the ball is), `explain.ts` (reasons and the text), `strokes.ts` (the batter), `follow.ts` (his bat follows the player's), `board.ts` (top scores), `show.ts` (the over that plays itself), `acting.ts` (the bowler) and `steady.ts` (values that must not flicker) are pure and tested. `ground.ts` draws the play, `stadium.ts` the place around it, `people.ts` the umpire and fielders, `paint.ts` paints crowd, grass and pitch when the game loads, `shadows.ts` draws real shadows on the ground (every shape once more, pressed flat; no shadow map), `fireworks.ts` the bursts, `sculpt.ts` makes solid shapes with a colour in every point (no picture files to load), and `kit.ts` dresses the player: helmet, pads and gloves join the player's own pieces, so they cost no extra drawing calls. In all about 80 drawing calls and 125,000 triangles at the TV setting, as many as Wall Volley's calls and Skybound's triangles. The sounds in `sounds/` are our own, made by `scripts/cricket_sounds.mjs`. The two figures, the ball's trail and the other sounds are Wall Volley's, imported from its folder: keep that folder, or move them to the kit first.

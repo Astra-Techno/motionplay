@@ -3,6 +3,7 @@ import {
   TrackingInitError,
   createBodyTracking,
   createDetectionPipeline,
+  crowdPlayerLock,
   defaultMirrorForSource,
   defaultMotionConfig,
   type BodyDetection,
@@ -66,6 +67,7 @@ export function createBodyCamera(
     trackers?: number;
     positionSteering?: boolean;
     batting?: boolean;
+    crowd?: boolean;
   } = {},
 ): BodyCamera {
   const backendOptions = {
@@ -119,6 +121,7 @@ export function createBodyCamera(
         ? // A batter crouches over the bat for a long time: never measured again because of it.
           { mirror, batting: true, config: { heightHoldMaxMs: Infinity } }
         : { mirror },
+    ...(options.crowd ? { playerLock: crowdPlayerLock } : {}),
     backendOptions,
     ...(phone ? { pipeline: phone } : native ? { pipeline: native } : {}),
   });
@@ -127,6 +130,7 @@ export function createBodyCamera(
   const isStopped = (): boolean => stopped;
 
   function release(): void {
+    if (native && options.batting) nativeLink?.send({ t: 'bat', on: false });
     if (timer) clearInterval(timer);
     timer = null;
     tracking.stop();
@@ -210,6 +214,8 @@ export function createBodyCamera(
         }
         if (provider && !owned) await waitForLive(provider, PHONE_FIRST_FRAME_MS);
         if (isStopped()) return;
+        // The app also looks for a real bat then, on this device or on the phone it uses.
+        if (native && options.batting) nativeLink?.send({ t: 'bat', on: true });
         try {
           await tracking.start();
         } catch (err) {

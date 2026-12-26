@@ -59,6 +59,7 @@ final class PhoneCameraHost {
     private long lastHeardMs;
     private long lastPhoneSeq = -1;
     private long seq = SEQ_BASE;
+    private volatile int wishes;
 
     PhoneCameraHost(String tvName, String packageName, Listener listener) {
         this.tvName = tvName;
@@ -93,6 +94,11 @@ final class PhoneCameraHost {
         } catch (IOException ignored) {
             // closing anyway
         }
+    }
+
+    /** The game follows a bat: the phone should look for it, or stop looking. */
+    void wantBat(boolean on) {
+        wishes = on ? LinkProtocol.WISH_BAT : 0; // the next ping says so
     }
 
     boolean isRunning() {
@@ -205,7 +211,7 @@ final class PhoneCameraHost {
                     phoneName = m.name;
                     lastHeardMs = now;
                     send(LinkProtocol.welcome(tvName), from);
-                    send(LinkProtocol.ping(now), from);
+                    send(LinkProtocol.ping(now, wishes), from);
                     newState = "connected";
                     break;
                 default:
@@ -221,7 +227,7 @@ final class PhoneCameraHost {
                         lastPhoneSeq = s;
                         out = new PoseFrame(seq++, clock.toLocal(m.pose.captureEpochMs, now),
                                 m.pose.inferenceMs, m.pose.width, m.pose.height,
-                                m.pose.bodies, m.pose.world);
+                                m.pose.bodies, m.pose.world, m.pose.bats);
                     } else if (m.type == LinkProtocol.STATUS) {
                         listener.onPhoneStatus(m.code, m.text);
                     } else if (m.type == LinkProtocol.BYE) {
@@ -244,7 +250,7 @@ final class PhoneCameraHost {
         boolean lost = false;
         synchronized (this) {
             if (phone == null) return;
-            send(LinkProtocol.ping(now), phone);
+            send(LinkProtocol.ping(now, wishes), phone);
             if (connected() && now - lastHeardMs > LOST_AFTER_MS) lost = true;
         }
         if (lost) setState("lost");

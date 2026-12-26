@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useQrDataUrl, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import { hud, type BallRow } from './hud';
+import { chase, ordinal, shownOnBoard } from './board';
 import { settings, type HandChoice } from './settings';
 import { onBar, viewFromMs, viewToMs } from './explain';
 import { kmh } from './flight';
@@ -13,12 +14,17 @@ const props = defineProps<{
   source: string;
   hint?: string;
   progress?: number;
+  /** How many people the camera sees. */
+  people?: number;
 }>();
 const emit = defineEmits<{ start: [] }>();
 
 const body = computed(() => props.source === 'webcam' || props.source === 'phone');
-const title = computed(() => props.phase === 'ready');
-const over = computed(() => props.phase === 'finished');
+const between = computed(() => props.phase === 'ready' || props.phase === 'finished');
+/** Nobody around: the batter shows the game by himself, under a line that calls people in. */
+const show = computed(() => between.value && hud.show);
+const over = computed(() => props.phase === 'finished' && hud.results && !hud.show);
+const title = computed(() => between.value && !show.value && !over.value);
 const playing = computed(() => props.phase === 'playing');
 /** With the keyboard the kit shows its own pause card. */
 const waiting = computed(() => body.value && props.phase === 'paused');
@@ -52,7 +58,8 @@ const moti = computed(() =>
 );
 /** The camera's own sign: is the player being followed, hands and all? */
 const sign = computed(() => {
-  if (hud.hands === 'ok') return { ok: true, text: 'Motion locked' };
+  if (hud.hands === 'ok')
+    return { ok: true, text: hud.bat === 'seen' ? 'Following your bat' : 'Motion locked' };
   return {
     ok: false,
     text: hud.hands === 'apart' ? 'Both hands on the bat' : 'I cannot see your hands',
@@ -63,6 +70,36 @@ const power = computed(() =>
   Math.round(100 * Math.min(1, Math.max(0, card.value?.result.power ?? 0))),
 );
 const coming = computed(() => playing.value && (hud.phase === 'runup' || hud.phase === 'flight'));
+/** One huge word for a four or a six: it is read from the back of the hall. */
+const moment = computed(() => {
+  const runs = card.value?.result.runs ?? 0;
+  return runs >= 4 ? { six: runs === 6, text: runs === 6 ? 'SIX!' : 'FOUR!' } : null;
+});
+
+// ---- Today's scores.
+const top = computed(() => hud.board.best[0]?.runs ?? null);
+const best = computed(() => hud.board.best.slice(0, shownOnBoard));
+const goal = computed(() => chase(top.value, hud.runs, ballsInTest - hud.rows.length));
+const placing = computed(() => {
+  const p = hud.placed;
+  if (!p) return '';
+  if (p.top) return 'New top score today!';
+  return p.rank ? `${ordinal(p.rank)} today` : '';
+});
+/** What the six balls held, for the results. */
+const sums = computed(() => {
+  const count = (runs: number) => hud.rows.filter((b) => b.result.runs === runs).length;
+  const best = Math.max(0, ...hud.rows.map((b) => (b.result.runs ? b.result.power : 0)));
+  return [
+    { n: count(6), what: count(6) === 1 ? 'six' : 'sixes' },
+    { n: count(4), what: count(4) === 1 ? 'four' : 'fours' },
+    { n: `${Math.round(100 * Math.min(1, best))}%`, what: 'best power' },
+  ];
+});
+/** The details of every swing and the QR code: for tuning the game, not for visitors. */
+const details = ref(false);
+watch(over, () => (details.value = false));
+
 const runsOf = (n: number) => (n === 1 ? '1 run' : `${n} runs`);
 
 /** The hint, but only once it has stayed: one lost reading must not change the words. */
@@ -97,7 +134,9 @@ const checks = computed(() => [
     ok: hud.hands === 'ok',
     text:
       hud.hands === 'ok'
-        ? 'Hands together'
+        ? hud.bat === 'seen'
+          ? 'I see your bat'
+          : 'Hands together'
         : hud.hands === 'apart'
           ? 'Put both hands on the bat'
           : 'I cannot see your hands',
@@ -111,6 +150,25 @@ const checks = computed(() => [
     text: hud.seenSwings ? `Swings seen: ${hud.seenSwings}` : 'Try a swing',
   },
 ]);
+/** One line under the checks: what helps most right now. */
+const tell = computed(() => {
+  if ((props.people ?? 0) > 1)
+    return 'Only the batter in the picture, please. Everybody else: one step back.';
+  if (hud.bat === 'seen')
+    return 'Light bats only. Hold on tight, and keep 2 metres clear around you.';
+  if (hud.bat === 'room')
+    return 'Playing with a bat? Step out of the picture for 3 seconds, so that I can find it.';
+  return 'Swing as the white ring closes on the ball.';
+});
+
+/** The start screen asks for one thing at a time, in large letters. */
+const next = computed(() => {
+  if (hint.value !== 'ok') return find.value;
+  if (hud.hands !== 'ok') return 'Hold the bat in both hands';
+  if (!hud.sideKnown) return 'Turn sideways to the TV';
+  if (!hud.seenSwings) return 'Take a practice swing';
+  return 'Hold one hand up high to start';
+});
 
 const handNames: Readonly<Record<HandChoice, string>> = {
   auto: 'Auto',
@@ -125,7 +183,7 @@ function step<T extends string>(names: Readonly<Record<T, string>>, now: T): T {
 const nextHand = () => (settings.hand = step(handNames, settings.hand));
 const nextPace = () => (settings.pace = step(paceNames, settings.pace));
 
-const qr = useQrDataUrl(() => (over.value && hud.record ? hud.record : null), 360);
+const qr = useQrDataUrl(() => (over.value && details.value && hud.record ? hud.record : null), 360);
 /** The perfect stretch of the timing bar, in percent. */
 const good = 100 * (onBar(perfectMs) - onBar(-perfectMs));
 /** Where in the small charts the ball should be hit. */
@@ -141,23 +199,29 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
 </script>
 
 <template>
-  <div ref="root" class="cr" :class="{ menu: title, results: over }" data-testid="cricket-hud">
+  <div
+    ref="root"
+    class="cr"
+    :class="{ menu: title, results: over && details, scored: over && !details, calling: show }"
+    data-testid="cricket-hud"
+  >
     <div v-if="title" v-fit-screen class="fit-box">
       <section class="card" data-testid="cricket-title">
-        <h1>SWING <span>TEST</span></h1>
-        <ol class="how">
-          <template v-if="body">
-            <li>Stand sideways, with your front shoulder to the TV.</li>
-            <li>Hold an imaginary bat in both hands.</li>
-            <li>Swing as the ring closes on the ball.</li>
-          </template>
-          <li v-else>Press F as the ring closes on the ball.</li>
-        </ol>
-        <ul v-if="body" class="checks" data-testid="cricket-checks">
-          <li v-for="(c, i) in checks" :key="i" :class="{ ok: c.ok }">
-            <i aria-hidden="true">{{ c.ok ? '✓' : '•' }}</i>{{ c.text }}
-          </li>
-        </ul>
+        <h1>SIX BALL <span>CHALLENGE</span></h1>
+        <p class="line-up">A light bat, a stick or empty hands. Just swing.</p>
+        <template v-if="body">
+          <p class="next" data-testid="cricket-next">{{ next }}</p>
+          <ul class="checks" data-testid="cricket-checks">
+            <li v-for="(c, i) in checks" :key="i" :class="{ ok: c.ok }">
+              <i aria-hidden="true">{{ c.ok ? '✓' : '•' }}</i>{{ c.text }}
+            </li>
+          </ul>
+          <p class="tell" data-testid="cricket-tell">{{ tell }}</p>
+        </template>
+        <p v-else class="next">Press F as the ring closes on the ball</p>
+        <p v-if="top" class="beat">
+          Top score today <strong>{{ top }}</strong>
+        </p>
         <div class="chips" data-row>
           <button type="button" class="chip" data-testid="cricket-hand" @click="nextHand">
             <small>Batting</small>{{ handNames[settings.hand] }}
@@ -176,10 +240,24 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
           >
             Start · 6 balls
           </button>
-          <span v-if="body" class="or">or hold one hand up high</span>
         </div>
       </section>
     </div>
+
+    <!-- Nobody plays: the game shows itself. -->
+    <div v-if="show" class="call" data-testid="cricket-show">
+      <h1>NO CONTROLLER. <span>JUST SWING.</span></h1>
+      <p>
+        {{ body ? 'Six balls, with a light bat, a stick or empty hands' : 'Press any key to play' }}
+      </p>
+    </div>
+    <ol v-if="show && best.length" class="top-list float" data-testid="cricket-top">
+      <li class="head">Top scores today</li>
+      <li v-for="(e, i) in best" :key="e.n">
+        <span class="place">{{ i + 1 }}</span><span class="who">Player {{ e.n }}</span
+        ><strong>{{ e.runs }}</strong>
+      </li>
+    </ol>
 
     <template v-if="playing || phase === 'countdown'">
       <div class="score" data-testid="cricket-score">
@@ -192,6 +270,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
         <ol class="dots" :aria-label="left">
           <li v-for="(c, i) in circles" :key="i" :class="c.look">{{ c.text }}</li>
         </ol>
+        <p v-if="goal" class="goal" data-testid="cricket-goal">{{ goal }}</p>
       </div>
       <p
         v-if="playing && body && !card"
@@ -213,7 +292,12 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     </template>
 
     <template v-if="card">
-      <div class="verdict" :class="card.result.verdict" data-testid="cricket-verdict">
+      <div
+        class="verdict"
+        :class="[card.result.verdict, { big: moment, six: moment?.six }]"
+        data-testid="cricket-verdict"
+      >
+        <span v-if="moment" class="moment">{{ moment.text }}</span>
         <b>{{ words[card.result.verdict] }}</b>
         <strong v-if="card.result.runs">{{ runsOf(card.result.runs) }}</strong>
         <p v-if="card.result.verdict !== 'perfect'">{{ card.said.text }}</p>
@@ -244,7 +328,59 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     </section>
 
     <div v-if="over" v-fit-screen class="fit-box">
-      <section class="report" data-testid="cricket-results">
+      <section v-if="!details" class="score-card" data-testid="cricket-results">
+        <div class="score-row">
+          <div class="mine">
+            <p class="player">Player {{ hud.placed?.entry.n ?? hud.board.next }}</p>
+            <h1>
+              {{ hud.runs }} <span>{{ hud.runs === 1 ? 'RUN' : 'RUNS' }}</span>
+            </h1>
+            <p v-if="placing" class="placing" :class="{ first: hud.placed?.top }">{{ placing }}</p>
+            <ol class="dots wide">
+              <li v-for="(c, i) in circles" :key="i" :class="c.look">{{ c.text }}</li>
+            </ol>
+            <ul class="sums">
+              <li v-for="s in sums" :key="s.what">
+                <strong>{{ s.n }}</strong>{{ s.what }}
+              </li>
+            </ul>
+          </div>
+          <ol v-if="best.length" class="top-list" data-testid="cricket-top">
+            <li class="head">Top scores today</li>
+            <li v-for="(e, i) in best" :key="e.n" :class="{ me: e.n === hud.placed?.entry.n }">
+              <span class="place">{{ i + 1 }}</span><span class="who">Player {{ e.n }}</span
+              ><strong>{{ e.runs }}</strong>
+            </li>
+          </ol>
+        </div>
+        <p v-if="body" class="again">Next player: hold one hand up high</p>
+        <div class="chips" data-row>
+          <button
+            type="button"
+            class="chip go"
+            data-primary
+            data-testid="cricket-again"
+            @click="emit('start')"
+          >
+            Bat again
+          </button>
+          <button type="button" class="chip" @click="nextHand">
+            <small>Batting</small>{{ handNames[settings.hand] }}
+          </button>
+          <button type="button" class="chip" @click="nextPace">
+            <small>Ball</small>{{ paceNames[settings.pace] }}
+          </button>
+          <button
+            type="button"
+            class="chip"
+            data-testid="cricket-open-details"
+            @click="details = true"
+          >
+            Swing details
+          </button>
+        </div>
+      </section>
+      <section v-if="details" class="report" data-testid="cricket-details">
         <header>
           <h1>{{ runsOf(hud.runs).toUpperCase() }}</h1>
           <p>{{ hud.advice }}</p>
@@ -290,22 +426,9 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
           </aside>
         </div>
         <div class="chips" data-row>
-          <button
-            type="button"
-            class="chip go"
-            data-primary
-            data-testid="cricket-again"
-            @click="emit('start')"
-          >
-            Bat again
+          <button type="button" class="chip" data-testid="cricket-close" @click="details = false">
+            Back to the score
           </button>
-          <button type="button" class="chip" @click="nextHand">
-            <small>Batting</small>{{ handNames[settings.hand] }}
-          </button>
-          <button type="button" class="chip" @click="nextPace">
-            <small>Ball</small>{{ paceNames[settings.pace] }}
-          </button>
-          <span v-if="body" class="or">or hold one hand up high</span>
         </div>
       </section>
     </div>
@@ -406,6 +529,14 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
 }
 .cr.results {
   background: #0a1628;
+}
+.cr.scored {
+  background: linear-gradient(
+    90deg,
+    rgba(8, 18, 36, 0.95) 0%,
+    rgba(8, 18, 36, 0.88) 60%,
+    rgba(8, 18, 36, 0.7) 100%
+  );
 }
 .fit-box {
   position: absolute;
@@ -793,6 +924,210 @@ h1 span {
 .waiting small {
   font-size: calc(2.2 * var(--u));
 }
+/* ---- The start screen: one instruction at a time ---- */
+.line-up {
+  font-size: calc(2.4 * var(--u));
+  color: var(--grey);
+}
+.next {
+  padding: calc(1.3 * var(--u)) calc(1.8 * var(--u));
+  border-radius: calc(1.6 * var(--u));
+  background: var(--gold);
+  color: #221b00;
+  font-size: calc(3.3 * var(--u));
+  line-height: 1.15;
+}
+.tell,
+.beat {
+  font-size: calc(2.1 * var(--u));
+}
+.beat strong {
+  color: var(--gold);
+  font-family: var(--display);
+  font-size: calc(3 * var(--u));
+}
+.goal {
+  margin-top: calc(0.9 * var(--u));
+  font-size: calc(2.1 * var(--u)) !important;
+  color: var(--gold);
+}
+/* ---- A four or a six: one huge word, read from the back of the hall ---- */
+.moment {
+  display: block;
+  font-family: var(--display);
+  font-size: calc(10.4 * var(--u));
+  line-height: 1;
+  color: var(--green);
+  white-space: nowrap;
+  animation: cr-moment 0.42s ease-out both;
+}
+.six .moment {
+  color: var(--gold);
+}
+.verdict.big b {
+  font-size: calc(3.1 * var(--u));
+}
+.verdict.big strong {
+  font-size: calc(2.5 * var(--u));
+}
+@keyframes cr-moment {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moment {
+    animation: none;
+  }
+}
+/* ---- Nobody plays: the call to step in ---- */
+.call {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: calc(6 * var(--u)) calc(3.75 * var(--u)) calc(2.6 * var(--u));
+  text-align: center;
+  background: linear-gradient(
+    0deg,
+    rgba(8, 18, 36, 0.94) 0%,
+    rgba(8, 18, 36, 0.8) 60%,
+    rgba(8, 18, 36, 0) 100%
+  );
+}
+.call h1 {
+  font-size: calc(4.3 * var(--u));
+}
+.call p {
+  /* Leaves the corner on the left to the kit's round button. */
+  margin-top: calc(1.8 * var(--u));
+  font-size: calc(3.1 * var(--u));
+  color: var(--gold);
+}
+/* ---- Today's scores ---- */
+.top-list {
+  box-sizing: border-box;
+  width: calc(34 * var(--u));
+  padding: calc(1.4 * var(--u)) calc(1.8 * var(--u));
+  border-radius: calc(1.875 * var(--u));
+  border: 1px solid #253144;
+  background: var(--panel);
+  font-size: calc(2.5 * var(--u));
+}
+.top-list.float {
+  position: absolute;
+  right: calc(3.75 * var(--u));
+  top: calc(2.8 * var(--u));
+  width: calc(27 * var(--u));
+  font-size: calc(2.1 * var(--u));
+}
+.top-list li {
+  display: flex;
+  align-items: center;
+  padding: calc(0.6 * var(--u)) calc(1 * var(--u));
+  border-radius: calc(0.9 * var(--u));
+}
+.top-list .head {
+  color: var(--grey);
+  font-size: 0.84em;
+}
+.top-list .place {
+  flex: none;
+  width: 1.6em;
+  color: var(--gold);
+}
+.top-list .who {
+  flex: 1;
+}
+.top-list strong {
+  font-family: var(--display);
+  font-size: 1.24em;
+}
+.top-list .me {
+  background: var(--gold);
+  color: #221b00;
+}
+.top-list .me .place {
+  color: #221b00;
+}
+/* ---- The score after the six balls ---- */
+.score-card {
+  position: absolute;
+  inset: calc(3 * var(--u)) 5%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(2.6 * var(--u));
+  pointer-events: auto;
+}
+.score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(3 * var(--u));
+}
+.score-row .mine {
+  flex: 1;
+}
+.score-row .top-list {
+  flex: none;
+}
+.score-card h1 {
+  font-size: calc(13 * var(--u));
+  line-height: 1;
+  color: var(--gold);
+}
+.score-card h1 span {
+  font-size: calc(6 * var(--u));
+  color: #fff;
+}
+.player {
+  font-size: calc(3 * var(--u));
+  color: var(--grey);
+}
+.placing {
+  font-size: calc(3.4 * var(--u));
+  color: var(--green);
+}
+.placing.first {
+  color: var(--gold);
+}
+.dots.wide {
+  justify-content: flex-start;
+  gap: calc(1.2 * var(--u));
+  margin-top: calc(1.8 * var(--u));
+}
+.dots.wide li {
+  width: calc(5.4 * var(--u));
+  height: calc(5.4 * var(--u));
+  font-size: calc(3.1 * var(--u));
+}
+.sums {
+  display: flex;
+  gap: calc(3 * var(--u));
+  margin-top: calc(1.8 * var(--u));
+  font-size: calc(2.2 * var(--u));
+  color: var(--grey);
+}
+.sums strong {
+  margin-right: calc(0.8 * var(--u));
+  color: #fff;
+  font-size: calc(3 * var(--u));
+}
+.again {
+  font-size: calc(3.2 * var(--u));
+  color: var(--gold);
+}
+.score-card .chips {
+  /* The kit's round button is in the corner below. */
+  padding-left: max(4rem, calc(6 * var(--u)));
+  box-sizing: border-box;
+}
 /* ---- After the six balls ---- */
 .report {
   position: absolute;
@@ -901,10 +1236,23 @@ h1 span {
   border-radius: calc(1 * var(--u));
   image-rendering: pixelated;
 }
-.report .key {
-}
 /* An upright phone: one column, larger letters. */
 @media (max-aspect-ratio: 1 / 1) {
+  .score-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .top-list {
+    width: auto;
+  }
+  .top-list.float {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+  .call h1 {
+    font-size: calc(4.2 * var(--u));
+  }
   .score,
   .verdict,
   .moti {
