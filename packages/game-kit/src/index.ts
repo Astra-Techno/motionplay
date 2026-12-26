@@ -11,6 +11,8 @@ export { loadModel } from './stage/loadModel';
 export { createRoom } from './stage/room';
 export { MOVES, moveKey, type MoveKey } from './body/moves';
 export type {
+  BatLook,
+  BatState,
   BattingState,
   BodyEvent,
   BodyMove,
@@ -20,6 +22,7 @@ export type {
   BodyState,
   SessionPhase,
   SwingReading,
+  SwingStroke,
 } from '@mp/motion-core';
 export { default as PositionGuide } from './body/PositionGuide.vue';
 export { guideView, type GuideView, type GuideLevel } from './body/positionGuide';

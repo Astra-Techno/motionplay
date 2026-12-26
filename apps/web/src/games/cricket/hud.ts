@@ -1,5 +1,5 @@
 import { reactive } from 'vue';
-import type { BodySide, BattingState } from '@mp/game-kit';
+import type { BatLook, BodySide, BattingState } from '@mp/game-kit';
 import type { BallResult, Phase } from './over';
 import type { Explained } from './explain';
 import { emptyBoard, type Board, type Placed } from './board';
@@ -26,6 +26,8 @@ export const hud = reactive({
   side: 'right' as BodySide,
   sideKnown: false,
   hands: 'no_body' as BattingState['hands'],
+  /** A real bat or stick in the player's hands, as far as the camera can tell. */
+  bat: 'off' as BatLook,
   /** Goes up with every swing the camera sees, so a swing before the test shows at once. */
   seenSwings: 0,
   /** The delay learned from the swings, ms. */

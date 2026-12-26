@@ -4,8 +4,8 @@ import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Six Ball Challenge',
   description:
-    'Cricket without a bat: hold an imaginary one in both hands and swing as the ring closes.',
-  // The player stands side-on and swings an imaginary bat.
+    'Cricket in your room: hold a light bat, a stick or nothing at all, and swing as the ring closes.',
+  // The player stands side-on and swings a bat, real or imaginary.
   batting: true,
   autoResume: true,
   // Played in halls and at parties: people stand behind the player and wave.

@@ -9,19 +9,20 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import type { BodySide, BodySkeleton, BodyState, Stage } from '@mp/game-kit';
+import type { BatState, BodySide, BodySkeleton, BodyState, Stage } from '@mp/game-kit';
 // The two figures are Wall Volley's sculpted player, so both games keep one person.
 import { volleyPlayer } from '../wall-volley/player';
 import type { PlayerModel } from '../wall-volley/model';
 import { playerScale } from '../wall-volley/rally';
 import { ballTrail } from '../wall-volley/trail';
 import { bowler, runUpAway } from './acting';
+import { BatFollower } from './follow';
 import { ballRadius, contactAt, delivery, releaseAt, type Vec } from './flight';
 import { batterKit, bowlerKit, dress, type Kit } from './kit';
 import { flightMs, perfectMs, runUpMs, slowFor, slowPace, type Over, type Verdict } from './over';
 import { rgb, Sculpt } from './sculpt';
 import { stadium } from './stadium';
-import { Batsman, figureOf, practiceMs, strokeFor } from './strokes';
+import { Batsman, figureOf, practiceMs, strokeFor, type StrokeName } from './strokes';
 
 const colours: Readonly<Record<Verdict, string>> = {
   perfect: '#ffd600',
@@ -78,6 +79,8 @@ export interface View {
   over: Over | null;
   side: BodySide;
   preview: boolean;
+  /** The real bat in the player's hands, when the camera looks for one. */
+  bat?: BatState | null;
 }
 
 export function ground(stage: Stage, model: PlayerModel | null) {
@@ -229,6 +232,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
 
   // ---- The batter plays his own strokes; the player's swing says when.
   const batsman = new Batsman();
+  const follower = new BatFollower();
   /** The hand he is drawn with, and how far he is through changing it (ms left). */
   let shown: BodySide | null = null;
   let changing = 0;
@@ -243,19 +247,31 @@ export function ground(stage: Stage, model: PlayerModel | null) {
   let aside = 0;
 
   /** The player swung: `off` ms from the right moment, the bat meets the ball in `inMs`. */
-  function swing(over: Over | null, off: number | null, inMs: number | null) {
+  function swing(
+    over: Over | null,
+    off: number | null,
+    inMs: number | null,
+    stroke: StrokeName | null = null,
+  ) {
     if (!over || off === null) {
-      if (!batsman.playing) batsman.play('drive', practiceMs);
+      if (!batsman.playing) batsman.play(stroke ?? 'drive', practiceMs);
       return;
     }
+    const name = stroke ?? strokeFor(off, perfectMs);
     const m = over.side === 'right' ? 1 : -1;
-    if (inMs === null) return batsman.play(strokeFor(off, perfectMs));
+    if (inMs === null) return batsman.play(name);
     const at = delivery(over.clock + inMs - over.arrival, flightMs[over.pace], over.side);
     const k = playerScale;
-    batsman.play(strokeFor(off, perfectMs), inMs, [(at.x * m - batterX) / k, at.y / k, at.z / k]);
+    batsman.play(name, inMs, [(at.x * m - batterX) / k, at.y / k, at.z / k]);
   }
 
-  function drawBatter(ms: number, side: BodySide, toBat: number, frame: object) {
+  function drawBatter(
+    ms: number,
+    side: BodySide,
+    toBat: number,
+    frame: object,
+    real: BatState | null | undefined,
+  ) {
     // Changing hands: he turns away and comes back the other way round, instead of jumping.
     if (shown === null) shown = side;
     if (side !== shown && changing <= 0) changing = changeMs;
@@ -265,6 +281,8 @@ export function ground(stage: Stage, model: PlayerModel | null) {
       if (before > changeMs / 2 && changing <= changeMs / 2) shown = side;
     }
     const m = shown === 'right' ? 1 : -1;
+    follower.update(ms, real, m < 0);
+    batsman.hold(follower.direction, follower.weight);
     batsman.advance(ms, toBat);
     const f = figureOf(batsman.pose(), shown);
     const size = changing > 0 ? Math.max(0.02, Math.abs((2 * changing) / changeMs - 1)) : 1;
@@ -304,7 +322,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     // A six in slow motion: the batter follows through as slowly as the ball leaves.
     const six = phase === 'shot' && over!.results.at(-1)!.runs === 6;
     const slow = six && over!.shotAge < slowFor * slowPace ? slowPace : 1;
-    drawBatter(ms * slow, v.side, toBat, frame);
+    drawBatter(ms * slow, v.side, toBat, frame, v.bat);
 
     // The bowler.
     const run =

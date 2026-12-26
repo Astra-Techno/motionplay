@@ -13,12 +13,16 @@ import java.nio.charset.StandardCharsets;
  *   TV -> phone       HERE   port, tv name       answer to FIND
  *   phone -> TV       HELLO  phone name          "I am your camera", repeated until WELCOME
  *   TV -> phone       WELCOME tv name
- *   phone -> TV       POSE   seq, capture, model ms, size, bodies (Int16 fixed point)
- *   TV -> phone       PING   t0 (TV clock)       every half second; also "still here"
+ *   phone -> TV       POSE   seq, capture, model ms, size, bodies (Int16 fixed point), and what
+ *                            they hold when the TV asked for it
+ *   TV -> phone       PING   t0 (TV clock), wishes  every half second; also "still here"
  *   phone -> TV       PONG   t0, t1 (phone clock) for ClockSync
  *   phone -> TV       STATUS code, message       the phone's camera or model failed
  *   either            BYE
  * </pre>
+ *
+ * What was added later stands at the end of a packet: an older app reads up to there and leaves
+ * the rest, and a newer one notices that it is missing.
  *
  * Every packet starts with 'M', 'P', the version and the type. A pose with two bodies and
  * world points is about 1.1 kB, well inside one Wi-Fi packet. Pure Java (no Android classes)
@@ -44,6 +48,11 @@ final class LinkProtocol {
     static final byte STATUS = 8;
     static final byte BYE = 9;
 
+    /** PING's wishes: please also look for the bat. */
+    static final int WISH_BAT = 1;
+    /** Before the bats at the end of a POSE. */
+    private static final byte BATS = 'B';
+
     private static final int FLOATS = PoseJson.POINTS * 4;
 
     private LinkProtocol() {}
@@ -55,6 +64,7 @@ final class LinkProtocol {
         int port;
         long t0;
         long t1;
+        int wishes;
         String code = "";
         String text = "";
         PoseFrame pose;
@@ -87,9 +97,10 @@ final class LinkProtocol {
         return done(b);
     }
 
-    static byte[] ping(long t0) {
-        ByteBuffer b = head(PING, 8);
+    static byte[] ping(long t0, int wishes) {
+        ByteBuffer b = head(PING, 9);
         b.putLong(t0);
+        b.put((byte) wishes);
         return done(b);
     }
 
@@ -114,7 +125,9 @@ final class LinkProtocol {
     static byte[] pose(PoseFrame f) {
         int n = Math.min(f.bodies.length, MAX_BODIES);
         boolean world = f.world != null && f.world.length == f.bodies.length;
-        ByteBuffer b = head(POSE, 4 + 8 + 2 + 2 + 2 + 1 + 1 + n * FLOATS * 2 * (world ? 2 : 1));
+        boolean bats = f.bats != null && f.bats.length == f.bodies.length;
+        ByteBuffer b = head(POSE, 4 + 8 + 2 + 2 + 2 + 1 + 1 + n * FLOATS * 2 * (world ? 2 : 1)
+                + (bats ? 1 + n * BatFinder.VALUES * 2 : 0));
         b.putInt((int) f.seq);
         b.putLong(f.captureEpochMs);
         b.putShort((short) Math.max(0, Math.min(65535, Math.round(f.inferenceMs * 10))));
@@ -124,6 +137,12 @@ final class LinkProtocol {
         b.put((byte) (world ? 1 : 0));
         for (int i = 0; i < n; i++) putPoints(b, f.bodies[i]);
         if (world) for (int i = 0; i < n; i++) putPoints(b, f.world[i]);
+        if (bats) {
+            b.put(BATS);
+            for (int i = 0; i < n; i++) {
+                for (int k = 0; k < BatFinder.VALUES; k++) b.putShort(toShort(f.bats[i][k]));
+            }
+        }
         return done(b);
     }
 
@@ -148,6 +167,7 @@ final class LinkProtocol {
                     break;
                 case PING:
                     m.t0 = b.getLong();
+                    if (b.hasRemaining()) m.wishes = b.get() & 0xff;
                     break;
                 case PONG:
                     m.t0 = b.getLong();
@@ -186,7 +206,14 @@ final class LinkProtocol {
             worldPoints = new float[n][];
             for (int i = 0; i < n; i++) worldPoints[i] = getPoints(b);
         }
-        return new PoseFrame(seq, cap, ms, w, h, bodies, worldPoints);
+        float[][] bats = null;
+        if (b.hasRemaining() && b.get() == BATS) {
+            bats = new float[n][BatFinder.VALUES];
+            for (float[] bat : bats) {
+                for (int k = 0; k < bat.length; k++) bat[k] = b.getShort() / SCALE;
+            }
+        }
+        return new PoseFrame(seq, cap, ms, w, h, bodies, worldPoints, bats);
     }
 
     private static void putPoints(ByteBuffer b, float[] f) {

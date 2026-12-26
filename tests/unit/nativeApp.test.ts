@@ -82,6 +82,35 @@ describe('bodyDetectionsFromNative', () => {
   });
 });
 
+describe('a bat in the hands', () => {
+  const read = (over: Record<string, unknown>) => {
+    const m = parseNativeMessage(pose(over));
+    if (!m || m.t !== 'pose') throw new Error('no pose');
+    return bodyDetectionsFromNative(m, 1);
+  };
+  it('comes with its body', () => {
+    const [d, e] = read({
+      p: [flat(), flat(1)],
+      bat: [
+        [0.5, 0.6, 0.3, 0.2, 0.8],
+        [0, 0, 0, 0, -1],
+      ],
+    });
+    expect(d!.held).toEqual({
+      handle: { x: 0.5, y: 0.6 },
+      tip: { x: 0.3, y: 0.2 },
+      sure: 0.8,
+      roomKnown: true,
+    });
+    expect(e!.held).toMatchObject({ sure: 0, roomKnown: false });
+  });
+  it('is missing from an older app, and a broken one never costs the pose', () => {
+    expect(read({})[0]!.held).toBeUndefined();
+    for (const bat of [[[0.5, 0.6]], 'x', [], [[0, 0, 0, 0, null]]])
+      expect(read({ bat })[0]!.held).toBeUndefined();
+  });
+});
+
 describe('poseTiming', () => {
   it('measures capture to arrival on the shared device clock', () => {
     // timeOrigin 1_000_000: capture at perf 50, arrival at perf 95.

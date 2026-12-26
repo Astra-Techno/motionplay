@@ -4,9 +4,10 @@
  * units: 1 = the player's torso length (shoulders to hips), so a small child near the camera and
  * an adult far away produce the same numbers.
  */
+import type { HeldThing } from './bat';
 import type { Landmark, TimestampMs, Vec2 } from '../types';
 import type { BodySkeleton } from './skeleton';
-import type { BattingState } from './swing';
+import type { BattingState, SwingStroke } from './swing';
 
 export const BODY_LANDMARK_COUNT = 33;
 
@@ -43,6 +44,8 @@ export interface BodyDetection {
   readonly worldLandmarks?: readonly BodyLandmark[];
   readonly sourceWidth: number;
   readonly sourceHeight: number;
+  /** What this person holds (see `bat.ts`); missing when nobody looked for it. */
+  readonly held?: HeldThing;
 }
 
 export type BodySide = 'left' | 'right';
@@ -61,12 +64,17 @@ export type BodyMove =
       readonly direction: 'forward' | 'up' | 'side';
     }
   | {
-      /** A two-handed swing of an imaginary bat; only in games with `batting` (see `swing.ts`). */
+      /** A two-handed swing of an imaginary or a real bat; only in games with `batting` (see `swing.ts`). */
       readonly type: 'swing';
       readonly side: BodySide;
       /** When the bat meets a ball, on the same clock as `timestampMs`. */
       readonly atMs: TimestampMs;
       readonly power: number;
+      /** The swing in `BattingState.swing`, whose power may still grow. */
+      readonly id?: number;
+      readonly path?: string;
+      /** The stroke a real bat played, when the camera saw one. */
+      readonly stroke?: SwingStroke | null;
     };
 
 /** One discrete move. `sequence` increases by one per event, for exactly-once handling. */

@@ -6,6 +6,7 @@
  * what a player does again and again counts as on time.
  */
 import type { BodySide } from '@mp/game-kit';
+import type { StrokeName } from './strokes';
 import { bounceZ, delivery, shotAt, type Shot, type Vec } from './flight';
 
 export const ballsInTest = 6;
@@ -38,6 +39,8 @@ export interface SwingIn {
   readonly at: number;
   readonly side: BodySide;
   readonly path: string;
+  /** The way the player's real bat came; without one the timing picks the stroke. */
+  readonly stroke?: StrokeName | null;
   /** Read again when the ball is hit: it still rises during the swing. */
   power(): number;
 }
@@ -51,6 +54,8 @@ export interface BallResult {
   readonly raw: number | null;
   readonly power: number;
   readonly path: string;
+  /** The stroke a real bat played, when it was seen. */
+  readonly stroke: StrokeName | null;
   readonly runs: number;
   /** When the ball should have been hit, on the test's clock. */
   readonly arrival: number;
@@ -64,9 +69,9 @@ export interface OverEvents {
   bounce?(): void;
   /**
    * The player swung. `off` is how far from the right moment, null without a ball; `inMs` when the
-   * bat will meet the ball, null when it cannot any more.
+   * bat will meet the ball, null when it cannot any more; `stroke` as the player's bat played it.
    */
-  swing?(off: number | null, inMs: number | null): void;
+  swing?(off: number | null, inMs: number | null, stroke: StrokeName | null): void;
   /** The bat met the ball. */
   hit?(result: BallResult): void;
   /** The ball is decided: hit or missed. */
@@ -92,7 +97,7 @@ export class Over {
   private pending: SwingIn | null = null;
   private meetAt = 0;
   /** The swing nearest to this ball that did not reach it. */
-  private wide: { raw: number; path: string; power: number } | null = null;
+  private wide: (Pick<BallResult, 'path' | 'power' | 'stroke'> & { raw: number }) | null = null;
 
   constructor(
     options: { side?: BodySide; pace?: Pace; delay?: number } = {},
@@ -164,7 +169,7 @@ export class Over {
 
   swing(s: SwingIn): void {
     if (this.phase !== 'flight') {
-      if (this.phase !== 'shot') this.events.swing?.(null, null);
+      if (this.phase !== 'shot') this.events.swing?.(null, null, s.stroke ?? null);
       // The end of a hit's follow-through, or a swing for fun.
       if (this.phase === 'runup' || this.phase === 'wait') this.spare++;
       else if (this.phase === 'past') this.tooLate(s);
@@ -176,12 +181,12 @@ export class Over {
       this.pending = s;
       // An early swing waits for its ball.
       this.meetAt = Math.max(this.clock + strikeMs, this.arrival + Math.min(0, this.delay));
-      this.events.swing?.(raw - this.delay, this.meetAt - this.clock);
+      this.events.swing?.(raw - this.delay, this.meetAt - this.clock, s.stroke ?? null);
       return;
     }
-    this.events.swing?.(raw - this.delay, null);
+    this.events.swing?.(raw - this.delay, null, s.stroke ?? null);
     if (!this.wide || Math.abs(raw - this.delay) < Math.abs(this.wide.raw - this.delay))
-      this.wide = { raw, path: s.path, power: s.power() };
+      this.wide = { raw, path: s.path, power: s.power(), stroke: s.stroke ?? null };
   }
 
   /** The ball is gone, but it was meant for it: "too late" says more than "no swing". */
@@ -189,7 +194,8 @@ export class Over {
     const r = this.results.at(-1)!;
     const raw = s.at - r.arrival;
     if (r.raw !== null || raw - r.delay > tooLateMs) return;
-    const now = { ...r, raw, off: raw - r.delay, power: s.power(), path: s.path };
+    const { path, stroke = null } = s;
+    const now = { ...r, raw, off: raw - r.delay, power: s.power(), path, stroke };
     this.results[this.results.length - 1] = now;
   }
 
@@ -215,6 +221,7 @@ export class Over {
       raw: w?.raw ?? null,
       power: w?.power ?? 0,
       path: w?.path ?? '',
+      stroke: w?.stroke ?? null,
       runs: 0,
     });
   }
@@ -224,16 +231,16 @@ export class Over {
     const off = raw - this.delay;
     const power = s.power();
     const from = delivery(this.clock - this.arrival, flightMs[this.pace], this.side);
-    const { verdict, runs, shot } = play(off, power, from, this.side);
+    const { verdict, runs, shot } = play(off, power, from, this.side, s.stroke);
     this.shot = shot;
     this.hitAt = this.clock;
-    this.finish('shot', { verdict, raw, power, path: s.path, runs });
+    this.finish('shot', { verdict, raw, power, path: s.path, stroke: s.stroke ?? null, runs });
     this.events.hit?.(this.results.at(-1)!);
   }
 
   private finish(
     phase: 'shot' | 'past',
-    r: Pick<BallResult, 'verdict' | 'raw' | 'power' | 'path' | 'runs'>,
+    r: Pick<BallResult, 'verdict' | 'raw' | 'power' | 'path' | 'stroke' | 'runs'>,
   ): void {
     const result: BallResult = {
       ...r,
@@ -263,26 +270,42 @@ export const slowly = (seconds: number): number =>
 
 const pastTheRope = 52;
 
-/** What the timing and the power make of a ball: early goes to the leg side, late behind. */
+/** Where a real bat sends the ball, degrees to the off side, whatever the timing. */
+const sent: Readonly<Record<StrokeName, number>> = { drive: 0, pull: -36, cut: 36 };
+
+/**
+ * What the timing and the power make of a ball: early goes to the leg side, late behind. With a
+ * real bat its `stroke` says where the ball goes, and the timing only how well it was hit.
+ */
 export function play(
   off: number,
   power: number,
   from: Vec,
   side: BodySide,
+  stroke: StrokeName | null = null,
 ): { verdict: Verdict; runs: number; shot: Shot } {
   const m = side === 'right' ? 1 : -1;
   const by = Math.abs(off);
   if (by <= perfectMs) {
-    const turn = (off / perfectMs) * 16 * m;
+    const turn = ((off / perfectMs) * (stroke ? 6 : 16) + (stroke ? sent[stroke] : 0)) * m;
+    // A six flies high, between the score and the verdict: it must not vanish behind one.
+    const inView = stroke ? 0.4 : 1;
     if (power >= 0.45)
-      return { verdict: 'perfect', runs: 6, shot: { from, turn, loft: 36, far: 62 } };
+      return {
+        verdict: 'perfect',
+        runs: 6,
+        shot: { from, turn: turn * inView, loft: 36, far: 62 },
+      };
     if (power >= 0.12)
       return { verdict: 'perfect', runs: 4, shot: { from, turn, loft: 8, far: pastTheRope } };
     return { verdict: 'perfect', runs: 2, shot: { from, turn, loft: 6, far: 27 } };
   }
   const worse = (by - perfectMs) / (contactMs - perfectMs);
-  const verdict = off < 0 ? 'early' : 'late';
-  const turn = (off < 0 ? -22 - 50 * worse : 24 + 90 * worse) * m;
+  const early = off < 0;
+  const verdict = early ? 'early' : 'late';
+  const turn = stroke
+    ? (sent[stroke] * 1.3 + (early ? -22 - 14 * worse : 22 + 30 * worse)) * m
+    : (early ? -22 - 50 * worse : 24 + 90 * worse) * m;
   const runs = worse < 0.6 && power >= 0.3 ? 2 : 1;
   return { verdict, runs, shot: { from, turn, loft: 6, far: runs === 2 ? 26 : 14 } };
 }

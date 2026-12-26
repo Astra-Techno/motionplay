@@ -93,6 +93,8 @@ export interface TestRecord {
   /** Usual during the test: pictures a second on the TV, and ms to read one camera picture. */
   readonly fps?: number | null;
   readonly modelMs?: number | null;
+  /** Share of the readings with a real bat in them; null when nobody looked for one. */
+  readonly bat?: number | null;
   readonly balls: readonly { readonly result: BallResult; readonly said: Explained }[];
 }
 
@@ -101,7 +103,7 @@ const signed = (v: number) => (v >= 0 ? '+' : '') + Math.round(v);
 /** The whole test as a few short lines: small enough for a QR code, readable by a person. */
 export function recordText(t: TestRecord): string {
   const head = [
-    'MotionPlay swing test 2',
+    'MotionPlay swing test 3',
     t.when,
     t.side,
     `turned ${Math.round(t.turned * 100)}%`,
@@ -111,6 +113,7 @@ export function recordText(t: TestRecord): string {
     `runs ${t.runs}`,
     ...(t.fps ? [`tv ${t.fps}fps`] : []),
     ...(t.modelMs ? [`model ${t.modelMs}ms`] : []),
+    ...(t.bat == null ? [] : [`bat ${Math.round(t.bat * 100)}%`]),
   ].join('|');
   // off/measured in ms, p power, v best speed, readings a second, h hands in view.
   const lines = t.balls.map(({ result: r, said: s }) =>
@@ -118,7 +121,9 @@ export function recordText(t: TestRecord): string {
       r.n,
       r.verdict,
       s.why === 'hit' ? '' : s.why,
-      r.raw === null ? '' : `${signed(r.off!)}/${signed(r.raw)} p${r.power.toFixed(1)} ${r.path}`,
+      r.raw === null
+        ? ''
+        : `${signed(r.off!)}/${signed(r.raw)} p${r.power.toFixed(1)} ${r.path}${r.stroke ? `/${r.stroke}` : ''}`,
       `v${s.best}`,
       s.rate === null ? 'keys' : `${s.rate}/s`,
       `h${Math.round(s.seen * 100)}`,

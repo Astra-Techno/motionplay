@@ -222,8 +222,9 @@ export class BodyMotion {
     const events = [...frame.events];
     const swing = this.swings.update(detection, timestampMs);
     if (swing) {
-      const { side, atMs, power } = swing;
-      this.emit(events, { type: 'swing', side, atMs, power }, 'swing', timestampMs);
+      const { id, side, atMs, power, path, stroke } = swing;
+      const move = { type: 'swing', side, atMs, power, id, path, stroke } as const;
+      this.emit(events, move, 'swing', timestampMs);
     }
     this.state = { ...this.state, batting: this.swings.getState() };
     return { state: this.state, events };

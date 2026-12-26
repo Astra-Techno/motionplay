@@ -1,4 +1,4 @@
-import { defineGame, type BodySide, type SwingReading } from '@mp/game-kit';
+import { defineGame, type BatLook, type BodySide, type SwingReading } from '@mp/game-kit';
 // Wall Volley's sculpted player and sounds, so there is one copy of each.
 import { parseModel, type PlayerModel } from '../wall-volley/model';
 import playerUrl from '../wall-volley/art/player.bin?url';
@@ -102,6 +102,9 @@ export default defineGame({
     /** One odd reading must not turn the whole picture round, or make the words jump. */
     const stance = new Steady<BodySide>(900);
     const hands = new Steady<typeof hud.hands>(600);
+    const bat = new Steady<BatLook>(700);
+    /** Readings of the round, and those with a real bat in them. */
+    let reads = { all: 0, bat: 0, last: 0, lastBat: 0 };
     let wasPaused = false;
     /** Claps and rockets still to come: on the test's clock. */
     let clapped = 0;
@@ -154,6 +157,7 @@ export default defineGame({
       unseen = 0;
       turned = 0;
       health = [];
+      reads = { all: 0, bat: 0, last: 0, lastBat: 0 };
       clapped = 0;
       rockets = [];
       abandoned = false;
@@ -166,7 +170,7 @@ export default defineGame({
       over = new Over(
         { side: hud.side, pace: settings.pace, delay: body ? settings.delay : 0 },
         {
-          swing: (off, inMs) => view.swing(over, off, inMs),
+          swing: (off, inMs, stroke) => view.swing(over, off, inMs, stroke),
           release: () => game.playSound('whoosh', { volume: 0.3, rate: 0.8 }),
           bounce: () => game.playSound('thunk', { volume: 0.45, rate: 1.3 }),
           hit(r) {
@@ -198,20 +202,21 @@ export default defineGame({
       if (m.type !== 'swing') return;
       hud.seenSwings++;
       // Before the test he shows at once that a swing was seen.
-      if (game.phase !== 'playing') view.swing(null, null, null);
+      if (game.phase !== 'playing') view.swing(null, null, null, m.stroke ?? null);
     });
     game.onMove((m) => {
       if (!over) return;
       if (m.type === 'swing') {
-        const id = game.player.batting?.swing?.id;
+        // The move comes before the frame that shows its swing: only its own words are right now.
         const first = m.power;
         over.swing({
           at: onTest(m.atMs),
           side: m.side,
-          path: game.player.batting?.swing?.path ?? '',
+          path: m.path ?? '',
+          stroke: m.stroke ?? null,
           power: () => {
             const live = game.player.batting?.swing;
-            return live && (id === undefined || live.id === id) ? live.power : first;
+            return live && live.id === m.id ? live.power : first;
           },
         });
       } else if (!body && m.type === 'punch') {
@@ -248,6 +253,7 @@ export default defineGame({
       if (body) {
         turned = Math.max(turned, player.batting?.turned ?? 0);
         settings.delay = over.delay;
+        countReadings();
       }
       healthAt += ms;
       if (healthAt > 1000 && game.health) {
@@ -277,6 +283,7 @@ export default defineGame({
       const side = player.batting?.side;
       if (side) stance.update(side, ms);
       hud.hands = hands.update(player.batting?.hands ?? 'no_body', ms);
+      hud.bat = bat.update(player.batting?.bat?.look ?? 'off', ms);
       hud.sideKnown = settings.hand !== 'auto' || stance.value !== null;
       sayOnScreen();
       if (game.phase === 'playing') return;
@@ -300,15 +307,24 @@ export default defineGame({
           demo.advance(ms);
         }
       }
-      const waiting = game.phase === 'countdown' || game.phase === 'paused';
-      draw(waiting ? 0 : ms);
+      draw(game.phase === 'paused' ? 0 : ms);
     });
+    function countReadings() {
+      const b = game.player.batting;
+      const last = b?.readings.at(-1)?.t ?? 0;
+      const lastBat = b?.bat?.readings.at(-1)?.t ?? 0;
+      if (last > reads.last) reads.all++;
+      if (lastBat > reads.lastBat) reads.bat++;
+      reads.last = last;
+      reads.lastBat = lastBat;
+    }
     function draw(ms: number) {
       const between = game.phase === 'ready' || game.phase === 'finished';
       view.draw(ms, {
         over: hud.show ? demo.over : between && !hud.results ? null : over,
         side: hud.show ? demo.over.side : hud.side,
         preview: between && !hud.show,
+        bat: hud.show ? null : game.player.batting?.bat,
       });
     }
     /** The big screen in the stadium: large enough to read from the back of a hall. */
@@ -352,6 +368,7 @@ export default defineGame({
       const balls = hud.rows.map((r) => ({ result: r.result, said: r.said }));
       hud.advice = balls.length ? advice(balls) : '';
       hud.record = recordText({
+        bat: hud.bat === 'off' || !reads.all ? null : Math.min(1, reads.bat / reads.all),
         when: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
         side: `${over.side} (${settings.hand === 'auto' ? 'stance' : 'chosen'})`,
         turned,

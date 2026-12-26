@@ -13,6 +13,7 @@ public final class PoseJson {
     /**
      * @param bodies flat x,y,z,visibility arrays of POINTS*4 floats, one per body
      * @param world  the same for world points in metres, or null
+     * @param bats   BatFinder.VALUES numbers per body, or null when nobody asked for the bat
      */
     public static String pose(
             long seq,
@@ -21,7 +22,8 @@ public final class PoseJson {
             int width,
             int height,
             float[][] bodies,
-            float[][] world) {
+            float[][] world,
+            float[][] bats) {
         StringBuilder sb = new StringBuilder(256 + bodies.length * 2400);
         sb.append("{\"t\":\"pose\",\"seq\":").append(seq)
                 .append(",\"cap\":").append(captureEpochMs)
@@ -32,6 +34,10 @@ public final class PoseJson {
         if (world != null && world.length == bodies.length) {
             sb.append(",\"wp\":");
             appendBodies(sb, world);
+        }
+        if (bats != null && bats.length == bodies.length) {
+            sb.append(",\"bat\":");
+            appendBodies(sb, bats);
         }
         return sb.append('}').toString();
     }

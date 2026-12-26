@@ -17,6 +17,7 @@ export * from './config';
 export * from './bodyMotion';
 export * from './skeleton';
 export * from './swing';
+export * from './bat';
 export * from './session';
 export * from './playerLock';
 export { mapPoseResult, DEFAULT_BODY_MODEL_PATH } from './bodyLandmarker';

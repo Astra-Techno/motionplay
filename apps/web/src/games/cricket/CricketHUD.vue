@@ -58,7 +58,8 @@ const moti = computed(() =>
 );
 /** The camera's own sign: is the player being followed, hands and all? */
 const sign = computed(() => {
-  if (hud.hands === 'ok') return { ok: true, text: 'Motion locked' };
+  if (hud.hands === 'ok')
+    return { ok: true, text: hud.bat === 'seen' ? 'Following your bat' : 'Motion locked' };
   return {
     ok: false,
     text: hud.hands === 'apart' ? 'Both hands on the bat' : 'I cannot see your hands',
@@ -133,7 +134,9 @@ const checks = computed(() => [
     ok: hud.hands === 'ok',
     text:
       hud.hands === 'ok'
-        ? 'Hands together'
+        ? hud.bat === 'seen'
+          ? 'I see your bat'
+          : 'Hands together'
         : hud.hands === 'apart'
           ? 'Put both hands on the bat'
           : 'I cannot see your hands',
@@ -147,6 +150,16 @@ const checks = computed(() => [
     text: hud.seenSwings ? `Swings seen: ${hud.seenSwings}` : 'Try a swing',
   },
 ]);
+/** One line under the checks: what helps most right now. */
+const tell = computed(() => {
+  if ((props.people ?? 0) > 1)
+    return 'Only the batter in the picture, please. Everybody else: one step back.';
+  if (hud.bat === 'seen')
+    return 'Light bats only. Hold on tight, and keep 2 metres clear around you.';
+  if (hud.bat === 'room')
+    return 'Playing with a bat? Step out of the picture for 3 seconds, so that I can find it.';
+  return 'Swing as the white ring closes on the ball.';
+});
 
 /** The start screen asks for one thing at a time, in large letters. */
 const next = computed(() => {
@@ -195,7 +208,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     <div v-if="title" v-fit-screen class="fit-box">
       <section class="card" data-testid="cricket-title">
         <h1>SIX BALL <span>CHALLENGE</span></h1>
-        <p class="line-up">No bat. No controller. Just play cricket.</p>
+        <p class="line-up">A light bat, a stick or empty hands. Just swing.</p>
         <template v-if="body">
           <p class="next" data-testid="cricket-next">{{ next }}</p>
           <ul class="checks" data-testid="cricket-checks">
@@ -203,13 +216,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
               <i aria-hidden="true">{{ c.ok ? '✓' : '•' }}</i>{{ c.text }}
             </li>
           </ul>
-          <p class="tell">
-            {{
-              (people ?? 0) > 1
-                ? 'Only the batter in the picture, please. Everybody else: one step back.'
-                : 'Swing as the white ring closes on the ball.'
-            }}
-          </p>
+          <p class="tell" data-testid="cricket-tell">{{ tell }}</p>
         </template>
         <p v-else class="next">Press F as the ring closes on the ball</p>
         <p v-if="top" class="beat">
@@ -239,8 +246,10 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
 
     <!-- Nobody plays: the game shows itself. -->
     <div v-if="show" class="call" data-testid="cricket-show">
-      <h1>NO BAT. NO CONTROLLER. <span>JUST SWING.</span></h1>
-      <p>{{ body ? 'Step in front of the screen and play six balls' : 'Press any key to play' }}</p>
+      <h1>NO CONTROLLER. <span>JUST SWING.</span></h1>
+      <p>
+        {{ body ? 'Six balls, with a light bat, a stick or empty hands' : 'Press any key to play' }}
+      </p>
     </div>
     <ol v-if="show && best.length" class="top-list float" data-testid="cricket-top">
       <li class="head">Top scores today</li>

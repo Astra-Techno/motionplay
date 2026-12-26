@@ -23,7 +23,7 @@ export interface GameInfo {
    */
   readonly autoResume?: boolean;
   /**
-   * The player bats with an imaginary bat: two-handed swings arrive as `swing` moves, and standing
+   * The player bats with an imaginary or a real bat: two-handed swings arrive as `swing` moves, and standing
    * side-on, with one shoulder and hip hidden, does not count as leaving the picture.
    */
   readonly batting?: boolean;

@@ -1,8 +1,9 @@
 /**
  * The batter's own cricket: a still stance, the bat lifted as the ball comes, and a drive, a pull
- * or a cut. Pure. The player's swing starts a stroke and its timing picks which one; the figure
- * never copies the player's body, because a phone may send only 7 readings a second and copying
- * those looks like dancing.
+ * or a cut. Pure. The player's swing starts a stroke, and its timing or the player's own bat picks
+ * which one; the figure never copies the player's body, because a phone may send only 7 readings a
+ * second and copying those looks like dancing. With a real bat in their hands he holds his the same
+ * way while he waits (`follow.ts`); the stroke itself is drawn, because a fast bat is a blur.
  *
  * Written for a right-hander, in metres on the figure's own scale: x to the off side, y up, z to
  * the bowler, from the middle of the stance on the ground. A left-hander is the mirror image.
@@ -351,6 +352,7 @@ export class Batsman {
   private lift = 0;
   private step = 0;
   private clock = 0;
+  private held: { direction: P; weight: number } | null = null;
   private stroke: { keys: readonly Key[]; at: number } | null = null;
 
   /** `toBat`: ms until the ball now in the air should be hit; Infinity without one. */
@@ -366,6 +368,11 @@ export class Batsman {
     if (this.stroke.at >= recoverMs) this.stroke = null;
   }
 
+  /** Where the player's own bat points, and how much that counts (0..1). */
+  hold(direction: P, weight: number): void {
+    this.held = weight > 0 ? { direction, weight } : null;
+  }
+
   /** Plays a stroke that meets the ball at `aim` in `inMs`; without a ball the bat goes up first. */
   play(name: StrokeName, inMs = practiceMs, aim: P = inTheAir): void {
     const from = this.pose();
@@ -379,8 +386,18 @@ export class Batsman {
     return this.stroke !== null;
   }
 
+  /** The stance that goes with a bat held like this: the higher its tip, the more he is wound up. */
+  private asHeld(bat: P): Pose {
+    const up = soft((bat[1] + 0.75) / 1.35);
+    const body = blend(blend(guard, top, up), stride, soft(this.step) * up);
+    return posed(flat({ ...body, bat }));
+  }
+
   pose(): Pose {
-    const calm = blend(blend(guard, top, soft(this.lift)), stride, soft(this.step));
+    const own = blend(blend(guard, top, soft(this.lift)), stride, soft(this.step));
+    const calm = this.held
+      ? blend(own, this.asHeld(this.held.direction), soft(this.held.weight))
+      : own;
     // Breathing, and nothing else: a batter waits with a still head.
     const breath = 0.004 * Math.sin(this.clock * 0.0021);
     const waiting: Pose = { ...calm, grip: add(calm.grip, [0, 1, 0], breath) };
