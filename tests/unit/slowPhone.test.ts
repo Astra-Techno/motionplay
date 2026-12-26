@@ -126,6 +126,15 @@ describe('when it cannot finish, it says why', () => {
     expect(reason(p)).toBe('slow');
   });
 
+  it('one long pause (a game loads) is not a slow camera, silence is', () => {
+    const p = slowPhone({ every: [...Array<number>(29).fill(60), 1200, 5000], delay: 100 });
+    p.run(3400);
+    expect(p.states.some((s) => s.state.hint === 'no_body' && s.t > 2500)).toBe(true);
+    expect(p.states.some((s) => s.state.trouble)).toBe(false);
+    p.run(6000);
+    expect(reason(p)).toBe('slow');
+  });
+
   it('and nothing once the player is measured', () => {
     const p = slowPhone({ every: 143, delay: 300 });
     p.run(6000);

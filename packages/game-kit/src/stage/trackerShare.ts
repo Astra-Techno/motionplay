@@ -10,12 +10,15 @@
 export const LATE_READING_MS = 330;
 /** This long in a row; loading a game or measuring the model's speed is over sooner. */
 const lateForMs = 3000;
+/** Not fed for this long: the app was in the background, which says nothing about its speed. */
+const awayMs = 1000;
 /** While the camera looks for the player nothing on the screen moves fast. */
 export const WAITING_FPS = 20;
 export const PLAYING_FPS = 30;
 
 export class TrackerShare {
   private lateSince: number | null = null;
+  private lastMs = -Infinity;
   private behind = false;
 
   /** Frames a second to draw at most; null leaves the picture alone. */
@@ -25,6 +28,8 @@ export class TrackerShare {
     nowMs: number,
   ): number | null {
     const age = readings.hz > 0 ? readings.delayMs + 1000 / readings.hz : Infinity;
+    if (nowMs - this.lastMs > awayMs) this.lateSince = null;
+    this.lastMs = nowMs;
     if (age <= LATE_READING_MS) this.lateSince = null;
     else this.lateSince ??= nowMs;
     if (this.lateSince !== null && nowMs - this.lateSince >= lateForMs) this.behind = true;

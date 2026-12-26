@@ -55,7 +55,7 @@ const troubleAfterMs = 3000;
 const recentMs = 3000;
 /** Readings this far apart are too few to play with. */
 const slowPaceMs = 300;
-const verySlowPaceMs = 600;
+export const verySlowPaceMs = 600;
 
 const median = (values: number[]): number => {
   const v = values.sort((a, b) => a - b);

@@ -455,6 +455,13 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
   background: #16243a;
   box-shadow: none;
 }
+/* On a phone the start screen fills the whole height, so there this corner holds Start. */
+@media (max-height: 500px) and (orientation: landscape) {
+  [data-game='cricket']:has(.cr.menu) .hud-toggle {
+    left: auto;
+    right: 3.75vw;
+  }
+}
 /* The kit's camera box and hint line wait a moment, so that a few lost readings do not make them
    jump in and out; without a picture (a phone sends only points) there is no box at all. */
 [data-game='cricket'] .camera-sink.setup-preview:empty {

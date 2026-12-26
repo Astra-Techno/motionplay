@@ -105,6 +105,13 @@ describe('TrackerShare', () => {
     expect(run(0, 0, 3500)).toBe(WAITING_FPS);
     expect(LATE_READING_MS).toBeLessThan(400);
   });
+  it('does not mistake a tablet that comes back from another app for a slow one', () => {
+    const share = new TrackerShare();
+    expect(run(21, 120, 5000, share)).toBeNull();
+    expect(run(0, 120, 500, share, 5250)).toBeNull(); // the camera closes, the page sleeps
+    expect(run(0, 120, 1500, share, 65_000)).toBeNull(); // the camera opens again
+    expect(run(21, 120, 5000, share, 66_750)).toBeNull();
+  });
   it('settles the picture on the lightest tier for good', () => {
     const q = createQualityController({ warmupMs: 0 });
     expect(q.settle()).toBe(true);

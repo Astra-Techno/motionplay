@@ -7,7 +7,7 @@
  */
 import { OneEuroFilter2D } from '../oneEuro';
 import { SkeletonReader } from './skeleton';
-import { StandStill, type StandingPose, type Torso } from './standStill';
+import { StandStill, verySlowPaceMs, type StandingPose, type Torso } from './standStill';
 import { SwingReader } from './swing';
 import type { TimestampMs, Vec2 } from '../types';
 import { defaultBodyConfig, type BodyConfig } from './config';
@@ -107,6 +107,8 @@ const dist3 = (a: BodyLandmark, b: BodyLandmark): number =>
 
 /** However slow the camera, a player who is gone this long is lost. */
 const slowLostMs = 1200;
+/** A camera that is quick otherwise may be silent this long (a game loads) before it is "slow". */
+const hitchMs = 1500;
 
 export interface BodyMotionOptions {
   readonly config?: Partial<BodyConfig>;
@@ -281,8 +283,12 @@ export class BodyMotion {
     const lostMs = this.lostMs();
     if (this.state.hint !== 'no_body' && nowMs - this.lastSeen > lostMs) {
       this.notSeen('no_body', nowMs, lostMs);
-      // The camera said nothing at all, not even that nobody is there.
-      if (nowMs - this.lastT > lostMs) this.state = { ...this.state, trouble: 'slow' };
+    }
+    // The camera said nothing at all, not even that nobody is there. One hitch is no reason.
+    const silentMs = nowMs - this.lastT;
+    const silent = Number.isFinite(silentMs) && silentMs > this.silentMs(lostMs);
+    if (silent && this.state.hint === 'no_body' && !this.state.trouble) {
+      this.state = { ...this.state, trouble: 'slow' };
     }
     return this.state;
   }
@@ -291,6 +297,10 @@ export class BodyMotion {
   private paceMs(): number {
     const g = [...this.gaps].sort((a, b) => a - b);
     return g.length ? g[Math.floor(g.length / 2)]! : 0;
+  }
+
+  private silentMs(lostMs: number): number {
+    return this.paceMs() > verySlowPaceMs ? lostMs : hitchMs;
   }
 
   /** Without a body for this long the player is lost; a slow camera gets two readings' time. */
