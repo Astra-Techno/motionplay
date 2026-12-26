@@ -3,6 +3,7 @@ import {
   TrackingInitError,
   createBodyTracking,
   createDetectionPipeline,
+  crowdPlayerLock,
   defaultMirrorForSource,
   defaultMotionConfig,
   type BodyDetection,
@@ -66,6 +67,7 @@ export function createBodyCamera(
     trackers?: number;
     positionSteering?: boolean;
     batting?: boolean;
+    crowd?: boolean;
   } = {},
 ): BodyCamera {
   const backendOptions = {
@@ -119,6 +121,7 @@ export function createBodyCamera(
         ? // A batter crouches over the bat for a long time: never measured again because of it.
           { mirror, batting: true, config: { heightHoldMaxMs: Infinity } }
         : { mirror },
+    ...(options.crowd ? { playerLock: crowdPlayerLock } : {}),
     backendOptions,
     ...(phone ? { pipeline: phone } : native ? { pipeline: native } : {}),
   });

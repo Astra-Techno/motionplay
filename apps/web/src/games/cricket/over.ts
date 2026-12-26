@@ -119,9 +119,10 @@ export class Over {
   get age(): number {
     return this.clock - this.since;
   }
-  /** Seconds since the bat met the ball. */
+  /** Seconds since the bat met the ball, as they are shown: a six leaves the bat in slow motion. */
   get shotAge(): number {
-    return (this.clock - this.hitAt) / 1000;
+    const seconds = (this.clock - this.hitAt) / 1000;
+    return this.shot && this.results.at(-1)?.runs === 6 ? slowly(seconds) : seconds;
   }
   /** The ball in the air; null while the bowler has it. */
   get ball(): Vec | null {
@@ -253,6 +254,12 @@ export class Over {
     this.delay = clamp(this.delay + 0.35 * (raw - this.delay), delayMin, delayMax);
   }
 }
+
+/** The first moments of a six pass at a third of the speed; after that the clock runs on. */
+export const slowFor = 0.42;
+export const slowPace = 0.36;
+export const slowly = (seconds: number): number =>
+  seconds < slowFor ? seconds * slowPace : seconds - slowFor * (1 - slowPace);
 
 const pastTheRope = 52;
 

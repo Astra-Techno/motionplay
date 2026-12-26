@@ -1,5 +1,5 @@
 /**
- * What the swing test looks like: a pitch in a night stadium (`stadium.ts`), a bowler, the batter
+ * What the cricket looks like: a pitch in a night stadium (`stadium.ts`), a bowler, the batter
  * in helmet and pads, and a ring that closes on the ball when it is time to swing.
  */
 import { Camera } from '@babylonjs/core/Cameras/camera';
@@ -18,7 +18,7 @@ import { ballTrail } from '../wall-volley/trail';
 import { bowler, runUpAway } from './acting';
 import { ballRadius, contactAt, delivery, releaseAt, type Vec } from './flight';
 import { batterKit, bowlerKit, dress, type Kit } from './kit';
-import { flightMs, perfectMs, runUpMs, type Over, type Verdict } from './over';
+import { flightMs, perfectMs, runUpMs, slowFor, slowPace, type Over, type Verdict } from './over';
 import { rgb, Sculpt } from './sculpt';
 import { stadium } from './stadium';
 import { Batsman, figureOf, practiceMs, strokeFor } from './strokes';
@@ -86,9 +86,10 @@ export function ground(stage: Stage, model: PlayerModel | null) {
   stage.useGlow(false);
   scene.clearColor.set(0.07, 0.19, 0.37, 1);
   // Floodlight from behind the batter's shoulder, so both players stand out from the grass.
-  keyLight.direction = new Vector3(0.35, -1, 0.45).normalize();
+  const light = new Vector3(0.62, -1, 0.5).normalize();
+  keyLight.direction = light;
   keyLight.position = new Vector3(-8, 20, -10);
-  const place = stadium(stage);
+  const place = stadium(stage, light);
   const made: { dispose(): void }[] = [place];
 
   function material(name: string, hex: string, glow = 0.12, flat = false) {
@@ -118,7 +119,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     for (const x of [-0.17, 0, 0.17])
       wickets.stick([x, 0, z], [x, 1.02 * k, z], 0.036, 0.036, '#e6bd78', 10, true);
   }
-  place.mesh('wickets', wickets, solid);
+  const stumps = place.mesh('wickets', wickets, solid);
   const bails = new Sculpt();
   for (const [z, k] of [
     [-0.95, 1],
@@ -164,6 +165,13 @@ export function ground(stage: Stage, model: PlayerModel | null) {
   const batMesh = place.mesh('bat', wood, solid, false);
   batMesh.parent = bat;
   stage.addShadowCaster(batMesh);
+
+  // Shadows of their own shape, instead of a dark disc under the feet.
+  for (const p of [hitter, thrower]) p.shadow.isVisible = false;
+  // The eyes and the painted number lie on the figure and add nothing to its shadow.
+  const outline = (p: typeof hitter) => p.meshes.filter((m) => !/number|gloss/.test(m.name));
+  const far = outline(thrower).filter((m) => !/foot/.test(m.name));
+  place.shadows.cast(stumps, batMesh, ...outline(hitter), ...far);
 
   // ---- Ball, its shadow and trail, the ring, and the spark of a hit.
   const leather = material('leather', '#ffffff', 0.55);
@@ -264,7 +272,6 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     batterPlace.position.set(batterX * m + f.x * playerScale, 0, f.z * playerScale);
     // `dt` 1: the figure is exactly where the pose says, not on its way there.
     hitter.update({ ...plain, ...frame, dt: 1, x: 0, player: acted(f.skeleton) });
-    hitter.shadow.position.set(batterPlace.position.x, 0.014, batterPlace.position.z);
     batterPlace.computeWorldMatrix(true);
     const at = hitter.hands();
     if (!at) return;
@@ -294,7 +301,10 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const toBat = over && phase === 'flight' ? over.arrival - over.clock : Infinity;
 
     const frame = { dt, clock, ball: at ?? { x: 0, y: 2, z: 14 } };
-    drawBatter(ms, v.side, toBat, frame);
+    // A six in slow motion: the batter follows through as slowly as the ball leaves.
+    const six = phase === 'shot' && over!.results.at(-1)!.runs === 6;
+    const slow = six && over!.shotAge < slowFor * slowPace ? slowPace : 1;
+    drawBatter(ms * slow, v.side, toBat, frame);
 
     // The bowler.
     const run =
@@ -314,8 +324,6 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const since = big ? over!.shotAge : 99;
     const woe = big ? Math.min(1, (since - 0.35) * 3) : 0;
     thrower.update({ ...plain, ...frame, x: 0, player: acted(bowler(run, clock, woe)) });
-    place.draw(since);
-    thrower.shadow.position.set(bx, 0.014, bowlerPlace.position.z);
 
     // The ball: in the bowler's hand until he lets go.
     bowlerPlace.computeWorldMatrix(true);
@@ -326,7 +334,11 @@ export function ground(stage: Stage, model: PlayerModel | null) {
       ball.position.set(spot.x, spot.y, spot.z);
       // A hit ball is drawn larger the farther it is, or nobody on the sofa would see it land.
       ball.scaling.setAll(phase === 'shot' ? 1 + Math.max(0, spot.z - 3) * 0.055 : 1);
-      ballShade.position.set(spot.x, 0.02, spot.z);
+      ballShade.position.set(
+        spot.x - (light.x / light.y) * spot.y,
+        0.02,
+        spot.z - (light.z / light.y) * spot.y,
+      );
       const s = Math.max(0.5, 1.2 - spot.y * 0.06);
       ballShade.scaling.setAll(s);
     }
@@ -369,6 +381,8 @@ export function ground(stage: Stage, model: PlayerModel | null) {
       flashColour.alpha = Math.min(1, (0.4 - age) / 0.2);
     }
     moveCamera(dt, v, m);
+    place.showScreen(!v.preview);
+    place.draw(ms, phase === 'shot' ? over!.shotAge : 99, over?.results.at(-1)?.runs ?? 0, m);
   }
 
   function moveCamera(dt: number, v: View, m: number) {
@@ -396,6 +410,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
   return {
     draw,
     swing,
+    say: place.say,
     dispose() {
       for (const m of made) m.dispose();
     },

@@ -27,6 +27,7 @@ const { flightMs, runUpMs } = await import('../../apps/web/src/games/cricket/ove
 const { default: CricketHUD } = await import('../../apps/web/src/games/cricket/CricketHUD.vue');
 
 let clock = 1000;
+const played: string[] = [];
 /** Every batting hand that was on the screen during the last test. */
 const handsShown = new Set<string>();
 async function start(cameraControls: boolean) {
@@ -65,8 +66,9 @@ async function start(cameraControls: boolean) {
     addScore: r.addScore,
     finish: r.finish,
     random: r.random,
-    playSound: () => undefined,
+    playSound: (name: string) => void played.push(name),
     loadSounds: () => Promise.resolve(),
+    setMusic: () => Promise.resolve(),
     setBattingSide: (side: unknown) => void chosen.push(side),
   } as unknown as Game;
   const stop = (await cricket.setup(game)) as () => void;
@@ -81,6 +83,8 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   Object.assign(settings, { hand: 'auto', pace: 'slow', delay: 90 });
   Object.assign(hud, { seenSwings: 0, side: 'right' });
+  localStorage.clear();
+  played.length = 0;
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -132,7 +136,7 @@ async function playTest(
   return r;
 }
 
-describe('Cricket Swing Test', () => {
+describe('Six Ball Challenge', () => {
   it('is played from a side-on stance with the far shoulder hidden, right- and left-handed', async () => {
     for (const side of ['right', 'left'] as const) {
       const far =
@@ -271,9 +275,81 @@ describe('Cricket Swing Test', () => {
     const after = createApp({ render: () => h(CricketHUD, { ...props, phase: 'finished' }) });
     after.mount(el);
     await nextTick();
+    // The score for the player and the queue; the swings only when somebody asks for them.
     const text = el.querySelector('[data-testid="cricket-results"]')!.textContent!;
-    expect(text).toContain('I saw no swing');
+    expect(text).toContain('Player 1');
+    expect(text).toContain('24');
+    expect(text).toContain('Top scores today');
+    expect(el.querySelectorAll('.balls li')).toHaveLength(0);
+    el.querySelector<HTMLElement>('[data-testid="cricket-open-details"]')!.click();
+    await nextTick();
+    const details = el.querySelector('[data-testid="cricket-details"]')!.textContent!;
+    expect(details).toContain('I saw no swing');
     expect(el.querySelectorAll('.balls li')).toHaveLength(6);
     after.unmount();
+  });
+
+  it('claps the bowler in, cheers a six and keeps the best scores of the day', async () => {
+    await playTest({}, 60, () => true);
+    expect(played.filter((p) => p === 'clap')).toHaveLength(36);
+    expect(played).toContain('willow');
+    expect(played).toContain('roar');
+    expect(hud.board.best).toHaveLength(1);
+    expect(hud.placed).toMatchObject({ entry: { n: 1, runs: hud.runs }, rank: 1, top: false });
+    // The next player, on the same day.
+    await playTest({}, 60, (ball) => ball < 3);
+    expect(hud.placed).toMatchObject({ entry: { n: 2 }, rank: 2, top: false });
+    expect(hud.board.next).toBe(3);
+  });
+
+  it('shows itself while nobody plays, and makes room as soon as somebody is ready', async () => {
+    const { r, stop } = await start(true);
+    const here = { ...NO_BODY, hint: 'ok' as const, readyProgress: 1 };
+    const run = (ms: number, body: typeof NO_BODY) => {
+      for (let t = 0; t < ms; t += 16) {
+        clock += 16;
+        r.tick(body, 16);
+      }
+    };
+    // People who only walk past never stop the show from starting.
+    run(6000, NO_BODY);
+    run(200, here);
+    run(6000, { ...NO_BODY, hint: 'stand_still' });
+    expect(hud.show).toBe(true);
+    run(20_000, NO_BODY);
+    expect(played).toEqual([]); // the show is silent
+    const el = document.createElement('div');
+    const props = { phase: 'ready', source: 'phone', hint: 'no_body', progress: 0 };
+    const app = createApp({ render: () => h(CricketHUD, props) });
+    app.mount(el);
+    expect(el.textContent).toContain('JUST SWING');
+    expect(el.querySelector('[data-testid="cricket-title"]')).toBeNull();
+    run(500, here);
+    expect(hud.show).toBe(false);
+    await nextTick();
+    expect(el.querySelector('[data-testid="cricket-title"]')).not.toBeNull();
+    app.unmount();
+    stop();
+  });
+
+  it('gives up a round the player walked away from, without a score on the board', async () => {
+    const { r, stop } = await start(true);
+    const here = { ...NO_BODY, hint: 'ok' as const, readyProgress: 1 };
+    r.requestStart();
+    const run = (ms: number, body: typeof NO_BODY) => {
+      for (let t = 0; t < ms; t += 16) {
+        clock += 16;
+        r.tick(body, 16);
+      }
+    };
+    run(6000, here);
+    expect(r.getView().phase).toBe('playing');
+    run(5000, NO_BODY);
+    expect(r.getView().phase).toBe('paused');
+    run(7000, NO_BODY);
+    expect(r.getView().phase).toBe('finished');
+    expect(hud.results).toBe(false);
+    expect(hud.board.best).toHaveLength(0);
+    stop();
   });
 });

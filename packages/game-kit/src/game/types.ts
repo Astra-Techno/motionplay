@@ -27,6 +27,11 @@ export interface GameInfo {
    * side-on, with one shoulder and hip hidden, does not count as leaving the picture.
    */
   readonly batting?: boolean;
+  /**
+   * Played with an audience in the camera picture: between rounds the player is whoever stands
+   * clearly nearest the camera, and somebody who waves far behind them does not take over.
+   */
+  readonly crowd?: boolean;
   readonly title: string;
   /** One short line: how to play. */
   readonly description: string;

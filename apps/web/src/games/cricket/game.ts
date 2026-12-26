@@ -6,11 +6,19 @@ import smack from '../wall-volley/art/smack.wav';
 import thunk from '../wall-volley/art/thunk.wav';
 import whoosh from '../wall-volley/art/whoosh.wav';
 import cheer from '../wall-volley/art/cheer.wav';
-import crack from '../wall-volley/art/crack.wav';
+import crowd from './sounds/crowd.wav';
+import roar from './sounds/roar.wav';
+import clap from './sounds/clap.wav';
+import groan from './sounds/groan.wav';
+import willow from './sounds/willow.wav';
+import rocket from '../wall-volley/art/rocket.wav';
+import { loadBoard, place, saveBoard } from './board';
+import { bursts } from './fireworks';
+import { ShowOver, ShowTimer } from './show';
 import { advice, explain, recordText, viewFromMs, viewToMs, type BallView } from './explain';
 import { ground } from './ground';
 import { hud, type Trace } from './hud';
-import { Over, strikeMs, type BallResult } from './over';
+import { Over, ballsInTest, runUpMs, strikeMs, type BallResult } from './over';
 import { settings } from './settings';
 import { Steady } from './steady';
 import CricketHUD from './CricketHUD.vue';
@@ -25,6 +33,18 @@ async function loadPlayer(): Promise<PlayerModel | null> {
     return null;
   }
 }
+
+const device = (): Storage | null => {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null; // storage blocked
+  }
+};
+/** The crowd claps the bowler in, faster and faster: ms before he lets go. */
+const clapsAt = [1480, 1130, 830, 580, 370, 190].map((before) => runUpMs - before);
+/** A round nobody comes back to ends after this long, so that the next player can start. */
+const abandonMs = 10_000;
 
 /** A full swing fills the small picture's height, in arm lengths per second. */
 const fullHeight = 9;
@@ -61,7 +81,9 @@ export default defineGame({
   compactHud: true,
   overlay: CricketHUD,
   async setup(game) {
-    void game.loadSounds({ smack, thunk, whoosh, cheer, crack });
+    void game.loadSounds({ smack, thunk, whoosh, cheer, roar, clap, groan, willow, rocket });
+    // The murmur of the stadium, all the time.
+    void game.setMusic(crowd);
     const body = game.cameraControls === true;
     const view = ground(game.stage, await loadPlayer());
     /** The page's clock when `over.clock` was last moved on. */
@@ -81,6 +103,20 @@ export default defineGame({
     const stance = new Steady<BodySide>(900);
     const hands = new Steady<typeof hud.hands>(600);
     let wasPaused = false;
+    /** Claps and rockets still to come: on the test's clock. */
+    let clapped = 0;
+    let rockets: number[] = [];
+    let pausedMs = 0;
+    let abandoned = false;
+    hud.board = loadBoard(device(), Date.now());
+    hud.show = hud.results = false;
+    hud.placed = null;
+    // Nobody ready to play for a while: the batter plays by himself. It makes no sounds.
+    const timer = new ShowTimer();
+    const demo = new ShowOver((o) => ({ swing: (off, inMs) => view.swing(o(), off, inMs) }));
+    const poke = () => timer.poke();
+    window.addEventListener('keydown', poke, true);
+    window.addEventListener('pointerdown', poke, true);
 
     /** The hand to bat with: chosen, else as the stance shows it for a while, else as last time. */
     const sideNow = (): BodySide =>
@@ -118,8 +154,14 @@ export default defineGame({
       unseen = 0;
       turned = 0;
       health = [];
+      clapped = 0;
+      rockets = [];
+      abandoned = false;
       hud.rows = [];
       hud.record = hud.advice = '';
+      hud.results = hud.show = false;
+      hud.placed = null;
+      timer.poke();
       hud.side = sideNow();
       over = new Over(
         { side: hud.side, pace: settings.pace, delay: body ? settings.delay : 0 },
@@ -129,14 +171,17 @@ export default defineGame({
           bounce: () => game.playSound('thunk', { volume: 0.45, rate: 1.3 }),
           hit(r) {
             const clean = r.verdict === 'perfect';
-            game.playSound('crack', { volume: clean ? 1 : 0.6, rate: clean ? 1.25 : 0.95 });
-            if (clean) game.playSound('smack', { volume: 0.5 });
-            if (r.runs >= 4) game.playSound('cheer', { volume: r.runs === 6 ? 0.8 : 0.5 });
-            if (r.runs === 6) game.playSound('good', { volume: 0.4 });
+            game.playSound('willow', { volume: clean ? 1 : 0.6, rate: clean ? 1 : 0.86 });
+            if (clean) game.playSound('smack', { volume: 0.4 });
+            if (r.runs === 6) {
+              game.playSound('roar', { volume: 1 });
+              rockets = bursts.map((b) => over!.clock + b.at * 1000);
+            } else if (r.runs === 4) game.playSound('roar', { volume: 0.65, rate: 1.08 });
+            else game.playSound('cheer', { volume: 0.3 });
             game.addScore(r.runs);
           },
           result(r) {
-            if (r.verdict === 'missed') game.playSound('warn', { volume: 0.35 });
+            if (r.verdict === 'missed') game.playSound('groan', { volume: 0.55 });
             open.push({ n: r.n, until: r.arrival + r.delay + 1200 });
             show(r);
           },
@@ -209,6 +254,18 @@ export default defineGame({
         healthAt = 0;
         health.push(game.health);
       }
+      if (over.phase !== 'runup') clapped = 0;
+      else if (clapped < clapsAt.length && over.age >= clapsAt[clapped]!) {
+        game.playSound('clap', {
+          volume: 0.22 + 0.05 * clapped,
+          rate: 0.96 + 0.08 * game.random(),
+        });
+        clapped++;
+      }
+      while (rockets.length && over.clock >= rockets[0]!) {
+        rockets.shift();
+        game.playSound('rocket', { volume: 0.4, rate: 0.9 + 0.3 * game.random() });
+      }
       for (const b of open) show(over.results[b.n - 1]!);
       open = open.filter((b) => over!.clock < b.until);
       report();
@@ -221,24 +278,77 @@ export default defineGame({
       if (side) stance.update(side, ms);
       hud.hands = hands.update(player.batting?.hands ?? 'no_body', ms);
       hud.sideKnown = settings.hand !== 'auto' || stance.value !== null;
+      sayOnScreen();
       if (game.phase === 'playing') return;
       if (game.phase === 'paused') wasPaused = true;
-      if (game.phase === 'ready' || game.phase === 'finished') hud.side = sideNow();
+      pausedMs = body && game.phase === 'paused' ? pausedMs + ms : 0;
+      if (pausedMs > abandonMs) {
+        pausedMs = 0;
+        abandoned = true;
+        game.finish();
+        return;
+      }
+      if (game.phase === 'ready' || game.phase === 'finished') {
+        hud.side = sideNow();
+        // With the keyboard nobody is seen: the show starts when no key was pressed for a while.
+        const here = body && player.hint === 'ok';
+        const was = hud.show;
+        hud.show = timer.update(ms, here);
+        if (hud.show) {
+          if (!was) demo.restart();
+          hud.results = false;
+          demo.advance(ms);
+        }
+      }
       const waiting = game.phase === 'countdown' || game.phase === 'paused';
       draw(waiting ? 0 : ms);
     });
     function draw(ms: number) {
+      const between = game.phase === 'ready' || game.phase === 'finished';
       view.draw(ms, {
-        over: game.phase === 'ready' ? null : over,
-        side: hud.side,
-        preview: game.phase === 'ready' || game.phase === 'finished',
+        over: hud.show ? demo.over : between && !hud.results ? null : over,
+        side: hud.show ? demo.over.side : hud.side,
+        preview: between && !hud.show,
       });
+    }
+    /** The big screen in the stadium: large enough to read from the back of a hall. */
+    function sayOnScreen() {
+      const top = hud.board.best[0]?.runs ?? 0;
+      const now = hud.show ? demo.over : game.phase === 'ready' ? null : over;
+      const last = now?.phase === 'shot' ? now.results.at(-1) : null;
+      if (last && last.runs >= 4)
+        view.say({
+          small: hud.show ? 'SIX BALL CHALLENGE' : `${hud.runs} RUNS`,
+          large: last.runs === 6 ? 'SIX!' : 'FOUR!',
+          colour: last.runs === 6 ? '#ffd23c' : '#3cf0a0',
+        });
+      else if (now && !hud.show && game.phase !== 'finished')
+        view.say({
+          small: `PLAYER ${hud.board.next}`,
+          large: `${hud.runs} ${hud.runs === 1 ? 'RUN' : 'RUNS'}`,
+          colour: '#ffffff',
+        });
+      else if (top) view.say({ small: 'TOP SCORE TODAY', large: String(top), colour: '#ffd23c' });
+      else view.say({ small: 'SIX BALL CHALLENGE', large: 'MOTIONPLAY', colour: '#ffffff' });
     }
     game.onRoundEnd(() => {
       if (!over) return;
       for (const b of open) show(over.results[b.n - 1]!);
       open = [];
       report();
+      if (abandoned) {
+        // The player walked off: the start screen waits for the next one.
+        hud.results = false;
+        return;
+      }
+      hud.results = true;
+      timer.poke();
+      if (over.results.length === ballsInTest) {
+        const sixes = over.results.filter((r) => r.runs === 6).length;
+        hud.placed = place(hud.board, { runs: over.runs, sixes, at: Date.now() });
+        hud.board = hud.placed.board;
+        saveBoard(device(), hud.board);
+      }
       const balls = hud.rows.map((r) => ({ result: r.result, said: r.said }));
       hud.advice = balls.length ? advice(balls) : '';
       hud.record = recordText({
@@ -273,6 +383,10 @@ export default defineGame({
       phase: 'wait',
     });
     draw(0);
-    return () => view.dispose();
+    return () => {
+      window.removeEventListener('keydown', poke, true);
+      window.removeEventListener('pointerdown', poke, true);
+      view.dispose();
+    };
   },
 });

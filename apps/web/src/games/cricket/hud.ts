@@ -2,6 +2,7 @@ import { reactive } from 'vue';
 import type { BodySide, BattingState } from '@mp/game-kit';
 import type { BallResult, Phase } from './over';
 import type { Explained } from './explain';
+import { emptyBoard, type Board, type Placed } from './board';
 
 /** The hands' speed around one ball, as points for a small picture: x 0..1, y 0..1 (1 is fast). */
 export interface Trace {
@@ -32,4 +33,11 @@ export const hud = reactive({
   advice: '',
   /** The whole test as text, for the QR code. */
   record: '',
+  /** Nobody plays: the batter shows the game by himself. */
+  show: false,
+  /** The results are up; afterwards the start screen waits for the next player. */
+  results: false,
+  board: emptyBoard as Board,
+  /** The round just played, on today's board. */
+  placed: null as Placed | null,
 });

@@ -92,12 +92,26 @@ describe('the look of the cricket game', () => {
     show();
     expect(arms().some((m) => m.isVisible)).toBe(false);
     const drawn = stage.scene.meshes.filter((m) => m.isVisible && m.getTotalVertices() > 0);
-    expect(drawn.length).toBeLessThan(60);
-    expect(drawn.reduce((n, m) => n + m.getTotalIndices() / 3, 0)).toBeLessThan(115000);
+    // Wall Volley draws about 80 meshes and Skybound about 125,000 triangles; both ran well on
+    // the owner's TV (2026-12-24).
+    expect(drawn.length).toBeLessThan(83);
+    expect(drawn.reduce((n, m) => n + m.getTotalIndices() / 3, 0)).toBeLessThan(125000);
     over.swing({ at: over.arrival, side: 'right', path: '', power: () => 0.9 });
     for (let i = 0; i < 300 && !over.shot; i++) over.advance(16);
     show();
     expect(arms().every((m) => m.isVisible)).toBe(true);
+    // The umpire lifts both arms a moment later, and the fireworks open and go.
+    const seen = (name: RegExp) =>
+      stage.scene.meshes.filter((m) => name.test(m.name) && m.isVisible).map((m) => m.name);
+    expect(seen(/^cr umpire/)).toEqual(['cr umpire still']);
+    for (let i = 0; i < 90; i++) over.advance(16);
+    show();
+    expect(seen(/^cr umpire/)).toEqual(['cr umpire six']);
+    expect(seen(/^cr burst/).length).toBeGreaterThan(0);
+    while ((over.phase as string) === 'shot') over.advance(16);
+    show();
+    expect(seen(/^cr burst/)).toEqual([]);
+    expect(seen(/^cr umpire/)).toEqual(['cr umpire still']);
     view.dispose();
   });
 
