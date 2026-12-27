@@ -123,6 +123,21 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
+    /**
+     * How the camera's device is doing, once a second: the camera's own pictures a second, the
+     * model's time, whether the room is dark, Android's thermal status (0 to 6) and, for a phone
+     * that is a TV's camera, whether its app is in the background and the Wi-Fi round trip.
+     */
+    static String health(DeviceHealth.Reading r, boolean phone, long roundTripMs) {
+        StringBuilder sb = new StringBuilder(96);
+        sb.append("{\"t\":\"health\",\"camera\":").append(r.cameraFps).append(",\"model\":");
+        appendFixed(sb, r.modelMs, 1);
+        sb.append(",\"dark\":").append(r.dark).append(",\"hot\":").append(r.thermal)
+                .append(",\"phone\":").append(phone).append(",\"paused\":").append(r.paused);
+        if (roundTripMs >= 0) sb.append(",\"rtt\":").append(roundTripMs);
+        return sb.append('}').toString();
+    }
+
     /** The phone lies flat, or stands up again. */
     public static String flat(boolean on) {
         return "{\"t\":\"flat\",\"on\":" + on + "}";

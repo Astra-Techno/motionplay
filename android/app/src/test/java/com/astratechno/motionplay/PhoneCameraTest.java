@@ -216,6 +216,7 @@ public class PhoneCameraTest {
         final List<PoseFrame> poses = new ArrayList<>();
         final List<String> states = new ArrayList<>();
         String status;
+        DeviceHealth.Reading health;
 
         @Override
         public void onPhonePose(PoseFrame frame) {
@@ -230,6 +231,11 @@ public class PhoneCameraTest {
         @Override
         public void onPhoneStatus(String code, String message) {
             status = code + ":" + message;
+        }
+
+        @Override
+        public void onPhoneHealth(DeviceHealth.Reading r) {
+            health = r;
         }
     }
 
@@ -255,6 +261,10 @@ public class PhoneCameraTest {
 
         // Phone clock 300 ms ahead; one fast round trip lines them up.
         host.handle(msg(LinkProtocol.pong(10_000, 10_302)), phone, 10_004);
+        assertNull("an older phone", r.health);
+        host.handle(msg(LinkProtocol.pong(10_010, 10_312,
+                new DeviceHealth.Reading(12, 90, true, 0, false))), phone, 10_014);
+        assertEquals(12, r.health.cameraFps);
         host.handle(msg(LinkProtocol.pose(f)), phone, 10_040);
         assertEquals(1, r.poses.size());
         PoseFrame got = r.poses.get(0);

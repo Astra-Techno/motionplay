@@ -16,4 +16,32 @@ public final class DelegateChoice {
         if (gpuMedianMs <= 0) return true;
         return cpuMedianMs < gpuMedianMs * CPU_MARGIN;
     }
+
+    /** This many pictures on the CPU are enough when it is far slower. */
+    static final int ENOUGH = 8;
+    static final double FAR_SLOWER = 1.4;
+
+    /**
+     * The CPU's turn can end early: somebody is playing meanwhile, and on a phone where the CPU
+     * takes 150 ms a picture the full measurement is five seconds of a game that stutters.
+     */
+    static boolean clearlySlower(double gpuMedianMs, double cpuMedianMs, int measured) {
+        return gpuMedianMs > 0 && measured >= ENOUGH && cpuMedianMs > gpuMedianMs * FAR_SLOWER;
+    }
+
+    /**
+     * What an earlier start measured, kept as "build|people|delegate", or null when it was measured
+     * for another version of Android, another number of people, or never.
+     */
+    static String remembered(String kept, String build, int people) {
+        if (kept == null) return null;
+        String before = build + "|" + people + "|";
+        if (!kept.startsWith(before)) return null;
+        String d = kept.substring(before.length());
+        return d.equals("gpu") || d.equals("cpu") ? d : null;
+    }
+
+    static String keep(String build, int people, String delegate) {
+        return build + "|" + people + "|" + delegate;
+    }
 }

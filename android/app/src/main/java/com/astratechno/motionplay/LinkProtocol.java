@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
  *   phone -> TV       POSE   seq, capture, model ms, size, bodies (Int16 fixed point), and what
  *                            they hold when the TV asked for it
  *   TV -> phone       PING   t0 (TV clock), wishes  every half second; also "still here"
- *   phone -> TV       PONG   t0, t1 (phone clock) for ClockSync
+ *   phone -> TV       PONG   t0, t1 (phone clock) for ClockSync, and how the phone is doing
  *   phone -> TV       STATUS code, message       the phone's camera or model failed
  *   either            BYE
  * </pre>
@@ -52,6 +52,10 @@ final class LinkProtocol {
     static final int WISH_BAT = 1;
     /** Before the bats at the end of a POSE. */
     private static final byte BATS = 'B';
+    /** Before the phone's health at the end of a PONG. */
+    private static final byte HEALTH = 'H';
+    private static final int DARK = 1;
+    private static final int PAUSED = 2;
 
     private static final int FLOATS = PoseJson.POINTS * 4;
 
@@ -68,6 +72,8 @@ final class LinkProtocol {
         String code = "";
         String text = "";
         PoseFrame pose;
+        /** With a PONG from a phone new enough to say it; else null. */
+        DeviceHealth.Reading health;
 
         Message(byte type) {
             this.type = type;
@@ -105,9 +111,20 @@ final class LinkProtocol {
     }
 
     static byte[] pong(long t0, long t1) {
-        ByteBuffer b = head(PONG, 16);
+        return pong(t0, t1, null);
+    }
+
+    static byte[] pong(long t0, long t1, DeviceHealth.Reading health) {
+        ByteBuffer b = head(PONG, 16 + 6);
         b.putLong(t0);
         b.putLong(t1);
+        if (health != null) {
+            b.put(HEALTH);
+            b.put((byte) Math.min(255, health.cameraFps));
+            b.putShort((short) Math.max(0, Math.min(65535, Math.round(health.modelMs * 10))));
+            b.put((byte) health.thermal);
+            b.put((byte) ((health.dark ? DARK : 0) | (health.paused ? PAUSED : 0)));
+        }
         return done(b);
     }
 
@@ -172,6 +189,14 @@ final class LinkProtocol {
                 case PONG:
                     m.t0 = b.getLong();
                     m.t1 = b.getLong();
+                    if (b.remaining() >= 6 && b.get() == HEALTH) {
+                        int fps = b.get() & 0xff;
+                        double ms = (b.getShort() & 0xffff) / 10.0;
+                        int thermal = b.get() & 0xff;
+                        int flags = b.get();
+                        m.health = new DeviceHealth.Reading(fps, ms, (flags & DARK) != 0,
+                                Math.min(6, thermal), (flags & PAUSED) != 0);
+                    }
                     break;
                 case STATUS:
                     m.code = getString(b);

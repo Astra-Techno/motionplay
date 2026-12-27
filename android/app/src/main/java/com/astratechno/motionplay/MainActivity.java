@@ -145,6 +145,8 @@ public class MainActivity extends ComponentActivity
     private int delayP95 = -1;
     private int clockMisses;
     private long lastReportMs;
+    /** When the page last heard how this device's camera is doing. */
+    private long lastHealthMs;
 
     private final ActivityResultLauncher<String> cameraPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -291,6 +293,7 @@ public class MainActivity extends ComponentActivity
     protected void onResume() {
         super.onResume();
         hideSystemBars();
+        tracker.health.paused(false);
         if (!cameraMode) {
             web.onResume();
             return;
@@ -310,6 +313,7 @@ public class MainActivity extends ComponentActivity
     @Override
     protected void onPause() {
         voice.hush();
+        tracker.health.paused(true); // Android closes the camera: a TV that waits for it is told
         web.onPause();
         super.onPause();
     }
@@ -595,6 +599,28 @@ public class MainActivity extends ComponentActivity
             phoneNote = message;
             sendLinkState();
         });
+    }
+
+    @Override
+    public void onPhoneHealth(DeviceHealth.Reading r) {
+        PhoneCameraHost h = host;
+        if (!startWanted || cameraMode || h == null) return;
+        sendToPage(PoseJson.health(r, true, h.roundTripMs()));
+    }
+
+    /** Asked for by the link to the TV, on its thread. */
+    @Override
+    public DeviceHealth.Reading health() {
+        return tracker.health.read(tracker.inference.percentile(0.5), SystemClock.elapsedRealtime());
+    }
+
+    /** Main thread, once a second: how this device's own camera is doing, for the page. */
+    private void tellHealth() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastHealthMs < 1000 || !startWanted || cameraMode || usingPhone()
+                || !tracker.isRunning()) return;
+        lastHealthMs = now;
+        sendToPage(PoseJson.health(health(), false, -1));
     }
 
     private String deviceName() {
@@ -992,6 +1018,7 @@ public class MainActivity extends ComponentActivity
         if (statsShown) writeStats();
         showOverlay();
         renderCameraPanel();
+        tellHealth();
         main.postDelayed(this::refreshOverlay, 500);
     }
 
@@ -1011,9 +1038,12 @@ public class MainActivity extends ComponentActivity
         sb.append(String.format(Locale.ROOT, "camera->pose ready %.0f ms (p95 %.0f)  clock %s%n",
                 t.readyAge.percentile(0.5), t.readyAge.percentile(0.95),
                 t.clockSource.name().toLowerCase(Locale.ROOT)));
+        DeviceHealth.Reading r = health();
+        sb.append(String.format(Locale.ROOT, "camera %d fps (asked %s)  heat %d%s%n",
+                r.cameraFps, t.steadyRate, r.thermal, r.dark ? "  dark room" : ""));
         if (t.batOn()) {
-            sb.append(String.format(Locale.ROOT, "bat search %.1f ms  steady rate %s%n",
-                    t.batSearch.percentile(0.5), t.steadyRate));
+            sb.append(String.format(Locale.ROOT, "bat search %.1f ms%n",
+                    t.batSearch.percentile(0.5)));
         }
         boolean fresh = now - lastReportMs < 3000;
         if (fresh) {
