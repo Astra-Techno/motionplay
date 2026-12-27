@@ -28,6 +28,7 @@ import {
   type QualitySettings,
   type QualityTier,
 } from './quality';
+import { SparePower } from './spare';
 
 const CAMERA_DISTANCE = 12;
 
@@ -72,6 +73,12 @@ export interface Stage {
   };
   /** True on the low and TV tiers: leave out optional extras (spray, light shafts, far props). */
   isLowDetail(): boolean;
+  /**
+   * True while this device has power left for live light on top of the highest setting: soft
+   * shadows, mirrors, corner shading. Tried only once everything runs smoothly, and gone for good
+   * when pictures or body readings suffer. "Full detail" picked by hand has it from the start.
+   */
+  hasSparePower(): boolean;
   /**
    * Whether this game wants the glow layer (default on). The TV tier keeps it
    * off either way. Use this rather than `glow.isEnabled`, which the kit owns.
@@ -181,6 +188,8 @@ export async function createStage(
     initial: opts.initialTier ?? 'high',
     locked: opts.lockTier ?? false,
   });
+  const spare = new SparePower((opts.lockTier ?? false) && opts.initialTier === 'high');
+  let trackingHz: number | null = null;
   const frameCallbacks = new Set<(dtMs: number) => void>();
   let frames = 0;
   let fps = 60;
@@ -203,7 +212,8 @@ export async function createStage(
       pipeline = null;
     }
     if (pipeline) {
-      pipeline.bloomEnabled = !opts.shareWithTracker && s.bloom && engine.getRenderWidth() > 640;
+      pipeline.bloomEnabled =
+        (!opts.shareWithTracker || spare.on) && s.bloom && engine.getRenderWidth() > 640;
       pipeline.fxaaEnabled = s.fxaa;
     }
     glow.isEnabled = glowWanted && s.glow;
@@ -236,7 +246,18 @@ export async function createStage(
     if (dt > 0) fps += (1000 / dt - fps) * 0.05;
     // WebGPU submits after scene.render(). Resizing inside that render invalidates
     // the current swap texture before the command buffer can use it.
-    if (quality.pushFrame(dt))
+    const had = spare.on;
+    if (quality.isWarm() && spare.push(dt, quality.getTier(), trackingHz)) {
+      // The slow pictures were the extras' doing, not the setting's.
+      if (had) {
+        quality.setLoading(true);
+        quality.setLoading(false);
+      }
+      queueMicrotask(() => {
+        if (!disposed) applyQuality(quality.getSettings());
+      });
+    }
+    if (!spare.settling && quality.pushFrame(dt))
       queueMicrotask(() => {
         if (!disposed) applyQuality(quality.getSettings());
       });
@@ -265,6 +286,7 @@ export async function createStage(
       locked: quality.isLocked(),
     }),
     isLowDetail: () => isLowDetail(quality.getTier()),
+    hasSparePower: () => spare.on,
     useGlow(on): void {
       glowWanted = on;
       glow.isEnabled = on && quality.getSettings().glow;
@@ -277,9 +299,13 @@ export async function createStage(
       frameCallbacks.add(callback);
       return () => frameCallbacks.delete(callback);
     },
-    setTrackingHz: (hz) => quality.setTrackingHz(hz),
+    setTrackingHz: (hz) => {
+      trackingHz = hz;
+      quality.setTrackingHz(hz);
+    },
     giveWay(maxFps): void {
       if (engine.maxFPS !== maxFps) engine.maxFPS = maxFps;
+      spare.stop();
       if (quality.settle()) applyQuality(quality.getSettings());
     },
     usePerspective(): void {

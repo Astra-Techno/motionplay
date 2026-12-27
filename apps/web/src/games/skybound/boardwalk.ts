@@ -173,7 +173,8 @@ export const lamps = [
   { x: edge, z: -1.5, y: 1.25 },
 ] as const;
 
-function stretch(distant: boolean) {
+/** `plain`: closed joints, for screens too coarse to draw a gap of a centimetre. */
+function stretch(distant: boolean, plain = false) {
   const t = new Timber();
   const count = distant ? 10 : 20;
   const deep = spanLength / count;
@@ -183,9 +184,10 @@ function stretch(distant: boolean) {
     const z = -spanLength / 2 + deep * (k + 0.5);
     const tone = 0.9 + 0.2 * r;
     const tint: Tint = [oak[0] * tone, oak[1] * tone, oak[2] * (tone - 0.03 * s)];
-    const lift = distant ? 0 : -0.012 * s;
-    t.floor(z, deep - (distant ? 0 : 0.014), tint, lift, -3.72 - 0.05 * r, 3.72 + 0.05 * s);
-    if (distant) continue;
+    const flat = distant || plain;
+    const lift = flat ? 0 : -0.012 * s;
+    t.floor(z, deep - (flat ? 0 : 0.014), tint, lift, -3.72 - 0.05 * r, 3.72 + 0.05 * s);
+    if (flat) continue;
     // Front edge and ends: thin lines of light and dark between the boards.
     t.beam([0, lift - 0.031, z], [7.44, 0.06, deep - 0.014], 'x', tint, 0.35, 'tbf');
   }
@@ -307,7 +309,7 @@ export function boardwalk(stage: Stage) {
   wood.useLightmapAsShadowmap = true;
   return {
     wood,
-    near: stretch(false).build(stage, 'boardwalk', wood),
+    near: stretch(false, stage.isLowDetail()).build(stage, 'boardwalk', wood),
     far: stretch(true).build(stage, 'far boardwalk', wood),
     /** Live shadows take the painted shade's place, so that nothing is dark twice. */
     liveShade(on: boolean) {

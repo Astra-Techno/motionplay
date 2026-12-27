@@ -96,8 +96,12 @@ export async function valley(stage: Stage, sky: Texture) {
   return {
     water,
     pool: land.pool,
-    /** Everything a mirror should show. */
-    meshes: sections.flatMap((s) => [...s.near, ...s.far]),
+    /** Everything a mirror should show: all but the still water itself. */
+    meshes: sections.flatMap((s) => [...s.near, ...s.far]).filter((m) => m.material !== pool),
+    /** What shades the road: the near trees. */
+    shady: sections
+      .flatMap((s) => s.near)
+      .filter((m) => m.material === leaf || m.material === bark),
     air,
     /** Day, sunset or moon: the colour every baked surface is tinted with. */
     setLight(tint: Color3) {

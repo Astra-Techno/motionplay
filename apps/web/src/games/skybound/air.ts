@@ -18,8 +18,8 @@ export interface Air {
   update(time: number): void;
 }
 
-/** A soft round puff, uneven like real mist. */
-function puff(stage: Stage) {
+/** A soft round puff, uneven like real mist, or `even` for the glow of a lamp. */
+export function puff(stage: Stage, even = false) {
   const n = 64;
   const data = new Uint8Array(n * n * 4).fill(255);
   for (let i = 0; i < n * n; i++) {
@@ -28,7 +28,7 @@ function puff(stage: Stage) {
     const edge = Math.max(0, 1 - Math.hypot(x, y));
     const lumps =
       0.72 + 0.16 * Math.sin(x * 5.1 + y * 3.3 + 1) + 0.12 * Math.sin(y * 8.7 - x * 6.1 + 2.6);
-    data[i * 4 + 3] = 255 * edge ** 1.6 * lumps;
+    data[i * 4 + 3] = 255 * (even ? edge ** 2.4 : edge ** 1.6 * lumps);
   }
   const map = RawTexture.CreateRGBATexture(data, n, n, stage.scene, true);
   map.hasAlpha = true;

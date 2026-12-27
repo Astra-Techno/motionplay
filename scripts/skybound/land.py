@@ -356,6 +356,8 @@ def strip(m, r, at, heading, length, width, kind, rise, droop, fold=0.0, steps=3
         for j in range(c - 1):
             b = i * c + j
             tris += [(b, b + 1, b + c + 1), (b, b + c + 1, b + c)]
+    if kind == 'palm' and any(in_the_way(v) for v in p):
+        return
     m.add(p, uv, tint, w, n, tris)
 
 
@@ -400,6 +402,11 @@ def tube(m, pts, radii, sides, tint, wind, turns):
     m.add(np.concatenate(p), np.concatenate(uv), tint, np.repeat(wind, sides + 1), np.concatenate(n), lattice(len(pts), sides + 1))
 
 
+def in_the_way(p, room=0.0):
+    """Over the road, low enough to come between the player and what lies ahead."""
+    return abs(p[0]) < 5.0 + room and p[1] < 8.2 + room
+
+
 def tree(wood, leaves, r, at, height, far, lean=(0, 0, 0), tufts=1.0):
     at = np.array(at, float)
     tips = []
@@ -416,6 +423,8 @@ def tree(wood, leaves, r, at, height, far, lean=(0, 0, 0), tufts=1.0):
             d = d + r.normal(size=3) * 0.11 + wob / k + np.array([0, 0.10 if level else 0.03, 0]) + np.array(lean) * (0.10 if level == 0 else 0.03)
             d /= np.linalg.norm(d)
             p = p + d * length / k
+            if level and in_the_way(p):
+                return
             pts.append(p)
             t = (i + 1) / k
             rs.append(rad * ((1.75 if level == 0 else 1.12) - (1.02 if level == 0 else 0.42) * min(1, t * (3 if level == 0 else 1))) if level == 0 and t < 0.34 else rad * (1 - 0.30 * t))
@@ -458,6 +467,8 @@ def tree(wood, leaves, r, at, height, far, lean=(0, 0, 0), tufts=1.0):
         a /= np.linalg.norm(a)
         b = np.cross(face, a)
         s = size * (0.75 + 0.5 * r.random())
+        if in_the_way(q, s * 0.9):
+            continue
         card(leaves, r, q, a * s, b * s, 'twig1' if r.random() < 0.5 else 'twig2', out + [0, 0.45, 0] + TO_SUN * 0.3, np.full(4, 0.22 + 0.10 * r.random()), hue * (0.88 + 0.24 * r.random()))
 
 
@@ -562,16 +573,23 @@ def build(piece, far):
                 at = np.array([side * (11.4 - 1.1 * math.sin(a)), POOL - 0.1, z0 + 4.2 * math.cos(a)])
                 boulder(land, r, at, 0.55 + 0.65 * r.random(), lod + (0 if far else 1), 0.4)
             for sgn in (-1, 1):
-                palm(wood, leaves, r, spot(side, z0 + sgn * (6.0 + r.random()), 4.6 + 0.8 * r.random()) + [0, 0.1, 0], 6.0 + 2.0 * r.random(), (-side * (0.6 + r.random()), 0.8 * r.normal()), far)
+                q = spot(side, z0 + sgn * (6.0 + r.random()), 4.6 + 0.8 * r.random())
+                if q[1] < POOL + 0.1:
+                    q = spot(side, z0 + sgn * 7.0, 6.35)
+                palm(wood, leaves, r, q + [0, 0.1, 0], 6.0 + 2.0 * r.random(), (-side * (0.6 + r.random()), 0.8 * r.normal()), far)
             for i in range(9):
                 z = z0 + (1 if i % 2 else -1) * (4.6 + 3.0 * r.random())
-                shrub(leaves, r, spot(side, z, 3.2 + 3.6 * r.random()), 0.8 + 0.8 * r.random(), ['fern', 'broad', 'grass', 'flower', 'shrub'][i % 5])
+                q = spot(side, z, 3.2 + 3.6 * r.random())
+                if q[1] < POOL + 0.05:
+                    q = spot(side, z, 6.3 + 0.4 * r.random())
+                if q[1] > POOL + 0.05:
+                    shrub(leaves, r, q, 0.8 + 0.8 * r.random(), ['fern', 'broad', 'grass', 'flower', 'shrub'][i % 5])
         if kind == 'grove':
             for i in range(5):
                 boulder(land, r, spot(side, any_z(), 3.4 + 2.6 * r.random()), 0.3 + 0.6 * r.random(), lod, 0.95)
             for sgn, part in ((-1, 5.0), (1, 4.7)):
                 at = spot(side, z0 + sgn * (4.2 + 1.2 * r.random()), part + 0.6 * r.random())
-                over = -side * (0.55 if piece == 4 else 0.12)
+                over = side * (-0.45 if piece == 4 else 0.22)
                 tree(wood, leaves, r, at, 9.0 + 2.6 * r.random(), far, (over, 0, 0))
             if piece % 2:
                 palm(wood, leaves, r, spot(side, z0 + r.normal(), 4.3), 5.6 + 1.6 * r.random(), (-side * 0.4, r.normal()), far)

@@ -1,12 +1,15 @@
 import type { Stage } from '@mp/game-kit';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
+import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
+import { Constants } from '@babylonjs/core/Engines/constants';
+import { puff } from './air';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { boardwalk, lamps } from './boardwalk';
+import { loadTexture } from './valley';
+import rockUrl from './art/rock.webp';
 
 type Point = [number, number, number];
 const tau = Math.PI * 2;
@@ -20,55 +23,6 @@ const brass = 0xe68c25,
   red = 0xbc3427;
 const sin = Math.sin,
   cos = Math.cos;
-
-// A repeating mineral texture. Frequencies are integral multiples of the tile size.
-function limestone(stage: Stage) {
-  const n = 256;
-  const pixels = new Uint8Array(n * n * 4);
-  let seed = 68527;
-  const field = Float32Array.from(
-    { length: n * n },
-    () => (seed = (seed * 16807) % 2147483647) / 2147483647,
-  );
-  function noise(x: number, y: number, size: number) {
-    const X = Math.floor(x),
-      Y = Math.floor(y);
-    const at = (i: number, j: number) => field[(i & (size - 1)) + (j & (size - 1)) * n]!;
-    const u = x - X,
-      v = y - Y;
-    return (
-      (at(X, Y) * (1 - u) + at(X + 1, Y) * u) * (1 - v) +
-      (at(X, Y + 1) * (1 - u) + at(X + 1, Y + 1) * u) * v
-    );
-  }
-  for (let i = 0; i < n * n; i++) {
-    const x = (i % n) / n,
-      y = Math.floor(i / n) / n;
-    const warp = noise(x * 8, y * 8, 8);
-    const strata = noise(x * 8, y * 32 + warp * 2, 8);
-    const pore = field[i]!;
-    const value =
-      179 +
-      22 * noise(x * 4, y * 4, 4) +
-      25 * strata +
-      19 * noise(x * 32, y * 32, 32) +
-      17 * pore -
-      (pore < 0.021 ? 41 : 0);
-    pixels.set([value, value, value, 255], 4 * i);
-  }
-  const tex = RawTexture.CreateRGBATexture(
-    pixels,
-    n,
-    n,
-    stage.scene,
-    true,
-    false,
-    Texture.TRILINEAR_SAMPLINGMODE,
-  );
-  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
-  tex.anisotropicFilteringLevel = 4;
-  return tex;
-}
 
 // Hard edges and vertex ambient occlusion are authored per face.
 // Each batch becomes one mesh shared by all instances of that object.
@@ -430,13 +384,73 @@ function shade(
   return mesh;
 }
 
+/** A soft halo round every lamp and its warm patch on the boards. Added to the picture, no lamps
+ * for the renderer to count. */
+function lampLight(stage: Stage) {
+  const light = new StandardMaterial('lamp halo', stage.scene);
+  light.disableLighting = true;
+  light.emissiveColor.set(1, 0.62, 0.26);
+  light.opacityTexture = puff(stage, true);
+  light.alphaMode = Constants.ALPHA_ADD;
+  light.disableDepthWrite = true;
+  light.backFaceCulling = false;
+  light.alpha = 0.2;
+  const p: number[] = [],
+    uv: number[] = [],
+    c: number[] = [],
+    tris: number[] = [];
+  const quad = (corners: Point[], strength: number) => {
+    const k = p.length / 3;
+    for (const q of corners) p.push(...q);
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    for (let i = 0; i < 4; i++) c.push(1, 1, 1, strength);
+    tris.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  };
+  for (const { x, y, z } of lamps) {
+    const r = 0.85;
+    quad(
+      [
+        [x - r, y - r, z - 0.14],
+        [x + r, y - r, z - 0.14],
+        [x + r, y + r, z - 0.14],
+        [x - r, y + r, z - 0.14],
+      ],
+      1,
+    );
+    const m = x - Math.sign(x) * 0.95;
+    quad(
+      [
+        [m - 1.5, 0.03, z - 1.9],
+        [m + 1.5, 0.03, z - 1.9],
+        [m + 1.5, 0.03, z + 1.9],
+        [m - 1.5, 0.03, z + 1.9],
+      ],
+      0.62,
+    );
+  }
+  const halo = new Mesh('lamp halo', stage.scene);
+  const data = new VertexData();
+  data.positions = p;
+  data.uvs = uv;
+  data.colors = c;
+  data.indices = tris;
+  data.applyToMesh(halo);
+  halo.hasVertexAlpha = true;
+  halo.material = light;
+  halo.isVisible = false;
+  return { halo, light };
+}
+
 /** Immutable geometry per prop. Factories allocate transforms and GPU instances for the course pool. */
 export async function trackArt(stage: Stage) {
   const stone = new StandardMaterial('travertine', stage.scene);
-  stone.diffuseTexture = limestone(stage);
+  const carved = loadTexture(stage, rockUrl, 4);
+  carved.level = 1.5;
+  stone.diffuseTexture = carved;
   stone.specularColor.setAll(0.06);
   // The sun stands ahead, so what faces the player lives on skylight: let it have more of it.
   stone.diffuseColor.setAll(1.7);
+  stone.emissiveColor.setAll(0.14);
   const metal = new StandardMaterial('gold', stage.scene);
   metal.specularColor.set(1, 0.83, 0.29);
   metal.specularPower = 23;
@@ -462,12 +476,16 @@ export async function trackArt(stage: Stage) {
   arch(supports, crossbar, duck);
   sun(token);
 
+  /** Every copy of a solid prop, for shadows and mirrors: they have to be told of each. */
+  const copies: InstancedMesh[] = [];
   const prop = (name: string, body: Batch, signs?: Batch, contact?: Mesh, material = stone) => {
     const base = body.build(stage, name, material);
     const emblem = signs?.build(stage, name + '-mark', light);
     return () => {
       const group = new TransformNode(name, stage.scene);
-      base.createInstance(name).parent = group;
+      const copy = base.createInstance(name);
+      copy.parent = group;
+      if (material === stone) copies.push(copy);
       if (emblem) emblem.createInstance(name + '-mark').parent = group;
       if (contact) contact.createInstance('ground shade').parent = group;
       return group;
@@ -482,15 +500,29 @@ export async function trackArt(stage: Stage) {
   glow.disableLighting = true;
   glow.emissiveColor.setAll(1);
   const flame = glass.build(stage, 'lamp glass', glow);
+  const { halo, light: shine } = lampLight(stage);
+  const halos: InstancedMesh[] = [];
   const stretch = (floor: Mesh) => () => {
     const group = new TransformNode('road', stage.scene);
-    floor.createInstance('road').parent = group;
+    const boards = floor.createInstance('road');
+    boards.parent = group;
+    copies.push(boards);
     flame.createInstance('lamp glass').parent = group;
+    const round = halo.createInstance('lamp halo');
+    round.parent = group;
+    halos.push(round);
     return group;
   };
   return {
     road,
-    glow,
+    copies,
+    /** The lamps come up as the day goes: 0 by day, 1 at night. */
+    lamps(dusk: number) {
+      glow.emissiveColor.set(1, 0.78 + 0.14 * dusk, 0.5 + 0.16 * dusk);
+      shine.alpha = 0.16 + 0.8 * dusk;
+      // No halo worth drawing in full sun.
+      for (const h of halos) h.isVisible = dusk > 0.02 || !stage.isLowDetail();
+    },
     tile: stretch(road.near),
     distantTile: stretch(road.far),
     barrier: prop('mask', mask, eyes, shade(stage, ink, 1.4, 1.57, 0.83)),

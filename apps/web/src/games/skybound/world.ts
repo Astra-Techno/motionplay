@@ -11,6 +11,7 @@ import { runner } from './runner';
 import { type Run, type Entity, type Effect } from './run';
 import skyImage from './art/sky.webp';
 import { trails } from './trails';
+import { live } from './live';
 
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => unit(v) ** 2 * (3 - 2 * unit(v));
@@ -41,10 +42,10 @@ export async function world(stage: Stage) {
   const sky = B.CreatePlane('Horizon', { width: 348, height: 180 }, scene);
   const skyMat = new StandardMaterial('distant ridges', scene);
   skyMat.disableLighting = true;
-  skyMat.diffuseColor.setAll(0);
   const skyMap = loadTexture(stage, skyImage);
   skyMap.wrapU = skyMap.wrapV = Texture.CLAMP_ADDRESSMODE;
-  skyMat.emissiveTexture = skyMap;
+  skyMat.emissiveColor.setAll(1);
+  skyMat.diffuseTexture = skyMap;
   sky.applyFog = false;
   sky.material = skyMat;
   sky.position.set(0, -13, 117);
@@ -64,6 +65,15 @@ export async function world(stage: Stage) {
   const noon = Color3.White();
   /** Party mode on New Year's Eve: the whole run is moonlit, for the fireworks. */
   let nightSky = false;
+  const bright = live(stage, {
+    pool: land.pool,
+    mirrored: () => [...land.meshes, sky, ...art.copies],
+    casters: () => [...art.copies, ...land.shady],
+    switched(mirror) {
+      land.water.reflect(mirror);
+      art.road.liveShade(!!mirror);
+    },
+  });
   function lightCourse(distance: number) {
     const cycle = distance % 1000;
     const amber = nightSky ? 0 : ease((cycle - 195) / 55) * (1 - ease((cycle - 700) / 65));
@@ -73,7 +83,14 @@ export async function world(stage: Stage) {
     Color3.LerpToRef(noon, twilight, amber, horizon);
     Color3.LerpToRef(horizon, night, evening, tint);
     land.setLight(tint);
-    skyMat.emissiveTexture!.level = 1 - 0.18 * amber - (nightSky ? 0.7 : 0.59) * evening;
+    const dim = 1 - (nightSky ? 0.62 : 0.5) * evening;
+    skyMat.emissiveColor.set(
+      dim * (1 - 0.5 * evening),
+      dim * (1 - 0.22 * amber - 0.28 * evening),
+      dim * (1 - 0.42 * amber),
+    );
+    art.lamps(Math.min(1, evening + 0.35 * amber));
+    bright.setLight(tint, (1 - evening) * (1 - 0.3 * amber));
     keyLight.diffuse.set(
       1 - 0.42 * evening,
       0.9 - 0.21 * amber,
@@ -124,6 +141,7 @@ export async function world(stage: Stage) {
     clock += dt;
     road = r.distance;
     base = path(road);
+    bright.set(stage.hasSparePower());
     land.update(road, clock, offset);
     lightCourse(road);
     const origin = Math.floor(road / 6) - 2;
@@ -185,7 +203,7 @@ export async function world(stage: Stage) {
     shadow.setEnabled(!gap && !gaps.some((g) => Math.abs(g.at - road) < 3));
     shadow.position.set(r.x + push, 0.044, -0.15 - fall * 1.2);
     shadow.scaling.set(0.91 - 0.14 * r.y, 1.12 + 0.84 * Math.max(r.slide, fall), 1);
-    shade.alpha = 0.49 - r.y * 0.135;
+    shade.alpha = (0.49 - r.y * 0.135) * (bright.on ? 0.45 : 1);
     effects.update(r, dt, offset, preview);
     const impact =
       reducedMotion || !r.hit || gap

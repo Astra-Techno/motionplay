@@ -167,12 +167,6 @@ export class RunningWater extends Surface {
     textures.push(this.sky);
     if (this.mirror) textures.push(this.mirror);
   }
-  override hasRenderTargetTextures() {
-    return !!this.mirror;
-  }
-  override fillRenderTargetTextures(targets: { push(t: MirrorTexture): void }) {
-    if (this.mirror) targets.push(this.mirror);
-  }
   override getUniforms() {
     return {
       ubo: [
@@ -211,15 +205,16 @@ export class RunningWater extends Surface {
         vec2 slope = (ripple.rg * 2.0 - 1.0) * (0.10 + 0.5 * length(flow)) / (1.0 + away * 0.03);
         normalW = normalize(vec3(-slope.x, 1.0, -slope.y));
         float facing = clamp(dot(normalW, viewDirectionW), 0.0, 1.0);
-        float shine = 0.04 + 0.96 * pow(1.0 - facing, 4.0);
+        float shine = 0.10 + 0.90 * pow(1.0 - facing, 2.6);
         float foam = smoothstep(0.18, 0.75, ripple.b * (0.35 + vColor.b) * 1.1 + vColor.b * vColor.b * 0.75 - 0.12);
-        vec3 deep = mix(vec3(0.30, 0.36, 0.26), vec3(0.035, 0.150, 0.150), vWeight);
+        vec3 deep = mix(vec3(0.30, 0.36, 0.26), vec3(0.045, 0.190, 0.180), vWeight);
         vec3 bounce = reflect(-viewDirectionW, normalW);
         float ahead = max(bounce.z, 0.05);
         vec3 seen = texture2D(skySampler, vec2(0.5 + bounce.x / ahead * 0.336, clamp(0.589 + bounce.y / ahead * 0.65, 0.0, 0.98))).rgb;
         seen = mix(vec3(0.10, 0.15, 0.07), seen, smoothstep(0.10, 0.62, bounce.y / (abs(bounce.x) * 0.9 + 0.12)));
         #ifdef SKYBOUND_MIRROR
         seen = texture2D(mirrorSampler, gl_FragCoord.xy * waterScreen + slope * vec2(0.22, 0.45)).rgb / max(waterLight.rgb, 0.05);
+        shine = 0.30 + 0.70 * shine;
         #endif
         vec3 wet = mix(deep, seen, shine);
         float spark = pow(clamp(dot(bounce, normalize(vec3(0.587, 0.643, 0.492))), 0.0, 1.0), 180.0);
@@ -249,10 +244,10 @@ export class RunningWater extends Surface {
         var slope: vec2f = (ripple.rg * 2.0 - 1.0) * (0.10 + 0.5 * length(flow)) / (1.0 + away * 0.03);
         normalW = normalize(vec3f(-slope.x, 1.0, -slope.y));
         var facing: f32 = clamp(dot(normalW, viewDirectionW), 0.0, 1.0);
-        var shine: f32 = 0.04 + 0.96 * pow(1.0 - facing, 4.0);
+        var shine: f32 = 0.10 + 0.90 * pow(1.0 - facing, 2.6);
         var foamAt: f32 = fragmentInputs.vColor.b;
         var foam: f32 = smoothstep(0.18, 0.75, ripple.b * (0.35 + foamAt) * 1.1 + foamAt * foamAt * 0.75 - 0.12);
-        var deep: vec3f = mix(vec3f(0.30, 0.36, 0.26), vec3f(0.035, 0.150, 0.150), fragmentInputs.vWeight);
+        var deep: vec3f = mix(vec3f(0.30, 0.36, 0.26), vec3f(0.045, 0.190, 0.180), fragmentInputs.vWeight);
         var bounce: vec3f = reflect(-viewDirectionW, normalW);
         var ahead: f32 = max(bounce.z, 0.05);
         var seen: vec3f = textureSample(skySampler, skySamplerSampler, vec2f(0.5 + bounce.x / ahead * 0.336, clamp(0.589 + bounce.y / ahead * 0.65, 0.0, 0.98))).rgb;
@@ -260,6 +255,7 @@ export class RunningWater extends Surface {
         #ifdef SKYBOUND_MIRROR
         var glass: vec2f = fragmentInputs.position.xy * uniforms.waterScreen;
         seen = textureSample(mirrorSampler, mirrorSamplerSampler, glass + slope * vec2f(0.22, 0.45)).rgb / max(uniforms.waterLight.rgb, vec3f(0.05));
+        shine = 0.30 + 0.70 * shine;
         #endif
         var wet: vec3f = mix(deep, seen, shine);
         var spark: f32 = pow(clamp(dot(bounce, normalize(vec3f(0.587, 0.643, 0.492))), 0.0, 1.0), 180.0);
