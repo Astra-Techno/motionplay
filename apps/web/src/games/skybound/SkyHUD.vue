@@ -145,7 +145,7 @@ const charge = computed(() =>
         <h1 v-if="title">Skybound</h1>
         <h1 v-else>{{ m.metres }}<small> m</small></h1>
         <p v-if="title" class="copy">
-          Stay on the aqueduct. Collect {{ chargeGoal }} sun coins to trigger a magnetic rush and
+          Stay on the bridge. Collect {{ chargeGoal }} sun coins to trigger a magnetic rush and
           double their value.
         </p>
         <p v-else-if="m.practice" class="copy">Well done! Try Easy for your first obstacles.</p>

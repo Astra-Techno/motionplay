@@ -20,3 +20,4 @@ logs/
 # Local agent plugin state (ruflo / claude-flow)
 .claude-flow/
 .swarm/
+__pycache__/

@@ -1,11 +1,15 @@
 import type { Stage } from '@mp/game-kit';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
+import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
+import { Constants } from '@babylonjs/core/Engines/constants';
+import { puff } from './air';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { boardwalk, lamps } from './boardwalk';
+import { loadTexture } from './valley';
+import rockUrl from './art/rock.webp';
 
 type Point = [number, number, number];
 const tau = Math.PI * 2;
@@ -20,59 +24,9 @@ const brass = 0xe68c25,
 const sin = Math.sin,
   cos = Math.cos;
 
-// A repeating mineral texture. Frequencies are integral multiples of the tile size.
-function limestone(stage: Stage) {
-  const n = 256;
-  const pixels = new Uint8Array(n * n * 4);
-  let seed = 68527;
-  const field = Float32Array.from(
-    { length: n * n },
-    () => (seed = (seed * 16807) % 2147483647) / 2147483647,
-  );
-  function noise(x: number, y: number, size: number) {
-    const X = Math.floor(x),
-      Y = Math.floor(y);
-    const at = (i: number, j: number) => field[(i & (size - 1)) + (j & (size - 1)) * n]!;
-    const u = x - X,
-      v = y - Y;
-    return (
-      (at(X, Y) * (1 - u) + at(X + 1, Y) * u) * (1 - v) +
-      (at(X, Y + 1) * (1 - u) + at(X + 1, Y + 1) * u) * v
-    );
-  }
-  for (let i = 0; i < n * n; i++) {
-    const x = (i % n) / n,
-      y = Math.floor(i / n) / n;
-    const warp = noise(x * 8, y * 8, 8);
-    const strata = noise(x * 8, y * 32 + warp * 2, 8);
-    const pore = field[i]!;
-    const value =
-      179 +
-      22 * noise(x * 4, y * 4, 4) +
-      25 * strata +
-      19 * noise(x * 32, y * 32, 32) +
-      17 * pore -
-      (pore < 0.021 ? 41 : 0);
-    pixels.set([value, value, value, 255], 4 * i);
-  }
-  const tex = RawTexture.CreateRGBATexture(
-    pixels,
-    n,
-    n,
-    stage.scene,
-    true,
-    false,
-    Texture.TRILINEAR_SAMPLINGMODE,
-  );
-  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
-  tex.anisotropicFilteringLevel = 4;
-  return tex;
-}
-
 // Hard edges and vertex ambient occlusion are authored per face.
 // Each batch becomes one mesh shared by all instances of that object.
 class Batch {
-  constructor(private distant = false) {}
   private readonly p: number[] = [];
   private readonly uv: number[] = [];
   private readonly colors: number[] = [];
@@ -107,7 +61,7 @@ class Batch {
     color: number,
     bevel = 0,
   ) {
-    const b = this.distant ? 0 : Math.min(bevel, width * 0.23, depth * 0.23, height * 0.42);
+    const b = Math.min(bevel, width * 0.23, depth * 0.23, height * 0.42);
     const profile = (inset: number, h: number): Point[] => {
       const w = width / 2 - inset,
         d = depth / 2 - inset,
@@ -179,17 +133,6 @@ class Batch {
     const v = new VertexData();
     v.positions = this.p;
     v.indices = this.indices;
-    if (name === 'causeway') {
-      // Soil, moss and ambient occlusion darken the stones nearest the coping.
-      for (let i = 0; i < this.p.length / 3; i++) {
-        const edge = Math.max(0, Math.abs(this.p[i * 3]!) - 2.47);
-        if (!edge || this.p[i * 3 + 1]! > 0.04) continue;
-        const amount = Math.min(1, edge) * (0.78 + 0.2 * Math.cos((this.p[i * 3 + 2]! * tau) / 3));
-        this.colors[i * 4]! *= 1 - 0.56 * amount;
-        this.colors[i * 4 + 1]! *= 1 - 0.36 * amount;
-        this.colors[i * 4 + 2]! *= 1 - 0.34 * amount;
-      }
-    }
     v.colors = this.colors;
     v.uvs = this.uv;
     const normals: number[] = [];
@@ -225,64 +168,6 @@ function bromeliad(a: Batch, x: number, y: number, z: number, r: number) {
       a.face(points, c, 1.13, true);
     }
   }
-}
-
-function paving(distant = false) {
-  const a = new Batch(distant);
-  // Continuous dark mortar backing. Each span ends exactly at z = ±3.
-  a.block(0, -0.52, 0, 7.2, 0.94, 6, 0x71523b);
-  // Recessed piers anchor the roadway to the gorge below each span.
-  a.block(0, -1.12, 0, 6.95, 0.38, 5.88, 0x846348);
-  for (const side of sides) {
-    a.block(side * 2.48, -1.68, 0, 1.72, 0.95, 3.71, 0x624c3f);
-    a.block(side * 2.48, -2.26, 0, 1.84, 0.27, 2.73, patina);
-    a.block(side * 2.48, -12.2, 0, 1.48, 20, 2.21, 0x665445);
-  }
-  const stone = [0xf2ca90, 0xe6bf8d, 0xdaaf79, 0xf4d09d, 0xe7c18a, 0xeabe85, 0xe7bc84];
-  for (let row = 0; row < 5; row++) {
-    const z = -2.4 + row * 1.2;
-    for (let lane = -1; lane <= 1; lane++) {
-      const x = 2.25 * lane;
-      const c = stone[(row * 5 + lane + 1) % stone.length]!;
-      const split = (row + lane + 1) % 3 === 0;
-      if (split) {
-        a.block(x - 0.42, -0.09, z, 1.29, 0.18, 1.19, c, 0.021);
-        a.block(x + 0.65, -0.09, z, 0.828, 0.18, 1.19, stone[(row + 2) % stone.length]!, 0.026);
-      } else a.block(x, -0.09, z, 2.13, 0.18, 1.19, c, 0.024);
-    }
-  }
-  for (const s of sides) {
-    // Inlaid brass guide lines and a key-stone joint between slabs.
-    a.block(s * 1.125, -0.028, 0, 0.116, 0.052, 6, patina);
-    a.block(s * 1.125, -0.019, 0, 0.039, 0.038, 6, gilt);
-    a.block(s * 3.275, -0.014, 0, 0.08, 0.042, 6, patina);
-    a.block(s * 3.275, 0.01, 0, 0.022, 0.009, 6, brass);
-    for (const z of [-1.8, 1.8]) {
-      const x = s * 1.125;
-      a.face(
-        [
-          [x - 0.087, 0.006, z],
-          [x, 0.006, z - 0.14],
-          [x + 0.087, 0.006, z],
-          [x, 0.006, z + 0.14],
-        ],
-        brass,
-      );
-    }
-    for (let i = 0; i < 4; i++) {
-      const z = -2.25 + 1.5 * i;
-      a.block(3.49 * s, 0.01, z, 0.22, 0.39, 1.494, i % 2 ? 0x96714c : 0xac8657, 0.023);
-    }
-    const corner = s * 1.5;
-    a.block(3.49 * s, 0.28, corner, 0.22, 0.28, 0.69, jade, 0.03);
-    a.block(3.49 * s, 0.43, corner, 0.22, 0.064, 0.73, brass, 0.012);
-    a.block(3.49 * s, 0.487, corner, 0.22, 0.067, 0.63, 0xf3c888, 0.014);
-    bromeliad(a, s * 3.57, 0.12, -corner, 0.47);
-    if (distant) continue;
-    bromeliad(a, s * 3.56, 0.04, -corner + 0.59, 0.35);
-    bromeliad(a, s * 3.58, 0.05, corner + 0.54, 0.27);
-  }
-  return a;
 }
 
 // Double chevrons share the same visual vocabulary, with direction as well as colour.
@@ -499,11 +384,73 @@ function shade(
   return mesh;
 }
 
+/** A soft halo round every lamp and its warm patch on the boards. Added to the picture, no lamps
+ * for the renderer to count. */
+function lampLight(stage: Stage) {
+  const light = new StandardMaterial('lamp halo', stage.scene);
+  light.disableLighting = true;
+  light.emissiveColor.set(1, 0.62, 0.26);
+  light.opacityTexture = puff(stage, true);
+  light.alphaMode = Constants.ALPHA_ADD;
+  light.disableDepthWrite = true;
+  light.backFaceCulling = false;
+  light.alpha = 0.2;
+  const p: number[] = [],
+    uv: number[] = [],
+    c: number[] = [],
+    tris: number[] = [];
+  const quad = (corners: Point[], strength: number) => {
+    const k = p.length / 3;
+    for (const q of corners) p.push(...q);
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    for (let i = 0; i < 4; i++) c.push(1, 1, 1, strength);
+    tris.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  };
+  for (const { x, y, z } of lamps) {
+    const r = 0.85;
+    quad(
+      [
+        [x - r, y - r, z - 0.14],
+        [x + r, y - r, z - 0.14],
+        [x + r, y + r, z - 0.14],
+        [x - r, y + r, z - 0.14],
+      ],
+      1,
+    );
+    const m = x - Math.sign(x) * 0.95;
+    quad(
+      [
+        [m - 1.5, 0.03, z - 1.9],
+        [m + 1.5, 0.03, z - 1.9],
+        [m + 1.5, 0.03, z + 1.9],
+        [m - 1.5, 0.03, z + 1.9],
+      ],
+      0.62,
+    );
+  }
+  const halo = new Mesh('lamp halo', stage.scene);
+  const data = new VertexData();
+  data.positions = p;
+  data.uvs = uv;
+  data.colors = c;
+  data.indices = tris;
+  data.applyToMesh(halo);
+  halo.hasVertexAlpha = true;
+  halo.material = light;
+  halo.isVisible = false;
+  return { halo, light };
+}
+
 /** Immutable geometry per prop. Factories allocate transforms and GPU instances for the course pool. */
 export async function trackArt(stage: Stage) {
   const stone = new StandardMaterial('travertine', stage.scene);
-  stone.diffuseTexture = limestone(stage);
+  const carved = loadTexture(stage, rockUrl, 4);
+  carved.level = 1.5;
+  stone.diffuseTexture = carved;
   stone.specularColor.setAll(0.06);
+  // The sun stands ahead, so what faces the player lives on skylight: let it have more of it.
+  stone.diffuseColor.setAll(1.7);
+  stone.emissiveColor.setAll(0.14);
   const metal = new StandardMaterial('gold', stage.scene);
   metal.specularColor.set(1, 0.83, 0.29);
   metal.specularPower = 23;
@@ -529,12 +476,16 @@ export async function trackArt(stage: Stage) {
   arch(supports, crossbar, duck);
   sun(token);
 
+  /** Every copy of a solid prop, for shadows and mirrors: they have to be told of each. */
+  const copies: InstancedMesh[] = [];
   const prop = (name: string, body: Batch, signs?: Batch, contact?: Mesh, material = stone) => {
     const base = body.build(stage, name, material);
     const emblem = signs?.build(stage, name + '-mark', light);
     return () => {
       const group = new TransformNode(name, stage.scene);
-      base.createInstance(name).parent = group;
+      const copy = base.createInstance(name);
+      copy.parent = group;
+      if (material === stone) copies.push(copy);
       if (emblem) emblem.createInstance(name + '-mark').parent = group;
       if (contact) contact.createInstance('ground shade').parent = group;
       return group;
@@ -542,9 +493,38 @@ export async function trackArt(stage: Stage) {
   };
   const posts = prop('posts', supports, undefined, shade(stage, ink, 3.38, 1.87, 0.41));
   const beam = prop('lintel', crossbar, duck);
+  const road = boardwalk(stage);
+  const glass = new Batch();
+  for (const { x, y, z } of lamps) glass.block(x, y, z, 0.13, 0.25, 0.13, 0xffc56b, 0.02);
+  const glow = new StandardMaterial('lamplight', stage.scene);
+  glow.disableLighting = true;
+  glow.emissiveColor.setAll(1);
+  const flame = glass.build(stage, 'lamp glass', glow);
+  const { halo, light: shine } = lampLight(stage);
+  const halos: InstancedMesh[] = [];
+  const stretch = (floor: Mesh) => () => {
+    const group = new TransformNode('road', stage.scene);
+    const boards = floor.createInstance('road');
+    boards.parent = group;
+    copies.push(boards);
+    flame.createInstance('lamp glass').parent = group;
+    const round = halo.createInstance('lamp halo');
+    round.parent = group;
+    halos.push(round);
+    return group;
+  };
   return {
-    tile: prop('causeway', paving()),
-    distantTile: prop('causeway', paving(true)),
+    road,
+    copies,
+    /** The lamps come up as the day goes: 0 by day, 1 at night. */
+    lamps(dusk: number) {
+      glow.emissiveColor.set(1, 0.78 + 0.14 * dusk, 0.5 + 0.16 * dusk);
+      shine.alpha = 0.16 + 0.8 * dusk;
+      // No halo worth drawing in full sun.
+      for (const h of halos) h.isVisible = dusk > 0.02 || !stage.isLowDetail();
+    },
+    tile: stretch(road.near),
+    distantTile: stretch(road.far),
     barrier: prop('mask', mask, eyes, shade(stage, ink, 1.4, 1.57, 0.83)),
     hurdle: prop('jump', log, jump, shade(stage, ink, 3.38, 0.996, 0.7)),
     overhang() {

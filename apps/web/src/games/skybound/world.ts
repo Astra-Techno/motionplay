@@ -5,12 +5,13 @@ import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { valley } from './valley';
+import { loadTexture, valley } from './valley';
 import { trackArt } from './trackArt';
 import { runner } from './runner';
 import { type Run, type Entity, type Effect } from './run';
-import skyImage from './art/valley.png';
+import skyImage from './art/sky.webp';
 import { trails } from './trails';
+import { live } from './live';
 
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => unit(v) ** 2 * (3 - 2 * unit(v));
@@ -21,17 +22,18 @@ export async function world(stage: Stage) {
   stage.usePerspective();
   scene.clearColor.set(0.67, 0.87, 0.96, 1);
   scene.fogMode = 3;
-  scene.fogStart = 32;
-  scene.fogEnd = 99;
-  scene.fogColor.set(0.69, 0.87, 0.88);
+  scene.fogStart = 14;
+  scene.fogEnd = 108;
+  scene.fogColor.set(0.66, 0.77, 0.86);
   const fill = scene.getLightByName('fill');
   if (fill) {
-    fill.intensity = 0.61;
-    fill.diffuse.set(0.85, 0.94, 1);
+    fill.intensity = 0.58;
+    fill.diffuse.set(0.8, 0.9, 1);
   }
-  keyLight.position.set(7, 13, -6);
-  keyLight.direction.set(-0.64, -1, 0.53);
-  keyLight.intensity = 1.03;
+  // The sun stands ahead on the right, as in the backdrop and in the light baked into the valley.
+  keyLight.position.set(11.7, 12.9, 9.8);
+  keyLight.direction.set(-0.587, -0.643, -0.492);
+  keyLight.intensity = 0.8;
   keyLight.diffuse.set(1, 0.9, 0.72);
   stage.shadows.bias = 0.0008;
   stage.shadows.normalBias = 0.012;
@@ -40,15 +42,21 @@ export async function world(stage: Stage) {
   const sky = B.CreatePlane('Horizon', { width: 348, height: 180 }, scene);
   const skyMat = new StandardMaterial('distant ridges', scene);
   skyMat.disableLighting = true;
-  skyMat.diffuseColor.setAll(0);
-  skyMat.emissiveTexture = new Texture(skyImage, scene);
+  const skyMap = loadTexture(stage, skyImage);
+  skyMap.wrapU = skyMap.wrapV = Texture.CLAMP_ADDRESSMODE;
+  skyMat.emissiveColor.setAll(1);
+  skyMat.diffuseTexture = skyMap;
   sky.applyFog = false;
   sky.material = skyMat;
   sky.position.set(0, -13, 117);
-  const [land, art, hero] = await Promise.all([valley(stage), trackArt(stage), runner(stage)]);
+  const [land, art, hero] = await Promise.all([
+    valley(stage, skyMap),
+    trackArt(stage),
+    runner(stage),
+  ]);
   const effects = trails(stage);
-  const terrain = scene.getMaterialByName('Sunlit gorge') as StandardMaterial;
-  const sunlit = new Color3(0.69, 0.87, 0.88);
+  const tint = new Color3();
+  const sunlit = new Color3(0.66, 0.77, 0.86);
   const sunset = new Color3(1, 0.68, 0.42);
   const moonlit = new Color3(0.21, 0.34, 0.55);
   const horizon = new Color3();
@@ -57,6 +65,15 @@ export async function world(stage: Stage) {
   const noon = Color3.White();
   /** Party mode on New Year's Eve: the whole run is moonlit, for the fireworks. */
   let nightSky = false;
+  const bright = live(stage, {
+    pool: land.pool,
+    mirrored: () => [...land.meshes, sky, ...art.copies],
+    casters: () => [...art.copies, ...land.shady],
+    switched(mirror) {
+      land.water.reflect(mirror);
+      art.road.liveShade(!!mirror);
+    },
+  });
   function lightCourse(distance: number) {
     const cycle = distance % 1000;
     const amber = nightSky ? 0 : ease((cycle - 195) / 55) * (1 - ease((cycle - 700) / 65));
@@ -64,14 +81,22 @@ export async function world(stage: Stage) {
     Color3.LerpToRef(sunlit, sunset, amber, horizon);
     Color3.LerpToRef(horizon, moonlit, evening, scene.fogColor);
     Color3.LerpToRef(noon, twilight, amber, horizon);
-    Color3.LerpToRef(horizon, night, evening, terrain.emissiveColor);
-    skyMat.emissiveTexture!.level = 1 - 0.18 * amber - (nightSky ? 0.7 : 0.59) * evening;
+    Color3.LerpToRef(horizon, night, evening, tint);
+    land.setLight(tint);
+    const dim = 1 - (nightSky ? 0.62 : 0.5) * evening;
+    skyMat.emissiveColor.set(
+      dim * (1 - 0.5 * evening),
+      dim * (1 - 0.22 * amber - 0.28 * evening),
+      dim * (1 - 0.42 * amber),
+    );
+    art.lamps(Math.min(1, evening + 0.35 * amber));
+    bright.setLight(tint, (1 - evening) * (1 - 0.3 * amber));
     keyLight.diffuse.set(
       1 - 0.42 * evening,
       0.9 - 0.21 * amber,
       0.72 - 0.23 * amber + 0.51 * evening,
     );
-    keyLight.intensity = 1.03 - 0.23 * evening;
+    keyLight.intensity = 0.8 - 0.2 * evening;
   }
   const shade = new StandardMaterial('footprint', scene);
   shade.disableLighting = true;
@@ -116,6 +141,7 @@ export async function world(stage: Stage) {
     clock += dt;
     road = r.distance;
     base = path(road);
+    bright.set(stage.hasSparePower());
     land.update(road, clock, offset);
     lightCourse(road);
     const origin = Math.floor(road / 6) - 2;
@@ -177,7 +203,7 @@ export async function world(stage: Stage) {
     shadow.setEnabled(!gap && !gaps.some((g) => Math.abs(g.at - road) < 3));
     shadow.position.set(r.x + push, 0.044, -0.15 - fall * 1.2);
     shadow.scaling.set(0.91 - 0.14 * r.y, 1.12 + 0.84 * Math.max(r.slide, fall), 1);
-    shade.alpha = 0.49 - r.y * 0.135;
+    shade.alpha = (0.49 - r.y * 0.135) * (bright.on ? 0.45 : 1);
     effects.update(r, dt, offset, preview);
     const impact =
       reducedMotion || !r.hit || gap
