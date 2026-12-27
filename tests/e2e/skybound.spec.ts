@@ -114,7 +114,7 @@ test('Skybound keeps the wall, retries immediately, pauses, and runs through a c
 test('party mode: a named 60-second round, the results board, and the demo when nobody plays', async ({
   page,
 }) => {
-  test.setTimeout(150000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/play/skybound?source=keyboard&renderer=webgl');
@@ -131,8 +131,9 @@ test('party mode: a named 60-second round, the results board, and the demo when 
   const timer = page.getByTestId('party-timer');
   await expect(timer).toContainText(/^0:5\d|^1:00/);
   await expect(timer).toContainText('Anu');
-  // Nobody steers: the runner crashes, gets up and runs on until the time is up.
-  await expect(page.getByTestId('party-results')).toBeVisible({ timeout: 70000 });
+  // Nobody steers: the runner crashes, gets up and runs on until the time is up. The 60 seconds are
+  // the game's own; they take longer on a computer that draws a few pictures a second.
+  await expect(page.getByTestId('party-results')).toBeVisible({ timeout: 130000 });
   await expect(page.getByTestId('party-headline')).toHaveText('Top 10 · number 1');
   await expect(page.getByTestId('party-board')).toContainText('Anu');
   await expect(page.getByTestId('party-qr')).toHaveCount(0); // no feedback link set

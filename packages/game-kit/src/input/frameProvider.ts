@@ -81,7 +81,7 @@ export class VideoElementFrameLoop {
     this.running = true;
     this.lastTime = -1;
     this.lastEmitAt = this.now();
-    this.watchdogTime = this.video.currentTime;
+    this.watchdogTime = this.picture();
     this.schedule();
     if (this.watchdogMs > 0) {
       this.watchdog = setInterval(() => this.checkWatchdog(), Math.max(100, this.watchdogMs / 3));
@@ -106,7 +106,7 @@ export class VideoElementFrameLoop {
   private checkWatchdog(): void {
     if (!this.running || this.rvfcDisabled || !this.usingRvfc) return;
     const v = this.video;
-    const t = v.currentTime;
+    const t = this.picture();
     const advancing = t !== this.watchdogTime;
     this.watchdogTime = t;
     if (this.now() - this.lastEmitAt < this.watchdogMs) return;
@@ -116,6 +116,16 @@ export class VideoElementFrameLoop {
       this.cancelHandle();
       this.schedule();
     }
+  }
+
+  /**
+   * Changes with every new picture. The clock of a live video can run on while no picture comes (the
+   * phone's camera stopped), which would pass a frozen picture off as a live one, so the count of
+   * decoded pictures is asked first.
+   */
+  private picture(): number {
+    const count = this.video.getVideoPlaybackQuality?.().totalVideoFrames ?? 0;
+    return count > 0 ? count : this.video.currentTime;
   }
 
   private emit(): void {
@@ -144,8 +154,9 @@ export class VideoElementFrameLoop {
       this.handle = requestAnimationFrame(() => {
         this.handle = null;
         if (!this.running) return;
-        if (this.video.readyState >= 2 && this.video.currentTime !== this.lastTime) {
-          this.lastTime = this.video.currentTime;
+        const picture = this.picture();
+        if (this.video.readyState >= 2 && picture !== this.lastTime) {
+          this.lastTime = picture;
           this.emit();
         }
         this.schedule();
