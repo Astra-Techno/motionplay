@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { nameLength, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import { CameraHelp, nameLength, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import { actions, hud } from './hud';
 import { settings, type VoiceChoice } from './settings';
 import { lessons } from './practice';
@@ -407,6 +407,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           <p v-if="!body" class="camera steer"><kbd>←</kbd><kbd>→</kbd> move · hold to run</p>
           <p v-else class="camera" :class="{ ok: hint === 'ok' }" data-testid="wv-camera">
             {{ hint === 'ok' ? 'Raise a hand to start' : tracking.text }}
+            <CameraHelp />
           </p>
           <div v-if="hud.best && !settings.turns && !settings.teams" class="best-chip">
             <span>Best rally</span><b>{{ hud.best }}</b>
@@ -580,6 +581,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
                   ? `${nextTeam.name} team, raise a hand to start`
                   : 'Raise a hand to play again'
           }}
+          <CameraHelp />
         </p>
       </section>
       <div
@@ -599,7 +601,10 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         <circle cx="100" cy="30" r="11" />
       </svg>
       <h1>{{ hint === 'ok' ? 'GET READY!' : 'PAUSED' }}</h1>
-      <p>{{ hint === 'ok' ? 'Here we go again' : tracking.text }}</p>
+      <p>
+        {{ hint === 'ok' ? 'Here we go again' : tracking.text }}
+        <CameraHelp />
+      </p>
     </div>
 
     <template v-if="playing">

@@ -85,6 +85,11 @@ export interface Stage {
   onFrame(callback: (dtMs: number) => void): () => void;
   /** Tracker rate feeds the quality controller (null when no tracking). */
   setTrackingHz(hz: number | null): void;
+  /**
+   * The body tracker on this device falls behind: draw at most this many frames a second, on the
+   * lightest tier, from now on.
+   */
+  giveWay(maxFps: number): void;
   /** 3D view with depth. At z = 0 it still shows the same 16 x 9 units. */
   usePerspective(): void;
   resize(): void;
@@ -268,6 +273,10 @@ export async function createStage(
       return () => frameCallbacks.delete(callback);
     },
     setTrackingHz: (hz) => quality.setTrackingHz(hz),
+    giveWay(maxFps): void {
+      if (engine.maxFPS !== maxFps) engine.maxFPS = maxFps;
+      if (quality.settle()) applyQuality(quality.getSettings());
+    },
     usePerspective(): void {
       camera.mode = Camera.PERSPECTIVE_CAMERA;
       camera.maxZ = 200;

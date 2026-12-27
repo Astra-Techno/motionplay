@@ -115,6 +115,19 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
+    /** A small camera picture for the start screen; data is a JPEG data URL. */
+    public static String view(String data, boolean mirror) {
+        StringBuilder sb = new StringBuilder(data.length() + 48);
+        sb.append("{\"t\":\"view\",\"mirror\":").append(mirror).append(",\"data\":");
+        appendString(sb, data);
+        return sb.append('}').toString();
+    }
+
+    /** The phone lies flat, or stands up again. */
+    public static String flat(boolean on) {
+        return "{\"t\":\"flat\",\"on\":" + on + "}";
+    }
+
     private static void appendField(StringBuilder sb, String key, String value) {
         sb.append(',');
         appendString(sb, key);

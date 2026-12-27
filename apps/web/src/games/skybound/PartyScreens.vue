@@ -6,6 +6,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
+  CameraHelp,
   PositionGuide,
   getVoice,
   usePlacement,
@@ -60,7 +61,7 @@ const step = computed(() => {
   if (!body.value) return 'Press Enter to start';
   switch (props.hint) {
     case 'stand_still':
-      return `Hold still… ${Math.round((props.progress ?? 0) * 100)}%`;
+      return 'Hold still…';
     case 'step_back':
       return 'Step back until your whole body is in the box';
     case 'come_closer':
@@ -499,6 +500,7 @@ const figure =
               role="status"
             >
               {{ step }}
+              <CameraHelp />
             </p>
             <p v-if="greet.step === 'heard' && greet.heard" class="heard">
               I heard “{{ greet.heard }}”
@@ -745,7 +747,7 @@ const figure =
             Next player
           </button>
         </div>
-        <p v-if="body" class="step" :class="{ ok: hint === 'ok' }">{{ step }}</p>
+        <p v-if="body" class="step" :class="{ ok: hint === 'ok' }">{{ step }}<CameraHelp /></p>
         <ol class="strip" data-testid="party-board" aria-label="Tonight's top 5">
           <li
             v-for="(e, i) in board.slice(0, 5)"
@@ -1230,11 +1232,14 @@ h2 {
   height: 100%;
   opacity: 0.9;
 }
-.picture :deep(video) {
+.picture :deep(video),
+.picture :deep(img) {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.picture :deep(video) {
   transform: scaleX(-1);
 }
 .view :deep(.pg-warning) {

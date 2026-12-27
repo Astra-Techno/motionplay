@@ -13,6 +13,7 @@
  *                {"t":"hush"}                    stop speaking and listening
  *                {"t":"photo","id"}              one camera frame as a JPEG
  *                {"t":"bat","on"}               also look for a bat or stick in the hands
+ *                {"t":"view","on"}              small camera pictures for the start screen
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
  *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
  *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...],
@@ -21,6 +22,8 @@
  *                {"t":"voice","state":"ready","speak","listen","langs"?}   after hello
  *                {"t":"voice","state":"spoken"|"heard"|"none"|"error","id","texts"?,"code"?}
  *                {"t":"photo","id","data"}       data:image/jpeg;base64,... or null
+ *                {"t":"view","mirror","data"}    a small picture, a few times a second after "view" on
+ *                {"t":"flat","on"}               the phone lies flat, or stands up again
  *                {"t":"link","state","url"?,"address"?,"tv"?,"phone"?,"note"?}
  *                     a phone as the camera (see PhoneCameraHost.java): "waiting" with the
  *                     QR code's url, "connected", "lost", or "off" (no home network)
@@ -95,6 +98,8 @@ export type NativeMessage =
       readonly code?: string;
     }
   | { readonly t: 'photo'; readonly id: number; readonly data: string | null }
+  | { readonly t: 'view'; readonly mirror: boolean; readonly data: string }
+  | { readonly t: 'flat'; readonly on: boolean }
   | PhoneLinkMessage;
 
 /** Where the TV's phone camera link stands (the app on the TV; the phone runs the app too). */
@@ -138,6 +143,10 @@ const ERROR_CODES: readonly NativeErrorCode[] = [
   'tracking_failed',
 ];
 
+const isJpeg = (v: unknown): v is string =>
+  typeof v === 'string' &&
+  v.length <= MAX_PHOTO_CHARS &&
+  /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isPoseArray = (v: unknown): v is number[] =>
   Array.isArray(v) && v.length === POSE_POINTS * 4 && v.every(isNum);
@@ -239,12 +248,13 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
   if (o['t'] === 'photo') {
     const { id, data } = o;
     if (!isNum(id)) return null;
-    const ok =
-      typeof data === 'string' &&
-      data.length <= MAX_PHOTO_CHARS &&
-      /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(data);
-    return { t: 'photo', id, data: ok ? data : null };
+    return { t: 'photo', id, data: isJpeg(data) ? data : null };
   }
+  if (o['t'] === 'view') {
+    const { data } = o;
+    return isJpeg(data) ? { t: 'view', mirror: o['mirror'] === true, data } : null;
+  }
+  if (o['t'] === 'flat') return { t: 'flat', on: o['on'] === true };
   return null;
 }
 
@@ -460,6 +470,7 @@ export function createNativePipeline(
       frameId: m.seq,
       sourceId: 'native',
       timestampMs: timing.timestampMs,
+      arrivedMs: arrival,
       inferenceMs: m.ms,
       detections: bodyDetectionsFromNative(m, timing.timestampMs),
     };

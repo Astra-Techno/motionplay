@@ -145,6 +145,8 @@ export interface QualityController {
   pushFrame(frameMs: number): boolean;
   /** Latest tracker rate, or null when there is no tracking, it is stalled or unknown (mock, no camera). */
   setTrackingHz(hz: number | null): void;
+  /** Straight to the lightest tier and stay there: the tracker needs the graphics chip more. */
+  settle(): boolean;
   /** While true (asset / physics loading) frames are ignored and do not count toward warm-up. */
   setLoading(loading: boolean): void;
   /** True once the warm-up period has elapsed and the controller is deciding. */
@@ -173,6 +175,7 @@ export function createQualityController(overrides: Partial<QualityConfig> = {}):
   let warmedMs = 0;
   let lastChange: QualityChange | null = null;
   let changes = 0;
+  let settled = false;
 
   const idx = (): number => QUALITY_TIERS.indexOf(tier);
 
@@ -182,7 +185,7 @@ export function createQualityController(overrides: Partial<QualityConfig> = {}):
     count = 0;
     lastAvg = avg;
     windowsSinceUp++;
-    if (cfg.locked) return false;
+    if (cfg.locked || settled) return false;
     const trackingSlow =
       trackingHz !== null &&
       trackingHz > 0 &&
@@ -244,6 +247,14 @@ export function createQualityController(overrides: Partial<QualityConfig> = {}):
     },
     setTrackingHz(hz: number | null): void {
       trackingHz = hz;
+    },
+    settle(): boolean {
+      settled = true;
+      if (cfg.locked || tier === 'lite') return false;
+      const from = tier;
+      tier = 'lite';
+      lastChange = { from, to: tier, count: ++changes, reason: 'the body tracker needs the chip' };
+      return true;
     },
     setLoading(value: boolean): void {
       loading = value;

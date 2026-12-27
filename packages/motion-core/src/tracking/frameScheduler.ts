@@ -24,6 +24,8 @@ export interface DetectionFrame<D = HandDetection> {
   readonly frameId: number;
   readonly sourceId: string;
   readonly timestampMs: number;
+  /** When it reached this page, on the same clock as the page's own timers (else `timestampMs`). */
+  readonly arrivedMs?: number;
   readonly inferenceMs: number;
   readonly detections: readonly D[];
 }
@@ -557,6 +559,7 @@ export class FrameScheduler<D = HandDetection> {
         frameId: frame.frameId,
         sourceId: frame.sourceId,
         timestampMs: ts,
+        arrivedMs: done,
         inferenceMs,
         detections,
       };

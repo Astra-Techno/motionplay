@@ -53,6 +53,12 @@ export type BodySide = 'left' | 'right';
 /** What the player should do, if anything. `ok` means moves are being detected. */
 export type BodyHint = 'no_body' | 'step_back' | 'come_closer' | 'stand_still' | 'ok';
 
+/**
+ * Why the standing pose is still not measured after some seconds: the player or the camera moves,
+ * the body keeps leaving the picture, or the camera gives too few readings.
+ */
+export type BodyTrouble = 'moving' | 'hidden' | 'slow';
+
 export type BodyMove =
   | { readonly type: 'jump' }
   | { readonly type: 'duck' }
@@ -116,6 +122,8 @@ export interface BodyState {
   readonly hint: BodyHint;
   /** 0..1 progress of the short stand-still measurement. */
   readonly readyProgress: number;
+  /** What keeps the measurement from finishing; null or missing when nothing does. */
+  readonly trouble?: BodyTrouble | null;
   /** Upper body offset from the starting spot (body units, + = player's right). */
   readonly sideways: number;
   /** Upper body offset relative to the hips (body units, + = leaning to the player's right). */

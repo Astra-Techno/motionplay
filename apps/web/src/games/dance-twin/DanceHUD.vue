@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useRemoteRows, vFitScreen } from '@mp/game-kit';
+import { CameraHelp, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import { change, hud, look, surprise, wear } from './hud';
 import { hairColours, hairStyles, outfits, skinColours, type Look } from './twin/look';
 
@@ -105,6 +105,7 @@ watch(
           </button>
           <p v-if="body" class="tip" :class="{ ok: hint === 'ok' }" data-testid="dt-camera">
             {{ hint === 'ok' ? 'Raise a hand to start' : where }}
+            <CameraHelp />
           </p>
           <p v-else class="tip">Arrows, F and K dance</p>
         </div>
@@ -144,6 +145,7 @@ watch(
     <div v-if="waiting" class="away" data-testid="dt-paused" role="status">
       <h1 class="small">{{ hint === 'ok' ? 'HERE WE GO!' : 'COME BACK!' }}</h1>
       <p>{{ hint === 'ok' ? 'Your twin is ready' : where }}</p>
+      <CameraHelp />
     </div>
   </div>
 </template>

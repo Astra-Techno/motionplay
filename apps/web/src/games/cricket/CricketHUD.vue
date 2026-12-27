@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { useQrDataUrl, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import { CameraHelp, useCameraHelp, useQrDataUrl, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import { hud, type BallRow } from './hud';
 import { chase, ordinal, shownOnBoard } from './board';
 import { settings, type HandChoice } from './settings';
@@ -116,7 +116,7 @@ onBeforeUnmount(() => clearTimeout(changing));
 const find = computed(() => {
   switch (hint.value) {
     case 'stand_still':
-      return `Hold still · ${Math.round((props.progress ?? 0) * 100)}%`;
+      return 'Hold still';
     case 'step_back':
       return 'Step back so I see your hips';
     case 'come_closer':
@@ -151,7 +151,9 @@ const checks = computed(() => [
   },
 ]);
 /** One line under the checks: what helps most right now. */
+const help = useCameraHelp();
 const tell = computed(() => {
+  if (help.value.reason) return ''; // that first
   if ((props.people ?? 0) > 1)
     return 'Only the batter in the picture, please. Everybody else: one step back.';
   if (hud.bat === 'seen')
@@ -211,12 +213,13 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
         <p class="line-up">A light bat, a stick or empty hands. Just swing.</p>
         <template v-if="body">
           <p class="next" data-testid="cricket-next">{{ next }}</p>
+          <CameraHelp class="tell" />
           <ul class="checks" data-testid="cricket-checks">
             <li v-for="(c, i) in checks" :key="i" :class="{ ok: c.ok }">
               <i aria-hidden="true">{{ c.ok ? '✓' : '•' }}</i>{{ c.text }}
             </li>
           </ul>
-          <p class="tell" data-testid="cricket-tell">{{ tell }}</p>
+          <p v-if="tell" class="tell" data-testid="cricket-tell">{{ tell }}</p>
         </template>
         <p v-else class="next">Press F as the ring closes on the ball</p>
         <p v-if="top" class="beat">
@@ -324,6 +327,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     <section v-if="waiting" class="waiting" data-testid="cricket-paused">
       <b>Paused</b>
       <p>{{ find || 'Get ready' }}</p>
+      <CameraHelp class="tell" />
       <small>It goes on by itself. The same ball is bowled again.</small>
     </section>
 
@@ -450,6 +454,13 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
   border-color: #7c8aa3;
   background: #16243a;
   box-shadow: none;
+}
+/* On a phone the start screen fills the whole height, so there this corner holds Start. */
+@media (max-height: 500px) and (orientation: landscape) {
+  [data-game='cricket']:has(.cr.menu) .hud-toggle {
+    left: auto;
+    right: 3.75vw;
+  }
 }
 /* The kit's camera box and hint line wait a moment, so that a few lost readings do not make them
    jump in and out; without a picture (a phone sends only points) there is no box at all. */

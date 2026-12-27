@@ -79,6 +79,9 @@ final class PoseTracker {
     private static final String TAG = "MotionPlayPose";
     private static final int WARM_UP = 10;
     private static final int MEASURE = 30;
+    /** The small picture: often enough to place the phone by, and cheap. */
+    private static final long VIEW_EVERY_MS = 350;
+    private static final int VIEW_SIDE = 240;
 
     private enum Phase { GPU_WARM, GPU_MEASURE, CPU_WARM, CPU_MEASURE, DONE }
 
@@ -102,6 +105,10 @@ final class PoseTracker {
     volatile int bodies;
     /** A photo the page asked for (its id), taken from the next tracked frame; 0 = none. */
     private volatile int photoWanted;
+    /** The page shows a small camera picture now. */
+    private volatile boolean view;
+    /** Tracking thread. When the last small picture went out. */
+    private long viewMs;
     /** A game with a bat is on: look for what the players hold in every picture. */
     private volatile boolean bat;
     final RollingStats batSearch = new RollingStats(90);
@@ -403,7 +410,12 @@ final class PoseTracker {
             int want = photoWanted;
             if (want != 0) {
                 photoWanted = 0;
-                listener.onPhoto(PoseJson.photo(want, jpeg(bitmap)));
+                listener.onPhoto(PoseJson.photo(want, jpeg(bitmap, 960, 85)));
+            }
+            if (view && nowMs - viewMs >= VIEW_EVERY_MS) {
+                viewMs = nowMs;
+                String small = jpeg(bitmap, VIEW_SIDE, 60);
+                if (small != null) listener.onPhoto(PoseJson.view(small, mirror));
             }
             benchmark(inferMs, result.landmarks().size());
         } catch (Throwable e) {
@@ -466,22 +478,27 @@ final class PoseTracker {
         photoWanted = id;
     }
 
+    /** Any thread. Small pictures go to the page while it shows them (they stay on the device). */
+    void showView(boolean on) {
+        view = on;
+    }
+
     boolean isRunning() {
         return running;
     }
 
-    /** The frame as a JPEG data URL, at most 960 pixels on the long side; null if it fails. */
-    private static String jpeg(Bitmap b) {
+    /** The frame as a JPEG data URL, at most `side` pixels on the long side; null if it fails. */
+    private static String jpeg(Bitmap b, int side, int quality) {
         try {
             int longSide = Math.max(b.getWidth(), b.getHeight());
             Bitmap small = b;
-            if (longSide > 960) {
-                float k = 960f / longSide;
+            if (longSide > side) {
+                float k = (float) side / longSide;
                 small = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k),
                         Math.round(b.getHeight() * k), true);
             }
-            ByteArrayOutputStream out = new ByteArrayOutputStream(96 * 1024);
-            small.compress(Bitmap.CompressFormat.JPEG, 85, out);
+            ByteArrayOutputStream out = new ByteArrayOutputStream(side * 100);
+            small.compress(Bitmap.CompressFormat.JPEG, quality, out);
             return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
         } catch (Throwable e) {
             return null;

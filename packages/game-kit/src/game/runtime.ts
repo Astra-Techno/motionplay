@@ -3,6 +3,8 @@ import { GameSession, type BodyEvent, type BodyState, type SessionView } from '@
 import type { GameDefinition, PanelRow } from './types';
 
 const MAX_FRAME_MS = 100;
+/** A start button pressed before the camera has the player counts this long. */
+export const START_WAITS_MS = 15_000;
 
 export const NO_BODY: BodyState = {
   timestampMs: 0,
@@ -121,8 +123,9 @@ export class GameRuntime {
     this.body = body;
     const before = this.getView();
     const dt = Math.min(Math.max(0, dtMs), MAX_FRAME_MS);
-    const now = this.session.update(body, dtMs, this.startRequested);
-    this.startRequested = false;
+    const now = this.session.update(body, dtMs, this.startWaitsMs > 0);
+    // Pressed too early: the round starts once the player is seen and measured.
+    this.startWaitsMs = now.phase === before.phase ? Math.max(0, this.startWaitsMs - dtMs) : 0;
     this.textMs -= dt;
     if (this.textMs <= 0 || now.phase !== 'playing') this.text = '';
     if (now.round !== before.round) {
@@ -137,9 +140,9 @@ export class GameRuntime {
     return after;
   }
   private ended = false;
-  private startRequested = false;
+  private startWaitsMs = 0;
   requestStart(): void {
-    this.startRequested = true;
+    if (this.getView().phase !== 'playing') this.startWaitsMs = START_WAITS_MS;
   }
 
   move(move: BodyEvent): void {
@@ -150,6 +153,7 @@ export class GameRuntime {
   /** Back to the start screen; the next round starts fresh. */
   reset(): void {
     this.session.reset();
+    this.startWaitsMs = 0;
     this.points = 0;
     this.run(this.starts);
   }
