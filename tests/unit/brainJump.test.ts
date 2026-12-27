@@ -1,15 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { seededRandom } from '../../packages/game-kit/src/game/runtime';
-import { Chooser, tuned, tuning, type Lane } from '../../apps/web/src/games/brain-jump/choose';
+import {
+  Chooser,
+  HandChooser,
+  tuned,
+  tuning,
+  type Lane,
+} from '../../apps/web/src/games/brain-jump/choose';
 import {
   Deck,
+  ages,
   check,
   perRound,
   picks,
   questions,
+  topics,
   type Question,
 } from '../../apps/web/src/games/brain-jump/content';
-import { piecesOf } from '../../apps/web/src/games/brain-jump/drawings';
+import { drawings, piecesOf } from '../../apps/web/src/games/brain-jump/drawings';
 import { Lesson, least, nudgeAfter } from '../../apps/web/src/games/brain-jump/lesson';
 import { createSpeaker, readClips } from '../../apps/web/src/games/brain-jump/voice';
 import { lines, linesOf, said, screen, shown } from '../../apps/web/src/games/brain-jump/words';
@@ -18,8 +26,78 @@ import { slowPhone, type Seen } from './helpers/slowPhone';
 describe('the questions', () => {
   it('have three different answers, one right one and words in both languages', () => {
     expect(check(questions)).toEqual([]);
-    for (const topic of ['numbers', 'shapes', 'letters', 'english'])
-      expect(questions.filter((q) => q.topic === topic).length).toBeGreaterThan(perRound);
+    for (const topic of topics)
+      for (const age of ages)
+        expect(
+          questions.filter((q) => q.topic === topic && q.ages.includes(age)).length,
+          `${topic} ${age}`,
+        ).toBeGreaterThanOrEqual(perRound);
+  });
+
+  it('still have every one of the first 63', () => {
+    const first =
+      'n1 n2 n3 n4 n5 n6 n7 n8 n9 n10 mangoes flowers after5 after8 before3 between add32 add22 add43 ' +
+      'circle triangle square star rectangle corners amma aamai ilai oonjal eni odam ' +
+      'a b c d e f g h i j k l m n o p q r s t u v w x y z cat dog sun egg fish van';
+    const ids = questions.map((q) => q.id);
+    expect(first.split(' ')).toHaveLength(63);
+    for (const id of first.split(' ')) expect(ids).toContain(id);
+  });
+
+  it('have twelve Tamil vowels, eighteen consonants, and the word is whole when they are put in', () => {
+    const letters = (kind: string) =>
+      questions
+        .filter((q) => q.id.startsWith(kind))
+        .map((q) => (q.answers[q.right] as { text: string }).text);
+    expect(letters('vowel').join('')).toBe('அஆஇஈஉஊஎஏஐஒஓஔ');
+    expect(new Set(letters('cons')).size).toBe(18);
+    expect(letters('cons').sort().join(' ')).toBe(
+      'க் ங் ச் ஞ் ட் ண் த் ந் ப் ம் ய் ர் ல் வ் ழ் ள் ற் ன்'.split(' ').sort().join(' '),
+    );
+    for (const q of questions.filter((q) => /^(vowel|cons)/.test(q.id))) {
+      if (q.picture.kind !== 'word' || !('tell' in q.say)) throw new Error(q.id);
+      const { before = '', rest } = q.picture;
+      const word = before + (q.answers[0] as { text: string }).text + rest;
+      expect(q.say.tell.ta, q.id).toContain(word);
+      // Its own sign (pulli, vowel sign) must not follow: the letter would join with it.
+      expect(rest, q.id).not.toMatch(/^[\u0BBE-\u0BCD\u0BD7]/);
+    }
+  });
+
+  it('do their sums right', () => {
+    const sums = questions.filter((q) => /^(add|take)\d+$/.test(q.id));
+    expect(sums.length).toBeGreaterThan(15);
+    for (const q of sums) {
+      if (!('ask' in q.say)) throw new Error(q.id);
+      const [, a, sign, b] = /^(\d+) ([+−]) (\d+) = \?$/.exec(q.say.ask.en)!;
+      const right = sign === '+' ? Number(a) + Number(b) : Number(a) - Number(b);
+      expect((q.answers[q.right] as { text: string }).text, q.id).toBe(String(right));
+      if (q.picture.kind === 'steps') expect(q.picture.steps.at(-1)).toMatch(/= \?$/);
+      // Beyond ten there is nothing to count one by one.
+      else if (q.picture.kind === 'count')
+        expect(q.picture.groups.reduce((x, y) => x + y)).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it('are found faulty with a wrong colour, a wrong remainder, or red beside green', () => {
+    const red = questions.find((q) => q.id === 'colourred')!;
+    expect(check([{ ...red, right: 1 }])).toContain('colourred: the picture shows another colour');
+    const pair = [{ colour: 'red' }, { colour: 'green' }, { colour: 'blue' }] as const;
+    expect(check([{ ...red, answers: pair }])[0]).toContain('red beside green');
+    const take = questions.find((q) => q.id === 'take52')!;
+    expect(check([{ ...take, right: 1 }])[0]).toContain('leaves 3');
+    expect(check([{ ...take, ages: [] }])[0]).toContain('for nobody');
+  });
+
+  it('have a drawing for everything they show', () => {
+    for (const q of questions) {
+      const shown = q.answers.flatMap((a) => ('thing' in a ? [a.thing] : []));
+      if ('thing' in q.picture) shown.push(q.picture.thing);
+      for (const thing of shown) expect(piecesOf(thing)?.length, thing).toBeGreaterThan(1);
+    }
+    for (const [name, pieces] of Object.entries(drawings))
+      for (const { at } of pieces as readonly { at: unknown }[])
+        if (typeof at === 'string') expect(at, name).toMatch(/^M[-\d.,\sA-Za-z]+$/);
   });
 
   it('are checked: a wrong picture, a double answer or a missing word is found', () => {
@@ -40,7 +118,11 @@ describe('the questions', () => {
   });
 
   it('never write a Tamil word that shows the answer', () => {
-    for (const q of questions.filter((q) => q.topic === 'letters')) {
+    const first = questions.filter(
+      (q) => q.topic === 'letters' && !/^(vowel|cons|read)/.test(q.id),
+    );
+    expect(first).toHaveLength(6);
+    for (const q of first) {
       const right = q.answers[q.right] as { text: string };
       if (!('ask' in q.say)) throw new Error(q.id);
       const { ask } = q.say;
@@ -51,7 +133,7 @@ describe('the questions', () => {
   });
 
   it('go from A to Z and from 1 to 10, each with a picture of its own', () => {
-    const english = questions.filter((q) => q.topic === 'english');
+    const english = questions.filter((q) => q.topic === 'english' && !q.id.startsWith('gap'));
     const right = (q: Question) => (q.answers[q.right] as { text: string }).text;
     const letters = english.map(right).filter((t) => t.length === 1);
     expect(letters.join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
@@ -104,7 +186,7 @@ describe('the questions', () => {
         expect(round).toHaveLength(perRound);
         expect(new Set(round.map((a) => a.question.id)).size).toBe(perRound);
         if (pick !== 'mixed') expect(round.every((a) => a.question.topic === pick)).toBe(true);
-        else expect(new Set(round.map((a) => a.question.topic)).size).toBe(4);
+        else expect(new Set(round.map((a) => a.question.topic)).size).toBe(perRound);
         const right = round.map((a) => a.boards.indexOf(a.question.right));
         right.forEach((r) => places.add(r));
         for (let k = 2; k < right.length; k++)
@@ -112,6 +194,31 @@ describe('the questions', () => {
         for (const a of round) expect([...a.boards].sort()).toEqual([0, 1, 2]);
       }
     expect(places.size).toBe(3);
+  });
+
+  it('keep to an age, and leave out what the grown-up left out of the mix', () => {
+    const deck = new Deck(seededRandom(11));
+    for (const age of ages)
+      for (const pick of picks)
+        for (let i = 0; i < 6; i++) {
+          const round = deck.round({ pick, age, without: ['english', 'letters'] });
+          expect(round).toHaveLength(perRound);
+          expect(new Set(round.map((a) => a.question.id)).size).toBe(perRound);
+          for (const { question } of round) {
+            expect(question.ages).toContain(age);
+            if (pick === 'mixed') expect(['english', 'letters']).not.toContain(question.topic);
+          }
+        }
+    // Two topics left: they take turns. None left: as if nothing was left out.
+    const two = deck.round({ pick: 'mixed', without: topics.slice(2) });
+    expect(new Set(two.map((a) => a.question.topic))).toEqual(new Set(topics.slice(0, 2)));
+    expect(deck.round({ pick: 'mixed', without: topics })).toHaveLength(perRound);
+  });
+
+  it('bring every topic into the mix before one comes again', () => {
+    const deck = new Deck(seededRandom(3));
+    const seen = [0, 1].flatMap(() => deck.round('mixed').map((a) => a.question.topic));
+    expect(new Set(seen).size).toBe(topics.length);
   });
 
   it('ask everything in a topic before anything comes back', () => {
@@ -444,11 +551,56 @@ describe('stepping to a board and raising a hand', () => {
   });
 });
 
+describe('sitting: the hand on a side, or both', () => {
+  /** Readings every `every` ms; what the hands do comes from `look`. */
+  const run = (
+    every: number,
+    until: number,
+    look: (t: number) => { raised: 'left' | 'right' | null; both?: boolean; seen?: boolean },
+    silentFrom = Infinity,
+  ) => {
+    const chooser = new HandChooser();
+    const answers: { lane: Lane; t: number }[] = [];
+    for (let t = 0; t < until; t += 16) {
+      const at = Math.floor(Math.min(t, silentFrom) / every) * every;
+      const c = chooser.advance(0.016, { timestampMs: at, ...look(at) });
+      if (c.answered) answers.push({ lane: c.lane, t });
+    }
+    return answers;
+  };
+  const up = (raised: 'left' | 'right', both = false) => ({ raised, both });
+  const none = { raised: null };
+
+  for (const every of [50, 143, 250])
+    it(`answers once with the right board: a reading every ${every} ms`, () => {
+      const one = (look: ReturnType<typeof up>) =>
+        run(every, 5000, (t) => (t > 1500 && t < 4000 ? look : none)).map((a) => a.lane);
+      expect(one(up('left'))).toEqual([-1]);
+      expect(one(up('right'))).toEqual([1]);
+      expect(one(up('right', true))).toEqual([0]);
+    });
+  it('waits for the second hand, which often comes a little later', () => {
+    const answers = run(100, 5000, (t) =>
+      t < 1500 ? none : t < 1900 ? up('right') : t < 4000 ? up('right', true) : none,
+    );
+    expect(answers.map((a) => a.lane)).toEqual([0]);
+  });
+  it('never answers for a camera that went silent, or for a hand that was up before', () => {
+    expect(run(100, 6000, (t) => (t >= 1500 ? up('left') : none), 1700)).toEqual([]);
+    expect(run(100, 6000, () => up('left'))).toEqual([]);
+  });
+  it('begins again after the child was out of the picture', () => {
+    const look = (t: number) =>
+      t < 1500 ? none : { ...up('left'), seen: !(t > 1800 && t < 2600) };
+    expect(run(100, 6000, look)).toEqual([]);
+  });
+});
+
 describe('the words', () => {
   it('are there in both languages, and Tamil is written in Tamil', () => {
     for (const [key, words] of [...Object.entries(lines), ...Object.entries(screen)]) {
       expect(words.en.trim(), key).not.toBe('');
-      if (!/^ask_add/.test(key) && !('only' in words && words.only))
+      if (!/^ask_(add|take)/.test(key) && !('only' in words && words.only))
         expect(words.ta, key).toMatch(/[\u0B80-\u0BFF]/);
     }
     expect(said('ask_add43', 'ta')).toContain('நாலும் மூணும்');

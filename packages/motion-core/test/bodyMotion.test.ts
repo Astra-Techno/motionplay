@@ -228,6 +228,12 @@ describe('BodyMotion', () => {
     expect(s.play(300, () => ({ right: 1 })).raised).toBeNull();
     expect(s.play(300, () => ({ right: 1, aim: 'up' })).raised).toBe('right');
     expect(s.play(300, () => ({ left: 1, aim: 'up' })).raised).toBe('left');
+    expect(s.play(300, () => ({ left: 1, aim: 'up' })).bothRaised).toBe(false);
+    expect(s.play(300, () => ({ left: 1, right: 1, aim: 'up' })).bothRaised).toBe(true);
+    expect(s.play(300, () => ({ right: 1, aim: 'up' }))).toMatchObject({
+      raised: 'right',
+      bothRaised: false,
+    });
     expect(s.play(600, () => null).raised).toBeNull();
   });
 

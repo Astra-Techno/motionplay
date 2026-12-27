@@ -186,3 +186,76 @@ export class Chooser {
     return this.at >= c.settle && this.readings.length >= 2 && this.spread() <= c.still;
   }
 }
+
+/** What the camera says about the hands of a child who sits. */
+export interface Hands {
+  readonly timestampMs: number;
+  readonly raised: 'left' | 'right' | null;
+  readonly both?: boolean;
+  readonly seen?: boolean;
+}
+
+/**
+ * For a child who sits: the left hand is the left board, the right hand the right one, and both
+ * together the middle. As with standing, only time that readings prove counts, and the hands must
+ * come down before they can answer again.
+ */
+export class HandChooser {
+  lane: Lane = 0;
+  private held = 0;
+  private waited = 0;
+  private down = 0;
+  private armed = false;
+  private last: number | null = null;
+  private showing: Lane | null = null;
+
+  constructor(public tune: Tuning = tuning) {}
+
+  rest(): void {
+    this.held = this.waited = this.down = 0;
+    this.armed = false;
+    this.showing = null;
+  }
+
+  advance(dt: number, b: Hands): Choice {
+    const c = this.tune;
+    if (b.seen === false) {
+      this.rest();
+      this.last = null;
+      return { lane: this.lane, hold: 0, answered: false };
+    }
+    this.waited += dt;
+    const fresh = b.timestampMs !== this.last;
+    const step =
+      fresh && this.last !== null
+        ? Math.min(c.trust, Math.max(0, (b.timestampMs - this.last) / 1000))
+        : 0;
+    if (fresh) {
+      this.last = b.timestampMs;
+      this.waited = 0;
+    }
+    const at: Lane | null = b.both ? 0 : b.raised === 'left' ? -1 : b.raised === 'right' ? 1 : null;
+    if (at === null) {
+      this.down += dt;
+      if (this.down > c.gap) {
+        this.held = 0;
+        this.showing = null;
+        this.armed = true;
+      }
+    } else {
+      this.down = 0;
+      if (this.armed && fresh) {
+        // The other hand came up too, or went down: the hold begins again.
+        if (at === this.showing) this.held += step;
+        else this.held = 0;
+        this.showing = at;
+        this.lane = at;
+      }
+    }
+    const answered = this.held >= c.hold - 1e-6;
+    const ahead = at !== null && this.held > 0 ? Math.min(this.waited, c.trust) : 0;
+    const hold = answered ? 1 : Math.min(0.95, (this.held + ahead) / c.hold);
+    if (answered) this.rest();
+    return { lane: this.lane, hold, answered };
+  }
+}

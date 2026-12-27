@@ -17,8 +17,10 @@ import {
   loadSettings,
   settings,
   settingsKey,
+  toggleTopic,
   wishes,
 } from '../../apps/web/src/games/brain-jump/hud';
+import { nameOf, topics } from '../../apps/web/src/games/brain-jump/content';
 import info from '../../apps/web/src/games/brain-jump/info';
 import { laneX } from '../../apps/web/src/games/brain-jump/stage';
 import { shown } from '../../apps/web/src/games/brain-jump/words';
@@ -68,11 +70,21 @@ async function start(camera: boolean, seed = 4) {
   return { r, stop, sounds, scene: stage.scene, moti, phase: () => r.getView().phase };
 }
 
+const usual = {
+  language: 'ta',
+  pick: 'mixed',
+  jump: false,
+  age: 'all',
+  without: [],
+  sit: false,
+  reach: 'normal',
+  hold: 'normal',
+} as const;
+
 /** Where the right answer stands now. */
 function rightLane(): number {
   const q = hud.question!;
-  const a = q.answers[q.right];
-  return hud.boards.indexOf('text' in a ? a.text : a.shape) - 1;
+  return hud.boards.indexOf(nameOf(q.answers[q.right])) - 1;
 }
 
 /** A child in front of the camera: goes somewhere, raises a hand, takes it down again. */
@@ -163,7 +175,7 @@ describe('Brain Jump, the game', () => {
   beforeAll(noCanvas);
   beforeEach(() => {
     localStorage.clear();
-    Object.assign(settings, { language: 'ta', pick: 'mixed', jump: false });
+    Object.assign(settings, usual);
     vi.stubGlobal('fetch', () =>
       Promise.resolve(
         new Response(
@@ -304,6 +316,45 @@ describe('Brain Jump, the game', () => {
     g.stop();
   });
 
+  it('is played sitting: the left, the right or both hands', { timeout: 60_000 }, async () => {
+    settings.sit = true;
+    const g = await start(true);
+    let t = 0;
+    /** The camera sees these hands up for a while; the body never moves. */
+    const hands = (ms: number, raised: 'left' | 'right' | null = null, both = false) => {
+      for (const end = t + ms; t < end; t += 33)
+        g.r.tick(
+          {
+            ...NO_BODY,
+            hint: 'ok',
+            timestampMs: Math.floor(t / 100) * 100,
+            raised,
+            bothRaised: both,
+          },
+          33,
+        );
+    };
+    const choose = (lane: number) => hands(1300, lane < 0 ? 'left' : 'right', lane === 0);
+    hands(500);
+    g.r.requestStart();
+    hands(3500);
+    expect(g.phase()).toBe('playing');
+    expect(hud.line).toBe('practice_sit');
+    choose(-1);
+    hands(600);
+    if (hud.step === 'practice') choose(1);
+    for (let i = 0; i < 5; i++) {
+      for (let k = 0; k < 90 && !(hud.step === 'choose' && hud.at === i); k++) hands(100);
+      expect([hud.step, hud.at]).toEqual(['choose', i]);
+      hands(500);
+      choose(rightLane());
+      expect(hud.marks).toHaveLength(i + 1);
+      hands(300);
+    }
+    expect(hud.marks).toEqual(Array(5).fill('first'));
+    g.stop();
+  });
+
   it('asks the kit for what it needs, and draws little', async () => {
     expect(info).toMatchObject({ dancing: true, autoResume: true, crowd: true });
     const g = await start(true);
@@ -323,19 +374,39 @@ describe('the settings and the screens', () => {
     change('pick');
     change('jump');
     expect(JSON.parse(localStorage.getItem(settingsKey)!)).toEqual({
+      ...usual,
       language: 'en',
       pick: 'numbers',
       jump: true,
     });
-    for (const next of ['english', 'letters', 'shapes', 'mixed', 'numbers']) {
+    for (const next of ['english', 'letters', 'shapes', 'colours', 'food', 'animals', 'objects']) {
       change('pick');
       expect(settings.pick).toBe(next);
     }
+    change('pick');
+    expect(settings.pick).toBe('mixed');
+    for (const next of ['little', 'middle', 'big', 'all']) {
+      change('age');
+      expect(settings.age).toBe(next);
+    }
+    change('sit');
+    change('reach');
+    change('hold');
+    toggleTopic('food');
+    expect(loadSettings()).toMatchObject({
+      sit: true,
+      reach: 'big',
+      hold: 'long',
+      without: ['food'],
+    });
+    // The last topic of the mix stays.
+    for (const topic of topics) if (!settings.without.includes(topic)) toggleTopic(topic);
+    expect(settings.without).toHaveLength(topics.length - 1);
     const broken = { getItem: () => '{oops', setItem: () => undefined };
-    expect(loadSettings(broken)).toEqual({ language: 'ta', pick: 'mixed', jump: false });
-    change('language');
-    change('jump');
-    settings.pick = 'mixed';
+    expect(loadSettings(broken)).toEqual(usual);
+    const odd = { getItem: () => '{"without":"food","age":9,"hold":{}}', setItem: () => undefined };
+    expect(loadSettings(odd)).toEqual(usual);
+    Object.assign(settings, usual);
   });
 
   it('show the title, the question and the results, in the picked language', async () => {

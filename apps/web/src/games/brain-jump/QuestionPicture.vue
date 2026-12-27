@@ -15,6 +15,10 @@ const right = computed(() => {
   const a = props.question.answers[props.question.right];
   return 'text' in a ? a.text : '';
 });
+const rightColour = computed(() => {
+  const a = props.question.answers[props.question.right];
+  return 'colour' in a ? a.colour : undefined;
+});
 /** Numbers for the groups go on: 1 2 3 4, 5 6 7. */
 const groups = computed(() => {
   if (p.value.kind !== 'count') return [];
@@ -25,6 +29,8 @@ const groups = computed(() => {
     return list;
   });
 });
+/** Moti's line has the word already while the answer is told, and when it is found. */
+const told = computed(() => 'tell' in props.question.say);
 const help = computed(() => props.hinted || props.solved || props.telling);
 /** Many things stand in rows of five, which are easy to count. */
 const rows = computed(() => groups.value.length === 1 && groups.value[0]!.length > 5);
@@ -32,7 +38,11 @@ const pace = computed(() => Math.min(0.45, 2.5 / groups.value.flat().length));
 const visible = computed(
   () =>
     help.value ||
-    !(p.value.kind === 'shape' || (p.value.kind === 'count' && p.value.onlyHint === true)),
+    !(
+      p.value.kind === 'shape' ||
+      p.value.kind === 'steps' ||
+      ('onlyHint' in p.value && p.value.onlyHint === true)
+    ),
 );
 </script>
 
@@ -47,6 +57,35 @@ const visible = computed(
         </span>
       </template>
     </div>
+    <div
+      v-else-if="p.kind === 'take'"
+      class="count"
+      :class="{ many: p.from > 5, rows: p.from > 5 }"
+    >
+      <span v-for="i in p.from" :key="i" class="one" :class="{ gone: i > p.from - p.away }">
+        <Thing :thing="p.thing" />
+        <i v-if="help && i <= p.from - p.away" class="tick">{{ i }}</i>
+      </span>
+    </div>
+    <div v-else-if="p.kind === 'steps'" class="steps">
+      <span v-for="step in p.steps" :key="step">{{
+        solved ? step.replace('?', right) : step
+      }}</span>
+    </div>
+    <div v-else-if="p.kind === 'colour'" class="word">
+      <Thing :colour="p.colour" />
+      <Thing :thing="p.thing" />
+    </div>
+    <div v-else-if="p.kind === 'mix'" class="word">
+      <Thing :colour="p.colours[0]" />
+      <b class="sign">+</b>
+      <Thing :colour="p.colours[1]" />
+      <template v-if="help">
+        <b class="sign">=</b>
+        <Thing :colour="rightColour" />
+      </template>
+    </div>
+    <Thing v-else-if="p.kind === 'thing'" :thing="p.thing" class="alone" />
     <div v-else-if="p.kind === 'line'" class="line">
       <template v-for="(v, i) in p.row" :key="i">
         <span v-if="v !== null">{{ v }}</span>
@@ -56,12 +95,17 @@ const visible = computed(
     <div v-else-if="p.kind === 'word'" class="word">
       <Thing :thing="p.thing" />
       <!-- One piece, so that the letters join as they should. -->
-      <span lang="ta" class="tamil" :class="{ help }">
+      <span
+        v-if="!(told && (telling || solved))"
+        :lang="p.lang ?? 'ta'"
+        class="tamil"
+        :class="{ help }"
+      >
         <template v-if="help"
-          ><em>{{ right }}</em
+          >{{ p.before }}<em>{{ right }}</em
           >{{ p.rest }}</template
         >
-        <template v-else><i class="gap">?</i>{{ p.rest }}</template>
+        <template v-else>{{ p.before }}<i class="gap">?</i>{{ p.rest }}</template>
       </span>
     </div>
     <div v-else-if="p.kind === 'abc'" class="word">
@@ -134,6 +178,24 @@ const visible = computed(
     opacity: 0;
     scale: 0.3;
   }
+}
+.gone .thing {
+  opacity: 0.28;
+  filter: grayscale(1);
+}
+.gone::after {
+  content: '';
+  position: absolute;
+  inset: 46% -4%;
+  border-radius: 1em;
+  background: #b9432b;
+  rotate: -38deg;
+}
+.steps {
+  display: grid;
+  gap: calc(0.3 * var(--u));
+  font-size: calc(3.3 * var(--u));
+  white-space: nowrap;
 }
 .sign {
   font-size: calc(4.4 * var(--u));

@@ -168,6 +168,7 @@ export class BodyMotion {
   private airborne = false;
   private ducking = false;
   private raised: BodySide | null = null;
+  private bothRaised = false;
   /** How far this player's hand can go above the nose: small children have short arms, large heads. */
   private readonly reaches: number[] = [];
   private heightSince: TimestampMs | null = null;
@@ -400,6 +401,7 @@ export class BodyMotion {
     this.airborne = false;
     this.ducking = false;
     this.raised = null;
+    this.bothRaised = false;
     this.heightSince = null;
     this.aside = null;
     this.rises.clear();
@@ -536,7 +538,9 @@ export class BodyMotion {
     for (const hand of ['left', 'right'] as const) this.detectPunch(events, d, hand, s, t);
     const legs = this.detectKick(events, d, s, t, dt);
 
-    this.raised = this.findRaised(d, s);
+    const hands = this.findRaised(d, s);
+    this.raised = hands.first;
+    this.bothRaised = hands.both;
     this.followDrift(s, torso, { sideways, rise, drop }, t, dt);
     this.state = {
       timestampMs: t,
@@ -552,6 +556,7 @@ export class BodyMotion {
       airborne: this.airborne,
       ducking: this.ducking,
       raised: this.raised,
+      bothRaised: this.bothRaised,
       joints: this.joints(d, s, t),
       skeleton: this.skeleton.update(
         d,
@@ -780,7 +785,7 @@ export class BodyMotion {
     return { enter, exit: Math.min(c.raiseExit, enter / 2) };
   }
 
-  private findRaised(d: BodyDetection, s: StandingPose): BodySide | null {
+  private findRaised(d: BodyDetection, s: StandingPose): { first: BodySide | null; both: boolean } {
     const c = this.cfg;
     const { enter, exit } = this.raiseLevels(d, s);
     const up = (hand: BodySide): boolean => {
@@ -794,10 +799,13 @@ export class BodyMotion {
       }
       const head = this.visible(d, 'nose') ? this.point(d, 'nose').y : shoulder - 0.5 * s.torso;
       const above = (head - this.point(d, wrist).y) / s.torso;
-      return above >= (this.raised === hand ? exit : enter);
+      return above >= (this.raised === hand || this.bothRaised ? exit : enter);
     };
-    if (this.raised && up(this.raised)) return this.raised;
-    return up('right') ? 'right' : up('left') ? 'left' : null;
+    const [right, left] = [up('right'), up('left')];
+    const both = right && left;
+    if (this.raised && (this.raised === 'right' ? right : left))
+      return { first: this.raised, both };
+    return { first: right ? 'right' : left ? 'left' : null, both };
   }
 
   private emit(events: BodyEvent[], move: BodyMove, key: string, t: TimestampMs): void {

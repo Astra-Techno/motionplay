@@ -110,6 +110,14 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'Brain Jump for grown-ups',
+    open: async (page) => {
+      await page.goto('/play/brain-jump?source=keyboard&renderer=webgl');
+      await page.getByTestId('bj-grownups').click({ timeout: 30000 });
+      await expect(page.getByTestId('bj-setup-done')).toBeFocused();
+    },
+  },
+  {
     name: 'party: next player',
     open: openParty,
   },

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { CameraHelp, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import QuestionPicture from './QuestionPicture.vue';
 import Thing from './ThingPicture.vue';
-import { change, hud, settings, wishes, type Settings } from './hud';
+import { topics, type Answer, type Question } from './content';
+import { change, hud, settings, toggleTopic, wishes, type Settings } from './hud';
 import { screen, shown } from './words';
 
 const props = defineProps<{
@@ -38,6 +39,11 @@ const asking = computed(
   () => hud.question !== null && hud.step !== 'practice' && hud.step !== 'ready',
 );
 
+interface Row {
+  what: Exclude<keyof Settings, 'without'>;
+  label: string;
+  name: string;
+}
 const rows = computed(
   () =>
     [
@@ -47,11 +53,38 @@ const rows = computed(
         name: settings.language === 'ta' ? 'தமிழ்' : 'English',
       },
       { what: 'pick', label: t('topic'), name: t(settings.pick) },
-      ...(body.value
-        ? [{ what: 'jump', label: t('answer'), name: t(settings.jump ? 'jump' : 'hand') } as const]
-        : []),
-    ] satisfies { what: keyof Settings; label: string; name: string }[],
+      { what: 'age', label: t('age'), name: t(settings.age) },
+    ] satisfies Row[],
 );
+/** The grown-up's own page: how the child plays, and what a mixed round is made of. */
+const setup = ref(false);
+const setups = computed(() => {
+  const list: Row[] = [
+    { what: 'sit', label: t('how'), name: t(settings.sit ? 'sit' : 'stand') },
+    { what: 'hold', label: t('hold'), name: t(settings.hold) },
+  ];
+  if (!settings.sit)
+    list.push(
+      {
+        what: 'reach',
+        label: t('reach'),
+        name: t(settings.reach === 'big' ? 'wide' : settings.reach),
+      },
+      { what: 'jump', label: t('answer'), name: t(settings.jump ? 'jump' : 'hand') },
+    );
+  return list;
+});
+const sitting = computed(() => body.value && settings.sit);
+async function openSetup(on: boolean): Promise<void> {
+  setup.value = on;
+  await nextTick();
+  remote.focusPrimary();
+}
+/** A word or a letter stands beside the thing it belongs to. */
+const besideWord = ({ picture: p }: Question) =>
+  p.kind === 'word' || p.kind === 'abc' || p.kind === 'thing' ? p.thing : undefined;
+/** The right answer of a question to look at again. */
+const rightOf = (q: Question): Answer => q.answers[q.right];
 
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, {
@@ -61,6 +94,7 @@ const remote = useRemoteRows(root, {
 watch(
   [title, over],
   ([a, b]) => {
+    setup.value = false;
     if (a || b) remote.focusPrimary();
   },
   { immediate: true, flush: 'post' },
@@ -92,10 +126,52 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     :lang="settings.language"
   >
     <div v-if="title || over" v-fit-screen class="bj-fit">
-      <section class="sheet" :data-testid="title ? 'bj-title' : 'bj-results'">
+      <section v-if="setup" class="sheet setup" data-testid="bj-setup">
+        <h1 class="small">{{ t('grownups') }}</h1>
+        <div class="looks" data-row role="group">
+          <button
+            v-for="r in setups"
+            :key="r.what"
+            type="button"
+            class="pick"
+            :data-testid="'bj-' + r.what"
+            @click="change(r.what)"
+          >
+            <small>{{ r.label }}</small>
+            <span>{{ r.name }}</span>
+          </button>
+        </div>
+        <p class="tip">{{ t('mixes') }}</p>
+        <div v-for="part in 2" :key="part" class="looks topics" data-row role="group">
+          <button
+            v-for="topic in topics.slice(part * 4 - 4, part * 4)"
+            :key="topic"
+            type="button"
+            class="pick"
+            :aria-pressed="!settings.without.includes(topic)"
+            :data-testid="'bj-mix-' + topic"
+            @click="toggleTopic(topic)"
+          >
+            <span>{{ settings.without.includes(topic) ? '✕' : '✓' }} {{ t(topic) }}</span>
+          </button>
+        </div>
+        <p v-if="body" class="note">{{ t('help') }}</p>
+        <div class="go" data-row>
+          <button
+            type="button"
+            class="play"
+            data-primary
+            data-testid="bj-setup-done"
+            @click="openSetup(false)"
+          >
+            {{ t('done') }}
+          </button>
+        </div>
+      </section>
+      <section v-else class="sheet" :data-testid="title ? 'bj-title' : 'bj-results'">
         <template v-if="title">
           <h1 lang="en">BRAIN <span>JUMP</span></h1>
-          <p class="lead">{{ t('lead') }}</p>
+          <p class="lead">{{ t(sitting ? 'lead_sit' : 'lead') }}</p>
         </template>
         <template v-else>
           <div class="marks large">
@@ -113,18 +189,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             <p>{{ t('practise') }}</p>
             <ul>
               <li v-for="q in hud.again" :key="q.id">
-                <template v-if="'shape' in q.answers[q.right]">
-                  <Thing :shape="(q.answers[q.right] as { shape: 'circle' }).shape" />
-                </template>
+                <Thing v-if="!('text' in rightOf(q))" v-bind="rightOf(q)" />
                 <template v-else>
-                  <Thing
-                    v-if="q.picture.kind === 'word' || q.picture.kind === 'abc'"
-                    :thing="q.picture.thing"
-                  />
+                  <Thing v-if="besideWord(q)" :thing="besideWord(q)" />
                   <small v-else-if="q.picture.kind === 'count' && q.picture.groups.length > 1">
                     {{ q.picture.groups.join(' + ') }} =
                   </small>
                   <Thing v-else-if="q.picture.kind === 'count'" :thing="q.picture.thing" />
+                  <small v-else-if="'steps take'.includes(q.picture.kind)">
+                    {{ shown('ask_' + q.id, settings.language).replace('?', '') }}
+                  </small>
                   <strong>{{ (q.answers[q.right] as { text: string }).text }}</strong>
                 </template>
               </li>
@@ -161,6 +235,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             <small>{{ r.label }}</small>
             <span>{{ r.name }}</span>
           </button>
+          <button type="button" class="pick" data-testid="bj-grownups" @click="openSetup(true)">
+            <small>{{ t('grownups') }}</small>
+            <span>{{ t('open') }}</span>
+          </button>
         </div>
         <p v-if="title && !hud.voice && settings.language === 'ta'" class="note">
           {{ t('noVoice') }}
@@ -180,7 +258,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         />
         <div class="words">
           <p class="line" :class="length" data-testid="bj-line">{{ line }}</p>
-          <p v-if="hud.step === 'choose' && !hud.hinted" class="how">
+          <p v-if="hud.step === 'choose' && !hud.hinted && sitting" class="how">
+            <span class="now">{{ t('sitRaise') }}</span>
+          </p>
+          <p v-else-if="hud.step === 'choose' && !hud.hinted" class="how">
             <span :class="{ now: hud.hold === 0 }">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M8 6L2 12l6 6M16 6l6 6-6 6M3 12h18" />
@@ -387,6 +468,22 @@ h1.small {
 .pick:focus-visible {
   outline: max(4px, calc(0.5 * var(--u))) solid #1d7f7b;
   outline-offset: 3px;
+}
+.setup {
+  gap: calc(1.4 * var(--u));
+  width: min(91%, calc(62 * var(--u)));
+}
+.setup h1 {
+  font-size: calc(4.4 * var(--u));
+}
+.topics .pick {
+  justify-content: center;
+  padding-block: calc(0.6 * var(--u));
+}
+.topics .pick[aria-pressed='false'] {
+  color: #8b7355;
+  background: #f3e6cb;
+  border-style: dashed;
 }
 .note {
   font-size: calc(1.8 * var(--u));

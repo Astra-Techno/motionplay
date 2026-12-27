@@ -1,0 +1,296 @@
+/** The world around a child: fruits and vegetables, animals and their sounds, things at home. */
+import type { Question, Thing, Topic } from '../content';
+import { big, small, upper } from './ages';
+import { asks, shows, things, type Place } from './build';
+
+type Three = readonly [Thing, Thing, Thing];
+
+/** Moti names a thing; the child finds its picture. */
+const named =
+  (topic: Topic) =>
+  (all: Three, en: string, ta: string): Question =>
+    shows(
+      `see${all[0]}`,
+      topic,
+      small,
+      things(...all),
+      { kind: 'thing', thing: all[0] },
+      { en, ta },
+      'find_it',
+    );
+const food = named('food');
+const animal = named('animals');
+const object = named('objects');
+
+/** Pictures answer; the right one is shown larger as the hint. */
+const which = (
+  id: string,
+  topic: Topic,
+  ages: Question['ages'],
+  answers: Three,
+  right: Place,
+  en: readonly [ask: string, yes: string],
+  ta: readonly [ask: string, yes: string],
+): Question =>
+  asks(
+    id,
+    topic,
+    ages,
+    things(...answers),
+    right,
+    { kind: 'thing', thing: answers[right], onlyHint: true },
+    { en: en[0], ta: ta[0] },
+    { en: en[1], ta: ta[1] },
+  );
+const sound = (
+  answers: Three,
+  right: Place,
+  en: readonly [string, string],
+  ta: readonly [string, string],
+): Question => which(`says${answers[right]}`, 'animals', small, answers, right, en, ta);
+
+export const foodQuestions: readonly Question[] = [
+  food(['banana', 'tomato', 'grapes'], 'This is a banana!', 'இது வாழைப்பழம்!'),
+  food(['apple', 'carrot', 'coconut'], 'This is an apple!', 'இது ஆப்பிள்!'),
+  food(['mango', 'onion', 'brinjal'], 'This is a mango!', 'இது மாம்பழம்!'),
+  food(['orange', 'banana', 'brinjal'], 'This is an orange!', 'இது ஆரஞ்சு!'),
+  food(['grapes', 'mango', 'carrot'], 'These are grapes!', 'இது திராட்சை!'),
+  food(['coconut', 'orange', 'banana'], 'This is a coconut!', 'இது தேங்காய்!'),
+  food(['tomato', 'grapes', 'carrot'], 'This is a tomato!', 'இது தக்காளி!'),
+  food(['carrot', 'onion', 'coconut'], 'This is a carrot!', 'இது கேரட்!'),
+  food(['brinjal', 'lemon', 'apple'], 'This is a brinjal!', 'இது கத்திரிக்காய்!'),
+  food(['onion', 'banana', 'orange'], 'This is an onion!', 'இது வெங்காயம்!'),
+  which(
+    'vegetable',
+    'food',
+    upper,
+    ['mango', 'brinjal', 'banana'],
+    1,
+    ['Which one is a vegetable?', 'Yes! A brinjal is a vegetable!'],
+    ['இதுல காய் எது?', 'ஆமா! கத்திரிக்காய் ஒரு காய்!'],
+  ),
+  which(
+    'fruit',
+    'food',
+    upper,
+    ['banana', 'onion', 'carrot'],
+    0,
+    ['Which one is a fruit?', 'Yes! A banana is a fruit!'],
+    ['இதுல பழம் எது?', 'ஆமா! வாழைப்பழம் ஒரு பழம்!'],
+  ),
+  which(
+    'underground',
+    'food',
+    big,
+    ['grapes', 'mango', 'carrot'],
+    2,
+    ['Which one grows under the ground?', 'Yes! Carrots grow under the ground!'],
+    ['மண்ணுக்கு அடியில விளையுறது எது?', 'ஆமா! கேரட் மண்ணுக்கு அடியில விளையும்!'],
+  ),
+  which(
+    'sour',
+    'food',
+    upper,
+    ['lemon', 'banana', 'carrot'],
+    0,
+    ['Which one tastes sour?', 'Yes! A lemon is sour!'],
+    ['புளிப்பா இருக்குறது எது?', 'ஆமா! எலுமிச்சை புளிக்கும்!'],
+  ),
+  which(
+    'water',
+    'food',
+    big,
+    ['onion', 'coconut', 'apple'],
+    1,
+    ['Which one has water inside to drink?', 'Yes! There is water in a coconut!'],
+    ['உள்ள குடிக்க தண்ணி இருக்குறது எது?', 'ஆமா! தேங்காய்க்குள்ள தண்ணி இருக்கும்!'],
+  ),
+  which(
+    'tears',
+    'food',
+    big,
+    ['orange', 'grapes', 'onion'],
+    2,
+    ['Which one brings tears when you cut it?', 'Yes! Onions make our eyes water!'],
+    ['வெட்டும்போது கண்ணுல தண்ணி வர வைக்கிறது எது?', 'ஆமா! வெங்காயம்!'],
+  ),
+];
+
+export const animalQuestions: readonly Question[] = [
+  animal(['cow', 'fish', 'crow'], 'This is a cow!', 'இது பசு!'),
+  animal(['dog', 'duck', 'elephant'], 'This is a dog!', 'இது நாய்!'),
+  animal(['cat', 'cow', 'frog'], 'This is a cat!', 'இது பூனை!'),
+  animal(['elephant', 'hen', 'cat'], 'This is an elephant!', 'இது யானை!'),
+  animal(['lion', 'turtle', 'duck'], 'This is a lion!', 'இது சிங்கம்!'),
+  animal(['hen', 'dog', 'fish'], 'This is a hen!', 'இது கோழி!'),
+  animal(['duck', 'lion', 'monkey'], 'This is a duck!', 'இது வாத்து!'),
+  animal(['monkey', 'crow', 'fish'], 'This is a monkey!', 'இது குரங்கு!'),
+  animal(['frog', 'elephant', 'hen'], 'This is a frog!', 'இது தவளை!'),
+  animal(['fish', 'cat', 'crow'], 'This is a fish!', 'இது மீன்!'),
+  sound(
+    ['cow', 'fish', 'duck'],
+    0,
+    ['Who says "moo"?', 'Yes! The cow says moo!'],
+    ['"ம்மா"ன்னு கத்துறது யாரு?', 'ஆமா! பசு! ம்மா!'],
+  ),
+  sound(
+    ['elephant', 'dog', 'hen'],
+    1,
+    ['Who says "bow-wow"?', 'Yes! The dog says bow-wow!'],
+    ['"லொள் லொள்"னு குரைக்கிறது யாரு?', 'ஆமா! நாய்! லொள் லொள்!'],
+  ),
+  sound(
+    ['cow', 'frog', 'cat'],
+    2,
+    ['Who says "meow"?', 'Yes! The cat says meow!'],
+    ['"மியாவ்"னு கத்துறது யாரு?', 'ஆமா! பூனை! மியாவ்!'],
+  ),
+  sound(
+    ['duck', 'lion', 'cow'],
+    0,
+    ['Who says "quack"?', 'Yes! The duck says quack!'],
+    ['"குவாக் குவாக்"னு கத்துறது யாரு?', 'ஆமா! வாத்து! குவாக் குவாக்!'],
+  ),
+  sound(
+    ['cat', 'crow', 'elephant'],
+    1,
+    ['Who says "caw, caw"?', 'Yes! The crow says caw!'],
+    ['"கா கா"ன்னு கத்துறது யாரு?', 'ஆமா! காக்கா! கா கா!'],
+  ),
+  sound(
+    ['hen', 'monkey', 'lion'],
+    2,
+    ['Who roars very loudly?', 'Yes! The lion roars!'],
+    ['சத்தமா கர்ஜிக்கிறது யாரு?', 'ஆமா! சிங்கம்! கர்ர்ர்!'],
+  ),
+  which(
+    'inwater',
+    'animals',
+    upper,
+    ['lion', 'fish', 'hen'],
+    1,
+    ['Who lives in the water?', 'Yes! Fish live in the water!'],
+    ['தண்ணிக்குள்ள வாழுறது யாரு?', 'ஆமா! மீன் தண்ணிக்குள்ள வாழும்!'],
+  ),
+  which(
+    'flies',
+    'animals',
+    upper,
+    ['crow', 'cow', 'turtle'],
+    0,
+    ['Who can fly?', 'Yes! The crow can fly!'],
+    ['வானத்துல பறக்குறது யாரு?', 'ஆமா! காக்கா பறக்கும்!'],
+  ),
+  which(
+    'shell',
+    'animals',
+    big,
+    ['monkey', 'dog', 'turtle'],
+    2,
+    ['Who carries a hard shell?', 'Yes! The turtle has a shell!'],
+    ['முதுகுல ஓடு இருக்குறது யாருக்கு?', 'ஆமா! ஆமைக்கு முதுகுல ஓடு இருக்கு!'],
+  ),
+  which(
+    'biggest',
+    'animals',
+    big,
+    ['lion', 'elephant', 'cow'],
+    1,
+    ['Which is the biggest animal on land?', 'Yes! The elephant is the biggest!'],
+    ['நிலத்துல வாழுற பெரிய விலங்கு எது?', 'ஆமா! யானை தான் ரொம்ப பெருசு!'],
+  ),
+  which(
+    'milk',
+    'animals',
+    upper,
+    ['cow', 'hen', 'crow'],
+    0,
+    ['Who gives us milk?', 'Yes! The cow gives us milk!'],
+    ['நமக்கு பால் குடுக்குறது யாரு?', 'ஆமா! பசு பால் குடுக்கும்!'],
+  ),
+  which(
+    'stripes',
+    'animals',
+    big,
+    ['elephant', 'lion', 'zebra'],
+    2,
+    ['Who has black and white stripes?', 'Yes! The zebra has stripes!'],
+    ['கருப்பு வெள்ளை கோடு இருக்குறது யாருக்கு?', 'ஆமா! வரிக்குதிரைக்கு!'],
+  ),
+];
+
+export const objectQuestions: readonly Question[] = [
+  object(['chair', 'key', 'umbrella'], 'This is a chair!', 'இது நாற்காலி!'),
+  object(['cup', 'book', 'watch'], 'This is a cup!', 'இது கப்!'),
+  object(['book', 'spoon', 'bell'], 'This is a book!', 'இது புத்தகம்!'),
+  object(['key', 'cup', 'pencil'], 'This is a key!', 'இது சாவி!'),
+  object(['spoon', 'umbrella', 'chair'], 'This is a spoon!', 'இது கரண்டி!'),
+  object(['bell', 'pencil', 'cup'], 'This is a bell!', 'இது மணி!'),
+  object(['umbrella', 'watch', 'book'], 'This is an umbrella!', 'இது குடை!'),
+  object(['lamp', 'chair', 'key'], 'This is a lamp!', 'இது விளக்கு!'),
+  object(['watch', 'bell', 'spoon'], 'This is a watch!', 'இது கைக்கடிகாரம்!'),
+  object(['pencil', 'lamp', 'cup'], 'This is a pencil!', 'இது பென்சில்!'),
+  which(
+    'write',
+    'objects',
+    upper,
+    ['spoon', 'pencil', 'bell'],
+    1,
+    ['What do we write with?', 'Yes! We write with a pencil!'],
+    ['எதால எழுதுவோம்?', 'ஆமா! பென்சிலால எழுதுவோம்!'],
+  ),
+  which(
+    'rain',
+    'objects',
+    upper,
+    ['umbrella', 'book', 'chair'],
+    0,
+    ['What keeps us dry in the rain?', 'Yes! An umbrella keeps us dry!'],
+    ['மழையில நனையாம இருக்க எது வேணும்?', 'ஆமா! குடை வேணும்!'],
+  ),
+  which(
+    'lock',
+    'objects',
+    upper,
+    ['cup', 'pencil', 'key'],
+    2,
+    ['What opens a lock?', 'Yes! A key opens a lock!'],
+    ['பூட்டை எதால திறப்போம்?', 'ஆமா! சாவியால திறப்போம்!'],
+  ),
+  which(
+    'time',
+    'objects',
+    upper,
+    ['lamp', 'watch', 'spoon'],
+    1,
+    ['What tells us the time?', 'Yes! A watch tells the time!'],
+    ['மணி என்னன்னு எது சொல்லும்?', 'ஆமா! கைக்கடிகாரம் சொல்லும்!'],
+  ),
+  which(
+    'light',
+    'objects',
+    upper,
+    ['lamp', 'key', 'chair'],
+    0,
+    ['What gives light in the dark?', 'Yes! A lamp gives light!'],
+    ['இருட்டுல வெளிச்சம் தர்றது எது?', 'ஆமா! விளக்கு வெளிச்சம் தரும்!'],
+  ),
+  which(
+    'sit',
+    'objects',
+    upper,
+    ['bell', 'umbrella', 'chair'],
+    2,
+    ['What do we sit on?', 'Yes! We sit on a chair!'],
+    ['எது மேல உட்காருவோம்?', 'ஆமா! நாற்காலி மேல உட்காருவோம்!'],
+  ),
+  which(
+    'story',
+    'objects',
+    upper,
+    ['cup', 'book', 'key'],
+    1,
+    ['Where do we read stories?', 'Yes! We read stories in a book!'],
+    ['கதை எதுல படிப்போம்?', 'ஆமா! புத்தகத்துல படிப்போம்!'],
+  ),
+];

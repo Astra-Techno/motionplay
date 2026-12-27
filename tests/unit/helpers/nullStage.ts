@@ -23,6 +23,9 @@ export function noCanvas(): void {
       set: () => true,
     },
   );
+  globalThis.Path2D ??= class {
+    ellipse() {}
+  } as never;
   HTMLCanvasElement.prototype.getContext = (() => noop) as never;
 }
 
