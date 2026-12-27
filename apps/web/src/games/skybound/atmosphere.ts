@@ -35,7 +35,7 @@ void main(void) {
     vec3 u = place(vUV + vec2(0.0, texel.y)), d = place(vUV - vec2(0.0, texel.y));
     vec3 dx = abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l;
     vec3 dy = abs(u.z - p.z) < abs(p.z - d.z) ? u - p : p - d;
-    vec3 n = normalize(cross(dy, dx));
+    vec3 n = normalize(cross(dy, dx) + vec3(0.0, 0.0, 1e-7));
     vec3 v = -normalize(p);
     if (dot(n, v) < 0.0) n = -n;
     vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);
@@ -57,12 +57,12 @@ void main(void) {
         float t = (float(i) + 0.35 + 0.6 * shift) / 4.0;
         vec2 o = way * t * t * reach * texel;
         vec3 a = place(vUV + o) - p, b = place(vUV - o) - p;
-        float la = length(a), lb = length(b);
+        float la = length(a) + 1e-5, lb = length(b) + 1e-5;
         rise.x = max(rise.x, mix(-1.0, dot(a / la, v), clamp(1.6 - la / 1.1, 0.0, 1.0)));
         rise.y = max(rise.y, mix(-1.0, dot(b / lb, v), clamp(1.6 - lb / 1.1, 0.0, 1.0)));
       }
-      float h1 = bend + clamp(acos(rise.x) - bend, -1.5707963, 1.5707963);
-      float h2 = bend + clamp(-acos(rise.y) - bend, -1.5707963, 1.5707963);
+      float h1 = bend + clamp(acos(clamp(rise.x, -1.0, 1.0)) - bend, -1.5707963, 1.5707963);
+      float h2 = bend + clamp(-acos(clamp(rise.y, -1.0, 1.0)) - bend, -1.5707963, 1.5707963);
       sum += size * (arc(h1, bend) + arc(h2, bend));
     }
     light = mix(clamp(sum / 2.0, 0.0, 1.0), 1.0, smoothstep(26.0, 48.0, p.z));
@@ -102,7 +102,7 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
     let u: vec3f = place(uv + vec2f(0.0, texel.y)); let d: vec3f = place(uv - vec2f(0.0, texel.y));
     let dx: vec3f = select(p - l, r - p, abs(r.z - p.z) < abs(p.z - l.z));
     let dy: vec3f = select(p - d, u - p, abs(u.z - p.z) < abs(p.z - d.z));
-    var n: vec3f = normalize(cross(dy, dx));
+    var n: vec3f = normalize(cross(dy, dx) + vec3f(0.0, 0.0, 1e-7));
     let v: vec3f = -normalize(p);
     if (dot(n, v) < 0.0) { n = -n; }
     let turn: f32 = (cell.x + cell.y * 4.0) / 16.0;
@@ -123,12 +123,12 @@ fn main(input: FragmentInputs) -> FragmentOutputs {
         let t: f32 = (f32(i) + 0.35 + 0.6 * shift) / 4.0;
         let o: vec2f = way * t * t * reach * texel;
         let a: vec3f = place(uv + o) - p; let b: vec3f = place(uv - o) - p;
-        let la: f32 = length(a); let lb: f32 = length(b);
+        let la: f32 = length(a) + 1e-5; let lb: f32 = length(b) + 1e-5;
         rise.x = max(rise.x, mix(-1.0, dot(a / la, v), clamp(1.6 - la / 1.1, 0.0, 1.0)));
         rise.y = max(rise.y, mix(-1.0, dot(b / lb, v), clamp(1.6 - lb / 1.1, 0.0, 1.0)));
       }
-      let h1: f32 = bend + clamp(acos(rise.x) - bend, -1.5707963, 1.5707963);
-      let h2: f32 = bend + clamp(-acos(rise.y) - bend, -1.5707963, 1.5707963);
+      let h1: f32 = bend + clamp(acos(clamp(rise.x, -1.0, 1.0)) - bend, -1.5707963, 1.5707963);
+      let h2: f32 = bend + clamp(-acos(clamp(rise.y, -1.0, 1.0)) - bend, -1.5707963, 1.5707963);
       sum += size * (arc(h1, bend) + arc(h2, bend));
     }
     light = mix(clamp(sum / 2.0, 0.0, 1.0), 1.0, smoothstep(26.0, 48.0, p.z));

@@ -58,10 +58,10 @@ export function airOver(stage: Stage, land: Land): Air {
       mist.minEmitBox = new Vector3(-0.9, 0, -2.2);
       mist.maxEmitBox = new Vector3(0.9, 0.2, 2.2);
       mist.direction1 = new Vector3(-side * 0.2, 0.7, -0.6);
-      mist.direction2 = new Vector3(-side * 1.5, 2.4, 0.6);
+      mist.direction2 = new Vector3(-side * 0.7, 2.4, 0.6);
       mist.minEmitPower = 0.5;
       mist.maxEmitPower = 1.2;
-      mist.gravity = new Vector3(-side * 0.12, -0.35, 0);
+      mist.gravity = new Vector3(-side * 0.03, -0.35, 0);
       mist.minSize = 0.9;
       mist.maxSize = 1.8;
       mist.addSizeGradient(0, 0.5, 0.9);
@@ -79,7 +79,7 @@ export function airOver(stage: Stage, land: Land): Air {
       falls.push({ piece, side, base, mist });
     });
   }
-  const strength = few ? 0.3 : 0.24;
+  const strength = few ? 0.3 : 0.2;
   function colour(c: Color3) {
     for (const { mist } of falls) {
       const g = mist.getColorGradients();
@@ -147,7 +147,7 @@ export function airOver(stage: Stage, land: Land): Air {
     place(piece, x, z, slant, seen) {
       for (const f of falls) {
         if (f.piece !== piece) continue;
-        const near = seen && z > -10 && z < 62 && !reducedMotion;
+        const near = seen && z > -4 && z < 62 && !reducedMotion;
         f.base.position.copyFrom(at.set(x + f.side * plunge, land.pool + 0.1, z));
         if (near && !f.mist.isStarted()) f.mist.start();
         else if (!near && f.mist.isStarted()) {

@@ -455,6 +455,7 @@ def tree(wood, leaves, r, at, height, far, lean=(0, 0, 0), tufts=1.0):
     want = round((40 if far else 105) * tufts)
     size = height * (0.165 if far else 0.108)
     pick = r.permutation(len(tips))
+    cards = []
     for i in range(want):
         p, d = tips[pick[i % len(tips)]]
         q = p + r.normal(size=3) * height * (0.040 if i < len(tips) else 0.055)
@@ -469,7 +470,11 @@ def tree(wood, leaves, r, at, height, far, lean=(0, 0, 0), tufts=1.0):
         s = size * (0.75 + 0.5 * r.random())
         if in_the_way(q, s * 0.9):
             continue
-        card(leaves, r, q, a * s, b * s, 'twig1' if r.random() < 0.5 else 'twig2', out + [0, 0.45, 0] + TO_SUN * 0.3, np.full(4, 0.22 + 0.10 * r.random()), hue * (0.88 + 0.24 * r.random()))
+        cards.append((q, a * s, b * s, 'twig1' if r.random() < 0.5 else 'twig2', out + [0, 0.45, 0] + TO_SUN * 0.3, np.full(4, 0.22 + 0.10 * r.random()), hue * (0.88 + 0.24 * r.random())))
+    # A twig away from all others would hang in the air by itself.
+    for q, *rest in cards:
+        if sum(np.linalg.norm(q - other[0]) < size * 1.25 for other in cards) > 3:
+            card(leaves, r, q, *rest)
 
 
 def palm(wood, leaves, r, at, height, lean, far):

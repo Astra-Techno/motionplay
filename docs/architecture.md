@@ -89,6 +89,8 @@ The lite tier disposes the `DefaultRenderingPipeline`: the scene renders straigh
 
 The home page has a **Graphics** row: **Auto**, **TV (smooth)** and **Full detail**, remembered per device in `localStorage` (`motionplay.graphics.v1`, zod-validated) and read when a game or the playground starts. `?graphics=auto|tv|full` overrides it for one visit. With a TV remote, left and right move between the options, OK picks one, down goes to **Play** and up from **Play** comes back.
 
+`stage/spare.ts` (`SparePower`, read through `stage.hasSparePower()`) is for effects that only a fast device should run. It turns on when the High tier has kept its pictures under 18 ms for a while and the body tracker is not slow, then watches both: when pictures or body readings suffer, it turns off for the rest of the game. Locked High ("Full detail") is always on. Skybound uses it for live shadows, its mirror pool, corner shading and beams.
+
 | Setting | Start tier | Changes with frame rate | Canvas anti-aliasing (MSAA) |
 | --- | --- | --- | --- |
 | Auto on a computer, phone or tablet | high | yes, down to lite | on |

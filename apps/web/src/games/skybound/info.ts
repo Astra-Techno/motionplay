@@ -6,7 +6,7 @@ export default defineInfo({
   title: 'Skybound',
   category: 'gaming',
   description:
-    'Race across a crumbling aqueduct. Change lanes, leap across gaps and slide under gates.',
+    'Race across a broken jungle bridge. Change lanes, leap across gaps and slide under gates.',
   // Play asks for the keyboard, the webcam or a phone. The keyboard still starts instantly.
   instantKeyboard: true,
   positionSteering: true,

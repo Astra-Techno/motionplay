@@ -24,7 +24,7 @@ The sounds were cut, mixed and levelled for this project. Files are in `packages
 ## Skybound · The Sun Vault
 
 - Original MotionPlay assets include the courier mesh and skin in art/skybound/runner.blend and runner.glb, the procedural geometry and textures in trackArt.ts and valley.ts, and the keyboard game's music in pursuit.wav. The generators are scripts/skybound_runner.py and scripts/skybound_music.mjs. Both cover images are local gameplay captures.
-- The distant sky is `art/valley.png`, a mountain panorama generated with OpenAI image generation for the earlier Hop Kingdom game (static distant scenery). The pickup, wind, impact, footstep and fanfare sounds are original synthesized audio from `scripts/skybound_sounds.mjs`.
+- The valley, its light, its textures and the sky (`art/land.bin` and the `.webp` files) are computed by this project's own scripts in `scripts/skybound/`. No photographs or downloaded models are used. The pickup, wind, impact, footstep and fanfare sounds are original synthesized audio from `scripts/skybound_sounds.mjs`.
 
 ## Menu font
 

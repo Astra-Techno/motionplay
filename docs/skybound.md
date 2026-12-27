@@ -30,10 +30,34 @@ On the title or results screen, choose a mode with a click, a tap or the arrow k
 ## What runs where
 
 - `apps/web/src/games/skybound/run.ts` advances at 120 simulation steps per second. Contact depends on the runner's lateral position, foot height and head clearance throughout the obstacle's depth. An input alone cannot clear a hazard. The game uses authored collision bounds, gravity and a procedural skeletal fall.
-- `world.ts`, `valley.ts`, `trackArt.ts` and `trails.ts` draw the curved roadway, piers, scenery, obstacles, pickups and effects. The track and hazards share the same distance coordinate. The renderer reuses models after they pass behind the camera.
-- Two precomputed poses per grove bend the tips of the fronds while the trunks stay planted. Water uses a repeating flow texture on curved sheets, with moving spray near the impact rocks. Low quality omits spray. Reduced motion also disables the wind and slows the current. Distant road sections use simpler stonework.
+- `world.ts`, `valley.ts`, `boardwalk.ts`, `trackArt.ts` and `trails.ts` draw the curved bridge, scenery, obstacles, pickups and effects. The track and hazards share the same distance coordinate. The renderer reuses models after they pass behind the camera.
 - `runner.ts` poses the 20-bone skinned courier at runtime. `art/skybound/runner.blend` is the editable source. The exported GLB carries the skin and mesh. Run, slide, jump, fall and scarf motion are computed in the game.
 - `SkyHUD.vue` and `game.ts` handle the title, controls, results, sound, scoring and game-kit integration. Fast keyboard starts are opt-in. The existing motion games retain their own session timing.
+
+## The valley's look
+
+The scenery is made ahead of time, so a TV gets nearly the same picture as a fast computer. `art/land.bin` holds eight pieces of valley, 16 m each, in a full and a simple version: cliffs, trees, undergrowth, pools and falls. The sunlight, the shade under the trees and the light thrown back by the ground were ray traced once in Blender and are stored in the corner colours, so the game draws all of it without a lamp.
+
+| Effect | How it is done | Where |
+| --- | --- | --- |
+| Cracked cliffs (displacement) | Real relief in the mesh, finer cracks in `rock.webp` | everywhere |
+| Branching trees | Each branch splits into two or three thinner ones, four times | everywhere, fewer splits far away |
+| Leaves, ferns, ivy (alpha masking) | Cut-out cards from `leaves.webp`, moved by `Breeze` | everywhere |
+| Rock, moss, bark, wood textures | Computed by `textures.py`; `MossyRock` lets moss settle in the cracks | everywhere |
+| Moving water (flow map) | `RunningWater`: the corner colour says where the water runs and foams | everywhere |
+| Mist and spray (particles) | `air.ts` | everywhere, a quarter as many on low and TV; none with reduced motion |
+| Shadows of the railing and the trees | Worked out ahead and painted on. Live and softer with distance (PCSS) with spare power | painted everywhere |
+| Corner shading | In the ray-traced light. Live as well (GTAO) with spare power | painted everywhere |
+| Pool as a mirror | The sky and a dark bank. A live mirror with spare power | simple version everywhere |
+| Light shafts and haze | Soft panes of light. Beams from the finished picture with spare power | simple version everywhere |
+| Glowing lanterns | Bright glass with a halo, brighter at night. Bloom with spare power | halo everywhere |
+
+"With spare power" means `stage.hasSparePower()`: the High setting, after a few seconds of smooth pictures and steady body readings. The live effects go for good in that game when either suffers. **Full detail** in the graphics setting always has them. See `stage/spare.ts` in [the architecture](architecture.md).
+
+- `valley.ts` loads the pieces and shows the full version near the player: up to 58 m on High, 42 on Medium, 26 on Low and 22 on TV.
+- `surfaces.ts` and `atmosphere.ts` hold the shaders, each written for WebGL2 and for WebGPU, because the translator Babylon.js would otherwise fetch is not on the device.
+- `live.ts` switches the live shadows, mirror and beams on and off.
+- Nothing from the scenery may stand over the road: `tests/unit/skyboundLook.test.ts` checks `land.bin` for it.
 
 ## Rebuilding the original assets
 
@@ -42,6 +66,15 @@ The runtime assets are included. The following commands replace the generated fi
 ```powershell
 & 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --factory-startup --python-exit-code 1 -P scripts/skybound_runner.py
 node scripts/skybound_music.mjs
+```
+
+The valley needs Python 3 with `numpy`, `Pillow` and Blender's module (`pip install bpy==5.3.1`). Run the scripts in this order from the repository root; the last one takes about two minutes on four cores. A smaller number is a faster, noisier draft.
+
+```bash
+python scripts/skybound/textures.py
+python scripts/skybound/leaves.py
+python scripts/skybound/sky.py
+python scripts/skybound/land.py 160
 ```
 
 ## Verification

@@ -23,6 +23,16 @@ const carry = {
     CUSTOM_VERTEX_MAIN_END: 'vertexOutputs.vWeight = vertexInputs.color.a;',
   },
 };
+/** Smoothed edges read the corner colours a little outside a face, where they can run away: one such
+ * point would shine through the picture as a dot. No surface here is brighter than this. */
+const limit = {
+  glsl: {
+    CUSTOM_FRAGMENT_BEFORE_FOG: 'color = clamp(color, vec4(0.0), vec4(1.6, 1.6, 1.6, 1.0));',
+  },
+  wgsl: {
+    CUSTOM_FRAGMENT_BEFORE_FOG: 'color = clamp(color, vec4f(0.0), vec4f(1.6, 1.6, 1.6, 1.0));',
+  },
+};
 abstract class Surface extends MaterialPluginBase {
   override isCompatible(): boolean {
     return true;
@@ -31,7 +41,26 @@ abstract class Surface extends MaterialPluginBase {
   protected abstract get glsl(): Record<string, Code>;
   protected abstract get wgsl(): Record<string, Code>;
   override getCustomCode(type: string, language: ShaderLanguage = ShaderLanguage.GLSL) {
-    return (language === ShaderLanguage.WGSL ? this.wgsl : this.glsl)[type] ?? null;
+    const wgsl = language === ShaderLanguage.WGSL;
+    const code = (wgsl ? this.wgsl : this.glsl)[type];
+    return type === 'fragment' ? { ...(wgsl ? limit.wgsl : limit.glsl), ...code } : (code ?? null);
+  }
+}
+
+/** Falling water: nothing but the limit above. */
+export class Threads extends Surface {
+  constructor(material: StandardMaterial) {
+    super(material, 'SkyboundThreads', 209, { SKYBOUND_THREADS: true });
+    this._enable(true);
+  }
+  override getClassName() {
+    return 'SkyboundThreads';
+  }
+  protected get glsl() {
+    return {};
+  }
+  protected get wgsl() {
+    return {};
   }
 }
 

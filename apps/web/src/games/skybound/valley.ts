@@ -14,7 +14,7 @@ import leavesUrl from './art/leaves.webp';
 import waterUrl from './art/water.webp';
 import fallUrl from './art/fall.webp';
 import { readLand, type LandKind, type LandPart } from './land';
-import { Breeze, MossyRock, RunningWater } from './surfaces';
+import { Breeze, MossyRock, Threads, RunningWater } from './surfaces';
 import { airOver, type Air } from './air';
 
 /** How far away (metres) the full pieces take over from the simple ones. */
@@ -63,6 +63,7 @@ export async function valley(stage: Stage, sky: Texture) {
   fall.useAlphaFromDiffuseTexture = true;
   fall.backFaceCulling = false;
   fall.disableDepthWrite = true;
+  new Threads(fall);
   const materials: Record<LandKind, StandardMaterial> = {
     land: rock,
     wood: bark,

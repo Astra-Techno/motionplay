@@ -196,6 +196,8 @@ function stretch(distant: boolean, plain = false) {
   for (const x of [-3.35, 3.35])
     t.beam([x, -0.32, 0], [0.24, 0.42, spanLength], 'z', dark, 0.5, 'fn');
   t.beam([0, -0.68, 0], [7.5, 0.34, 0.36], 'x', dark, 0.5);
+  // A dark beam closes the near end: where the road is broken, it marks the far side from afar.
+  t.beam([0, -0.4, -spanLength / 2 + 0.05], [7.46, 0.66, 0.1], 'x', [0.17, 0.12, 0.1], 0.5, 'tf');
   for (const s of [-1, 1]) {
     t.beam([s * 3.02, -7.6, 0], [0.42, 13.6, 0.42], 'y', dark, 0.3, 'b');
     t.beam([s * 3.02, -3.4, 0], [0.5, 0.2, 0.5], 'x', iron, 0.6);
