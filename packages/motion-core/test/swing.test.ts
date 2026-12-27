@@ -55,6 +55,32 @@ describe('two-handed swing', () => {
     for (const t of at) expect(Math.abs(t - 990)).toBeLessThan(60);
   });
 
+  // A phone that plays alone: until 2026-12-27 nothing was ever seen from 0.42 s apart on.
+  for (const hz of [2, 2.5, 3.3, 4.8])
+    it(`still sees full swings, and little else, at ${hz} readings a second`, () => {
+      let seen = 0,
+        all = 0,
+        wrong = 0,
+        quietOnes = 0;
+      for (let seed = 1; seed <= 10; seed++)
+        for (const side of sides) {
+          const start = (seed * 97) % (1000 / hz);
+          for (const name of ['drive', 'pull', 'cut', 'loft']) {
+            const { found } = play(swings[name]!, { side, noise: 1.5 }, hz, seed * 77, start);
+            all++;
+            if (found.length) seen++;
+            for (const s of found.slice(0, 1))
+              expect(Math.abs(s.atMs - 1000)).toBeLessThan(Math.max(300, 1000 / hz));
+          }
+          for (const keys of Object.values(quiet)) {
+            quietOnes++;
+            wrong += play(keys, { side, noise: 1.5 }, hz, seed * 77, start).found.length ? 1 : 0;
+          }
+        }
+      expect(seen / all).toBeGreaterThan(0.9);
+      expect(wrong / quietOnes).toBeLessThan(0.08);
+    });
+
   it('tells a push from a full swing', () => {
     const soft = play(swings['push']!).state.swing!;
     const full = play(swings['drive']!).state.swing!;

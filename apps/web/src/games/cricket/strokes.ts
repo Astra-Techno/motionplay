@@ -355,10 +355,13 @@ export class Batsman {
   private held: { direction: P; weight: number } | null = null;
   private stroke: { keys: readonly Key[]; at: number } | null = null;
 
-  /** `toBat`: ms until the ball now in the air should be hit; Infinity without one. */
-  advance(ms: number, toBat = Infinity): void {
+  /**
+   * `toBat`: ms until the ball now in the air should be hit; Infinity without one. The bat stays up
+   * `waitMs` longer for a swing that is seen late.
+   */
+  advance(ms: number, toBat = Infinity, waitMs = 0): void {
     this.clock += ms;
-    const near = toBat < 1100 && toBat > -420;
+    const near = toBat < 1100 && toBat > -420 - waitMs;
     const to = (now: number, want: number, each: number) =>
       now + Math.max(-ms / each, Math.min(ms / each, want - now));
     this.lift = to(this.lift, near ? 1 : 0, 520);

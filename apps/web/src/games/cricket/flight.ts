@@ -28,10 +28,21 @@ const nearSpeed = 0.0034; // metres per ms beside the bat
 const pastSpeed = 0.009;
 
 /**
- * The ball `ms` after it should be hit (minus: before), when it left the hand `flightMs` earlier.
- * For a left-hander everything is the mirror image.
+ * The ball hangs in front of the bat for `forMs`, or the batter would have to hit it behind him,
+ * and then goes on as if it had only just come. It slows down and speeds up, without a jump.
  */
-export function delivery(ms: number, flightMs: number, side: BodySide): Vec {
+const hangs = 110;
+const waited = (ms: number, forMs: number): number =>
+  ms < forMs ? hangs * (1 - Math.exp(-ms / hangs)) : hangs + easeOut(ms - forMs);
+const easeOut = (ms: number): number => ms - hangs * (1 - Math.exp(-ms / hangs));
+
+/**
+ * The ball `ms` after it should be hit (minus: before), when it left the hand `flightMs` earlier.
+ * For a left-hander everything is the mirror image. `waitMs`: with a slow camera the ball waits so
+ * much longer in front of the bat, because the swing is seen later.
+ */
+export function delivery(ms: number, flightMs: number, side: BodySide, waitMs = 0): Vec {
+  if (waitMs > 0 && ms > 0) ms = waited(ms, easeToMs + waitMs);
   const m = side === 'right' ? 1 : -1;
   const near = contactAt.z - nearSpeed * easeFromMs;
   let z: number;

@@ -147,6 +147,7 @@ final class PoseTracker {
     private volatile boolean running;
 
     // Tracking thread only.
+    private int poses = NUM_POSES;
     private PoseLandmarker gpu;
     private PoseLandmarker cpu;
     private PoseLandmarker active;
@@ -221,6 +222,27 @@ final class PoseTracker {
         if (bat == on) return;
         bat = on;
         steady(on);
+    }
+
+    /**
+     * Any thread. How many people to look for. While one is missing the model searches the whole
+     * picture for them every time, which takes as long as following the one who is there: a device
+     * that falls behind is about twice as quick with one. The model is loaded and timed again.
+     */
+    void lookFor(int people) {
+        int n = Math.max(1, Math.min(NUM_POSES, people));
+        if (worker.isShutdown()) return;
+        worker.execute(() -> {
+            if (poses == n) return;
+            poses = n;
+            if (!modelReady) return; // loadModel comes later and uses it
+            closeModel(gpu);
+            closeModel(cpu);
+            gpu = cpu = active = null;
+            modelReady = false;
+            lastTimestampMs = -1;
+            loadModel();
+        });
     }
 
     boolean batOn() {
@@ -331,7 +353,7 @@ final class PoseTracker {
             gpu = createLandmarker(Delegate.GPU);
             active = gpu;
             delegate = "gpu";
-            phase = Phase.GPU_WARM;
+            next(Phase.GPU_WARM);
             delegateNote = "measuring";
         } catch (Throwable e) {
             Log.w(TAG, "GPU model failed, using the CPU", e);
@@ -362,7 +384,7 @@ final class PoseTracker {
                 PoseLandmarker.PoseLandmarkerOptions.builder()
                         .setBaseOptions(base)
                         .setRunningMode(RunningMode.VIDEO)
-                        .setNumPoses(NUM_POSES)
+                        .setNumPoses(poses)
                         .setMinPoseDetectionConfidence(MIN_CONFIDENCE)
                         .setMinPosePresenceConfidence(MIN_CONFIDENCE)
                         .setMinTrackingConfidence(MIN_CONFIDENCE)

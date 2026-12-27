@@ -17,7 +17,7 @@ import { playerScale } from '../wall-volley/rally';
 import { ballTrail } from '../wall-volley/trail';
 import { bowler, runUpAway } from './acting';
 import { BatFollower } from './follow';
-import { ballRadius, contactAt, delivery, releaseAt, type Vec } from './flight';
+import { ballRadius, contactAt, releaseAt, type Vec } from './flight';
 import { batterKit, bowlerKit, dress, type Kit } from './kit';
 import { flightMs, perfectMs, runUpMs, slowFor, slowPace, type Over, type Verdict } from './over';
 import { rgb, Sculpt } from './sculpt';
@@ -260,7 +260,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const name = stroke ?? strokeFor(off, perfectMs);
     const m = over.side === 'right' ? 1 : -1;
     if (inMs === null) return batsman.play(name);
-    const at = delivery(over.clock + inMs - over.arrival, flightMs[over.pace], over.side);
+    const at = over.ballIn(inMs);
     const k = playerScale;
     batsman.play(name, inMs, [(at.x * m - batterX) / k, at.y / k, at.z / k]);
   }
@@ -269,6 +269,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     ms: number,
     side: BodySide,
     toBat: number,
+    waitMs: number,
     frame: object,
     real: BatState | null | undefined,
   ) {
@@ -283,7 +284,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const m = shown === 'right' ? 1 : -1;
     follower.update(ms, real, m < 0);
     batsman.hold(follower.direction, follower.weight);
-    batsman.advance(ms, toBat);
+    batsman.advance(ms, toBat, waitMs);
     const f = figureOf(batsman.pose(), shown);
     const size = changing > 0 ? Math.max(0.02, Math.abs((2 * changing) / changeMs - 1)) : 1;
     batterPlace.scaling.set(size, 1, 1);
@@ -322,7 +323,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     // A six in slow motion: the batter follows through as slowly as the ball leaves.
     const six = phase === 'shot' && over!.results.at(-1)!.runs === 6;
     const slow = six && over!.shotAge < slowFor * slowPace ? slowPace : 1;
-    drawBatter(ms * slow, v.side, toBat, frame, v.bat);
+    drawBatter(ms * slow, v.side, toBat, over?.waits ?? 0, frame, v.bat);
 
     // The bowler.
     const run =
