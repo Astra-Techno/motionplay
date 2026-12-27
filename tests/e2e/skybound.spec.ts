@@ -62,16 +62,6 @@ test('camera play defaults to Easy, teaches the first dodge and keeps its own re
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(easy).toHaveAttribute('aria-pressed', 'true');
-  // With a remote: two rows up is who runs, and OK goes back to the start button.
-  const woman = page.getByTestId('sky-runner-woman');
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('ArrowUp');
-  await expect(page.getByTestId('sky-runner-man')).toBeFocused();
-  await page.keyboard.press('ArrowRight');
-  await expect(woman).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(woman).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('sky-start')).toBeFocused();
   await page.keyboard.press('Enter');
   const cue = page.getByTestId('sky-cue');
   await expect(cue).toHaveAttribute('data-timing', 'soon', { timeout: 12000 });
@@ -85,6 +75,28 @@ test('camera play defaults to Easy, teaches the first dodge and keeps its own re
       localStorage.getItem('skybound.distance.v1'),
     ]),
   ).toEqual(['35', null]);
+});
+
+test('a remote chooses who runs, and the choice is kept', async ({ page }) => {
+  test.setTimeout(150000);
+  await page.goto('/play/skybound?source=keyboard&renderer=webgl');
+  await expect(page.locator('.sb')).toHaveAttribute('data-state', 'ready', { timeout: 55000 });
+  const man = page.getByTestId('sky-runner-man');
+  const woman = page.getByTestId('sky-runner-woman');
+  await expect(man).toHaveAttribute('aria-pressed', 'true');
+  // From the start button: up to the modes, up to the runners, and up to the game's own menu.
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByTestId('sky-full')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(man).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(woman).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(woman).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('sky-start')).toBeFocused();
+  await page.reload();
+  await expect(page.locator('.sb')).toHaveAttribute('data-state', 'ready', { timeout: 55000 });
+  await expect(woman).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Skybound keeps the wall, retries immediately, pauses, and runs through a clear lane', async ({
