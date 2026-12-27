@@ -81,15 +81,34 @@ A move counts from a little before the ball arrives to a little after, as before
 - Ball: spins around the axis across its flight (faster on a smash), squashes on contact, lights itself and is drawn a little larger near the wall. A halo shines through the player when the ball is behind them and turns gold when it is time to play it. A ribbon trail (`trail.ts`, one draw call, all tiers) is blue, gold after a perfect hit, orange with sparks after a smash.
 - Hits: wall flash and sparks, the grid cell that was hit lights up, rings burst with a starburst; gold rings play a short slow motion (not with reduced motion) and the camera pushes in a little. The crowd on both stands jumps and raises its arms; a cheer plays on rings and every 10 in a row.
 - Power smash: a deep boom at the hands and at the wall, a short tremble of the view that dies away, a ring of pressure over the floor, orange light, sparks and a second ring where the ball lands, one soft pulse of the screen's edge (once a second at most). With reduced motion the tremble and the pulse are off. The ball's sound rises a little with every hit of a rally.
-- Light: the ball lights the floor under it and the wall where it lands; the neon tubes brighten slowly with the crowd; edges of the player catch the light (`emissiveFresnelParameters`).
-- Court and room: two blues with a centre circle, wood with neon streaks and light pools, sound panels lit by the neon. On every tier below the top one the wall's mirror image is painted into the court for the camera's usual place, so a TV has a glossy floor at no cost per frame.
-- Arena: real floor reflections of the wall, banners, rings, ball and player on the top quality tier only (rendered every other frame, at 40 % size); soft light beams and both stands on the fuller tiers; the low and TV tiers keep one stand without arms and no beams.
+- Light: the ball lights the floor under it and the wall where it lands; the light strips brighten slowly with the crowd. Targets, flashes and sparks are drawn as soft light, not as solid shapes.
+- Full detail adds a live mirror in the varnish for what moves (ball, targets, player), only while the device has power to spare (`stage.hasSparePower()`). Everything else looks the same on every setting.
+
+## The hall
+
+Maple floor with a painted court, padded and felt walls with wooden slats, steel roof, stands with benches and a rail, cloth banners and a rebound wall of 24 matt panels in a steel frame with thin light in the seams. It is modelled in code and lit once by Blender's Cycles (`scripts/wall_volley/hall.py`), so the TV shows finished light: no lamps, no shadows and no reflections to work out while playing.
+
+| File in `art/hall/` | What it holds |
+| --- | --- |
+| `hall.bin` | One mesh for everything that stands (7,600 triangles, light in the corner colours), the sign and the light strips |
+| `walls.webp` | Rebound wall, back and side walls, roof, banners, sign and boards, each photographed straight ahead with its light |
+| `wood.webp`, `paint.webp` | Colour of the maple strips and of the court paint; they repeat every 2.5 m |
+| `light.webp` | Light and shade on the floor; multiplies the colour |
+| `shine.webp` | What the varnish mirrors, seen from the camera's usual place (0, 3.3, -7); added on top |
+
+`hall.ts` draws it with six drawing calls; `-small` pictures are for the low and TV settings. If the files cannot be loaded, a plain hall of flat colours takes their place. The floor and walls go darker for the dance (`dim`). To rebuild it (Python 3 with `numpy`, `Pillow` and `bpy==5.3.1`; about 15 minutes on four cores, a smaller number is a faster, noisier draft):
+
+```bash
+python scripts/wall_volley/hall.py 0.4
+python scripts/wall_volley/hall_pack.py
+```
 
 ## Files
 
 - `rally.ts`: the rules, pure (ball flight, contact, scoring, targets, levels). Tested in `tests/unit/wallVolley.test.ts` with automatic players.
 - `poses.ts`: set, bump and dig from the camera's joints (usual limits in `usualFit` and `POSE`, not tuned on real players; the body check replaces the first).
-- `arena.ts`, `player.ts`: the 3D scene and the player, built from simple shapes for mid-range Android devices. `tests/unit/wallVolleyScene.test.ts` builds the scene on Babylon's NullEngine and plays rounds through it on both detail levels (it checks that the code runs, not how it looks).
+- `hall.ts`, `hallShapes.ts`: the hall (above). `stands.ts` says where the seats are.
+- `arena.ts`, `player.ts`: the ball, targets, effects, lamps and camera, and the player. `tests/unit/wallVolleyScene.test.ts` builds the scene on Babylon's NullEngine and plays rounds through it on both detail levels (it checks that the code runs, not how it looks).
 - `VolleyHUD.vue`, `hud.ts`: title, gameplay HUD and results, in the approved design's colours and fonts.
 - Sounds: `node scripts/wall_volley_sounds.mjs`.
 - Music: original. `node scripts/wall_volley_music.mjs` makes the instruments (`art/band/`, 118 KB in all), `songs.ts` says what they play, and the kit's band (`packages/game-kit/src/game/band.ts`) plays it in time.
