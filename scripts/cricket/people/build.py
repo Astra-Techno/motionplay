@@ -125,20 +125,81 @@ def no_hands(q, wrist=0.5):
     return keep(q, [w[f].min() < wrist for f in q['f']])
 
 
+def close_sleeves(shirt, J, most=0.067):
+    """Fallen cloth hangs far below a lifted arm. Drawn in to the arm, so a bent elbow keeps its sleeve."""
+    me = shirt.data
+    p = np.array([v.co for v in me.vertices])
+    bones = {shirt.vertex_groups[n].index for n in NAMES}
+    for s, sg in (('L', 1), ('R', -1)):
+        i, j = NAMES.index('arm' + s), NAMES.index('fore' + s)
+        g = shirt.vertex_groups['arm' + s].index
+        w = np.array([sum(e.weight for e in v.groups if e.group == g) for v in me.vertices])
+        v = unit(J[j] - J[i])
+        t = (p - J[i]) @ v
+        r = p - J[i] - t[:, None] * v
+        off = np.linalg.norm(r, axis=1)
+        # Under the arm a point goes with the sleeve or with the ribs; halfway it would stick out.
+        sure = w + (smooth(0.35, 0.60, w) - w) * smooth(0.05, 0.10, t) * smooth(0.02, 0.06, J[i][1] - p[:, 1])
+        for q in np.flatnonzero((abs(sure - w) > 0.01) & (p[:, 0] * sg > 0.1)):
+            rest = 1 - w[q]
+            for e in me.vertices[int(q)].groups:
+                if e.group == g:
+                    e.weight = sure[q]
+                elif rest > 1e-3 and e.group in bones:
+                    e.weight *= (1 - sure[q]) / rest
+        w = sure
+        k = smooth(0.03, 0.10, t) * smooth(0.3, 0.8, w) * (p[:, 0] * sg > 0.1)
+        to = np.where(off > most, most + (off - most) * 0.08, off)
+        p -= r * (k * (1 - to / np.maximum(off, 1e-6)))[:, None]
+    for v, c in zip(me.vertices, p):
+        v.co = c
+    me.update()
+    return shirt
+
+
+def from_hem(tee, sg):
+    """How far along the cloth each point is from the sleeve's hem on that side."""
+    from collections import Counter
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    p = tee['p']
+    _, same = np.unique(p.round(5), axis=0, return_inverse=True)
+    same = same.ravel()
+    sides = Counter()
+    for f in tee['f']:
+        g = [same[q] for q in f]
+        for a, b in zip(g, g[1:] + g[:1]):
+            if a != b:
+                sides[min(a, b), max(a, b)] += 1
+    n = same.max() + 1
+    at = np.zeros((n, 3))
+    at[same] = p
+    e = np.array(list(sides))
+    open_ = e[np.array(list(sides.values())) == 1]
+    hem = np.unique(open_[(at[open_, 0] * sg > 0.2).all(1)])
+    far = np.linalg.norm(at[e[:, 0]] - at[e[:, 1]], axis=1)
+    net = coo_matrix((far, (e[:, 0], e[:, 1])), (n, n)).tocsr()
+    return dijkstra(net, directed=False, indices=hem, min_only=True)[same]
+
+
 def sleeves_on_arms(tee, J):
     """Below the shoulder a sleeve follows the arm alone, or its hem would stretch from the ribs."""
     w = tee['w'].copy()
     for s, sg in (('L', 1), ('R', -1)):
         i, j = NAMES.index('arm' + s), NAMES.index('fore' + s)
-        t = (tee['p'] - J[i]) @ unit(J[j] - J[i])
-        k = smooth(0.035, 0.085, t) * (w[:, i] > 0.25) * (tee['p'][:, 0] * sg > 0.1)
+        v = unit(J[j] - J[i])
+        t = (tee['p'] - J[i]) @ v
+        near_hem = smooth(0.085, 0.045, from_hem(tee, sg))
+        off = np.linalg.norm(tee['p'] - J[i] - t[:, None] * v, axis=1)
+        k = smooth(0.03, 0.075, t) * (off < 0.125) * (tee['p'][:, 0] * sg > 0.1)
+        k = np.maximum(k, near_hem)
         only = np.zeros(w.shape[1])
         only[i] = 1
         w = w * (1 - k)[:, None] + only * k[:, None]
     return dict(tee, w=w)
 
 
-def no_upper_arms(q, fallen, J, under=0.030):
+def no_upper_arms(q, fallen, J, under=0.012):
     """Skin deep inside the sleeves goes, or it would show when the arms are lifted."""
     gone = np.zeros(len(q['p']), bool)
     for s, sg in (('L', 1), ('R', -1)):
@@ -202,7 +263,7 @@ def batter(bones):
     C = canonical(J, toe, kn)
     legs = loosen(parts['trousers'], J, 0.12)
     tee = sleeves_on_arms(parts['shirt'], J)
-    shirt = hang(tee, legs, P, J, to_blender, wide=1.20, long=0.045, sleeve=0.14)
+    shirt = close_sleeves(hang(tee, legs, P, J, to_blender, wide=1.20, long=0.045, sleeve=0.14), J)
     fallen = part_of(shirt)
     neck = gear.collar(tee, J)
     hat, grille, hidden = gear.helmet(P)
@@ -281,7 +342,7 @@ def fielding(bones):
     bones['bowler'] = bone_data(J, toe, kn, P['at'])
     legs = loosen(parts['trousers'], J, 0.14)
     tee = sleeves_on_arms(parts['shirt'], J)
-    shirt = hang(tee, legs, P, J, to_blender, wide=1.20, long=0.03, sleeve=0.14, seed=4)
+    shirt = close_sleeves(hang(tee, legs, P, J, to_blender, wide=1.20, long=0.03, sleeve=0.14, seed=4), J)
     fallen = part_of(shirt)
     parts['skin'] = no_upper_arms(parts['skin'], fallen, J)
     neck = gear.collar(tee, J)
@@ -348,7 +409,7 @@ def umpire(bones):
     parts, J, toe, kn, P = man(mix, 1.74, LOOSE, 'short01', '009')
     bones['umpire'] = bone_data(J, toe, kn, P['at'])
     legs, tee = loosen(parts['trousers'], J, 0.14), sleeves_on_arms(parts['shirt'], J)
-    shirt = hang(tee, legs, P, J, to_blender, wide=1.16, long=0.02, sleeve=0.13, gust=6, seed=8)
+    shirt = close_sleeves(hang(tee, legs, P, J, to_blender, wide=1.16, long=0.02, sleeve=0.13, gust=6, seed=8), J)
     fallen = part_of(shirt)
     parts['skin'] = no_upper_arms(parts['skin'], fallen, J)
     neck = gear.collar(tee, J, tall=0.028)

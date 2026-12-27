@@ -10,7 +10,10 @@
  */
 import type { BodySide } from '@mp/game-kit';
 import {
+  about,
   add,
+  carry,
+  clamp,
   cross,
   facing,
   fist,
@@ -90,12 +93,12 @@ const top: Pose = {
   lean: [0.29, 0.0],
   front: [0.07, 0.27, 1.25, 0.1],
   back: [0.06, -0.21, 1.6, 0],
-  grip: [0.17, 1.12, -0.24],
+  grip: [0.29, 1.07, -0.3],
   bat: [0.3, 0.78, -0.55],
   face: [0.6, -0.45, -0.6],
   look: bowlerFace,
   topElbow: [0.9, -0.15, 0.45],
-  lowElbow: [-0.55, -0.95, 0.1],
+  lowElbow: [-1, -0.45, 0.1],
 };
 /** Presses forward just before the ball arrives. */
 const stride: Pose = {
@@ -540,6 +543,10 @@ export class Batsman {
 
 /** Half the way between the two hands on the handle. */
 export const handsApart = 0.055;
+/** How far a hand may turn round the handle to go with its arm, and how far a wrist bends, radians. */
+const [slipMost, bendMost] = [1.1, 0.65];
+/** The elbows among the bones (`body.ts`). */
+const elbow = { L: 7, R: 15 } as const;
 /** How the palms lie round the handle, away from square to the face (radians). */
 const palmTurn = { top: 0.55, low: 0.35 } as const;
 
@@ -591,18 +598,27 @@ export function batterFigure(
     add(add([0, 0, 0], face, s * Math.cos(a)), across, Math.sin(a));
   let grip = own(pose.grip);
   let made: ReturnType<typeof solve>;
+  // Where each forearm points; the first time from the shoulder, then from the elbow just found.
+  let elbows: Record<'L' | 'R', Vec> | null = null;
   for (let i = 0; ; i++) {
-    const hold = (s: 'L' | 'R', k: number, p: Vec, from: Vec) => {
+    const hold = (s: 'L' | 'R', k: number, p: Vec, shoulder: Vec) => {
       const at = add(grip, bat, k);
       let hand = holding(build, s, bat, p);
       // The handle lies aslant in the fingers: the hand goes some way with the arm.
-      const arm = unit(sub(at, from));
+      const arm = unit(sub(at, elbows?.[s] ?? shoulder));
       const long = unit([
         -2 * (hand[0] * hand[1] - hand[2] * hand[3]),
         -(1 - 2 * (hand[0] ** 2 + hand[2] ** 2)),
         -2 * (hand[1] * hand[2] + hand[0] * hand[3]),
       ]);
-      hand = mul(swingTo(long, arm, 0.5, 0.5), hand);
+      // First round the handle, as far as a glove may slip unseen, then a bend of the wrist.
+      const [u, v] = [long, arm].map((q) => unit(add(q, bat, -dot(q, bat)))) as [Vec, Vec];
+      const round = Math.atan2(dot(cross(u, v), bat), dot(u, v));
+      const slip = about(bat, clamp(round * 0.85, -slipMost, slipMost));
+      const slipped = carry(slip, long);
+      const bend = Math.acos(clamp(dot(slipped, arm), -1, 1));
+      const share = bend < 1e-3 ? 0 : 1 - (bendMost * Math.tanh(bend / bendMost)) / bend;
+      hand = mul(swingTo(slipped, arm, share), mul(slip, hand));
       return { at, hand };
     };
     const neck = add(add(hips, [0, 0.12, 0]), trunk, 0.4);
@@ -625,6 +641,7 @@ export function batterFigure(
     );
     // Both hands must really be on the handle: if one is not, the bat comes a little closer.
     const at = placed(made, build);
+    elbows = { L: at.at[elbow.L]!, R: at.at[elbow.R]! };
     const [gapL, gapR] = [sub(fist(at, build, 'L'), t.at), sub(fist(at, build, 'R'), l.at)];
     if (i >= 3 || Math.max(size(gapL), size(gapR)) < 0.004) break;
     grip = add(grip, size(gapL) > size(gapR) ? gapL : gapR, 1.05);

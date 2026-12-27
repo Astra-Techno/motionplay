@@ -378,13 +378,13 @@ export async function ground(stage: Stage, from?: Loads) {
 
     // The puff and the sparks of a hit grow and are gone.
     const age = phase === 'shot' ? over!.shotAge : 9;
-    flash.isVisible = age < 0.32 && !!over?.shot;
+    flash.isVisible = age < 0.26 && !!over?.shot;
     if (flash.isVisible) {
       const from = over!.shot!.from;
       flash.position.set(from.x, from.y, from.z - 0.2);
-      flash.scaling.setAll(0.35 + 0.75 * (1 - (1 - age / 0.32) ** 3));
+      flash.scaling.setAll(0.3 + 0.5 * (1 - (1 - age / 0.26) ** 3));
       flashColour.emissiveColor = Color3.FromHexString(colours[over!.results.at(-1)!.verdict]);
-      flashColour.alpha = Math.min(1, (0.32 - age) / 0.24);
+      flashColour.alpha = Math.min(1, (0.26 - age) / 0.2);
     }
     moveCamera(dt, v, m);
     place.showScreen(!v.preview);
