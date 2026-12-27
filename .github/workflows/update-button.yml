@@ -119,20 +119,6 @@ jobs:
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 30 adb logcat -d | grep -E ' (MotionPlay|AndroidRuntime|InstallStaging|InstallStart|PackageInstaller) *:' | tail -50 || true
-      - name: Small pictures in the log
-        if: always()
-        run: |
-          pip install --quiet --break-system-packages pillow
-          python3 - <<'EOF'
-          import base64, glob, io
-          from PIL import Image
-          for f in sorted(glob.glob('shots/*.png')):
-              p = Image.open(f).convert('RGB')
-              p.thumbnail((900, 900))
-              b = io.BytesIO()
-              p.save(b, 'JPEG', quality=60)
-              print('PICTURE', f[6:-4], base64.b64encode(b.getvalue()).decode())
-          EOF
       - uses: actions/upload-artifact@v5
         if: always()
         with:
