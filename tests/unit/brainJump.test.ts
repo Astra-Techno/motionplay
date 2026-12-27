@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seededRandom } from '../../packages/game-kit/src/game/runtime';
-import { Chooser, tuning, type Lane } from '../../apps/web/src/games/brain-jump/choose';
+import { Chooser, tuned, tuning, type Lane } from '../../apps/web/src/games/brain-jump/choose';
 import {
   Deck,
   check,
@@ -330,6 +330,90 @@ describe('stepping to a board and raising a hand', () => {
     for (let t = 4000; t < 9000; t += 50)
       answered ||= chooser.advance(0.05, body(t, t % 1000 < 400)).answered;
     expect(answered).toBe(false);
+  });
+
+  describe('readings that stop coming', () => {
+    /** Readings every `every` ms until `silent`, then the last one stays for ever. */
+    const frozen = (every: number, silent: number, jump = false) => {
+      const chooser = new Chooser();
+      let answeredAt: number | null = null;
+      for (let t = 0; t < silent + 4000; t += 16) {
+        const at = Math.floor(Math.min(t, silent) / every) * every;
+        if (jump && at === 2000 && chooser.lane === 0) chooser.jumped(0);
+        const c = chooser.advance(0.016, {
+          timestampMs: at,
+          sideways: 0,
+          raised: !jump && at >= 2000 ? 'right' : null,
+          airborne: jump && at >= 2000 && at < 2300,
+        });
+        if (c.answered) answeredAt ??= t;
+      }
+      return answeredAt;
+    };
+    it('never answer: the hand was seen once or twice, and then the picture froze', () => {
+      for (const every of [33, 50, 143, 250])
+        for (const seenFor of [0, 0.3])
+          expect(frozen(every, 2000 + every + seenFor * 1000), `${every} ${seenFor}`).toBeNull();
+    });
+    it('still answer once the camera has seen the hand for long enough', () => {
+      for (const every of [33, 50, 143, 250]) {
+        const at = frozen(every, 4000);
+        expect(at).toBeGreaterThan(2000 + tuning.hold * 1000 - 20);
+        expect(at).toBeLessThan(2000 + tuning.hold * 1000 + 2 * every + 40);
+      }
+    });
+    it('do not finish a jump either', () => {
+      expect(frozen(50, 2350, true)).toBeNull();
+      expect(frozen(50, 4000, true)).not.toBeNull();
+    });
+    it('take the hand down first after the child was out of the picture', () => {
+      const chooser = new Chooser();
+      const seen = (t: number, raised: boolean, there = true) =>
+        chooser.advance(0.05, {
+          timestampMs: t,
+          sideways: there ? 0.8 : 0,
+          raised: raised ? 'left' : null,
+          airborne: false,
+          seen: there,
+        });
+      let t = 0;
+      for (; t < 1500; t += 50) seen(t, false);
+      expect(chooser.lane).toBe(1);
+      for (; t < 1900; t += 50) seen(t, true);
+      for (; t < 2500; t += 50) expect(seen(t, false, false)).toMatchObject({ lane: 1, hold: 0 });
+      let answered = false;
+      for (; t < 5000; t += 50) answered ||= seen(t, true).answered;
+      expect(answered).toBe(false);
+      for (; t < 5500; t += 50) seen(t, false);
+      for (; t < 7000; t += 50) answered ||= seen(t, true).answered;
+      expect(answered).toBe(true);
+    });
+  });
+
+  it('can be set for a small child, or for one who waves a lot', () => {
+    const steps = (tune: ReturnType<typeof tuned>, x: number) => {
+      const chooser = new Chooser(tune);
+      for (let t = 0; t < 1000; t += 50)
+        chooser.advance(0.05, { timestampMs: t, sideways: x, raised: null, airborne: false });
+      let t = 1000;
+      while (t < 5000) {
+        const c = chooser.advance(0.05, {
+          timestampMs: t,
+          sideways: x,
+          raised: 'left',
+          airborne: false,
+        });
+        if (c.answered) break;
+        t += 50;
+      }
+      return { lane: chooser.lane, after: t - 1000 };
+    };
+    expect(steps(tuned('small'), 0.4).lane).toBe(1);
+    expect(steps(tuned(), 0.4).lane).toBe(0);
+    expect(steps(tuned('big'), 0.6).lane).toBe(0);
+    expect(steps(tuned('normal', 'short'), 0).after).toBeLessThan(600);
+    expect(steps(tuned('normal', 'long'), 0).after).toBeGreaterThanOrEqual(1200);
+    expect(tuned()).toMatchObject({ enter: tuning.enter, exit: tuning.exit, hold: tuning.hold });
   });
 
   it('stays at a board through small movements, and stands there for as long as it takes', () => {

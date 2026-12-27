@@ -187,7 +187,13 @@ export default defineGame({
       const dt = ms / 1000;
       lesson.advance(dt, speaker.talking).forEach(happened);
       if (body) {
-        const now = chooser.advance(dt, player);
+        const now = chooser.advance(dt, {
+          timestampMs: player.timestampMs,
+          sideways: player.sideways,
+          raised: player.raised,
+          airborne: player.airborne,
+          seen: player.hint === 'ok',
+        });
         lane = now.lane;
         hud.hold = lesson.open ? now.hold : 0;
         if (now.answered) answer(now.lane);
