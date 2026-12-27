@@ -17,6 +17,7 @@ import {
   saveGraphicsMode,
   type GraphicsMode,
 } from '../stage/graphics';
+import { voiceSettings } from '../voice/settings';
 import MenuBackdrop from './MenuBackdrop.vue';
 import OptionRow from './OptionRow.vue';
 import PhoneCameraPanel from './PhoneCameraPanel.vue';
@@ -49,6 +50,20 @@ const graphicsNote = computed(() => {
 const sound = ref(!readMuted());
 watch(sound, (on) => saveMuted(!on));
 const test = computed({ get: () => trackingTestShown.value, set: showTrackingTest });
+
+/** Every game's voice: Moti's language and how loud it is; off, the words are only shown. */
+const motiVolume = computed({
+  get: () => (voiceSettings.volume === 0 ? 0 : voiceSettings.volume < 0.8 ? 0.5 : 1),
+  set: (v: number) => void (voiceSettings.volume = v),
+});
+const motiLanguage = computed({
+  get: () => voiceSettings.language,
+  set: (v) => void (voiceSettings.language = v),
+});
+const subtitles = computed({
+  get: () => voiceSettings.subtitles,
+  set: (v: boolean) => void (voiceSettings.subtitles = v),
+});
 
 const ON_OFF = [
   { value: true, label: 'On' },
@@ -95,6 +110,31 @@ onMounted(() => remote.focusPrimary());
         ]"
       />
       <OptionRow v-model="sound" label="Sound" testid="sound" :options="ON_OFF" />
+      <OptionRow
+        v-model="motiLanguage"
+        label="Moti speaks"
+        testid="moti-language"
+        :options="[
+          { value: 'ta', label: 'தமிழ்', testid: 'moti-ta' },
+          { value: 'en', label: 'English', testid: 'moti-en' },
+        ]"
+      />
+      <OptionRow
+        v-model="motiVolume"
+        label="Moti's voice"
+        testid="moti-volume"
+        :options="[
+          { value: 1, label: 'Loud' },
+          { value: 0.5, label: 'Soft' },
+          { value: 0, label: 'Off' },
+        ]"
+      />
+      <OptionRow
+        v-model="subtitles"
+        label="Show Moti's words"
+        testid="subtitles"
+        :options="ON_OFF"
+      />
       <OptionRow
         v-model="test"
         label="Tracking test numbers"

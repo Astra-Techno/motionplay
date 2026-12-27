@@ -1,5 +1,5 @@
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { defineGame, getVoice } from '@mp/game-kit';
+import { defineGame, mouthOpen, sharedVoice, voiceSettings } from '@mp/game-kit';
 import faceUrl from '../dance-twin/art/face.png';
 import knitUrl from '../dance-twin/art/knit.png';
 import twinUrl from '../dance-twin/art/twin.bin?url';
@@ -16,7 +16,7 @@ import { hud, settings, wishes } from './hud';
 import { Lesson } from './lesson';
 import { Moti, type Act } from './moti';
 import { createYard, laneX, standAt } from './stage';
-import { createSpeaker, playClip, voiceClips } from './voice';
+import { createSpeaker, voiceClips } from './voice';
 import { linesOf } from './words';
 
 /** Moti's own metres to the stage's units. */
@@ -57,11 +57,10 @@ export default defineGame({
     twin.root.rotation.y = Math.PI; // towards the child
 
     const speaker = createSpeaker({
-      voice: getVoice(),
+      ...sharedVoice(),
       clips: voiceClips,
       language: () => settings.language,
-      muted: () => game.muted,
-      play: playClip,
+      muted: () => game.muted || voiceSettings.volume === 0,
     });
     /** Shows a line, and says it or what stands for it. */
     const say = (key: string, ...spoken: string[]) => {
@@ -280,7 +279,9 @@ export default defineGame({
       joy = Math.max(0, joy - dt);
       twin.root.scaling.setAll(big);
       twin.root.position.set(x, standAt, front ? 0 : 0.1);
+      const talk = mouthOpen();
       twin.update({
+        ...(talk !== null ? { talk } : {}),
         dt,
         pose: now.pose,
         jump: now.jump,

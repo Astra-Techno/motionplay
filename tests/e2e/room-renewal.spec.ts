@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PLAY_URL, expectPlaygroundOnPhone, pairLink } from './helpers/pairing';
+import { PLAY_URL, contexts, expectPlaygroundOnPhone, pairLink } from './helpers/pairing';
 
 /**
  * Runs against a production server whose unpaired rooms expire after a few
@@ -30,11 +30,7 @@ test('the phone stays away until the room expires: the game shows the new QR and
   baseURL,
 }) => {
   test.setTimeout(150_000);
-  const desktopCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  const phoneCtx = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    permissions: ['camera'],
-  });
+  const { desktopCtx, phoneCtx } = await contexts(browser);
   try {
     const desktop = await desktopCtx.newPage();
     const tokens = watchRoomTokens(desktop);

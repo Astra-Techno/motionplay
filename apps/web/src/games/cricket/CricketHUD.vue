@@ -15,7 +15,8 @@ import { chase, ordinal, shownOnBoard } from './board';
 import { settings, type HandChoice } from './settings';
 import { onBar, viewFromMs, viewToMs } from './explain';
 import { kmh } from './flight';
-import { motiSays } from './moti';
+import { voiceSettings } from '@mp/game-kit';
+import { motiSays, shouts } from './moti';
 import { ballsInTest, contactMs, flightMs, perfectMs, type Pace } from './over';
 
 const props = defineProps<{
@@ -62,9 +63,10 @@ const card = computed<BallRow | null>(() =>
     ? (hud.rows.at(-1) ?? null)
     : null,
 );
-const moti = computed(() =>
-  card.value ? motiSays(card.value.result.runs, card.value.said.why) : null,
-);
+const moti = computed(() => {
+  const key = card.value && motiSays(card.value.result.runs, card.value.said.why);
+  return key ? shouts[key][voiceSettings.language] : null;
+});
 /** The camera's own sign: is the player being followed, hands and all? */
 const sign = computed(() => {
   if (hud.hands === 'ok')
@@ -336,7 +338,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
           <span>{{ power }}%</span>
         </div>
       </div>
-      <p v-if="moti" class="moti" lang="ta" data-testid="cricket-moti">
+      <p v-if="moti" class="moti" :lang="voiceSettings.language" data-testid="cricket-moti">
         <b>{{ moti.shout }}</b>{{ moti.rest }}
       </p>
     </template>

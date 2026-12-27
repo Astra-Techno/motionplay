@@ -677,6 +677,30 @@ body {
 }
 
 /* Why the camera is slow and what helps, between rounds while the player is seen. */
+/* What Moti says, for whoever can't hear it. */
+.subtitle {
+  position: absolute;
+  bottom: max(1rem, 3.2vh);
+  left: 50%;
+  z-index: 6;
+  width: max-content;
+  max-width: min(44rem, 76vw);
+  margin: 0;
+  padding: 0.34em 0.95em 0.28em;
+  font-size: clamp(1rem, 3.1vmin, 2rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  color: #fff;
+  pointer-events: none;
+  background: rgb(18 10 40 / 0.82);
+  border-radius: 0.7em;
+  transform: translateX(-50%);
+}
+.in-show .subtitle {
+  bottom: calc(8.5vh + 0.8rem);
+}
 .camera-notice {
   position: absolute;
   left: 50%;

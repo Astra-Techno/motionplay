@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { kmh } from '../../apps/web/src/games/cricket/flight';
 import { ground } from '../../apps/web/src/games/cricket/ground';
 import { batterKit, bowlerKit, dress } from '../../apps/web/src/games/cricket/kit';
-import { motiSays } from '../../apps/web/src/games/cricket/moti';
+import { motiLines, motiSays, shouts } from '../../apps/web/src/games/cricket/moti';
 import { flightMs, Over } from '../../apps/web/src/games/cricket/over';
 import { Sculpt } from '../../apps/web/src/games/cricket/sculpt';
 import { parseModel } from '../../apps/web/src/games/wall-volley/model';
@@ -74,10 +74,13 @@ describe('the look of the cricket game', () => {
   });
 
   it('lets Moti joke about the shots and about misses, never about a lost camera', () => {
-    expect(motiSays(6, 'hit')?.shout).toContain('அடேங்கப்பா');
-    expect(motiSays(4, 'hit')?.shout).toContain('சூப்பரு');
+    expect(motiSays(6, 'hit')).toBe('six');
+    expect(shouts.six.ta.shout).toContain('அடேங்கப்பா');
+    expect(motiSays(4, 'hit')).toBe('four');
+    expect(motiLines.four.ta).toContain('சூப்பரு');
     expect(motiSays(2, 'hit')).toBeNull();
-    expect(motiSays(0, 'tooLate')?.rest).toContain('கொசு');
+    expect(motiSays(0, 'tooLate')).toBe('miss');
+    expect(shouts.miss.ta.rest).toContain('கொசு');
     for (const why of ['playerLost', 'handsHidden', 'handsApart', 'fewReadings'] as const)
       expect(motiSays(0, why)).toBeNull();
   });

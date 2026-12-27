@@ -44,6 +44,8 @@ import { nextGame, rotationOf } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
 import { notePlayed } from '../game/recent';
 import { getVoice } from '../input/voice';
+import { stopClips } from '../voice/clip';
+import { speakingNow } from '../voice/speaking';
 import {
   showTrackingTest,
   trackingTestShown,
@@ -255,11 +257,16 @@ function freshStart(): void {
   runtime.reset();
   showRound(runtime.getView());
 }
+/** Nobody speaks on: the sound is off, or nobody is there to hear it. */
+function quietVoice(): void {
+  getVoice().cancel();
+  stopClips();
+}
 /** The organiser stops everything at once, and lets it go on. */
 function hold(on: boolean): void {
   held.value = on;
   sounds.setHeld(on);
-  if (on) getVoice().cancel();
+  if (on) quietVoice();
   // A round that was running waits for its player, and counts down before it goes on.
   runtime?.pause();
   if (runtime) showRound(runtime.getView());
@@ -531,6 +538,7 @@ function toggleSound(event?: MouseEvent): void {
   (event?.currentTarget as HTMLElement | undefined)?.blur();
   sounds.setMuted(!sounds.muted);
   muted.value = sounds.muted;
+  if (sounds.muted) quietVoice();
 }
 
 /** 3-2-1-go, and the music of the phase. */
@@ -715,7 +723,7 @@ function toggleMenu(e: MouseEvent): void {
 }
 /** Nothing speaks on while the app is in the background. */
 function onHidden(): void {
-  if (document.hidden) getVoice().cancel();
+  if (document.hidden) quietVoice();
 }
 
 /** A focused button or link keeps its own keys. */
@@ -1021,6 +1029,15 @@ onBeforeUnmount(() => {
     <p v-if="round.phase === 'playing'" class="round-time" data-testid="round-time">
       <span class="time-value">{{ secondsLeft }}</span>
       <small data-testid="score">{{ score }} {{ scoreName }}</small>
+    </p>
+    <p
+      v-if="speakingNow?.text"
+      class="subtitle"
+      data-testid="subtitle"
+      :lang="speakingNow.language"
+      aria-live="off"
+    >
+      {{ speakingNow.text }}
     </p>
     <p v-if="message && round.phase === 'playing'" class="game-message" data-testid="message">
       {{ message }}

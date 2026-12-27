@@ -1,4 +1,11 @@
-import { defineGame, getVoice, nameFromSpeech, exhibition } from '@mp/game-kit';
+import {
+  defineGame,
+  exhibition,
+  getVoice,
+  nameFromSpeech,
+  sharedVoice,
+  voiceSettings,
+} from '@mp/game-kit';
 import { arena } from './arena';
 import { Rally, courtX, courtHalf, type Effect, type Vec } from './rally';
 import { NO_POSE, measure, readPose, shotsOf, usualFit, type PoseRead } from './poses';
@@ -12,7 +19,7 @@ import { Practice } from './practice';
 import { Dance } from './dance';
 import { danceSong, fullBandRally, instruments, rallySong } from './songs';
 import { addRound, isOver, newBattle, roundOf, teamUp, teamWear, teams, winner } from './teams';
-import { createSpeaker, playClip } from './speaker';
+import { createSpeaker } from './speaker';
 import { voiceClips } from './voiceClips';
 import { settings } from './settings';
 import {
@@ -93,11 +100,11 @@ export default defineGame({
     // ---- The voice.
     const deviceVoice = getVoice();
     const speaker = createSpeaker({
-      voice: deviceVoice,
+      ...sharedVoice(),
       clips: voiceClips,
       choice: () => settings.voice,
-      muted: () => game.muted,
-      play: playClip,
+      muted: () => game.muted || voiceSettings.volume === 0,
+      subtitles: () => settings.voice !== 'off' && voiceSettings.subtitles,
     });
     const voice = new Announcer(speaker.speak, speaker.stop, () => performance.now());
     const guide = new Guide(voice);

@@ -385,7 +385,8 @@ public class MainActivity extends ComponentActivity
                     break;
                 case "say":
                     page = reply;
-                    voice.say(m.optInt("id"), m.optString("text"), m.optString("lang", "en-IN"));
+                    voice.say(m.optInt("id"), m.optString("text"), m.optString("lang", "en-IN"),
+                            (float) m.optDouble("volume", 1));
                     break;
                 case "listen":
                     page = reply;

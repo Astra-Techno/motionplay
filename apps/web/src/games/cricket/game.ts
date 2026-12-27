@@ -1,4 +1,10 @@
-import { defineGame, type BatLook, type BodySide, type SwingReading } from '@mp/game-kit';
+import {
+  createMoti,
+  defineGame,
+  type BatLook,
+  type BodySide,
+  type SwingReading,
+} from '@mp/game-kit';
 // Wall Volley's sculpted player and sounds, so there is one copy of each.
 import { parseModel, type PlayerModel } from '../wall-volley/model';
 import playerUrl from '../wall-volley/art/player.bin?url';
@@ -20,8 +26,10 @@ import { ground } from './ground';
 import { hud, type Trace } from './hud';
 import { Over, ballsInTest, runUpMs, strikeMs, type BallResult } from './over';
 import { settings } from './settings';
+import { motiLines, motiSays, shouts } from './moti';
 import { PaceMeter } from './pace';
 import { Steady } from './steady';
+import { voiceClips } from './voice';
 import CricketHUD from './CricketHUD.vue';
 
 async function loadPlayer(): Promise<PlayerModel | null> {
@@ -108,6 +116,13 @@ export default defineGame({
     /** Readings of the round, and those with a real bat in them. */
     let reads = { all: 0, bat: 0, last: 0, lastBat: 0 };
     let wasPaused = false;
+    const moti = createMoti({
+      lines: motiLines,
+      clips: voiceClips,
+      muted: () => game.muted,
+      ownWords: (key) => key in shouts,
+    });
+    let lastCalled = false;
     /** Claps and rockets still to come: on the test's clock. */
     let clapped = 0;
     let rockets: number[] = [];
@@ -195,6 +210,10 @@ export default defineGame({
             if (r.verdict === 'missed') game.playSound('groan', { volume: 0.55 });
             open.push({ n: r.n, until: r.arrival + r.delay + 1200 + over!.camera.ageMs });
             show(r);
+            const said = hud.rows.at(-1)?.said;
+            const shout = said && motiSays(r.runs, said.why);
+            // The joke about mosquitoes is funny now and then, not after every ball.
+            if (shout) moti.say(shout, { level: 'call', gapMs: shout === 'miss' ? 14_000 : 0 });
           },
         },
       );
@@ -202,8 +221,9 @@ export default defineGame({
     }
 
     game.onRoundStart(() => {
-      wasPaused = false;
+      wasPaused = lastCalled = false;
       newTest();
+      moti.say('start', { level: 'call' });
     });
     game.onAnyMove((m) => {
       if (m.type !== 'swing') return;
@@ -268,6 +288,8 @@ export default defineGame({
         healthAt = 0;
         health.push(game.health);
       }
+      if (hud.ball === ballsInTest && over.phase === 'wait' && !lastCalled)
+        lastCalled = moti.say('lastBall', { level: 'call', waitMs: 1200 });
       if (over.phase !== 'runup') clapped = 0;
       else if (clapped < clapsAt.length && over.age >= clapsAt[clapped]!) {
         game.playSound('clap', {
@@ -390,6 +412,7 @@ export default defineGame({
         balls,
       });
       game.playSound('win', { volume: 0.5 });
+      moti.say('done', { level: 'must', waitMs: 4000 });
     });
 
     // The kit reads swings with the hand that was chosen on the start screen.
@@ -412,6 +435,7 @@ export default defineGame({
     return () => {
       window.removeEventListener('keydown', poke, true);
       window.removeEventListener('pointerdown', poke, true);
+      moti.dispose();
       view.dispose();
     };
   },

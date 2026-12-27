@@ -137,13 +137,14 @@ final class Voice implements TextToSpeech.OnInitListener {
         }
     }
 
-    void say(int id, String text, String lang) {
+    void say(int id, String text, String lang, float volume) {
         if (!ttsReady || text == null || text.isEmpty()) {
             sink.send(PoseJson.voice("spoken", id, null, null));
             return;
         }
         useLanguage(lang == null || lang.isEmpty() ? "en-IN" : lang);
         Bundle params = new Bundle();
+        params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0f, Math.min(1f, volume)));
         tts.speak(text.length() > 300 ? text.substring(0, 300) : text,
                 TextToSpeech.QUEUE_FLUSH, params, Integer.toString(id));
     }

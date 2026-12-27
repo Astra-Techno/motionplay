@@ -1,14 +1,16 @@
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { defineGame } from '@mp/game-kit';
+import { createMoti, defineGame, mouthOpen } from '@mp/game-kit';
 import DanceHUD from './DanceHUD.vue';
 import { Dancer } from './dancer';
 import { Power } from './guest';
 import { hud, look } from './hud';
+import { lines, type DanceLine } from './lines';
 import { instruments, roundSeconds, twinSong } from './song';
 import { createDanceStage, standAt } from './stage';
 import { parseTwin } from './twin/model';
 import { mirror, steps } from './twin/steps';
 import { createTwin } from './twin/twin';
+import { voiceClips } from './voice';
 import faceUrl from './art/face.png';
 import knitUrl from './art/knit.png';
 import twinUrl from './art/twin.bin?url';
@@ -22,6 +24,10 @@ const [stride, farthest] = [1.5, 3.6];
 /** Results stay this long after the guest has gone (s). */
 const restAfter = 12;
 const words = ['', 'NICE!', 'WOW!', 'DANCE STAR!'];
+const praise: readonly DanceLine[] = ['nice', 'nice', 'wow', 'star'];
+/** Somebody who stands still this long (s) is asked to move; Moti greets a guest this often (s). */
+const stillFor = 7;
+const helloEvery = 45;
 
 async function load(url: string): Promise<ArrayBuffer> {
   const response = await fetch(url);
@@ -56,6 +62,9 @@ export default defineGame({
     let mood = 0;
     let joy = 0;
     let gone = 0;
+    const moti = createMoti({ lines, clips: voiceClips, muted: () => game.muted });
+    let still = 0;
+    let sinceHello = helloEvery;
     let worn = look.value;
     let band = false;
     twin.wear(worn);
@@ -64,7 +73,7 @@ export default defineGame({
     game.onRoundStart(() => {
       power.reset();
       dancer.reset();
-      mood = 0;
+      mood = still = 0;
       hud.stars = 0;
       hud.rested = false;
       // The song begins again with the dance, on its first beat.
@@ -85,7 +94,10 @@ export default defineGame({
         band = true;
         game.band.play(twinSong);
         game.showMessage('DANCE!', 1300);
+        moti.say('dance', { level: 'call' });
       }
+      still = twin.energy > 0.12 ? 0 : still + ms / 1000;
+      if (still > stillFor && moti.say('move', { gapMs: 12_000 })) still = 0;
       const lit = power.advance(ms / 1000, twin.energy);
       if (!lit) return;
       game.addScore(1);
@@ -93,6 +105,7 @@ export default defineGame({
       joy = 1.6;
       stage.confetti(x, lit === 3);
       game.showMessage(words[lit]!, 1300);
+      moti.say(praise[lit]!, { level: 'call' });
       game.playSound('good', { volume: 0.55, rate: 0.9 + 0.1 * lit });
     });
     game.onRoundEnd(() => {
@@ -101,6 +114,7 @@ export default defineGame({
       gone = 0;
       stage.confetti(x, true);
       game.playSound('win', { volume: 0.55 });
+      moti.say('done', { level: 'must', waitMs: 2500 });
     });
     game.onAnyFrame((ms, player) => {
       const dt = ms / 1000;
@@ -112,6 +126,12 @@ export default defineGame({
       const beat = game.band.beat ?? 0;
       const now = dancer.advance(dt, beat, body ? player : null, phase === 'paused');
       hud.copying = now.copying;
+      sinceHello += dt;
+      if (phase === 'ready' && body && now.copying && sinceHello > helloEvery) {
+        sinceHello = 0;
+        moti.say('hello');
+      }
+      const talk = mouthOpen();
       if (phase === 'finished') {
         gone = now.copying || !body ? 0 : gone + dt;
         if (gone > restAfter) hud.rested = true;
@@ -129,6 +149,7 @@ export default defineGame({
         squat: now.squat,
         x: x / size,
         turn: Math.PI,
+        ...(talk !== null ? { talk } : {}),
         ...(joy > 0 ? { joy: 1 } : {}),
       });
       mood += (twin.energy - mood) * (1 - Math.exp(-dt / 2));
@@ -145,6 +166,7 @@ export default defineGame({
     });
     return () => {
       game.band.play(null);
+      moti.dispose();
       twin.dispose();
     };
   },

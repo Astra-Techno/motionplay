@@ -2,20 +2,11 @@
  * Everything Moti says and the screens show, in English and Tamil. Short spoken Tamil, the way one
  * talks to a child. A line's key is also the file name of its recording (see `voice.ts`).
  */
+import { spokenIn as languageOf, type Language, type VoiceLine } from '@mp/game-kit';
 import { questions, type Question } from './content';
 
-export type Language = 'en' | 'ta';
-export const localeOf: Readonly<Record<Language, string>> = { en: 'en-IN', ta: 'ta-IN' };
-
-export interface Words {
-  readonly en: string;
-  readonly ta: string;
-  /** What is said, where it differs from what is shown. */
-  readonly enSaid?: string;
-  readonly taSaid?: string;
-  /** English words that stay English in Tamil too ("A for apple"): said in English in both. */
-  readonly only?: 'en';
-}
+export { localeOf, type Language } from '@mp/game-kit';
+export type Words = VoiceLine;
 
 /** Moti's lines that belong to no question. */
 export const motiLines = {
@@ -72,7 +63,8 @@ export function linesOf(q: Question): { tell?: string; ask: string; yes: string 
   return { ask: `ask_${q.id}`, yes: `yes_${q.id}` };
 }
 /** The language a line is said in. */
-export const spokenIn = (key: string, language: Language): Language => lines[key]?.only ?? language;
+export const spokenIn = (key: string, language: Language): Language =>
+  languageOf(lines[key], language);
 
 export const shown = (key: string, language: Language): string => lines[key]?.[language] ?? '';
 export const said = (key: string, language: Language): string => {

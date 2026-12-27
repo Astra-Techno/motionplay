@@ -10,7 +10,7 @@ export const SMALL = { width: 640, height: 360 };
 export async function smoothPicture(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
     const key = 'motionplay.graphics.v1';
-    localStorage.getItem(key) ?? localStorage.setItem(key, '{"mode":"tv"}');
+    if (!localStorage.getItem(key)) localStorage.setItem(key, '{"mode":"tv"}');
   });
 }
 

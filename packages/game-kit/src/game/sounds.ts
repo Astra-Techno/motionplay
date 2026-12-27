@@ -3,9 +3,11 @@
  * rounds. Silent until the browser allows audio (after the first click or key), and never a reason
  * for a game to fail: a missing file or audio device only means no sound.
  */
+import { watch } from 'vue';
 import type { SessionPhase } from '@mp/motion-core';
 import { createBand, type Band } from './band';
 import type { PlayOptions, SoundName } from './types';
+import { speakingNow } from '../voice/speaking';
 import goUrl from '../../assets/sounds/go.ogg?url';
 import goodUrl from '../../assets/sounds/good.ogg?url';
 import hitUrl from '../../assets/sounds/hit.ogg?url';
@@ -38,6 +40,8 @@ const MIX: Readonly<Record<SessionPhase, readonly [level: number, tone: number]>
   paused: [0.3, 500],
   finished: [0.55, 1800],
 };
+/** The music steps back this far while somebody speaks. */
+const UNDER_VOICE = 0.34;
 const MAX_AT_ONCE = 16;
 
 export interface Sounds {
@@ -139,9 +143,16 @@ export function createSounds(): Sounds {
   function mix(seconds: number): void {
     if (!ctx || !musicGain || !musicTone) return;
     const [level, tone] = MIX[phase];
-    musicGain.gain.setTargetAtTime(level * MUSIC_LEVEL, ctx.currentTime, seconds);
+    const under = speakingNow.value?.heard ? UNDER_VOICE : 1;
+    musicGain.gain.setTargetAtTime(level * MUSIC_LEVEL * under, ctx.currentTime, seconds);
     musicTone.frequency.setTargetAtTime(tone, ctx.currentTime, seconds);
   }
+
+  // Down quickly when a voice begins, back up gently after it.
+  const unduck = watch(
+    () => speakingNow.value?.heard === true,
+    (speaks) => mix(speaks ? 0.06 : 0.35),
+  );
 
   // ---- The band: notes are started ahead of time on the audio clock.
   let bandGain: GainNode | null = null;
@@ -233,6 +244,7 @@ export function createSounds(): Sounds {
     },
     dispose(): void {
       disposed = true;
+      unduck();
       band.dispose();
       window.removeEventListener('pointerdown', wake);
       window.removeEventListener('keydown', wake);
