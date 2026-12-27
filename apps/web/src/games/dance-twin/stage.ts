@@ -23,6 +23,7 @@ import type { Stage } from '@mp/game-kit';
 export const standAt = -3.3;
 const floorAt = -3.72;
 const middle = 0.4;
+const deepBlue = '#1f1748';
 const archColours = ['#ff6f61', '#ffc145', '#2fc9bd'] as const;
 const confettiColours = ['#ff6f61', '#ffc145', '#2fc9bd', '#8f7bff', '#ff8fc4', '#ffffff'];
 const add = 1; // Constants.ALPHA_ADD
@@ -42,6 +43,8 @@ export interface StageFrame {
   /** Where the twin stands and how far it is off the floor. */
   readonly x: number;
   readonly lift: number;
+  /** Where the twin's feet are; its platform, or the bottom of the camera's picture. */
+  readonly floor?: number;
 }
 
 /** A flat mesh from points with their own colours. */
@@ -130,7 +133,8 @@ export function createDanceStage(stage: Stage) {
   const low = stage.isLowDetail();
   stage.usePerspective();
   stage.useGlow(false);
-  scene.clearColor.set(0.09, 0.06, 0.2, 1);
+  // Beyond the wall and the floor, on an upright phone: the same evening blue.
+  scene.clearColor = hex(deepBlue).toColor4(1);
   const fill = scene.getLightByName('fill') as HemisphericLight | null;
   if (fill) {
     fill.direction = new Vector3(0.1, 1, -0.35);
@@ -169,7 +173,7 @@ export function createDanceStage(stage: Stage) {
 
   // ---- The room: a warm glow behind the arches that falls off to a deep evening blue.
   {
-    const [deep, mid, warm] = [hex('#1f1748'), hex('#5a2f92'), hex('#e0659b')];
+    const [deep, mid, warm] = [hex(deepBlue), hex('#5a2f92'), hex('#e0659b')];
     const points = [];
     const [columns, rows] = [25, 15];
     for (let r = 0; r < rows; r++)
@@ -196,7 +200,10 @@ export function createDanceStage(stage: Stage) {
           z = -6 + t * 17;
         points.push({
           at: [x, floorAt, z] as const,
-          colour: Color3.Lerp(near, far, smooth(t) * smooth(1.25 - Math.abs(x) / 17)),
+          colour:
+            r === 0
+              ? hex(deepBlue)
+              : Color3.Lerp(near, far, smooth(t) * smooth(1.25 - Math.abs(x) / 17)),
         });
       }
     still(sheet(scene, 'dt floor', points, grid(columns, rows))).material = flat('floor');
@@ -437,7 +444,16 @@ export function createDanceStage(stage: Stage) {
   }
 
   const lights = new Color3();
+  /** All of the place itself; the shadow, the glow under the twin and the paper stay. */
+  const place = scene.meshes.filter(
+    (m) => m.name.startsWith('dt ') && !['dt shade', 'dt pool', 'dt confetti'].includes(m.name),
+  );
   return {
+    /** Without the place, only the twin and what belongs to it: the camera's picture is behind. */
+    showPlace(on: boolean) {
+      for (const m of place) m.setEnabled(on);
+      pool.setEnabled(on);
+    },
     /** Paper from both sides of the twin. */
     confetti(x: number, big = false) {
       const amount = Math.round(count * (big ? 0.95 : 0.4));
@@ -474,7 +490,7 @@ export function createDanceStage(stage: Stage) {
       poolLight.emissiveColor.setAll(warm);
       pool.position.x += (f.x - pool.position.x) * (1 - Math.exp(-f.dt * 5));
       const up = 1 + Math.max(0, f.lift) * 0.35;
-      shade.position.set(f.x, standAt + 0.02, 0.05);
+      shade.position.set(f.x, (f.floor ?? standAt) + 0.02, 0.05);
       shade.scaling.set(1.75 * up, 1, 0.82 * up);
       shade.visibility = 1 / up ** 2;
       const pump = 1 + 0.07 * calm * swell * (0.4 + 0.6 * f.energy);

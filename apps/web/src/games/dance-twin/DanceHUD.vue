@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { CameraHelp, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import { CameraHelp, exhibition, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import StudioPanel from './StudioPanel.vue';
 import { change, hud, look, surprise, wear } from './hud';
+import { act, studio } from './studio';
 import { hairColours, hairStyles, outfits, skinColours, type Look } from './twin/look';
 
 const props = defineProps<{
@@ -14,8 +16,12 @@ const emit = defineEmits<{ start: [] }>();
 
 /** Webcam or phone: the guest dances and starts with a raised hand. */
 const body = computed(() => props.source === 'webcam' || props.source === 'phone');
-const over = computed(() => props.phase === 'finished' && !hud.rested);
-const title = computed(() => props.phase === 'ready' || (props.phase === 'finished' && hud.rested));
+/** The studio has the screen, between rounds only. */
+const inStudio = computed(() => studio.step !== 'off');
+const over = computed(() => props.phase === 'finished' && !hud.rested && !inStudio.value);
+const title = computed(
+  () => !inStudio.value && (props.phase === 'ready' || (props.phase === 'finished' && hud.rested)),
+);
 const playing = computed(() => props.phase === 'playing');
 /** With the keyboard the kit shows its own pause card. */
 const waiting = computed(() => body.value && props.phase === 'paused');
@@ -124,9 +130,20 @@ watch(
           <button type="button" class="pick" data-testid="dt-surprise" @click="wear(surprise())">
             <small>New look</small><span>Surprise me</span>
           </button>
+          <button
+            v-if="!exhibition.on"
+            type="button"
+            class="pick studio"
+            data-testid="dt-studio"
+            @click="act.open()"
+          >
+            <small>Own music, free dance, a clip</small><span>Studio</span>
+          </button>
         </div>
       </section>
     </div>
+
+    <StudioPanel v-if="inStudio" :body="body" :where="where" :copying="hud.copying" />
 
     <template v-if="playing">
       <div class="bar lights" data-testid="dt-stars" :aria-label="hud.stars + ' of 3 stars'">
@@ -296,6 +313,10 @@ h1.small {
   font-size: calc(2.1 * var(--u));
   text-align: left;
   cursor: pointer;
+}
+.pick.studio {
+  background: rgba(255, 111, 97, 0.5);
+  border-color: var(--gold);
 }
 .pick small {
   font-size: 0.76em;

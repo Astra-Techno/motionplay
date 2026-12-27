@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { BodySkeleton, BodyState, Game } from '@mp/game-kit';
+import type { BodySkeleton, BodyState, Clip, Game } from '@mp/game-kit';
 import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
 import { BodyMotion } from '../../packages/motion-core/src/body/bodyMotion';
 import { BODY, type BodyDetection } from '../../packages/motion-core/src/body/types';
@@ -38,7 +38,8 @@ import {
 import { MATERIALS, parseTwin } from '../../apps/web/src/games/dance-twin/twin/model';
 import { Puppet } from '../../apps/web/src/games/dance-twin/twin/puppet';
 import { mirror, ownDance, poseOf, steps } from '../../apps/web/src/games/dance-twin/twin/steps';
-import { fakeStage, noCanvas } from './helpers/nullStage';
+import { act, studio } from '../../apps/web/src/games/dance-twin/studio';
+import { fakeStage, fakeStudio, noCanvas } from './helpers/nullStage';
 
 const bin = readFileSync(resolve(__dirname, '../../apps/web/src/games/dance-twin/art/twin.bin'));
 const bytes = () => bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength);
@@ -360,6 +361,7 @@ describe('a dancing player', () => {
 
 // ---- The whole game.
 async function start(camera = true, low = true) {
+  const room = fakeStudio({ blob: new Blob(['film']), seconds: 15 } as Clip);
   const r = new GameRuntime(
     { roundSeconds: game.roundSeconds! },
     {
@@ -405,6 +407,7 @@ async function start(camera = true, low = true) {
         return beat;
       },
     },
+    studio: room.studio,
   } as unknown as Game;
   const stop = (await game.setup(g)) as () => void;
   const run = (ms: number, body: BodyState | ((t: number) => BodyState)) => {
@@ -415,7 +418,7 @@ async function start(camera = true, low = true) {
     }
     return r.getView().phase;
   };
-  return { r, g, run, stop, songs, sounds, scene: stage.scene };
+  return { r, g, run, stop, songs, sounds, room, scene: stage.scene };
 }
 /** Somebody who really dances, seen 15 times a second. */
 const lively = (t: number): BodyState => ({
@@ -492,6 +495,57 @@ describe('Dance Twin, the game', () => {
     stop();
     expect(scene.getMeshByName('twin jumper')).toBeNull();
   });
+
+  it(
+    'has a studio: asks, counts down, records and shows the clip',
+    { timeout: 60_000 },
+    async () => {
+      let clock = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      URL.createObjectURL = () => 'blob:clip';
+      URL.revokeObjectURL = vi.fn();
+      const { r, run, stop, scene, room } = await start(true);
+      const play = (seconds: number) => {
+        for (let t = 0; t < seconds; t += 0.1) {
+          clock += 100;
+          run(33, lively(clock));
+        }
+      };
+      act.open();
+      expect(studio).toMatchObject({ step: 'setup', canRecord: true, hasCamera: true });
+      act.showCamera(true);
+      expect(scene.getMeshByName('dt platform')!.isEnabled()).toBe(false);
+      expect(scene.getMeshByName('dt shade')!.isEnabled()).toBe(true);
+      studio.seconds = 15;
+      expect(room.log).not.toContain('record');
+      act.begin(); // everybody said yes
+      play(4);
+      expect([studio.step, room.log.includes('record')]).toEqual(['count', false]);
+      play(1.5);
+      expect([studio.step, room.log.at(-1)]).toEqual(['record', 'record']);
+      play(15);
+      await Promise.resolve();
+      expect([studio.step, studio.url]).toEqual(['review', 'blob:clip']);
+      act.save();
+      await vi.waitFor(() => expect(studio.saved).toContain('Movies/MotionPlay'));
+      act.again();
+      expect(studio.url).toBe('');
+      // The game itself never began, and it comes back as it was.
+      expect(r.getView().phase).toBe('ready');
+      act.close();
+      expect(studio.step).toBe('off');
+      expect(scene.getMeshByName('dt platform')!.isEnabled()).toBe(true);
+      expect(room.log.at(-1)).toBe('close');
+      // Leaving in the middle of a recording keeps nothing.
+      act.open();
+      act.begin();
+      play(7);
+      expect(studio.step).toBe('record');
+      stop();
+      expect([studio.step, room.log.at(-1)]).toEqual(['off', 'close']);
+      vi.restoreAllMocks();
+    },
+  );
 });
 
 describe('Dance Twin screens', () => {

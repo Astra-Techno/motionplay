@@ -7,6 +7,7 @@ import { hud, look } from './hud';
 import { lines, type DanceLine } from './lines';
 import { instruments, roundSeconds, twinSong } from './song';
 import { createDanceStage, standAt } from './stage';
+import { Shelf, Take, act, countFrom, idle, problems, studio } from './studio';
 import { parseTwin } from './twin/model';
 import { mirror, steps } from './twin/steps';
 import { createTwin } from './twin/twin';
@@ -70,6 +71,149 @@ export default defineGame({
     twin.wear(worn);
     Object.assign(hud, { stars: 0, copying: false, rested: false });
 
+    // ---- The studio: between rounds, with no score and no end of its own.
+    const room = game.studio;
+    const shelf = new Shelf();
+    let take: Take | null = null;
+    /** The clip runs by the real clock: a frame that took long must not make it longer. */
+    let clock = 0;
+    /** The twin's side of the picture, away from the dancer. */
+    let side = 1;
+    const inStudio = () => studio.step !== 'off';
+    /** The song from its first beat. */
+    const fromTheTop = () => {
+      game.band.play(null);
+      if (room.song) room.playSong();
+    };
+    const setCamera = (on: boolean) => {
+      studio.camera = on && room.hasCamera;
+      room.showCamera(studio.camera);
+      stage.showPlace(!studio.camera);
+    };
+    async function endTake() {
+      take = null;
+      studio.step = 'making';
+      const clip = await room.finish();
+      if (!inStudio()) return; // left in the meantime
+      if (clip) {
+        shelf.put(clip);
+        studio.note = '';
+        studio.step = 'review';
+        room.stopSong();
+      } else {
+        studio.note = 'The recording did not work on this device this time.';
+        studio.step = 'failed';
+      }
+    }
+    Object.assign(act, {
+      open() {
+        if (game.phase !== 'ready' && game.phase !== 'finished') return;
+        room.open();
+        moti.hush();
+        Object.assign(studio, { step: 'setup', note: '', camera: false, song: '', playing: false });
+        Object.assign(studio, { canRecord: room.canRecord, hasCamera: room.hasCamera });
+        hud.rested = true;
+      },
+      close() {
+        take = null;
+        shelf.clear();
+        setCamera(false);
+        room.dropSong();
+        room.close();
+        studio.step = 'off';
+        game.stage.resize();
+      },
+      async pickSong(file: File) {
+        studio.loading = true;
+        studio.note = '';
+        const result = await room.useSong(file);
+        studio.loading = false;
+        if (!inStudio()) return room.dropSong();
+        if (!result.ok) {
+          studio.note = problems[result.problem];
+          return;
+        }
+        studio.song = result.song.name;
+        fromTheTop();
+      },
+      ourSong() {
+        room.dropSong();
+        studio.song = '';
+      },
+      listen() {
+        if (room.songBeat === null) fromTheTop();
+        else room.stopSong();
+      },
+      showCamera: setCamera,
+      begin() {
+        studio.note = '';
+        room.stopSong();
+        take = new Take(countFrom(body), studio.seconds);
+        clock = performance.now();
+        studio.count = countFrom(body);
+        studio.step = 'count';
+      },
+      stop: () => void endTake(),
+      async save() {
+        const { clip } = shelf;
+        if (!clip || studio.saving) return;
+        studio.saving = true;
+        const saved = await room.save(clip);
+        if (shelf.clip !== clip) return;
+        studio.saving = false;
+        studio.note = saved.ok ? '' : 'The clip could not be saved. Is there room on this device?';
+        studio.saved = saved.ok ? `Saved in ${saved.where ?? 'your gallery'}.` : '';
+      },
+      again() {
+        shelf.clear();
+        studio.note = '';
+        studio.step = 'setup';
+      },
+    });
+    /** Leaving the app in the middle would record nothing but a standstill. */
+    const onHidden = () => {
+      if (!document.hidden || !take) return;
+      take = null;
+      room.cancel();
+      studio.note = 'The recording stopped because the app was left. Nothing was kept.';
+      studio.step = 'failed';
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    game.onAnyMove((move) => {
+      if (body || !inStudio()) return;
+      const other = 'side' in move && move.side === 'left';
+      if (move.type === 'dodge') dancer.show(other ? mirror(steps.groove) : steps.groove);
+      else if (move.type === 'jump') dancer.show(steps.star);
+      else if (move.type === 'duck') dancer.show(steps.sass);
+      else if (move.type === 'punch') dancer.show(steps.disco);
+      else if (move.type === 'kick') dancer.show(steps.kick);
+    });
+    function runTake() {
+      if (!take) return;
+      const at = performance.now();
+      const now = take.advance((at - clock) / 1000);
+      clock = at;
+      studio.count = now.count;
+      studio.left = now.left;
+      if (now.event === 'tick') game.playSound('tick', { volume: 0.6 });
+      else if (now.event === 'start') {
+        fromTheTop();
+        studio.step = 'record';
+        if (!room.record('Dance Twin')) void endTake();
+      } else if (now.event === 'end') void endTake();
+    }
+    /**
+     * How much of the world the studio's picture shows. On an upright phone the twin would be tiny
+     * in the whole 16 units, so the view comes closer.
+     */
+    function frameView() {
+      const { camera } = game.stage;
+      const [right, top] = [camera.orthoRight ?? 8, camera.orthoTop ?? 4.5];
+      const zoom = top > right ? 0.56 : 1;
+      camera.fov = 2 * Math.atan((top * zoom) / Math.abs(camera.position.z || 1));
+      return { right: right * zoom, top: top * zoom };
+    }
+
     game.onRoundStart(() => {
       power.reset();
       dancer.reset();
@@ -122,12 +266,17 @@ export default defineGame({
       const dancing = phase === 'playing' || phase === 'countdown' || phase === 'paused';
       if (look.value !== worn) twin.wear((worn = look.value));
       // Quietly under the title too, so the twin has something to dance to.
-      if (phase === 'ready' || phase === 'finished') game.band.play(twinSong);
-      const beat = game.band.beat ?? 0;
+      const free = inStudio();
+      if (free) runTake();
+      if (free && (room.song || studio.step === 'review' || studio.step === 'making'))
+        game.band.play(null);
+      else if (phase === 'ready' || phase === 'finished') game.band.play(twinSong);
+      studio.playing = room.songBeat !== null;
+      const beat = room.songBeat ?? game.band.beat ?? 0;
       const now = dancer.advance(dt, beat, body ? player : null, phase === 'paused');
       hud.copying = now.copying;
       sinceHello += dt;
-      if (phase === 'ready' && body && now.copying && sinceHello > helloEvery) {
+      if (!free && phase === 'ready' && body && now.copying && sinceHello > helloEvery) {
         sinceHello = 0;
         moti.say('hello');
       }
@@ -136,36 +285,59 @@ export default defineGame({
         gone = now.copying || !body ? 0 : gone + dt;
         if (gone > restAfter) hud.rested = true;
       }
-      const goal = dancing
+      let goal = dancing
         ? Math.max(-farthest, Math.min(farthest, player.sideways * stride))
         : asideX;
+      let big = size;
+      let floor = standAt;
+      if (free) {
+        const view = frameView();
+        const panel = studio.step === 'setup' || studio.step === 'consent';
+        if (studio.camera) {
+          // Beside the dancer, smaller, with the feet at the bottom of the picture.
+          big = Math.min((1.24 * view.top) / 1.6, view.right / 1.15);
+          floor = -view.top + 0.3;
+          const across = player.placement ? 1 - player.placement.x : null; // as in a mirror
+          if (across !== null && Math.abs(across - 0.5) > 0.08) side = across > 0.5 ? -1 : 1;
+          goal = side * view.right * 0.56;
+        } else if (view.right > view.top) goal = panel ? asideX : player.sideways * stride;
+        else goal = player.sideways * 0.6;
+        const most = Math.max(0, view.right - 1.4);
+        goal = Math.max(-most, Math.min(most, goal));
+      }
       x += (goal - x) * (1 - Math.exp(-dt * (phase === 'playing' ? 9 : 3)));
       joy = Math.max(0, joy - dt);
       twin.root.position.x = x;
+      twin.root.position.y = floor;
+      twin.root.scaling.setAll(big);
       twin.update({
         dt,
         pose: now.pose,
         jump: now.jump,
         squat: now.squat,
-        x: x / size,
+        x: x / big,
         turn: Math.PI,
         ...(talk !== null ? { talk } : {}),
         ...(joy > 0 ? { joy: 1 } : {}),
       });
       mood += (twin.energy - mood) * (1 - Math.exp(-dt / 2));
-      game.band.energy = phase === 'playing' ? 0.32 + 0.75 * mood : 0.32;
+      game.band.energy = phase === 'playing' || free ? 0.32 + 0.75 * mood : 0.32;
       stage.update({
         dt,
         beat,
         energy: twin.energy,
         // Everything is lit under the title; the guest's own dance lights it again.
-        power: phase === 'ready' || hud.rested ? 1 : power.value,
+        power: phase === 'ready' || hud.rested || free ? 1 : power.value,
         x,
-        lift: now.jump * 0.6 * size,
+        floor,
+        lift: now.jump * 0.6 * big,
       });
     });
     return () => {
       game.band.play(null);
+      document.removeEventListener('visibilitychange', onHidden);
+      act.close();
+      Object.assign(act, idle);
       moti.dispose();
       twin.dispose();
     };

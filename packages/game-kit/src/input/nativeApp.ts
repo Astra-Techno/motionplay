@@ -14,7 +14,10 @@
  *                {"t":"photo","id"}              one camera frame as a JPEG
  *                {"t":"bat","on"}               also look for a bat or stick in the hands
  *                {"t":"people","max"}         look for one person only: a slow device is quicker
- *                {"t":"view","on"}              small camera pictures for the start screen
+ *                {"t":"view","on","side"?,"every"?}  camera pictures for the start screen; larger and
+ *                                               more often for the studio (long side, ms between)
+ *                {"t":"save","id","part","data","last","name","mime"}  a clip for the gallery, in
+ *                                               parts of base64
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
  *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
  *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...],
@@ -24,6 +27,7 @@
  *                {"t":"voice","state":"spoken"|"heard"|"none"|"error","id","texts"?,"code"?}
  *                {"t":"photo","id","data"}       data:image/jpeg;base64,... or null
  *                {"t":"view","mirror","data"}    a small picture, a few times a second after "view" on
+ *                {"t":"saved","id","ok","where"?}   the clip is in the gallery, or could not be kept
  *                {"t":"flat","on"}               the phone lies flat, or stands up again
  *                {"t":"health","camera","model","dark","hot","phone","paused","rtt"?}
  *                     once a second while tracking: the camera's own pictures a second, model ms,
@@ -105,6 +109,7 @@ export type NativeMessage =
     }
   | { readonly t: 'photo'; readonly id: number; readonly data: string | null }
   | { readonly t: 'view'; readonly mirror: boolean; readonly data: string }
+  | { readonly t: 'saved'; readonly id: number; readonly ok: boolean; readonly where?: string }
   | { readonly t: 'flat'; readonly on: boolean }
   | ({ readonly t: 'health' } & CameraHealth)
   | PhoneLinkMessage;
@@ -260,6 +265,12 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
   if (o['t'] === 'view') {
     const { data } = o;
     return isJpeg(data) ? { t: 'view', mirror: o['mirror'] === true, data } : null;
+  }
+  if (o['t'] === 'saved') {
+    const { id } = o;
+    if (!isNum(id)) return null;
+    const where = shortText(o['where'], 80);
+    return { t: 'saved', id, ok: o['ok'] === true, ...(where ? { where } : {}) };
   }
   if (o['t'] === 'health') {
     const { camera, model, hot, rtt } = o;

@@ -46,6 +46,8 @@ import { notePlayed } from '../game/recent';
 import { getVoice } from '../input/voice';
 import { stopClips } from '../voice/clip';
 import { speakingNow } from '../voice/speaking';
+import type { CameraPicture } from '../studio/backdrop';
+import { createStudio } from '../studio/studio';
 import {
   showTrackingTest,
   trackingTestShown,
@@ -165,6 +167,8 @@ function updateHelp(body: BodyState): void {
   if (help.value.progress !== progress || help.value.reason !== reason)
     help.value = progress === null && !reason ? noCameraHelp : { progress, reason };
 }
+/** The start gesture and Enter mean nothing: the studio is open. */
+const startHeld = ref(false);
 /** The app sends small camera pictures while a start or pause screen shows them. */
 const appView = shallowRef<{ data: string; mirror: boolean } | null>(null);
 const hasPicture = computed(() => (inApp ? appView.value !== null : true));
@@ -173,6 +177,7 @@ const setupPicture = computed(
     !previewTarget.value &&
     hasPicture.value &&
     source === 'webcam' &&
+    !startHeld.value &&
     state.value === 'running' &&
     (round.value.phase === 'ready' || round.value.phase === 'paused') &&
     hint.value !== 'ok',
@@ -184,14 +189,50 @@ function watchApp(): void {
   stopAppWatch =
     link?.subscribe((m) => {
       if (m.t === 'flat') flat.value = m.on;
+      else if (m.t === 'view' && studioView) void showInStudio(m);
       else if (m.t === 'view' && viewOn) appView.value = m;
     }) ?? null;
 }
 function wantView(on: boolean): void {
-  if (!inApp || source !== 'webcam' || on === viewOn) return;
+  if (studioView || !inApp || source !== 'webcam' || on === viewOn) return;
   viewOn = on;
   getNativeLink()?.send({ t: 'view', on });
   if (!on) appView.value = null;
+}
+
+/** The studio shows the camera's picture behind the figures. */
+let studioView = false;
+let studioPicture: CameraPicture | null = null;
+let pictures = 0;
+async function showInStudio(m: { data: string; mirror: boolean }): Promise<void> {
+  const image = new Image();
+  image.src = m.data;
+  try {
+    await image.decode();
+  } catch {
+    return; // one bad picture: the next one comes soon
+  }
+  const { naturalWidth: width, naturalHeight: height } = image;
+  if (studioView) studioPicture = { image, width, height, mirror: m.mirror, stamp: ++pictures };
+}
+function wantStudioPictures(on: boolean): void {
+  if (on === studioView) return;
+  wantView(false);
+  studioView = on;
+  studioPicture = null;
+  if (!inApp || source !== 'webcam') return;
+  // Following the dancer goes first: a phone that reads slowly sends fewer and smaller pictures.
+  const slow = (diag.value?.processedHz ?? 0) < 12;
+  const wanted = slow ? { side: 540, every: 120 } : { side: 720, every: 66 };
+  getNativeLink()?.send({ t: 'view', on, ...(on ? wanted : {}) });
+}
+/** What the camera sees now: the app's newest picture, or the page's own video. */
+function cameraPicture(): CameraPicture | null {
+  if (inApp) return studioPicture;
+  const video = camera?.getVideoElement();
+  if (!video || video.readyState < 2) return null;
+  const stamp = video.currentTime;
+  return { image: video, width: video.videoWidth, height: video.videoHeight, mirror: true, stamp };
 }
 
 const feetHidden = ref(false);
@@ -302,6 +343,7 @@ function runShow(body: BodyState): void {
 let stage: Stage | null = null;
 let runtime: GameRuntime | null = null;
 let cleanUp: (() => void) | null = null;
+let closeStudio: (() => void) | null = null;
 let camera: BodyCamera | null = null;
 /** Picked by the game before or after the camera starts. */
 let battingSide: BodySide | null = null;
@@ -592,6 +634,17 @@ async function startGame(s: Stage): Promise<void> {
     instantKeyboard: !!keyboard && entry.instantKeyboard,
     ...(autoResume ? { autoResumeMs: AUTO_RESUME_MS } : {}),
   });
+  const studio = createStudio({
+    scene: s.scene,
+    canvas: canvas.value!,
+    sounds,
+    hasCamera: () => source === 'webcam' || (source === 'phone' && !inApp),
+    wantPictures: wantStudioPictures,
+    picture: cameraPicture,
+    speed: () => ({ fps: diag.value?.fps ?? 30, trackingHz: diag.value?.processedHz ?? 0 }),
+    holdStart: (on) => (startHeld.value = on),
+  });
+  closeStudio = studio.dispose;
   const game: Game = {
     cameraControls: source === 'webcam' || source === 'phone',
     scene: s.scene,
@@ -634,6 +687,7 @@ async function startGame(s: Stage): Promise<void> {
     loadSounds: sounds.load,
     setMusic: sounds.setMusic,
     band: sounds.band,
+    studio,
   };
   const done = await definition.setup(game);
   if (disposed) {
@@ -654,7 +708,8 @@ async function startGame(s: Stage): Promise<void> {
     const body = bodyState();
     if (!keyboard && body.placement !== placement.value) placement.value = body.placement;
     if (held.value) return;
-    showRound(r.tick(show.closed.value ? { ...body, raised: null } : body, dtMs));
+    const noStart = show.closed.value || (startHeld.value && r.getView().phase !== 'playing');
+    showRound(r.tick(noStart ? { ...body, raised: null } : body, dtMs));
   });
 }
 
@@ -664,6 +719,7 @@ function onKey(e: KeyboardEvent): void {
   if (show.on && !e.repeat && showKey(e)) return e.preventDefault();
   if (menuKey(e)) return e.preventDefault();
   if (keyboard) {
+    if (startHeld.value && (e.code === 'Enter' || e.code === 'Space')) return;
     if (isControl(e.target) || !keyboard.press(e.code, round.value.phase)) return;
     e.preventDefault(); // no page scrolling
     return;
@@ -826,6 +882,7 @@ onBeforeUnmount(() => {
   camera?.stop();
   // The phone stays connected for the next game; "Change camera" ends it.
   cleanUp?.();
+  closeStudio?.();
   sounds.dispose();
   stage?.dispose();
   stage = null;
@@ -862,7 +919,7 @@ onBeforeUnmount(() => {
       :message="message"
       :score="score"
       :people="people?.people ?? 0"
-      @start="show.closed.value || runtime?.requestStart()"
+      @start="show.closed.value || startHeld || runtime?.requestStart()"
       @recalibrate="recentre"
       @preview="mountPreview"
     />

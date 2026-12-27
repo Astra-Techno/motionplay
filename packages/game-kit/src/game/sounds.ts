@@ -40,6 +40,8 @@ const MIX: Readonly<Record<SessionPhase, readonly [level: number, tone: number]>
   paused: [0.3, 500],
   finished: [0.55, 1800],
 };
+/** Somebody's own song is mastered already: louder than our single instruments. */
+const SONG_LEVEL = 0.62;
 /** The music steps back this far while somebody speaks. */
 const UNDER_VOICE = 0.34;
 const MAX_AT_ONCE = 16;
@@ -55,6 +57,16 @@ export interface Sounds {
   setPhase(phase: SessionPhase): void;
   readonly muted: boolean;
   setMuted(muted: boolean): void;
+  /** Reads a sound file somebody chose. */
+  decode(data: ArrayBuffer): Promise<AudioBuffer>;
+  /** Plays a whole song from its beginning, again and again; null stops it. */
+  playSong(buffer: AudioBuffer | null): void;
+  /** Seconds into that song; null while none plays. */
+  readonly songTime: number | null;
+  /** Everything the game sounds like, for a recording on this device. */
+  tap(): MediaStream | null;
+  /** Music in full also between rounds. */
+  setFull(on: boolean): void;
   /** Everything stands still, in the middle of a note, until it is released. */
   setHeld(held: boolean): void;
   dispose(): void;
@@ -91,6 +103,11 @@ export function createSounds(): Sounds {
   } catch {
     // No audio device: the game goes on without sound.
   }
+  let full = false;
+  let song: { source: AudioBufferSourceNode; gain: GainNode; from: number; long: number } | null =
+    null;
+  let tapped: MediaStreamAudioDestinationNode | null = null;
+  let last: AudioNode | null = null;
   const master = ctx?.createGain();
   const musicGain = ctx?.createGain();
   const musicTone = ctx?.createBiquadFilter();
@@ -104,6 +121,7 @@ export function createSounds(): Sounds {
     musicTone.type = 'lowpass';
     musicTone.frequency.value = MIX.ready[1];
     musicTone.connect(musicGain).connect(master).connect(limiter).connect(ctx.destination);
+    last = limiter;
   }
 
   const wake = (): void => {
@@ -142,7 +160,12 @@ export function createSounds(): Sounds {
 
   function mix(seconds: number): void {
     if (!ctx || !musicGain || !musicTone) return;
-    const [level, tone] = MIX[phase];
+    const [level, tone] = MIX[full ? 'playing' : phase];
+    song?.gain.gain.setTargetAtTime(
+      SONG_LEVEL * (speakingNow.value?.heard ? UNDER_VOICE : 1),
+      ctx.currentTime,
+      seconds,
+    );
     const under = speakingNow.value?.heard ? UNDER_VOICE : 1;
     musicGain.gain.setTargetAtTime(level * MUSIC_LEVEL * under, ctx.currentTime, seconds);
     musicTone.frequency.setTargetAtTime(tone, ctx.currentTime, seconds);
@@ -226,6 +249,45 @@ export function createSounds(): Sounds {
     setPhase(next): void {
       if (next === phase) return;
       phase = next;
+      mix(0.25);
+    },
+    decode(data) {
+      return ctx ? ctx.decodeAudioData(data) : Promise.reject(new Error('no audio'));
+    },
+    playSong(buffer): void {
+      if (song) {
+        const old = song;
+        song = null;
+        if (ctx) old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+        setTimeout(() => {
+          old.source.stop();
+          old.gain.disconnect();
+        }, 250);
+      }
+      if (!buffer || !ctx || !master || disposed) return;
+      wake();
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = SONG_LEVEL;
+      source.connect(gain).connect(master);
+      source.start();
+      song = { source, gain, from: ctx.currentTime, long: buffer.duration };
+    },
+    get songTime() {
+      return song && ctx ? (ctx.currentTime - song.from) % song.long : null;
+    },
+    tap() {
+      if (!ctx || !last) return null;
+      if (!tapped) {
+        tapped = ctx.createMediaStreamDestination();
+        last.connect(tapped);
+      }
+      return tapped.stream;
+    },
+    setFull(on): void {
+      full = on;
       mix(0.25);
     },
     get muted() {

@@ -5,7 +5,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import type { Stage } from '@mp/game-kit';
+import type { Clip, Stage, Studio } from '@mp/game-kit';
 
 export function noCanvas(): void {
   // jsdom has no 2D canvas: give the canvas textures a context that draws nothing.
@@ -39,6 +39,7 @@ export function fakeStage(low: boolean): Stage {
     engine,
     scene,
     camera,
+    resize: () => {},
     keyLight,
     shadows: { bias: 0, normalBias: 0 },
     reducedMotion: false,
@@ -48,4 +49,29 @@ export function fakeStage(low: boolean): Stage {
     addShadowCaster: () => {},
     useGlow: () => {},
   } as unknown as Stage;
+}
+
+/** The kit's studio without a recorder: remembers what it was asked for. */
+export function fakeStudio(clip: Clip | null = null) {
+  const log: string[] = [];
+  let recording = false;
+  const studio: Studio = {
+    canRecord: true,
+    hasCamera: true,
+    song: null,
+    songBeat: null,
+    recorded: 0,
+    open: () => void log.push('open'),
+    close: () => void log.push('close'),
+    showCamera: (on) => void log.push(`camera ${on}`),
+    useSong: () => Promise.resolve({ ok: false, problem: 'no_sound' }),
+    dropSong: () => undefined,
+    playSong: () => undefined,
+    stopSong: () => undefined,
+    record: () => (log.push('record'), (recording = true)),
+    finish: () => (log.push('finish'), Promise.resolve(recording ? clip : null)),
+    cancel: () => void log.push('cancel'),
+    save: () => Promise.resolve({ ok: true, where: 'Movies/MotionPlay' }),
+  };
+  return { studio, log };
 }

@@ -103,6 +103,23 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'Dance Twin studio',
+    open: async (page) => {
+      await page.goto('/play/dance-twin?source=keyboard&renderer=webgl');
+      await page.getByTestId('dt-studio').click({ timeout: 30000 });
+      await expect(page.getByTestId('st-record')).toBeVisible();
+    },
+  },
+  {
+    name: 'Dance Twin studio question',
+    open: async (page) => {
+      await page.goto('/play/dance-twin?source=keyboard&renderer=webgl');
+      await page.getByTestId('dt-studio').click({ timeout: 30000 });
+      await page.getByTestId('st-record').click();
+      await expect(page.getByTestId('st-yes')).toBeVisible();
+    },
+  },
+  {
     name: 'Brain Jump title',
     open: async (page) => {
       await page.goto('/play/brain-jump?source=keyboard&renderer=webgl');
