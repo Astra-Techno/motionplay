@@ -125,7 +125,7 @@ test('a plain-HTTP LAN page without a secure phone address says so', async ({ pa
     socket.onMessage((text) => {
       if ((JSON.parse(String(text)) as { type: string }).type !== 'create_room') return;
       const [roomId, token] = ['r'.repeat(22), 't'.repeat(21) + 'A'];
-      socket.send(JSON.stringify({ v: 1, type: 'room_created', roomId, token, ttlSeconds: 600 }));
+      socket.send(JSON.stringify({ v: 2, type: 'room_created', roomId, token, ttlSeconds: 600 }));
     }),
   );
   await page.goto('http://192.168.1.50:5180/play/setup');
