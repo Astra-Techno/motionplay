@@ -28,3 +28,26 @@ watch(party, (on) => {
     /* Without storage the party screen is chosen again after a restart. */
   }
 });
+
+/** Who runs. Chosen on the start screens, for every mode, and kept on this device. */
+export const runners = [
+  { id: 'man', name: 'Man' },
+  { id: 'woman', name: 'Woman' },
+] as const;
+export type Who = (typeof runners)[number]['id'];
+const runnerKey = 'skybound.runner';
+function runnerRemembered(): Who {
+  try {
+    return localStorage.getItem(runnerKey) === 'woman' ? 'woman' : 'man';
+  } catch {
+    return 'man';
+  }
+}
+export const who = ref<Who>(runnerRemembered());
+watch(who, (id) => {
+  try {
+    localStorage.setItem(runnerKey, id);
+  } catch {
+    /* Without storage the choice lasts until the game is closed. */
+  }
+});

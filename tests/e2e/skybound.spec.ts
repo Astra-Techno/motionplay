@@ -77,6 +77,28 @@ test('camera play defaults to Easy, teaches the first dodge and keeps its own re
   ).toEqual(['35', null]);
 });
 
+test('a remote chooses who runs, and the choice is kept', async ({ page }) => {
+  test.setTimeout(150000);
+  await page.goto('/play/skybound?source=keyboard&renderer=webgl');
+  await expect(page.locator('.sb')).toHaveAttribute('data-state', 'ready', { timeout: 55000 });
+  const man = page.getByTestId('sky-runner-man');
+  const woman = page.getByTestId('sky-runner-woman');
+  await expect(man).toHaveAttribute('aria-pressed', 'true');
+  // From the start button: up to the modes, up to the runners, and up to the game's own menu.
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByTestId('sky-full')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(man).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(woman).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(woman).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('sky-start')).toBeFocused();
+  await page.reload();
+  await expect(page.locator('.sb')).toHaveAttribute('data-state', 'ready', { timeout: 55000 });
+  await expect(woman).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('Skybound keeps the wall, retries immediately, pauses, and runs through a clear lane', async ({
   page,
 }) => {
@@ -122,6 +144,11 @@ test('party mode: a named 60-second round, the results board, and the demo when 
   await page.getByTestId('sky-party').click();
   await expect(page.getByTestId('party-title')).toBeVisible();
   await expect(page.getByTestId('party-player')).toHaveText('Player 1');
+  // Who runs: one button on the party's start screen, kept for next time.
+  await expect(page.getByTestId('party-runner')).toHaveText('Runner: Man');
+  await page.getByTestId('party-runner').click();
+  await expect(page.getByTestId('party-runner')).toHaveText('Runner: Woman');
+  expect(await page.evaluate(() => localStorage.getItem('skybound.runner'))).toBe('woman');
   await page.getByTestId('party-type').click();
   await page.getByTestId('party-name-input').fill('Anu');
   await page.keyboard.press('Enter');
