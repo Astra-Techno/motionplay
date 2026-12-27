@@ -108,6 +108,8 @@ const start = () => sh(`am start -W -n ${APP}/com.astratechno.motionplay.MainAct
 const promised = /sha256=(\w+)/.exec(readFileSync('motionplay-version.txt', 'utf8'))[1];
 sh('settings put global window_animation_scale 0; settings put system screen_off_timeout 1800000');
 sh('input keyevent 82; wm dismiss-keyguard');
+// Android's own "Viewing full screen" hint, once per device, would take the keys.
+sh('settings put secure immersive_mode_confirmations confirmed');
 console.log(adb('install', '-r', 'motionplay-update-old.apk').trim());
 if (installed() === promised) throw new Error('both apps are the same');
 
