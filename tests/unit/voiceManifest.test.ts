@@ -8,6 +8,7 @@ import {
   wallVolleyMood,
   type GameVoice,
 } from '../../scripts/voice/manifest';
+import { asSetsDocument, setsOf } from '../../scripts/voice/sets';
 import { lines as brainJump } from '../../apps/web/src/games/brain-jump/words';
 import { voiceClips as brainJumpClips } from '../../apps/web/src/games/brain-jump/voice';
 import { motiLines as cricket } from '../../apps/web/src/games/cricket/moti';
@@ -83,6 +84,9 @@ describe('the recording list', () => {
     await expect(asDocument(games)).toMatchFileSnapshot('../../docs/MOTI_VOICE_ASSET_MANIFEST.md');
     await expect(asCsv(games.flatMap(rowsOf))).toMatchFileSnapshot(
       '../../docs/moti-voice-manifest.csv',
+    );
+    await expect(asSetsDocument(setsOf(games.flatMap(rowsOf)))).toMatchFileSnapshot(
+      '../../docs/moti-voice-sets.md',
     );
   });
 });

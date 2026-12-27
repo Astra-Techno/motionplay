@@ -132,6 +132,7 @@ export function asDocument(games: readonly GameVoice[]): string {
     '',
     '## How to record',
     '',
+    '- Easiest: one phone recording per set of lines, and `npm run voice:import` makes the files. See [Recording Moti](moti-voice.md#recording-moti) and the numbered [sets](moti-voice-sets.md). By hand, the rules below hold.',
     '- One file per line, with exactly the name in the list. MP3 is best; OGG, WAV and M4A work too.',
     '- The same person for all lines of a language, close to the microphone, in a quiet room. No music under it.',
     '- Cut the silence at both ends to about a tenth of a second. Keep all files about equally loud.',
