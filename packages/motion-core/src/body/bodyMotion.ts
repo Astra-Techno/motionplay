@@ -105,6 +105,10 @@ const mid = (a: Vec2, b: Vec2): Vec2 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 
 const dist3 = (a: BodyLandmark, b: BodyLandmark): number =>
   Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
+/** A hand counts as raised from this share of the way it can go above the nose. */
+const raiseShare = 0.43;
+/** Arms measured for that; the middle one counts. */
+const raiseSamples = 24;
 /** However slow the camera, a player who is gone this long is lost. */
 const slowLostMs = 1200;
 /** A camera that is quick otherwise may be silent this long (a game loads) before it is "slow". */
@@ -154,6 +158,8 @@ export class BodyMotion {
   private airborne = false;
   private ducking = false;
   private raised: BodySide | null = null;
+  /** How far this player's hand can go above the nose: small children have short arms, large heads. */
+  private readonly reaches: number[] = [];
   private heightSince: TimestampMs | null = null;
   /** Where the hips came to rest away from the standing spot, and since when. */
   private aside: { x: number; t: TimestampMs } | null = null;
@@ -212,6 +218,7 @@ export class BodyMotion {
   reset(): void {
     this.standing = null;
     this.still.clear();
+    this.reaches.length = 0;
     this.endMoves();
     this.skeleton.reset();
     this.swings?.reset();
@@ -716,8 +723,49 @@ export class BodyMotion {
     return 0;
   }
 
+  /**
+   * The levels for a raised hand, lower for a player whose hand cannot get far above the nose. The
+   * arm is measured in the model's 3D points, where it does not get shorter as it points at the
+   * camera. Never higher than the configured levels, so nothing changes for a grown-up.
+   */
+  private raiseLevels(d: BodyDetection, s: StandingPose): { enter: number; exit: number } {
+    const c = this.cfg;
+    const w = d.worldLandmarks;
+    if (w && this.visible(d, 'nose')) {
+      const at = (joint: BodyJoint) => w[BODY[joint]]!;
+      const middle = (a: BodyLandmark, b: BodyLandmark): BodyLandmark => ({
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        z: (a.z + b.z) / 2,
+        visibility: 1,
+      });
+      const torso = dist3(
+        middle(at('leftShoulder'), at('rightShoulder')),
+        middle(at('leftHip'), at('rightHip')),
+      );
+      const head = (this.point(d, 'leftShoulder').y + this.point(d, 'rightShoulder').y) / 2;
+      const nose = (head - this.point(d, 'nose').y) / s.torso;
+      for (const side of ['left', 'right'] as const) {
+        const [elbow, wrist] = [`${side}Elbow`, `${side}Wrist`] as const;
+        // A phone browser sends no 3D hips.
+        const hips = Math.min(at('leftHip').visibility, at('rightHip').visibility);
+        if (!this.visible(d, elbow) || !this.visible(d, wrist)) continue;
+        if (hips < c.minVisibility || !(torso > 0)) continue;
+        const arm = dist3(at(`${side}Shoulder`), at(elbow)) + dist3(at(elbow), at(wrist));
+        this.reaches.push(arm / torso - nose);
+        if (this.reaches.length > raiseSamples) this.reaches.shift();
+      }
+    }
+    if (this.reaches.length < raiseSamples / 4) return { enter: c.raiseEnter, exit: c.raiseExit };
+    const sorted = [...this.reaches].sort((a, b) => a - b);
+    const reach = sorted[Math.floor(sorted.length / 2)]!;
+    const enter = Math.min(c.raiseEnter, Math.max(c.raiseEnter / 2, reach * raiseShare));
+    return { enter, exit: Math.min(c.raiseExit, enter / 2) };
+  }
+
   private findRaised(d: BodyDetection, s: StandingPose): BodySide | null {
     const c = this.cfg;
+    const { enter, exit } = this.raiseLevels(d, s);
     const up = (hand: BodySide): boolean => {
       const shoulder = this.point(d, hand === 'left' ? 'leftShoulder' : 'rightShoulder').y;
       const elbow = hand === 'left' ? 'leftElbow' : 'rightElbow';
@@ -729,7 +777,7 @@ export class BodyMotion {
       }
       const head = this.visible(d, 'nose') ? this.point(d, 'nose').y : shoulder - 0.5 * s.torso;
       const above = (head - this.point(d, wrist).y) / s.torso;
-      return above >= (this.raised === hand ? c.raiseExit : c.raiseEnter);
+      return above >= (this.raised === hand ? exit : enter);
     };
     if (this.raised && up(this.raised)) return this.raised;
     return up('right') ? 'right' : up('left') ? 'left' : null;

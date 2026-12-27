@@ -29,6 +29,9 @@ interface Player {
   torso: number; // share of the frame height
   aspect: number;
   noise: number;
+  /** Shoulder to elbow, the same again to the wrist; and the nose over the shoulders (torsos). */
+  arm?: number;
+  head?: number;
 }
 const CHILD: Player = { torso: 0.16, aspect: 16 / 9, noise: 0 };
 
@@ -61,7 +64,8 @@ function body(pose: Pose, p: Player, t: number): BodyDetection {
     world[i] = { x: -x * 0.45 + n() * 0.45, y: y * 0.45 + n() * 0.45, z: z * 0.45, visibility };
   };
   const hipVis = pose.hideHips ? 0.1 : 1;
-  set(BODY.nose, top, -1.5);
+  const segment = p.arm ?? 0.6;
+  set(BODY.nose, top, -1 - (p.head ?? 0.5));
   for (const [side, s] of [
     ['left', -1],
     ['right', 1],
@@ -69,9 +73,9 @@ function body(pose: Pose, p: Player, t: number): BodyDetection {
     const ext = pose[side] ?? 0.5;
     const sx = top + s * 0.35;
     set(BODY[`${side}Shoulder`], sx, -1);
-    // Two 0.6-long segments bent so that the shoulder-wrist distance is 1.2 * ext.
-    const reach = 1.2 * ext;
-    const bend = Math.sqrt(Math.max(0, 0.36 - (reach / 2) ** 2));
+    // Two segments (0.6 long) bent so that the shoulder-wrist distance is both of them * ext.
+    const reach = 2 * segment * ext;
+    const bend = Math.sqrt(Math.max(0, segment ** 2 - (reach / 2) ** 2));
     const aim = pose.aim ?? 'forward';
     const at = (r: number, b: number): [number, number, number] =>
       aim === 'forward'
@@ -225,6 +229,43 @@ describe('BodyMotion', () => {
     expect(s.play(300, () => ({ right: 1, aim: 'up' })).raised).toBe('right');
     expect(s.play(300, () => ({ left: 1, aim: 'up' })).raised).toBe('left');
     expect(s.play(600, () => null).raised).toBeNull();
+  });
+
+  it('gives a small child the same room for a raised hand as a grown-up', () => {
+    /** The widest angle from straight up at which a straight arm still counts, in degrees. */
+    const widest = (player: Player): number => {
+      const s = new Session(player).ready();
+      s.play(500, () => ({}));
+      let best = 0;
+      for (let angle = 0; angle <= 90; angle += 1) {
+        const a = (angle * Math.PI) / 180;
+        s.play(200, () => ({}));
+        let raised: BodyState['raised'] = null;
+        for (let i = 0; i < 6; i++) {
+          s.t += 33;
+          const d = body({}, player, s.t);
+          const from = d.landmarks[BODY.rightShoulder]!;
+          const at = (r: number) => ({
+            ...from,
+            x: from.x - (Math.sin(a) * r * player.torso) / player.aspect,
+            y: from.y - Math.cos(a) * r * player.torso,
+          });
+          const arm = player.arm ?? 0.6;
+          const landmarks = d.landmarks.map((p, j) =>
+            j === BODY.rightElbow ? at(arm) : j === BODY.rightWrist ? at(2 * arm) : p,
+          );
+          raised = s.motion.update({ ...d, landmarks }, s.t).state.raised;
+        }
+        if (raised) best = angle;
+      }
+      return best;
+    };
+    const grownUp = widest({ torso: 0.2, aspect: 16 / 9, noise: 0 });
+    // Short arms and a large head (made-up proportions of a small child).
+    const child = widest({ torso: 0.13, aspect: 16 / 9, noise: 0, arm: 0.525, head: 0.6 });
+    expect(grownUp).toBeGreaterThanOrEqual(46);
+    expect(grownUp).toBeLessThanOrEqual(49);
+    expect(child).toBeGreaterThanOrEqual(38); // 30 before the levels followed the player
   });
 
   it('still sees a raised hand that is above the top of the picture', () => {
