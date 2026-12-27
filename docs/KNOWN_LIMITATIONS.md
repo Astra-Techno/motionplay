@@ -44,4 +44,3 @@ Everything new on this branch was checked by automatic tests, with drawn or simu
 - The APK is a debug build signed with the usual test key, made for testing by hand and not for a store.
 - It does not look for updates.
 - Android 8 or newer, on ARM phones, tablets and TVs. iPhones can only use the web version.
-- Wall Volley with **Full detail** shows a pale floor in the test browser, as before this branch. The TV setting does not.
