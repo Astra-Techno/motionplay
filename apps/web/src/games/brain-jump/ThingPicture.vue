@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** The small pictures beside a question, drawn by us. */
 import type { Shape, Thing } from './content';
+import { piecesOf } from './drawings';
 import { corners, shapeColours } from './paint';
 
 defineProps<{ thing?: Thing; shape?: Shape }>();
@@ -137,6 +138,18 @@ const path = (shape: Shape) =>
       <path d="M48 56V10" stroke="#6b4a2b" stroke-width="5" stroke-linecap="round" />
       <path d="M53 12C74 22 82 36 82 50H53Z" fill="#fff4dc" />
       <path d="M43 20C30 30 24 40 22 50H43Z" fill="#ff6b57" />
+    </g>
+    <g v-else-if="thing" stroke-linecap="round" stroke-linejoin="round">
+      <template v-for="(p, i) in piecesOf(thing)" :key="i">
+        <path
+          v-if="typeof p.at === 'string'"
+          :d="p.at"
+          :fill="p.fill ?? 'none'"
+          :stroke="p.line"
+          :stroke-width="p.wide"
+        />
+        <ellipse v-else :cx="p.at[0]" :cy="p.at[1]" :rx="p.at[2]" :ry="p.at[3]" :fill="p.fill" />
+      </template>
     </g>
   </svg>
 </template>

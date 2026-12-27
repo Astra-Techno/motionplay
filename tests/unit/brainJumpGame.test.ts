@@ -262,21 +262,45 @@ describe('Brain Jump, the game', () => {
     run(3500);
     expect(g.phase()).toBe('playing');
     wishes.skip(); // the practice
-    run(1600);
     for (let i = 0; i < 5; i++) {
+      for (let t = 0; t < 6000 && hud.step !== 'choose'; t += 100) run(100);
       expect([hud.step, hud.at]).toEqual(['choose', i]);
       while (hud.lane !== rightLane())
         key({ type: 'dodge', side: hud.lane < rightLane() ? 'right' : 'left' });
       if (i % 2) wishes.answer();
       else key({ type: 'jump' });
-      run(4300);
+      run(300);
+      expect(hud.step).toBe('right');
     }
+    run(4300);
     expect(g.phase()).toBe('finished');
     expect(hud.firstTry).toBe(5);
     g.r.requestStart();
     run(3500);
     expect(g.phase()).toBe('playing');
     expect(hud.marks).toEqual([]);
+    g.stop();
+  });
+
+  it('shows a letter first, then asks for it without writing it', async () => {
+    settings.pick = 'english';
+    const g = await start(false);
+    const run = (ms: number) => {
+      for (let t = 0; t < ms; t += 33) g.r.tick({ ...NO_BODY, hint: 'ok', timestampMs: t }, 33);
+    };
+    g.r.requestStart();
+    run(3500);
+    wishes.skip(); // the practice
+    run(300);
+    const { id } = hud.question!;
+    expect([hud.step, hud.line]).toEqual(['tell', `tell_${id}`]);
+    wishes.answer(); // means nothing yet
+    run(100);
+    expect(hud.marks).toEqual([]);
+    run(3400);
+    expect(hud.line).toMatch(/^find_(letter|word)$/);
+    run(1500);
+    expect(hud.step).toBe('choose');
     g.stop();
   });
 
@@ -303,6 +327,10 @@ describe('the settings and the screens', () => {
       pick: 'numbers',
       jump: true,
     });
+    for (const next of ['english', 'letters', 'shapes', 'mixed', 'numbers']) {
+      change('pick');
+      expect(settings.pick).toBe(next);
+    }
     const broken = { getItem: () => '{oops', setItem: () => undefined };
     expect(loadSettings(broken)).toEqual({ language: 'ta', pick: 'mixed', jump: false });
     change('language');
@@ -337,6 +365,26 @@ describe('the settings and the screens', () => {
     hud.hinted = true;
     await nextTick();
     expect(by('bj-question')!.textContent!.replace(/\s/g, '')).toContain('இலை');
+
+    // An English letter: shown with its word first, then only the picture stays.
+    const apple = questions.find((x) => x.id === 'a')!;
+    Object.assign(hud, { step: 'tell', question: apple, line: 'tell_a', hinted: false });
+    await nextTick();
+    expect(by('bj-line')!.textContent).toBe('A for apple!');
+    expect(by('bj-boards')).toBeNull();
+    Object.assign(hud, { step: 'choose', line: 'find_letter', boards: ['H', 'A', 'P'] });
+    await nextTick();
+    expect(by('bj-question')!.textContent).not.toContain('apple');
+    hud.hinted = true;
+    await nextTick();
+    expect(by('bj-picture')!.textContent).toContain('apple');
+    hud.hinted = false;
+    expect(by('bj-picture')!.querySelectorAll('svg path, svg ellipse').length).toBeGreaterThan(3);
+    // In the middle of a row of numbers.
+    const between = questions.find((x) => x.id === 'between')!;
+    Object.assign(hud, { question: between, line: 'ask_between', boards: ['2', '4', '7'] });
+    await nextTick();
+    expect(by('bj-picture')!.textContent!.replace(/\s/g, '')).toBe('3?5');
 
     // The grown-up's remote: OK says it again, Right goes on.
     const heard: string[] = [];

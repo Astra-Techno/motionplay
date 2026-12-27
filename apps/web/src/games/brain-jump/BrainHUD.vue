@@ -117,7 +117,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
                   <Thing :shape="(q.answers[q.right] as { shape: 'circle' }).shape" />
                 </template>
                 <template v-else>
-                  <Thing v-if="q.picture.kind === 'word'" :thing="q.picture.thing" />
+                  <Thing
+                    v-if="q.picture.kind === 'word' || q.picture.kind === 'abc'"
+                    :thing="q.picture.thing"
+                  />
                   <small v-else-if="q.picture.kind === 'count' && q.picture.groups.length > 1">
                     {{ q.picture.groups.join(' + ') }} =
                   </small>
@@ -173,6 +176,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
           :question="hud.question"
           :hinted="hud.hinted"
           :solved="solved"
+          :telling="hud.step === 'tell'"
         />
         <div class="words">
           <p class="line" :class="length" data-testid="bj-line">{{ line }}</p>
@@ -195,7 +199,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         </div>
       </section>
       <!-- The slates are a picture; this is what stands on them. -->
-      <ol v-if="asking" class="boards" data-testid="bj-boards">
+      <ol v-if="asking && hud.step !== 'tell'" class="boards" data-testid="bj-boards">
         <li v-for="(b, i) in hud.boards" :key="i">{{ b }}</li>
       </ol>
       <div class="marks" data-testid="bj-marks" :aria-label="`${hud.at + 1} / ${hud.of}`">

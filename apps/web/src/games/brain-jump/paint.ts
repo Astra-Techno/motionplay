@@ -92,7 +92,12 @@ export function paintSlate(ctx: Ctx, face: SlateFace, look: SlateLook): void {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const digits = /^\d+$/.test(face.text);
-    ctx.font = `700 ${digits ? 316 : 262}px ${boardFont}`;
+    const font = (px: number) => (ctx.font = `700 ${px}px ${boardFont}`);
+    const px = digits ? 316 : 262;
+    font(px);
+    // A word is written smaller, so that it stays on the slate.
+    const wide = ctx.measureText(face.text).width;
+    if (wide > w * 0.84) font((px * w * 0.84) / wide);
     // Centred by what is really drawn, so letters with tails and hooks sit right.
     const m = ctx.measureText(face.text);
     const up = m.actualBoundingBoxAscent ?? 180;

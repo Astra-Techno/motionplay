@@ -5,7 +5,7 @@
  * never said in place of Tamil: a child would hear one thing and read another.
  */
 import type { Voice } from '@mp/game-kit';
-import { lines, localeOf, said, type Language } from './words';
+import { lines, localeOf, said, spokenIn, type Language } from './words';
 
 export type Clips = Readonly<Record<Language, Readonly<Record<string, string>>>>;
 
@@ -57,9 +57,10 @@ export function createSpeaker(o: SpeakerOptions) {
     stop();
     if (o.muted()) return;
     const mine = run;
-    const language = o.language();
+    const picked = o.language();
     talking = true;
     for (const key of keys) {
+      const language = spokenIn(key, picked);
       const url = o.clips[language][key];
       if (url) {
         const clip = o.play(url);

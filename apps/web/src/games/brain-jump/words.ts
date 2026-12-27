@@ -2,7 +2,7 @@
  * Everything Moti says and the screens show, in English and Tamil. Short spoken Tamil, the way one
  * talks to a child. A line's key is also the file name of its recording (see `voice.ts`).
  */
-import { questions } from './content';
+import { questions, type Question } from './content';
 
 export type Language = 'en' | 'ta';
 export const localeOf: Readonly<Record<Language, string>> = { en: 'en-IN', ta: 'ta-IN' };
@@ -13,6 +13,8 @@ export interface Words {
   /** What is said, where it differs from what is shown. */
   readonly enSaid?: string;
   readonly taSaid?: string;
+  /** English words that stay English in Tamil too ("A for apple"): said in English in both. */
+  readonly only?: 'en';
 }
 
 /** Moti's lines that belong to no question. */
@@ -35,6 +37,11 @@ export const motiLines = {
     en: 'Almost! Look at the first letter!',
     ta: 'கிட்ட வந்துட்ட! முதல் எழுத்தை பாரு!',
   },
+  hint_english: { en: 'Almost! Look, find this one!', ta: 'கிட்ட வந்துட்ட! இதையே கண்டுபிடி!' },
+  yes: { en: 'Yes!', ta: 'ஆமா!' },
+  find_number: { en: 'Now find that number!', ta: 'அந்த எண்ணை கண்டுபிடி!' },
+  find_letter: { en: 'Now find that letter!', ta: 'அந்த எழுத்தை கண்டுபிடி!' },
+  find_word: { en: 'Now find that word!', ta: 'அந்த சொல்லை கண்டுபிடி!' },
   show: { en: "It's this one! Come here!", ta: 'இது தான்! இங்க வா!' },
   nudge: {
     en: 'Take your time. Go to an answer and raise your hand!',
@@ -48,16 +55,30 @@ export const motiLines = {
 export const lines: Readonly<Record<string, Words>> = {
   ...motiLines,
   ...Object.fromEntries(
-    questions.flatMap((q) => [
-      [`ask_${q.id}`, q.ask],
-      [`yes_${q.id}`, q.yes],
-    ]),
+    questions.flatMap((q): [string, Words][] =>
+      'tell' in q.say
+        ? [[`tell_${q.id}`, q.say.tell]]
+        : [
+            [`ask_${q.id}`, q.say.ask],
+            [`yes_${q.id}`, q.say.yes],
+          ],
+    ),
   ),
 };
 
+/** The lines of a question by what they are for. `tell`: Moti shows the answer first. */
+export function linesOf(q: Question): { tell?: string; ask: string; yes: string } {
+  if ('tell' in q.say) return { tell: `tell_${q.id}`, ask: q.say.find, yes: `tell_${q.id}` };
+  return { ask: `ask_${q.id}`, yes: `yes_${q.id}` };
+}
+/** The language a line is said in. */
+export const spokenIn = (key: string, language: Language): Language => lines[key]?.only ?? language;
+
 export const shown = (key: string, language: Language): string => lines[key]?.[language] ?? '';
-export const said = (key: string, language: Language): string =>
-  lines[key]?.[`${language}Said`] ?? shown(key, language);
+export const said = (key: string, language: Language): string => {
+  const l = spokenIn(key, language);
+  return lines[key]?.[`${l}Said`] ?? shown(key, l);
+};
 
 /** Words on the screens that nobody says. */
 export const screen = {
@@ -80,6 +101,7 @@ export const screen = {
   numbers: { en: 'Numbers', ta: 'எண்கள்' },
   shapes: { en: 'Shapes', ta: 'வடிவங்கள்' },
   letters: { en: 'Tamil letters', ta: 'தமிழ் எழுத்துகள்' },
+  english: { en: 'English ABC', ta: 'ஆங்கிலம் ABC' },
   stepRaise: { en: 'Step to an answer', ta: 'பதில் கிட்ட போ' },
   handUp: { en: 'Raise your hand', ta: 'கையை தூக்கு' },
   back: { en: 'Come back!', ta: 'திரும்பி வா!' },

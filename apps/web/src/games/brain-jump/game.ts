@@ -17,6 +17,7 @@ import { Lesson } from './lesson';
 import { Moti, type Act } from './moti';
 import { createYard, laneX, standAt } from './stage';
 import { createSpeaker, playClip, voiceClips } from './voice';
+import { linesOf } from './words';
 
 /** Moti's own metres to the stage's units. */
 const size = 2.45;
@@ -62,15 +63,21 @@ export default defineGame({
       muted: () => game.muted,
       play: playClip,
     });
-    /** Shows a line, and says it. */
-    const say = (key: string) => {
+    /** Shows a line, and says it or what stands for it. */
+    const say = (key: string, ...spoken: string[]) => {
       hud.line = key;
-      void speaker.say(key);
+      void speaker.say(...(spoken.length ? spoken : [key]));
     };
     const chime = (notes: readonly number[], sound = 'bjBell', volume = 0.5) =>
       notes.forEach((semitones, i) =>
         setTimeout(() => game.playSound(sound, { volume, rate: 2 ** (semitones / 12) }), i * 110),
       );
+
+    /** What to say once more: with a question also what Moti showed before it. */
+    const again = (): string[] => {
+      const { tell, ask } = linesOf(lesson.asked.question);
+      return tell && hud.line === ask ? [tell, ask] : [hud.line];
+    };
 
     const deck = new Deck(game.random);
     const newLesson = (pick: Pick) => new Lesson(deck.round(pick), game.random);
@@ -101,7 +108,7 @@ export default defineGame({
       if (game.phase === 'playing' && !body) answer(lane);
     };
     wishes.repeat = () => {
-      if (game.phase === 'playing' && hud.line) void speaker.say(hud.line);
+      if (game.phase === 'playing' && hud.line) void speaker.say(...again());
     };
     wishes.skip = () => {
       if (game.phase === 'playing') lesson.skip();
@@ -126,6 +133,7 @@ export default defineGame({
 
     function happened(what: ReturnType<Lesson['advance']>[number]) {
       const { question } = lesson.asked;
+      const words = linesOf(question);
       switch (what) {
         case 'practice':
           say('practice');
@@ -135,6 +143,11 @@ export default defineGame({
           chime([0, 4, 7]);
           say('ready');
           break;
+        case 'tell':
+          hud.question = question;
+          chime([0, 7], 'bjKeys', 0.35);
+          say(words.tell!);
+          break;
         case 'ask':
           chooser.rest();
           hud.question = question;
@@ -143,14 +156,14 @@ export default defineGame({
             return 'text' in a ? a.text : a.shape;
           });
           chime([0, 5], 'bjKeys', 0.35);
-          say(`ask_${question.id}`);
+          say(words.ask);
           break;
         case 'right':
           joy = 2.4;
           game.addScore(1);
           yard.petals(laneX[lesson.rightLane + 1]!);
           chime([0, 4, 7, 12]);
-          say(`yes_${question.id}`);
+          say(words.yes, ...(words.tell ? ['yes', words.tell] : []));
           break;
         case 'wrong':
           chime([4, 2], 'bjKeys', 0.4);
@@ -162,7 +175,7 @@ export default defineGame({
           break;
         case 'nudge':
           if (lesson.step === 'practice') say('practice');
-          else void speaker.say('nudge', `ask_${question.id}`);
+          else void speaker.say('nudge', words.tell ?? words.ask);
           break;
         case 'done':
           game.finish();
@@ -217,7 +230,7 @@ export default defineGame({
         } else if (phase === 'paused') speaker.stop();
         // Back in the round: the question once more.
         if (game.phase === 'playing' && hud.line && lesson.step !== 'practice')
-          void speaker.say(hud.line);
+          void speaker.say(...again());
         phase = game.phase;
         gone = 0;
       }
@@ -243,7 +256,7 @@ export default defineGame({
             : 'wave'
         : phase === 'paused'
           ? 'here'
-          : lesson.step === 'ask'
+          : lesson.step === 'ask' || lesson.step === 'tell'
             ? 'point'
             : lesson.step === 'right' || lesson.step === 'ready'
               ? 'cheer'
@@ -273,6 +286,7 @@ export default defineGame({
 
       const asked = lesson.asked;
       const practice = lesson.step === 'practice' || lesson.step === 'ready';
+      const telling = lesson.step === 'tell';
       yard.update({
         dt,
         front,
@@ -287,23 +301,31 @@ export default defineGame({
               ? samples[at + 1]!
               : practice
                 ? { practice: at === lesson.star }
-                : asked.question.answers[asked.boards[at + 1]!]!,
+                : telling
+                  ? at === 0
+                    ? asked.question.answers[asked.question.right]!
+                    : null
+                  : asked.question.answers[asked.boards[at + 1]!]!,
             look: front
               ? ('plain' as const)
-              : answered
-                ? right
-                  ? ('right' as const)
+              : telling
+                ? at === 0
+                  ? ('chosen' as const)
                   : ('plain' as const)
-                : lesson.ruledOut.includes(at) && !practice
-                  ? ('out' as const)
-                  : lane === at && lesson.step === 'choose'
-                    ? ('chosen' as const)
-                    : ('plain' as const),
+                : answered
+                  ? right
+                    ? ('right' as const)
+                    : ('plain' as const)
+                  : lesson.ruledOut.includes(at) && !practice
+                    ? ('out' as const)
+                    : lane === at && lesson.step === 'choose'
+                      ? ('chosen' as const)
+                      : ('plain' as const),
             /** Calls the child over: the practice star, or the answer after two tries. */
             calling: !front && right && lesson.open && (practice || lesson.showing),
           };
         }),
-        turning: lesson.step === 'ask',
+        turning: lesson.step === 'ask' || telling,
       });
     });
     return () => {

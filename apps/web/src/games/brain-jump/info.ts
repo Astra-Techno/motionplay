@@ -4,7 +4,7 @@ import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Brain Jump',
   description:
-    'Moti asks in Tamil or English. Step to the right answer and raise your hand: numbers, shapes and Tamil letters.',
+    'Moti asks in Tamil or English. Step to the right answer and raise your hand: numbers, English and Tamil letters, first words and shapes.',
   // Moti copies the child, who may stand at a side board for as long as they like.
   dancing: true,
   autoResume: true,

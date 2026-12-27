@@ -1,10 +1,15 @@
 <script setup lang="ts">
-/** The picture beside a question. After a wrong answer it helps more: it counts, or shows the letter. */
+/** The picture beside a question. With `telling` and after a wrong answer it helps more: it counts, or shows the letter. */
 import { computed } from 'vue';
 import type { Question } from './content';
 import Thing from './ThingPicture.vue';
 
-const props = defineProps<{ question: Question; hinted: boolean; solved: boolean }>();
+const props = defineProps<{
+  question: Question;
+  hinted: boolean;
+  solved: boolean;
+  telling?: boolean;
+}>();
 const p = computed(() => props.question.picture);
 const right = computed(() => {
   const a = props.question.answers[props.question.right];
@@ -20,7 +25,10 @@ const groups = computed(() => {
     return list;
   });
 });
-const help = computed(() => props.hinted || props.solved);
+const help = computed(() => props.hinted || props.solved || props.telling);
+/** Many things stand in rows of five, which are easy to count. */
+const rows = computed(() => groups.value.length === 1 && groups.value[0]!.length > 5);
+const pace = computed(() => Math.min(0.45, 2.5 / groups.value.flat().length));
 const visible = computed(
   () =>
     help.value ||
@@ -30,18 +38,20 @@ const visible = computed(
 
 <template>
   <div v-if="visible" class="picture" data-testid="bj-picture">
-    <div v-if="p.kind === 'count'" class="count" :class="{ many: groups.flat().length > 5 }">
+    <div v-if="p.kind === 'count'" class="count" :class="{ many: groups.flat().length > 5, rows }">
       <template v-for="(group, g) in groups" :key="g">
         <b v-if="g" class="sign">+</b>
         <span v-for="i in group" :key="i" class="one">
           <Thing :thing="p.thing" />
-          <i v-if="help" class="tick" :style="{ animationDelay: `${i * 0.45}s` }">{{ i }}</i>
+          <i v-if="help" class="tick" :style="{ animationDelay: `${i * pace}s` }">{{ i }}</i>
         </span>
       </template>
     </div>
     <div v-else-if="p.kind === 'line'" class="line">
-      <span v-for="i in p.upTo" :key="i">{{ i }}</span>
-      <span class="gap" :class="{ solved }">{{ solved ? right : '?' }}</span>
+      <template v-for="(v, i) in p.row" :key="i">
+        <span v-if="v !== null">{{ v }}</span>
+        <span v-else class="gap" :class="{ solved }">{{ solved ? right : '?' }}</span>
+      </template>
     </div>
     <div v-else-if="p.kind === 'word'" class="word">
       <Thing :thing="p.thing" />
@@ -53,6 +63,14 @@ const visible = computed(
         >
         <template v-else><i class="gap">?</i>{{ p.rest }}</template>
       </span>
+    </div>
+    <div v-else-if="p.kind === 'abc'" class="word">
+      <Thing :thing="p.thing" />
+      <!-- Told and solved, the line beside it has the word already. -->
+      <span v-if="hinted && !solved" lang="en" class="english"
+        ><em>{{ right === p.word ? p.word : p.word[0] }}</em
+        >{{ right === p.word ? '' : p.word.slice(1) }}</span
+      >
     </div>
     <Thing v-else :shape="p.shape" class="alone" />
   </div>
@@ -86,6 +104,14 @@ const visible = computed(
 }
 .many {
   gap: calc(0.35 * var(--u));
+}
+.rows {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: calc(0.5 * var(--u)) calc(0.7 * var(--u));
+}
+.rows .tick {
+  font-size: calc(1.9 * var(--u));
 }
 .tick {
   position: absolute;
@@ -146,6 +172,14 @@ const visible = computed(
   font-size: calc(5 * var(--u));
   line-height: 1.3;
   white-space: nowrap;
+}
+.english {
+  font-size: calc(5 * var(--u));
+  white-space: nowrap;
+}
+.english em {
+  color: #1f7a4a;
+  font-style: normal;
 }
 .tamil .gap {
   margin-right: 0.12em;

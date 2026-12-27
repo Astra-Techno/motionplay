@@ -9,34 +9,89 @@ import {
   questions,
   type Question,
 } from '../../apps/web/src/games/brain-jump/content';
+import { piecesOf } from '../../apps/web/src/games/brain-jump/drawings';
 import { Lesson, least, nudgeAfter } from '../../apps/web/src/games/brain-jump/lesson';
 import { createSpeaker, readClips } from '../../apps/web/src/games/brain-jump/voice';
-import { lines, said, screen, shown } from '../../apps/web/src/games/brain-jump/words';
+import { lines, linesOf, said, screen, shown } from '../../apps/web/src/games/brain-jump/words';
 import { slowPhone, type Seen } from './helpers/slowPhone';
 
 describe('the questions', () => {
   it('have three different answers, one right one and words in both languages', () => {
     expect(check(questions)).toEqual([]);
-    for (const topic of ['numbers', 'shapes', 'letters'])
+    for (const topic of ['numbers', 'shapes', 'letters', 'english'])
       expect(questions.filter((q) => q.topic === topic).length).toBeGreaterThan(perRound);
   });
 
   it('are checked: a wrong picture, a double answer or a missing word is found', () => {
-    const [q] = questions as [Question];
+    const q = questions.find((x) => x.id === 'mangoes')!;
+    const yes = { en: 'Yes!', ta: 'ஆமா!' };
     expect(check([{ ...q, right: 0 }])[0]).toContain('picture shows 3');
     expect(check([{ ...q, answers: [q.answers[1], q.answers[1], q.answers[2]] }])).toContain(
       `${q.id}: the same answer twice`,
     );
-    expect(check([{ ...q, ask: { en: 'How many?', ta: ' ' } }])[0]).toContain('no words in ta');
+    expect(check([{ ...q, say: { ask: { en: 'How many?', ta: ' ' }, yes } }])[0]).toContain(
+      'no words in ta',
+    );
     expect(check([q, q])).toContain(`${q.id}: used twice`);
+    const row = { ...questions.find((x) => x.id === 'between')!, right: 0 } as Question;
+    expect(check([row])[0]).toContain('goes on with another one');
+    const apple = { ...questions.find((x) => x.id === 'a')!, right: 1 } as Question;
+    expect(check([apple])[0]).toContain('begins with another letter');
   });
 
   it('never write a Tamil word that shows the answer', () => {
     for (const q of questions.filter((q) => q.topic === 'letters')) {
       const right = q.answers[q.right] as { text: string };
-      expect(q.ask.ta).not.toContain(right.text + (q.picture as { rest: string }).rest);
-      expect(q.ask.taSaid).toContain(right.text + (q.picture as { rest: string }).rest);
-      expect(q.ask.en).not.toMatch(/ilai|amma|odam/);
+      if (!('ask' in q.say)) throw new Error(q.id);
+      const { ask } = q.say;
+      expect(ask.ta).not.toContain(right.text + (q.picture as { rest: string }).rest);
+      expect(ask.taSaid).toContain(right.text + (q.picture as { rest: string }).rest);
+      expect(ask.en).not.toMatch(/ilai|amma|odam/);
+    }
+  });
+
+  it('go from A to Z and from 1 to 10, each with a picture of its own', () => {
+    const english = questions.filter((q) => q.topic === 'english');
+    const right = (q: Question) => (q.answers[q.right] as { text: string }).text;
+    const letters = english.map(right).filter((t) => t.length === 1);
+    expect(letters.join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
+    for (const q of english) {
+      const { thing } = q.picture as { thing: string };
+      expect(
+        piecesOf(thing) !== undefined || ['ball', 'leaf', 'mango'].includes(thing),
+        thing,
+      ).toBe(true);
+    }
+    const shownFirst = questions.filter((q) => q.topic === 'numbers' && 'tell' in q.say);
+    expect(shownFirst.map(right).join()).toBe('1,2,3,4,5,6,7,8,9,10');
+  });
+
+  it('never put letters or numbers side by side that small children mix up', () => {
+    const alike = [
+      'OQ',
+      'EF',
+      'MN',
+      'MW',
+      'NW',
+      'UV',
+      'VW',
+      'VY',
+      'IJ',
+      'IL',
+      'CG',
+      'PR',
+      'BD',
+      'KX',
+    ];
+    for (const q of questions) {
+      const text = q.answers.map((a) => ('text' in a ? a.text : ''));
+      for (const pair of [...alike.map((p) => [...p]), ['1', '7']])
+        expect(
+          pair.every((t) => text.includes(t)),
+          `${q.id}: ${text.join()}`,
+        ).toBe(false);
+      if (text[q.right] === '6') expect(text).not.toContain('9');
+      if (text[q.right] === '9') expect(text).not.toContain('6');
     }
   });
 
@@ -49,7 +104,7 @@ describe('the questions', () => {
         expect(round).toHaveLength(perRound);
         expect(new Set(round.map((a) => a.question.id)).size).toBe(perRound);
         if (pick !== 'mixed') expect(round.every((a) => a.question.topic === pick)).toBe(true);
-        else expect(new Set(round.map((a) => a.question.topic)).size).toBe(3);
+        else expect(new Set(round.map((a) => a.question.topic)).size).toBe(4);
         const right = round.map((a) => a.boards.indexOf(a.question.right));
         right.forEach((r) => places.add(r));
         for (let k = 2; k < right.length; k++)
@@ -63,7 +118,7 @@ describe('the questions', () => {
     const deck = new Deck(seededRandom(9));
     const seen = new Set<string>();
     for (let i = 0; i < 3; i++) for (const a of deck.round('mixed')) seen.add(a.question.id);
-    expect(seen.size).toBeGreaterThanOrEqual(13); // 15 asked, shapes and letters have 6 each
+    expect(seen.size).toBe(15);
   });
 });
 
@@ -72,8 +127,9 @@ const play = (lesson: Lesson, seconds: number, talking = false) => {
   for (let t = 0; t < seconds; t += 0.05) out.push(...lesson.advance(0.05, talking));
   return out;
 };
+/** Past the practice, at a question that Moti does not show first. */
 const start = (seed = 1) => {
-  const lesson = new Lesson(new Deck(seededRandom(seed)).round('mixed'), seededRandom(seed));
+  const lesson = new Lesson(new Deck(seededRandom(seed)).round('shapes'), seededRandom(seed));
   play(lesson, 0.1);
   lesson.answer(lesson.star);
   play(lesson, least.ready + least.ask + 0.2);
@@ -84,7 +140,7 @@ const wrongLanes = (lesson: Lesson) =>
 
 describe('a round', () => {
   it('begins with a practice that only the star board ends', () => {
-    const lesson = new Lesson(new Deck(seededRandom(1)).round('mixed'), seededRandom(1));
+    const lesson = new Lesson(new Deck(seededRandom(1)).round('shapes'), seededRandom(1));
     expect(play(lesson, 0.1)).toEqual(['practice']);
     expect(lesson.star).not.toBe(0);
     expect(lesson.answer(0)).toBe(false);
@@ -133,6 +189,28 @@ describe('a round', () => {
     expect(lesson.step).toBe('ask');
     expect(lesson.answer(lesson.rightLane)).toBe(false);
     expect(lesson.results).toHaveLength(1);
+  });
+
+  it('shows the answer first where the question says so, then asks for it', () => {
+    const taught = questions.filter((q) => 'tell' in q.say).slice(0, 2);
+    const plain = questions.find((q) => q.id === 'mangoes')!;
+    const round = [taught[0]!, plain, taught[1]!].map((question) => ({
+      question,
+      boards: [0, 1, 2] as const,
+    }));
+    const lesson = new Lesson(round, seededRandom(1));
+    lesson.skip(); // the practice
+    expect(play(lesson, 0.1)).toEqual(['practice', 'tell']);
+    expect(lesson.answer(lesson.rightLane)).toBe(false); // nothing to answer yet
+    expect(play(lesson, least.tell + least.ask + 0.2)).toEqual(['ask']);
+    lesson.answer(lesson.rightLane);
+    expect(play(lesson, least.right + least.ask + 0.2)).toEqual(['right', 'ask']);
+    lesson.answer(lesson.rightLane);
+    expect(play(lesson, least.right + 0.2)).toEqual(['right', 'tell']);
+    // The grown-up can cut the showing short; the question still comes.
+    lesson.skip();
+    expect(play(lesson, least.ask + 0.2)).toEqual(['ask']);
+    expect([lesson.step, lesson.at, lesson.results.length]).toEqual(['choose', 2, 2]);
   });
 
   it('waits for Moti to finish, but not for ever', () => {
@@ -286,11 +364,17 @@ describe('the words', () => {
   it('are there in both languages, and Tamil is written in Tamil', () => {
     for (const [key, words] of [...Object.entries(lines), ...Object.entries(screen)]) {
       expect(words.en.trim(), key).not.toBe('');
-      if (!/^ask_add/.test(key)) expect(words.ta, key).toMatch(/[\u0B80-\u0BFF]/);
+      if (!/^ask_add/.test(key) && !('only' in words && words.only))
+        expect(words.ta, key).toMatch(/[\u0B80-\u0BFF]/);
     }
     expect(said('ask_add43', 'ta')).toContain('நாலும் மூணும்');
     expect(shown('ask_add43', 'ta')).toBe('4 + 3 = ?');
     expect(said('hello', 'en')).toBe(shown('hello', 'en'));
+    // English words stay English.
+    expect(said('tell_a', 'ta')).toBe('A for apple!');
+    expect(said('tell_cat', 'ta')).toBe('C, A, T. cat!');
+    for (const q of questions)
+      for (const key of Object.values(linesOf(q))) expect(lines[key], key).toBeTruthy();
   });
 
   it('never blame the child', () => {
@@ -348,6 +432,22 @@ describe("Moti's voice", () => {
     await speaker.say('ask_mangoes');
     expect(heard).toEqual([]);
     expect([speaker.canSpeak('ta'), speaker.canSpeak('en')]).toEqual([false, true]);
+  });
+
+  it('says English words with an English voice, also in the middle of Tamil', async () => {
+    const said: string[] = [];
+    const speaker = createSpeaker({
+      voice: {
+        ...device(['en', 'ta']).voice,
+        say: (text: string, locale?: string) => (said.push(`${locale} ${text}`), Promise.resolve()),
+      },
+      clips: { en: { tell_b: 'ball.mp3' }, ta: {} },
+      language: () => 'ta',
+      muted: () => false,
+      play: (url) => (said.push(url), { done: Promise.resolve(), stop: () => undefined }),
+    });
+    await speaker.say('yes', 'tell_a', 'tell_b');
+    expect(said).toEqual(['ta-IN ஆமா!', 'en-IN A for apple!', 'ball.mp3']);
   });
 
   it('says only the newest thing, and nothing when the sound is off', async () => {
