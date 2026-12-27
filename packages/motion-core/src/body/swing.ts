@@ -369,7 +369,9 @@ export class SwingReader {
     if (this.flick(t) && f.travel >= c.flickTravel) return this.fire(f, from, t);
     if (f.travel < c.minTravel + (c.fewTravel - c.minTravel) * few) return null;
     if (f.speed < c.minSpeed + (c.fewSpeed - c.minSpeed) * few) return null;
-    if (f.steps < 2 && t - from.t < c.singleStepMs) return null;
+    // The next reading may come when the swing is long over: then one clear step has to do.
+    const patchy = Math.max(...this.gaps.slice(-4)) >= farApartMs && f.travel >= c.minTravel;
+    if (f.steps < 2 && t - from.t < c.singleStepMs && !patchy) return null;
     const inside = this.points.filter((p) => p.t >= from.t);
     if (inside.filter((p) => p.apart).length * 2 > inside.length) return null;
     return this.fire(f, from, t);

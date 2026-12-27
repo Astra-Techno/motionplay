@@ -172,7 +172,12 @@ export default defineGame({
       over = new Over(
         { side: hud.side, pace: settings.pace, delay: body ? settings.delay : 0 },
         {
-          swing: (off, inMs, stroke) => view.swing(over, off, inMs, stroke),
+          swing(off, inMs, stroke) {
+            // Two or three readings a second: hands on their way back look like a swing. Nobody
+            // wants to see him strike while the bowler still runs in.
+            const early = over?.phase === 'wait' || over?.phase === 'runup';
+            if (!(pace.slow && early)) view.swing(over, off, inMs, stroke);
+          },
           release: () => game.playSound('whoosh', { volume: 0.3, rate: 0.8 }),
           bounce: () => game.playSound('thunk', { volume: 0.45, rate: 1.3 }),
           hit(r) {
@@ -215,7 +220,7 @@ export default defineGame({
           at: onTest(m.atMs),
           side: m.side,
           path: m.path ?? '',
-          stroke: m.stroke ?? null,
+          stroke: pace.slow ? null : (m.stroke ?? null),
           power: () => {
             const live = game.player.batting?.swing;
             return live && live.id === m.id ? live.power : first;
@@ -287,7 +292,7 @@ export default defineGame({
       const side = player.batting?.side;
       if (side) stance.update(side, ms);
       hud.hands = hands.update(player.batting?.hands ?? 'no_body', ms);
-      hud.bat = bat.update(player.batting?.bat?.look ?? 'off', ms);
+      hud.bat = bat.update(pace.slow ? 'off' : (player.batting?.bat?.look ?? 'off'), ms);
       hud.sideKnown = settings.hand !== 'auto' || stance.value !== null;
       sayOnScreen();
       if (game.phase === 'playing') return;
@@ -328,7 +333,7 @@ export default defineGame({
         over: hud.show ? demo.over : between && !hud.results ? null : over,
         side: hud.show ? demo.over.side : hud.side,
         preview: between && !hud.show,
-        bat: hud.show ? null : game.player.batting?.bat,
+        bat: hud.show || pace.slow ? null : game.player.batting?.bat,
       });
     }
     /** The big screen in the stadium: large enough to read from the back of a hall. */

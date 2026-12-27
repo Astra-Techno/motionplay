@@ -10,8 +10,19 @@ const keep = 20;
 const pauseMs = 1500;
 
 const sorted = (list: readonly number[]) => [...list].sort((a, b) => a - b);
+/** As long as the slow ones take; a hitch is left out. */
+const late = (list: readonly number[]) => sorted(list)[Math.floor((list.length - 1) * 0.85)]!;
+
+/** Slower than this, what the camera says about a moving bat is long over when it shows. */
+const slowFromMs = 190;
+const slowUntilMs = 160;
+/** Nor does it help when quick readings come in bunches, with holes like this in between. */
+const holesFromMs = 300;
+const holesUntilMs = 250;
 
 export class PaceMeter {
+  /** Too few readings to follow a bat: the batter plays from the swings alone. */
+  slow = false;
   private ages: number[] = [];
   private gaps: number[] = [];
   private last: number | null = null;
@@ -25,6 +36,10 @@ export class PaceMeter {
     this.gaps = [...this.gaps.slice(1 - keep), gap];
     // What happened right after the reading before this one is known only now.
     this.ages = [...this.ages.slice(1 - keep), Math.min(pauseMs, now - newest + gap)];
+    const { everyMs } = this.read();
+    const longMs = late(this.gaps);
+    if (everyMs > slowFromMs || longMs > holesFromMs) this.slow = true;
+    else if (everyMs < slowUntilMs && longMs < holesUntilMs) this.slow = false;
   }
 
   /** Nothing until a few readings came in. */
@@ -33,7 +48,7 @@ export class PaceMeter {
     const { length } = this.gaps;
     // An uneven camera is waited for as long as its slow readings take; a hitch is left out.
     return {
-      ageMs: sorted(this.ages)[Math.floor((length - 1) * 0.85)]!,
+      ageMs: late(this.ages),
       everyMs: sorted(this.gaps)[Math.floor(length / 2)]!,
     };
   }

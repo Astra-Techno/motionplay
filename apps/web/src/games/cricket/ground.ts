@@ -269,6 +269,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     ms: number,
     side: BodySide,
     toBat: number,
+    waitMs: number,
     frame: object,
     real: BatState | null | undefined,
   ) {
@@ -283,7 +284,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const m = shown === 'right' ? 1 : -1;
     follower.update(ms, real, m < 0);
     batsman.hold(follower.direction, follower.weight);
-    batsman.advance(ms, toBat);
+    batsman.advance(ms, toBat, waitMs);
     const f = figureOf(batsman.pose(), shown);
     const size = changing > 0 ? Math.max(0.02, Math.abs((2 * changing) / changeMs - 1)) : 1;
     batterPlace.scaling.set(size, 1, 1);
@@ -322,7 +323,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     // A six in slow motion: the batter follows through as slowly as the ball leaves.
     const six = phase === 'shot' && over!.results.at(-1)!.runs === 6;
     const slow = six && over!.shotAge < slowFor * slowPace ? slowPace : 1;
-    drawBatter(ms * slow, v.side, toBat, frame, v.bat);
+    drawBatter(ms * slow, v.side, toBat, over?.waits ?? 0, frame, v.bat);
 
     // The bowler.
     const run =

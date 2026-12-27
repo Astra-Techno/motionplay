@@ -97,6 +97,10 @@ A real bat (`bat.ts`) is believed after three readings within 1.5 s and stays fo
 - The game measures how late the camera is (`pace.ts`). The ball takes up to 0.7 s longer beside the bat, and up to 170 ms of timing is forgiven, because nobody can know it better.
 - A device that falls behind looks for one person instead of two (`{"t":"people","max":1}`): while the second is missing the model searches the whole picture every time, which doubled its time on the build computer (25 instead of 12 ms).
 
+- The batsman (owner, 2026-12-27, on the phone: "Now swing working but not using batter move it's doing some other action"): he used to lower his bat 0.4 s after the ball, stand still, and then poke at a ball that was already behind him. Now the ball hangs in front of him and his bat stays up until the swing is seen; then he plays a whole stroke, 0.22 s from the top to the ball instead of 0.11 s, because such a phone also draws few pictures a second.
+- With readings more than 0.19 s apart, or with holes of 0.3 s between them, he does not copy a real bat (`PaceMeter.slow`): what they say about it is long over. He plays the stroke that fits the timing, and stray hand movements while the bowler runs in are not drawn.
+- The marker on the timing bar and the "ms too late" have the forgiven part taken off, so they agree with the word.
+
 Readings up to 0.16 s apart and 0.33 s old change nothing of this: the TV with a phone as its camera plays as before.
 
 Swings seen by the reader, of the same drawn players as above (real pose model): 35 of 36 at 210 ms between readings (30 before), 58 of 60 at 350 (42), 69 of 72 at 420 (14), 80 of 84 at 490 (0).

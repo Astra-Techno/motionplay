@@ -25,6 +25,8 @@ export const contactMs = 300;
 const graceMs = 220;
 /** The batter's bat needs this long to come down: a swing seen now meets the ball then. */
 export const strikeMs = 110;
+/** The same with a slow camera: long enough to be seen coming down from the top. */
+export const slowStrikeMs = 220;
 /** After the ball by more than this, a swing has nothing to do with it. */
 const tooLateMs = 1000;
 /** The delay to begin with, until this player's swings show theirs. */
@@ -106,6 +108,16 @@ export class Over {
   /** How old the camera's readings are when they show, and how far apart: 0 for a quick one. */
   camera: CameraPace = { ageMs: 0, everyMs: 0 };
   private waitMs = 0;
+  /**
+   * The camera is slow: the ball waits for the swing, the batter keeps his bat up for it, and his
+   * stroke takes a little longer, because such a phone also draws few pictures a second.
+   */
+  get waits(): number {
+    return this.waitMs;
+  }
+  private get strikeMs(): number {
+    return this.waitMs > 0 ? slowStrikeMs : strikeMs;
+  }
   private since = 0;
   private releasedAt = 0;
   private bounced = false;
@@ -157,11 +169,19 @@ export class Over {
     return this.delivered(this.clock + inMs - this.arrival);
   }
   private delivered(ms: number): Vec {
-    return delivery(ms, flightMs[this.pace], this.side, this.waitMs);
+    // Also while the slower stroke comes down.
+    const waitMs = this.waitMs && this.waitMs + slowStrikeMs - strikeMs;
+    return delivery(ms, flightMs[this.pace], this.side, waitMs);
   }
   /** The moment of a swing is only known to about half the time between two readings. */
   private get forgiveMs(): number {
     return clamp((this.camera.everyMs - quickEveryMs) / 2, 0, forgiveMost);
+  }
+
+  /** How far off a swing was, as far as this camera can tell. */
+  private offOf(raw: number, delay = this.delay): number {
+    const off = raw - delay;
+    return this.forgiveMs ? Math.sign(off) * Math.max(0, Math.abs(off) - this.forgiveMs) : off;
   }
 
   advance(ms: number): void {
@@ -208,11 +228,11 @@ export class Over {
     if (Math.abs(raw - this.delay) <= contactMs + this.forgiveMs) {
       this.pending = s;
       // An early swing waits for its ball.
-      this.meetAt = Math.max(this.clock + strikeMs, this.arrival + Math.min(0, this.delay));
-      this.events.swing?.(raw - this.delay, this.meetAt - this.clock, s.stroke ?? null);
+      this.meetAt = Math.max(this.clock + this.strikeMs, this.arrival + Math.min(0, this.delay));
+      this.events.swing?.(this.offOf(raw), this.meetAt - this.clock, s.stroke ?? null);
       return;
     }
-    this.events.swing?.(raw - this.delay, null, s.stroke ?? null);
+    this.events.swing?.(this.offOf(raw), null, s.stroke ?? null);
     if (!this.wide || Math.abs(raw - this.delay) < Math.abs(this.wide.raw - this.delay))
       this.wide = { raw, path: s.path, power: s.power(), stroke: s.stroke ?? null };
   }
@@ -223,7 +243,7 @@ export class Over {
     const raw = s.at - r.arrival;
     if (r.raw !== null || raw - r.delay > tooLateMs) return;
     const { path, stroke = null } = s;
-    const now = { ...r, raw, off: raw - r.delay, power: s.power(), path, stroke };
+    const now = { ...r, raw, off: this.offOf(raw, r.delay), power: s.power(), path, stroke };
     this.results[this.results.length - 1] = now;
   }
 
@@ -256,11 +276,9 @@ export class Over {
 
   private meet(s: SwingIn): void {
     const raw = s.at - this.arrival;
-    const off = raw - this.delay;
     const power = s.power();
     const from = this.ballIn(0);
-    const fair = Math.sign(off) * Math.max(0, Math.abs(off) - this.forgiveMs);
-    const { verdict, runs, shot } = play(fair, power, from, this.side, s.stroke);
+    const { verdict, runs, shot } = play(this.offOf(raw), power, from, this.side, s.stroke);
     this.shot = shot;
     this.hitAt = this.clock;
     this.finish('shot', { verdict, raw, power, path: s.path, stroke: s.stroke ?? null, runs });
@@ -274,7 +292,7 @@ export class Over {
     const result: BallResult = {
       ...r,
       n: this.results.length + 1,
-      off: r.raw === null ? null : r.raw - this.delay,
+      off: r.raw === null ? null : this.offOf(r.raw),
       arrival: this.arrival,
       delay: this.delay,
     };

@@ -7,6 +7,7 @@ import {
   strikeMs,
   ballsInTest,
   contactMs,
+  slowStrikeMs,
   flightMs,
   perfectMs,
   type BallResult,
@@ -278,6 +279,26 @@ describe('a slow camera', () => {
     over.swing({ at: over.arrival + 230, side: 'right', path: '', power: () => 1 });
     while (!over.results.length) over.advance(10);
     expect(over.results[0]).toMatchObject({ verdict: 'perfect', runs: 6 });
+    // The bar with the marker says the same as the word above it.
+    expect(Math.abs(over.results[0]!.off!)).toBeLessThanOrEqual(perfectMs);
+    expect(over.results[0]!.raw).toBe(230);
+  });
+  it('has the ball hang in front of the bat until then, with time for a whole stroke', () => {
+    for (const side of ['left', 'right'] as const) {
+      let stroke: { off: number; inMs: number } | null = null;
+      const over = new Over(
+        { delay: 0, pace: 'slow', side },
+        { swing: (off, inMs) => (stroke = { off, inMs: inMs! }) },
+      );
+      over.camera = slow;
+      while (over.phase !== 'flight') over.advance(16);
+      while (over.clock < over.arrival + 900) over.advance(10);
+      expect(over.ball!.z).toBeGreaterThan(0.6);
+      over.swing({ at: over.arrival + 230, side, path: '', power: () => 1 });
+      expect(stroke!.inMs).toBe(slowStrikeMs);
+      expect(Math.abs(stroke!.off)).toBeLessThanOrEqual(perfectMs); // drawn as a drive, not a cut
+      expect(over.ballIn(stroke!.inMs).z).toBeGreaterThan(0.5); // he hits it in front of him
+    }
   });
   it('is measured from the readings, and a quick one changes nothing', () => {
     const read = (every: number, age: number, n = 12) => {
@@ -288,5 +309,20 @@ describe('a slow camera', () => {
     expect(read(47, 110)).toEqual({ ageMs: 157, everyMs: 47 });
     expect(read(480, 450)).toEqual({ ageMs: 930, everyMs: 480 });
     expect(read(480, 450, 3)).toEqual({ ageMs: 0, everyMs: 0 });
+  });
+  it('is not good enough to copy a bat from', () => {
+    const m = new PaceMeter();
+    let t = 0;
+    const feed = (every: number) => {
+      for (let i = 0; i < 25; i++) m.update((t += every), t + 100);
+      return m.slow;
+    };
+    expect(feed(143)).toBe(false); // the phone as the TV's camera, in a dark room
+    expect(feed(300)).toBe(true);
+    expect(feed(175)).toBe(true); // no flipping back and forth in between
+    expect(feed(100)).toBe(false);
+    for (let i = 0; i < 4; i++)
+      for (const gap of [60, 90, 520, 70, 80, 640]) m.update((t += gap), t);
+    expect(m.slow).toBe(true); // quick ones in bunches
   });
 });
