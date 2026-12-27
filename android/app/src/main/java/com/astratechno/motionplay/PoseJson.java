@@ -138,6 +138,17 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
+    /** A clip the page sent is in the gallery (where), or could not be kept. */
+    static String saved(int id, boolean ok, String where) {
+        StringBuilder sb = new StringBuilder(64);
+        sb.append("{\"t\":\"saved\",\"id\":").append(id).append(",\"ok\":").append(ok);
+        if (where != null) {
+            sb.append(",\"where\":");
+            appendString(sb, where);
+        }
+        return sb.append('}').toString();
+    }
+
     /** The phone lies flat, or stands up again. */
     public static String flat(boolean on) {
         return "{\"t\":\"flat\",\"on\":" + on + "}";

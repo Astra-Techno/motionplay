@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Camera (CameraX) -> MediaPipe Pose Landmarker on the device's GPU or CPU -> pose messages.
@@ -117,8 +118,14 @@ final class PoseTracker {
     private volatile int photoWanted;
     /** The page shows a small camera picture now. */
     private volatile boolean view;
+    /** Its long side in pixels, and how often it is wanted. */
+    private volatile int viewSide = VIEW_SIDE;
+    private volatile long viewEveryMs = VIEW_EVERY_MS;
     /** Tracking thread. When the last small picture went out. */
     private long viewMs;
+    /** Makes the page's pictures beside the tracking, one at a time: moves come first. */
+    private final ExecutorService painter = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean painting = new AtomicBoolean();
     /** A game with a bat is on: look for what the players hold in every picture. */
     private volatile boolean bat;
     final RollingStats batSearch = new RollingStats(90);
@@ -326,6 +333,7 @@ final class PoseTracker {
             gpu = cpu = active = null;
         });
         worker.shutdown();
+        painter.shutdown();
     }
 
     private void findCameras() throws Exception {
@@ -543,10 +551,17 @@ final class PoseTracker {
                 photoWanted = 0;
                 listener.onPhoto(PoseJson.photo(want, jpeg(bitmap, 960, 85)));
             }
-            if (view && nowMs - viewMs >= VIEW_EVERY_MS) {
+            if (view && nowMs - viewMs >= viewEveryMs && painting.compareAndSet(false, true)) {
                 viewMs = nowMs;
-                String small = jpeg(bitmap, VIEW_SIDE, 60);
-                if (small != null) listener.onPhoto(PoseJson.view(small, mirror));
+                int side = viewSide;
+                painter.execute(() -> {
+                    try {
+                        String small = jpeg(bitmap, side, 60);
+                        if (small != null && view) listener.onPhoto(PoseJson.view(small, mirror));
+                    } finally {
+                        painting.set(false);
+                    }
+                });
             }
             benchmark(inferMs, result.landmarks().size());
         } catch (Throwable e) {
@@ -638,6 +653,13 @@ final class PoseTracker {
 
     /** Any thread. Small pictures go to the page while it shows them (they stay on the device). */
     void showView(boolean on) {
+        showView(on, 0, 0);
+    }
+
+    /** The same, larger or more often, for a game that shows the player; 0 keeps the usual. */
+    void showView(boolean on, int side, int everyMs) {
+        viewSide = side <= 0 ? VIEW_SIDE : Math.max(VIEW_SIDE, Math.min(640, side));
+        viewEveryMs = everyMs <= 0 ? VIEW_EVERY_MS : Math.max(33, everyMs);
         view = on;
     }
 

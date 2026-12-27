@@ -53,7 +53,8 @@ jobs:
         run: |
           npm ci
           npm run setup:assets
-          npm run build
+          # Shown in the app's settings, so a test can say which build it tested.
+          VITE_BUILD="$(date -u +%Y-%m-%d) ${GITHUB_SHA::7}" npm run build
           npm run android:assets
 
       - name: Build and test the app

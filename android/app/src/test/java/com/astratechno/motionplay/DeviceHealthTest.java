@@ -88,6 +88,18 @@ public class DeviceHealthTest {
     }
 
     @Test
+    public void aClipGetsAPlainNameWhateverThePageSends() {
+        assertEquals("dance-twin-1.webm", ClipName.safe("dance-twin-1.webm"));
+        assertEquals("-..-etc-x.mp4", ClipName.safe("/../etc/x.mp4"));
+        assertEquals("motionplay.webm", ClipName.safe("run.sh"));
+        assertEquals("motionplay.webm", ClipName.safe(null));
+        assertEquals("video/mp4", ClipName.video("video/mp4;codecs=avc1"));
+        assertEquals("video/webm", ClipName.video("text/html"));
+        assertEquals("{\"t\":\"saved\",\"id\":3,\"ok\":true,\"where\":\"Movies/MotionPlay\"}",
+                PoseJson.saved(3, true, "Movies/MotionPlay"));
+    }
+
+    @Test
     public void aLostTvIsFoundAgainAtItsNewAddress() {
         TvCameraSender.Tv tv = TvCameraSender.sameTv("Hall TV", "Hall TV", "192.168.1.9", 47821);
         assertEquals("192.168.1.9", tv.host);

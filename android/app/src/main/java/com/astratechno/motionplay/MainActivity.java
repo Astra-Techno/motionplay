@@ -28,6 +28,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -109,6 +110,11 @@ public class MainActivity extends ComponentActivity
     private boolean batWanted;
     /** The page shows a small picture of this device's camera. */
     private boolean viewWanted;
+    private int viewSide;
+    private int viewEveryMs;
+    /** A picture or a song the page asked the player to choose. */
+    private ValueCallback<Uri[]> fileWanted;
+    private ClipSaver clips;
 
     /** A phone that lies flat cannot see the player: the page says so. Main thread. */
     private final FlatCheck flatCheck = new FlatCheck();
@@ -161,6 +167,17 @@ public class MainActivity extends ComponentActivity
                 }
             });
 
+    /** Only the one file the player picks is read; the app asks for no storage permission. */
+    private final ActivityResultLauncher<Intent> chooseFile =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
+                ValueCallback<Uri[]> to = fileWanted;
+                fileWanted = null;
+                if (to != null) {
+                    to.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(
+                            r.getResultCode(), r.getData()));
+                }
+            });
+
     private final ActivityResultLauncher<String> micPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 int id = pendingListenId;
@@ -177,6 +194,7 @@ public class MainActivity extends ComponentActivity
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         tracker = new PoseTracker(this, this, this);
         voice = new Voice(this, main, this::sendToPage);
+        clips = new ClipSaver(this, this::sendToPage);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -225,6 +243,20 @@ public class MainActivity extends ComponentActivity
             @Override
             public void onPermissionRequest(PermissionRequest request) {
                 request.deny(); // the app owns the camera; the page never opens it
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> chosen,
+                    FileChooserParams wanted) {
+                if (fileWanted != null) fileWanted.onReceiveValue(null);
+                fileWanted = chosen;
+                try {
+                    chooseFile.launch(wanted.createIntent());
+                    return true;
+                } catch (Exception e) {
+                    fileWanted = null; // a TV has nothing to choose files with
+                    return false;
+                }
             }
 
             @Override
@@ -332,6 +364,7 @@ public class MainActivity extends ComponentActivity
         if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
         tracker.release();
         voice.release();
+        clips.release();
         web.destroy();
         super.onDestroy();
     }
@@ -402,7 +435,9 @@ public class MainActivity extends ComponentActivity
                 case "view":
                     page = reply;
                     viewWanted = m.optBoolean("on");
-                    tracker.showView(viewWanted && !cameraMode);
+                    viewSide = m.optInt("side");
+                    viewEveryMs = m.optInt("every");
+                    tracker.showView(viewWanted && !cameraMode, viewSide, viewEveryMs);
                     break;
                 case "stop":
                     startWanted = false;
@@ -410,6 +445,11 @@ public class MainActivity extends ComponentActivity
                     tracker.showView(false);
                     followTilt();
                     if (!cameraMode) tracker.stop();
+                    break;
+                case "save":
+                    page = reply;
+                    clips.part(m.optInt("id"), m.optInt("part"), m.optString("data"),
+                            m.optBoolean("last"), m.optString("name"), m.optString("mime"));
                     break;
                 case "report":
                     gameFps = m.optInt("fps", -1);
@@ -696,7 +736,7 @@ public class MainActivity extends ComponentActivity
         stopSender();
         tracker.stop();
         tracker.followBat(batWanted);
-        tracker.showView(viewWanted);
+        tracker.showView(viewWanted, viewSide, viewEveryMs);
         followTilt();
         cameraPanel.setVisibility(View.GONE);
         cameraPanel.preview.clear();
