@@ -174,6 +174,10 @@ describe('the look of the cricket game', () => {
       expect(m.material!.alpha).toBeLessThan(0.3);
       // Pressed flat: nothing of a man's height is left.
       expect(Math.abs(m.getWorldMatrix().m[5]!)).toBeLessThan(1e-6);
+      // Both sides keep to "darken a point once": WebGPU asks each side for itself.
+      const { stencil } = m.material!;
+      expect(stencil.backFunc).toBe(stencil.func);
+      expect(stencil.backOpStencilDepthPass).toBe(stencil.opStencilDepthPass);
     }
     view.dispose();
   });

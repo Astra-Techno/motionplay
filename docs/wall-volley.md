@@ -82,7 +82,7 @@ An invented man, not a likeness of anyone: a body from MakeHuman's free models, 
 - `player.ts` decides how he moves, with simple joints; `person.ts` hands the turns on to his bones (spine, collarbones, wrists and fingers share in), so skin and cloth do not twist. `hands()` gives the drawn palms.
 - The shirt is painted in the player's own colours with the number on it (`shirtPicture` in `person.ts`; `person-shirt.webp` says where each colour goes and how light the folds are).
 - `cast.ts` lays his own shape on the floor as a soft shadow, on every device.
-- The sculpted cartoon player (`model.ts`, `cloth.ts`, `art/player.bin`, `scripts/wall_volley_player.mjs`) is no longer used here. Cricket still draws its players with it, through the same `volleyPlayer(stage, model)`.
+- The sculpted cartoon player (`model.ts`, `cloth.ts`, `art/player.bin`, `scripts/wall_volley_player.mjs`) is no longer used by any game and not in the app; only unit tests still read it.
 - The four move pictures (`art/pose-*.webp`) and the menu pictures are drawn from the game's own scene.
 
 ## Copying the player

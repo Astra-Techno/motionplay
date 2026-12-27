@@ -48,19 +48,19 @@ export function groundShadows(stage: Stage, lamps: readonly Lamp[], name = 'cr s
     dark.specularColor.setAll(0);
     dark.alpha = lamp.share;
     dark.disableDepthWrite = true;
-    // Without a stencil (WebGPU here) only the side towards the lamp is drawn: that covers most
+    // Without a stencil only the side towards the lamp is drawn: that covers most
     // points once, and folds and crossing limbs come out a little darker.
     dark.backFaceCulling = !marks;
     // Each lamp marks the points it has darkened with a bit of its own.
     const bit = 1 << i;
     dark.stencil.enabled = marks;
-    dark.stencil.func = notEqual;
+    dark.stencil.func = dark.stencil.backFunc = notEqual;
     dark.stencil.funcRef = bit;
     dark.stencil.funcMask = bit;
     dark.stencil.mask = bit;
-    dark.stencil.opStencilDepthPass = replace;
-    dark.stencil.opDepthFail = keep;
-    dark.stencil.opStencilFail = keep;
+    dark.stencil.opStencilDepthPass = dark.stencil.backOpStencilDepthPass = replace;
+    dark.stencil.opDepthFail = dark.stencil.backOpDepthFail = keep;
+    dark.stencil.opStencilFail = dark.stencil.backOpStencilFail = keep;
     return dark;
   });
   const pairs: { from: Mesh; flat: Mesh; world: Matrix; lamp: Lamp; stands: () => Vector3 }[] = [];

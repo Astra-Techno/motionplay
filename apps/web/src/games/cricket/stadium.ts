@@ -76,7 +76,9 @@ export function stadium(stage: Stage) {
   // ---- The ray-traced pictures and what they lie on.
   function laid(name: string, url: string, shape: Shape) {
     const m = unlit(name);
-    const picture = new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
+    // The pictures fit the view nearly point for point, so a TV need not blend two sizes of them.
+    const blend = low ? Texture.BILINEAR_SAMPLINGMODE : Texture.TRILINEAR_SAMPLINGMODE;
+    const picture = new Texture(url, scene, false, true, blend);
     picture.wrapU = picture.wrapV = Texture.CLAMP_ADDRESSMODE;
     picture.anisotropicFilteringLevel = low ? 1 : 4;
     m.diffuseTexture = picture;

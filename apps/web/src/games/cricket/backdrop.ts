@@ -250,20 +250,23 @@ export class Crowd extends MaterialPluginBase {
         float turn = fract(crowdNow.x / (5.0 + 9.0 * own.x) + own.y);
         float later = crowdNow.z * (smoothstep(0.0, 0.04, turn) - smoothstep(0.24, 0.28, turn));
         float stands = smoothstep(0.7 * own.z, 0.7 * own.z + 0.3, crowdNow.y);
-        float wave = smoothstep(0.3, 0.7, abs(2.0 * fract(crowdNow.x * crowdNow.z / (0.7 + 0.6 * own.x) + own.w) - 1.0));
         float first = 0.0, second = ${firstCopy.toFixed(5)}, share = later;
         if (stands > 0.0) {
+          float wave = smoothstep(0.3, 0.7, abs(2.0 * fract(crowdNow.x * crowdNow.z / (0.7 + 0.6 * own.x) + own.w) - 1.0));
           float raised = second + ${nextCopy.toFixed(5)};
           first = stands < 1.0 ? step(0.5, later) * second : raised;
           second = stands < 1.0 ? raised + step(0.5, wave) * ${nextCopy.toFixed(5)} : raised + ${nextCopy.toFixed(5)};
           share = stands < 1.0 ? stands : wave;
           baseColor.rgb = textureGrad(diffuseSampler, vDiffuseUV - vec2(0.0, first), across, along).rgb;
         }
-        baseColor.rgb = mix(baseColor.rgb, textureGrad(diffuseSampler, vDiffuseUV - vec2(0.0, second), across, along).rgb, share);
+        // Most of them sit still at any moment: no second look at the picture for those.
+        if (share > 0.0) baseColor.rgb = mix(baseColor.rgb, textureGrad(diffuseSampler, vDiffuseUV - vec2(0.0, second), across, along).rgb, share);
         // Here and there the light of a phone comes and goes.
-        vec2 spot = (fract(place) - vec2(0.5, 0.35)) * vec2(1.0, 1.3);
-        float shine = step(0.988, own.w) * pow(0.5 + 0.5 * sin(crowdNow.x * (0.5 + own.y) * crowdNow.z + own.z * 6.28), 6.0);
-        baseColor.rgb += vec3(0.85, 0.92, 1.0) * shine * (1.0 - smoothstep(0.05, 0.34, length(spot)));
+        if (own.w > 0.988) {
+          vec2 spot = (fract(place) - vec2(0.5, 0.35)) * vec2(1.0, 1.3);
+          float shine = pow(0.5 + 0.5 * sin(crowdNow.x * (0.5 + own.y) * crowdNow.z + own.z * 6.28), 6.0);
+          baseColor.rgb += vec3(0.85, 0.92, 1.0) * shine * (1.0 - smoothstep(0.05, 0.34, length(spot)));
+        }
       }`,
     };
   }
@@ -295,11 +298,11 @@ export class Crowd extends MaterialPluginBase {
         var turn: f32 = fract(now.x / (5.0 + 9.0 * own.x) + own.y);
         var later: f32 = now.z * (smoothstep(0.0, 0.04, turn) - smoothstep(0.24, 0.28, turn));
         var stands: f32 = smoothstep(0.7 * own.z, 0.7 * own.z + 0.3, now.y);
-        var wave: f32 = smoothstep(0.3, 0.7, abs(2.0 * fract(now.x * now.z / (0.7 + 0.6 * own.x) + own.w) - 1.0));
         var first: f32 = 0.0;
         var second: f32 = ${firstCopy.toFixed(5)};
         var share: f32 = later;
         if (stands > 0.0) {
+          var wave: f32 = smoothstep(0.3, 0.7, abs(2.0 * fract(now.x * now.z / (0.7 + 0.6 * own.x) + own.w) - 1.0));
           var raised: f32 = second + ${nextCopy.toFixed(5)};
           if (stands < 1.0) {
             first = step(0.5, later) * second;
@@ -312,10 +315,15 @@ export class Crowd extends MaterialPluginBase {
           }
           baseColor = vec4f(textureSampleGrad(diffuseSampler, diffuseSamplerSampler, at - vec2f(0.0, first), across, along).rgb, baseColor.a);
         }
-        var other: vec3f = textureSampleGrad(diffuseSampler, diffuseSamplerSampler, at - vec2f(0.0, second), across, along).rgb;
-        var spot: vec2f = (fract(place) - vec2f(0.5, 0.35)) * vec2f(1.0, 1.3);
-        var shine: f32 = step(0.988, own.w) * pow(0.5 + 0.5 * sin(now.x * (0.5 + own.y) * now.z + own.z * 6.28), 6.0);
-        baseColor = vec4f(mix(baseColor.rgb, other, share) + vec3f(0.85, 0.92, 1.0) * shine * (1.0 - smoothstep(0.05, 0.34, length(spot))), baseColor.a);
+        if (share > 0.0) {
+          var other: vec3f = textureSampleGrad(diffuseSampler, diffuseSamplerSampler, at - vec2f(0.0, second), across, along).rgb;
+          baseColor = vec4f(mix(baseColor.rgb, other, share), baseColor.a);
+        }
+        if (own.w > 0.988) {
+          var spot: vec2f = (fract(place) - vec2f(0.5, 0.35)) * vec2f(1.0, 1.3);
+          var shine: f32 = pow(0.5 + 0.5 * sin(now.x * (0.5 + own.y) * now.z + own.z * 6.28), 6.0);
+          baseColor = vec4f(baseColor.rgb + vec3f(0.85, 0.92, 1.0) * shine * (1.0 - smoothstep(0.05, 0.34, length(spot))), baseColor.a);
+        }
       }`,
     };
   }

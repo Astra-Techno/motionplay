@@ -106,11 +106,11 @@ export async function ground(stage: Stage, from?: Loads) {
   // ---- The people.
   const { batter, bowler, umpire, fielders, bat, ball } = cast;
   const few = stage.isLowDetail();
-  for (const man of [batter, bowler, umpire])
-    place.shadows.cast(man.shade, () => man.root.position);
-  // Far away two pale shadows look like four.
-  for (const man of fielders)
-    place.shadows.cast(man.shade, () => man.root.position, few ? [2, 3] : undefined);
+  // Far away two pale shadows look like four, so there a weak chip draws two.
+  const far = few ? [2, 3] : undefined;
+  place.shadows.cast(batter.shade, () => batter.root.position);
+  for (const man of [bowler, umpire, ...fielders])
+    place.shadows.cast(man.shade, () => man.root.position, far);
   bat.rotationQuaternion = Quaternion.Identity();
   bat.scaling.setAll(drawn);
   place.shadows.cast(cast.part('Bat'), () => bat.position);
@@ -123,7 +123,7 @@ export async function ground(stage: Stage, from?: Loads) {
   });
   for (const w of wickets) {
     const part = w.getChildMeshes()[0] as Mesh;
-    place.shadows.cast(part, () => w.position);
+    place.shadows.cast(part, () => w.position, w === wickets[0] ? undefined : far);
     part.freezeWorldMatrix();
   }
 

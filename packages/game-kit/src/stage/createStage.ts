@@ -112,7 +112,8 @@ async function createEngine(
     try {
       const { WebGPUEngine } = await import('@babylonjs/core/Engines/webgpuEngine');
       if (await WebGPUEngine.IsSupportedAsync) {
-        const gpu = new WebGPUEngine(canvas, { antialias });
+        // The stencil as in WebGL2 below: cricket's shadows darken a point only once with it.
+        const gpu = new WebGPUEngine(canvas, { antialias, stencil: true });
         await gpu.initAsync();
         return { engine: gpu, kind: 'webgpu' };
       }
