@@ -37,6 +37,7 @@ export async function runner(stage: Stage) {
   fabric.specularColor.setAll(0.085);
   fabric.specularPower = 24;
   fabric.emissiveColor.setAll(0.038);
+  fabric.diffuseColor.setAll(1.8);
   for (const m of data.meshes) {
     if (!(m instanceof Mesh) || !m.getTotalVertices()) continue;
     const colors = m.getVerticesData(VertexBuffer.ColorKind);

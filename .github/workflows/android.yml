@@ -36,6 +36,8 @@ jobs:
       LEARNING: ${{ github.event_name == 'push' && github.ref_name == 'claude/brain-jump-tgseer' && '-Plearning' || '' }}
       # The StartupTN release candidate has a download of its own (owner's plan, 2026-12-27).
       CANDIDATE: ${{ github.event_name == 'push' && github.ref_name == 'claude/startuptn-release-is16oo' && 'yes' || '' }}
+      # Skybound's real-looking scenery has a download of its own (owner request 2026-12-27).
+      SKYBOUND: ${{ github.event_name == 'push' && github.ref_name == 'claude/skybound-real-look-kz89id' && 'yes' || '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -106,7 +108,7 @@ jobs:
       # A pushed work branch (a pull request's) gets its own test download, so a build can be
       # tried on the phone before merging without replacing main's android-latest APK.
       - name: Publish a preview APK for this branch
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == '' && env.CANDIDATE == ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == '' && env.CANDIDATE == '' && env.SKYBOUND == ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: android-preview
@@ -165,3 +167,23 @@ jobs:
           fi
           gh release upload "$TAG" motionplay-startuptn.apk --clobber
           echo "::notice title=StartupTN APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-startuptn.apk"
+
+      # Skybound's new look: installs over the main app and back, with a download of its own. It
+      # replaces neither main's APK, a preview, the learning app nor the StartupTN candidate.
+      - name: Publish the Skybound look test app
+        if: github.event_name == 'push' && env.SKYBOUND != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-skybound
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-skybound.apk
+          notes="Test build (not merged) of MotionPlay with Skybound's new scenery from commit ${GITHUB_SHA::7}. Install motionplay-skybound.apk; it installs over the main build and back. Replaced by the next test build."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "MotionPlay Android (Skybound's new look, test)" --notes "$notes"
+          fi
+          gh release upload "$TAG" motionplay-skybound.apk --clobber
+          echo "::notice title=Skybound APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-skybound.apk"
