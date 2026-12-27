@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { CameraHelp, nameLength, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import { CameraHelp, exhibition, nameLength, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import { actions, hud } from './hud';
 import { settings, type VoiceChoice } from './settings';
 import { lessons } from './practice';
@@ -414,7 +414,13 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           </div>
         </div>
         <div class="chips options" data-row role="group" aria-label="Choices">
-          <button type="button" class="chip" data-testid="wv-players" @click="nextMode">
+          <button
+            v-if="!exhibition.on"
+            type="button"
+            class="chip"
+            data-testid="wv-players"
+            @click="nextMode"
+          >
             <small>Players</small>{{ modeName }}
           </button>
           <button type="button" class="chip" data-testid="wv-voice" @click="nextVoice">

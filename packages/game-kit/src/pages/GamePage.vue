@@ -30,7 +30,7 @@ import {
 } from '../input/nativeApp';
 import PhoneCameraPanel from './PhoneCameraPanel.vue';
 import { PHOTO_KEY, cropToJpeg, headBox } from '../body/photo';
-import { parseSourceQuery, setupRoute } from '../input/cameraSource';
+import { gameRoute, parseSourceQuery, setupRoute } from '../input/cameraSource';
 import {
   buildDiagnostics,
   trackerRateForQuality,
@@ -38,6 +38,12 @@ import {
 } from '../input/diagnostics';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
 import { usePhoneLink } from '../composables/usePhoneLink';
+import { useShow } from '../composables/useShow';
+import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
+import { nextGame, rotationOf } from '../exhibition/settings';
+import { exhibition } from '../exhibition/store';
+import { notePlayed } from '../game/recent';
+import { getVoice } from '../input/voice';
 import {
   showTrackingTest,
   trackingTestShown,
@@ -52,7 +58,8 @@ import type { Game, GameDefinition, PanelRow } from '../game/types';
 
 const route = useRoute();
 const router = useRouter();
-const entry = useAppInfo().games.find((g) => g.id === route.params['id'])!; // checked by the router
+const { games } = useAppInfo();
+const entry = games.find((g) => g.id === route.params['id'])!; // checked by the router
 const source = parseSourceQuery(route.query['source']) ?? (entry.titleMenu ? 'keyboard' : null);
 const overlay = shallowRef<GameDefinition['overlay']>();
 /** This game continues by itself when the player is back, and shows its own pause screen. */
@@ -225,6 +232,66 @@ const positionGuide = computed(() =>
 );
 const recording = ref(false);
 
+/** Exhibition mode: a hall, a queue and nobody at the remote. */
+const show = useShow(entry.id);
+const showView = show.view;
+const showBest = show.best;
+const showPlace = show.place;
+const held = show.held;
+const turn = nextGame(
+  rotationOf(
+    exhibition,
+    games.map((g) => g.id),
+  ),
+  entry.id,
+);
+function nextInShow(): void {
+  if (source && turn !== entry.id) void router.replace(gameRoute(turn, source));
+}
+/** The next visitor finds the game as if it had just been opened. */
+function freshStart(): void {
+  camera?.recentre();
+  if (!runtime) return;
+  runtime.reset();
+  showRound(runtime.getView());
+}
+/** The organiser stops everything at once, and lets it go on. */
+function hold(on: boolean): void {
+  held.value = on;
+  sounds.setHeld(on);
+  if (on) getVoice().cancel();
+  // A round that was running waits for its player, and counts down before it goes on.
+  runtime?.pause();
+  if (runtime) showRound(runtime.getView());
+}
+function nextVisitor(): void {
+  if (held.value) hold(false);
+  show.restart();
+  freshStart();
+}
+/** An unattended game tries its camera again by itself. */
+const RETRY_CAMERA_MS = 15_000;
+let failedAt: number | null = null;
+function runShow(body: BodyState): void {
+  const now = performance.now();
+  const action = show.update(
+    {
+      phase: round.value.phase,
+      present: body.hint !== 'no_body',
+      starting: round.value.hold > 0 || (body.hint === 'stand_still' && body.readyProgress > 0.2),
+    },
+    now,
+  );
+  if (action === 'next_game') nextInShow();
+  else if (action === 'fresh_start') freshStart();
+  if (state.value !== 'error' || !canRetry.value || needPhone.value) failedAt = null;
+  else if (failedAt === null) failedAt = now;
+  else if (now - failedAt > RETRY_CAMERA_MS) {
+    failedAt = null;
+    void startCamera();
+  }
+}
+
 let stage: Stage | null = null;
 let runtime: GameRuntime | null = null;
 let cleanUp: (() => void) | null = null;
@@ -306,8 +373,9 @@ async function startCamera(): Promise<void> {
     c = createBodyCamera(source, {
       positionSteering: entry.positionSteering === true,
       batting: entry.batting === true,
+      realBat: !show.on || exhibition.allowBat,
       dancing: entry.dancing === true,
-      crowd: entry.crowd === true,
+      crowd: entry.crowd === true || show.on, // a hall is full of people who only watch
       delegate: parseDelegateMode(route.query['delegate']),
       ...(trackers ? { trackers } : {}),
     });
@@ -420,6 +488,7 @@ function updateHud(): void {
       !['countdown', 'playing'].includes(round.value.phase) &&
       (hint.value !== 'ok' || previewTarget.value !== null),
   );
+  if (show.on) runShow(body);
   if (camera) {
     const snap = camera.getStatsSnapshot();
     people.value = camera.getPlayerLock();
@@ -471,9 +540,13 @@ function playPhase(view: typeof round.value): void {
   sounds.setPhase(view.phase);
 }
 
-function show(view: typeof round.value): void {
+function showRound(view: typeof round.value): void {
   if (!runtime) return;
   playPhase(view);
+  if (view.phase !== round.value.phase) {
+    show.phaseChanged(view.phase, round.value.phase, runtime.score);
+    if (view.phase === 'playing' && !show.on) notePlayed(entry.id);
+  }
   round.value = view;
   score.value = runtime.score;
   panel.value = runtime.panel;
@@ -499,7 +572,7 @@ function recentre(event: MouseEvent): void {
   camera?.recentre();
   if (!runtime) return;
   runtime.reset();
-  show(runtime.getView());
+  showRound(runtime.getView());
 }
 
 /** Loads the game's own code and lets it build its scene. */
@@ -572,19 +645,77 @@ async function startGame(s: Stage): Promise<void> {
     keyboard?.update(Math.min(dtMs, 100));
     const body = bodyState();
     if (!keyboard && body.placement !== placement.value) placement.value = body.placement;
-    show(r.tick(body, dtMs));
+    if (held.value) return;
+    showRound(r.tick(show.closed.value ? { ...body, raised: null } : body, dtMs));
   });
 }
 
 function onKey(e: KeyboardEvent): void {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) return toggleSound();
+  if (show.on && !e.repeat && showKey(e)) return e.preventDefault();
+  if (menuKey(e)) return e.preventDefault();
   if (keyboard) {
     if (isControl(e.target) || !keyboard.press(e.code, round.value.phase)) return;
     e.preventDefault(); // no page scrolling
     return;
   }
   if (!e.repeat && (e.key === 'd' || e.key === 'D')) showDiag.value = !showDiag.value;
+}
+
+/** The organiser's keys; a remote's Play/Pause stops everything too. */
+function showKey(e: KeyboardEvent): boolean {
+  if (e.code === 'KeyP' || e.key === 'MediaPlayPause' || e.key === 'MediaPause') hold(!held.value);
+  else if (e.code === 'KeyR') nextVisitor();
+  else if (e.code === 'KeyN') nextInShow();
+  else return false;
+  return true;
+}
+
+const hud = ref<HTMLElement | null>(null);
+const hudToggle = ref<HTMLButtonElement | null>(null);
+/**
+ * A TV remote in camera play: Up opens the game's menu while a round runs (between rounds the
+ * game's own screen has the arrows, and passes on an Up from its first row), Down and Up walk
+ * through it, and it closes behind its last button.
+ */
+function menuKey(e: KeyboardEvent): boolean {
+  const at = document.activeElement;
+  const inMenu = hud.value?.contains(at) === true || at === hudToggle.value;
+  if (!inMenu) {
+    if (keyboard || e.key !== 'ArrowUp' || !hudToggle.value) return false;
+    if (at !== document.body && at !== null) return false;
+    hudToggle.value.focus({ preventScroll: true });
+    return true;
+  }
+  if (e.key === 'Escape') {
+    leaveMenu();
+    return true;
+  }
+  const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+  if (step < 0 && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft') return false;
+  const items = [
+    ...(hudToggle.value ? [hudToggle.value] : []),
+    ...(hud.value?.querySelectorAll<HTMLElement>('a, button') ?? []),
+  ].filter((el) => el.offsetParent !== null);
+  const next = items[items.indexOf(at as HTMLElement) + step];
+  if (next) next.focus({ preventScroll: true });
+  else if (step > 0) leaveMenu();
+  return true;
+}
+function leaveMenu(): void {
+  controlsOpen.value = false;
+  (document.activeElement as HTMLElement | null)?.blur();
+  document.querySelector<HTMLElement>('[data-primary]')?.focus({ preventScroll: true });
+}
+function toggleMenu(e: MouseEvent): void {
+  controlsOpen.value = !controlsOpen.value;
+  // Pressed with a pointer it must not keep the focus: Enter plays. With a remote it must.
+  if (e.detail > 0) (e.currentTarget as HTMLButtonElement).blur();
+}
+/** Nothing speaks on while the app is in the background. */
+function onHidden(): void {
+  if (document.hidden) getVoice().cancel();
 }
 
 /** A focused button or link keeps its own keys. */
@@ -604,6 +735,7 @@ onMounted(async () => {
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onHidden);
   try {
     const graphics = currentGraphics(route.query['graphics']);
     const s = await createStage(el, {
@@ -675,6 +807,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', onBlur);
+  document.removeEventListener('visibilitychange', onHidden);
   if (timer) clearInterval(timer);
   removeHook?.();
   stopLinkWatch?.();
@@ -697,6 +830,7 @@ onBeforeUnmount(() => {
     data-testid="playground"
     :data-game="entry.id"
     :data-session="round.phase"
+    :class="{ 'in-show': show.on }"
     :data-source="source ?? 'none'"
     :data-phone="source === 'phone' ? (phoneLive ? 'live' : 'down') : undefined"
     :data-phone-video="source === 'phone' ? phoneVideo : undefined"
@@ -720,7 +854,7 @@ onBeforeUnmount(() => {
       :message="message"
       :score="score"
       :people="people?.people ?? 0"
-      @start="runtime?.requestStart()"
+      @start="show.closed.value || runtime?.requestStart()"
       @recalibrate="recentre"
       @preview="mountPreview"
     />
@@ -731,14 +865,12 @@ onBeforeUnmount(() => {
     />
     <button
       v-if="compactHud"
+      ref="hudToggle"
       class="hud-toggle"
       type="button"
       aria-label="Game controls"
       :aria-expanded="controlsOpen"
-      @click="
-        controlsOpen = !controlsOpen;
-        ($event.currentTarget as HTMLButtonElement).blur();
-      "
+      @click="toggleMenu"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path
@@ -750,7 +882,36 @@ onBeforeUnmount(() => {
         />
       </svg>
     </button>
-    <div class="hud" :class="{ collapsed: compactHud && !controlsOpen }">
+    <div ref="hud" class="hud" :class="{ collapsed: compactHud && !controlsOpen }">
+      <template v-if="show.on">
+        <button
+          class="small-button stop"
+          type="button"
+          data-testid="show-hold"
+          :aria-pressed="held"
+          @click="hold(!held)"
+        >
+          {{ held ? 'Go on' : 'Pause everything' }}
+        </button>
+        <button
+          class="small-button"
+          type="button"
+          data-testid="show-next-visitor"
+          @click="nextVisitor"
+        >
+          Next visitor
+        </button>
+        <button
+          v-if="turn !== entry.id"
+          class="small-button"
+          type="button"
+          data-testid="show-next-game"
+          @click="nextInShow"
+        >
+          Next game
+        </button>
+        <RouterLink class="small-button" to="/exhibition">Exhibition setup</RouterLink>
+      </template>
       <RouterLink class="small-button" to="/" data-testid="back-button">Home</RouterLink>
       <RouterLink
         class="small-button"
@@ -1003,5 +1164,17 @@ onBeforeUnmount(() => {
     >
       I can't see your feet. Step back or tilt the camera down.
     </p>
+    <ExhibitionLayer
+      v-if="show.on"
+      :view="showView"
+      :phase="round.phase"
+      :present="hint !== 'no_body'"
+      :hint="state === 'running' ? hintText : ''"
+      :held="held"
+      :best="showBest"
+      :place="showPlace"
+      :score-name="scoreName"
+      :keyboard="keyboard !== null"
+    />
   </main>
 </template>

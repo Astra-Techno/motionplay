@@ -122,6 +122,12 @@ export class GameSession {
     if (this.phase === 'playing' || this.phase === 'paused') this.enter('finished');
   }
 
+  /** The organiser stops the game: a running round waits, a countdown to a new one is called off. */
+  pause(): void {
+    if (this.phase === 'playing') this.enter('paused');
+    else if (this.phase === 'countdown') this.enter(this.resuming ? 'paused' : 'ready');
+  }
+
   /** Back to the start screen. */
   reset(): void {
     this.remaining = this.cfg.roundMs;

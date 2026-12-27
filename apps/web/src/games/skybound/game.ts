@@ -1,5 +1,5 @@
 import { watch } from 'vue';
-import { defineGame } from '@mp/game-kit';
+import { defineGame, exhibition } from '@mp/game-kit';
 import { Run, cameraDelay, type Entity, type Effect } from './run';
 import { world } from './world';
 import { easy, mode, party, partyRemembered, practice } from './mode';
@@ -77,13 +77,16 @@ export default defineGame({
       }
     };
     const body = game.cameraControls === true;
-    mode.value = partyRemembered() ? 'party' : body ? 'easy' : 'full';
+    // A hall gets the easy course, without the party's names and photos.
+    const hall = exhibition.on;
+    mode.value = !hall && partyRemembered() ? 'party' : body || hall ? 'easy' : 'full';
     view.setNight(party.value);
     const newRun = () =>
       new Run(game.random, signal, body, practice.value, easy.value, party.value);
     let r = newRun();
     // Party: nobody around for a while plays a demo run to draw people in. It makes no sounds.
-    const idle = new IdleTimer();
+    const idle = new IdleTimer(hall ? 8000 : undefined);
+    let hallDemo = false;
     const demo = new Demo(game.random, (effect, o) => view.signal(effect, demo.run, o));
     let pausedMs = 0,
       awayMs = 0,
@@ -167,7 +170,16 @@ export default defineGame({
       partyState.lite = game.stage.isLowDetail();
       if (!party.value) {
         partyState.attract = false;
-        if (phase === 'ready') view.draw(r, dt, true);
+        const demoNow =
+          hall && phase === 'ready' && idle.update(ms, body && player.hint !== 'no_body');
+        if (demoNow) {
+          if (!hallDemo) view.reset();
+          view.draw(demo.advance(dt), dt);
+        } else {
+          if (hallDemo) reset();
+          if (phase === 'ready') view.draw(r, dt, true);
+        }
+        hallDemo = demoNow;
         return;
       }
       // A round paused because the player walked off ends after a while (score kept).

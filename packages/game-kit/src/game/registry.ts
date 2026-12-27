@@ -24,6 +24,8 @@ export interface AppInfo {
   readonly title: string;
   readonly tagline: string;
   readonly games: readonly GameEntry[];
+  /** Shown in the settings, so a test can say what it tested. */
+  readonly version?: string;
 }
 
 export const APP_INFO: InjectionKey<AppInfo> = Symbol('game-kit app');

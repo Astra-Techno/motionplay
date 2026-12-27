@@ -51,14 +51,24 @@ export interface Sounds {
   setPhase(phase: SessionPhase): void;
   readonly muted: boolean;
   setMuted(muted: boolean): void;
+  /** Everything stands still, in the middle of a note, until it is released. */
+  setHeld(held: boolean): void;
   dispose(): void;
 }
 
-function readMuted(): boolean {
+export function readMuted(): boolean {
   try {
     return localStorage.getItem(MUTE_KEY) === '1';
   } catch {
     return false; // storage blocked
+  }
+}
+
+export function saveMuted(muted: boolean): void {
+  try {
+    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    /* blocked storage: remembering is optional */
   }
 }
 
@@ -67,6 +77,7 @@ export function createSounds(): Sounds {
   let disposed = false;
   let phase: SessionPhase = 'ready';
   let playing = 0;
+  let held = false;
   let music: AudioBufferSourceNode | null = null;
   const buffers = new Map<string, AudioBuffer>();
 
@@ -92,7 +103,8 @@ export function createSounds(): Sounds {
   }
 
   const wake = (): void => {
-    if (ctx?.state === 'suspended' && !document.hidden) void ctx.resume().catch(() => undefined);
+    if (ctx?.state === 'suspended' && !document.hidden && !held)
+      void ctx.resume().catch(() => undefined);
   };
   const onVisibility = (): void => {
     if (document.hidden) void ctx?.suspend().catch(() => undefined);
@@ -212,11 +224,12 @@ export function createSounds(): Sounds {
       muted = next;
       if (ctx && master)
         master.gain.setTargetAtTime(muted ? 0 : MASTER_LEVEL, ctx.currentTime, 0.03);
-      try {
-        localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-      } catch {
-        /* blocked storage: remembering is optional */
-      }
+      saveMuted(muted);
+    },
+    setHeld(next): void {
+      held = next;
+      if (held) void ctx?.suspend().catch(() => undefined);
+      else wake();
     },
     dispose(): void {
       disposed = true;

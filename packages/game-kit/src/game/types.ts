@@ -4,6 +4,8 @@ import type { BodyEvent, BodySide, BodyState, SessionPhase } from '@mp/motion-co
 import type { Stage } from '../stage/createStage';
 import type { Band } from './band';
 
+export type GameCategory = 'gaming' | 'learning' | 'entertainment';
+
 /** Shown in the menu. Kept apart from the game code, so the menu loads no game. */
 export interface GameInfo {
   /** Keyboard-only fast retries for games with short, untimed runs. */
@@ -38,6 +40,8 @@ export interface GameInfo {
    */
   readonly crowd?: boolean;
   readonly title: string;
+  /** The menu's shelf for it (default gaming). */
+  readonly category?: GameCategory;
   /** One short line: how to play. */
   readonly description: string;
   /** Menu position, lowest first (default 100). */

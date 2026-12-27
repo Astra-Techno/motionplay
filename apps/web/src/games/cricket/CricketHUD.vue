@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { CameraHelp, useCameraHelp, useQrDataUrl, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import {
+  CameraHelp,
+  exhibition,
+  useCameraHelp,
+  useQrDataUrl,
+  useRemoteRows,
+  vFitScreen,
+} from '@mp/game-kit';
+/** In a full hall a real bat can hit somebody: empty hands, unless the organiser allows it. */
+const batOk = !exhibition.on || exhibition.allowBat;
 import { hud, type BallRow } from './hud';
 import { chase, ordinal, shownOnBoard } from './board';
 import { settings, type HandChoice } from './settings';
@@ -62,7 +71,7 @@ const sign = computed(() => {
     return { ok: true, text: hud.bat === 'seen' ? 'Following your bat' : 'Motion locked' };
   return {
     ok: false,
-    text: hud.hands === 'apart' ? 'Both hands on the bat' : 'I cannot see your hands',
+    text: hud.hands === 'apart' ? 'Both hands together' : 'I cannot see your hands',
   };
 });
 /** The speed of the hands, as a share of a full swing. */
@@ -166,7 +175,7 @@ const tell = computed(() => {
 /** The start screen asks for one thing at a time, in large letters. */
 const next = computed(() => {
   if (hint.value !== 'ok') return find.value;
-  if (hud.hands !== 'ok') return 'Hold the bat in both hands';
+  if (hud.hands !== 'ok') return batOk ? 'Hold the bat in both hands' : 'Put both hands together';
   if (!hud.sideKnown) return 'Turn sideways to the TV';
   if (!hud.seenSwings) return 'Take a practice swing';
   return 'Hold one hand up high to start';
@@ -210,7 +219,9 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     <div v-if="title" v-fit-screen class="fit-box">
       <section class="card" data-testid="cricket-title">
         <h1>SIX BALL <span>CHALLENGE</span></h1>
-        <p class="line-up">A light bat, a stick or empty hands. Just swing.</p>
+        <p class="line-up">
+          {{ batOk ? 'A light bat, a stick or empty hands.' : 'No bat needed.' }} Just swing.
+        </p>
         <template v-if="body">
           <p class="next" data-testid="cricket-next">{{ next }}</p>
           <CameraHelp class="tell" />
@@ -251,7 +262,13 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     <div v-if="show" class="call" data-testid="cricket-show">
       <h1>NO CONTROLLER. <span>JUST SWING.</span></h1>
       <p>
-        {{ body ? 'Six balls, with a light bat, a stick or empty hands' : 'Press any key to play' }}
+        {{
+          !body
+            ? 'Press any key to play'
+            : batOk
+              ? 'Six balls, with a light bat, a stick or empty hands'
+              : 'Six balls. Hold your hands together and swing.'
+        }}
       </p>
     </div>
     <ol v-if="show && best.length" class="top-list float" data-testid="cricket-top">

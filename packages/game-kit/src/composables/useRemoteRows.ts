@@ -1,11 +1,12 @@
 /**
  * A TV remote (or the arrow keys) on a game's own screens: Up and Down move between rows marked
  * `data-row`, Left and Right inside a row, OK presses the focused button. The button marked
- * `data-primary` is where the focus starts.
+ * `data-primary` is where the focus starts. A row entered from above or below goes to its button
+ * marked `data-row-here`, else to the one in the same place.
  */
 import { nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue';
 
-const FOCUSABLE = 'button:not(:disabled), input:not(:disabled)';
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]';
 
 export function useRemoteRows(
   root: Ref<HTMLElement | null>,
@@ -42,7 +43,13 @@ export function useRemoteRows(
           break;
         }
         const row = rows[clamp(r + (e.key === 'ArrowUp' ? -1 : 1), rows.length - 1)]!;
-        next = row[Math.min(c, row.length - 1)];
+        if (row.includes(current as HTMLElement)) {
+          // Above a game's own screen is the kit's menu button (GamePage walks on from there).
+          if (e.key === 'ArrowUp') next = document.querySelector<HTMLElement>('.hud-toggle');
+          break;
+        }
+        next =
+          row.find((el) => el.dataset['rowHere'] !== undefined) ?? row[Math.min(c, row.length - 1)];
         break;
       }
       case 'ArrowLeft':

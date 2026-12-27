@@ -8,7 +8,8 @@ import '@mp/game-kit/styles.css';
 
 startGameApp({
   title: 'MotionPlay',
-  tagline: 'Jump, dodge, punch and kick to play.',
+  ...(import.meta.env.VITE_BUILD ? { version: String(import.meta.env.VITE_BUILD) } : {}),
+  tagline: 'You are the controller.',
   // Every folder in games/ is a game: nothing to register.
   games: gamesFromFolders(
     import.meta.glob<GameInfo>('./games/*/info.ts', { eager: true, import: 'default' }),

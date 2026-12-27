@@ -10,8 +10,12 @@ import { useQrDataUrl } from '../composables/useQrDataUrl';
 import type { PhoneLinkMessage } from '../input/nativeApp';
 import { phoneLinkStatus } from './phoneLinkStatus';
 
-const props = defineProps<{ link: PhoneLinkMessage | null }>();
-const emit = defineEmits<{ retry: [] }>();
+const props = defineProps<{
+  link: PhoneLinkMessage | null;
+  /** Opened from the settings: it closes again instead of looking for a camera. */
+  closable?: boolean;
+}>();
+const emit = defineEmits<{ retry: []; close: [] }>();
 
 const qr = useQrDataUrl(() => (props.link?.state === 'off' ? null : props.link?.url), 300);
 const status = computed(() => phoneLinkStatus(props.link));
@@ -69,9 +73,9 @@ onMounted(() => {
         type="button"
         class="small-button"
         data-testid="retry-button"
-        @click="emit('retry')"
+        @click="closable ? emit('close') : emit('retry')"
       >
-        Try the TV's camera again
+        {{ closable ? 'Close' : "Try the TV's camera again" }}
       </button>
     </div>
   </section>

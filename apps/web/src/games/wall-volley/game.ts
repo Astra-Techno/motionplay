@@ -1,4 +1,4 @@
-import { defineGame, getVoice, nameFromSpeech } from '@mp/game-kit';
+import { defineGame, getVoice, nameFromSpeech, exhibition } from '@mp/game-kit';
 import { arena } from './arena';
 import { Rally, courtX, courtHalf, type Effect, type Vec } from './rally';
 import { NO_POSE, measure, readPose, shotsOf, usualFit, type PoseRead } from './poses';
@@ -70,6 +70,10 @@ export default defineGame({
   compactHud: true,
   overlay: VolleyHUD,
   async setup(game) {
+    // In a hall nobody is asked for a name, and the scores belong to no team.
+    const chosen = { turns: settings.turns, teams: settings.teams };
+    const hall = exhibition.on;
+    if (hall) Object.assign(settings, { turns: false, teams: false });
     void game.loadSounds({
       pok,
       smack,
@@ -588,6 +592,7 @@ export default defineGame({
     report();
     view.draw(r, 0, NO_POSE, null, true);
     return () => {
+      if (hall) Object.assign(settings, chosen);
       game.band.play(null);
       asking++;
       farewell++;
