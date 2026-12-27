@@ -240,6 +240,8 @@ export function person(stage: Stage, data: PersonData, root: TransformNode) {
   cloth.emissiveColor.set(0.05, 0.05, 0.06);
   cloth.specularColor.setAll(0.06);
   cloth.specularPower = 16;
+  // The shirt hangs over the shorts, also where a lifted knee pushes them out.
+  cloth.zOffset = -1.5;
 
   const meshes: Mesh[] = [];
   let shade: Mesh | null = null;

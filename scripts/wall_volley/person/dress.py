@@ -176,7 +176,7 @@ def jersey(q, whole, under, loose=1.17):
             out = r - al * ax
             g = np.clip(W[i], 0, 1)
             open_ = np.clip(0.5 + al / 0.14, 0, 1)
-            p[i] = c + ax * (al * (1 + 0.3 * g * (al > 0))) + out * (1 + 0.24 * g * open_)
+            p[i] = c + ax * (al * (1 + 0.3 * g * (al > 0))) + out * (1 + 0.08 * g * open_)
     o = raw(q, 'jersey')
 
     def pins(c):
