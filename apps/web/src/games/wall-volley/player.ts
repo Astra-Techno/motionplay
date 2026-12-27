@@ -20,6 +20,8 @@ import { displayFont, whenFontReady } from './font';
 import type { PartName, PlayerModel } from './model';
 import { mirrored } from './dance';
 import { dye, shirts, soloWear, type Wear } from './shirts';
+import { person as buildPerson, restingHand, type Person, type PersonData } from './person';
+import { castShadow } from './cast';
 
 type Side = 'left' | 'right';
 type P3 = { x: number; y: number; z: number };
@@ -93,6 +95,74 @@ const POSES: Readonly<Record<PoseName, ArmPose>> = {
   ],
 };
 
+/** The real-looking person plays like a trained player: arms straight and together under a bump,
+ * hands over the forehead for a set, a spike that starts behind the ear and ends across the body. */
+const REAL: Readonly<Record<PoseName, ArmPose>> = {
+  ready: [
+    [0.3, -0.8, 0.45],
+    [-0.22, -0.2, 0.95],
+  ],
+  load: [
+    [0.62, 0.2, 0.75],
+    [-0.38, 0.9, 0.12],
+  ],
+  set: [
+    [0.5, 0.66, 0.56],
+    [-0.34, 0.88, 0.32],
+  ],
+  setFollow: [
+    [0.2, 0.94, 0.3],
+    [-0.02, 0.96, 0.3],
+  ],
+  bump: [
+    [-0.27, -0.44, 0.85],
+    [-0.31, -0.37, 0.88],
+  ],
+  bumpFollow: [
+    [-0.27, -0.2, 0.94],
+    [-0.31, -0.1, 0.95],
+  ],
+  dig: [
+    [-0.27, -0.3, 0.92],
+    [-0.31, -0.2, 0.93],
+  ],
+  windup: [
+    [0.72, 0.42, -0.5],
+    [-0.05, 0.86, -0.5],
+  ],
+  smash: [
+    [0.16, 0.6, 0.78],
+    [0, 0.72, 0.69],
+  ],
+  smashFollow: [
+    [-0.3, -0.62, 0.7],
+    [-0.5, -0.82, 0.3],
+  ],
+  point: [
+    [0.2, 0.72, 0.62],
+    [0.04, 0.8, 0.58],
+  ],
+  slump: [
+    [0.16, -1, 0.06],
+    [0.02, -0.95, 0.24],
+  ],
+};
+/** Right after a spike's contact: the arm swings through in front of him. */
+const THROUGH: ArmPose = [
+  [-0.02, 0, 1],
+  [-0.1, -0.4, 0.9],
+];
+/** The other arm comes in to the belly while the spike swings through. */
+const TUCK: ArmPose = [
+  [0.2, -0.78, 0.55],
+  [-0.62, -0.12, 0.75],
+];
+/** Happy: both arms up and wide. */
+const ARMS_UP: ArmPose = [
+  [0.5, 0.84, 0.12],
+  [0.12, 0.97, 0.16],
+];
+
 function mat(stage: Stage, name: string, hex: string, glow = 0.06) {
   const m = new StandardMaterial(name, stage.scene);
   m.diffuseColor = Color3.FromHexString(hex);
@@ -114,9 +184,14 @@ function rimLight(): FresnelParameters {
 
 /**
  * Builds the player. With `model` (the sculpted player) its parts hang on the rig's joints; without
- * it, or if it fails, the player is made of simple shapes. Both move the same way.
+ * it, or if it fails, the player is made of simple shapes. With `real` he is the real-looking person
+ * of `person.ts`. All move the same way.
  */
-export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
+export function volleyPlayer(
+  stage: Stage,
+  model: PlayerModel | null = null,
+  real: PersonData | null = null,
+) {
   const { scene } = stage;
   const skin = mat(stage, 'wv skin', '#b86a43', 0.1);
   skin.specularColor.setAll(0.22);
@@ -434,6 +509,50 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
       console.warn('[wall-volley] player model not used:', err);
     }
   }
+  /** The real-looking person, turned by the same joints. */
+  let human: Person | null = null;
+  let ownShadow: ReturnType<typeof castShadow> | null = null;
+  if (real) {
+    try {
+      human = buildPerson(stage, real, root);
+      ownShadow = castShadow(stage, human.shade);
+      for (const old of meshes) old.dispose();
+      meshes.length = 0;
+      meshes.push(...human.meshes);
+      fitRig(real);
+      modelled = true;
+    } catch (err) {
+      console.warn('[wall-volley] the real-looking player is not used:', err);
+      human = null;
+    }
+  }
+  /** Moves the joints to the person's own proportions. */
+  function fitRig(p: PersonData) {
+    const joint = (name: string) => p.joints[p.bones.findIndex(([n]) => n === name)]!;
+    const sum = (...names: string[]) =>
+      names.map(joint).reduce((v, w) => [v[0] + w[0], v[1] + w[1], v[2] + w[2]] as const);
+    hipY = joint('pelvis')[1];
+    hips.position.set(0, hipY, 0);
+    torso.position.set(...joint('spine'));
+    head.position.set(...sum('chest', 'neck', 'head'));
+    for (const [side, s] of [
+      ['left', 'L'],
+      ['right', 'R'],
+    ] as const) {
+      arms[side].shoulder.position.set(...sum('chest', 'clavicle' + s, 'arm' + s));
+      arms[side].elbow.position.set(...sum('biceps' + s, 'fore' + s));
+      legs[side].hip.position.set(...joint('thigh' + s));
+      legs[side].knee.position.set(...joint('shin' + s));
+      legs[side].ankle.position.set(...joint('foot' + s));
+    }
+    size = {
+      thigh: Math.hypot(...joint('shinR')),
+      shin: Math.hypot(...joint('footR')),
+      foot: p.ankle,
+      hipDrop: -joint('thighR')[1],
+      hand: Math.hypot(...sum('cuffR', 'handR', 'gripR')),
+    };
+  }
   for (const m of meshes) stage.addShadowCaster(m);
 
   // Soft shadow under the feet.
@@ -450,7 +569,11 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   shadow.rotation.x = Math.PI / 2;
   shadow.material = shade;
   shadow.position.y = 0.012;
+  if (human) shadow.setEnabled(false);
 
+  /** The arms' poses, and how low he stands ready. */
+  const P = human ? REAL : POSES;
+  const stance = human ? 0.24 : 0.12;
   const tmpQ = new Quaternion();
   const inv = new Quaternion();
   const dir = new Vector3();
@@ -494,7 +617,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
       const el = side === 'left' ? j.leftElbow : j.rightElbow;
       const wr = side === 'left' ? j.leftWrist : j.rightWrist;
       if (!el.visible || !wr.visible) {
-        preset(side, POSES.ready);
+        preset(side, P.ready);
         continue;
       }
       any = true;
@@ -551,30 +674,39 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   /** A shot as poses over time: anticipation, contact, follow-through, recovery. */
   const TIMELINE: Readonly<Record<Shot, readonly (readonly [number, ArmPose])[]>> = {
     set: [
-      [0, POSES.load],
-      [0.07, POSES.set],
-      [0.3, POSES.setFollow],
-      [0.55, POSES.ready],
+      [0, P.load],
+      [0.07, P.set],
+      [0.3, P.setFollow],
+      [0.55, P.ready],
     ],
     bump: [
-      [0, POSES.bump],
-      [0.1, POSES.bump],
-      [0.32, POSES.bumpFollow],
-      [0.55, POSES.ready],
+      [0, P.bump],
+      [0.1, P.bump],
+      [0.32, P.bumpFollow],
+      [0.55, P.ready],
     ],
     dig: [
-      [0, POSES.dig],
-      [0.14, POSES.dig],
-      [0.36, POSES.bumpFollow],
-      [0.6, POSES.ready],
+      [0, P.dig],
+      [0.14, P.dig],
+      [0.36, P.bumpFollow],
+      [0.6, P.ready],
     ],
-    smash: [
-      [0, POSES.windup],
-      [0.09, POSES.windup],
-      [0.17, POSES.smash],
-      [0.36, POSES.smashFollow],
-      [0.62, POSES.ready],
-    ],
+    smash: human
+      ? [
+          [0, P.windup],
+          [0.08, P.windup],
+          [0.17, P.smash],
+          [0.25, THROUGH],
+          [0.4, P.smashFollow],
+          [0.7, P.ready],
+        ]
+      : [
+          [0, P.windup],
+          [0.09, P.windup],
+          [0.17, P.smash],
+          [0.36, P.smashFollow],
+          [0.62, P.ready],
+        ],
   };
   function play(side: Side, shot: Shot, sinceContact: number) {
     const age = sinceContact + contactAt[shot];
@@ -591,16 +723,16 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   }
   /** The free arm during a smash points at the ball, then pulls down for balance. */
   const SMASH_OFF: readonly (readonly [number, ArmPose])[] = [
-    [0, POSES.point],
-    [0.12, POSES.point],
-    [0.3, POSES.ready],
-    [0.62, POSES.ready],
+    [0, P.point],
+    [0.12, P.point],
+    [0.3, human ? TUCK : P.ready],
+    [0.62, P.ready],
   ];
   const prepare: Readonly<Record<Shot, ArmPose>> = {
-    set: POSES.load,
-    bump: POSES.bump,
-    dig: POSES.dig,
-    smash: POSES.load,
+    set: P.load,
+    bump: P.bump,
+    dig: P.dig,
+    smash: P.load,
   };
   const loadSquat: Readonly<Record<Shot, number>> = {
     set: 0.32,
@@ -700,7 +832,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
         dir.rotateByQuaternionToRef(inv, dir);
         dir2.rotateByQuaternionToRef(inv, dir2);
         if (dir.lengthSquared() > 1e-4 && dir2.lengthSquared() > 1e-4) aimArm(side, dir, dir2);
-      } else preset(side, POSES.ready);
+      } else preset(side, P.ready);
       const arm = arms[side];
       const { shoulder, elbow } = arm;
       Quaternion.SlerpToRef(
@@ -786,13 +918,8 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
   /** The hands in the court, as drawn in the last frame; null with the keyboard. */
   function hands(): { both: P3; lead: P3; left: P3; right: P3 } | null {
     if (!withCamera) return null;
-    for (const n of [root, hips, torso]) n.computeWorldMatrix(true);
-    for (const side of ['left', 'right'] as const) {
-      arms[side].shoulder.computeWorldMatrix(true);
-      const m = arms[side].elbow.computeWorldMatrix(true);
-      Vector3.TransformCoordinatesFromFloatsToRef(0, -size.hand, 0, m, palm);
-      Object.assign(handAt[side], { x: palm.x, y: palm.y, z: palm.z });
-    }
+    if (human) for (const side of ['left', 'right'] as const) human.palm(side, handAt[side]);
+    else handsOfRig();
     const { left: l, right: r } = handAt;
     return {
       both: { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2, z: (l.z + r.z) / 2 },
@@ -801,6 +928,15 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
       left: l,
       right: r,
     };
+  }
+  function handsOfRig() {
+    for (const n of [root, hips, torso]) n.computeWorldMatrix(true);
+    for (const side of ['left', 'right'] as const) {
+      arms[side].shoulder.computeWorldMatrix(true);
+      const m = arms[side].elbow.computeWorldMatrix(true);
+      Vector3.TransformCoordinatesFromFloatsToRef(0, -size.hand, 0, m, palm);
+      Object.assign(handAt[side], { x: palm.x, y: palm.y, z: palm.z });
+    }
   }
 
   /** Bends the shorts to the thighs and keeps the shirt's hem at the hips. */
@@ -817,9 +953,52 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     }
   }
 
+  const gesture = { left: restingHand(), right: restingHand() };
+  const reachOf = { left: new Vector3(), right: new Vector3() };
+  /** What the hands do follows from where the arms are: open over the head, joined in front. */
+  function gestures(f: Frame) {
+    for (const side of ['left', 'right'] as const) {
+      const { shoulder, elbow } = arms[side];
+      const at = reachOf[side].copyFrom(shoulder.position);
+      down.rotateByQuaternionToRef(shoulder.rotationQuaternion!, dir);
+      at.addInPlace(dir.scaleInPlace(-elbow.position.y));
+      shoulder.rotationQuaternion!.multiplyToRef(elbow.rotationQuaternion!, tmpQ);
+      down.rotateByQuaternionToRef(tmpQ, dir);
+      at.addInPlace(dir.scaleInPlace(size.hand));
+    }
+    const l = reachOf.left,
+      r = reachOf.right;
+    const gap = Vector3.Distance(l, r);
+    const chest = arms.left.shoulder.position.y;
+    const soft = 1 - Math.exp(-f.dt * 16);
+    const smash = f.last.shot === 'smash' && f.last.age > -contactAt.smash && f.last.age < 0.35;
+    for (const side of ['left', 'right'] as const) {
+      const s = side === 'left' ? -1 : 1;
+      const at = reachOf[side];
+      const g = gesture[side];
+      const high = smooth((at.y - chest - 0.12) / 0.25) * smooth((0.85 - gap) / 0.3);
+      const joined = smooth((0.42 - gap) / 0.2) * smooth((at.z - 0.18) / 0.2) * (1 - high);
+      const hit = smash && side === 'right' ? 1 : 0;
+      // Setting: open hands bent back, a window for the ball. Bumping: hands laid together, palms up.
+      dir.set(-s * 0.3 * high, 0.45 * high + joined, 0.85 * high + 0.15 * joined);
+      dir.x -= s * 0.35 * joined;
+      if (hit) dir.set(0, -0.25, 1);
+      const firm = Math.max(high, joined, hit);
+      g.firm += (firm - g.firm) * soft;
+      Vector3.LerpToRef(g.palm, dir, firm > 0.05 ? soft : 0, g.palm);
+      g.back += (0.62 * high - 0.12 * joined - 0.1 * hit - g.back) * soft;
+      const curl = hit ? 0.04 : 0.3 - 0.2 * high + 0.25 * joined;
+      g.curl += (curl - g.curl) * soft;
+    }
+  }
+
   function update(f: Frame) {
     pose(f);
     drape();
+    if (!human) return;
+    gestures(f);
+    human.pose({ hips, torso, head, arms, legs }, gesture, f.dt);
+    ownShadow!.update(root.position.x, root.position.z, root.position.y, 0.1);
   }
 
   /** Puts on a player's own shirt. */
@@ -827,6 +1006,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     if (next.shirt === worn.shirt && next.number === worn.number) return;
     const colour = next.shirt !== worn.shirt;
     worn = next;
+    if (human) return human.wear(next);
     paintNumber();
     if (!colour) return;
     const shirt = shirts[next.shirt] ?? shirts[0]!;
@@ -879,30 +1059,28 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     // wind-up for the coming ball; else the ready stance.
     if (f.celebrate) {
       const wave = Math.sin(f.clock * 7) * 0.15;
-      preset('left', POSES.setFollow, 1);
-      preset('right', [
-        [POSES.setFollow[0][0] + wave, POSES.setFollow[0][1], POSES.setFollow[0][2]],
-        POSES.setFollow[1],
-      ]);
+      const up = human ? ARMS_UP : P.setFollow;
+      preset('left', up, 1);
+      preset('right', [[up[0][0] + wave, up[0][1], up[0][2]], up[1]]);
     } else if (shotLive) {
       play('left', last.shot!, age);
       play('right', last.shot!, age);
     } else if (f.missAge < 0.9) {
-      preset('left', POSES.slump);
-      preset('right', POSES.slump);
+      preset('left', P.slump);
+      preset('right', P.slump);
     } else if (!joints) {
       const pose = held.set
-        ? POSES.set
+        ? P.set
         : held.bump
-          ? POSES.bump
+          ? P.bump
           : held.dig
-            ? POSES.dig
+            ? P.dig
             : coming.shot && ready > 0
               ? prepare[coming.shot]
-              : POSES.ready;
+              : P.ready;
       const w = held.set || held.bump || held.dig ? 1 : ready > 0 ? ready : 1;
-      preset('left', pose, w, POSES.ready);
-      preset('right', pose, w, POSES.ready);
+      preset('left', pose, w, P.ready);
+      preset('right', pose, w, P.ready);
     }
     // Shots snap faster than idle movement, so contact reads crisply.
     const armRate = shotLive ? 1 - Math.exp(-dt * 32) : rate;
@@ -931,7 +1109,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
           : 0;
     const load = !joints && coming.shot ? loadSquat[coming.shot] * ready : 0;
     const want = Math.max(
-      0.12,
+      stance,
       camDrop,
       shotSquat,
       load,
@@ -950,7 +1128,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     const air = Math.sin(clamp01(jumpT / 0.85) * Math.PI);
     const landing =
       jumpT > 0.85 && jumpT < 1 ? Math.sin(((jumpT - 0.85) / 0.15) * Math.PI) * 0.25 : 0;
-    const hop = air * (last.shot === 'smash' ? 0.26 : 0.18);
+    const hop = air * (last.shot === 'smash' ? (human ? 0.32 : 0.26) : 0.18);
     const crouch = Math.min(1, squat + landing);
     const v = dt > 0 ? (x - lastX) / dt : 0;
     lastX = x;
@@ -1001,7 +1179,7 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
       Quaternion.RotationYawPitchRollToRef(
         0,
         -1.15 * crouch - 0.45 * lift + air * 0.25,
-        s * (0.14 * crouch + 0.06 + 0.1 * moving),
+        s * (0.14 * crouch + (human ? 0.11 : 0.06) + 0.1 * moving),
         legs[side].hip.rotationQuaternion!,
       );
       Quaternion.RotationYawPitchRollToRef(
@@ -1043,9 +1221,9 @@ export function volleyPlayer(stage: Stage, model: PlayerModel | null = null) {
     hands,
     wear,
     meshes,
-    /** The soft disc under the feet; it lies in the scene, not under `root`. */
-    shadow,
-    /** True when the sculpted player is in use (false: simple shapes). */
+    /** The soft disc under the feet, or his own shadow; it lies in the scene, not under `root`. */
+    shadow: ownShadow?.mesh ?? shadow,
+    /** True when the sculpted player is in use or the real-looking person is in use (false: simple shapes). */
     get modelled() {
       return modelled;
     },

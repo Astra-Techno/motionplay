@@ -50,8 +50,7 @@ import boom from './art/boom.wav';
 import crack from './art/crack.wav';
 import pop from './art/pop.wav';
 import rocket from './art/rocket.wav';
-import playerUrl from './art/player.bin?url';
-import { parseModel, type PlayerModel } from './model';
+import { loadPerson, type PersonData } from './person';
 
 /** Endless Rally: keep the rally going for two minutes; three missed balls end it sooner. */
 export const roundSeconds = 120;
@@ -61,14 +60,12 @@ const keyRun = 5;
 /** Keyboard: how long a key's shot shows on the character. */
 const keyShow = 0.35;
 
-/** The sculpted player; null (simple shapes) if it cannot be loaded. */
-async function loadPlayer(): Promise<PlayerModel | null> {
+/** The player's body; null (simple shapes) if it cannot be loaded. */
+async function loadPlayer(): Promise<PersonData | null> {
   try {
-    const response = await fetch(playerUrl);
-    if (!response.ok) throw new Error(String(response.status));
-    return parseModel(await response.arrayBuffer());
+    return await loadPerson();
   } catch (err) {
-    console.warn('[wall-volley] player model not loaded, using simple shapes:', err);
+    console.warn('[wall-volley] the player is not loaded, using simple shapes:', err);
     return null;
   }
 }
@@ -96,8 +93,8 @@ export default defineGame({
       ...instruments,
     });
     const body = game.cameraControls === true;
-    const [person, hallLook] = await Promise.all([loadPlayer(), loadHall(game.stage)]);
-    const view = arena(game.stage, person, hallLook);
+    const [person, hall] = await Promise.all([loadPlayer(), loadHall(game.stage)]);
+    const view = arena(game.stage, { person, hall });
     let best = loadBest();
     // ---- The voice.
     const deviceVoice = getVoice();

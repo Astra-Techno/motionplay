@@ -54,7 +54,7 @@ describe('Wall Volley hall', () => {
     VertexData.ComputeNormals([...positions], [...indices], normals);
     // The first shapes seen straight ahead from the camera must face it.
     const stage = fakeStage(true);
-    const view = arena(stage, null, look(stage));
+    const view = arena(stage, { hall: look(stage) });
     const r = new Rally(seededRandom(11));
     for (let i = 0; i < 60; i++) view.draw(r, 1 / 60, NO_POSE, null);
     stage.scene.render();
