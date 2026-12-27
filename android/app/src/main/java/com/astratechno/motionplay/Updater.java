@@ -5,9 +5,11 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -72,6 +74,7 @@ final class Updater {
     private long done;
     private UpdateDownload job;
     private boolean released;
+    private boolean turned;
 
     Updater(Activity activity, Handler main, Sink sink) {
         this.activity = activity;
@@ -130,6 +133,10 @@ final class Updater {
     /** The app is in front again: from Android's settings, or from its installer. */
     void resumed(boolean playing) {
         if (!on) return;
+        if (turned) {
+            turned = false;
+            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        }
         long asked = prefs.getLong(ALLOW_ASKED, 0);
         if (asked != 0) {
             prefs.edit().remove(ALLOW_ASKED).apply();
@@ -284,6 +291,17 @@ final class Updater {
 
     @SuppressLint("RequestInstallPackagesPolicy") // only this app itself, see ours()
     private boolean openInstaller(File file) {
+        // This app lies on its side and a phone's home screen stands up. When Android closes this
+        // app to replace it, that turn makes Android 15's installer lose count and say "App not
+        // installed" although it is. So a phone stands up before. A TV or tablet does not turn.
+        PackageManager pm = activity.getPackageManager();
+        Configuration c = activity.getResources().getConfiguration();
+        if (c.smallestScreenWidthDp < 600
+                && pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+                && !pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
+            turned = true;
+            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        }
         Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".updates", file);
         // The first one goes straight to Android's installer; ACTION_VIEW may ask which app.
         for (String action : new String[] {Intent.ACTION_INSTALL_PACKAGE, Intent.ACTION_VIEW}) {

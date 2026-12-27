@@ -192,6 +192,7 @@ tap(screen(), /^(Update|Install)$/i);
 await until('the new app is installed', 120, () => installed() === promised);
 await wait(2500);
 shot('installed');
+if (/not installed/i.test(screen())) throw new Error('Android says it is not installed');
 if (tap(screen(), /^Open$/i)) console.log('ok  Android offers "Open"');
 else start();
 await until('the new app opens at its menu', 90, () =>
