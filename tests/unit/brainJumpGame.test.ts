@@ -1,0 +1,359 @@
+// @vitest-environment jsdom
+/**
+ * Brain Jump as a whole on Babylon's NullEngine: a made-up child is seen by a slow phone, through the
+ * real tracker and the kit's real rounds. No screen, camera or sound: it checks that a round works.
+ */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp, h, nextTick, reactive } from 'vue';
+import type { Game } from '@mp/game-kit';
+import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
+import BrainHUD from '../../apps/web/src/games/brain-jump/BrainHUD.vue';
+import game from '../../apps/web/src/games/brain-jump/game';
+import {
+  change,
+  hud,
+  loadSettings,
+  settings,
+  settingsKey,
+  wishes,
+} from '../../apps/web/src/games/brain-jump/hud';
+import info from '../../apps/web/src/games/brain-jump/info';
+import { laneX } from '../../apps/web/src/games/brain-jump/stage';
+import { shown } from '../../apps/web/src/games/brain-jump/words';
+import { fakeStage, noCanvas } from './helpers/nullStage';
+import { slowPhone, type Phone, type Seen } from './helpers/slowPhone';
+
+const bin = readFileSync(resolve(__dirname, '../../apps/web/src/games/dance-twin/art/twin.bin'));
+
+async function start(camera: boolean, seed = 4) {
+  const r = new GameRuntime(
+    {},
+    {
+      seed,
+      ...(camera ? { autoResumeMs: 1200 } : {}),
+      onError: (e) => {
+        throw e;
+      },
+    },
+  );
+  const stage = fakeStage(true);
+  const sounds: string[] = [];
+  const g = {
+    cameraControls: camera,
+    scene: stage.scene,
+    stage,
+    muted: false,
+    random: r.random,
+    get player() {
+      return r.player;
+    },
+    get phase() {
+      return r.getView().phase;
+    },
+    onRoundStart: r.onRoundStart,
+    onRoundEnd: r.onRoundEnd,
+    onFrame: r.onFrame,
+    onAnyFrame: r.onAnyFrame,
+    onMove: r.onMove,
+    onAnyMove: r.onAnyMove,
+    addScore: r.addScore,
+    finish: r.finish,
+    playSound: (name: string) => void sounds.push(name),
+    loadSounds: () => Promise.resolve(),
+  } as unknown as Game;
+  const stop = (await game.setup(g)) as () => void;
+  const moti = stage.scene.getTransformNodeByName('twin')!;
+  return { r, stop, sounds, scene: stage.scene, moti, phase: () => r.getView().phase };
+}
+
+/** Where the right answer stands now. */
+function rightLane(): number {
+  const q = hud.question!;
+  const a = q.answers[q.right];
+  return hud.boards.indexOf('text' in a ? a.text : a.shape) - 1;
+}
+
+/** A child in front of the camera: goes somewhere, raises a hand, takes it down again. */
+class Child {
+  private x = 0;
+  private goal = 0;
+  private from = 0;
+  private hand: [number, number] = [0, 0];
+  t = 0;
+  go(lane: number): void {
+    // Measured from now, over half a second.
+    this.x = this.where();
+    this.goal = lane;
+    this.from = this.t;
+  }
+  raise(after = 900, ms = 1700): void {
+    this.hand = [this.t + after, this.t + after + ms];
+  }
+  get idle(): boolean {
+    return this.t > this.hand[1] + 500;
+  }
+  private where(): number {
+    const k = Math.max(0, Math.min(1, (this.t - this.from) / 500));
+    return this.x + (this.goal - this.x) * k;
+  }
+  look(t: number): Seen {
+    this.t = t;
+    // The camera's picture is not mirrored.
+    return { x: -this.where(), hand: t > this.hand[0] && t < this.hand[1] };
+  }
+}
+
+/** Runs the game with a phone; `act` decides what the child does next, `here` whether it is there. */
+function play(
+  g: Awaited<ReturnType<typeof start>>,
+  phone: Phone,
+  act: (child: Child) => void,
+  here: (t: number) => boolean = () => true,
+) {
+  const camera = slowPhone(phone, { dancing: true });
+  const child = new Child();
+  let due = 0;
+  return (untilMs: number, stopWhen: () => boolean = () => false) => {
+    let done = false;
+    camera.run(
+      untilMs,
+      (t) => {
+        const seen = child.look(t);
+        if (!done) act(child);
+        return here(t) ? seen : null;
+      },
+      (state) => {
+        due += 5;
+        if (due < 35 || done) return;
+        due = 0;
+        g.r.tick(state, 35);
+        done = stopWhen();
+      },
+    );
+    return child;
+  };
+}
+/** Plays like somebody who knows the answers, but goes wrong first at the questions in `wrong`. */
+function pupil(wrong: Readonly<Record<number, number>> = {}) {
+  const tried = new Map<number, number>();
+  return (child: Child, phase: string) => {
+    if (!child.idle) return;
+    if (phase === 'ready' && child.t > 2500) child.raise(0, 1900);
+    if (phase !== 'playing') return;
+    if (hud.step === 'practice') {
+      // Tries the left star, then the right one.
+      const at = (tried.get(-1) ?? 0) % 2 ? 1 : -1;
+      tried.set(-1, (tried.get(-1) ?? 0) + 1);
+      child.go(at);
+      child.raise();
+    } else if (hud.step === 'choose') {
+      const right = rightLane();
+      const n = tried.get(hud.at) ?? 0;
+      const others = [-1, 0, 1].filter((l) => l !== right);
+      tried.set(hud.at, n + 1);
+      child.go(n < (wrong[hud.at] ?? 0) ? others[n]! : right);
+      child.raise();
+    }
+  };
+}
+
+describe('Brain Jump, the game', () => {
+  beforeAll(noCanvas);
+  beforeEach(() => {
+    localStorage.clear();
+    Object.assign(settings, { language: 'ta', pick: 'mixed', jump: false });
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(
+          bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer,
+        ),
+      ),
+    );
+  });
+
+  for (const [name, phone] of [
+    ['a quick phone', { every: 50, delay: 120 }],
+    ['seven readings a second, late', { every: 143, delay: 300 }],
+    ['four uneven readings a second', { every: [180, 260, 320], delay: [250, 420] }],
+  ] as const) {
+    it(`is played to the end with ${name}`, { timeout: 60_000 }, async () => {
+      const g = await start(true);
+      const act = pupil({ 1: 1, 3: 2 });
+      const run = play(g, phone, (c) => act(c, g.phase()));
+      run(110_000, () => g.phase() === 'finished');
+      expect(g.phase()).toBe('finished');
+      // Every answer was understood as it was meant: nothing extra, nothing lost.
+      expect(hud.marks).toEqual(['first', 'helped', 'first', 'helped', 'first']);
+      expect(hud.firstTry).toBe(3);
+      expect(hud.again).toHaveLength(2);
+      expect(g.r.score).toBe(5);
+      expect(g.sounds).toContain('win');
+      g.stop();
+    });
+  }
+
+  it('lets Moti walk with the child, to the board they stand at', { timeout: 60_000 }, async () => {
+    const g = await start(true);
+    const act = pupil();
+    const places = new Set<number>();
+    const run = play(
+      g,
+      { every: 143, delay: 250 },
+      (c) => act(c, g.phase()),
+      () => true,
+    );
+    run(60_000, () => {
+      if (g.phase() === 'playing' && hud.step === 'choose' && hud.hold > 0.6) {
+        expect(Math.abs(g.moti.position.x - laneX[hud.lane + 1]!)).toBeLessThan(0.9);
+        places.add(hud.lane);
+      }
+      return g.phase() === 'finished';
+    });
+    expect(places.size).toBeGreaterThan(1);
+    g.stop();
+  });
+
+  it(
+    'waits for a child who walks off and goes on where it was; gives up when nobody comes back',
+    { timeout: 60_000 },
+    async () => {
+      const g = await start(true);
+      let away = false;
+      const act = pupil();
+      const run = play(
+        g,
+        { every: 100, delay: 150 },
+        (c) => {
+          if (!away) act(c, g.phase());
+        },
+        () => !away,
+      );
+      run(60_000, () => hud.step === 'choose' && hud.at === 1);
+      const question = hud.question;
+      away = true;
+      let t = 60_000;
+      run((t += 4000));
+      expect(g.phase()).toBe('paused');
+      away = false;
+      run((t += 12_000), () => g.phase() === 'playing');
+      expect(g.phase()).toBe('playing');
+      expect([hud.question, hud.at]).toEqual([question, 1]);
+      away = true;
+      run(t + 50_000, () => g.phase() === 'finished');
+      expect(g.phase()).toBe('finished');
+      expect(hud.rested).toBe(true); // the title again, no results
+      g.stop();
+    },
+  );
+
+  it('is played with the keys: steps stay, up answers', { timeout: 60_000 }, async () => {
+    const g = await start(false);
+    const run = (ms: number) => {
+      for (let t = 0; t < ms; t += 33) g.r.tick({ ...NO_BODY, hint: 'ok', timestampMs: t }, 33);
+    };
+    let n = 0;
+    const key = (move: object) => {
+      g.r.move({ ...move, sequence: ++n, timestampMs: 0 } as never);
+      run(100);
+    };
+    g.r.requestStart();
+    run(3500);
+    expect(g.phase()).toBe('playing');
+    wishes.skip(); // the practice
+    run(1600);
+    for (let i = 0; i < 5; i++) {
+      expect([hud.step, hud.at]).toEqual(['choose', i]);
+      while (hud.lane !== rightLane())
+        key({ type: 'dodge', side: hud.lane < rightLane() ? 'right' : 'left' });
+      if (i % 2) wishes.answer();
+      else key({ type: 'jump' });
+      run(4300);
+    }
+    expect(g.phase()).toBe('finished');
+    expect(hud.firstTry).toBe(5);
+    g.r.requestStart();
+    run(3500);
+    expect(g.phase()).toBe('playing');
+    expect(hud.marks).toEqual([]);
+    g.stop();
+  });
+
+  it('asks the kit for what it needs, and draws little', async () => {
+    expect(info).toMatchObject({ dancing: true, autoResume: true, crowd: true });
+    const g = await start(true);
+    g.r.tick(NO_BODY, 33);
+    const meshes = g.scene.meshes.filter((m) => m.isEnabled());
+    expect(meshes.length).toBeLessThan(45);
+    const triangles = meshes.reduce((sum, m) => sum + m.getTotalIndices() / 3, 0);
+    expect(triangles).toBeLessThan(75_000);
+    g.stop();
+  });
+});
+
+describe('the settings and the screens', () => {
+  it('are remembered, and nonsense in the storage does no harm', () => {
+    settings.language = 'ta';
+    change('language');
+    change('pick');
+    change('jump');
+    expect(JSON.parse(localStorage.getItem(settingsKey)!)).toEqual({
+      language: 'en',
+      pick: 'numbers',
+      jump: true,
+    });
+    const broken = { getItem: () => '{oops', setItem: () => undefined };
+    expect(loadSettings(broken)).toEqual({ language: 'ta', pick: 'mixed', jump: false });
+    change('language');
+    change('jump');
+    settings.pick = 'mixed';
+  });
+
+  it('show the title, the question and the results, in the picked language', async () => {
+    const props = reactive({ phase: 'ready', source: 'webcam', hint: 'no_body' });
+    const host = document.body.appendChild(document.createElement('div'));
+    const started = vi.fn();
+    const app = createApp(() => h(BrainHUD, { ...props, onStart: started }));
+    app.mount(host);
+    const by = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    expect(by('bj-camera')!.textContent).toContain('கேமரா முன்னாடி வா');
+    by('bj-start')!.click();
+    expect(started).toHaveBeenCalledOnce();
+    by('bj-language')!.click();
+    await nextTick();
+    expect(by('bj-start')!.textContent).toContain('PLAY');
+
+    const { questions } = await import('../../apps/web/src/games/brain-jump/content');
+    const q = questions.find((x) => x.id === 'ilai')!;
+    Object.assign(hud, { step: 'choose', question: q, line: 'ask_ilai', at: 0, marks: [] });
+    Object.assign(hud, { boards: ['இ', 'அ', 'ஏ'], hinted: false });
+    props.phase = 'playing';
+    props.hint = 'ok';
+    await nextTick();
+    expect(by('bj-line')!.textContent).toBe(shown('ask_ilai', 'en'));
+    expect(by('bj-question')!.textContent).not.toContain('இ');
+    expect(by('bj-boards')!.children).toHaveLength(3);
+    hud.hinted = true;
+    await nextTick();
+    expect(by('bj-question')!.textContent!.replace(/\s/g, '')).toContain('இலை');
+
+    // The grown-up's remote: OK says it again, Right goes on.
+    const heard: string[] = [];
+    Object.assign(wishes, { repeat: () => heard.push('repeat'), skip: () => heard.push('skip') });
+    for (const key of ['Enter', 'ArrowRight', 'ArrowLeft'])
+      window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    expect(heard).toEqual(['repeat', 'skip']);
+
+    Object.assign(hud, { again: [q], firstTry: 4, rested: false });
+    props.phase = 'finished';
+    await nextTick();
+    expect(by('bj-first')!.textContent).toContain('4 / 5');
+    expect(by('bj-again-list')!.textContent).toContain('இ');
+    hud.rested = true;
+    await nextTick();
+    expect(by('bj-title')).toBeTruthy();
+    change('language');
+    app.unmount();
+  });
+});

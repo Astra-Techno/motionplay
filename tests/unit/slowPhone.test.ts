@@ -8,7 +8,7 @@ const games: Readonly<Record<string, BodyMotionOptions>> = {
   'Wall Volley': {},
   Skybound: { config: { asideHoldMaxMs: Infinity } },
   Cricket: { batting: true, config: { heightHoldMaxMs: Infinity } },
-  'Dance Twin': { dancing: true },
+  'Dance Twin and Brain Jump': { dancing: true },
 };
 /** Made-up shakes, the same every time. */
 const shaky =

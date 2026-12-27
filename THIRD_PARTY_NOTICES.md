@@ -49,3 +49,8 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 
 - Fonts: Lilita One and the Latin letters of Anek Tamil Bold, the same unchanged files as above, copied with their licence files into `apps/web/src/games/dance-twin/art/fonts/`.
 - The twin (`art/twin.bin`, `art/face.png`, `art/knit.png`) is an original character sculpted and painted in code by `scripts/dance_twin.mjs`; the stage is built in code (`stage.ts`). The music is original too: written for this game (`song.ts`) and played on instruments synthesized by `scripts/dance_twin_music.mjs`; no samples, recordings or existing tunes. The menu covers are pictures of the game's own scene.
+
+## Brain Jump
+
+- Fonts: Lilita One and two cuts of Anek Tamil Bold (Latin and Tamil letters), the same unchanged files as above, copied with their licence files into `apps/web/src/games/brain-jump/art/fonts/`.
+- Moti is Dance Twin's own character in other colours, and two of Dance Twin's synthesized instruments play the chimes (above). The school yard is built in code (`stage.ts`), the slates and kolams are painted in code (`paint.ts`), and the small pictures are drawn by us (`ThingPicture.vue`). The menu covers are pictures of the game's own scene. There are no voice recordings yet.

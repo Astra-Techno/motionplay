@@ -2,6 +2,10 @@ plugins {
     id("com.android.application")
 }
 
+// `-Plearning` builds the learning test app: its own id, name and picture, so that it sits beside
+// MotionPlay on the same device instead of replacing it. Without it nothing changes.
+val learning = providers.gradleProperty("learning").isPresent
+
 android {
     namespace = "com.astratechno.motionplay"
     compileSdk = 36
@@ -34,10 +38,12 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = if (learning) ".learning.debug" else ".debug"
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    if (learning) sourceSets.getByName("debug").res.srcDir("src/learning/res")
 
     // Compressed native libraries that Android unpacks on install: the most widely accepted
     // layout for sideloaded APKs, and a smaller download.

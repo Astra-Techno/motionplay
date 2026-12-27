@@ -529,7 +529,9 @@ public class MainActivity extends ComponentActivity
 
     private void startHost() {
         if (host != null && host.isRunning()) return;
-        host = new PhoneCameraHost(deviceName(), getPackageName(), this);
+        String cameraApp = getString(R.string.camera_app_id);
+        host = new PhoneCameraHost(
+                deviceName(), cameraApp.isEmpty() ? getPackageName() : cameraApp, this);
         host.wantBat(batWanted);
         try {
             host.start();

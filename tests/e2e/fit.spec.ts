@@ -88,6 +88,13 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'Brain Jump title',
+    open: async (page) => {
+      await page.goto('/play/brain-jump?source=keyboard&renderer=webgl');
+      await expect(page.getByTestId('bj-start')).toBeVisible({ timeout: 30000 });
+    },
+  },
+  {
     name: 'party: next player',
     open: openParty,
   },
