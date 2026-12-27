@@ -23,7 +23,9 @@ The sounds were cut, mixed and levelled for this project. Files are in `packages
 
 ## Skybound · The Sun Vault
 
-- Original MotionPlay assets include the courier mesh and skin in art/skybound/runner.blend and runner.glb, the procedural geometry and textures in trackArt.ts and valley.ts, and the keyboard game's music in pursuit.wav. The generators are scripts/skybound_runner.py and scripts/skybound_music.mjs. Both cover images are local gameplay captures.
+- Original MotionPlay assets include the procedural geometry and textures in trackArt.ts and valley.ts, and the keyboard game's music in pursuit.wav (`scripts/skybound_music.mjs`). Both cover images are pictures of the game.
+- The runner (`art/runner.glb`, `runner.webp`, `runner-small.webp`) is an invented man, blended and dressed by `scripts/skybound/person/` from MakeHuman's core assets: body, skins, clothes, shoes, hair. They were released under CC0 1.0 by Data Collection AB, Joel Palmius and Jonas Hauquier (<https://static.makehumancommunity.org/about/license.html>) and taken from the npm package `ara3d-data` 1.4.0 (CC0-1.0). The badge on the shirt was removed.
+- The runner's run (`art/run.json`, `scripts/skybound/person/run-recording.json`) is one stride of a recording from the CMU Graphics Lab Motion Capture Database, taken from the npm package `ara3d` 0.34.0 (MIT). The database may be used in commercial products, but its data may not be resold directly. "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 - The valley, its light, its textures and the sky (`art/land.bin` and the `.webp` files) are computed by this project's own scripts in `scripts/skybound/`. No photographs or downloaded models are used. The pickup, wind, impact, footstep and fanfare sounds are original synthesized audio from `scripts/skybound_sounds.mjs`.
 
 ## Menu font

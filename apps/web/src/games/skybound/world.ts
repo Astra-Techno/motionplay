@@ -8,6 +8,8 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { loadTexture, valley } from './valley';
 import { trackArt } from './trackArt';
 import { runner } from './runner';
+import { castShadow } from './cast';
+import { puff } from './air';
 import { type Run, type Entity, type Effect } from './run';
 import skyImage from './art/sky.webp';
 import { trails } from './trails';
@@ -97,14 +99,18 @@ export async function world(stage: Stage) {
       0.72 - 0.23 * amber + 0.51 * evening,
     );
     keyLight.intensity = 0.8 - 0.2 * evening;
+    sunny = 1 - 0.45 * evening;
   }
+  // A soft dark patch under him, where neither sun nor sky reaches, and his shadow.
   const shade = new StandardMaterial('footprint', scene);
   shade.disableLighting = true;
-  shade.emissiveColor = Color3.FromHexString('#1d1221');
-  shade.backFaceCulling = false;
-  const shadow = B.CreateDisc('contact', { radius: 0.5, tessellation: 18 }, scene);
-  shadow.rotation.x = Math.PI / 2;
+  shade.emissiveColor = Color3.FromHexString('#0c0d16');
+  shade.opacityTexture = puff(stage, true);
+  shade.disableDepthWrite = true;
+  const shadow = B.CreateGround('contact', { width: 1, height: 1 }, scene);
   shadow.material = shade;
+  const cast = castShadow(stage, hero.shade);
+  let sunny = 1;
   // Slots recycle in camera order. Keep the same footprint but omit subpixel
   // bevels and small plants beyond 30 m. The last span ends inside full fog.
   const tiles = Array.from({ length: 19 }, (_, i) => ({
@@ -199,11 +205,22 @@ export async function world(stage: Stage) {
     const intro = preview ? 1 : reducedMotion ? 0 : 1 - ease(r.time / 0.56);
     hero.root.position.set(r.x + push, r.y + bounce, -fall * 0.87);
     hero.root.rotation.y = angle + lean * 0.31 + intro * (Math.PI - 0.38) + push * 0.45;
-    hero.pose(phase, preview ? 0 : r.speed, lean, gap ? 1 : unit(r.y / 2), r.slide, fall, clock);
-    shadow.setEnabled(!gap && !gaps.some((g) => Math.abs(g.at - road) < 3));
-    shadow.position.set(r.x + push, 0.044, -0.15 - fall * 1.2);
-    shadow.scaling.set(0.91 - 0.14 * r.y, 1.12 + 0.84 * Math.max(r.slide, fall), 1);
-    shade.alpha = (0.49 - r.y * 0.135) * (bright.on ? 0.45 : 1);
+    hero.move({
+      stride: phase,
+      speed: preview ? 0 : r.speed,
+      lean,
+      air: gap ? 1 : unit(r.y / 2),
+      slide: r.slide,
+      crash: fall,
+      time: clock,
+    });
+    const hole = gap || gaps.some((g) => Math.abs(g.at - road) < 3);
+    shadow.setEnabled(!hole);
+    shadow.position.set(r.x + push, 0.026, -0.05 - fall * 0.95);
+    const flat = Math.max(r.slide, fall);
+    shadow.scaling.set(1.15 + 0.2 * flat + 0.25 * r.y, 1, 1.25 + 1.1 * flat + 0.25 * r.y);
+    shade.alpha = 0.62 * Math.max(0, 1 - r.y * 0.55);
+    cast.update(hero.root.position, hole || bright.on ? 0 : 0.6 * sunny);
     effects.update(r, dt, offset, preview);
     const impact =
       reducedMotion || !r.hit || gap

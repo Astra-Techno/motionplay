@@ -31,7 +31,7 @@ On the title or results screen, choose a mode with a click, a tap or the arrow k
 
 - `apps/web/src/games/skybound/run.ts` advances at 120 simulation steps per second. Contact depends on the runner's lateral position, foot height and head clearance throughout the obstacle's depth. An input alone cannot clear a hazard. The game uses authored collision bounds, gravity and a procedural skeletal fall.
 - `world.ts`, `valley.ts`, `boardwalk.ts`, `trackArt.ts` and `trails.ts` draw the curved bridge, scenery, obstacles, pickups and effects. The track and hazards share the same distance coordinate. The renderer reuses models after they pass behind the camera.
-- `runner.ts` poses the 20-bone skinned courier at runtime. `art/skybound/runner.blend` is the editable source. The exported GLB carries the skin and mesh. Run, slide, jump, fall and scarf motion are computed in the game.
+- `moves.ts` works out how the runner moves, without drawing: a recorded run, and poses for standing, jumping, sliding, changing lanes and falling. `runner.ts` puts the turns on his 21 bones. `cast.ts` draws his sun shadow. See [the runner](#the-runner).
 - `SkyHUD.vue` and `game.ts` handle the title, controls, results, sound, scoring and game-kit integration. Fast keyboard starts are opt-in. The existing motion games retain their own session timing.
 
 ## The valley's look
@@ -59,12 +59,21 @@ The scenery is made ahead of time, so a TV gets nearly the same picture as a fas
 - `live.ts` switches the live shadows, mirror and beams on and off.
 - Nothing from the scenery may stand over the road: `tests/unit/skyboundLook.test.ts` checks `land.bin` for it.
 
+## The runner
+
+An invented man in a T-shirt, trousers and trail shoes. He is not a likeness of anyone.
+
+- **Body, face, hair, clothes** come from MakeHuman's own free models (CC0 1.0), blended, dressed and recoloured by `scripts/skybound/person/`. The T-shirt is hung on him as cloth in Blender, so it falls in folds. The shade in the folds and under the chin is worked out once and stored in the corner colours. The hem flutters a little while he runs (`Breeze`).
+- **The run** is a recorded one, from the CMU motion capture database: one stride in 32 pictures (`art/run.json`). Everything else is posed in `moves.ts` and blended with it.
+- **His shadow** has his own shape on every device. `cast.ts` draws a light version of him (4,200 triangles) from the sun into a small picture, 128 dots wide on the TV setting, and lays it on the bridge.
+- **Cost:** 19,400 triangles and two drawing calls, the same speed as the cartoon courier before him in software drawing. The TV setting loads a smaller picture for him.
+- The head stays under the low gates in a slide, the feet stay on the boards and no move jumps: `tests/unit/skyboundRunner.test.ts` checks it.
+
 ## Rebuilding the original assets
 
 The runtime assets are included. The following commands replace the generated files. Save any manual Blender edits under a different name before regenerating.
 
-```powershell
-& 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --factory-startup --python-exit-code 1 -P scripts/skybound_runner.py
+```bash
 node scripts/skybound_music.mjs
 ```
 
@@ -75,6 +84,13 @@ python scripts/skybound/textures.py
 python scripts/skybound/leaves.py
 python scripts/skybound/sky.py
 python scripts/skybound/land.py 160
+```
+
+The runner needs the same Python modules and MakeHuman's data, which is not in this repository. It takes about 90 seconds.
+
+```bash
+npm pack ara3d-data@1.4.0 && mkdir -p /tmp/human && tar xzf ara3d-data-1.4.0.tgz -C /tmp/human
+MAKEHUMAN=/tmp/human/package python scripts/skybound/person/build.py
 ```
 
 ## Verification
