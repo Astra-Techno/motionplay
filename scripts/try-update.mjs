@@ -95,8 +95,14 @@ const installed = () => {
   const path = sh(`pm path ${APP}`).trim().replace('package:', '');
   return sh(`sha256sum ${path}`).split(' ')[0];
 };
-const online = (on) =>
-  sh(`svc wifi ${on ? 'enable' : 'disable'}; svc data ${on ? 'enable' : 'disable'}`);
+/** Every way out, and only done when Android itself says so. */
+async function online(on) {
+  const word = on ? 'enable' : 'disable';
+  sh(`svc wifi ${word}; svc data ${word}`);
+  sh(`cmd connectivity airplane-mode ${on ? 'disable' : 'enable'} 2>/dev/null || true`);
+  const none = () => /Active default network: none/.test(sh('dumpsys connectivity'));
+  await until(on ? 'internet on' : 'internet off', 60, () => none() !== on);
+}
 const start = () => sh(`am start -W -n ${APP}/com.astratechno.motionplay.MainActivity`);
 
 const promised = /sha256=(\w+)/.exec(readFileSync('motionplay-version.txt', 'utf8'))[1];
@@ -106,8 +112,7 @@ console.log(adb('install', '-r', 'motionplay-update-old.apk').trim());
 if (installed() === promised) throw new Error('both apps are the same');
 
 console.log('Without internet');
-online(false);
-await wait(3000);
+await online(false);
 start();
 await until('the menu, with Play chosen', 90, () =>
   page(`document.activeElement?.dataset.testid === 'play-button'`),
@@ -116,8 +121,8 @@ await wait(4000);
 if (await page(`!!document.querySelector('[data-testid=update-link]')`))
   throw new Error('a notice without internet');
 shot('menu-without-internet');
-online(true);
-await wait(8000);
+await online(true);
+await wait(4000);
 sh(`am force-stop ${APP}`);
 
 console.log('With internet');
@@ -138,9 +143,10 @@ key('DPAD_CENTER');
 await until('the download', 30, async () => (await title()) === 'Downloading MotionPlay');
 shot('downloading');
 // Pull the plug in the middle.
-online(false);
+await online(false);
 await wait(5000);
-online(true);
+shot('no-internet-while-downloading');
+await online(true);
 await until("Android's permission is asked for", 180, async () => {
   const t = await title();
   if (/broke off/.test((await page('document.body.innerText')) ?? '')) key('DPAD_CENTER');

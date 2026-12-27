@@ -186,7 +186,7 @@ settings stay.
 
 `Updater.java` is the Android side, `UpdateDownload.java` and `UpdateInfo.java` the tested parts
 without Android, `packages/game-kit/src/update/` the words. The workflow **Update button** presses
-it with a remote's keys on emulators with Android 11 and 15 (`scripts/try-update.mjs`), against a
+it with a remote's keys on emulators with Android 13 and 15 (`scripts/try-update.mjs`), against a
 release page of its own, `android-update`.
 
 ## Files: a picture, a song, a clip
