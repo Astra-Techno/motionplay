@@ -70,7 +70,8 @@ function canvasTexture(
   const tex = new DynamicTexture(name, { width, height }, stage.scene, true);
   tex.hasAlpha = alpha;
   const draw = () => {
-    const ctx = tex.getContext() as unknown as Ctx;
+    const ctx = tex.getContext() as unknown as Ctx | null;
+    if (!ctx) return; // the font arrived after the game was left
     ctx.clearRect(0, 0, width, height);
     paint(ctx, width, height);
     tex.update();

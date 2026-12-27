@@ -472,6 +472,11 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
   background: #16243a;
   box-shadow: none;
 }
+/* In a hall the strip with the event's name takes the room below Start. */
+.in-show[data-game='cricket'] .hud-toggle {
+  left: auto;
+  right: 3.75vw;
+}
 /* On a phone the start screen fills the whole height, so there this corner holds Start. */
 @media (max-height: 500px) and (orientation: landscape) {
   [data-game='cricket']:has(.cr.menu) .hud-toggle {

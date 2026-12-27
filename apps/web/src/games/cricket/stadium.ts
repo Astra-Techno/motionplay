@@ -89,7 +89,9 @@ export function stadium(stage: Stage, light: Vector3) {
     picture.wrapU = picture.wrapV = tiled ? Texture.WRAP_ADDRESSMODE : Texture.CLAMP_ADDRESSMODE;
     picture.anisotropicFilteringLevel = low ? 4 : 8;
     const repaint = () => {
-      paint(picture.getContext() as unknown as Pen);
+      const pen = picture.getContext() as unknown as Pen | null;
+      if (!pen) return; // the font arrived after the game was left
+      paint(pen);
       picture.update();
     };
     repaint();

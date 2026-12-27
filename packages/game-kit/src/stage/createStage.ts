@@ -114,7 +114,12 @@ async function createEngine(
     }
   }
   return {
-    engine: new Engine(canvas, antialias, { preserveDrawingBuffer: false, stencil: true }),
+    engine: new Engine(canvas, antialias, {
+      preserveDrawingBuffer: false,
+      stencil: true,
+      // A TV gets the picture memory back at once, not when it next cleans up.
+      loseContextOnDispose: true,
+    }),
     kind: 'webgl2',
   };
 }
