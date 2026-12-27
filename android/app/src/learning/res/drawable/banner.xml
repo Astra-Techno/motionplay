@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV launcher banner (320x180) of the learning test app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:fillColor="#FF1D7F7B" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFB97440" android:pathData="M60,22h200v126h-200z" />
+    <path android:fillColor="#FF23433D" android:pathData="M72,34h176v102h-176z" />
+    <path
+        android:fillColor="#FFFFC93C"
+        android:pathData="M160,44l12.6,26.4l28.8,3.6l-21,19.8l5.4,28.8l-25.8,-14.4l-25.8,14.4l5.4,-28.8l-21,-19.8l28.8,-3.6z" />
+    <path android:fillColor="#FFB97440" android:pathData="M92,148h10v32h-10zM218,148h10v32h-10z" />
+</vector>

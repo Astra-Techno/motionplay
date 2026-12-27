@@ -31,6 +31,9 @@ jobs:
     permissions:
       contents: write # only the two release steps below write
     timeout-minutes: 40
+    env:
+      # The learning branch builds an app of its own, which sits beside MotionPlay on a device.
+      LEARNING: ${{ github.event_name == 'push' && github.ref_name == 'claude/brain-jump-tgseer' && '-Plearning' || '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -55,7 +58,7 @@ jobs:
         working-directory: android
         run: |
           set +e
-          ./gradlew --no-daemon --stacktrace assembleDebug testDebugUnitTest 2>&1 | tee build.log
+          ./gradlew --no-daemon --stacktrace $LEARNING assembleDebug testDebugUnitTest 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Show the compiler's and Gradle's own messages on the run's summary page.
@@ -100,7 +103,7 @@ jobs:
       # A pushed work branch (a pull request's) gets its own test download, so a build can be
       # tried on the phone before merging without replacing main's android-latest APK.
       - name: Publish a preview APK for this branch
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: android-preview
@@ -117,3 +120,24 @@ jobs:
           fi
           gh release upload "$TAG" motionplay-preview.apk --clobber
           echo "::notice title=Preview APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-preview.apk"
+
+      # The learning test app has a download of its own: it replaces neither main's APK nor a preview.
+      - name: Publish the learning test app
+        if: github.event_name == 'push' && env.LEARNING != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-learning
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-learning.apk
+          id=$(unzip -p motionplay-learning.apk AndroidManifest.xml | tr -d '\0' | grep -ao 'com.astratechno.motionplay.learning.debug' | head -1)
+          test -n "$id" || { echo "::error::This APK would replace MotionPlay"; exit 1; }
+          notes="Test build (not merged) of MotionPlay Learning from commit ${GITHUB_SHA::7}. It installs beside MotionPlay and does not replace it. Replaced by the next learning build."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "MotionPlay Learning for Android (test)" --notes "$notes"
+          fi
+          gh release upload "$TAG" motionplay-learning.apk --clobber
+          echo "::notice title=Learning APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-learning.apk"

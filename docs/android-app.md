@@ -35,6 +35,12 @@ The debug app is called MotionPlay and has the id `com.astratechno.motionplay.de
 Every build of main also replaces `motionplay-debug.apk` on the `android-latest` release page.
 Every push to another branch (a pull request) replaces `motionplay-preview.apk` on the
 `android-preview` release page instead, so a change can be tried before it is merged.
+The learning branch builds with `./gradlew -Plearning`: an app called **MotionPlay Learning (test)**
+with the id `com.astratechno.motionplay.learning.debug` and its own icon, which sits beside
+MotionPlay instead of replacing it. It has its own download, `motionplay-learning.apk` on the
+`android-learning` release page. On a TV its QR code opens the phone's usual MotionPlay as the
+camera, so the phone needs nothing new. Close the other MotionPlay on the TV first: a phone that
+looks for a TV by itself may otherwise find that one.
 All builds are signed with the same test key (`android/app/debug.keystore`, the standard
 Android debug key settings; it is not a secret), so a new build installs over the last one.
 Builds made before 2026-12-23 09:00 UTC used a different key each time: uninstall such a

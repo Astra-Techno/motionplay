@@ -108,17 +108,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 
 <template>
   <main v-fit-screen class="home menu-page" data-testid="home">
-    <template v-for="g in games" :key="g.id">
-      <img
-        v-if="g.cover"
-        class="menu-backdrop cover"
-        :class="{ shown: g.id === chosenId }"
-        data-fit-ignore
-        :src="g.cover"
-        alt=""
-        :fetchpriority="g.id === start ? 'high' : 'low'"
-      />
-    </template>
+    <div class="covers" data-fit-ignore>
+      <template v-for="g in games" :key="g.id">
+        <img
+          v-if="g.cover"
+          class="menu-backdrop cover"
+          :class="{ shown: g.id === chosenId }"
+          :src="g.cover"
+          alt=""
+          :fetchpriority="g.id === start ? 'high' : 'low'"
+        />
+      </template>
+    </div>
     <div class="menu-shade" aria-hidden="true" data-fit-ignore></div>
 
     <header class="top">
@@ -202,6 +203,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     max(5vw, env(safe-area-inset-right))
     max(clamp(0.8rem, 2.5vh, 2rem), env(safe-area-inset-bottom)) max(5vw, env(safe-area-inset-left));
   background: linear-gradient(120deg, #2a1466, #0a0d20 60%, #7a2a7a);
+}
+/* Clips the slightly enlarged covers, which would otherwise count as spilling and shrink the menu. */
+.covers {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
 }
 .cover {
   opacity: 0;
@@ -336,8 +344,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 }
 .game {
   position: relative;
-  flex: none;
-  width: clamp(11rem, 19vw, 24rem);
+  /* Cards share the row, so one more game makes them a little smaller, never cut off. */
+  flex: 0 1 clamp(11rem, 19vw, 24rem);
+  min-width: 0;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   color: var(--ink);
@@ -449,14 +458,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     font-size: min(7.5vh, 1.6rem);
   }
   .games {
+    display: grid;
     grid-area: games;
-    flex-direction: column;
+    grid-template-columns: repeat(2, min(20vw, 21vh * 16 / 9));
+    gap: 0.6rem;
     align-self: end;
     margin: 0;
-    padding: 0.5rem 0.4rem 0.2rem;
+    padding: 0.5rem 0.4rem;
   }
   .game {
-    width: min(26vw, 30vh * 16 / 9);
+    grid-area: auto; /* the chosen card shares its class name with the chosen game's text */
   }
   .game strong {
     padding: 1rem 0.6rem 0.4rem;
@@ -469,6 +480,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     grid-area: privacy;
     margin: 0;
     font-size: 0.8rem;
+  }
+}
+/* Any upright screen: three cards in a row, then the next row. */
+@media (orientation: portrait) {
+  .games {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 /* A small phone upright: tighter spacing so the list and Play stay on screen. */
@@ -494,8 +512,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     margin: 0.6rem 0 1rem;
     font-size: min(5vw, 2.6vh);
   }
-  .game {
-    width: min(48vw, 24vh * 16 / 9);
+  .games {
+    gap: 0.6rem;
+  }
+  .game strong {
+    padding: 1rem 0.5rem 0.3rem;
+    font-size: 0.9rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

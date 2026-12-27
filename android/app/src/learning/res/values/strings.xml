@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The learning test app (`-Plearning`): it sits beside MotionPlay instead of replacing it. -->
+<resources>
+    <string name="app_name">MotionPlay Learning (test)</string>
+    <!-- Its QR code opens the phone's usual MotionPlay as the camera: the phone needs nothing new. -->
+    <string name="camera_app_id">com.astratechno.motionplay.debug</string>
+</resources>

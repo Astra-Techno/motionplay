@@ -14,6 +14,7 @@ import { createQualityController } from '../../packages/game-kit/src/stage/quali
 import { APP_INFO } from '../../packages/game-kit/src/game/registry';
 import { parseNativeMessage } from '../../packages/game-kit/src/input/nativeApp';
 import VolleyHUD from '../../apps/web/src/games/wall-volley/VolleyHUD.vue';
+import BrainHUD from '../../apps/web/src/games/brain-jump/BrainHUD.vue';
 import DanceHUD from '../../apps/web/src/games/dance-twin/DanceHUD.vue';
 import CricketHUD from '../../apps/web/src/games/cricket/CricketHUD.vue';
 import SkyHUD from '../../apps/web/src/games/skybound/SkyHUD.vue';
@@ -56,6 +57,7 @@ describe('every start screen', () => {
   const screens: Record<string, [Component, Record<string, unknown>]> = {
     'Wall Volley': [VolleyHUD, { score: 0 }],
     'Dance Twin': [DanceHUD, {}],
+    'Brain Jump': [BrainHUD, {}],
     Cricket: [CricketHUD, {}],
     Skybound: [SkyHUD, { score: 0, panel: [] }],
     'Skybound party': [PartyScreens, { values: {} }],
