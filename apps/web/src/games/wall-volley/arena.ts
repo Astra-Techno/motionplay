@@ -1,54 +1,52 @@
 /**
- * The training arena: wooden floor with a blue court, the rebound wall with its glowing grid,
- * yellow frame and sign, MotionPlay banners, neon strips, a small crowd, the ball with its trail,
- * the wall targets and the hit effects. Built once; `draw` places everything for a frame.
+ * The game's scene: the hall (`hall.ts`), a crowd, the ball with its trail, the wall targets, the
+ * lamps that light the player and the hit effects. Built once; `draw` places everything for a frame.
  */
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
 // Instances need this module's side effect; without it createInstance throws.
 import '@babylonjs/core/Meshes/instancedMesh';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { BodyState, Stage } from '@mp/game-kit';
-import { ballRadius, contactZ, wallZ, type Effect, type Rally, type Shot, type Vec } from './rally';
+import {
+  ballRadius,
+  contactZ,
+  wallZ,
+  type Effect,
+  type Rally,
+  type Shot,
+  type Vec,
+} from './rally';
 import { volleyPlayer } from './player';
 import type { PoseRead } from './poses';
-import type { PlayerModel } from './model';
-import { stands } from './stands';
+import type { PersonData } from './person';
 import { crowd } from './crowd';
 import { ballLook } from './balls';
 import { ballTrail } from './trail';
-import { displayFont, whenFontReady } from './font';
+import { hall as buildHall, type HallLook } from './hall';
 
 const HEX = {
-  navy: '#0c1638',
   orange: '#ff6a13',
-  blue: '#1e8bff',
   cyan: '#3fd8ff',
   green: '#39ff6a',
   gold: '#ffc531',
-  court: '#2f63ff',
 };
 /** How much the ball lights itself: bright all round, still a little shaded so it looks round. */
-const ballGlow = 0.62;
+const ballGlow = 0.46;
 /** The ball grows out of the wall during this long before a serve. */
 const popTime = 0.4;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => clamp01(v) ** 2 * (3 - 2 * clamp01(v));
 
-/** Where the camera sees a point's mirror image on the floor, from its usual place. */
+/** The camera's usual place. The floor's shine was worked out for it (hall.py). */
 const eye = { y: 3.3, z: -7 };
-function mirrored(x: number, y: number, z: number): { x: number; z: number } {
-  const k = eye.y / (eye.y + y);
-  return { x: x * k, z: eye.z + (z - eye.z) * k };
-}
 
 type Ctx = CanvasRenderingContext2D;
 function canvasTexture(
@@ -57,19 +55,14 @@ function canvasTexture(
   width: number,
   height: number,
   paint: (ctx: Ctx, w: number, h: number) => void,
-  { alpha = false, text = false } = {},
+  { alpha = false } = {},
 ) {
   const tex = new DynamicTexture(name, { width, height }, stage.scene, true);
   tex.hasAlpha = alpha;
-  const draw = () => {
-    const ctx = tex.getContext() as unknown as Ctx | null;
-    if (!ctx) return; // the font arrived after the game was left
-    ctx.clearRect(0, 0, width, height);
-    paint(ctx, width, height);
-    tex.update();
-  };
-  draw();
-  if (text) whenFontReady(draw);
+  const ctx = tex.getContext() as unknown as Ctx;
+  ctx.clearRect(0, 0, width, height);
+  paint(ctx, width, height);
+  tex.update();
   return tex;
 }
 
@@ -99,341 +92,130 @@ export interface DanceView {
   readonly energy: number;
 }
 
-export function arena(stage: Stage, model: PlayerModel | null = null) {
+/** What `game.ts` loads. Without a part of it a simple one, built in code, takes its place. */
+export interface Looks {
+  readonly person?: PersonData | null;
+  readonly hall?: HallLook | null;
+}
+
+export function arena(stage: Stage, looks: Looks = {}) {
   const { scene, camera, keyLight, reducedMotion } = stage;
   const lite = stage.isLowDetail();
   stage.usePerspective();
-  scene.clearColor.set(0.05, 0.07, 0.17, 1);
-  const fill = scene.getLightByName('fill');
+  scene.clearColor.set(0.012, 0.016, 0.04, 1);
+  // The hall's light is in its pictures. These lamps light the player and the ball the same way: warm
+  // white panels in the roof, blue thrown back by the court, orange from the left, cyan from the right.
+  const fill = scene.getLightByName('fill') as HemisphericLight | null;
   if (fill) {
-    fill.intensity = 0.78;
-    fill.diffuse.set(0.82, 0.86, 1);
+    fill.direction.set(0, 1, -0.45);
+    fill.intensity = 0.72;
+    fill.diffuse.set(1, 0.97, 0.92);
+    fill.groundColor.set(0.2, 0.25, 0.42);
   }
-  keyLight.direction.set(0.25, -1, 0.45);
-  keyLight.position.set(-3, 12, -6);
-  keyLight.intensity = 0.95;
-  keyLight.diffuse.set(1, 0.95, 0.88);
+  const sides = new HemisphericLight('sides', new Vector3(1, 0.1, 0.35), scene);
+  sides.intensity = 0.3;
+  sides.diffuse.set(0.2, 0.62, 1);
+  sides.groundColor.set(1, 0.4, 0.12);
+  keyLight.direction.set(0.16, -1, 0.52);
+  keyLight.position.set(-2, 12, -6);
+  keyLight.intensity = 0.62;
+  keyLight.diffuse.set(1, 0.95, 0.87);
   stage.shadows.bias = 0.001;
+  // Nothing here needs the kit's glow: halos are part of the pictures, the same on every device.
+  stage.useGlow(false);
 
-  // ---- Floor: polished wood with a blue court and lines.
-  const wood = canvasTexture(stage, 'wv wood', 512, 512, (ctx, w, h) => {
-    const planks = 8;
-    for (let i = 0; i < planks; i++) {
-      const shade = 150 + ((i * 37) % 5) * 9;
-      ctx.fillStyle = `rgb(${shade + 55},${shade - 10},${shade - 70})`;
-      ctx.fillRect((i * w) / planks, 0, w / planks, h);
-      ctx.fillStyle = 'rgba(80,40,10,0.35)';
-      ctx.fillRect((i * w) / planks, 0, 2, h);
-      const seam = ((i * 211) % h) | 0;
-      ctx.fillRect((i * w) / planks, seam, w / planks, 2);
-      for (let g = 0; g < 6; g++) {
-        ctx.fillStyle = `rgba(255,230,200,${0.04 + (g % 3) * 0.02})`;
-        ctx.fillRect((i * w) / planks + 6 + g * 7, 0, 2, h);
-      }
-    }
-  });
-  wood.uScale = 3;
-  wood.vScale = 3;
-  const floorMat = new StandardMaterial('wv floor', scene);
-  floorMat.diffuseTexture = wood;
-  floorMat.specularColor.setAll(0.35);
-  floorMat.specularPower = 48;
-  floorMat.emissiveColor.set(0.12, 0.08, 0.06);
-  // The room's lights on the wood: neon streaks towards the camera and soft pools under the light
-  // bars. Painted once, so even the TV tier has a glossy floor at no cost per frame.
-  floorMat.lightmapTexture = canvasTexture(stage, 'wv floor light', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, w, h);
-    ctx.globalCompositeOperation = 'lighter';
-    const at = (x: number, z: number) => [((x + 11) / 22) * w, ((16 - z) / 26) * h] as const;
-    const pool = (x: number, z: number, radius: number, color: string) => {
-      const [px, py] = at(x, z);
-      const r = (radius / 22) * w;
-      const g = ctx.createRadialGradient(px, py, 0, px, py, r);
-      g.addColorStop(0, color);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(px - r, py - r, r * 2, r * 2);
-    };
-    for (const z of [-1, 3, 7])
-      for (const s of [-1, 1]) pool(s * 7, z, 5, 'rgba(255,214,160,0.13)');
-    ctx.lineCap = 'round';
-    ctx.shadowBlur = 5;
-    const streak = (x: number, z: number, height: number, rgb: string) => {
-      const end = mirrored(x, height, z);
-      const [ax, ay] = at(x, z);
-      const [bx, by] = at(end.x, end.z);
-      const g = ctx.createLinearGradient(ax, ay, bx, by);
-      g.addColorStop(0, `rgba(${rgb},0.42)`);
-      g.addColorStop(1, `rgba(${rgb},0)`);
-      ctx.strokeStyle = g;
-      ctx.shadowColor = `rgb(${rgb})`;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
-      pool(x, z, 3, `rgba(${rgb},0.22)`);
-    };
-    for (const z of [1, 4.5, 8]) {
-      streak(-9.8, z, 8, '255,106,19');
-      streak(9.8, z, 8, '63,216,255');
-    }
-    for (const x of [7.6, 8.4, 9.2]) {
-      streak(-x, 10.3, 7, '255,106,19');
-      streak(x, 10.3, 7, '63,216,255');
-    }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.shadowBlur = 0;
-  });
-  const floor = B.CreateGround('wv floor', { width: 22, height: 26 }, scene);
-  floor.position.z = 3;
-  floor.material = floorMat;
-  floor.receiveShadows = true;
-  const courtMat = solidMat(stage, 'wv court', '#ffffff', 0.42);
-  // Painted court: two blues, a centre circle, a light pool, and the wall's glowing
-  // grid mirrored in the varnish (painted for the camera's usual place).
-  courtMat.diffuseTexture = canvasTexture(stage, 'wv court paint', 512, 1024, (ctx, w, h) => {
-    const g = ctx.createRadialGradient(w / 2, h * 0.62, 10, w / 2, h * 0.55, h * 0.7);
-    g.addColorStop(0, '#4f86ff');
-    g.addColorStop(1, '#2353e6');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-    for (let i = 1; i < 6; i++) ctx.fillRect((i * w) / 6, 0, 2, h);
-    const at = (x: number, z: number) => [((x + 4.7) / 9.4) * w, ((10 - z) / 14) * h] as const;
-    // The front zone, in front of the red line, is a deeper blue.
-    const [, front] = at(0, 6.6);
-    ctx.fillStyle = 'rgba(10,20,110,0.34)';
-    ctx.fillRect(0, 0, w, front);
-    const [cx, cy] = at(0, 3.6);
-    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, (1.7 / 9.4) * w, (1.7 / 14) * h, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    // The top tier has a real mirror instead (below).
-    if (stage.getTier() === 'high') return;
-    // The mirrored wall: brightest near the wall, gone by the player's feet.
-    ctx.globalCompositeOperation = 'lighter';
-    const shine = (
-      ax: number,
-      ay: number,
-      bx: number,
-      by: number,
-      rgb: string,
-      strength: number,
-      width: number,
-    ) => {
-      const a = mirrored(ax, ay, wallZ),
-        b = mirrored(bx, by, wallZ);
-      const [x1, y1] = at(a.x, a.z),
-        [x2, y2] = at(b.x, b.z);
-      const [, top] = at(0, 7.6),
-        [, bottom] = at(0, 0.4);
-      const g = ctx.createLinearGradient(0, top, 0, bottom);
-      g.addColorStop(0, `rgba(${rgb},${strength})`);
-      g.addColorStop(1, `rgba(${rgb},0)`);
-      ctx.strokeStyle = g;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-    };
-    for (const [width, strength] of [
-      [11, 0.12],
-      [4, 0.3],
-    ] as const) {
-      for (let i = 0; i <= 6; i++)
-        shine(-4.8 + i * 1.6, 0.55, -4.8 + i * 1.6, 5.95, '63,216,255', strength, width);
-      for (let i = 0; i <= 4; i++)
-        shine(-4.8, 0.55 + i * 1.35, 4.8, 0.55 + i * 1.35, '63,216,255', strength, width);
-    }
-    for (const s of [-1, 1]) shine(s * 4.95, 0.3, s * 4.95, 6.1, '255,170,40', 0.3, 9);
-    ctx.globalCompositeOperation = 'source-over';
-  });
-  courtMat.emissiveColor.set(0.16, 0.2, 0.42);
-  courtMat.specularColor.setAll(0.4);
-  courtMat.specularPower = 64;
-  const court = B.CreateGround('wv court', { width: 9.4, height: 14 }, scene);
-  court.position.set(0, 0.006, 3);
-  court.material = courtMat;
-  court.receiveShadows = true;
-  const lineMat = glowMat(stage, 'wv line', '#e8f1ff', 0.95);
-  const redLine = glowMat(stage, 'wv red line', '#ff4d4d', 0.95);
-  const line = (w: number, d: number, x: number, z: number, m = lineMat) => {
-    const l = B.CreateBox('wv line', { width: w, height: 0.01, depth: d }, scene);
-    l.position.set(x, 0.012, z);
-    l.material = m;
-    return l;
+  const hall = buildHall(stage, looks.hall ?? null);
+  /** Soft light with this shape, added to what is behind it. */
+  const lightMat = (name: string, map: Texture, hex = '#ffffff', level = 1) => {
+    const m = glowMat(stage, name, hex, level);
+    m.diffuseTexture = map;
+    m.useAlphaFromDiffuseTexture = true;
+    m.alphaMode = Constants.ALPHA_ADD;
+    m.disableDepthWrite = true;
+    return m;
   };
-  line(0.08, 14, -4.7, 3);
-  line(0.08, 14, 4.7, 3);
-  line(9.48, 0.08, 0, -4);
-  line(9.4, 0.08, 0, 6.6, redLine);
-  line(9.4, 0.1, 0, 9.85, redLine);
-  // Glowing contact ring where the next ball arrives.
-  const markerMat = glowMat(stage, 'wv marker', HEX.cyan, 1.2);
-  markerMat.alpha = 0.85;
-  const marker = B.CreateTorus(
-    'wv marker',
-    { diameter: 1.1, thickness: 0.06, tessellation: 40 },
-    scene,
-  );
-  marker.material = markerMat;
-  const markerIn = B.CreateTorus(
-    'wv marker in',
-    { diameter: 0.55, thickness: 0.05, tessellation: 32 },
-    scene,
-  );
-  markerIn.material = markerMat;
-  markerIn.parent = marker;
-
-  // ---- The room.
-  const paintPanels = (ctx: Ctx, w: number, h: number, count: number) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#0c1130');
-    g.addColorStop(1, '#2b3270');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < count; i++) {
-      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.1)';
-      ctx.fillRect((i * w) / count, 0, w / count, h);
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.fillRect((i * w) / count, 0, 1.5, h);
-    }
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(0, h * 0.52, w, 2);
-    ctx.fillStyle = 'rgba(5,8,28,0.85)';
-    ctx.fillRect(0, h * 0.965, w, h * 0.035);
-  };
-  const light = (ctx: Ctx, x: number, y: number, r: number, color: string) => {
-    ctx.globalCompositeOperation = 'lighter';
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, color);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    ctx.globalCompositeOperation = 'source-over';
-  };
-  const back = B.CreatePlane('wv back wall', { width: 26, height: 14 }, scene);
-  back.position.set(0, 7, 10.6);
-  // Sound panels, darker towards the ceiling, lit by the neon at both ends and by the wall.
-  const backMat = glowMat(stage, 'wv back paint', '#000000');
-  backMat.emissiveTexture = canvasTexture(stage, 'wv back paint', 512, 256, (ctx, w, h) => {
-    paintPanels(ctx, w, h, 20);
-    light(ctx, w * 0.17, h * 0.62, w * 0.2, 'rgba(255,106,19,0.4)');
-    light(ctx, w * 0.83, h * 0.62, w * 0.2, 'rgba(63,216,255,0.36)');
-    light(ctx, w * 0.5, h * 0.72, w * 0.32, 'rgba(90,120,255,0.42)');
-  });
-  back.material = backMat;
-  for (const s of [-1, 1]) {
-    const side = B.CreatePlane(
-      'wv side wall',
-      { width: 26, height: 14, sideOrientation: Mesh.DOUBLESIDE },
-      scene,
+  /** Rings of light, `radii` as shares of half the picture, each with a soft edge around it. */
+  const ringTexture = (
+    name: string,
+    radii: readonly number[],
+    thin: number,
+    soft: number,
+    dot = 0,
+  ) =>
+    canvasTexture(
+      stage,
+      name,
+      256,
+      256,
+      (ctx, w) => {
+        const c = w / 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.shadowColor = '#ffffff';
+        for (const [blur, alpha] of [
+          [soft * c, 0.5],
+          [soft * c * 0.4, 0.6],
+          [0, 1],
+        ] as const) {
+          ctx.shadowBlur = blur;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = thin * c;
+          for (const r of radii) {
+            ctx.beginPath();
+            ctx.arc(c, c, r * c, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          if (dot > 0) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(c, c, dot * c, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+        ctx.shadowBlur = 0;
+      },
+      { alpha: true },
     );
-    side.rotation.y = (s * Math.PI) / 2;
-    side.position.set(10 * s, 7, 2);
-    const sideMat = glowMat(stage, 'wv side paint', '#000000');
-    sideMat.emissiveTexture = canvasTexture(stage, 'wv side paint', 256, 128, (ctx, w, h) => {
-      paintPanels(ctx, w, h, 14);
-      // The planes face opposite ways, so one of them reads the picture backwards.
-      for (const z of [1, 4.5, 8])
-        light(
-          ctx,
-          ((s < 0 ? z + 11 : 15 - z) / 26) * w,
-          h * 0.68,
-          w * 0.13,
-          s < 0 ? 'rgba(255,106,19,0.5)' : 'rgba(63,216,255,0.42)',
-        );
-    });
-    side.material = sideMat;
-  }
-  const ceiling = B.CreatePlane(
-    'wv ceiling',
-    { width: 22, height: 26, sideOrientation: Mesh.DOUBLESIDE },
-    scene,
-  );
-  ceiling.rotation.x = -Math.PI / 2;
-  ceiling.position.set(0, 10.5, 2);
-  ceiling.material = solidMat(stage, 'wv ceiling', '#11183a', 0.2);
-  // Neon strips: orange on the left, cyan on the right.
-  const orangeNeon = glowMat(stage, 'wv neon orange', HEX.orange, 1.1);
-  const cyanNeon = glowMat(stage, 'wv neon cyan', HEX.cyan, 1.1);
-  const neonColors = {
-    orange: Color3.FromHexString(HEX.orange),
-    cyan: Color3.FromHexString(HEX.cyan),
-  };
-  const strip = (x: number, z: number, h: number, m: StandardMaterial) => {
-    const b = B.CreateBox('wv neon', { width: 0.12, height: h, depth: 0.12 }, scene);
-    b.position.set(x, h / 2 + 0.3, z);
-    b.material = m;
-  };
-  for (const [i, x] of [-9.2, -8.4, -7.6].entries()) strip(x, 10.4, 7 + i * 0.7, orangeNeon);
-  for (const [i, x] of [7.6, 8.4, 9.2].entries()) strip(x, 10.4, 8.4 - i * 0.7, cyanNeon);
-  for (const z of [1, 4.5, 8]) {
-    strip(-9.9, z, 8, orangeNeon);
-    strip(9.9, z, 8, cyanNeon);
-  }
-  // Ceiling light bars.
-  const lightBar = glowMat(stage, 'wv light bar', '#fff6e0', 1.3);
-  for (const z of [-1, 3, 7]) {
-    const bar = B.CreateBox('wv ceiling light', { width: 12, height: 0.08, depth: 0.4 }, scene);
-    bar.position.set(0, 10.3, z);
-    bar.material = lightBar;
-  }
+  /** A single ring that fills 1 / 1.4 of its picture. */
+  const oneRing = ringTexture('wv one ring', [1 / 1.4], 0.032, 0.14);
 
-  // ---- The rebound wall: glowing grid, yellow frame and the sign.
+  // A ring of light on the floor where the next ball arrives.
+  const markerMat = glowMat(stage, 'wv marker', HEX.cyan, 1);
+  markerMat.diffuseTexture = ringTexture('wv marker', [0.68, 0.34], 0.075, 0.2);
+  markerMat.useAlphaFromDiffuseTexture = true;
+  markerMat.disableDepthWrite = true;
+  const marker = B.CreateGround('wv marker', { width: 1.62, height: 1.62 }, scene);
+  marker.material = markerMat;
+  const markerColors = {
+    far: Color3.FromHexString('#8df0ff'),
+    near: Color3.FromHexString('#ffd84a'),
+  };
+
+  // ---- The rebound wall's size; the wall itself is part of the hall.
   const wallW = 9.6,
     wallH = 5.4,
     wallY = 0.55;
-  const grid = canvasTexture(stage, 'wv wall grid', 1024, 576, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#1b2678');
-    g.addColorStop(1, '#2a3393');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    // Soft sheen in the middle.
-    const r = ctx.createRadialGradient(w * 0.42, h * 0.35, 10, w * 0.42, h * 0.35, w * 0.55);
-    r.addColorStop(0, 'rgba(140,170,255,0.22)');
-    r.addColorStop(1, 'rgba(140,170,255,0)');
-    ctx.fillStyle = r;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = HEX.cyan;
-    ctx.shadowColor = HEX.cyan;
-    ctx.shadowBlur = 14;
-    ctx.lineWidth = 7;
-    for (let i = 0; i <= 6; i++) {
-      const x = 4 + (i * (w - 8)) / 6;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-    for (let i = 0; i <= 4; i++) {
-      const y = 4 + (i * (h - 8)) / 4;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-  });
-  const wallMat = new StandardMaterial('wv wall', scene);
-  wallMat.diffuseColor.setAll(0);
-  wallMat.specularColor.setAll(0.25);
-  wallMat.emissiveTexture = grid;
-  const wall = B.CreatePlane('wv wall', { width: wallW, height: wallH }, scene);
-  wall.position.set(0, wallY + wallH / 2, wallZ + 0.02);
-  wall.material = wallMat;
+  // One panel, lit from its edges inwards.
+  const panelTex = canvasTexture(
+    stage,
+    'wv panel light',
+    128,
+    128,
+    (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, w * 0.1, w / 2, h / 2, w * 0.72);
+      g.addColorStop(0, 'rgba(255,255,255,0.35)');
+      g.addColorStop(1, 'rgba(255,255,255,1)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    },
+    { alpha: true },
+  );
   // A few wall panels glow softly in the game's colours and breathe slowly.
-  const panelGlow = [HEX.orange, HEX.green, HEX.blue, HEX.gold].map((hex, i) => {
-    const m = glowMat(stage, 'wv panel ' + i, hex, 0.22);
-    m.alphaMode = Constants.ALPHA_ADD;
+  const panelGlow = [HEX.orange, HEX.green, '#1e8bff', HEX.gold].map((hex, i) => {
+    const m = lightMat('wv panel ' + i, panelTex, hex, 0.22);
     const panel = B.CreatePlane(
       'wv panel',
-      { width: wallW / 6 - 0.1, height: wallH / 4 - 0.1 },
+      { width: wallW / 6 - 0.07, height: wallH / 4 - 0.07 },
       scene,
     );
     const [ci, cj] = (
@@ -452,141 +234,30 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     panel.material = m;
     return { m, base: Color3.FromHexString(hex), phase: i * 1.7 };
   });
-  const frameMat = glowMat(stage, 'wv frame', HEX.gold, 1.05);
-  const bar = (w: number, h: number, x: number, y: number) => {
-    const b = B.CreateBox('wv frame', { width: w, height: h, depth: 0.2 }, scene);
-    b.position.set(x, y, wallZ + 0.05);
-    b.material = frameMat;
-  };
-  bar(wallW + 0.5, 0.25, 0, wallY + wallH + 0.12);
-  bar(0.25, wallH + 0.5, -wallW / 2 - 0.12, wallY + wallH / 2);
-  bar(0.25, wallH + 0.5, wallW / 2 + 0.12, wallY + wallH / 2);
-  const signTex = canvasTexture(
-    stage,
-    'wv sign',
-    1024,
-    192,
-    (ctx, w, h) => {
-      ctx.fillStyle = '#05060c';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#ffe84a';
-      ctx.shadowColor = '#ffe84a';
-      ctx.shadowBlur = 18;
-      ctx.font = `120px ${displayFont}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('WALL VOLLEY', w / 2, h / 2 + 6);
-    },
-    { text: true },
-  );
-  const signMat = new StandardMaterial('wv sign', scene);
-  signMat.diffuseColor.setAll(0);
-  signMat.emissiveTexture = signTex;
-  signMat.disableLighting = true;
-  const sign = B.CreatePlane('wv sign', { width: 4.6, height: 0.86 }, scene);
-  sign.position.set(0, wallY + wallH + 0.78, wallZ - 0.05);
-  sign.material = signMat;
-  // MotionPlay banners on both sides.
-  for (const [s, color] of [
-    [-1, HEX.orange],
-    [1, HEX.blue],
-  ] as const) {
-    const tex = canvasTexture(
-      stage,
-      'wv banner',
-      192,
-      1024,
-      (ctx, w, h) => {
-        ctx.fillStyle = color;
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.fillRect(10, 0, 6, h);
-        ctx.fillRect(w - 16, 0, 6, h);
-        ctx.save();
-        ctx.translate(w / 2, h / 2);
-        ctx.rotate(Math.PI / 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `118px ${displayFont}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('MOTIONPLAY', 0, 6);
-        ctx.restore();
-      },
-      { text: true },
-    );
-    const m = new StandardMaterial('wv banner', scene);
-    m.diffuseColor.setAll(0);
-    m.emissiveTexture = tex;
-    m.disableLighting = true;
-    const banner = B.CreatePlane(
-      'wv banner',
-      { width: 1.05, height: 5.6, sideOrientation: Mesh.DOUBLESIDE },
-      scene,
-    );
-    banner.position.set(s * 5.75, 0.3 + 2.8, wallZ - 0.4);
-    banner.rotation.y = s * 0.12;
-    banner.material = m;
-  }
-  // Stands on both sides.
-  {
-    const seatMat = solidMat(stage, 'wv seats', '#24407c', 0.2);
-    for (const side of [-1, 1])
-      for (let i = 0; i < stands.rows; i++) {
-        const step = B.CreateBox(
-          'wv bleacher',
-          { width: 1, height: stands.y(i), depth: stands.to - stands.from },
-          scene,
-        );
-        step.position.set(side * stands.x(i), stands.y(i) / 2, (stands.from + stands.to) / 2);
-        step.material = seatMat;
-      }
-  }
   const people = crowd(stage);
 
-  // ---- Targets on the wall: rings in orange, green or gold.
+  // ---- Targets on the wall: rings of light in orange, green or gold.
   const ringColors = [HEX.orange, HEX.green, HEX.gold];
-  const ringMats = ringColors.map((hex, i) => glowMat(stage, 'wv ring ' + i, hex, 1.2));
-  const discMats = ringColors.map((hex, i) => {
-    const m = glowMat(stage, 'wv ring fill ' + i, hex, 0.45);
-    m.alpha = 0.55;
+  const ringTex = ringTexture('wv target', [0.72, 0.43], 0.1, 0.2, 0.12);
+  const ringMats = ringColors.map((hex, i) => {
+    const m = glowMat(stage, 'wv ring ' + i, hex, 1);
+    m.diffuseTexture = ringTex;
+    m.useAlphaFromDiffuseTexture = true;
+    m.disableDepthWrite = true;
     return m;
   });
   interface Ring {
-    root: TransformNode;
-    outer: Mesh;
-    inner: Mesh;
-    disc: Mesh;
-    dot: Mesh;
+    mesh: Mesh;
     id: number;
   }
-  const rings: Ring[] = Array.from({ length: 4 }, (_, i) => {
-    const root = new TransformNode('wv target ' + i, scene);
-    const outer = B.CreateTorus(
-      'wv ring',
-      { diameter: 1, thickness: 0.09, tessellation: 40 },
-      scene,
-    );
-    outer.rotation.x = Math.PI / 2;
-    outer.parent = root;
-    const inner = B.CreateTorus(
-      'wv ring in',
-      { diameter: 0.6, thickness: 0.07, tessellation: 32 },
-      scene,
-    );
-    inner.rotation.x = Math.PI / 2;
-    inner.parent = root;
-    const disc = B.CreateDisc('wv ring disc', { radius: 0.5, tessellation: 32 }, scene);
-    disc.parent = root;
-    disc.position.z = 0.01;
-    const dot = B.CreateDisc('wv ring dot', { radius: 0.09, tessellation: 16 }, scene);
-    dot.parent = root;
-    dot.position.z = -0.01;
-    root.setEnabled(false);
-    return { root, outer, inner, disc, dot, id: -1 };
+  const rings: Ring[] = Array.from({ length: 4 }, () => {
+    const mesh = B.CreatePlane('wv target', { size: 1.39 }, scene);
+    mesh.setEnabled(false);
+    return { mesh, id: -1 };
   });
   const colorOf = (id: number, gold: boolean) => (gold ? 2 : id % 2);
 
-  // ---- The ball: a volleyball with blue and yellow panels, a trail and a floor shadow.
+  // ---- The ball: a volleyball, or a party ball; with a trail and a floor shadow.
   const { ball: ballTex, party: partyTex } = ballLook(stage);
   const ballMat = new StandardMaterial('wv ball', scene);
   ballMat.diffuseTexture = ballTex;
@@ -633,7 +304,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   haloMat.diffuseColor.setAll(1);
   haloMat.diffuseTexture = haloTex;
   haloMat.useAlphaFromDiffuseTexture = true;
-  haloMat.alpha = 0.75;
+  haloMat.alpha = 0.6;
   const halo = B.CreatePlane('wv halo', { size: ballRadius * 6 }, scene);
   halo.material = haloMat;
   halo.billboardMode = Mesh.BILLBOARDMODE_ALL;
@@ -659,11 +330,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     { alpha: true },
   );
   const softLight = (name: string) => {
-    const m = glowMat(stage, name, '#ffffff', 1);
-    m.diffuseColor.setAll(1);
-    m.diffuseTexture = softTex;
-    m.useAlphaFromDiffuseTexture = true;
-    m.alphaMode = Constants.ALPHA_ADD;
+    const m = lightMat(name, softTex);
     const mesh = B.CreatePlane(name, { size: 1 }, scene);
     mesh.material = m;
     mesh.isPickable = false;
@@ -684,50 +351,53 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   ballShadowMat.disableLighting = true;
   ballShadowMat.diffuseColor.setAll(0);
   ballShadowMat.emissiveColor.setAll(0);
+  ballShadowMat.diffuseTexture = softTex;
+  ballShadowMat.useAlphaFromDiffuseTexture = true;
+  ballShadowMat.disableDepthWrite = true;
   ballShadowMat.alpha = 0.4;
-  const ballShadow = B.CreateDisc(
-    'wv ball shadow',
-    { radius: ballRadius * 1.1, tessellation: 20 },
-    scene,
-  );
+  // Wide roof lights make a soft shadow without an edge.
+  const ballShadow = B.CreatePlane('wv ball shadow', { size: ballRadius * 3.6 }, scene);
   ballShadow.rotation.x = Math.PI / 2;
   ballShadow.material = ballShadowMat;
 
-  // ---- Effects: a flash ring where the ball meets the wall, and bursts of glowing chips.
-  const flashMat = glowMat(stage, 'wv flash', '#ffffff', 1.4);
-  const flash = B.CreateTorus(
-    'wv flash',
-    { diameter: 1, thickness: 0.06, tessellation: 36 },
-    scene,
+  const sparkTex = canvasTexture(
+    stage,
+    'wv spark',
+    64,
+    64,
+    (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.34, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0.3)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    },
+    { alpha: true },
   );
-  flash.rotation.x = Math.PI / 2;
+  // ---- Effects: a flash ring where the ball meets the wall, and bursts of sparks.
+  const flashMat = lightMat('wv flash', oneRing);
+  const flash = B.CreatePlane('wv flash', { size: 1.4 }, scene);
   flash.material = flashMat;
   flash.setEnabled(false);
   let flashAge = 9,
     flashBig = false;
   // A power smash: a ring of pressure runs out over the floor, and later over the wall.
-  const shockMat = glowMat(stage, 'wv shock', '#ffb066', 1.3);
-  const shock = B.CreateTorus(
-    'wv shock',
-    { diameter: 1, thickness: 0.05, tessellation: 36 },
-    scene,
-  );
+  const shockMat = lightMat('wv shock', oneRing, '#ffb066');
+  const shock = B.CreateGround('wv shock', { width: 1.4, height: 1.4 }, scene);
   shock.material = shockMat;
   shock.setEnabled(false);
-  const ripple = B.CreateTorus(
-    'wv ripple',
-    { diameter: 1, thickness: 0.035, tessellation: 40 },
-    scene,
-  );
-  ripple.rotation.x = Math.PI / 2;
+  const ripple = B.CreatePlane('wv ripple', { size: 1.4 }, scene);
   ripple.material = shockMat;
   ripple.setEnabled(false);
   let shockAge = 9,
     rippleAge = 9,
     smashed = false;
   const sparks = [HEX.gold, HEX.cyan, HEX.orange, HEX.green].map((hex, i) => {
-    const chip = B.CreatePolyhedron('wv spark', { type: 1, size: 1 }, scene);
-    chip.material = glowMat(stage, 'wv spark ' + i, hex, 1.4);
+    // The camera looks along the hall, so a flat dot of light always faces it.
+    const chip = B.CreatePlane('wv spark', { size: 3.4 }, scene);
+    chip.material = lightMat('wv spark ' + i, sparkTex, hex);
     chip.isVisible = false;
     return Array.from({ length: lite ? 16 : 40 }, () => ({
       m: chip.createInstance('wv spark'),
@@ -743,9 +413,8 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     }));
   });
   // Starburst streaks for target hits (the design's spiky flash).
-  const streakMat = glowMat(stage, 'wv streak', '#fff3b0', 1.6);
-  streakMat.alphaMode = Constants.ALPHA_ADD;
-  const streakBase = B.CreatePlane('wv streak', { width: 0.05, height: 1 }, scene);
+  const streakMat = lightMat('wv streak', softTex, '#fff3b0');
+  const streakBase = B.CreatePlane('wv streak', { width: 0.2, height: 1.3 }, scene);
   streakBase.material = streakMat;
   streakBase.isVisible = false;
   const streaks = Array.from({ length: lite ? 8 : 16 }, (_, i) => {
@@ -760,8 +429,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   let streakAge = 9;
   const streakAt = new Vector3();
   // One grid cell lights up where the ball meets the wall.
-  const cellMat = glowMat(stage, 'wv cell', HEX.cyan, 0.9);
-  cellMat.alphaMode = Constants.ALPHA_ADD;
+  const cellMat = lightMat('wv cell', panelTex, HEX.cyan, 0.8);
   const cellColor = cellMat.emissiveColor.clone();
   const cell = B.CreatePlane(
     'wv cell',
@@ -794,7 +462,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     }
   }
 
-  const hero = volleyPlayer(stage, model);
+  const hero = volleyPlayer(stage, null, looks.person ?? null);
   let punch = 0,
     camY = 0,
     missAt = -10;
@@ -910,16 +578,10 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   });
   /** 0 the game's view .. 1 the dance's: closer, from the front. */
   let floorShow = 0;
-  const courtGlow = courtMat.emissiveColor.clone();
-  const woodGlow = floorMat.emissiveColor.clone();
   function drawDisco(dance: DanceView | null) {
     const beat = dance?.beat ?? clock * 2;
-    // The floor dims, so the coloured lights show.
-    const dim = 1 - 0.6 * ease(floorShow);
-    courtMat.diffuseColor.setAll(dim);
-    courtMat.emissiveColor.copyFrom(courtGlow).scaleInPlace(dim);
-    floorMat.diffuseColor.setAll(dim);
-    floorMat.emissiveColor.copyFrom(woodGlow).scaleInPlace(dim);
+    // The hall dims, so the coloured lights show.
+    hall.dim(1 - 0.6 * ease(floorShow));
     disco.forEach((light, i) => {
       light.mesh.setEnabled(floorShow > 0.01);
       const a = (i / disco.length) * Math.PI * 2 + (reducedMotion ? 0 : beat * 0.2);
@@ -942,7 +604,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     floorShow = Math.max(0, Math.min(1, floorShow + (dance ? dt : -dt) / 0.8));
     if (dance) excite = Math.max(excite, 0.45 + 0.55 * dance.energy);
     const standX = dance ? dance.x : r.x;
-    reflect(stage.getTier() === 'high');
+    hall.mirror(spare());
     excite = Math.max(0, excite - dt * 0.5);
     people.draw(clock, Math.max(0.15, excite));
     // Camera behind and above the player; it keeps the whole wall in view on any screen shape.
@@ -984,7 +646,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     // Ball and trail.
     const showBall = !preview && !dance;
     // The page shows the name itself between rounds; the sign would only repeat it.
-    sign.setEnabled(!preview);
+    hall.sign.setEnabled(!preview);
     ball.setEnabled(showBall);
     ball.position.set(r.ball.x, r.ball.y, r.ball.z);
     // Spin rolls around the axis across the flight, faster for a smash.
@@ -1088,11 +750,9 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       wallGlow.mesh.scaling.setAll((wallGlowBig ? 5 : 2.4) * (0.7 + 0.5 * k));
       wallGlow.m.alpha = (wallGlowBig ? 0.8 : 0.5) * (1 - k);
     }
-    // The neon tubes brighten with the crowd, slowly enough never to flicker.
+    // The light strips brighten with the crowd, slowly enough never to flicker.
     neon += (excite - neon) * (1 - Math.exp(-dt * 4));
-    const tubes = reducedMotion ? 1.1 : 1 + 0.5 * neon;
-    orangeNeon.emissiveColor.copyFrom(neonColors.orange).scaleInPlace(tubes);
-    cyanNeon.emissiveColor.copyFrom(neonColors.cyan).scaleInPlace(tubes);
+    hall.neon(reducedMotion ? 1.05 : 1 + 0.25 * neon);
 
     // Where the ball will arrive.
     const showMarker = !preview && !dance && (r.phase === 'incoming' || r.phase === 'serve');
@@ -1102,7 +762,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
       marker.position.set(r.arrival.x, 0.02, contactZ);
       const pulse = 1 + 0.08 * Math.sin(clock * 9);
       marker.scaling.set(pulse * (1.15 - 0.3 * soon), 1, pulse * (1.15 - 0.3 * soon));
-      markerMat.emissiveColor = Color3.FromHexString(soon > 0.6 ? HEX.gold : HEX.cyan).scale(1.2);
+      markerMat.emissiveColor.copyFrom(soon > 0.6 ? markerColors.near : markerColors.far);
     }
 
     // Targets.
@@ -1117,22 +777,17 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
         ring = rings.find((x) => x.id === -1);
         if (!ring) continue;
         ring.id = t.id;
-        const c = colorOf(t.id, t.gold);
-        ring.outer.material = ringMats[c]!;
-        ring.inner.material = ringMats[c]!;
-        ring.dot.material = ringMats[c]!;
-        ring.disc.material = discMats[c]!;
+        ring.mesh.material = ringMats[colorOf(t.id, t.gold)]!;
       }
-      ring.root.setEnabled(true);
-      ring.root.position.set(t.x, t.y, wallZ - 0.04);
+      ring.mesh.setEnabled(true);
+      ring.mesh.position.set(t.x, t.y, wallZ - 0.04);
       const grow = ease(t.age / 0.35);
       const pulse = reducedMotion ? 1 : 1 + 0.06 * Math.sin(clock * 5 + t.id);
       const pop = t.hitAge === null ? 1 : 1 + t.hitAge * 2.5;
-      ring.root.scaling.setAll(t.r * 2 * grow * pulse * pop);
-      const fade = t.hitAge === null ? 1 : Math.max(0, 1 - t.hitAge / 0.5);
-      ring.root.getChildMeshes().forEach((m) => (m.visibility = fade));
+      ring.mesh.scaling.setAll(t.r * 2 * grow * pulse * pop);
+      ring.mesh.visibility = t.hitAge === null ? 1 : Math.max(0, 1 - t.hitAge / 0.5);
     }
-    for (const ring of rings) if (ring.id === -1) ring.root.setEnabled(false);
+    for (const ring of rings) if (ring.id === -1) ring.mesh.setEnabled(false);
 
     // Wall flash.
     flashAge += dt;
@@ -1171,7 +826,6 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
         );
         const s = 0.07 * p.size * (1 - p.age / p.life);
         p.m.scaling.setAll(s);
-        p.m.rotation.set(p.age * 11, p.age * 7, 0);
       }
 
     streakAge += dt;
@@ -1220,29 +874,9 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     });
   }
 
-  // Glossy floor: the court and wood reflect the wall, banners, rings, ball and player
-  // (top quality tier only, so it gives way first when frames get slow).
-  const mirror = new MirrorTexture('wv mirror', { ratio: 0.4 }, scene, true);
-  // Every other frame is plenty for a soft reflection and halves its cost.
-  mirror.refreshRate = 2;
-  mirror.mirrorPlane = new Plane(0, -1, 0, 0);
-  mirror.level = 0.42;
-  mirror.renderList = [
-    wall,
-    sign,
-    ball,
-    ...scene.meshes.filter((m) => /^wv (frame|banner|ring|neon|light bar|target)/.test(m.name)),
-    ...rings.flatMap((r) => r.root.getChildMeshes()),
-    ...hero.meshes,
-  ];
-  let reflecting = false;
-  function reflect(on: boolean) {
-    if (on === reflecting) return;
-    reflecting = on;
-    courtMat.reflectionTexture = on ? mirror : null;
-    floorMat.reflectionTexture = on ? mirror : null;
-  }
-  reflect(stage.getTier() === 'high');
+  // The floor's shine is painted; a live mirror for what moves needs power to spare.
+  hall.moving = [ball, ...rings.map((r) => r.mesh), ...hero.meshes];
+  const spare = () => stage.hasSparePower?.() ?? false;
 
   return {
     draw,

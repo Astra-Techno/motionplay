@@ -7,6 +7,7 @@ import {
   voiceSettings,
 } from '@mp/game-kit';
 import { arena } from './arena';
+import { loadHall } from './hall';
 import { Rally, courtX, courtHalf, type Effect, type Vec } from './rally';
 import { NO_POSE, measure, readPose, shotsOf, usualFit, type PoseRead } from './poses';
 import { BodyCheck } from './bodyCheck';
@@ -95,7 +96,8 @@ export default defineGame({
       ...instruments,
     });
     const body = game.cameraControls === true;
-    const view = arena(game.stage, await loadPlayer());
+    const [person, hallLook] = await Promise.all([loadPlayer(), loadHall(game.stage)]);
+    const view = arena(game.stage, person, hallLook);
     let best = loadBest();
     // ---- The voice.
     const deviceVoice = getVoice();
