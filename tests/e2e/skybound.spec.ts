@@ -149,8 +149,8 @@ test('party mode: a named 60-second round, the results board, and the demo when 
   await page.getByTestId('party-link-save').click();
   await expect(page.getByTestId('party-settings-panel')).toContainText('https://forms.gle/abc123');
   await page.getByTestId('party-close').click();
-  // Nobody touches anything for 20 seconds: the demo plays.
-  await expect(page.getByTestId('party-attract')).toBeVisible({ timeout: 25000 });
+  // Nobody touches anything for 20 seconds, again of the game's own time: the demo plays.
+  await expect(page.getByTestId('party-attract')).toBeVisible({ timeout: 70000 });
   await page.keyboard.press('Shift');
   await expect(page.getByTestId('party-title')).toBeVisible();
   await page.reload();
