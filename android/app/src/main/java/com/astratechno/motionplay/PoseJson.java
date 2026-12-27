@@ -149,6 +149,25 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
+    /**
+     * The Update button: this app's build and, when the release page has an app to offer, that
+     * one's build and size, and how much of it is here. Builds are the time they were made, in
+     * seconds; 0 is a build made by hand. See Updater for the states and problems.
+     */
+    static String update(String state, String problem, long here, boolean test, long build,
+            boolean newer, long size, long done) {
+        StringBuilder sb = new StringBuilder(160);
+        sb.append("{\"t\":\"update\",\"state\":");
+        appendString(sb, state);
+        sb.append(",\"here\":").append(here).append(",\"test\":").append(test);
+        if (build > 0) {
+            sb.append(",\"build\":").append(build).append(",\"newer\":").append(newer)
+                    .append(",\"size\":").append(size).append(",\"done\":").append(done);
+        }
+        if (problem != null) appendField(sb, "problem", problem);
+        return sb.append('}').toString();
+    }
+
     /** The phone lies flat, or stands up again. */
     public static String flat(boolean on) {
         return "{\"t\":\"flat\",\"on\":" + on + "}";

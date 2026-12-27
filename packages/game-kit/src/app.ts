@@ -18,7 +18,7 @@ export type { GameDefinition, GameEntry, GameInfo } from './game/types';
 
 /** Menu and camera choice flow into each other; browsers without view transitions just switch. */
 function addMenuTransitions(router: Router): void {
-  const pages: readonly unknown[] = ['home', 'setup', 'settings', 'exhibition'];
+  const pages: readonly unknown[] = ['home', 'setup', 'settings', 'exhibition', 'update'];
   const isMenu = (r: RouteLocationNormalized): boolean => pages.includes(r.name);
   let shown: (() => void) | null = null;
   router.beforeResolve((to, from) => {
@@ -71,6 +71,11 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
         path: '/exhibition',
         name: 'exhibition',
         component: () => import('./pages/ExhibitionPage.vue'),
+      },
+      {
+        path: '/update',
+        name: 'update',
+        component: () => import('./pages/UpdatePage.vue'),
       },
       {
         path: '/play/setup',

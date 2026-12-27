@@ -56,7 +56,8 @@ h1 {
   outline: 3px solid transparent;
   outline-offset: 3px;
 }
-.done {
+.done,
+.value a.new {
   color: #1c0b3d;
   background: #ffd23f;
 }
