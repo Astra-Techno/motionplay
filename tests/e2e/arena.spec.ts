@@ -1,10 +1,13 @@
-import { test, expect } from '@playwright/test';
+import { test, expect as quick } from '@playwright/test';
+
+// The arena moves by its own clock, which runs slower than ours on a computer without a graphics card.
+const expect = quick.configure({ timeout: 20_000 });
 
 for (const fallback of [false, true]) {
   test(
     'Daylight arena ' + (fallback ? 'automatic WebGL2 fallback' : 'preferred renderer'),
     async ({ page }, info) => {
-      test.setTimeout(120000);
+      test.setTimeout(240_000);
       await page.setViewportSize({ width: 1024, height: 576 });
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
@@ -27,10 +30,10 @@ for (const fallback of [false, true]) {
       await page.screenshot({ path: info.outputPath('daylight.png') });
       const steps = Number(await canvas.getAttribute('data-steps'));
       await page.keyboard.down('w');
-      await expect.poll(() => position(2), { timeout: 10000 }).toBeGreaterThan(-6);
+      await expect.poll(() => position(2), { timeout: 20_000 }).toBeGreaterThan(-6);
       await page.keyboard.up('w');
       await page.keyboard.press('Space');
-      await expect.poll(() => position(1), { intervals: [60], timeout: 3500 }).toBeGreaterThan(1.1);
+      await expect.poll(() => position(1), { intervals: [60] }).toBeGreaterThan(1.1);
       await expect.poll(() => position(1)).toBeLessThan(1.1);
       await page.keyboard.press('r');
       await expect.poll(() => position(2)).toBeCloseTo(-8, 1);
