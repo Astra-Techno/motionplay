@@ -11,27 +11,19 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
-import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
 // Instances need this module's side effect; without it createInstance throws.
 import '@babylonjs/core/Meshes/instancedMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
-import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { BodyState, Stage } from '@mp/game-kit';
-import {
-  ballRadius,
-  contactZ,
-  wallZ,
-  type Effect,
-  type PartyBall,
-  type Rally,
-  type Shot,
-  type Vec,
-} from './rally';
+import { ballRadius, contactZ, wallZ, type Effect, type Rally, type Shot, type Vec } from './rally';
 import { volleyPlayer } from './player';
 import type { PoseRead } from './poses';
 import type { PlayerModel } from './model';
+import { stands } from './stands';
+import { crowd } from './crowd';
+import { ballLook } from './balls';
 import { ballTrail } from './trail';
 import { displayFont, whenFontReady } from './font';
 
@@ -535,109 +527,21 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     banner.rotation.y = s * 0.12;
     banner.material = m;
   }
-  // Stands on both sides with a crowd that bounces, waves and cheers on big moments.
-  // Instances keep it to a few draw calls; the low and TV tiers get one smaller stand without arms.
-  let cheerCrowd: ((t: number, excite: number) => void) | null = null;
+  // Stands on both sides.
   {
-    const sides = lite ? [1] : [-1, 1];
-    const rows = lite ? 2 : 3;
-    const perRow = lite ? 6 : 8;
-    const seatMats = [
-      solidMat(stage, 'wv seats right', '#1ab9c9', 0.25),
-      solidMat(stage, 'wv seats left', '#7a4dff', 0.22),
-    ];
-    const trim = glowMat(stage, 'wv stand trim', HEX.orange, 0.9);
-    for (const side of sides) {
-      for (let i = 0; i < rows; i++) {
+    const seatMat = solidMat(stage, 'wv seats', '#24407c', 0.2);
+    for (const side of [-1, 1])
+      for (let i = 0; i < stands.rows; i++) {
         const step = B.CreateBox(
           'wv bleacher',
-          { width: 1, height: 0.5 * (1 + i), depth: 8.4 },
+          { width: 1, height: stands.y(i), depth: stands.to - stands.from },
           scene,
         );
-        step.position.set(side * (6.7 + i * 0.95), (0.5 * (1 + i)) / 2, 4.2);
-        step.material = seatMats[side > 0 ? 0 : 1]!;
-        step.receiveShadows = true;
+        step.position.set(side * stands.x(i), stands.y(i) / 2, (stands.from + stands.to) / 2);
+        step.material = seatMat;
       }
-      const lip = B.CreateBox('wv stand lip', { width: 0.06, height: 0.08, depth: 8.4 }, scene);
-      lip.position.set(side * 6.2, 0.52, 4.2);
-      lip.material = trim;
-    }
-    const colors = ['#ffc531', '#ff6a13', '#2ec4ff', '#39ff6a', '#ff3d8b', '#8f7bff'];
-    const fanMats = colors.map((hex, i) => solidMat(stage, 'wv fan ' + i, hex, 0.22));
-    const bodies: Mesh[] = fanMats.map((m) => {
-      const fan = B.CreateCapsule('wv fan', { radius: 0.17, height: 0.75, tessellation: 8 }, scene);
-      fan.material = m;
-      fan.isVisible = false;
-      return fan;
-    });
-    const armBases: Mesh[] = fanMats.map((m) => {
-      const arm = B.CreateCapsule(
-        'wv fan arm',
-        { radius: 0.05, height: 0.42, tessellation: 6 },
-        scene,
-      );
-      arm.material = m;
-      arm.isVisible = false;
-      // Pivot at the shoulder.
-      arm.setPivotPoint(new Vector3(0, -0.18, 0));
-      return arm;
-    });
-    const skins = ['#9a5a38', '#c98a63', '#6e3f25'].map((hex, i) => {
-      const head = B.CreateSphere('wv fan head', { diameter: 0.25, segments: 8 }, scene);
-      head.material = solidMat(stage, 'wv fan skin ' + i, hex, 0.1);
-      head.isVisible = false;
-      return head;
-    });
-    interface Fan {
-      body: InstancedMesh;
-      head: InstancedMesh;
-      arms: InstancedMesh[];
-      base: number;
-      seed: number;
-      side: number;
-    }
-    const crowd: Fan[] = [];
-    let n = 0;
-    for (const side of sides)
-      for (let row = 0; row < rows; row++)
-        for (let k = 0; k < perRow; k++) {
-          if ((n * 7) % 11 === 3) {
-            n++;
-            continue; // a few empty seats
-          }
-          const x = side * (6.7 + row * 0.95);
-          const z = 0.6 + k * 0.95 + (row % 2) * 0.4;
-          const y = 0.5 * (row + 1) + 0.37;
-          const c = (n * 5 + row) % colors.length;
-          const body = bodies[c]!.createInstance('fan');
-          body.position.set(x, y, z);
-          const head = skins[n % skins.length]!.createInstance('fan head');
-          head.position.set(x, y + 0.5, z);
-          const arms: InstancedMesh[] = [];
-          if (!lite)
-            for (const a of [-1, 1]) {
-              const arm = armBases[c]!.createInstance('fan arm');
-              arm.position.set(x - side * 0.02, y + 0.42, z + a * 0.2);
-              arms.push(arm);
-            }
-          crowd.push({ body, head, arms, base: y, seed: n++, side });
-        }
-    cheerCrowd = (t: number, excite: number) => {
-      for (const c of crowd) {
-        const own = 0.5 + 0.5 * Math.sin(c.seed * 12.9898);
-        const jump = Math.max(0, Math.sin(t * (7 + own * 4) + c.seed * 1.7)) * 0.2 * excite;
-        c.body.position.y = c.base + jump;
-        c.head.position.y = c.base + 0.5 + jump;
-        // Arms go up as the crowd gets excited, waving side to side.
-        const up = Math.min(1, excite * 1.4 + (own > 0.8 ? 0.4 : 0));
-        c.arms.forEach((arm, i) => {
-          const s = i === 0 ? -1 : 1;
-          arm.position.y = c.base + 0.42 + jump;
-          arm.rotation.x = s * (0.35 + up * 2.4 + Math.sin(t * 8 + c.seed + i) * 0.35 * up);
-        });
-      }
-    };
   }
+  const people = crowd(stage);
 
   // ---- Targets on the wall: rings in orange, green or gold.
   const ringColors = [HEX.orange, HEX.green, HEX.gold];
@@ -683,98 +587,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   const colorOf = (id: number, gold: boolean) => (gold ? 2 : id % 2);
 
   // ---- The ball: a volleyball with blue and yellow panels, a trail and a floor shadow.
-  const ballTex = canvasTexture(stage, 'wv ball', 512, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    const bands = ['#ffd21a', '#ffffff', '#1e6bff', '#ffffff', '#ffd21a', '#ffffff'];
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = bands[i]!;
-      ctx.beginPath();
-      const x0 = (i * w) / 6;
-      ctx.moveTo(x0, 0);
-      ctx.bezierCurveTo(x0 + w / 10, h / 3, x0 - w / 14, (2 * h) / 3, x0 + w / 24, h);
-      ctx.lineTo(x0 + w / 6 + w / 24, h);
-      ctx.bezierCurveTo(
-        x0 + w / 6 - w / 14,
-        (2 * h) / 3,
-        x0 + w / 6 + w / 10,
-        h / 3,
-        x0 + w / 6,
-        0,
-      );
-      ctx.fill();
-    }
-    ctx.strokeStyle = 'rgba(30,40,90,0.55)';
-    ctx.lineWidth = 3;
-    for (let i = 0; i <= 6; i++) {
-      ctx.beginPath();
-      const x0 = (i * w) / 6;
-      ctx.moveTo(x0, 0);
-      ctx.bezierCurveTo(x0 + w / 10, h / 3, x0 - w / 14, (2 * h) / 3, x0 + w / 24, h);
-      ctx.stroke();
-    }
-  });
-  // Party balls: a coconut with its three eyes, a shiny balloon, a firework with stars.
-  const partyTex: Readonly<Record<PartyBall, Texture>> = {
-    coconut: canvasTexture(stage, 'wv coconut', 256, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#7a4a22';
-      ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 150; i++) {
-        ctx.strokeStyle = ['#5a3315', '#946034', '#a87443'][i % 3]!;
-        ctx.lineWidth = 1 + (i % 2);
-        const x = (i * 67) % w,
-          y = (i * 41) % h;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + ((i * 13) % 11) - 5, y + 14 + ((i * 7) % 12));
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#2a1507';
-      for (const x0 of [0.25, 0.75])
-        for (const [dx, dy] of [
-          [-0.04, 0.42],
-          [0.04, 0.42],
-          [0, 0.62],
-        ] as const) {
-          ctx.beginPath();
-          ctx.arc((x0 + dx) * w, dy * h, 6, 0, Math.PI * 2);
-          ctx.fill();
-        }
-    }),
-    balloon: canvasTexture(stage, 'wv balloon', 128, 64, (ctx, w, h) => {
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#ff8ac4');
-      g.addColorStop(0.5, '#ff2f8e');
-      g.addColorStop(1, '#c4126a');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = '#ffffff';
-      for (let i = 0; i < 12; i++) {
-        ctx.beginPath();
-        ctx.arc(((i * 37 + 8) % w) + 1, 12 + ((i * 23) % (h - 24)), 3.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }),
-    firework: canvasTexture(stage, 'wv firework', 256, 128, (ctx, w, h) => {
-      for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = i % 2 ? '#2a1580' : '#e2202c';
-        ctx.fillRect((i * w) / 8, 0, w / 8 + 1, h);
-      }
-      ctx.fillStyle = '#ffd84a';
-      ctx.fillRect(0, h * 0.44, w, h * 0.12);
-      for (let i = 0; i < 16; i++) {
-        const x = ((i + 0.5) * w) / 16,
-          y = i % 2 ? h * 0.24 : h * 0.76;
-        ctx.beginPath();
-        for (let k = 0; k < 10; k++) {
-          const a = (k * Math.PI) / 5 - Math.PI / 2,
-            r = k % 2 ? 3 : 7.5;
-          ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-        }
-        ctx.fill();
-      }
-    }),
-  };
+  const { ball: ballTex, party: partyTex } = ballLook(stage);
   const ballMat = new StandardMaterial('wv ball', scene);
   ballMat.diffuseTexture = ballTex;
   ballMat.emissiveColor.setAll(ballGlow);
@@ -1131,7 +944,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     const standX = dance ? dance.x : r.x;
     reflect(stage.getTier() === 'high');
     excite = Math.max(0, excite - dt * 0.5);
-    cheerCrowd?.(clock, Math.max(0.15, excite));
+    people.draw(clock, Math.max(0.15, excite));
     // Camera behind and above the player; it keeps the whole wall in view on any screen shape.
     const aspect = stage.engine.getAspectRatio(camera);
     if (aspect < 16 / 9) {
