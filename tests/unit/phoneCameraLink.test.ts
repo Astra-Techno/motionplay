@@ -6,9 +6,8 @@ import {
   parseNativeMessage,
   type PhoneLinkMessage,
 } from '../../packages/game-kit/src/input/nativeApp';
-import PhoneCameraPanel, {
-  phoneLinkStatus,
-} from '../../packages/game-kit/src/pages/PhoneCameraPanel.vue';
+import PhoneCameraPanel from '../../packages/game-kit/src/pages/PhoneCameraPanel.vue';
+import { phoneLinkStatus } from '../../packages/game-kit/src/pages/phoneLinkStatus';
 
 describe('phone camera link messages from the TV app', () => {
   it('reads a waiting TV with its QR address', () => {

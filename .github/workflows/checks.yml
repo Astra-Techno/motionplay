@@ -1,0 +1,48 @@
+name: Checks
+
+# Lint, types, unit tests and browser tests. The Android workflow builds the app.
+on:
+  pull_request:
+  push:
+    branches: [main, 'claude/**']
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: Lint, types and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:assets
+      - run: npx playwright install --with-deps chromium
+      # The runner has no graphics card, so one test at a time.
+      - run: npx playwright test --workers=1
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: browser-test-results
+          path: test-results
+          retention-days: 7

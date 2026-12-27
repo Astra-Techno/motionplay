@@ -8,6 +8,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
 import type { PhoneLinkMessage } from '../input/nativeApp';
+import { phoneLinkStatus } from './phoneLinkStatus';
 
 const props = defineProps<{ link: PhoneLinkMessage | null }>();
 const emit = defineEmits<{ retry: [] }>();
@@ -20,23 +21,6 @@ onMounted(() => {
   // The remote's OK works at once.
   void nextTick(() => retry.value?.focus({ preventScroll: true }));
 });
-</script>
-
-<script lang="ts">
-/** The one status line under the steps. */
-export function phoneLinkStatus(link: PhoneLinkMessage | null): string {
-  if (!link) return 'Getting ready for your phone…';
-  switch (link.state) {
-    case 'connected':
-      return `${link.phone ?? 'Your phone'} is connected. Starting the game…`;
-    case 'lost':
-      return 'Lost the phone. Keep MotionPlay open on it and both on the same Wi-Fi.';
-    case 'off':
-      return link.note ?? 'Connect the TV to your home Wi-Fi or network cable.';
-    default:
-      return link.note ?? 'Waiting for your phone…';
-  }
-}
 </script>
 
 <template>

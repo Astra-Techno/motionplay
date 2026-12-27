@@ -288,7 +288,7 @@ describe('a slow camera', () => {
       let stroke: { off: number; inMs: number } | null = null;
       const over = new Over(
         { delay: 0, pace: 'slow', side },
-        { swing: (off, inMs) => (stroke = { off, inMs: inMs! }) },
+        { swing: (off, inMs) => (stroke = { off: off!, inMs: inMs! }) },
       );
       over.camera = slow;
       while (over.phase !== 'flight') over.advance(16);
