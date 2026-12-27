@@ -39,6 +39,7 @@ const notEqual = 0x0205,
 
 export function groundShadows(stage: Stage, lamps: readonly Lamp[], name = 'cr shadow') {
   const { scene } = stage;
+  const marks = scene.getEngine().isStencilEnable;
   const looks = lamps.map((lamp, i) => {
     const dark = new StandardMaterial(`${name} ${i}`, scene);
     dark.disableLighting = true;
@@ -46,11 +47,13 @@ export function groundShadows(stage: Stage, lamps: readonly Lamp[], name = 'cr s
     dark.emissiveColor.set(0.02, 0.03, 0.04);
     dark.specularColor.setAll(0);
     dark.alpha = lamp.share;
-    dark.backFaceCulling = false;
     dark.disableDepthWrite = true;
+    // Without a stencil (WebGPU here) only the side towards the lamp is drawn: that covers most
+    // points once, and folds and crossing limbs come out a little darker.
+    dark.backFaceCulling = !marks;
     // Each lamp marks the points it has darkened with a bit of its own.
     const bit = 1 << i;
-    dark.stencil.enabled = true;
+    dark.stencil.enabled = marks;
     dark.stencil.func = notEqual;
     dark.stencil.funcRef = bit;
     dark.stencil.funcMask = bit;

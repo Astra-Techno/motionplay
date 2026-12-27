@@ -49,7 +49,10 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 ## Six Ball Challenge (cricket)
 
 - Font: Anek Tamil by Ek Type (<https://github.com/EkType/Anek>), SIL Open Font License 1.1, no reserved font name; part of the look the owner asked for on 2026-12-26. Three cuts made from it (Bold with Latin letters, Bold with Tamil letters, Expanded ExtraBold with Latin letters) are in `apps/web/src/games/cricket/fonts/` with the licence, `OFL-AnekTamil.txt`.
-- The stadium, crowd, boards, bat, helmet, pads and stumps are built in code (`stadium.ts`, `kit.ts`, `ground.ts`). The boards carry only MotionPlay's own name. The player, the sounds and the shirt numbers' font (Lilita One) are Wall Volley's, above. The menu covers are pictures of the game's own scene.
+- The batter, bowler, fielders and umpire (`art/batter.*`, `team.*`, `umpire.*` and their `-small.webp`) are invented people, blended and dressed by `scripts/cricket/people/` from MakeHuman's core assets: bodies, skins, clothes, shoes, hair. So are the spectators in the pictures of the stands (`scripts/cricket/stadium/people.py`). The assets were released under CC0 1.0 by Data Collection AB, Joel Palmius and Jonas Hauquier and taken from the npm package `ara3d-data` 1.4.0 (CC0-1.0), as for Skybound's runner. Helmet, pads, gloves, bat, ball, stumps and all kits are our own, made in code; the letters and numbers on them are Anek Tamil (above). No real team, player or sponsor is shown.
+- The bowler's run-up (`art/run.json`) is the same stride from the CMU Graphics Lab Motion Capture Database as Skybound's (above, with its terms). "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." All strokes, the bowling action and the signals are our own.
+- The stadium, the crowd and the grass (`art/stands.*`, `art/field.*`) are our own pictures, made in code and traced in Blender by `scripts/cricket/stadium/`; no photo or texture from elsewhere is in them.
+- The boards carry only MotionPlay's own name. The sounds in `sounds/` are our own; some others, and the ball's trail, are Wall Volley's, above. The menu covers are pictures of the game's own scene (2026-12-28).
 
 ## Dance Twin
 

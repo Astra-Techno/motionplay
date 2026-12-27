@@ -128,4 +128,24 @@ Per ball: verdict, reason, ms off after / before taking out the delay, power 0 t
 
 ## Files
 
-`over.ts` (balls, timing, delay), `flight.ts` (where the ball is), `explain.ts` (reasons and the text), `strokes.ts` (the batter), `follow.ts` (his bat follows the player's), `board.ts` (top scores), `show.ts` (the over that plays itself), `acting.ts` (the bowler) and `steady.ts` (values that must not flicker) are pure and tested. `ground.ts` draws the play, `stadium.ts` the place around it, `people.ts` the umpire and fielders, `paint.ts` paints crowd, grass and pitch when the game loads, `shadows.ts` draws real shadows on the ground (every shape once more, pressed flat; no shadow map), `fireworks.ts` the bursts, `sculpt.ts` makes solid shapes with a colour in every point (no picture files to load), and `kit.ts` dresses the player: helmet, pads and gloves join the player's own pieces, so they cost no extra drawing calls. In all about 80 drawing calls and 125,000 triangles at the TV setting, as many as Wall Volley's calls and Skybound's triangles. The sounds in `sounds/` are our own, made by `scripts/cricket_sounds.mjs`. The two figures, the ball's trail and the other sounds are Wall Volley's, imported from its folder: keep that folder, or move them to the kit first.
+`over.ts` (balls, timing, delay), `flight.ts` (where the ball is), `explain.ts` (reasons and the text), `strokes.ts` (the batter's poses), `body.ts` (from a pose to the bones: the arms and legs reach for the bat and the ground), `steps.ts` (feet that stay where they are put), `follow.ts` (his bat follows the player's), `board.ts` (top scores), `show.ts` (the over that plays itself), `acting.ts` (the bowler), `people.ts` (umpire and fielders) and `steady.ts` (values that must not flicker) are pure and tested. `ground.ts` draws the play, `figures.ts` loads the people, `stadium.ts` and `backdrop.ts` draw the place around it, `shadows.ts` draws real shadows on the ground (every shape once more, pressed flat for each floodlight; no shadow map), `fireworks.ts` the bursts, `paint.ts` the big screen, and `sculpt.ts` makes small shapes in code. The sounds in `sounds/` are our own, made by `scripts/cricket_sounds.mjs`; the ball's trail and the other sounds are Wall Volley's, imported from its folder: keep that folder, or move them to the kit first.
+
+## The real look
+
+Owner request 2026-12-28, after Skybound's: a real-looking batter, bowler, fielders, grass and stadium. Rules, timing, scoring and how a swing is read did not change.
+
+- **The stadium and the ground** are one picture each, traced ray by ray in Blender from the place where the game's camera stands (`scripts/cricket/stadium/`), and laid on simple shapes. That works because this camera never travels: nothing in the picture is computed while playing, so the TV shows the same light as a strong computer. The crowd is drawn twice sitting and twice cheering; every person changes over at a moment of their own (`backdrop.ts`).
+- **The people** are MakeHuman's free bodies, dressed for cricket by `scripts/cricket/people/`: one batter, one bowler, one umpire, and one fielder shown five times. Shirts are hung on them as cloth. Nobody is meant to be a real person, and the kits are nobody's. The people stand 1.45 times as large as in life, as before, so that they can be seen from the sofa.
+- **The movement** is worked out for every picture: poses of real strokes, both hands on the handle, feet that do not slide. Only the bowler's run-up is a recording (one stride, the same as Skybound's runner).
+- **What it costs** at the TV setting (1280 x 720, drawn by a processor alone, both versions side by side): 64 ms a picture, 56 before. 58 drawing calls (81 before) and 115,000 triangles (124,000 before). The web app is 3.5 MB larger when packed.
+- Not seen on a real TV or phone yet.
+
+To make the files again (needs `pip install bpy==5.3.1 pillow scipy fonttools brotli` and MakeHuman's data from `npm pack ara3d-data@1.4.0`, which is not in this repository):
+
+```
+MAKEHUMAN=path/to/package python3 scripts/cricket/people/build.py            # about 5 minutes
+MAKEHUMAN=path/to/package python3 scripts/cricket/stadium/scene.py out 2560 40   # about half an hour
+python3 scripts/cricket/stadium/picture.py out
+```
+
+If the camera of `ground.ts` moves for good, the stadium has to be drawn again (`layout.py` holds the camera's place). Move it a little (a phone held upright, left-handers) and nobody sees it; the pictures reach 54 degrees to each side.
