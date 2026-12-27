@@ -7,10 +7,12 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { seededRandom } from '../../packages/game-kit/src/game/runtime';
 import { arena } from '../../apps/web/src/games/wall-volley/arena';
-import { Rally, perfectShot, type Effect } from '../../apps/web/src/games/wall-volley/rally';
+import { Rally, perfectShot, wallZ, type Effect } from '../../apps/web/src/games/wall-volley/rally';
 import { NO_POSE } from '../../apps/web/src/games/wall-volley/poses';
 import { PARTS, parseModel } from '../../apps/web/src/games/wall-volley/model';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Ray } from '@babylonjs/core/Culling/ray';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fakeStage, noCanvas } from './helpers/nullStage';
@@ -74,6 +76,32 @@ describe('Wall Volley player model', () => {
 });
 
 describe('Wall Volley scene', () => {
+  it.each([false, true])('nothing hides the wall during play (low detail: %s)', (low) => {
+    const stage = fakeStage(low);
+    const view = arena(stage, null);
+    const r = new Rally(seededRandom(11));
+    for (let i = 0; i < 120; i++) view.draw(r, 1 / 60, NO_POSE, null);
+    stage.scene.render();
+    const eye = stage.camera.position;
+    let looks = 0;
+    // Every part of the wall above the player's head, from where the camera stands.
+    for (let x = -4.4; x <= 4.4; x += 0.55)
+      for (let y = 2.6; y <= 5.6; y += 0.5) {
+        const to = new Vector3(x, y, wallZ);
+        const ray = new Ray(eye, to.subtract(eye).normalize(), 40);
+        const hit = stage.scene.pickWithRay(
+          ray,
+          (m) => m.isEnabled() && m.isVisible && !/^wv (ball|trail)/.test(m.name),
+        );
+        expect(hit?.pickedPoint?.z ?? 0, `${hit?.pickedMesh?.name} at ${x}, ${y}`).toBeGreaterThan(
+          wallZ - 0.6,
+        );
+        looks++;
+      }
+    expect(looks).toBeGreaterThan(80);
+    stage.scene.dispose();
+    stage.engine.dispose();
+  });
   it.each([false, true])(
     'builds and plays a round (low detail: %s)',
     { timeout: 60_000 },

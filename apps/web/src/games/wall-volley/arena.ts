@@ -957,26 +957,6 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
   cell.material = cellMat;
   cell.setEnabled(false);
   let cellAge = 9;
-  // Soft beams from the ceiling lights (Full detail only).
-  if (!lite) {
-    const beamMat = glowMat(stage, 'wv beam', '#bcd4ff', 0.16);
-    beamMat.alphaMode = Constants.ALPHA_ADD;
-    beamMat.backFaceCulling = false;
-    for (const [bx, bz] of [
-      [-3.2, 6.5],
-      [3.2, 6.5],
-      [0, 2.5],
-    ] as const) {
-      const beam = B.CreateCylinder(
-        'wv beam',
-        { diameterTop: 0.5, diameterBottom: 3.2, height: 9.6, tessellation: 20, cap: Mesh.NO_CAP },
-        scene,
-      );
-      beam.position.set(bx, 5.4, bz);
-      beam.material = beamMat;
-      beam.isPickable = false;
-    }
-  }
   const sparkNext = [0, 0, 0, 0];
   let serial = 0;
   function burst(group: number, n: number, at: Vec, force: number, towardsCamera = 1, size = 1) {
