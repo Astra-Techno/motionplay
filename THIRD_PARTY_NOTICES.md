@@ -26,6 +26,10 @@ The sounds were cut, mixed and levelled for this project. Files are in `packages
 - Original MotionPlay assets include the courier mesh and skin in art/skybound/runner.blend and runner.glb, the procedural geometry and textures in trackArt.ts and valley.ts, and the keyboard game's music in pursuit.wav. The generators are scripts/skybound_runner.py and scripts/skybound_music.mjs. Both cover images are local gameplay captures.
 - The distant sky is `art/valley.png`, a mountain panorama generated with OpenAI image generation for the earlier Hop Kingdom game (static distant scenery). The pickup, wind, impact, footstep and fanfare sounds are original synthesized audio from `scripts/skybound_sounds.mjs`.
 
+## Menu font
+
+Anek Tamil by Ek Type, the same three unchanged cuts and licence as in Six Ball Challenge (below), copied into `packages/game-kit/assets/fonts/` for the home screen, settings, exhibition mode and Moti's words.
+
 ## Party mode fonts
 
 Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google Fonts repository (<https://github.com/google/fonts>), unchanged. Each licence file sits next to its font in `apps/web/src/games/skybound/art/fonts/`. Approved by the owner on 2026-12-23 ("Add a festive font").

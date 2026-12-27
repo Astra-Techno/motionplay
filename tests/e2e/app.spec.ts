@@ -1,4 +1,5 @@
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, type ConsoleMessage, type Page } from '@playwright/test';
+import { test } from './helpers/small';
 
 interface Hook {
   engineKind: string;
@@ -44,11 +45,18 @@ test('home renders and the button opens the playground', async ({ page }) => {
   await expect(page.getByTestId('card-phone')).toBeVisible();
 });
 
-test('the graphics setting is remembered and reachable with a remote', async ({ page }) => {
+test('the settings are remembered and reachable with a remote', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByTestId('graphics-auto')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('play-button').focus();
+  await page.evaluate(() => localStorage.setItem('motionplay.graphics.v1', '{"mode":"auto"}'));
+  await expect(page.getByTestId('play-button')).toBeFocused();
   await page.keyboard.press('ArrowUp');
+  await expect(page.getByTestId('settings-link')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('settings')).toBeVisible();
+  await expect(page.getByTestId('settings-done')).toBeFocused();
+  await expect(page.getByTestId('graphics-auto')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowDown'); // the camera
+  await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('graphics-auto')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByTestId('graphics-tv')).toBeFocused();
@@ -57,9 +65,10 @@ test('the graphics setting is remembered and reachable with a remote', async ({ 
   await expect(page.getByTestId('graphics-note')).toContainText('smooth on a TV');
   await page.reload();
   await expect(page.getByTestId('graphics-tv')).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Tab'); // the page still has focus somewhere sensible
   await page.getByTestId('graphics-auto').click();
   await expect(page.getByTestId('graphics-auto')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('settings-done').click();
+  await expect(page.getByTestId('home')).toBeVisible();
 });
 
 test('unknown route shows not found with a way home', async ({ page }) => {
@@ -331,17 +340,58 @@ test('orbs stay fully on screen at every edge and are smaller than before', asyn
   }
 });
 
-test('menu: Skybound is the one game, and the choice stays after going back', async ({ page }) => {
+test('menu: five games on their shelves, walked with a remote, and the choice stays', async ({
+  page,
+}) => {
   await page.goto('/');
+  const games = {
+    gaming: ['skybound', 'wall-volley', 'cricket'],
+    learning: ['brain-jump'],
+    entertainment: ['dance-twin'],
+  };
+  for (const [shelf, ids] of Object.entries(games)) {
+    const links = page.getByTestId(`shelf-${shelf}`).getByRole('link');
+    await expect(links).toHaveCount(ids.length);
+    for (const [i, id] of ids.entries())
+      await expect(links.nth(i)).toHaveAttribute('data-testid', `game-${id}`);
+  }
   const chosen = page.getByTestId('chosen-game');
   await expect(chosen).toContainText('Skybound');
-  await page.keyboard.press('ArrowRight'); // the only one: stays
-  await expect(chosen).toContainText('Skybound');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('game-skybound')).toBeFocused();
+  for (const name of ['Wall Volley', 'Six Ball Challenge', 'Brain Jump', 'Dance Twin']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(chosen).toContainText(name);
+  }
+  await page.keyboard.press('ArrowRight'); // the last one: stays
+  await expect(chosen).toContainText('Dance Twin');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/play\/setup\?game=skybound$/);
+  await expect(page).toHaveURL(/\/play\/setup\?game=dance-twin$/);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await page.goBack();
-  await expect(chosen).toContainText('Skybound');
+  await expect(chosen).toContainText('Dance Twin');
   await page.getByTestId('play-button').click();
-  await expect(page).toHaveURL(/\/play\/setup\?game=skybound$/);
+  await expect(page).toHaveURL(/\/play\/setup\?game=dance-twin$/);
+});
+
+test('menu: with a known camera Play starts at once, and games played last come back', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('motionplay.cameraSource.v1', '{"source":"webcam"}');
+    localStorage.setItem('motionplay.recent.v1', '["brain-jump","gone","cricket"]');
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('camera-state')).toHaveText('Camera ready');
+  await expect(page.getByTestId('chosen-game')).toContainText('Brain Jump');
+  await expect(page.getByTestId('play-button')).toHaveAttribute(
+    'href',
+    '/play/brain-jump?source=webcam',
+  );
+  await expect(page.getByTestId('recent-cricket')).toHaveAttribute(
+    'href',
+    '/play/cricket?source=webcam',
+  );
+  await page.getByTestId('other-camera').click();
+  await expect(page).toHaveURL(/\/play\/setup\?game=brain-jump&change=1$/);
 });

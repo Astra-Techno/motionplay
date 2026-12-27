@@ -31,6 +31,8 @@ final class PhoneCameraHost {
         void onLinkChanged(String state);
         /** The phone's camera or model failed (host thread). */
         void onPhoneStatus(String code, String message);
+        /** How the phone is doing, about twice a second; not from older apps (host thread). */
+        void onPhoneHealth(DeviceHealth.Reading health);
     }
 
     /** No packet for this long: the phone is gone (it pings every half second). */
@@ -196,6 +198,7 @@ final class PhoneCameraHost {
     /** Package-private for tests of the message handling without sockets. */
     void handle(LinkProtocol.Message m, SocketAddress from, long now) {
         PoseFrame out = null;
+        DeviceHealth.Reading health = null;
         String newState = null;
         synchronized (this) {
             switch (m.type) {
@@ -220,6 +223,7 @@ final class PhoneCameraHost {
                     if ("lost".equals(state)) newState = "connected";
                     if (m.type == LinkProtocol.PONG) {
                         clock.add(m.t0, m.t1, now);
+                        health = m.health;
                     } else if (m.type == LinkProtocol.POSE) {
                         long s = m.pose.seq;
                         // Older than the last one (UDP may reorder); a big step back is a restart.
@@ -239,6 +243,7 @@ final class PhoneCameraHost {
             }
         }
         if (newState != null) setState(newState);
+        if (health != null) listener.onPhoneHealth(health);
         if (out != null) {
             poses.add(1, now);
             listener.onPhonePose(out);

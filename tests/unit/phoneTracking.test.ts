@@ -35,7 +35,9 @@ import {
 
 it('only trials a second phone worker for body tracking on larger CPUs', () => {
   expect(phoneBackendOptions('body', 8)).toEqual({
-    delegateMode: 'auto', parallelism: 2, adaptiveCpu: true,
+    delegateMode: 'auto',
+    parallelism: 2,
+    adaptiveCpu: true,
   });
   expect(phoneBackendOptions('body', 4).parallelism).toBe(1);
   expect(phoneBackendOptions('body', NaN).parallelism).toBe(1);

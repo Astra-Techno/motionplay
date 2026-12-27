@@ -2,7 +2,10 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { BodyEvent, BodySide, BodyState, SessionPhase } from '@mp/motion-core';
 import type { Stage } from '../stage/createStage';
+import type { Studio } from '../studio/studio';
 import type { Band } from './band';
+
+export type GameCategory = 'gaming' | 'learning' | 'entertainment';
 
 /** Shown in the menu. Kept apart from the game code, so the menu loads no game. */
 export interface GameInfo {
@@ -38,6 +41,8 @@ export interface GameInfo {
    */
   readonly crowd?: boolean;
   readonly title: string;
+  /** The menu's shelf for it (default gaming). */
+  readonly category?: GameCategory;
   /** One short line: how to play. */
   readonly description: string;
   /** Menu position, lowest first (default 100). */
@@ -139,6 +144,8 @@ export interface Game {
   setMusic(url: string): Promise<void>;
   /** Music from single beats, which can grow while it plays (see `band.ts`). */
   readonly band: Band;
+  /** Free play, an own song, the camera's picture behind the figures and a clip of it. */
+  readonly studio: Studio;
   /** Small table at the top right; `highlight` is the key of the row to mark. */
   setPanel(rows: readonly PanelRow[], highlight?: string): void;
 }

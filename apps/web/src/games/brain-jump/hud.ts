@@ -1,7 +1,15 @@
 /** What the screens show, and what was picked on the title, remembered on this device. */
 import { reactive, watch } from 'vue';
-import { picks, type Pick as Topics, type Question } from './content';
-import type { Lane } from './choose';
+import { holds, reaches, type Hold, type Lane, type Reach } from './choose';
+import {
+  ages,
+  picks,
+  topics,
+  type Age,
+  type Pick as Topics,
+  type Question,
+  type Topic,
+} from './content';
 import type { Step } from './lesson';
 import type { Language } from './words';
 
@@ -40,9 +48,21 @@ export const wishes = {
 export interface Settings {
   language: Language;
   pick: Topics;
+  /** Questions for this age, or for all. */
+  age: Age | 'all';
+  /** Topics that a mixed round leaves out. */
+  without: Topic[];
   /** A jump on the spot answers too. */
   jump: boolean;
+  /** The child sits: the left, the right or both hands answer, without a step. */
+  sit: boolean;
+  /** How far a step to a side board is, and how long the hand stays up. */
+  reach: Reach;
+  hold: Hold;
 }
+const steps = Object.keys(reaches) as Reach[];
+const waits = Object.keys(holds) as Hold[];
+const levels = ['all', ...ages] as const;
 export const settingsKey = 'brainjump.settings.v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const device = (): Store | null => {
@@ -63,7 +83,12 @@ export function loadSettings(storage: Store | null = device()): Settings {
   return {
     language: raw?.language === 'en' ? 'en' : 'ta',
     pick: picks.find((p) => p === raw?.pick) ?? 'mixed',
+    age: ages.find((a) => a === raw?.age) ?? 'all',
+    without: topics.filter((t) => Array.isArray(raw?.without) && raw.without.includes(t)),
     jump: raw?.jump === true,
+    sit: raw?.sit === true,
+    reach: steps.find((r) => r === raw?.reach) ?? 'normal',
+    hold: waits.find((h) => h === raw?.hold) ?? 'normal',
   };
 }
 export const settings = reactive<Settings>(loadSettings());
@@ -79,8 +104,20 @@ watch(
   { flush: 'sync' },
 );
 /** Each button steps to the next choice. */
-export function change(what: keyof Settings): void {
+export function change(what: Exclude<keyof Settings, 'without'>): void {
   if (what === 'language') settings.language = settings.language === 'ta' ? 'en' : 'ta';
   else if (what === 'jump') settings.jump = !settings.jump;
-  else settings.pick = picks[(picks.indexOf(settings.pick) + 1) % picks.length]!;
+  else if (what === 'sit') settings.sit = !settings.sit;
+  else if (what === 'age') settings.age = after(levels, settings.age);
+  else if (what === 'reach') settings.reach = after(steps, settings.reach);
+  else if (what === 'hold') settings.hold = after(waits, settings.hold);
+  else settings.pick = after(picks, settings.pick);
+}
+const after = <T>(list: readonly T[], now: T): T => list[(list.indexOf(now) + 1) % list.length]!;
+/** In or out of the mixed rounds; the last topic stays. */
+export function toggleTopic(topic: Topic): void {
+  if (settings.without.includes(topic))
+    settings.without = settings.without.filter((t) => t !== topic);
+  else if (settings.without.length < topics.length - 1)
+    settings.without = [...settings.without, topic];
 }

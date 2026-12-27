@@ -17,6 +17,7 @@
     "typecheck": "npm run typecheck -w @mp/motion-core && npm run typecheck -w @mp/game-kit && npm run typecheck -w @mp/web && npm run typecheck -w @mp/server && tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "voice:manifest": "vitest run tests/unit/voiceManifest.test.ts --update",
     "format": "prettier --write .",
     "setup:assets": "node scripts/fetch-assets.mjs",
     "start": "npm run start -w @mp/server",

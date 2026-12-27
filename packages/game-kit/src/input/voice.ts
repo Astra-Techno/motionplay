@@ -4,6 +4,7 @@
  * (on the device where it can); in a browser the Web Speech API where it exists. Nothing is
  * recorded or kept: only the recognised text comes back.
  */
+import { voiceSettings } from '../voice/settings';
 import { getNativeLink, type NativeLink, type NativeMessage } from './nativeApp';
 
 export interface ListenOptions {
@@ -81,7 +82,10 @@ export function createNativeVoice(
     canSpeakIn: (lang) => speak && langs.includes(language(lang)),
     async say(text, lang = DEFAULT_LANG) {
       if (!speak) return;
-      await request({ t: 'say', text, lang }, 4000 + text.length * 120);
+      await request(
+        { t: 'say', text, lang, volume: voiceSettings.volume },
+        4000 + text.length * 120,
+      );
     },
     listen(options = {}) {
       if (!listen) return Promise.resolve([]);
@@ -136,6 +140,7 @@ export function createWebVoice(win: Window & typeof globalThis = window): Voice 
       return new Promise((resolve) => {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = lang;
+        u.volume = voiceSettings.volume;
         const timer = setTimeout(resolve, 4000 + text.length * 120);
         u.onend = u.onerror = () => {
           clearTimeout(timer);

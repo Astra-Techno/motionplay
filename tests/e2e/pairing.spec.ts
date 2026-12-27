@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/small';
 import WebSocket from 'ws';
 import { encodeMessage, SIGNALING_PATH, type ServerMessage } from '../../packages/shared/src/index';
 import {
@@ -9,6 +10,7 @@ import {
   expectPlaygroundOnPhone,
   instrumentPhone,
   newPage,
+  openGameMenu,
   pairLink,
   phoneCounts,
   watchCsp,
@@ -70,11 +72,17 @@ test('scan and play: the phone pairs by itself and the playground runs on phone 
       '{"source":"phone"}',
     );
     // Back to the menu and in again: the phone is still connected, so nothing is scanned again.
+    await openGameMenu(desktop);
     await desktop.getByTestId('back-button').click();
     await desktop.getByTestId('game-skybound').click();
     await expect(desktop).toHaveURL(/\/play\/skybound\?source=phone$/);
+    await expect(desktop.getByTestId('playground')).toHaveAttribute('data-phone-video', 'live', {
+      timeout: 60_000,
+    });
+    await openGameMenu(desktop);
+    await desktop.getByTestId('tracking-details').click();
     await expect(desktop.getByTestId('diag-processed-hz')).toHaveText(/^[1-9]\d*$/, {
-      timeout: 30_000,
+      timeout: 60_000,
     });
     // "Change camera" ends the pairing and asks again.
     await desktop.getByTestId('change-camera').click();

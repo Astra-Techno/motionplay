@@ -69,6 +69,8 @@ export function createBodyCamera(
     trackers?: number;
     positionSteering?: boolean;
     batting?: boolean;
+    /** Games with `batting`: also look for a real bat or stick (default true). */
+    realBat?: boolean;
     dancing?: boolean;
     crowd?: boolean;
   } = {},
@@ -133,10 +135,11 @@ export function createBodyCamera(
   let timer: ReturnType<typeof setInterval> | null = null;
   let stopped = false;
   let one = false;
+  const followBat = options.batting === true && options.realBat !== false;
   const isStopped = (): boolean => stopped;
 
   function release(): void {
-    if (native && options.batting) nativeLink?.send({ t: 'bat', on: false });
+    if (native && followBat) nativeLink?.send({ t: 'bat', on: false });
     if (timer) clearInterval(timer);
     timer = null;
     tracking.stop();
@@ -221,7 +224,7 @@ export function createBodyCamera(
         if (provider && !owned) await waitForLive(provider, PHONE_FIRST_FRAME_MS);
         if (isStopped()) return;
         // The app also looks for a real bat then, on this device or on the phone it uses.
-        if (native && options.batting) nativeLink?.send({ t: 'bat', on: true });
+        if (native && followBat) nativeLink?.send({ t: 'bat', on: true });
         try {
           await tracking.start();
         } catch (err) {

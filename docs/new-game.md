@@ -4,14 +4,14 @@ A game is one folder. The kit (`@mp/game-kit`) already does the menu, the camera
 
 ## Steps
 
-1. Make a folder for it. The folder name becomes the address: small letters, numbers and dashes. Skybound (`apps/web/src/games/skybound`) is the one game today and a full example. The small starter game, Star Catcher, was removed on 2026-12-23 and can be copied back from git history:
+1. Make a folder for it. The folder name becomes the address: small letters, numbers and dashes. There are five games to look at; Dance Twin (`apps/web/src/games/dance-twin`) uses most of the kit. The small starter game, Star Catcher, was removed on 2026-12-23 and can be copied back from git history:
 
    ```bash
    git checkout f0366e5 -- apps/web/src/games/star-catcher
    git mv apps/web/src/games/star-catcher apps/web/src/games/my-game
    ```
 
-2. Change the title and the one-line description in `info.ts`, and replace the menu pictures: `cover.webp` (1920 x 1080, hero on the right, calm on the left) and `cover-small.webp` (640 x 360). `featured: true` opens the menu with this game. Without pictures the menu shows colours.
+2. Change the title and the one-line description in `info.ts`, and replace the menu pictures: `cover.webp` (1920 x 1080, hero on the right, calm on the left) and `cover-small.webp` (640 x 360). `featured: true` opens the menu with this game. Without pictures the menu shows colours. `category` (`gaming`, `learning` or `entertainment`) puts it on its shelf.
 3. Write the game in `game.ts` (and its rules in `rules.ts`, so they are easy to test).
 4. Run `npm run dev` and open <http://localhost:5180>. The game is in the menu; there is no list to edit.
 5. Before playing on the real server: `npm run build`.
@@ -55,6 +55,7 @@ export default defineGame({
 | `band.play(song)`, `band.energy`, `band.beat` | Music from single notes of loaded sounds: parts join as `energy` grows, and `beat` tells where the music is. `play(null)` stops it. |
 | `setMusic(url)` | Looping music; the kit makes it quieter between rounds. The player can switch all sound off (button or M). |
 | `setPanel(rows, key)` | Small table at the top right, for example lives. |
+| `studio` | Free dancing with an own song, and recording a clip (`docs/dance-twin.md`). Ask everybody in the picture first, every time. |
 | `muted` | The player has switched the sound off: stay silent when the game speaks by itself. |
 
 For a view with depth call `stage.usePerspective()`: things fly towards the player from large z to z = 0. `createBodyFigure(game).root` moves and scales the figure.
@@ -68,8 +69,10 @@ For a view with depth call `stage.usePerspective()`: things fly towards the play
 - `batting: true` in `info.ts`: the player holds an imaginary bat, or a real one: `player.batting.bat` says whether the phone sees one and where it points. Two-handed swings arrive as `swing` moves, `player.batting` tells the hand they bat with and what the camera saw of their hands, and standing side-on does not count as leaving the picture. `game.setBattingSide('left')` fixes the hand. Example: Six Ball Challenge (`docs/cricket.md`).
 - `dancing: true` in `info.ts`: the player dances and a character copies them. Turning side-on, coming nearer and never standing still do not count as leaving, and `player.skeleton` (the body in 3D) is there as soon as somebody is seen. Example: Dance Twin (`docs/dance-twin.md`).
 - `autoResume: true` next to `roundSeconds`: a round that paused because the camera lost the player goes on by itself (after 3-2-1) once they are back. The game says so on its own pause screen.
-- Own screens with buttons: `useRemoteRows` moves the TV remote's focus over them. Speaking: `getVoice()`; ask `canSpeakIn('ta')` before using another language.
+- Own screens with buttons: `useRemoteRows` moves the TV remote's focus over them. Speaking: `createMoti` with the game's lines (`docs/moti-voice.md`), never the device's voice directly.
 - Only use models with a licence that allows commercial use (best: CC0), and add them to `THIRD_PARTY_NOTICES.md`.
+
+- Exhibition mode works by itself for every game: rounds end, the next visitor is asked in, and scores are counted. Hide what does not belong in a hall (settings, names, recording) with `exhibition.on`.
 
 Meteor Dodge used all of these (removed 2026-12-23; it is in git history at f0366e5).
 

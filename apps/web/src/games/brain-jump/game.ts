@@ -1,5 +1,5 @@
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { defineGame, getVoice } from '@mp/game-kit';
+import { defineGame, mouthOpen, sharedVoice, voiceSettings } from '@mp/game-kit';
 import faceUrl from '../dance-twin/art/face.png';
 import knitUrl from '../dance-twin/art/knit.png';
 import twinUrl from '../dance-twin/art/twin.bin?url';
@@ -9,14 +9,14 @@ import type { Look } from '../dance-twin/twin/look';
 import { parseTwin } from '../dance-twin/twin/model';
 import { createTwin } from '../dance-twin/twin/twin';
 import BrainHUD from './BrainHUD.vue';
-import { Chooser, type Lane } from './choose';
-import { Deck, perRound, type Pick } from './content';
+import { Chooser, HandChooser, tuned, type Lane } from './choose';
+import { Deck, nameOf, perRound, type RoundPlan } from './content';
 import { fontsReady } from './font';
 import { hud, settings, wishes } from './hud';
 import { Lesson } from './lesson';
 import { Moti, type Act } from './moti';
 import { createYard, laneX, standAt } from './stage';
-import { createSpeaker, playClip, voiceClips } from './voice';
+import { createSpeaker, voiceClips } from './voice';
 import { linesOf } from './words';
 
 /** Moti's own metres to the stage's units. */
@@ -57,11 +57,10 @@ export default defineGame({
     twin.root.rotation.y = Math.PI; // towards the child
 
     const speaker = createSpeaker({
-      voice: getVoice(),
+      ...sharedVoice(),
       clips: voiceClips,
       language: () => settings.language,
-      muted: () => game.muted,
-      play: playClip,
+      muted: () => game.muted || voiceSettings.volume === 0,
     });
     /** Shows a line, and says it or what stands for it. */
     const say = (key: string, ...spoken: string[]) => {
@@ -80,9 +79,17 @@ export default defineGame({
     };
 
     const deck = new Deck(game.random);
-    const newLesson = (pick: Pick) => new Lesson(deck.round(pick), game.random);
-    let lesson = newLesson(settings.pick);
+    const newLesson = (plan: RoundPlan) => new Lesson(deck.round(plan), game.random);
+    let lesson = newLesson(settings);
     const chooser = new Chooser();
+    const hands = new HandChooser();
+    /** Sitting, a line may need other words. */
+    const forNow = (key: string) => (body && settings.sit ? `${key}_sit` : key);
+    const restHands = () => {
+      chooser.rest();
+      hands.rest();
+      chooser.tune = hands.tune = tuned(settings.reach, settings.hold);
+    };
     const moti = new Moti();
     /** Where the keys have sent Moti; with a camera the child's own place counts. */
     let keyLane: Lane = 0;
@@ -115,12 +122,12 @@ export default defineGame({
     };
 
     game.onRoundStart(() => {
-      lesson = newLesson(settings.pick);
-      chooser.rest();
-      keyLane = lane = 0;
+      lesson = newLesson(settings);
+      restHands();
+      keyLane = lane = chooser.lane = hands.lane = 0;
       gone = 0;
       speaker.stop();
-      Object.assign(hud, { marks: [], line: 'practice', step: 'practice', at: 0, hold: 0 });
+      Object.assign(hud, { marks: [], line: forNow('practice'), step: 'practice', at: 0, hold: 0 });
       Object.assign(hud, { rested: false, of: perRound, again: [], firstTry: 0, hinted: false });
     });
     game.onMove((move) => {
@@ -128,7 +135,8 @@ export default defineGame({
         if (move.type === 'dodge')
           keyLane = Math.max(-1, Math.min(1, keyLane + (move.side === 'left' ? -1 : 1))) as Lane;
         else if (move.type === 'jump') answer(lane);
-      } else if (move.type === 'jump' && settings.jump) chooser.jumped(game.player.sideways);
+      } else if (move.type === 'jump' && settings.jump && !settings.sit)
+        chooser.jumped(game.player.sideways);
     });
 
     function happened(what: ReturnType<Lesson['advance']>[number]) {
@@ -136,7 +144,7 @@ export default defineGame({
       const words = linesOf(question);
       switch (what) {
         case 'practice':
-          say('practice');
+          say(forNow('practice'));
           break;
         case 'ready':
           joy = 1.4;
@@ -149,12 +157,9 @@ export default defineGame({
           say(words.tell!);
           break;
         case 'ask':
-          chooser.rest();
+          restHands();
           hud.question = question;
-          hud.boards = lesson.asked.boards.map((i) => {
-            const a = question.answers[i]!;
-            return 'text' in a ? a.text : a.shape;
-          });
+          hud.boards = lesson.asked.boards.map((i) => nameOf(question.answers[i]!));
           chime([0, 5], 'bjKeys', 0.35);
           say(words.ask);
           break;
@@ -171,11 +176,11 @@ export default defineGame({
           break;
         case 'show':
           chime([4, 2], 'bjKeys', 0.4);
-          say('show');
+          say(forNow('show'));
           break;
         case 'nudge':
-          if (lesson.step === 'practice') say('practice');
-          else void speaker.say('nudge', words.tell ?? words.ask);
+          if (lesson.step === 'practice') say(forNow('practice'));
+          else void speaker.say(forNow('nudge'), words.tell ?? words.ask);
           break;
         case 'done':
           game.finish();
@@ -187,7 +192,17 @@ export default defineGame({
       const dt = ms / 1000;
       lesson.advance(dt, speaker.talking).forEach(happened);
       if (body) {
-        const now = chooser.advance(dt, player);
+        const seen = player.hint === 'ok';
+        const { timestampMs, raised } = player;
+        const now = settings.sit
+          ? hands.advance(dt, { timestampMs, raised, both: player.bothRaised === true, seen })
+          : chooser.advance(dt, {
+              timestampMs,
+              sideways: player.sideways,
+              raised,
+              airborne: player.airborne,
+              seen,
+            });
         lane = now.lane;
         hud.hold = lesson.open ? now.hold : 0;
         if (now.answered) answer(now.lane);
@@ -225,7 +240,7 @@ export default defineGame({
       const seen = body && player.hint === 'ok';
       if (game.phase !== phase) {
         if (game.phase === 'paused') {
-          chooser.rest();
+          restHands();
           void speaker.say('away');
         } else if (phase === 'paused') speaker.stop();
         // Back in the round: the question once more.
@@ -274,7 +289,9 @@ export default defineGame({
       joy = Math.max(0, joy - dt);
       twin.root.scaling.setAll(big);
       twin.root.position.set(x, standAt, front ? 0 : 0.1);
+      const talk = mouthOpen();
       twin.update({
+        ...(talk !== null ? { talk } : {}),
         dt,
         pose: now.pose,
         jump: now.jump,

@@ -16,6 +16,7 @@ import PositionGuide from '../body/PositionGuide.vue';
 import { PLACEMENT_KEY } from '../composables/usePlacement';
 import { CAMERA_HELP_KEY, noCameraHelp, type CameraHelp } from '../composables/useCameraHelp';
 import CameraHelpView from '../body/CameraHelp.vue';
+import TrackingTest from '../body/TrackingTest.vue';
 import { TrackerShare } from '../stage/trackerShare';
 import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
@@ -29,7 +30,7 @@ import {
 } from '../input/nativeApp';
 import PhoneCameraPanel from './PhoneCameraPanel.vue';
 import { PHOTO_KEY, cropToJpeg, headBox } from '../body/photo';
-import { parseSourceQuery, setupRoute } from '../input/cameraSource';
+import { gameRoute, parseSourceQuery, setupRoute } from '../input/cameraSource';
 import {
   buildDiagnostics,
   trackerRateForQuality,
@@ -37,6 +38,21 @@ import {
 } from '../input/diagnostics';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
 import { usePhoneLink } from '../composables/usePhoneLink';
+import { useShow } from '../composables/useShow';
+import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
+import { nextGame, rotationOf } from '../exhibition/settings';
+import { exhibition } from '../exhibition/store';
+import { notePlayed } from '../game/recent';
+import { getVoice } from '../input/voice';
+import { stopClips } from '../voice/clip';
+import { speakingNow } from '../voice/speaking';
+import type { CameraPicture } from '../studio/backdrop';
+import { createStudio } from '../studio/studio';
+import {
+  showTrackingTest,
+  trackingTestShown,
+  useTrackingTest,
+} from '../composables/useTrackingTest';
 import { createBodyLog, feetVisible } from '../diag/bodyLog';
 import { diagLog, isRemoteLogOn } from '../diag/remoteLog';
 import { useAppInfo } from '../game/registry';
@@ -46,7 +62,8 @@ import type { Game, GameDefinition, PanelRow } from '../game/types';
 
 const route = useRoute();
 const router = useRouter();
-const entry = useAppInfo().games.find((g) => g.id === route.params['id'])!; // checked by the router
+const { games } = useAppInfo();
+const entry = games.find((g) => g.id === route.params['id'])!; // checked by the router
 const source = parseSourceQuery(route.query['source']) ?? (entry.titleMenu ? 'keyboard' : null);
 const overlay = shallowRef<GameDefinition['overlay']>();
 /** This game continues by itself when the player is back, and shows its own pause screen. */
@@ -132,16 +149,26 @@ const hintText = computed(() => {
 /** The bar and the reason beside every "hold still". */
 const help = shallowRef<CameraHelp>(noCameraHelp);
 provide(CAMERA_HELP_KEY, help);
+/** The camera's own rate, the light, the heat and the Wi-Fi, as far as this device can tell. */
+const test = useTrackingTest(source === 'webcam');
+const cameraProblem = test.problem;
+const testLines = test.lines;
+let stopTest: (() => void) | null = null;
 /** The app says so: a phone on its back films the ceiling. */
 const flat = ref(false);
 function updateHelp(body: BodyState): void {
   const linked = phoneLink.value?.state !== 'lost' && !phoneDown.value; // else that is the reason
   const on = !keyboard && linked && state.value === 'running' && body.hint !== 'ok';
   const progress = on && body.hint === 'stand_still' ? body.readyProgress : null;
-  const reason = on ? describeTrouble(flat.value ? 'flat' : (body.trouble ?? null)) : '';
+  const trouble = flat.value ? 'flat' : (body.trouble ?? null);
+  // The device knows better why it is slow than the readings do.
+  const known = trouble === null || trouble === 'slow' ? cameraProblem.value : '';
+  const reason = on ? known || describeTrouble(trouble) : '';
   if (help.value.progress !== progress || help.value.reason !== reason)
     help.value = progress === null && !reason ? noCameraHelp : { progress, reason };
 }
+/** The start gesture and Enter mean nothing: the studio is open. */
+const startHeld = ref(false);
 /** The app sends small camera pictures while a start or pause screen shows them. */
 const appView = shallowRef<{ data: string; mirror: boolean } | null>(null);
 const hasPicture = computed(() => (inApp ? appView.value !== null : true));
@@ -150,6 +177,7 @@ const setupPicture = computed(
     !previewTarget.value &&
     hasPicture.value &&
     source === 'webcam' &&
+    !startHeld.value &&
     state.value === 'running' &&
     (round.value.phase === 'ready' || round.value.phase === 'paused') &&
     hint.value !== 'ok',
@@ -161,14 +189,56 @@ function watchApp(): void {
   stopAppWatch =
     link?.subscribe((m) => {
       if (m.t === 'flat') flat.value = m.on;
+      else if (m.t === 'view' && studioView) void showInStudio(m);
       else if (m.t === 'view' && viewOn) appView.value = m;
     }) ?? null;
 }
 function wantView(on: boolean): void {
-  if (!inApp || source !== 'webcam' || on === viewOn) return;
+  if (studioView || !inApp || source !== 'webcam' || on === viewOn) return;
   viewOn = on;
   getNativeLink()?.send({ t: 'view', on });
   if (!on) appView.value = null;
+}
+
+/** The studio shows the camera's picture behind the figures. */
+let studioView = false;
+let studioPicture: CameraPicture | null = null;
+let pictures = 0;
+async function showInStudio(m: { data: string; mirror: boolean }): Promise<void> {
+  const image = new Image();
+  image.src = m.data;
+  try {
+    await image.decode();
+  } catch {
+    return; // one bad picture: the next one comes soon
+  }
+  const { naturalWidth: width, naturalHeight: height } = image;
+  if (studioView) studioPicture = { image, width, height, mirror: m.mirror, stamp: ++pictures };
+}
+function wantStudioPictures(on: boolean): void {
+  if (on === studioView) return;
+  wantView(false);
+  studioView = on;
+  studioPicture = null;
+  if (!inApp || source !== 'webcam') return;
+  // Following the dancer goes first: a phone that reads slowly sends fewer and smaller pictures.
+  const slow = (diag.value?.processedHz ?? 0) < 12;
+  const wanted = slow ? { side: 540, every: 120 } : { side: 720, every: 66 };
+  getNativeLink()?.send({ t: 'view', on, ...(on ? wanted : {}) });
+}
+/** What the camera sees now: the app's newest picture, or the page's own video. */
+function cameraPicture(): CameraPicture | null {
+  if (inApp) return studioPicture;
+  const video = camera?.getVideoElement();
+  if (!video || video.readyState < 2) return null;
+  const stamp = video.currentTime;
+  return { image: video, width: video.videoWidth, height: video.videoHeight, mirror: true, stamp };
+}
+
+/** A phone that follows the player itself sends no picture: then there is none to show. */
+function seesPicture(): boolean {
+  if (inApp) return source === 'webcam' && phoneLink.value?.state !== 'connected';
+  return source === 'webcam' || cameraPicture() !== null;
 }
 
 const feetHidden = ref(false);
@@ -211,9 +281,75 @@ const positionGuide = computed(() =>
 );
 const recording = ref(false);
 
+/** Exhibition mode: a hall, a queue and nobody at the remote. */
+const show = useShow(entry.id);
+const showView = show.view;
+const showBest = show.best;
+const showPlace = show.place;
+const held = show.held;
+const turn = nextGame(
+  rotationOf(
+    exhibition,
+    games.map((g) => g.id),
+  ),
+  entry.id,
+);
+function nextInShow(): void {
+  if (source && turn !== entry.id) void router.replace(gameRoute(turn, source));
+}
+/** The next visitor finds the game as if it had just been opened. */
+function freshStart(): void {
+  camera?.recentre();
+  if (!runtime) return;
+  runtime.reset();
+  showRound(runtime.getView());
+}
+/** Nobody speaks on: the sound is off, or nobody is there to hear it. */
+function quietVoice(): void {
+  getVoice().cancel();
+  stopClips();
+}
+/** The organiser stops everything at once, and lets it go on. */
+function hold(on: boolean): void {
+  held.value = on;
+  sounds.setHeld(on);
+  if (on) quietVoice();
+  // A round that was running waits for its player, and counts down before it goes on.
+  runtime?.pause();
+  if (runtime) showRound(runtime.getView());
+}
+function nextVisitor(): void {
+  if (held.value) hold(false);
+  show.restart();
+  freshStart();
+}
+/** An unattended game tries its camera again by itself. */
+const RETRY_CAMERA_MS = 15_000;
+let failedAt: number | null = null;
+function runShow(body: BodyState): void {
+  const now = performance.now();
+  const action = show.update(
+    {
+      phase: round.value.phase,
+      present: body.hint !== 'no_body',
+      starting: round.value.hold > 0 || (body.hint === 'stand_still' && body.readyProgress > 0.2),
+    },
+    now,
+  );
+  if (action === 'next_game') nextInShow();
+  else if (action === 'fresh_start') freshStart();
+  if (state.value !== 'error' || !canRetry.value || needPhone.value) failedAt = null;
+  else if (failedAt === null) failedAt = now;
+  else if (now - failedAt > RETRY_CAMERA_MS) {
+    failedAt = null;
+    void startCamera();
+  }
+}
+
 let stage: Stage | null = null;
 let runtime: GameRuntime | null = null;
 let cleanUp: (() => void) | null = null;
+let closeStudio: (() => void) | null = null;
 let camera: BodyCamera | null = null;
 /** Picked by the game before or after the camera starts. */
 let battingSide: BodySide | null = null;
@@ -292,8 +428,9 @@ async function startCamera(): Promise<void> {
     c = createBodyCamera(source, {
       positionSteering: entry.positionSteering === true,
       batting: entry.batting === true,
+      realBat: !show.on || exhibition.allowBat,
       dancing: entry.dancing === true,
-      crowd: entry.crowd === true,
+      crowd: entry.crowd === true || show.on, // a hall is full of people who only watch
       delegate: parseDelegateMode(route.query['delegate']),
       ...(trackers ? { trackers } : {}),
     });
@@ -315,6 +452,7 @@ async function startCamera(): Promise<void> {
     hint.value = scripted?.hint ?? frame.state.hint;
     readyProgress.value = frame.state.readyProgress;
     updateHelp(bodyState());
+    test.note(frame);
     bodyLog.note(frame.state);
     frame.events.forEach(onMove);
   });
@@ -405,6 +543,7 @@ function updateHud(): void {
       !['countdown', 'playing'].includes(round.value.phase) &&
       (hint.value !== 'ok' || previewTarget.value !== null),
   );
+  if (show.on) runShow(body);
   if (camera) {
     const snap = camera.getStatsSnapshot();
     people.value = camera.getPlayerLock();
@@ -433,6 +572,7 @@ function updateHud(): void {
       quality: stage.getQualityInfo(),
       camera: running,
     });
+    test.update(diag.value, body, performance.now());
   }
   bodyLog.write(body, () => ({
     game: entry.id,
@@ -446,6 +586,7 @@ function toggleSound(event?: MouseEvent): void {
   (event?.currentTarget as HTMLElement | undefined)?.blur();
   sounds.setMuted(!sounds.muted);
   muted.value = sounds.muted;
+  if (sounds.muted) quietVoice();
 }
 
 /** 3-2-1-go, and the music of the phase. */
@@ -455,9 +596,13 @@ function playPhase(view: typeof round.value): void {
   sounds.setPhase(view.phase);
 }
 
-function show(view: typeof round.value): void {
+function showRound(view: typeof round.value): void {
   if (!runtime) return;
   playPhase(view);
+  if (view.phase !== round.value.phase) {
+    show.phaseChanged(view.phase, round.value.phase, runtime.score);
+    if (view.phase === 'playing' && !show.on) notePlayed(entry.id);
+  }
   round.value = view;
   score.value = runtime.score;
   panel.value = runtime.panel;
@@ -483,7 +628,7 @@ function recentre(event: MouseEvent): void {
   camera?.recentre();
   if (!runtime) return;
   runtime.reset();
-  show(runtime.getView());
+  showRound(runtime.getView());
 }
 
 /** Loads the game's own code and lets it build its scene. */
@@ -495,6 +640,17 @@ async function startGame(s: Stage): Promise<void> {
     instantKeyboard: !!keyboard && entry.instantKeyboard,
     ...(autoResume ? { autoResumeMs: AUTO_RESUME_MS } : {}),
   });
+  const studio = createStudio({
+    scene: s.scene,
+    canvas: canvas.value!,
+    sounds,
+    hasCamera: seesPicture,
+    wantPictures: wantStudioPictures,
+    picture: cameraPicture,
+    speed: () => ({ fps: diag.value?.fps ?? 30, trackingHz: diag.value?.processedHz ?? 0 }),
+    holdStart: (on) => (startHeld.value = on),
+  });
+  closeStudio = studio.dispose;
   const game: Game = {
     cameraControls: source === 'webcam' || source === 'phone',
     scene: s.scene,
@@ -537,6 +693,7 @@ async function startGame(s: Stage): Promise<void> {
     loadSounds: sounds.load,
     setMusic: sounds.setMusic,
     band: sounds.band,
+    studio,
   };
   const done = await definition.setup(game);
   if (disposed) {
@@ -556,19 +713,79 @@ async function startGame(s: Stage): Promise<void> {
     keyboard?.update(Math.min(dtMs, 100));
     const body = bodyState();
     if (!keyboard && body.placement !== placement.value) placement.value = body.placement;
-    show(r.tick(body, dtMs));
+    if (held.value) return;
+    const noStart = show.closed.value || (startHeld.value && r.getView().phase !== 'playing');
+    showRound(r.tick(noStart ? { ...body, raised: null } : body, dtMs));
   });
 }
 
 function onKey(e: KeyboardEvent): void {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) return toggleSound();
+  if (show.on && !e.repeat && showKey(e)) return e.preventDefault();
+  if (menuKey(e)) return e.preventDefault();
   if (keyboard) {
+    if (startHeld.value && (e.code === 'Enter' || e.code === 'Space')) return;
     if (isControl(e.target) || !keyboard.press(e.code, round.value.phase)) return;
     e.preventDefault(); // no page scrolling
     return;
   }
   if (!e.repeat && (e.key === 'd' || e.key === 'D')) showDiag.value = !showDiag.value;
+}
+
+/** The organiser's keys; a remote's Play/Pause stops everything too. */
+function showKey(e: KeyboardEvent): boolean {
+  if (e.code === 'KeyP' || e.key === 'MediaPlayPause' || e.key === 'MediaPause') hold(!held.value);
+  else if (e.code === 'KeyR') nextVisitor();
+  else if (e.code === 'KeyN') nextInShow();
+  else return false;
+  return true;
+}
+
+const hud = ref<HTMLElement | null>(null);
+const hudToggle = ref<HTMLButtonElement | null>(null);
+/**
+ * A TV remote in camera play: Up opens the game's menu while a round runs (between rounds the
+ * game's own screen has the arrows, and passes on an Up from its first row), Down and Up walk
+ * through it, and it closes behind its last button.
+ */
+function menuKey(e: KeyboardEvent): boolean {
+  const at = document.activeElement;
+  const inMenu = hud.value?.contains(at) === true || at === hudToggle.value;
+  if (!inMenu) {
+    if (keyboard || e.key !== 'ArrowUp' || !hudToggle.value) return false;
+    if (at !== document.body && at !== null) return false;
+    hudToggle.value.focus({ preventScroll: true });
+    return true;
+  }
+  if (e.key === 'Escape') {
+    leaveMenu();
+    return true;
+  }
+  const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+  if (step < 0 && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft') return false;
+  const items = [
+    ...(hudToggle.value ? [hudToggle.value] : []),
+    ...(hud.value?.querySelectorAll<HTMLElement>('a, button') ?? []),
+  ].filter((el) => el.offsetParent !== null);
+  const next = items[items.indexOf(at as HTMLElement) + step];
+  if (next) next.focus({ preventScroll: true });
+  else if (step > 0) leaveMenu();
+  return true;
+}
+function leaveMenu(): void {
+  controlsOpen.value = false;
+  (document.activeElement as HTMLElement | null)?.blur();
+  document.querySelector<HTMLElement>('[data-primary]')?.focus({ preventScroll: true });
+}
+function toggleMenu(e: MouseEvent): void {
+  controlsOpen.value = !controlsOpen.value;
+  // Pressed with a pointer it must not keep the focus: Enter plays. With a remote it must.
+  if (e.detail > 0) (e.currentTarget as HTMLButtonElement).blur();
+}
+/** Nothing speaks on while the app is in the background. */
+function onHidden(): void {
+  if (document.hidden) quietVoice();
 }
 
 /** A focused button or link keeps its own keys. */
@@ -584,6 +801,11 @@ onMounted(async () => {
     void router.replace(setupRoute(entry.id)); // entered without choosing a camera
     return;
   }
+  // Before the scene is there: the sound can be switched off while the game still loads.
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onHidden);
   try {
     const graphics = currentGraphics(route.query['graphics']);
     const s = await createStage(el, {
@@ -616,9 +838,6 @@ onMounted(async () => {
   if (disposed) return;
   canRetry.value = true;
   timer = setInterval(updateHud, 250);
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
   if (import.meta.env.DEV && route.query['e2e'] === '1') {
     void import('../dev/gameHook').then(({ installBodyHook }) => {
       if (disposed) return;
@@ -649,6 +868,7 @@ onMounted(async () => {
   }
   watchPhoneLink();
   watchApp();
+  stopTest = test.listen(inApp && source === 'webcam' ? getNativeLink() : null);
   await startCamera();
 });
 
@@ -657,15 +877,18 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', onBlur);
+  document.removeEventListener('visibilitychange', onHidden);
   if (timer) clearInterval(timer);
   removeHook?.();
   stopLinkWatch?.();
   wantView(false);
   stopAppWatch?.();
+  stopTest?.();
   phone.stop();
   camera?.stop();
   // The phone stays connected for the next game; "Change camera" ends it.
   cleanUp?.();
+  closeStudio?.();
   sounds.dispose();
   stage?.dispose();
   stage = null;
@@ -678,6 +901,7 @@ onBeforeUnmount(() => {
     data-testid="playground"
     :data-game="entry.id"
     :data-session="round.phase"
+    :class="{ 'in-show': show.on }"
     :data-source="source ?? 'none'"
     :data-phone="source === 'phone' ? (phoneLive ? 'live' : 'down') : undefined"
     :data-phone-video="source === 'phone' ? phoneVideo : undefined"
@@ -701,7 +925,7 @@ onBeforeUnmount(() => {
       :message="message"
       :score="score"
       :people="people?.people ?? 0"
-      @start="runtime?.requestStart()"
+      @start="show.closed.value || startHeld || runtime?.requestStart()"
       @recalibrate="recentre"
       @preview="mountPreview"
     />
@@ -712,14 +936,12 @@ onBeforeUnmount(() => {
     />
     <button
       v-if="compactHud"
+      ref="hudToggle"
       class="hud-toggle"
       type="button"
       aria-label="Game controls"
       :aria-expanded="controlsOpen"
-      @click="
-        controlsOpen = !controlsOpen;
-        ($event.currentTarget as HTMLButtonElement).blur();
-      "
+      @click="toggleMenu"
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path
@@ -731,7 +953,36 @@ onBeforeUnmount(() => {
         />
       </svg>
     </button>
-    <div class="hud" :class="{ collapsed: compactHud && !controlsOpen }">
+    <div ref="hud" class="hud" :class="{ collapsed: compactHud && !controlsOpen }">
+      <template v-if="show.on">
+        <button
+          class="small-button stop"
+          type="button"
+          data-testid="show-hold"
+          :aria-pressed="held"
+          @click="hold(!held)"
+        >
+          {{ held ? 'Go on' : 'Pause everything' }}
+        </button>
+        <button
+          class="small-button"
+          type="button"
+          data-testid="show-next-visitor"
+          @click="nextVisitor"
+        >
+          Next visitor
+        </button>
+        <button
+          v-if="turn !== entry.id"
+          class="small-button"
+          type="button"
+          data-testid="show-next-game"
+          @click="nextInShow"
+        >
+          Next game
+        </button>
+        <RouterLink class="small-button" to="/exhibition">Exhibition setup</RouterLink>
+      </template>
       <RouterLink class="small-button" to="/" data-testid="back-button">Home</RouterLink>
       <RouterLink
         class="small-button"
@@ -760,6 +1011,16 @@ onBeforeUnmount(() => {
         @click="showDiag = !showDiag"
       >
         {{ showDiag ? 'Hide tracking' : 'Show tracking' }}
+      </button>
+      <button
+        v-if="!keyboard"
+        class="small-button"
+        type="button"
+        data-testid="tracking-test-button"
+        :aria-pressed="trackingTestShown"
+        @click="showTrackingTest(!trackingTestShown)"
+      >
+        {{ trackingTestShown ? 'Hide test numbers' : 'Test numbers' }}
       </button>
       <span v-if="recording" class="recording" data-testid="recording">Test is being recorded</span>
       <dl v-if="showDiag && diag" class="hud-details" data-testid="hud-details">
@@ -819,9 +1080,27 @@ onBeforeUnmount(() => {
         </template>
       </dl>
     </div>
+    <TrackingTest v-if="!keyboard && trackingTestShown && state === 'running'" :lines="testLines" />
+    <p
+      v-if="cameraProblem && hint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
+      class="camera-notice"
+      data-testid="camera-notice"
+      role="status"
+    >
+      {{ cameraProblem }}
+    </p>
     <p v-if="round.phase === 'playing'" class="round-time" data-testid="round-time">
       <span class="time-value">{{ secondsLeft }}</span>
       <small data-testid="score">{{ score }} {{ scoreName }}</small>
+    </p>
+    <p
+      v-if="speakingNow?.text"
+      class="subtitle"
+      data-testid="subtitle"
+      :lang="speakingNow.language"
+      aria-live="off"
+    >
+      {{ speakingNow.text }}
     </p>
     <p v-if="message && round.phase === 'playing'" class="game-message" data-testid="message">
       {{ message }}
@@ -965,5 +1244,17 @@ onBeforeUnmount(() => {
     >
       I can't see your feet. Step back or tilt the camera down.
     </p>
+    <ExhibitionLayer
+      v-if="show.on"
+      :view="showView"
+      :phase="round.phase"
+      :present="hint !== 'no_body'"
+      :hint="state === 'running' ? hintText : ''"
+      :held="held"
+      :best="showBest"
+      :place="showPlace"
+      :score-name="scoreName"
+      :keyboard="keyboard !== null"
+    />
   </main>
 </template>

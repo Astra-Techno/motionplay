@@ -4,6 +4,7 @@
  * localStorage), the `graphics` route query, smart-TV detection from the user
  * agent and what the stage starts with for each choice.
  */
+import '../zodConfig';
 import { z } from 'zod';
 import type { QualityTier } from './quality';
 

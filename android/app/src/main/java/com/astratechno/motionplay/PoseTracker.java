@@ -1,13 +1,18 @@
 package com.astratechno.motionplay;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Matrix;
+import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.TotalCaptureResult;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
@@ -18,6 +23,7 @@ import android.view.Display;
 import androidx.annotation.NonNull;
 import androidx.camera.camera2.interop.Camera2CameraControl;
 import androidx.camera.camera2.interop.Camera2CameraInfo;
+import androidx.camera.camera2.interop.Camera2Interop;
 import androidx.camera.camera2.interop.CaptureRequestOptions;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
@@ -46,6 +52,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Camera (CameraX) -> MediaPipe Pose Landmarker on the device's GPU or CPU -> pose messages.
@@ -82,6 +89,9 @@ final class PoseTracker {
     /** The small picture: often enough to place the phone by, and cheap. */
     private static final long VIEW_EVERY_MS = 350;
     private static final int VIEW_SIDE = 240;
+    /** How often the picture's brightness and the device's heat are looked at. */
+    private static final long HEALTH_EVERY_MS = 500;
+    private static final String PREFS = "motionplay";
 
     private enum Phase { GPU_WARM, GPU_MEASURE, CPU_WARM, CPU_MEASURE, DONE }
 
@@ -91,6 +101,7 @@ final class PoseTracker {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     // Read by the overlay on the main thread.
+    final DeviceHealth health = new DeviceHealth();
     final RollingStats inference = new RollingStats(90);
     final RollingStats prep = new RollingStats(90);
     final RollingStats readyAge = new RollingStats(90);
@@ -107,12 +118,18 @@ final class PoseTracker {
     private volatile int photoWanted;
     /** The page shows a small camera picture now. */
     private volatile boolean view;
+    /** Its long side in pixels, and how often it is wanted. */
+    private volatile int viewSide = VIEW_SIDE;
+    private volatile long viewEveryMs = VIEW_EVERY_MS;
     /** Tracking thread. When the last small picture went out. */
     private long viewMs;
+    /** Makes the page's pictures beside the tracking, one at a time: moves come first. */
+    private final ExecutorService painter = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean painting = new AtomicBoolean();
     /** A game with a bat is on: look for what the players hold in every picture. */
     private volatile boolean bat;
     final RollingStats batSearch = new RollingStats(90);
-    /** The picture rate asked for while a bat is followed, for the overlay. */
+    /** The picture rate asked for, for the overlay. */
     volatile String steadyRate = "-";
 
     private final DisplayManager displays;
@@ -155,7 +172,11 @@ final class PoseTracker {
     private int phaseFrames;
     private final BatFinder finder = new BatFinder();
     private boolean batWas;
-    private int darkFrames;
+    private int darkLooks;
+    private final int[] row = new int[32];
+    private long healthMs;
+    /** The next picture for the model is due (only a hot device leaves any out). */
+    private long dueMs;
     private final RollingStats gpuTimes = new RollingStats(MEASURE);
     private final RollingStats cpuTimes = new RollingStats(MEASURE);
     private long lastTimestampMs = -1;
@@ -221,7 +242,7 @@ final class PoseTracker {
     void followBat(boolean on) {
         if (bat == on) return;
         bat = on;
-        steady(on);
+        askRate();
     }
 
     /**
@@ -250,31 +271,33 @@ final class PoseTracker {
     }
 
     /**
-     * Main thread. Short pictures at a steady rate while a bat is followed: in a dim room the
-     * camera would slow down to a few long ones, and a swing is over between two of them. Every
-     * other game keeps the camera's own choice.
+     * Main thread. In a dim room a camera left alone slows down to a few long pictures a second,
+     * and a jump or a swing is over between two of them. So at least 15 are asked for in every
+     * game, and a steady rate while a bat is followed.
      */
     @SuppressWarnings("UnsafeOptInUsageError")
-    private void steady(boolean on) {
+    private void askRate() {
         Camera c = camera;
         steadyRate = "-";
         if (c == null) return;
         try {
             Camera2CameraControl control = Camera2CameraControl.from(c.getCameraControl());
-            if (!on) {
-                control.clearCaptureRequestOptions();
-                return;
-            }
             Range<Integer>[] offered = Camera2CameraInfo.from(c.getCameraInfo())
                     .getCameraCharacteristic(
                             CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
-            if (offered == null) return;
+            if (offered == null) {
+                control.clearCaptureRequestOptions();
+                return;
+            }
             int[][] ranges = new int[offered.length][];
             for (int i = 0; i < ranges.length; i++) {
                 ranges[i] = new int[] {offered[i].getLower(), offered[i].getUpper()};
             }
-            int[] best = FpsChoice.steady(ranges);
-            if (best == null) return;
+            int[] best = bat ? FpsChoice.steady(ranges) : FpsChoice.flowing(ranges);
+            if (best == null) {
+                control.clearCaptureRequestOptions();
+                return;
+            }
             control.setCaptureRequestOptions(new CaptureRequestOptions.Builder()
                     .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
                             new Range<>(best[0], best[1]))
@@ -282,6 +305,18 @@ final class PoseTracker {
             steadyRate = best[0] + "-" + best[1];
         } catch (Exception e) {
             Log.w(TAG, "the camera keeps its own rate", e);
+        }
+    }
+
+    /** Main thread. The room is too dark for short pictures: slow ones are better than black. */
+    @SuppressWarnings("UnsafeOptInUsageError")
+    private void ownRate() {
+        steadyRate = "too dark";
+        if (camera == null) return;
+        try {
+            Camera2CameraControl.from(camera.getCameraControl()).clearCaptureRequestOptions();
+        } catch (Exception e) {
+            Log.w(TAG, "the camera keeps its rate", e);
         }
     }
 
@@ -298,6 +333,7 @@ final class PoseTracker {
             gpu = cpu = active = null;
         });
         worker.shutdown();
+        painter.shutdown();
     }
 
     private void findCameras() throws Exception {
@@ -328,7 +364,9 @@ final class PoseTracker {
                 .setResolutionStrategy(new ResolutionStrategy(new Size(640, 480),
                         ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
                 .build();
-        analysis = new ImageAnalysis.Builder()
+        ImageAnalysis.Builder builder = new ImageAnalysis.Builder();
+        countPictures(builder);
+        analysis = builder
                 .setResolutionSelector(resolution)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
@@ -339,7 +377,26 @@ final class PoseTracker {
         analysis.setAnalyzer(worker, image -> analyze(image, mirror));
         camera = provider.bindToLifecycle(owner, cameras.get(cameraIndex), analysis);
         batWas = false; // another view: the room is learned again
-        if (bat) steady(true);
+        health.restart();
+        askRate();
+    }
+
+    /** What the sensor really gives, also when the model is too slow to take all of it. */
+    @SuppressWarnings("UnsafeOptInUsageError")
+    private void countPictures(ImageAnalysis.Builder builder) {
+        try {
+            new Camera2Interop.Extender<>(builder).setSessionCaptureCallback(
+                    new CameraCaptureSession.CaptureCallback() {
+                        @Override
+                        public void onCaptureCompleted(@NonNull CameraCaptureSession session,
+                                @NonNull CaptureRequest request,
+                                @NonNull TotalCaptureResult result) {
+                            health.picture(SystemClock.elapsedRealtime());
+                        }
+                    });
+        } catch (RuntimeException e) {
+            Log.w(TAG, "pictures are not counted", e); // the number is only information
+        }
     }
 
     // ---------------------------------------------------------------- tracking thread
@@ -349,9 +406,26 @@ final class PoseTracker {
             listener.onStatus(PoseJson.status("running", null, null, delegate));
             return;
         }
+        if ("cpu".equals(remembered())) {
+            try {
+                cpu = createLandmarker(Delegate.CPU);
+                active = cpu;
+                delegate = "cpu";
+                ready("remembered");
+                return;
+            } catch (Throwable e) {
+                Log.w(TAG, "CPU model failed, measuring again", e);
+                cpu = null;
+            }
+        }
         try {
             gpu = createLandmarker(Delegate.GPU);
             active = gpu;
+            if ("gpu".equals(remembered())) {
+                delegate = "gpu";
+                ready("remembered");
+                return;
+            }
             delegate = "gpu";
             next(Phase.GPU_WARM);
             delegateNote = "measuring";
@@ -373,6 +447,41 @@ final class PoseTracker {
         }
         modelReady = true;
         listener.onStatus(PoseJson.status("running", null, null, delegate));
+    }
+
+    /** Nothing left to measure. */
+    private void ready(String note) {
+        delegateNote = note;
+        next(Phase.DONE);
+        modelReady = true;
+        listener.onStatus(PoseJson.status("running", null, null, delegate));
+    }
+
+    /** What an earlier start measured with this install, or null. */
+    private String remembered() {
+        return DelegateChoice.remembered(
+                prefs().getString("delegate." + poses, null), build(), poses);
+    }
+
+    private void remember() {
+        prefs().edit().putString("delegate." + poses,
+                DelegateChoice.keep(build(), poses, delegate)).apply();
+    }
+
+    private SharedPreferences prefs() {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** Another Android version or another build of this app is measured again. */
+    private String build() {
+        long installed = 0;
+        try {
+            installed = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
+        } catch (Exception ignored) {
+            // our own package is always there
+        }
+        return Build.FINGERPRINT + "/" + installed;
     }
 
     private PoseLandmarker createLandmarker(Delegate d) {
@@ -404,6 +513,10 @@ final class PoseTracker {
     private void analyze(@NonNull ImageProxy image, boolean mirror) {
         try {
             if (!running || active == null) return;
+            long gap = health.leastGapMs();
+            long arrivedMs = SystemClock.elapsedRealtime();
+            if (gap > 0 && arrivedMs < dueMs) return; // hot: an even, lower rate
+            dueMs = Math.max(dueMs, arrivedMs - gap) + gap;
             CaptureClock.Capture capture = CaptureClock.capture(
                     image.getImageInfo().getTimestamp(),
                     SystemClock.elapsedRealtimeNanos(),
@@ -426,6 +539,10 @@ final class PoseTracker {
             readyAge.add(capture.ageMs + (t2 - t0) / 1e6, nowMs);
             frameWidth = bitmap.getWidth();
             frameHeight = bitmap.getHeight();
+            if (nowMs - healthMs >= HEALTH_EVERY_MS) {
+                healthMs = nowMs;
+                lookAtHealth(bitmap, result.landmarks().size());
+            }
             PoseFrame frame = withBats(toFrame(result, capture.epochMs, inferMs, bitmap), bitmap);
             listener.onPose(frame);
             listener.onPicture(bitmap, frame, mirror);
@@ -434,10 +551,17 @@ final class PoseTracker {
                 photoWanted = 0;
                 listener.onPhoto(PoseJson.photo(want, jpeg(bitmap, 960, 85)));
             }
-            if (view && nowMs - viewMs >= VIEW_EVERY_MS) {
+            if (view && nowMs - viewMs >= viewEveryMs && painting.compareAndSet(false, true)) {
                 viewMs = nowMs;
-                String small = jpeg(bitmap, VIEW_SIDE, 60);
-                if (small != null) listener.onPhoto(PoseJson.view(small, mirror));
+                int side = viewSide;
+                painter.execute(() -> {
+                    try {
+                        String small = jpeg(bitmap, side, 60);
+                        if (small != null && view) listener.onPhoto(PoseJson.view(small, mirror));
+                    } finally {
+                        painting.set(false);
+                    }
+                });
             }
             benchmark(inferMs, result.landmarks().size());
         } catch (Throwable e) {
@@ -478,7 +602,6 @@ final class PoseTracker {
             for (int i = 0; i < bats.length; i++) bats[i] = finder.find(f.bodies[i], f.captureEpochMs);
             batSearch.add((SystemClock.elapsedRealtimeNanos() - t0) / 1e6,
                     SystemClock.elapsedRealtime());
-            tooDark(f.bodies.length);
             return new PoseFrame(f.seq, f.captureEpochMs, f.inferenceMs, f.width, f.height,
                     f.bodies, f.world, bats);
         } catch (RuntimeException e) {
@@ -487,12 +610,40 @@ final class PoseTracker {
         }
     }
 
-    /** Short pictures can be too dark to see anybody: then the camera gets its own choice back. */
-    private void tooDark(int players) {
-        darkFrames = players == 0 && finder.brightness() < 26 ? darkFrames + 1 : 0;
-        if (darkFrames == 90) {
-            new Handler(Looper.getMainLooper()).post(() -> steady(false));
+    /**
+     * Twice a second: how bright the picture is and how hot the device. Short pictures can be too
+     * dark to see anybody: after a few seconds of that the camera gets its own choice back.
+     */
+    private void lookAtHealth(Bitmap picture, int players) {
+        double mean = brightness(picture);
+        health.brightness(mean);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            PowerManager power = context.getSystemService(PowerManager.class);
+            if (power != null) health.thermal(power.getCurrentThermalStatus());
         }
+        darkLooks = players == 0 && mean < 26 ? darkLooks + 1 : 0;
+        if (darkLooks == 8) new Handler(Looper.getMainLooper()).post(this::ownRate);
+    }
+
+    /** Mean brightness, 0 to 255, from a few pixels of a few rows. */
+    private double brightness(Bitmap picture) {
+        int w = picture.getWidth();
+        int h = picture.getHeight();
+        int n = Math.min(row.length, w);
+        long sum = 0;
+        int count = 0;
+        for (int r = 1; r < 12; r++) {
+            for (int part = 0; part < 3; part++) {
+                int x = (w - n) * part / 2;
+                picture.getPixels(row, 0, n, x, h * r / 12, n, 1);
+                for (int i = 0; i < n; i += 4) {
+                    int c = row[i];
+                    sum += (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10;
+                    count++;
+                }
+            }
+        }
+        return count == 0 ? 0 : (double) sum / count;
     }
 
     /** Any thread. The next tracked frame goes to the page as a JPEG (it stays on the device). */
@@ -502,6 +653,13 @@ final class PoseTracker {
 
     /** Any thread. Small pictures go to the page while it shows them (they stay on the device). */
     void showView(boolean on) {
+        showView(on, 0, 0);
+    }
+
+    /** The same, larger or more often, for a game that shows the player; 0 keeps the usual. */
+    void showView(boolean on, int side, int everyMs) {
+        viewSide = side <= 0 ? VIEW_SIDE : Math.max(VIEW_SIDE, Math.min(640, side));
+        viewEveryMs = everyMs <= 0 ? VIEW_EVERY_MS : Math.max(33, everyMs);
         view = on;
     }
 
@@ -610,7 +768,8 @@ final class PoseTracker {
                 break;
             case CPU_MEASURE:
                 cpuTimes.add(ms, 0);
-                if (phaseFrames >= MEASURE) {
+                if (phaseFrames >= MEASURE || DelegateChoice.clearlySlower(
+                        gpuMedianMs, cpuTimes.percentile(0.5), phaseFrames)) {
                     cpuMedianMs = cpuTimes.percentile(0.5);
                     if (DelegateChoice.preferCpu(gpuMedianMs, cpuMedianMs)) {
                         closeModel(gpu);
@@ -625,6 +784,7 @@ final class PoseTracker {
                         lastTimestampMs = -1;
                     }
                     delegateNote = "faster";
+                    remember();
                     next(Phase.DONE);
                     listener.onStatus(PoseJson.status("running", null, null, delegate));
                 }

@@ -31,6 +31,8 @@ final class TvCameraSender {
         void onSenderState(String state, String tvName);
         /** The TV's game follows a bat, or no longer (sender thread; only when it changes). */
         void onBatWanted(boolean on);
+        /** How this phone is doing, told to the TV with every answer to its ping. */
+        DeviceHealth.Reading health();
     }
 
     static final class Tv {
@@ -147,10 +149,19 @@ final class TvCameraSender {
                 return;
             }
             if (connected() && now - lastHeardMs > LOST_AFTER_MS) setState("lost");
-            if (!connected()) send(LinkProtocol.hello(phoneName), to);
+            if (!connected()) {
+                send(LinkProtocol.hello(phoneName), to);
+                // The TV may have come back from a restart with another address or port: look for it.
+                if ("lost".equals(state) && ticks++ % 4 == 0) broadcastFind();
+            }
         } catch (RuntimeException ignored) {
             // keep ticking
         }
+    }
+
+    /** The TV that was lost, found again at another place; null when this is a different one. */
+    static Tv sameTv(String lostName, String name, String host, int port) {
+        return !lostName.isEmpty() && lostName.equals(name) ? new Tv(name, host, port) : null;
     }
 
     private void broadcastFind() {
@@ -206,6 +217,8 @@ final class TvCameraSender {
                     list = new ArrayList<>(found.values());
                 }
                 listener.onTvsFound(list);
+                Tv again = sameTv("lost".equals(state) ? tvName : "", m.name, host, m.port);
+                if (again != null) connect(again.host, again.port);
                 continue;
             }
             if (!from.equals(target)) continue;
@@ -216,7 +229,8 @@ final class TvCameraSender {
                     setState("connected");
                     break;
                 case LinkProtocol.PING:
-                    send(LinkProtocol.pong(m.t0, System.currentTimeMillis()), from);
+                    send(LinkProtocol.pong(m.t0, System.currentTimeMillis(),
+                            listener.health()), from);
                     if (!connected()) setState("connected");
                     boolean bat = (m.wishes & LinkProtocol.WISH_BAT) != 0;
                     if (bat != batWanted) {

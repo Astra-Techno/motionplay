@@ -1,11 +1,13 @@
 import { watch } from 'vue';
-import { defineGame } from '@mp/game-kit';
+import { createMoti, defineGame, exhibition } from '@mp/game-kit';
 import { Run, cameraDelay, type Entity, type Effect } from './run';
 import { world } from './world';
 import { easy, mode, party, partyRemembered, practice } from './mode';
 import { Demo } from './demo';
+import { lines } from './lines';
 import { IdleTimer } from './party';
 import { nextPlayer, partyState, recordRound } from './partyStore';
+import { voiceClips } from './voice';
 import SkyHUD from './SkyHUD.vue';
 import theme from './art/pursuit.wav';
 import coin from './art/coin.wav';
@@ -36,6 +38,9 @@ export default defineGame({
     void game.loadSounds({ coin, foot, rush, crash, gust, land });
     void game.setMusic(theme);
     const view = await world(game.stage);
+    const moti = createMoti({ lines, clips: voiceClips, muted: () => game.muted });
+    /** Metres called out in this run. */
+    let called = 0;
     let best = personalBest(bestKey),
       easyBest = personalBest(easyBestKey),
       nextStep = 0,
@@ -55,6 +60,7 @@ export default defineGame({
           break;
         case 'rush':
           game.playSound('rush', { volume: 0.68 });
+          moti.say('rush', { gapMs: 30_000 });
           break;
         case 'launch':
           game.playSound('gust', { rate: 1.33, volume: 0.51 });
@@ -67,6 +73,7 @@ export default defineGame({
           break;
         case 'impact':
           game.playSound('crash', { volume: 1, rate: 0.88, pan });
+          moti.say('crash', { level: 'call', gapMs: 8000 });
           break;
         case 'fall':
           game.playSound('gust', { rate: 0.32 });
@@ -77,13 +84,16 @@ export default defineGame({
       }
     };
     const body = game.cameraControls === true;
-    mode.value = partyRemembered() ? 'party' : body ? 'easy' : 'full';
+    // A hall gets the easy course, without the party's names and photos.
+    const hall = exhibition.on;
+    mode.value = !hall && partyRemembered() ? 'party' : body || hall ? 'easy' : 'full';
     view.setNight(party.value);
     const newRun = () =>
       new Run(game.random, signal, body, practice.value, easy.value, party.value);
     let r = newRun();
     // Party: nobody around for a while plays a demo run to draw people in. It makes no sounds.
-    const idle = new IdleTimer();
+    const idle = new IdleTimer(hall ? 8000 : undefined);
+    let hallDemo = false;
     const demo = new Demo(game.random, (effect, o) => view.signal(effect, demo.run, o));
     let pausedMs = 0,
       awayMs = 0,
@@ -120,7 +130,7 @@ export default defineGame({
       r = newRun();
       view.reset();
       newRecord = false;
-      nextStep = steps = 0;
+      nextStep = steps = called = 0;
       report();
     }
     game.onRoundStart(() => {
@@ -129,6 +139,7 @@ export default defineGame({
       partyState.results = false;
       tick = 0;
       reset();
+      moti.say('run', { level: 'call' });
     });
     game.onMove((m) => {
       const late = body ? cameraDelay(performance.now(), m.timestampMs, m.inferenceMs) : 0;
@@ -150,6 +161,13 @@ export default defineGame({
         });
         nextStep = r.time + Math.PI / (14.6 + (r.speed - 12) * 0.54);
       }
+      if (r.distance >= 500 && called < 500) {
+        called = 500;
+        moti.say('far', { waitMs: 1500 });
+      } else if (r.distance >= 1000 && called < 1000) {
+        called = 1000;
+        moti.say('veryFar', { waitMs: 1500 });
+      }
       if (r.score > game.score) game.addScore(r.score - game.score);
       view.draw(r, dt);
       // Party: the last five seconds tick.
@@ -167,7 +185,16 @@ export default defineGame({
       partyState.lite = game.stage.isLowDetail();
       if (!party.value) {
         partyState.attract = false;
-        if (phase === 'ready') view.draw(r, dt, true);
+        const demoNow =
+          hall && phase === 'ready' && idle.update(ms, body && player.hint !== 'no_body');
+        if (demoNow) {
+          if (!hallDemo) view.reset();
+          view.draw(demo.advance(dt), dt);
+        } else {
+          if (hallDemo) reset();
+          if (phase === 'ready') view.draw(r, dt, true);
+        }
+        hallDemo = demoNow;
         return;
       }
       // A round paused because the player walked off ends after a while (score kept).
@@ -208,6 +235,7 @@ export default defineGame({
           stumbles: r.stumbles,
         });
         game.playSound(last.highScore ? 'rush' : 'win', { volume: last.highScore ? 0.8 : 0.5 });
+        moti.say(last.highScore ? 'best' : 'again', { level: 'must', waitMs: 3000 });
         report();
         return;
       }
@@ -223,6 +251,7 @@ export default defineGame({
           /* Private sessions still keep a local best. */
         }
       }
+      if (!r.practice) moti.say(newRecord ? 'best' : 'again', { level: 'must', waitMs: 3000 });
       report();
     });
     report();
@@ -247,6 +276,7 @@ export default defineGame({
       },
     );
     return () => {
+      moti.dispose();
       stopWatch();
       stopResults();
       window.removeEventListener('keydown', poke, true);

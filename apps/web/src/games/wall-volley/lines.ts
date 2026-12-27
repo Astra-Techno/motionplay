@@ -3,8 +3,9 @@
  * child. A line's key is also the file name of its recording (see `voiceClips.ts`).
  * `{name}` is the player's name; a recording leaves it out.
  */
-export type Language = 'en' | 'ta';
-export const localeOf: Readonly<Record<Language, string>> = { en: 'en-IN', ta: 'ta-IN' };
+import { shownText, type Language, type VoiceLine } from '@mp/game-kit';
+
+export { localeOf, type Language } from '@mp/game-kit';
 
 export const lines = {
   // Getting ready.
@@ -70,10 +71,10 @@ export const lines = {
   teamWins: { en: '{name} wins!', ta: '{name} ஜெயிச்சுட்டாங்க!' },
   draw: { en: "It's a draw! What a match!", ta: 'ரெண்டு அணியும் சமம்! செம போட்டி!' },
   topRally: { en: '{name} is in first place!', ta: '{name} தான் முதல் இடம்!' },
-} as const satisfies Record<string, Record<Language, string>>;
+} as const satisfies Record<string, VoiceLine>;
 
 export type LineKey = keyof typeof lines;
 
 export function textOf(key: LineKey, language: Language, name = ''): string {
-  return lines[key][language].replace('{name}', name).trim();
+  return shownText(lines[key], language, name);
 }

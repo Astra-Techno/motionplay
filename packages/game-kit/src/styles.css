@@ -1,9 +1,28 @@
+/* One pair of typefaces for every kit screen: Anek Tamil, which draws Tamil and Latin letters alike. */
+@font-face {
+  font-family: 'MP Display';
+  src: url('../assets/fonts/AnekTamil-ExpandedExtraBold-latin.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'MP Text';
+  src: url('../assets/fonts/AnekTamil-Bold-latin.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'MP Text';
+  src: url('../assets/fonts/AnekTamil-Bold-tamil.woff2') format('woff2');
+  unicode-range: U+0B80-0BFF, U+200C-200D, U+25CC;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
   --bg: #0a0d20;
   --ink: #f4f6ff;
   --cyan: #19d9ff;
   --magenta: #ff33d9;
+  --display: 'MP Display', 'Arial Black', system-ui, sans-serif;
+  --text: 'MP Text', system-ui, 'Segoe UI', Roboto, sans-serif;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -104,6 +123,16 @@ body {
   inset: 0;
   overflow: hidden;
   background: var(--bg);
+}
+
+/* In a hall the game makes room for the strip with the event's name; nothing is covered. */
+.playground.in-show {
+  --show-strip: 8.5vh;
+  bottom: var(--show-strip);
+}
+.small-button.stop {
+  color: #2a0410;
+  background: #ff9aa6;
 }
 
 .stage-canvas {
@@ -645,4 +674,47 @@ body {
   top: max(15vh, 3.5rem);
   max-height: 82vh;
   overflow-y: auto;
+}
+
+/* Why the camera is slow and what helps, between rounds while the player is seen. */
+/* What Moti says, for whoever can't hear it. */
+.subtitle {
+  position: absolute;
+  bottom: max(1rem, 3.2vh);
+  left: 50%;
+  z-index: 6;
+  width: max-content;
+  max-width: min(44rem, 76vw);
+  margin: 0;
+  padding: 0.34em 0.95em 0.28em;
+  font-size: clamp(1rem, 3.1vmin, 2rem);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  color: #fff;
+  pointer-events: none;
+  background: rgb(18 10 40 / 0.82);
+  border-radius: 0.7em;
+  transform: translateX(-50%);
+}
+.in-show .subtitle {
+  bottom: calc(8.5vh + 0.8rem);
+}
+.camera-notice {
+  position: absolute;
+  left: 50%;
+  top: 0.8rem;
+  z-index: 5;
+  transform: translateX(-50%);
+  max-width: min(36rem, 72vw);
+  margin: 0;
+  padding: 0.5rem 1rem;
+  font-size: clamp(0.85rem, 2.4vmin, 1.3rem);
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+  color: #1b1200;
+  background: #ffd23c;
+  border-radius: 0.8rem;
 }

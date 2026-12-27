@@ -1,12 +1,22 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { CameraHelp, useCameraHelp, useQrDataUrl, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import {
+  CameraHelp,
+  exhibition,
+  useCameraHelp,
+  useQrDataUrl,
+  useRemoteRows,
+  vFitScreen,
+} from '@mp/game-kit';
+/** In a full hall a real bat can hit somebody: empty hands, unless the organiser allows it. */
+const batOk = !exhibition.on || exhibition.allowBat;
 import { hud, type BallRow } from './hud';
 import { chase, ordinal, shownOnBoard } from './board';
 import { settings, type HandChoice } from './settings';
 import { onBar, viewFromMs, viewToMs } from './explain';
 import { kmh } from './flight';
-import { motiSays } from './moti';
+import { voiceSettings } from '@mp/game-kit';
+import { motiSays, shouts } from './moti';
 import { ballsInTest, contactMs, flightMs, perfectMs, type Pace } from './over';
 
 const props = defineProps<{
@@ -53,16 +63,17 @@ const card = computed<BallRow | null>(() =>
     ? (hud.rows.at(-1) ?? null)
     : null,
 );
-const moti = computed(() =>
-  card.value ? motiSays(card.value.result.runs, card.value.said.why) : null,
-);
+const moti = computed(() => {
+  const key = card.value && motiSays(card.value.result.runs, card.value.said.why);
+  return key ? shouts[key][voiceSettings.language] : null;
+});
 /** The camera's own sign: is the player being followed, hands and all? */
 const sign = computed(() => {
   if (hud.hands === 'ok')
     return { ok: true, text: hud.bat === 'seen' ? 'Following your bat' : 'Motion locked' };
   return {
     ok: false,
-    text: hud.hands === 'apart' ? 'Both hands on the bat' : 'I cannot see your hands',
+    text: hud.hands === 'apart' ? 'Both hands together' : 'I cannot see your hands',
   };
 });
 /** The speed of the hands, as a share of a full swing. */
@@ -166,7 +177,7 @@ const tell = computed(() => {
 /** The start screen asks for one thing at a time, in large letters. */
 const next = computed(() => {
   if (hint.value !== 'ok') return find.value;
-  if (hud.hands !== 'ok') return 'Hold the bat in both hands';
+  if (hud.hands !== 'ok') return batOk ? 'Hold the bat in both hands' : 'Put both hands together';
   if (!hud.sideKnown) return 'Turn sideways to the TV';
   if (!hud.seenSwings) return 'Take a practice swing';
   return 'Hold one hand up high to start';
@@ -210,7 +221,9 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     <div v-if="title" v-fit-screen class="fit-box">
       <section class="card" data-testid="cricket-title">
         <h1>SIX BALL <span>CHALLENGE</span></h1>
-        <p class="line-up">A light bat, a stick or empty hands. Just swing.</p>
+        <p class="line-up">
+          {{ batOk ? 'A light bat, a stick or empty hands.' : 'No bat needed.' }} Just swing.
+        </p>
         <template v-if="body">
           <p class="next" data-testid="cricket-next">{{ next }}</p>
           <CameraHelp class="tell" />
@@ -251,7 +264,13 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     <div v-if="show" class="call" data-testid="cricket-show">
       <h1>NO CONTROLLER. <span>JUST SWING.</span></h1>
       <p>
-        {{ body ? 'Six balls, with a light bat, a stick or empty hands' : 'Press any key to play' }}
+        {{
+          !body
+            ? 'Press any key to play'
+            : batOk
+              ? 'Six balls, with a light bat, a stick or empty hands'
+              : 'Six balls. Hold your hands together and swing.'
+        }}
       </p>
     </div>
     <ol v-if="show && best.length" class="top-list float" data-testid="cricket-top">
@@ -319,7 +338,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
           <span>{{ power }}%</span>
         </div>
       </div>
-      <p v-if="moti" class="moti" lang="ta" data-testid="cricket-moti">
+      <p v-if="moti" class="moti" :lang="voiceSettings.language" data-testid="cricket-moti">
         <b>{{ moti.shout }}</b>{{ moti.rest }}
       </p>
     </template>
@@ -454,6 +473,11 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
   border-color: #7c8aa3;
   background: #16243a;
   box-shadow: none;
+}
+/* In a hall the strip with the event's name takes the room below Start. */
+.in-show[data-game='cricket'] .hud-toggle {
+  left: auto;
+  right: 3.75vw;
 }
 /* On a phone the start screen fills the whole height, so there this corner holds Start. */
 @media (max-height: 500px) and (orientation: landscape) {

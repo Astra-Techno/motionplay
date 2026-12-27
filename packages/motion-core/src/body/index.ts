@@ -75,12 +75,13 @@ export function createBodyTracking(
     const pick = lock.pick(result.detections, result.timestampMs);
     if (pick.switched) motion.reset(); // someone else: measure their standing pose
     const sample = motion.update(pick.detection, result.timestampMs);
-    const frame = sample.events.length
+    const frame: BodyFrame = sample.events.length
       ? {
           state: sample.state,
+          lateMs,
           events: sample.events.map((e) => ({ ...e, inferenceMs: result.inferenceMs })),
         }
-      : sample;
+      : { ...sample, lateMs };
     for (const l of [...listeners]) l(frame);
   });
   return {

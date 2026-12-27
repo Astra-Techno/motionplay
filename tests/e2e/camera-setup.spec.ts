@@ -120,11 +120,19 @@ test('a plain-HTTP LAN page without a secure phone address says so', async ({ pa
     const url = route.request().url().replace('192.168.1.50', 'localhost');
     return route.continue({ url });
   });
+  // The dev server refuses a socket from such a page, so the room is opened here.
+  await page.routeWebSocket('**/ws', (socket) =>
+    socket.onMessage((text) => {
+      if ((JSON.parse(String(text)) as { type: string }).type !== 'create_room') return;
+      const [roomId, token] = ['r'.repeat(22), 't'.repeat(21) + 'A'];
+      socket.send(JSON.stringify({ v: 2, type: 'room_created', roomId, token, ttlSeconds: 600 }));
+    }),
+  );
   await page.goto('http://192.168.1.50:5180/play/setup');
   await page.getByTestId('card-phone').click();
   // The dev server has no HTTPS address for the phone, so no QR with this page's own address.
   await expect(page.getByTestId('pair-failed')).toContainText('secure address', {
-    timeout: 30_000,
+    timeout: 25_000,
   });
   await expect(page.getByTestId('qr')).toHaveCount(0);
 });

@@ -780,6 +780,38 @@ describe('VideoElementFrameLoop timestamps and watchdog', () => {
     loop.stop();
   });
 
+  it('sees that no picture comes although the clock of the live video runs on', () => {
+    const video = new FakeVideo(true) as FakeVideo & { paused: boolean; count: number };
+    video.paused = false;
+    video.count = 5;
+    Object.assign(video, { getVideoPlaybackQuality: () => ({ totalVideoFrames: video.count }) });
+    const ticks: number[] = [];
+    const loop = new VideoElementFrameLoop(
+      video as unknown as HTMLVideoElement,
+      (t) => ticks.push(t.timestampMs),
+      { now, rvfcWatchdogMs: 1500 },
+    );
+    loop.start();
+    const wait = (pictures: number) => {
+      for (let i = 0; i < 6; i++) {
+        clock += 500;
+        video.currentTime += 0.5;
+        video.count += pictures;
+        vi.advanceTimersByTime(500);
+        tickRaf();
+      }
+    };
+    wait(0);
+    expect([loop.fellBackToPolling, ticks.length]).toEqual([false, 0]);
+    wait(3);
+    expect(loop.fellBackToPolling).toBe(true);
+    const seen = ticks.length;
+    expect(seen).toBeGreaterThan(0);
+    wait(0); // the phone's camera stops again
+    expect(ticks.length - seen).toBeLessThanOrEqual(1);
+    loop.stop();
+  });
+
   it('does not fall back when the video is paused or its clock is not moving', () => {
     const video = new FakeVideo(true) as FakeVideo & { paused: boolean };
     video.paused = true;

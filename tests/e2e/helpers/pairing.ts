@@ -1,4 +1,5 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { SMALL, smoothPicture } from './small';
 
 /** Pairing specs run against the production server (see playwright.config.ts). */
 export const PLAY_URL = /\/play\/skybound\?source=phone$/;
@@ -37,8 +38,10 @@ export async function newPage(context: BrowserContext): Promise<Page> {
 export async function contexts(
   browser: Browser,
 ): Promise<{ desktopCtx: BrowserContext; phoneCtx: BrowserContext }> {
+  const desktopCtx = await browser.newContext({ viewport: SMALL });
+  await smoothPicture(desktopCtx);
   return {
-    desktopCtx: await browser.newContext({ viewport: { width: 1280, height: 720 } }),
+    desktopCtx,
     phoneCtx: await browser.newContext({
       viewport: { width: 390, height: 844 },
       permissions: ['camera'],
@@ -67,6 +70,11 @@ export async function expectPlaygroundOnPhone(desktop: Page): Promise<void> {
   await expect(desktop.getByTestId('playground')).toHaveAttribute('data-phone-video', 'live', {
     timeout: 60_000,
   });
+}
+
+/** The game's own menu is folded away until its button is pressed. */
+export async function openGameMenu(desktop: Page): Promise<void> {
+  await desktop.getByRole('button', { name: 'Game controls' }).click();
 }
 
 /** Counts sockets and getUserMedia calls on the phone page; lets the test drop the socket. */

@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
-import { CameraHelp, PositionGuide, usePlacement, vFitScreen, type PanelRow } from '@mp/game-kit';
+import {
+  CameraHelp,
+  PositionGuide,
+  exhibition,
+  usePlacement,
+  vFitScreen,
+  type PanelRow,
+} from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
 import { easy, mode, modes, party, practice } from './mode';
 import PartyScreens from './PartyScreens.vue';
@@ -69,8 +76,13 @@ function navigate(e: KeyboardEvent) {
   const choices = Array.from(menu.value.querySelectorAll<HTMLButtonElement>('.modes button'));
   const selected = choices.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
   const focused = choices.findIndex((b) => b === current);
-  let next: HTMLButtonElement | undefined;
-  if (e.key === 'ArrowUp') next = choices[selected];
+  let next: HTMLButtonElement | null | undefined;
+  // Above the first row is the kit's own menu button.
+  if (e.key === 'ArrowUp')
+    next =
+      focused >= 0 || (!choices.length && current === start.value)
+        ? document.querySelector<HTMLButtonElement>('.hud-toggle')
+        : (choices[selected] ?? start.value);
   else if (e.key === 'ArrowDown') next = start.value;
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     const dir = e.key === 'ArrowLeft' ? -1 : 1;
@@ -172,7 +184,7 @@ const charge = computed(() =>
           {{ camera }}
           <CameraHelp />
         </p>
-        <div class="modes" role="group" aria-label="Run difficulty">
+        <div v-if="!exhibition.on" class="modes" role="group" aria-label="Run difficulty">
           <button
             v-for="option in modes"
             :key="option.id"

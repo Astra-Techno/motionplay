@@ -3,6 +3,7 @@ import cover from './cover.jpg';
 import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Six Ball Challenge',
+  category: 'gaming',
   description:
     'Cricket in your room: hold a light bat, a stick or nothing at all, and swing as the ring closes.',
   // The player stands side-on and swings a bat, real or imaginary.

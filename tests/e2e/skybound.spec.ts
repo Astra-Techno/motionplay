@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/small';
 
 test('remote arrows select the camera and skip a disabled choice', async ({ page }) => {
   await page.addInitScript(() => {
@@ -113,10 +114,9 @@ test('Skybound keeps the wall, retries immediately, pauses, and runs through a c
 test('party mode: a named 60-second round, the results board, and the demo when nobody plays', async ({
   page,
 }) => {
-  test.setTimeout(150000);
+  test.setTimeout(240000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/play/skybound?source=keyboard&renderer=webgl');
   await expect(page.locator('.sb')).toHaveAttribute('data-state', 'ready', { timeout: 50000 });
   await page.getByTestId('sky-party').click();
@@ -131,8 +131,9 @@ test('party mode: a named 60-second round, the results board, and the demo when 
   const timer = page.getByTestId('party-timer');
   await expect(timer).toContainText(/^0:5\d|^1:00/);
   await expect(timer).toContainText('Anu');
-  // Nobody steers: the runner crashes, gets up and runs on until the time is up.
-  await expect(page.getByTestId('party-results')).toBeVisible({ timeout: 70000 });
+  // Nobody steers: the runner crashes, gets up and runs on until the time is up. The 60 seconds are
+  // the game's own; they take longer on a computer that draws a few pictures a second.
+  await expect(page.getByTestId('party-results')).toBeVisible({ timeout: 130000 });
   await expect(page.getByTestId('party-headline')).toHaveText('Top 10 · number 1');
   await expect(page.getByTestId('party-board')).toContainText('Anu');
   await expect(page.getByTestId('party-qr')).toHaveCount(0); // no feedback link set
@@ -148,8 +149,8 @@ test('party mode: a named 60-second round, the results board, and the demo when 
   await page.getByTestId('party-link-save').click();
   await expect(page.getByTestId('party-settings-panel')).toContainText('https://forms.gle/abc123');
   await page.getByTestId('party-close').click();
-  // Nobody touches anything for 20 seconds: the demo plays.
-  await expect(page.getByTestId('party-attract')).toBeVisible({ timeout: 25000 });
+  // Nobody touches anything for 20 seconds, again of the game's own time: the demo plays.
+  await expect(page.getByTestId('party-attract')).toBeVisible({ timeout: 70000 });
   await page.keyboard.press('Shift');
   await expect(page.getByTestId('party-title')).toBeVisible();
   await page.reload();

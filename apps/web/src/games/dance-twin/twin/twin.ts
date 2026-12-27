@@ -28,6 +28,8 @@ export interface TwinPictures {
 export interface TwinFrame extends PuppetFrame {
   /** 0 calm to 1 beaming; left out, the twin smiles more the more it moves. */
   readonly joy?: number;
+  /** While it speaks: how far the mouth is open, 0 to 1. */
+  readonly talk?: number;
 }
 
 export interface Twin {
@@ -193,7 +195,7 @@ export function createTwin(scene: Scene, model: TwinModel, pictures: TwinPicture
   const lifted = new Vector3();
   function update(f: TwinFrame) {
     puppet.update(f);
-    const face = expression.advance(f.dt, f.joy ?? puppet.energy);
+    const face = expression.advance(f.dt, f.joy ?? puppet.energy, f.talk);
     wearFace(face);
     for (const [name, turn] of puppet.turns)
       bones.get(name)!.bone.setRotationQuaternion(turn, Space.LOCAL);

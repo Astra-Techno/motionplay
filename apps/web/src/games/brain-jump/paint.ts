@@ -1,5 +1,6 @@
 /** Everything painted on a canvas: the slates with their answers and the kolams on the floor. */
-import type { Answer, Shape } from './content';
+import type { Answer, Colour, Shape, Thing } from './content';
+import { piecesOf } from './drawings';
 import { boardFont } from './font';
 
 type Ctx = CanvasRenderingContext2D;
@@ -12,7 +13,26 @@ export const shapeColours: Readonly<Record<Shape, string>> = {
   square: '#7fd3ff',
   star: '#ffe066',
   rectangle: '#9be38a',
+  heart: '#ff8fae',
+  oval: '#c9b2ff',
+  hexagon: '#ffc06b',
 };
+export const paints: Readonly<Record<Colour, string>> = {
+  red: '#e0312f',
+  orange: '#ff8a1f',
+  yellow: '#ffd91f',
+  green: '#2f9e44',
+  blue: '#2f7de0',
+  purple: '#8a3fc0',
+  pink: '#ff7fb0',
+  brown: '#8a5a33',
+  black: '#1f1d22',
+  white: '#ffffff',
+  grey: '#9aa0a8',
+};
+/** A splash of paint on a 100 x 100 sheet. */
+export const blob =
+  'M50 8C64 4 72 16 82 20C94 26 92 40 90 50C94 62 90 76 78 80C70 90 58 86 48 92C36 96 28 86 20 80C8 74 10 60 10 50C4 38 12 26 24 22C32 14 40 10 50 8Z';
 
 /** The corners of a shape around 0,0 with this "radius"; the circle has none. */
 export function corners(shape: Shape, r: number): [number, number][] {
@@ -35,6 +55,16 @@ export function corners(shape: Shape, r: number): [number, number][] {
         [r * 1.35, r * 0.72],
         [-r * 1.35, r * 0.72],
       ];
+    case 'hexagon':
+      return round(6, () => r * 1.1, 0);
+    case 'oval':
+      return round(36, () => 1).map(([x, y]) => [x * r * 0.82, y * r * 1.2]);
+    case 'heart':
+      return Array.from({ length: 40 }, (_, i): [number, number] => {
+        const a = (i / 40) * Math.PI * 2;
+        const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+        return [(16 * Math.sin(a) ** 3 * r) / 14, (-(y + 2) * r) / 14];
+      });
     case 'circle':
       return [];
   }
@@ -87,6 +117,8 @@ export function paintSlate(ctx: Ctx, face: SlateFace, look: SlateLook): void {
   if ('practice' in face) {
     if (face.practice) paintShape(ctx, 'star', 108);
   } else if ('shape' in face) paintShape(ctx, face.shape, 110);
+  else if ('colour' in face) paintBlob(ctx, paints[face.colour]);
+  else if ('thing' in face) paintThing(ctx, face.thing);
   else {
     ctx.fillStyle = '#efeddc'; // chalk: bright white would glow on phones
     ctx.textAlign = 'center';
@@ -115,6 +147,52 @@ function paintShape(ctx: Ctx, shape: Shape, r: number): void {
   ctx.lineWidth = 14;
   ctx.strokeStyle = '#efeddc';
   ctx.stroke();
+}
+
+/** The sheet of a small picture (100 x 100) in the middle of the slate, `size` high. */
+function onSheet(ctx: Ctx, size: number, paint: () => void): void {
+  ctx.save();
+  ctx.scale(size / 100, size / 100);
+  ctx.translate(-50, -50);
+  paint();
+  ctx.restore();
+}
+function paintBlob(ctx: Ctx, colour: string): void {
+  onSheet(ctx, 330, () => {
+    const path = new Path2D(blob);
+    ctx.fillStyle = colour;
+    ctx.fill(path);
+    // Chalk around it: black and brown would be lost on the dark slate.
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#efeddc';
+    ctx.stroke(path);
+  });
+}
+/** A picture on a light card, since it is drawn for paper. */
+function paintThing(ctx: Ctx, thing: Thing): void {
+  ctx.fillStyle = '#fff3d9';
+  ctx.beginPath();
+  ctx.roundRect(-206, -164, 412, 328, 46);
+  ctx.fill();
+  onSheet(ctx, 292, () => {
+    for (const piece of piecesOf(thing) ?? []) {
+      let path: Path2D;
+      if (typeof piece.at === 'string') path = new Path2D(piece.at);
+      else {
+        path = new Path2D();
+        path.ellipse(...(piece.at as [number, number, number, number]), 0, 0, Math.PI * 2);
+      }
+      if (piece.fill) {
+        ctx.fillStyle = piece.fill;
+        ctx.fill(path);
+      }
+      if (piece.line) {
+        ctx.strokeStyle = piece.line;
+        ctx.lineWidth = piece.wide ?? 1;
+        ctx.stroke(path);
+      }
+    }
+  });
 }
 
 /** A kolam: rice flour loops around a grid of dots, drawn on a coloured round. */

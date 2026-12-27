@@ -39,8 +39,11 @@ export class Expression {
   private brows = 0;
   private mouth: Mouth = 'smile';
   private held = 0;
+  private lips: Mouth = 'smile';
+  private spoken = 1;
 
-  advance(dt: number, joy: number): FaceNow {
+  /** `talk`: how far the mouth is open while the twin speaks, 0 to 1. */
+  advance(dt: number, joy: number, talk?: number): FaceNow {
     this.wait -= dt;
     this.sinceHappy += dt;
     this.happy = Math.max(0, this.happy - dt);
@@ -59,7 +62,23 @@ export class Expression {
       this.mouth = next;
       this.held = 0;
     }
-    this.brows += (Math.min(1, joy * 1.3) - this.brows) * (1 - Math.exp(-dt * 6));
-    return { eyes, mouth: this.mouth, brows: this.brows };
+    const lively = Math.max(Math.min(1, joy * 1.3), talk === undefined ? 0 : 0.35 + talk * 0.4);
+    this.brows += (lively - this.brows) * (1 - Math.exp(-dt * 6));
+    return { eyes, mouth: this.talking(dt, talk) ?? this.mouth, brows: this.brows };
+  }
+
+  /** Speaking opens and closes the mouth by its loudness, a little slower than the sound. */
+  private talking(dt: number, talk: number | undefined): Mouth | null {
+    if (talk === undefined) {
+      this.spoken = 1;
+      return null;
+    }
+    this.spoken += dt;
+    const next: Mouth = talk > 0.62 ? 'laugh' : talk > 0.3 ? 'oh' : talk > 0.12 ? 'grin' : 'smile';
+    if (next !== this.lips && this.spoken >= 0.07) {
+      this.lips = next;
+      this.spoken = 0;
+    }
+    return this.lips;
   }
 }

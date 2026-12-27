@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './helpers/small';
 
 /**
  * Every screen fits a phone with no scrolling, upright and on its side (owner request
@@ -46,6 +47,20 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'settings',
+    open: async (page) => {
+      await page.goto('/settings');
+      await expect(page.getByTestId('settings-done')).toBeVisible();
+    },
+  },
+  {
+    name: 'exhibition setup',
+    open: async (page) => {
+      await page.goto('/exhibition');
+      await expect(page.getByTestId('exhibition-start')).toBeVisible();
+    },
+  },
+  {
     name: 'camera choice',
     open: async (page) => {
       await page.goto('/play/setup?game=skybound&change=1');
@@ -88,10 +103,35 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'Dance Twin studio',
+    open: async (page) => {
+      await page.goto('/play/dance-twin?source=keyboard&renderer=webgl');
+      await page.getByTestId('dt-studio').click({ timeout: 30000 });
+      await expect(page.getByTestId('st-record')).toBeVisible();
+    },
+  },
+  {
+    name: 'Dance Twin studio question',
+    open: async (page) => {
+      await page.goto('/play/dance-twin?source=keyboard&renderer=webgl');
+      await page.getByTestId('dt-studio').click({ timeout: 30000 });
+      await page.getByTestId('st-record').click();
+      await expect(page.getByTestId('st-yes')).toBeVisible();
+    },
+  },
+  {
     name: 'Brain Jump title',
     open: async (page) => {
       await page.goto('/play/brain-jump?source=keyboard&renderer=webgl');
       await expect(page.getByTestId('bj-start')).toBeVisible({ timeout: 30000 });
+    },
+  },
+  {
+    name: 'Brain Jump for grown-ups',
+    open: async (page) => {
+      await page.goto('/play/brain-jump?source=keyboard&renderer=webgl');
+      await page.getByTestId('bj-grownups').click({ timeout: 30000 });
+      await expect(page.getByTestId('bj-setup-done')).toBeFocused();
     },
   },
   {

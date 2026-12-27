@@ -11,6 +11,7 @@
  *
  * Pure TypeScript, no DOM.
  */
+import '../zodConfig';
 import { z } from 'zod';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../types';
 import type { TimestampMs, Vec2 } from '../types';

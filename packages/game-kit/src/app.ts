@@ -1,6 +1,6 @@
 /** Starts a game app: menu, camera choice, phone camera page and one page per game. */
 import './zodConfig'; // must stay first
-import { createApp, nextTick } from 'vue';
+import { createApp, defineComponent, h, nextTick } from 'vue';
 import {
   RouterView,
   createRouter,
@@ -8,6 +8,7 @@ import {
   type RouteLocationNormalized,
   type RouteRecordRaw,
   type Router,
+  useRoute,
 } from 'vue-router';
 import { diagLog, initRemoteLog } from './diag/remoteLog';
 import { APP_INFO, type AppInfo } from './game/registry';
@@ -17,7 +18,8 @@ export type { GameDefinition, GameEntry, GameInfo } from './game/types';
 
 /** Menu and camera choice flow into each other; browsers without view transitions just switch. */
 function addMenuTransitions(router: Router): void {
-  const isMenu = (r: RouteLocationNormalized): boolean => r.name === 'home' || r.name === 'setup';
+  const pages: readonly unknown[] = ['home', 'setup', 'settings', 'exhibition'];
+  const isMenu = (r: RouteLocationNormalized): boolean => pages.includes(r.name);
   let shown: (() => void) | null = null;
   router.beforeResolve((to, from) => {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -43,6 +45,13 @@ function addMenuTransitions(router: Router): void {
   });
 }
 
+/** A new page for every game, also when one game follows another at the same address pattern. */
+const Root = defineComponent(() => {
+  const route = useRoute();
+  return () =>
+    h(RouterView, { key: route.name === 'game' ? `game-${String(route.params['id'])}` : 'page' });
+});
+
 export interface GameAppOptions extends AppInfo {
   /** Additional pages of the app. */
   readonly routes?: readonly RouteRecordRaw[];
@@ -53,6 +62,16 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
     history: createWebHistory(),
     routes: [
       { path: '/', name: 'home', component: () => import('./pages/HomePage.vue') },
+      {
+        path: '/settings',
+        name: 'settings',
+        component: () => import('./pages/SettingsPage.vue'),
+      },
+      {
+        path: '/exhibition',
+        name: 'exhibition',
+        component: () => import('./pages/ExhibitionPage.vue'),
+      },
       {
         path: '/play/setup',
         name: 'setup',
@@ -92,5 +111,5 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
     diagLog('nav_error', { message: err instanceof Error ? err.message : String(err) }),
   );
   void initRemoteLog(location.pathname.startsWith('/camera') ? 'phone' : 'desktop');
-  createApp(RouterView).provide(APP_INFO, options).use(router).mount(selector);
+  createApp(Root).provide(APP_INFO, options).use(router).mount(selector);
 }

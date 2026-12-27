@@ -145,6 +145,12 @@ export class GameRuntime {
     if (this.getView().phase !== 'playing') this.startWaitsMs = START_WAITS_MS;
   }
 
+  /** Stops a running round until the player comes back to it. */
+  pause(): void {
+    this.session.pause();
+    this.startWaitsMs = 0;
+  }
+
   move(move: BodyEvent): void {
     if (this.getView().phase === 'playing') this.run(this.moves, move);
     this.run(this.anyMoves, move);

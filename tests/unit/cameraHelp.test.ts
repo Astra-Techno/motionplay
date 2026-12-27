@@ -25,7 +25,10 @@ vi.mock('../../packages/game-kit/src/stage', async (original) => ({
   ...(await original<object>()),
   createStage: () =>
     Promise.resolve({
-      scene: {},
+      scene: {
+        onBeforeRenderObservable: { add: () => null, remove: () => true },
+        onAfterRenderObservable: { add: () => null, remove: () => true },
+      },
       engineKind: 'webgl2',
       setLoading() {},
       onFrame: () => () => {},

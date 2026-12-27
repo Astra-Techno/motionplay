@@ -2,20 +2,11 @@
  * Everything Moti says and the screens show, in English and Tamil. Short spoken Tamil, the way one
  * talks to a child. A line's key is also the file name of its recording (see `voice.ts`).
  */
+import { spokenIn as languageOf, type Language, type VoiceLine } from '@mp/game-kit';
 import { questions, type Question } from './content';
 
-export type Language = 'en' | 'ta';
-export const localeOf: Readonly<Record<Language, string>> = { en: 'en-IN', ta: 'ta-IN' };
-
-export interface Words {
-  readonly en: string;
-  readonly ta: string;
-  /** What is said, where it differs from what is shown. */
-  readonly enSaid?: string;
-  readonly taSaid?: string;
-  /** English words that stay English in Tamil too ("A for apple"): said in English in both. */
-  readonly only?: 'en';
-}
+export { localeOf, type Language } from '@mp/game-kit';
+export type Words = VoiceLine;
 
 /** Moti's lines that belong to no question. */
 export const motiLines = {
@@ -26,6 +17,10 @@ export const motiLines = {
   practice: {
     en: 'Go to the star. Then raise your hand!',
     ta: 'நட்சத்திரத்துக்கு போ. அப்புறம் கையை தூக்கு!',
+  },
+  practice_sit: {
+    en: 'Where is the star? Raise the hand on that side!',
+    ta: 'நட்சத்திரம் எங்க? அந்த பக்க கையை தூக்கு!',
   },
   ready: { en: 'Super! Now the questions!', ta: 'சூப்பர்! இப்போ கேள்விகள்!' },
   hint_numbers: { en: "Almost! Let's count together!", ta: 'கிட்ட வந்துட்ட! சேர்ந்து எண்ணலாம்!' },
@@ -38,15 +33,26 @@ export const motiLines = {
     ta: 'கிட்ட வந்துட்ட! முதல் எழுத்தை பாரு!',
   },
   hint_english: { en: 'Almost! Look, find this one!', ta: 'கிட்ட வந்துட்ட! இதையே கண்டுபிடி!' },
+  hint_colours: { en: 'Almost! Look, find this colour!', ta: 'கிட்ட வந்துட்ட! இதே நிறத்தை கண்டுபிடி!' },
+  hint_food: { en: 'Almost! Look, find this one!', ta: 'கிட்ட வந்துட்ட! இதையே கண்டுபிடி!' },
+  hint_animals: { en: 'Almost! Look, find this one!', ta: 'கிட்ட வந்துட்ட! இதையே கண்டுபிடி!' },
+  hint_objects: { en: 'Almost! Look, find this one!', ta: 'கிட்ட வந்துட்ட! இதையே கண்டுபிடி!' },
   yes: { en: 'Yes!', ta: 'ஆமா!' },
   find_number: { en: 'Now find that number!', ta: 'அந்த எண்ணை கண்டுபிடி!' },
   find_letter: { en: 'Now find that letter!', ta: 'அந்த எழுத்தை கண்டுபிடி!' },
   find_word: { en: 'Now find that word!', ta: 'அந்த சொல்லை கண்டுபிடி!' },
+  find_colour: { en: 'Now find that colour!', ta: 'அந்த நிறத்தை கண்டுபிடி!' },
+  find_it: { en: 'Now find it!', ta: 'இப்போ அதை கண்டுபிடி!' },
   show: { en: "It's this one! Come here!", ta: 'இது தான்! இங்க வா!' },
   nudge: {
     en: 'Take your time. Go to an answer and raise your hand!',
     ta: 'மெதுவா யோசி. பதில் கிட்ட போய் கையை தூக்கு!',
   },
+  nudge_sit: {
+    en: 'Take your time. Raise the hand on that side, or both for the middle!',
+    ta: 'மெதுவா யோசி. அந்த பக்க கையை தூக்கு, நடுவுக்கு ரெண்டு கையும்!',
+  },
+  show_sit: { en: "It's this one! Raise your hand!", ta: 'இது தான்! கையை தூக்கு!' },
   away: { en: 'Where are you? Come back!', ta: 'எங்க போயிட்ட? திரும்பி வா!' },
   done: { en: 'Well done! You answered all five!', ta: 'அருமை! அஞ்சுக்கும் பதில் சொல்லிட்ட!' },
   next: { en: 'Who wants to play next?', ta: 'அடுத்து யாரு விளையாட போறீங்க?' },
@@ -72,7 +78,8 @@ export function linesOf(q: Question): { tell?: string; ask: string; yes: string 
   return { ask: `ask_${q.id}`, yes: `yes_${q.id}` };
 }
 /** The language a line is said in. */
-export const spokenIn = (key: string, language: Language): Language => lines[key]?.only ?? language;
+export const spokenIn = (key: string, language: Language): Language =>
+  languageOf(lines[key], language);
 
 export const shown = (key: string, language: Language): string => lines[key]?.[language] ?? '';
 export const said = (key: string, language: Language): string => {
@@ -95,6 +102,34 @@ export const screen = {
   language: { en: 'Language', ta: 'மொழி' },
   topic: { en: 'Questions', ta: 'கேள்விகள்' },
   answer: { en: 'Answer with', ta: 'பதில் சொல்ல' },
+  lead_sit: {
+    en: 'Raise your left or right hand, or both for the middle!',
+    ta: 'இடது கை, வலது கை, நடுவுக்கு ரெண்டு கையும் தூக்கு!',
+  },
+  age: { en: 'Age', ta: 'வயது' },
+  all: { en: 'All ages', ta: 'எல்லா வயதும்' },
+  little: { en: '3 to 5', ta: '3 முதல் 5' },
+  middle: { en: '5 to 7', ta: '5 முதல் 7' },
+  big: { en: '7 to 10', ta: '7 முதல் 10' },
+  grownups: { en: 'For grown-ups', ta: 'பெரியவங்களுக்கு' },
+  open: { en: 'Set up…', ta: 'அமைப்பு…' },
+  done: { en: 'Done', ta: 'முடிஞ்சது' },
+  how: { en: 'Playing', ta: 'விளையாடுற விதம்' },
+  stand: { en: 'Standing', ta: 'நின்னு' },
+  sit: { en: 'Sitting', ta: 'உட்கார்ந்து' },
+  reach: { en: 'Step to a board', ta: 'பலகைக்கு அடி' },
+  small: { en: 'Small', ta: 'சின்னது' },
+  normal: { en: 'Normal', ta: 'சாதாரணம்' },
+  wide: { en: 'Big', ta: 'பெருசு' },
+  hold: { en: 'Hold the hand up', ta: 'கை தூக்கி நிக்க' },
+  short: { en: 'Shortly', ta: 'கொஞ்ச நேரம்' },
+  long: { en: 'Longer', ta: 'அதிக நேரம்' },
+  mixes: { en: 'In a bit of all', ta: 'கலந்து வர்றது' },
+  help: {
+    en: 'While playing: OK says it again, Right goes to the next question. Nothing is timed.',
+    ta: 'விளையாடும்போது: OK மறுபடி சொல்லும், வலது அடுத்த கேள்வி. நேர கணக்கு இல்ல.',
+  },
+  sitRaise: { en: 'Left hand, right hand, or both', ta: 'இடது கை, வலது கை, இல்ல ரெண்டும்' },
   hand: { en: 'Raised hand', ta: 'கையை தூக்கி' },
   jump: { en: 'Hand or jump', ta: 'கை அல்லது குதித்து' },
   mixed: { en: 'A bit of all', ta: 'எல்லாம் கலந்து' },
@@ -102,6 +137,10 @@ export const screen = {
   shapes: { en: 'Shapes', ta: 'வடிவங்கள்' },
   letters: { en: 'Tamil letters', ta: 'தமிழ் எழுத்துகள்' },
   english: { en: 'English ABC', ta: 'ஆங்கிலம் ABC' },
+  colours: { en: 'Colours', ta: 'நிறங்கள்' },
+  food: { en: 'Fruits and vegetables', ta: 'பழம், காய்' },
+  animals: { en: 'Animals', ta: 'விலங்குகள்' },
+  objects: { en: 'Things at home', ta: 'வீட்டு பொருள்கள்' },
   stepRaise: { en: 'Step to an answer', ta: 'பதில் கிட்ட போ' },
   handUp: { en: 'Raise your hand', ta: 'கையை தூக்கு' },
   back: { en: 'Come back!', ta: 'திரும்பி வா!' },

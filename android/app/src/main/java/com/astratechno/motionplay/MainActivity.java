@@ -28,6 +28,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -109,6 +110,11 @@ public class MainActivity extends ComponentActivity
     private boolean batWanted;
     /** The page shows a small picture of this device's camera. */
     private boolean viewWanted;
+    private int viewSide;
+    private int viewEveryMs;
+    /** A picture or a song the page asked the player to choose. */
+    private ValueCallback<Uri[]> fileWanted;
+    private ClipSaver clips;
 
     /** A phone that lies flat cannot see the player: the page says so. Main thread. */
     private final FlatCheck flatCheck = new FlatCheck();
@@ -145,6 +151,8 @@ public class MainActivity extends ComponentActivity
     private int delayP95 = -1;
     private int clockMisses;
     private long lastReportMs;
+    /** When the page last heard how this device's camera is doing. */
+    private long lastHealthMs;
 
     private final ActivityResultLauncher<String> cameraPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -156,6 +164,17 @@ public class MainActivity extends ComponentActivity
                 } else {
                     sendStatus(PoseJson.status("error", "permission_denied",
                             "MotionPlay needs the camera to see your moves.", null));
+                }
+            });
+
+    /** Only the one file the player picks is read; the app asks for no storage permission. */
+    private final ActivityResultLauncher<Intent> chooseFile =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), r -> {
+                ValueCallback<Uri[]> to = fileWanted;
+                fileWanted = null;
+                if (to != null) {
+                    to.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(
+                            r.getResultCode(), r.getData()));
                 }
             });
 
@@ -175,6 +194,7 @@ public class MainActivity extends ComponentActivity
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         tracker = new PoseTracker(this, this, this);
         voice = new Voice(this, main, this::sendToPage);
+        clips = new ClipSaver(this, this::sendToPage);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -223,6 +243,20 @@ public class MainActivity extends ComponentActivity
             @Override
             public void onPermissionRequest(PermissionRequest request) {
                 request.deny(); // the app owns the camera; the page never opens it
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> chosen,
+                    FileChooserParams wanted) {
+                if (fileWanted != null) fileWanted.onReceiveValue(null);
+                fileWanted = chosen;
+                try {
+                    chooseFile.launch(wanted.createIntent());
+                    return true;
+                } catch (Exception e) {
+                    fileWanted = null; // a TV has nothing to choose files with
+                    return false;
+                }
             }
 
             @Override
@@ -291,6 +325,7 @@ public class MainActivity extends ComponentActivity
     protected void onResume() {
         super.onResume();
         hideSystemBars();
+        tracker.health.paused(false);
         if (!cameraMode) {
             web.onResume();
             return;
@@ -310,6 +345,7 @@ public class MainActivity extends ComponentActivity
     @Override
     protected void onPause() {
         voice.hush();
+        tracker.health.paused(true); // Android closes the camera: a TV that waits for it is told
         web.onPause();
         super.onPause();
     }
@@ -328,6 +364,7 @@ public class MainActivity extends ComponentActivity
         if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
         tracker.release();
         voice.release();
+        clips.release();
         web.destroy();
         super.onDestroy();
     }
@@ -348,7 +385,8 @@ public class MainActivity extends ComponentActivity
                     break;
                 case "say":
                     page = reply;
-                    voice.say(m.optInt("id"), m.optString("text"), m.optString("lang", "en-IN"));
+                    voice.say(m.optInt("id"), m.optString("text"), m.optString("lang", "en-IN"),
+                            (float) m.optDouble("volume", 1));
                     break;
                 case "listen":
                     page = reply;
@@ -398,7 +436,9 @@ public class MainActivity extends ComponentActivity
                 case "view":
                     page = reply;
                     viewWanted = m.optBoolean("on");
-                    tracker.showView(viewWanted && !cameraMode);
+                    viewSide = m.optInt("side");
+                    viewEveryMs = m.optInt("every");
+                    tracker.showView(viewWanted && !cameraMode, viewSide, viewEveryMs);
                     break;
                 case "stop":
                     startWanted = false;
@@ -406,6 +446,11 @@ public class MainActivity extends ComponentActivity
                     tracker.showView(false);
                     followTilt();
                     if (!cameraMode) tracker.stop();
+                    break;
+                case "save":
+                    page = reply;
+                    clips.part(m.optInt("id"), m.optInt("part"), m.optString("data"),
+                            m.optBoolean("last"), m.optString("name"), m.optString("mime"));
                     break;
                 case "report":
                     gameFps = m.optInt("fps", -1);
@@ -597,6 +642,28 @@ public class MainActivity extends ComponentActivity
         });
     }
 
+    @Override
+    public void onPhoneHealth(DeviceHealth.Reading r) {
+        PhoneCameraHost h = host;
+        if (!startWanted || cameraMode || h == null) return;
+        sendToPage(PoseJson.health(r, true, h.roundTripMs()));
+    }
+
+    /** Asked for by the link to the TV, on its thread. */
+    @Override
+    public DeviceHealth.Reading health() {
+        return tracker.health.read(tracker.inference.percentile(0.5), SystemClock.elapsedRealtime());
+    }
+
+    /** Main thread, once a second: how this device's own camera is doing, for the page. */
+    private void tellHealth() {
+        long now = SystemClock.elapsedRealtime();
+        if (now - lastHealthMs < 1000 || !startWanted || cameraMode || usingPhone()
+                || !tracker.isRunning()) return;
+        lastHealthMs = now;
+        sendToPage(PoseJson.health(health(), false, -1));
+    }
+
     private String deviceName() {
         String name = null;
         try {
@@ -670,7 +737,7 @@ public class MainActivity extends ComponentActivity
         stopSender();
         tracker.stop();
         tracker.followBat(batWanted);
-        tracker.showView(viewWanted);
+        tracker.showView(viewWanted, viewSide, viewEveryMs);
         followTilt();
         cameraPanel.setVisibility(View.GONE);
         cameraPanel.preview.clear();
@@ -992,6 +1059,7 @@ public class MainActivity extends ComponentActivity
         if (statsShown) writeStats();
         showOverlay();
         renderCameraPanel();
+        tellHealth();
         main.postDelayed(this::refreshOverlay, 500);
     }
 
@@ -1011,9 +1079,12 @@ public class MainActivity extends ComponentActivity
         sb.append(String.format(Locale.ROOT, "camera->pose ready %.0f ms (p95 %.0f)  clock %s%n",
                 t.readyAge.percentile(0.5), t.readyAge.percentile(0.95),
                 t.clockSource.name().toLowerCase(Locale.ROOT)));
+        DeviceHealth.Reading r = health();
+        sb.append(String.format(Locale.ROOT, "camera %d fps (asked %s)  heat %d%s%n",
+                r.cameraFps, t.steadyRate, r.thermal, r.dark ? "  dark room" : ""));
         if (t.batOn()) {
-            sb.append(String.format(Locale.ROOT, "bat search %.1f ms  steady rate %s%n",
-                    t.batSearch.percentile(0.5), t.steadyRate));
+            sb.append(String.format(Locale.ROOT, "bat search %.1f ms%n",
+                    t.batSearch.percentile(0.5)));
         }
         boolean fresh = now - lastReportMs < 3000;
         if (fresh) {

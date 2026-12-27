@@ -3,9 +3,11 @@
  * rounds. Silent until the browser allows audio (after the first click or key), and never a reason
  * for a game to fail: a missing file or audio device only means no sound.
  */
+import { watch } from 'vue';
 import type { SessionPhase } from '@mp/motion-core';
 import { createBand, type Band } from './band';
 import type { PlayOptions, SoundName } from './types';
+import { speakingNow } from '../voice/speaking';
 import goUrl from '../../assets/sounds/go.ogg?url';
 import goodUrl from '../../assets/sounds/good.ogg?url';
 import hitUrl from '../../assets/sounds/hit.ogg?url';
@@ -38,6 +40,10 @@ const MIX: Readonly<Record<SessionPhase, readonly [level: number, tone: number]>
   paused: [0.3, 500],
   finished: [0.55, 1800],
 };
+/** Somebody's own song is mastered already: louder than our single instruments. */
+const SONG_LEVEL = 0.62;
+/** The music steps back this far while somebody speaks. */
+const UNDER_VOICE = 0.34;
 const MAX_AT_ONCE = 16;
 
 export interface Sounds {
@@ -51,14 +57,34 @@ export interface Sounds {
   setPhase(phase: SessionPhase): void;
   readonly muted: boolean;
   setMuted(muted: boolean): void;
+  /** Reads a sound file somebody chose. */
+  decode(data: ArrayBuffer): Promise<AudioBuffer>;
+  /** Plays a whole song from its beginning, again and again; null stops it. */
+  playSong(buffer: AudioBuffer | null): void;
+  /** Seconds into that song; null while none plays. */
+  readonly songTime: number | null;
+  /** Everything the game sounds like, for a recording on this device. */
+  tap(): MediaStream | null;
+  /** Music in full also between rounds. */
+  setFull(on: boolean): void;
+  /** Everything stands still, in the middle of a note, until it is released. */
+  setHeld(held: boolean): void;
   dispose(): void;
 }
 
-function readMuted(): boolean {
+export function readMuted(): boolean {
   try {
     return localStorage.getItem(MUTE_KEY) === '1';
   } catch {
     return false; // storage blocked
+  }
+}
+
+export function saveMuted(muted: boolean): void {
+  try {
+    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+  } catch {
+    /* blocked storage: remembering is optional */
   }
 }
 
@@ -67,6 +93,7 @@ export function createSounds(): Sounds {
   let disposed = false;
   let phase: SessionPhase = 'ready';
   let playing = 0;
+  let held = false;
   let music: AudioBufferSourceNode | null = null;
   const buffers = new Map<string, AudioBuffer>();
 
@@ -76,6 +103,11 @@ export function createSounds(): Sounds {
   } catch {
     // No audio device: the game goes on without sound.
   }
+  let full = false;
+  let song: { source: AudioBufferSourceNode; gain: GainNode; from: number; long: number } | null =
+    null;
+  let tapped: MediaStreamAudioDestinationNode | null = null;
+  let last: AudioNode | null = null;
   const master = ctx?.createGain();
   const musicGain = ctx?.createGain();
   const musicTone = ctx?.createBiquadFilter();
@@ -89,10 +121,12 @@ export function createSounds(): Sounds {
     musicTone.type = 'lowpass';
     musicTone.frequency.value = MIX.ready[1];
     musicTone.connect(musicGain).connect(master).connect(limiter).connect(ctx.destination);
+    last = limiter;
   }
 
   const wake = (): void => {
-    if (ctx?.state === 'suspended' && !document.hidden) void ctx.resume().catch(() => undefined);
+    if (ctx?.state === 'suspended' && !document.hidden && !held)
+      void ctx.resume().catch(() => undefined);
   };
   const onVisibility = (): void => {
     if (document.hidden) void ctx?.suspend().catch(() => undefined);
@@ -126,10 +160,22 @@ export function createSounds(): Sounds {
 
   function mix(seconds: number): void {
     if (!ctx || !musicGain || !musicTone) return;
-    const [level, tone] = MIX[phase];
-    musicGain.gain.setTargetAtTime(level * MUSIC_LEVEL, ctx.currentTime, seconds);
+    const [level, tone] = MIX[full ? 'playing' : phase];
+    song?.gain.gain.setTargetAtTime(
+      SONG_LEVEL * (speakingNow.value?.heard ? UNDER_VOICE : 1),
+      ctx.currentTime,
+      seconds,
+    );
+    const under = speakingNow.value?.heard ? UNDER_VOICE : 1;
+    musicGain.gain.setTargetAtTime(level * MUSIC_LEVEL * under, ctx.currentTime, seconds);
     musicTone.frequency.setTargetAtTime(tone, ctx.currentTime, seconds);
   }
+
+  // Down quickly when a voice begins, back up gently after it.
+  const unduck = watch(
+    () => speakingNow.value?.heard === true,
+    (speaks) => mix(speaks ? 0.06 : 0.35),
+  );
 
   // ---- The band: notes are started ahead of time on the audio clock.
   let bandGain: GainNode | null = null;
@@ -205,6 +251,45 @@ export function createSounds(): Sounds {
       phase = next;
       mix(0.25);
     },
+    decode(data) {
+      return ctx ? ctx.decodeAudioData(data) : Promise.reject(new Error('no audio'));
+    },
+    playSong(buffer): void {
+      if (song) {
+        const old = song;
+        song = null;
+        if (ctx) old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+        setTimeout(() => {
+          old.source.stop();
+          old.gain.disconnect();
+        }, 250);
+      }
+      if (!buffer || !ctx || !master || disposed) return;
+      wake();
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = SONG_LEVEL;
+      source.connect(gain).connect(master);
+      source.start();
+      song = { source, gain, from: ctx.currentTime, long: buffer.duration };
+    },
+    get songTime() {
+      return song && ctx ? (ctx.currentTime - song.from) % song.long : null;
+    },
+    tap() {
+      if (!ctx || !last) return null;
+      if (!tapped) {
+        tapped = ctx.createMediaStreamDestination();
+        last.connect(tapped);
+      }
+      return tapped.stream;
+    },
+    setFull(on): void {
+      full = on;
+      mix(0.25);
+    },
     get muted() {
       return muted;
     },
@@ -212,14 +297,16 @@ export function createSounds(): Sounds {
       muted = next;
       if (ctx && master)
         master.gain.setTargetAtTime(muted ? 0 : MASTER_LEVEL, ctx.currentTime, 0.03);
-      try {
-        localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-      } catch {
-        /* blocked storage: remembering is optional */
-      }
+      saveMuted(muted);
+    },
+    setHeld(next): void {
+      held = next;
+      if (held) void ctx?.suspend().catch(() => undefined);
+      else wake();
     },
     dispose(): void {
       disposed = true;
+      unduck();
       band.dispose();
       window.removeEventListener('pointerdown', wake);
       window.removeEventListener('keydown', wake);

@@ -34,6 +34,8 @@ jobs:
     env:
       # The learning branch builds an app of its own, which sits beside MotionPlay on a device.
       LEARNING: ${{ github.event_name == 'push' && github.ref_name == 'claude/brain-jump-tgseer' && '-Plearning' || '' }}
+      # The StartupTN release candidate has a download of its own (owner's plan, 2026-12-27).
+      CANDIDATE: ${{ github.event_name == 'push' && github.ref_name == 'claude/startuptn-release-is16oo' && 'yes' || '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -51,7 +53,8 @@ jobs:
         run: |
           npm ci
           npm run setup:assets
-          npm run build
+          # Shown in the app's settings, so a test can say which build it tested.
+          VITE_BUILD="$(date -u +%Y-%m-%d) ${GITHUB_SHA::7}" npm run build
           npm run android:assets
 
       - name: Build and test the app
@@ -103,7 +106,7 @@ jobs:
       # A pushed work branch (a pull request's) gets its own test download, so a build can be
       # tried on the phone before merging without replacing main's android-latest APK.
       - name: Publish a preview APK for this branch
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == '' && env.CANDIDATE == ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: android-preview
@@ -141,3 +144,24 @@ jobs:
           fi
           gh release upload "$TAG" motionplay-learning.apk --clobber
           echo "::notice title=Learning APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-learning.apk"
+
+      # The StartupTN release candidate: the same app id and key as main's app, so it installs over
+      # it and back, but a download of its own. It replaces neither main's APK, a preview nor the
+      # learning app.
+      - name: Publish the StartupTN release candidate
+        if: github.event_name == 'push' && env.CANDIDATE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-startuptn
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-startuptn.apk
+          notes="Release candidate (not merged) of MotionPlay for StartupTN from commit ${GITHUB_SHA::7}. Install motionplay-startuptn.apk; it installs over the main build and back. Replaced by the next candidate."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "MotionPlay Android (StartupTN release candidate)" --notes "$notes"
+          fi
+          gh release upload "$TAG" motionplay-startuptn.apk --clobber
+          echo "::notice title=StartupTN APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-startuptn.apk"

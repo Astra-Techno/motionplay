@@ -1,7 +1,5 @@
-import { expect, test } from '@playwright/test';
-
-// Tests draw on the CPU: a small picture keeps the rich scenes near real time.
-test.use({ viewport: { width: 640, height: 360 } });
+import { expect } from '@playwright/test';
+import { test } from './helpers/small';
 
 test('old and unknown addresses', async ({ page }) => {
   await page.goto('/body?source=webcam');

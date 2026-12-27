@@ -529,6 +529,8 @@ export function createYard(stage: Stage) {
   const tint = new Color3();
   function paintBoard(i: number, now: BoardNow): void {
     const board = boards[i]!;
+    // The font can arrive after the game was left, when the board's picture is gone.
+    if (!board.texture.getContext()) return;
     const key = JSON.stringify([now.face, now.look]);
     if (board.painted === key) return;
     board.painted = key;
