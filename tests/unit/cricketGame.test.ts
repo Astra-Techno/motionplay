@@ -5,7 +5,7 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
-import type { Game } from '@mp/game-kit';
+import type { Game, Stage } from '@mp/game-kit';
 import { explain } from '../../apps/web/src/games/cricket/explain';
 import type { BallRow } from '../../apps/web/src/games/cricket/hud';
 import type { BallResult } from '../../apps/web/src/games/cricket/over';
@@ -18,8 +18,14 @@ import {
   swings,
   type Batter,
 } from '../../packages/motion-core/test/fixtures/batter';
+import { fromDisk } from './helpers/cricketers';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
+// The people come from the disk: there is no server here.
+vi.mock('../../apps/web/src/games/cricket/figures', async (original) => {
+  const real = await original<typeof import('../../apps/web/src/games/cricket/figures')>();
+  return { ...real, figuresIn: (stage: Stage) => real.figuresIn(stage, fromDisk) };
+});
 const { default: cricket } = await import('../../apps/web/src/games/cricket/game');
 const { hud } = await import('../../apps/web/src/games/cricket/hud');
 const { settings } = await import('../../apps/web/src/games/cricket/settings');

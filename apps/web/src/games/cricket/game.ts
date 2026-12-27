@@ -5,9 +5,7 @@ import {
   type BodySide,
   type SwingReading,
 } from '@mp/game-kit';
-// Wall Volley's sculpted player and sounds, so there is one copy of each.
-import { parseModel, type PlayerModel } from '../wall-volley/model';
-import playerUrl from '../wall-volley/art/player.bin?url';
+// Some of Wall Volley's sounds, so there is one copy of each.
 import smack from '../wall-volley/art/smack.wav';
 import thunk from '../wall-volley/art/thunk.wav';
 import whoosh from '../wall-volley/art/whoosh.wav';
@@ -31,17 +29,6 @@ import { PaceMeter } from './pace';
 import { Steady } from './steady';
 import { voiceClips } from './voice';
 import CricketHUD from './CricketHUD.vue';
-
-async function loadPlayer(): Promise<PlayerModel | null> {
-  try {
-    const response = await fetch(playerUrl);
-    if (!response.ok) throw new Error(String(response.status));
-    return parseModel(await response.arrayBuffer());
-  } catch (err) {
-    console.warn('[cricket] player model not loaded, using simple shapes:', err);
-    return null;
-  }
-}
 
 const device = (): Storage | null => {
   try {
@@ -94,7 +81,7 @@ export default defineGame({
     // The murmur of the stadium, all the time.
     void game.setMusic(crowd);
     const body = game.cameraControls === true;
-    const view = ground(game.stage, await loadPlayer());
+    const view = await ground(game.stage);
     /** The page's clock when `over.clock` was last moved on. */
     let framedAt = performance.now();
     let over: Over | null = null;

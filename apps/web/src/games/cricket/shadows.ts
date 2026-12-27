@@ -1,9 +1,10 @@
 /**
- * Real shadows on the grass for the price of a few small drawing calls: every piece of a figure is
- * drawn once more, pressed flat along the light. No shadow map, so it also works on a TV. Pieces of
- * one figure lie over each other; the stencil lets each point darken only once.
+ * Real shadows on the grass for the price of a few small drawing calls: a light version of every man
+ * is drawn once more for each floodlight, pressed flat along its light. No shadow map, so it also
+ * works on a TV. Several lamps give several pale shadows, as at every night match. Pieces of one
+ * figure lie over each other; the stencil lets each lamp darken a point only once.
  */
-import { Matrix, type Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Stage } from '@mp/game-kit';
@@ -23,63 +24,82 @@ export function flatten(light: Pick<Vector3, 'x' | 'y' | 'z'>, height = shadowHe
   );
 }
 
-const equal = 0x0202,
-  increase = 0x1e02,
+export interface Lamp {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** How much of the light on the ground is this lamp's: that much is missing in its shadow. */
+  readonly share: number;
+}
+/** The masts are drawn nearer than they are, so their light falls a little steeper than it looks. */
+const steep = 1.45;
+const notEqual = 0x0205,
+  replace = 0x1e01,
   keep = 0x1e00;
 
-/** What may cast: a mesh that moves by its world matrix. */
-export function groundShadows(
-  stage: Stage,
-  light: Vector3,
-  options: { strength?: number; name?: string } = {},
-) {
+export function groundShadows(stage: Stage, lamps: readonly Lamp[], name = 'cr shadow') {
   const { scene } = stage;
-  const press = flatten(light);
-  const dark = new StandardMaterial(options.name ?? 'cr shadow', scene);
-  dark.disableLighting = true;
-  dark.diffuseColor.setAll(0);
-  dark.emissiveColor.set(0.01, 0.05, 0.05);
-  dark.specularColor.setAll(0);
-  dark.alpha = options.strength ?? 0.46;
-  dark.backFaceCulling = false;
-  dark.disableDepthWrite = true;
-  dark.stencil.enabled = true;
-  dark.stencil.func = equal;
-  dark.stencil.funcRef = 0;
-  dark.stencil.opStencilDepthPass = increase;
-  dark.stencil.opDepthFail = keep;
-  dark.stencil.opStencilFail = keep;
-  const pairs: { from: Mesh; flat: Mesh; world: Matrix }[] = [];
+  const marks = scene.getEngine().isStencilEnable;
+  const looks = lamps.map((lamp, i) => {
+    const dark = new StandardMaterial(`${name} ${i}`, scene);
+    dark.disableLighting = true;
+    dark.diffuseColor.setAll(0);
+    dark.emissiveColor.set(0.02, 0.03, 0.04);
+    dark.specularColor.setAll(0);
+    dark.alpha = lamp.share;
+    dark.disableDepthWrite = true;
+    // Without a stencil (WebGPU here) only the side towards the lamp is drawn: that covers most
+    // points once, and folds and crossing limbs come out a little darker.
+    dark.backFaceCulling = !marks;
+    // Each lamp marks the points it has darkened with a bit of its own.
+    const bit = 1 << i;
+    dark.stencil.enabled = marks;
+    dark.stencil.func = notEqual;
+    dark.stencil.funcRef = bit;
+    dark.stencil.funcMask = bit;
+    dark.stencil.mask = bit;
+    dark.stencil.opStencilDepthPass = replace;
+    dark.stencil.opDepthFail = keep;
+    dark.stencil.opStencilFail = keep;
+    return dark;
+  });
+  const pairs: { from: Mesh; flat: Mesh; world: Matrix; lamp: Lamp; stands: () => Vector3 }[] = [];
+  const way = new Vector3();
 
   return {
-    material: dark,
-    /** From now on `mesh` has a shadow. */
-    cast(...meshes: Mesh[]): void {
-      for (const from of meshes) {
-        if (!from.geometry) continue;
-        const flat = new Mesh('cr shadow ' + from.name, scene);
-        from.geometry.applyToMesh(flat);
-        flat.material = dark;
+    /**
+     * From now on `shape` throws a shadow for each of the first `most` lamps. `stands` says where on
+     * the ground its owner is; `shown` when it is there at all.
+     */
+    cast(shape: Mesh, stands: () => Vector3, which = lamps.map((_, i) => i)): void {
+      for (const i of which) {
+        const flat = new Mesh(`${name} ${shape.name} ${i}`, scene);
+        shape.geometry!.applyToMesh(flat);
+        flat.skeleton = shape.skeleton;
+        flat.numBoneInfluencers = shape.numBoneInfluencers;
+        flat.material = looks[i]!;
         // Colours and pictures on the figure say nothing about its shadow.
         flat.useVertexColors = false;
         flat.isPickable = false;
         flat.alwaysSelectAsActiveMesh = true;
-        pairs.push({ from, flat, world: Matrix.Identity() });
+        pairs.push({ from: shape, flat, world: Matrix.Identity(), lamp: lamps[i]!, stands });
       }
     },
     /** After the figures have moved, before the picture is drawn. */
     draw(): void {
-      for (const { from, flat, world } of pairs) {
-        const on = from.isVisible && from.isEnabled();
+      for (const { from, flat, world, lamp, stands } of pairs) {
+        const on = from.isEnabled();
         if (flat.isVisible !== on) flat.isVisible = on;
         if (!on) continue;
-        from.computeWorldMatrix(true).multiplyToRef(press, world);
+        const at = stands();
+        way.set(at.x - lamp.x, -lamp.y * steep, at.z - lamp.z);
+        from.computeWorldMatrix(true).multiplyToRef(flatten(way), world);
         flat.freezeWorldMatrix(world);
       }
     },
     dispose(): void {
       for (const { flat } of pairs) flat.dispose();
-      dark.dispose();
+      for (const m of looks) m.dispose();
     },
   };
 }

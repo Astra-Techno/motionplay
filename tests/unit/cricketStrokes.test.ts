@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import recorded from '../../apps/web/src/games/cricket/art/run.json';
+import type { Build } from '../../apps/web/src/games/cricket/body';
 import { Steady } from '../../apps/web/src/games/cricket/steady';
 import {
   Batsman,
+  batterFigure,
   downswingMs,
-  figureOf,
   strokeFor,
   sweetSpot,
   type P,
@@ -12,6 +14,12 @@ import {
 
 const names: readonly StrokeName[] = ['drive', 'pull', 'cut'];
 const far = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const build = recorded as unknown as Build;
+/** What is seen of the batter: the bat in the game's directions, the hips to its right too. */
+const seen = (b: Batsman, side: 'left' | 'right') => {
+  const f = batterFigure(b.pose(), side, build, b.steps());
+  return { grip: f.bat.at, bat: f.bat.dir, x: -f.hips[0], z: f.hips[2], turns: f.turns };
+};
 const blade = (f: { grip: P; bat: P }, down = sweetSpot): P => [
   f.grip[0] + f.bat[0] * down,
   f.grip[1] + f.bat[1] * down,
@@ -27,11 +35,11 @@ const balls: Readonly<Record<StrokeName, P>> = {
 /** One ball: the bat goes up, comes down when told, and everything is back at the end. */
 function play(name: StrokeName, inMs = 110, step = 10, side: 'left' | 'right' = 'right') {
   const b = new Batsman();
-  const frames: { ms: number; f: ReturnType<typeof figureOf> }[] = [];
+  const frames: { ms: number; f: ReturnType<typeof seen> }[] = [];
   for (let ms = -1500; ms < 2200; ms += step) {
     if (ms <= -inMs && ms + step > -inMs) b.play(name, -ms, balls[name]);
     b.advance(step, -ms - 100);
-    frames.push({ ms: ms + step, f: figureOf(b.pose(), side) });
+    frames.push({ ms: ms + step, f: seen(b, side) });
   }
   return frames;
 }
@@ -61,7 +69,7 @@ describe("the batter's strokes", () => {
       for (let ms = -1500; ms < 2400; ms += 40) {
         if (ms === 900) b.play('drive', 240, balls.drive);
         b.advance(40, -ms, 700);
-        const f = figureOf(b.pose(), side);
+        const f = seen(b, side);
         if (ms > -200 && ms < 860) up.push(blade(f, 0.8)[1]);
         if (ms === 1100) hit = Math.hypot(...blade(f).map((v, i) => (i ? v - balls.drive[i]! : 0)));
         if (ms > 1300 && ms < 1500) after.push(blade(f, 0.8)[1]);
@@ -87,10 +95,10 @@ describe("the batter's strokes", () => {
 
   it('stands still while he waits, and never jumps, whatever moment the swing comes', () => {
     const b = new Batsman();
-    const first = figureOf(b.pose(), 'right');
+    const first = seen(b, 'right');
     for (let i = 0; i < 400; i++) {
       b.advance(16);
-      expect(far(figureOf(b.pose(), 'right').grip, first.grip)).toBeLessThan(0.01);
+      expect(far(seen(b, 'right').grip, first.grip)).toBeLessThan(0.01);
     }
     for (const name of names)
       for (const inMs of [110, 180, 330]) {
@@ -109,7 +117,12 @@ describe("the batter's strokes", () => {
     right.forEach(({ f }, i) => {
       const g = left[i]!.f;
       expect(g.grip[0]).toBeCloseTo(-f.grip[0], 6);
-      expect(g.skeleton.joints.rightWrist.x).toBeCloseTo(-f.skeleton.joints.leftWrist.x, 6);
+      expect(g.x).toBeCloseTo(-f.x, 6);
+      // His right arm (bone 14) does what a right-hander's left arm (bone 6) does.
+      const [a, c] = [f.turns[6]!, g.turns[14]!];
+      expect([c[0], -c[1], -c[2], c[3]].map((v, k) => Math.abs(v - a[k]!) < 1e-6)).toEqual(
+        Array(4).fill(true),
+      );
       expect(g.bat[1]).toBeCloseTo(f.bat[1], 6);
     });
   });
