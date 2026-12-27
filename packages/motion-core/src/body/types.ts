@@ -150,6 +150,8 @@ export interface BodyState {
   readonly skeleton?: BodySkeleton | null;
   /** Where the player is in the camera picture; null while nobody is seen (and with the keyboard). */
   readonly placement: BodyPlacement | null;
+  /** How sure the model is of the shoulders, hips and wrists, 0..1; missing before the first reading. */
+  readonly confidence?: number;
   /** The bat in the player's hands; only in games with `batting` (see `swing.ts`). */
   readonly batting?: BattingState;
 }
@@ -157,4 +159,6 @@ export interface BodyState {
 export interface BodyFrame {
   readonly state: BodyState;
   readonly events: readonly BodyEvent[];
+  /** From the picture to its arrival here, ms, when both times are on one clock. */
+  readonly lateMs?: number;
 }

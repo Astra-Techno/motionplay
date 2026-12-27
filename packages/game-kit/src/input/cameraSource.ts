@@ -3,6 +3,7 @@
  * webcam detection, the remembered last choice (zod-validated localStorage) and
  * the `source` route query. 'mock' is `?mock=1` only and is never remembered.
  */
+import '../zodConfig';
 import { z } from 'zod';
 
 export type CameraChoice = 'webcam' | 'phone';

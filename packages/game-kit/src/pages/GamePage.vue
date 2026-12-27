@@ -16,6 +16,7 @@ import PositionGuide from '../body/PositionGuide.vue';
 import { PLACEMENT_KEY } from '../composables/usePlacement';
 import { CAMERA_HELP_KEY, noCameraHelp, type CameraHelp } from '../composables/useCameraHelp';
 import CameraHelpView from '../body/CameraHelp.vue';
+import TrackingTest from '../body/TrackingTest.vue';
 import { TrackerShare } from '../stage/trackerShare';
 import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
@@ -37,6 +38,11 @@ import {
 } from '../input/diagnostics';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
 import { usePhoneLink } from '../composables/usePhoneLink';
+import {
+  showTrackingTest,
+  trackingTestShown,
+  useTrackingTest,
+} from '../composables/useTrackingTest';
 import { createBodyLog, feetVisible } from '../diag/bodyLog';
 import { diagLog, isRemoteLogOn } from '../diag/remoteLog';
 import { useAppInfo } from '../game/registry';
@@ -132,13 +138,21 @@ const hintText = computed(() => {
 /** The bar and the reason beside every "hold still". */
 const help = shallowRef<CameraHelp>(noCameraHelp);
 provide(CAMERA_HELP_KEY, help);
+/** The camera's own rate, the light, the heat and the Wi-Fi, as far as this device can tell. */
+const test = useTrackingTest(source === 'webcam');
+const cameraProblem = test.problem;
+const testLines = test.lines;
+let stopTest: (() => void) | null = null;
 /** The app says so: a phone on its back films the ceiling. */
 const flat = ref(false);
 function updateHelp(body: BodyState): void {
   const linked = phoneLink.value?.state !== 'lost' && !phoneDown.value; // else that is the reason
   const on = !keyboard && linked && state.value === 'running' && body.hint !== 'ok';
   const progress = on && body.hint === 'stand_still' ? body.readyProgress : null;
-  const reason = on ? describeTrouble(flat.value ? 'flat' : (body.trouble ?? null)) : '';
+  const trouble = flat.value ? 'flat' : (body.trouble ?? null);
+  // The device knows better why it is slow than the readings do.
+  const known = trouble === null || trouble === 'slow' ? cameraProblem.value : '';
+  const reason = on ? known || describeTrouble(trouble) : '';
   if (help.value.progress !== progress || help.value.reason !== reason)
     help.value = progress === null && !reason ? noCameraHelp : { progress, reason };
 }
@@ -315,6 +329,7 @@ async function startCamera(): Promise<void> {
     hint.value = scripted?.hint ?? frame.state.hint;
     readyProgress.value = frame.state.readyProgress;
     updateHelp(bodyState());
+    test.note(frame);
     bodyLog.note(frame.state);
     frame.events.forEach(onMove);
   });
@@ -433,6 +448,7 @@ function updateHud(): void {
       quality: stage.getQualityInfo(),
       camera: running,
     });
+    test.update(diag.value, body, performance.now());
   }
   bodyLog.write(body, () => ({
     game: entry.id,
@@ -584,6 +600,10 @@ onMounted(async () => {
     void router.replace(setupRoute(entry.id)); // entered without choosing a camera
     return;
   }
+  // Before the scene is there: the sound can be switched off while the game still loads.
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
   try {
     const graphics = currentGraphics(route.query['graphics']);
     const s = await createStage(el, {
@@ -616,9 +636,6 @@ onMounted(async () => {
   if (disposed) return;
   canRetry.value = true;
   timer = setInterval(updateHud, 250);
-  window.addEventListener('keydown', onKey);
-  window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', onBlur);
   if (import.meta.env.DEV && route.query['e2e'] === '1') {
     void import('../dev/gameHook').then(({ installBodyHook }) => {
       if (disposed) return;
@@ -649,6 +666,7 @@ onMounted(async () => {
   }
   watchPhoneLink();
   watchApp();
+  stopTest = test.listen(inApp && source === 'webcam' ? getNativeLink() : null);
   await startCamera();
 });
 
@@ -662,6 +680,7 @@ onBeforeUnmount(() => {
   stopLinkWatch?.();
   wantView(false);
   stopAppWatch?.();
+  stopTest?.();
   phone.stop();
   camera?.stop();
   // The phone stays connected for the next game; "Change camera" ends it.
@@ -761,6 +780,16 @@ onBeforeUnmount(() => {
       >
         {{ showDiag ? 'Hide tracking' : 'Show tracking' }}
       </button>
+      <button
+        v-if="!keyboard"
+        class="small-button"
+        type="button"
+        data-testid="tracking-test-button"
+        :aria-pressed="trackingTestShown"
+        @click="showTrackingTest(!trackingTestShown)"
+      >
+        {{ trackingTestShown ? 'Hide test numbers' : 'Test numbers' }}
+      </button>
       <span v-if="recording" class="recording" data-testid="recording">Test is being recorded</span>
       <dl v-if="showDiag && diag" class="hud-details" data-testid="hud-details">
         <dt>screen</dt>
@@ -819,6 +848,15 @@ onBeforeUnmount(() => {
         </template>
       </dl>
     </div>
+    <TrackingTest v-if="!keyboard && trackingTestShown && state === 'running'" :lines="testLines" />
+    <p
+      v-if="cameraProblem && hint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
+      class="camera-notice"
+      data-testid="camera-notice"
+      role="status"
+    >
+      {{ cameraProblem }}
+    </p>
     <p v-if="round.phase === 'playing'" class="round-time" data-testid="round-time">
       <span class="time-value">{{ secondsLeft }}</span>
       <small data-testid="score">{{ score }} {{ scoreName }}</small>

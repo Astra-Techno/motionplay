@@ -10,6 +10,7 @@
  *
  * Never log tokens, SDP or ICE candidates.
  */
+import './zodConfig.js';
 import { z } from 'zod';
 import { TRACK_MAX_DATA_LENGTH, TRACK_MAX_DETECTIONS, TRACK_TASKS } from './trackCodec.js';
 

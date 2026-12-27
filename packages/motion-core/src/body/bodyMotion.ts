@@ -131,6 +131,16 @@ export interface BodyMotionOptions {
   readonly dancing?: boolean;
 }
 
+/** What a game can't do without, for the confidence number. */
+const SURE_OF = [
+  'leftShoulder',
+  'rightShoulder',
+  'leftHip',
+  'rightHip',
+  'leftWrist',
+  'rightWrist',
+] as const;
+
 export class BodyMotion {
   private readonly cfg: BodyConfig;
   private readonly mirror: boolean;
@@ -232,6 +242,7 @@ export class BodyMotion {
     // Kept through brief dropouts like the rest of the state; gone with the player.
     const placement = detection ? this.place(detection) : null;
     if (placement || this.state.hint === 'no_body') this.state = { ...this.state, placement };
+    if (detection) this.state = { ...this.state, confidence: this.confidence(detection) };
     if (!this.swings) return { state: this.state, events: frame.events };
     // Read even while the body is only half seen: the play record shows what was missing.
     const events = [...frame.events];
@@ -243,6 +254,12 @@ export class BodyMotion {
     }
     this.state = { ...this.state, batting: this.swings.getState() };
     return { state: this.state, events };
+  }
+
+  private confidence(d: BodyDetection): number {
+    let sum = 0;
+    for (const j of SURE_OF) sum += d.landmarks[BODY[j]]?.visibility ?? 0;
+    return sum / SURE_OF.length;
   }
 
   private read(detection: BodyDetection | null, timestampMs: TimestampMs): BodyFrame {
