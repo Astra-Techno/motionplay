@@ -32,6 +32,7 @@ import {
 import { volleyPlayer } from './player';
 import type { PoseRead } from './poses';
 import type { PlayerModel } from './model';
+import type { PersonData } from './person';
 import { ballTrail } from './trail';
 import { displayFont, whenFontReady } from './font';
 
@@ -107,7 +108,11 @@ export interface DanceView {
   readonly energy: number;
 }
 
-export function arena(stage: Stage, model: PlayerModel | null = null) {
+export function arena(
+  stage: Stage,
+  model: PlayerModel | null = null,
+  real: PersonData | null = null,
+) {
   const { scene, camera, keyLight, reducedMotion } = stage;
   const lite = stage.isLowDetail();
   stage.usePerspective();
@@ -981,7 +986,7 @@ export function arena(stage: Stage, model: PlayerModel | null = null) {
     }
   }
 
-  const hero = volleyPlayer(stage, model);
+  const hero = volleyPlayer(stage, model, real);
   let punch = 0,
     camY = 0,
     missAt = -10;
