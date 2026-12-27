@@ -62,6 +62,16 @@ test('camera play defaults to Easy, teaches the first dodge and keeps its own re
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('Enter');
   await expect(easy).toHaveAttribute('aria-pressed', 'true');
+  // With a remote: two rows up is who runs, and OK goes back to the start button.
+  const woman = page.getByTestId('sky-runner-woman');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByTestId('sky-runner-man')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(woman).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(woman).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('sky-start')).toBeFocused();
   await page.keyboard.press('Enter');
   const cue = page.getByTestId('sky-cue');
   await expect(cue).toHaveAttribute('data-timing', 'soon', { timeout: 12000 });
@@ -122,6 +132,11 @@ test('party mode: a named 60-second round, the results board, and the demo when 
   await page.getByTestId('sky-party').click();
   await expect(page.getByTestId('party-title')).toBeVisible();
   await expect(page.getByTestId('party-player')).toHaveText('Player 1');
+  // Who runs: one button on the party's start screen, kept for next time.
+  await expect(page.getByTestId('party-runner')).toHaveText('Runner: Man');
+  await page.getByTestId('party-runner').click();
+  await expect(page.getByTestId('party-runner')).toHaveText('Runner: Woman');
+  expect(await page.evaluate(() => localStorage.getItem('skybound.runner'))).toBe('woman');
   await page.getByTestId('party-type').click();
   await page.getByTestId('party-name-input').fill('Anu');
   await page.keyboard.press('Enter');

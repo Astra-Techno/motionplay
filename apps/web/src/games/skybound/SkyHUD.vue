@@ -9,7 +9,7 @@ import {
   type PanelRow,
 } from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
-import { easy, mode, modes, party, practice } from './mode';
+import { easy, mode, modes, party, practice, runners, who } from './mode';
 import PartyScreens from './PartyScreens.vue';
 const props = defineProps<{
   panel: readonly PanelRow[];
@@ -67,26 +67,37 @@ function selectMode(id: typeof mode.value) {
   mode.value = id;
   start.value?.focus({ preventScroll: true });
 }
+function selectRunner(id: typeof who.value) {
+  who.value = id;
+  start.value?.focus({ preventScroll: true });
+}
 // Remote arrows only belong to this menu while the runner is stopped.
 function navigate(e: KeyboardEvent) {
   if (!menu.value || !start.value || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented)
     return;
   const current = document.activeElement;
   if (current !== document.body && !menu.value.contains(current)) return;
-  const choices = Array.from(menu.value.querySelectorAll<HTMLButtonElement>('.modes button'));
-  const selected = choices.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
-  const focused = choices.findIndex((b) => b === current);
+  // From the top: who runs, how hard, and the start button.
+  const rows = ['.runners', '.modes']
+    .map((row) => Array.from(menu.value!.querySelectorAll<HTMLButtonElement>(row + ' button')))
+    .filter((row) => row.length);
+  const picked = (row: HTMLButtonElement[]) =>
+    row.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+  const at = rows.findIndex((row) => row.includes(current as HTMLButtonElement));
+  const row = rows[at] ?? rows[rows.length - 1] ?? [];
   let next: HTMLButtonElement | null | undefined;
-  // Above the first row is the kit's own menu button.
-  if (e.key === 'ArrowUp')
-    next =
-      focused >= 0 || (!choices.length && current === start.value)
-        ? document.querySelector<HTMLButtonElement>('.hud-toggle')
-        : (choices[selected] ?? start.value);
-  else if (e.key === 'ArrowDown') next = start.value;
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+  if (e.key === 'ArrowUp') {
+    const above = at < 0 ? rows.length - 1 : at - 1;
+    // Above the first row is the kit's own menu button.
+    if (at === 0 || !rows.length) next = document.querySelector<HTMLButtonElement>('.hud-toggle');
+    else next = rows[above]![picked(rows[above]!)] ?? start.value;
+  } else if (e.key === 'ArrowDown') {
+    const below = at < 0 ? undefined : rows[at + 1];
+    next = below ? below[picked(below)] : start.value;
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     const dir = e.key === 'ArrowLeft' ? -1 : 1;
-    next = choices[((focused < 0 ? selected : focused) + dir + choices.length) % choices.length];
+    const from = at < 0 ? picked(row) : row.indexOf(current as HTMLButtonElement);
+    next = row[(from + dir + row.length) % row.length];
   } else if ((e.key === 'Enter' || e.key === 'Select') && body.value && current === document.body) {
     start.value.click();
   } else return;
@@ -184,6 +195,19 @@ const charge = computed(() =>
           {{ camera }}
           <CameraHelp />
         </p>
+        <div class="runners" role="group" aria-label="Who runs">
+          <span>Runner</span>
+          <button
+            v-for="option in runners"
+            :key="option.id"
+            type="button"
+            :aria-pressed="who === option.id"
+            :data-testid="'sky-runner-' + option.id"
+            @click="selectRunner(option.id)"
+          >
+            {{ option.name }}
+          </button>
+        </div>
         <div v-if="!exhibition.on" class="modes" role="group" aria-label="Run difficulty">
           <button
             v-for="option in modes"
@@ -527,6 +551,34 @@ kbd {
   gap: 0.35em;
   padding: 0 0.45em;
   text-align: left;
+}
+/* Who runs: a small switch above the modes. */
+.runners {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  margin-bottom: 0.75em;
+}
+.runners span {
+  margin-right: 0.2em;
+  font-weight: 700;
+  color: #cfe0d6;
+}
+.intro .runners button {
+  min-width: 6.2em;
+  padding: 0.5em 1.1em;
+  border: 1px solid #87b8a199;
+  border-radius: 0.45em;
+  background: #0b2f31b3;
+  color: #f3f6ea;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.intro .runners button[aria-pressed='true'] {
+  border-color: #ffd36b;
+  background: #274a35;
+  color: #ffe29a;
 }
 .modes {
   display: grid;

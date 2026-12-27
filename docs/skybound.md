@@ -30,7 +30,7 @@ On the title or results screen, choose a mode with a click, a tap or the arrow k
 ## What runs where
 
 - `apps/web/src/games/skybound/run.ts` advances at 120 simulation steps per second. Contact depends on the runner's lateral position, foot height and head clearance throughout the obstacle's depth. An input alone cannot clear a hazard. The game uses authored collision bounds, gravity and a procedural skeletal fall.
-- `world.ts`, `valley.ts`, `boardwalk.ts`, `trackArt.ts` and `trails.ts` draw the curved bridge, scenery, obstacles, pickups and effects. The track and hazards share the same distance coordinate. The renderer reuses models after they pass behind the camera.
+- `world.ts`, `valley.ts`, `boardwalk.ts`, `trackArt.ts`, `props.ts` and `trails.ts` draw the curved bridge, scenery, obstacles, pickups and effects. The track and hazards share the same distance coordinate. The renderer reuses models after they pass behind the camera.
 - `moves.ts` works out how the runner moves, without drawing: a recorded run, and poses for standing, jumping, sliding, changing lanes and falling. `runner.ts` puts the turns on his 21 bones. `cast.ts` draws his sun shadow. See [the runner](#the-runner).
 - `SkyHUD.vue` and `game.ts` handle the title, controls, results, sound, scoring and game-kit integration. Fast keyboard starts are opt-in. The existing motion games retain their own session timing.
 
@@ -61,13 +61,25 @@ The scenery is made ahead of time, so a TV gets nearly the same picture as a fas
 
 ## The runner
 
-An invented man in a T-shirt, trousers and trail shoes. He is not a likeness of anyone.
+An invented man or an invented woman, both in a T-shirt, trousers and trail shoes. They are not likenesses of anyone. The **Runner** switch on the start screen picks who runs, and a button does the same in party mode; the choice is kept on the device (`who` in `mode.ts`). The second runner is loaded only when somebody picks them.
 
 - **Body, face, hair, clothes** come from MakeHuman's own free models (CC0 1.0), blended, dressed and recoloured by `scripts/skybound/person/`. The T-shirt is hung on him as cloth in Blender, so it falls in folds. The shade in the folds and under the chin is worked out once and stored in the corner colours. The hem flutters a little while he runs (`Breeze`).
 - **The run** is a recorded one, from the CMU motion capture database: one stride in 32 pictures (`art/run.json`). Everything else is posed in `moves.ts` and blended with it.
 - **His shadow** has his own shape on every device. `cast.ts` draws a light version of him (4,200 triangles) from the sun into a small picture, 128 dots wide on the TV setting, and lays it on the bridge.
 - **Cost:** 19,400 triangles and two drawing calls, the same speed as the cartoon courier before him in software drawing. The TV setting loads a smaller picture for him.
+- **The woman** is built by the same scripts (`person/woman.py`), does every move with the same recorded run, and has her own body lengths in `art/run-woman.json`. Her ponytail swings a little (`Breeze`). Her shirt is hung on a smoothed body, so that it bridges small hollows.
 - The head stays under the low gates in a slide, the feet stay on the boards and no move jumps: `tests/unit/skyboundRunner.test.ts` checks it.
+
+## The blocks and the coins
+
+A carved stone guardian to pass, a red log on stone cradles to jump, a timber gate to slide under, and heavy gold coins.
+
+- `scripts/skybound/props.py` shapes each block as a distance field, wears it down with noise and cracks, and works out its stone, wood, paint, moss, shade and sunlight once for every dot of one shared picture (`art/props.webp`, half size for low and TV). So the blocks need no lamp in the game. The guardian has 4,400 triangles; the log, beam and posts are built from flat faces and have under 800 together.
+- What tells the player what to do still glows: the arrows, the guardian's eyes and his gem (`trackArt.ts`). Colours are the ones from before: red to pass or jump, teal to slide under. At night a warm share is added, so the blocks stay as easy to see.
+- Each block lays its own shadow on the bridge, as a flat sheet from `art/props-shade.webp`. A guardian has one for each lane, cut off at the railing. The sheets disappear where live shadows take over.
+- The coins turn, so they are lit in the game: a gold picture that mirrors a painted sky (`art/gilt.webp`) and, except on low and TV, a relief.
+- **Cost:** the same speed as the blocks before them in software drawing.
+- `tests/unit/skyboundProps.test.ts` checks that every block fits the space the rules of the run give it.
 
 ## Rebuilding the original assets
 
@@ -84,9 +96,10 @@ python scripts/skybound/textures.py
 python scripts/skybound/leaves.py
 python scripts/skybound/sky.py
 python scripts/skybound/land.py 160
+python scripts/skybound/props.py      # needs scipy and scikit-image as well; about four minutes
 ```
 
-The runner needs the same Python modules and MakeHuman's data, which is not in this repository. It takes about 90 seconds.
+The runners need the same Python modules and MakeHuman's data, which is not in this repository. Each takes about 90 seconds. Add `man` or `woman` to build only one.
 
 ```bash
 npm pack ara3d-data@1.4.0 && mkdir -p /tmp/human && tar xzf ara3d-data-1.4.0.tgz -C /tmp/human

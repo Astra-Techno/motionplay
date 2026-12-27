@@ -2,7 +2,7 @@ import { watch } from 'vue';
 import { createMoti, defineGame, exhibition } from '@mp/game-kit';
 import { Run, cameraDelay, type Entity, type Effect } from './run';
 import { world } from './world';
-import { easy, mode, party, partyRemembered, practice } from './mode';
+import { easy, mode, party, partyRemembered, practice, who } from './mode';
 import { Demo } from './demo';
 import { lines } from './lines';
 import { IdleTimer } from './party';
@@ -266,6 +266,14 @@ export default defineGame({
       reset();
       view.draw(r, 0, true);
     });
+    // The start screens show the chosen runner at once; a failed load keeps the one there is.
+    const stopRunner = watch(who, (id) => {
+      idle.poke();
+      view.setRunner(id).then(
+        () => (game.phase === 'ready' ? view.draw(r, 0, true) : undefined),
+        () => (who.value = id === 'man' ? 'woman' : 'man'),
+      );
+    });
     // "Next player" on the results screen: show the start screen with a fresh runner.
     const stopResults = watch(
       () => partyState.results,
@@ -279,6 +287,7 @@ export default defineGame({
       moti.dispose();
       stopWatch();
       stopResults();
+      stopRunner();
       window.removeEventListener('keydown', poke, true);
       window.removeEventListener('pointerdown', poke, true);
     };

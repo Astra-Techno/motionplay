@@ -21,7 +21,7 @@ const ground = 0.03;
 /** Only the little camera sees the shadow's shape. */
 const hidden = 0x10000000;
 
-export function castShadow(stage: Stage, shape: Mesh) {
+export function castShadow(stage: Stage) {
   const { scene } = stage;
   const sun = new Vector3(toSun.x, toSun.y, toSun.z).normalize();
   const eye = new FreeCamera('Sun on the runner', new Vector3(), scene, false);
@@ -37,13 +37,10 @@ export function castShadow(stage: Stage, shape: Mesh) {
   flat.emissiveColor.setAll(1);
   flat.fogEnabled = false;
   flat.backFaceCulling = false;
-  shape.material = flat;
-  shape.layerMask = hidden;
-  shape.setEnabled(true);
   const size = stage.isLowDetail() ? 128 : 256;
   const map = new RenderTargetTexture('Runner shade', size, scene, { generateMipMaps: false });
   map.activeCamera = eye;
-  map.renderList = [shape];
+  map.renderList = [];
   map.clearColor = new Color4(0, 0, 0, 1);
   map.wrapU = map.wrapV = 0;
   map.getAlphaFromRGB = true;
@@ -93,6 +90,13 @@ export function castShadow(stage: Stage, shape: Mesh) {
   };
   patch.setEnabled(false);
   return {
+    /** Whose shadow it is. */
+    of(shape: Mesh) {
+      shape.material = flat;
+      shape.layerMask = hidden;
+      shape.setEnabled(true);
+      map.renderList = [shape];
+    },
     /** `strength` 0 hides it: over a gap, or where live shadows have taken over. */
     update(at: Vector3, strength: number) {
       show(strength > 0.01);

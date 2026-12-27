@@ -73,8 +73,8 @@ def group(n):
     return back[n]
 
 
-def build(outfit='male_casualsuit04', shoes='shoes02', hairdo='short01', brow='009'):
-    p = body(MIX)
+def build(outfit='male_casualsuit04', shoes='shoes02', hairdo='short01', brow='009', mix=MIX, height=1.77):
+    p = body(mix)
     p = curl(p)
     W = weights()
     G = np.zeros((len(p), len(NAMES)))
@@ -116,7 +116,7 @@ def build(outfit='male_casualsuit04', shoes='shoes02', hairdo='short01', brow='0
     J = np.stack([joint(p, HEAD[n] + '____head') for n in NAMES]) * 0.1
     J[0] = (joint(p, 'upperleg01.L____head') + joint(p, 'upperleg01.R____head')) * 0.05
     floor = parts['shoes']['p'][:, 1].min() * 0.1
-    tall = 1.77 / (parts['hair']['p'][:, 1].max() * 0.1 - floor)
+    tall = height / (parts['hair']['p'][:, 1].max() * 0.1 - floor)
     for q in parts.values():
         q['p'] = (q['p'] * 0.1 - [0, floor, 0]) * tall
         q['w'] /= q['w'].sum(1, keepdims=True) + 1e-9
@@ -183,7 +183,16 @@ def only(a, q, flat, grow=10):
     return a * m + np.array(flat, np.float32) * (1 - m)
 
 
-def atlas(size, parts, shoes='shoes02', hairdo='short01', brow='009'):
+def atlas(
+    size,
+    parts,
+    shoes='shoes02',
+    hairdo='short01',
+    brow='009',
+    tone=skin,
+    coat=outfit,
+    boots=(1.12, 1.0, 0.86),
+):
     A = np.zeros((size, size, 4), np.float32)
     rgb = lambda a: np.concatenate([a, np.ones_like(a[..., :1])], -1)
     br = im(f'eyebrows_eyebrow{brow}.png', 'RGBA')
@@ -192,11 +201,11 @@ def atlas(size, parts, shoes='shoes02', hairdo='short01', brow='009'):
     la[..., :3] = 0.02
     ey = im('eyes_darkbrown.png', 'RGBA')
     ey[..., 3] = 1
-    sk = skin()
+    sk = tone()
     flat = np.median(sk[int(0.3 * 2048) : int(0.4 * 2048), int(0.3 * 2048) : int(0.4 * 2048)], (0, 1))
     H = 2048
     fc = sk[int(round(0.17 * H)) : int(round(0.86 * H)), int(round(0.635 * H)) :]
-    of = outfit()
+    of = coat()
     hh = of.shape[0]
     of[int(0.965 * hh) :, int(0.8 * hh) :] = np.median(of[int(0.95 * hh) :, : int(0.05 * hh)], (0, 1))
     src = {
@@ -204,7 +213,7 @@ def atlas(size, parts, shoes='shoes02', hairdo='short01', brow='009'):
         'skin': rgb(only(sk, parts['skin'], flat)),
         'face': rgb(only(fc, parts['face'], flat)),
         'hair': hair(hairdo),
-        'shoes': rgb(np.clip(im(f'outfit_{shoes}.jpg') * [1.12, 1.0, 0.86], 0, 1)),
+        'shoes': rgb(np.clip(im(f'outfit_{shoes}.jpg') * list(boots), 0, 1)),
         'eyes': ey,
         'brows': br,
         'lashes': la,
@@ -546,14 +555,14 @@ def glb(m, J, path, thin):
     print(path, (28 + len(j) + len(buf)) // 1024, 'KB', len(m['t']), 'triangles')
 
 
-def pictures(parts, OUT):
-    a = atlas(2048, parts)
+def pictures(parts, OUT, name='runner', **look):
+    a = atlas(2048, parts, **look)
     hi = Image.fromarray((a * 255 + 0.5).astype('u1'))
-    hi.save(OUT + '/runner.webp', quality=86, method=6, exact=True)
-    hi.resize((1024, 1024), Image.BOX).save(OUT + '/runner-small.webp', quality=84, method=6, exact=True)
+    hi.save(f'{OUT}/{name}.webp', quality=86, method=6, exact=True)
+    hi.resize((1024, 1024), Image.BOX).save(f'{OUT}/{name}-small.webp', quality=84, method=6, exact=True)
 
 
-def movement(J, toe, kn, OUT):
+def movement(J, toe, kn, OUT, name='run', recording=True):
     C = canonical(J, toe, kn)
     q, h = recorded()
     par = dict(BONES)
@@ -566,8 +575,8 @@ def movement(J, toe, kn, OUT):
             joints=off,
             ankle=round(float(J[NAMES.index('footL')][1]), 4),
             ball=round(float(J[NAMES.index('toeL')][1]), 4),
-            run=(q * 32767).round().astype(int).reshape(len(q), -1).tolist(),
+            **(dict(run=(q * 32767).round().astype(int).reshape(len(q), -1).tolist()) if recording else {}),
         ),
-        open(OUT + '/run.json', 'w'),
+        open(f'{OUT}/{name}.json', 'w'),
         separators=(',', ':'),
     )

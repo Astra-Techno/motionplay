@@ -8,19 +8,12 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { boardwalk, lamps } from './boardwalk';
-import { loadTexture } from './valley';
-import rockUrl from './art/rock.webp';
+import { props } from './props';
+import { laneWidth } from './run';
 
 type Point = [number, number, number];
 const tau = Math.PI * 2;
 const sides = [-1, 1];
-const brass = 0xe68c25,
-  gilt = 0xffcb59,
-  cream = 0xffedaa,
-  jade = 0x127473,
-  patina = 0x10393b,
-  shadow = 0x192532,
-  red = 0xbc3427;
 const sin = Math.sin,
   cos = Math.cos;
 
@@ -146,30 +139,6 @@ class Batch {
   }
 }
 
-// Raised road edge with a spray of fan leaves curling out over the ravine.
-function bromeliad(a: Batch, x: number, y: number, z: number, r: number) {
-  for (let i = 0; i < 11; i++) {
-    const angle = i * 2.4,
-      dx = cos(angle) * r,
-      dz = sin(angle) * r;
-    const h = r * (0.5 + (i % 4) * 0.28);
-    const foot: Point = [x, y, z],
-      tip: Point = [x + dx, y + h * 0.8, z + dz];
-    const fold: Point = [x + dx * 0.45, y + h * 0.62, z + dz * 0.45];
-    for (const s of sides) {
-      const side: Point = [
-        x + dx * 0.48 + s * dz * 0.153,
-        y + h * 0.44,
-        z + dz * 0.48 - s * dx * 0.153,
-      ];
-      const points = [foot, side, tip, fold];
-      const c = i % 4 === 0 ? 0xff7022 : i % 3 === 0 ? 0xb6d343 : 0x4a9841;
-      a.face(points, c, s < 0 ? 0.8 : 1.11);
-      a.face(points, c, 1.13, true);
-    }
-  }
-}
-
 // Double chevrons share the same visual vocabulary, with direction as well as colour.
 function arrows(a: Batch, x: number, y: number, z: number, up: boolean, r: number) {
   const dy = up ? 1 : -1;
@@ -193,196 +162,7 @@ function arrows(a: Batch, x: number, y: number, z: number, up: boolean, r: numbe
   }
 }
 
-function guardian(a: Batch, light: Batch) {
-  // Tall, immovable basalt mask. Its forehead, nose and fangs have real depth.
-  a.block(0, 1.62, 0.12, 1.79, 3.1, 1.34, 0x493839, 0.087);
-  a.block(0, 0.13, 0, 2.04, 0.26, 1.6, patina, 0.049);
-  a.block(0, 0.32, 0, 1.95, 0.12, 1.54, brass, 0.028);
-  a.block(0, 0.51, 0, 1.86, 0.31, 1.46, red, 0.05);
-  a.block(0, 1.09, -0.57, 1.45, 0.94, 0.17, shadow, 0.02);
-  a.block(0, 1.68, -0.45, 1.55, 0.25, 0.59, red, 0.045);
-  a.block(0, 2.03, -0.45, 1.74, 0.56, 0.29, shadow, 0.035);
-  a.block(0, 2.39, -0.41, 1.92, 0.32, 0.6, red, 0.06);
-  a.block(0, 2.72, 0.01, 1.9, 0.46, 1.44, 0x752f25, 0.037);
-  a.block(0, 2.99, 0, 2.04, 0.15, 1.6, gilt, 0.035);
-  a.block(0, 3.22, 0, 0.6, 0.36, 1.53, 0x9e3327, 0.064);
-  for (const s of sides) {
-    a.block(0.655 * s, 3.16, 0, 0.65, 0.26, 1.48, 0x9e3327, 0.05);
-    a.block(0.655 * s, 3.297, 0, 0.578, 0.038, 1.37, brass, 0.007);
-    a.block(0.833 * s, 1.03, -0.42, 0.3, 1.31, 0.61, 0x893524, 0.036);
-    a.block(0.84 * s, 1.84, -0.35, 0.27, 0.9, 0.75, brass, 0.047);
-    a.seal(0.809 * s, 1.1, -0.73, 0.172, 0.116, gilt);
-    a.seal(0.809 * s, 1.1, -0.793, 0.09, 0.012, patina);
-    a.seal(0.41 * s, 2.007, -0.63, 0.185, 0.126, brass);
-    light.seal(0.41 * s, 2.007, -0.707, 0.113, 0.032, 0xff491a);
-    light.seal(0.41 * s, 2.007, -0.733, 0.054, 0.02, 0xffeb81, 8);
-    // Engraved ridges point towards the eye sockets.
-    a.face(
-      [
-        [0.15 * s, 2.08, -0.753],
-        [0.755 * s, 2.316, -0.754],
-        [0.788 * s, 2.414, -0.721],
-        [0.15 * s, 2.228, -0.781],
-      ],
-      gilt,
-      1,
-      s < 0,
-    );
-    for (const i of [0, 1, 2]) {
-      const x = s * (0.102 + i * 0.191);
-      a.block(x, 1.41, -0.67, 0.173, 0.25, 0.188, cream, 0.019);
-      a.block(x, 0.708, -0.667, 0.156, 0.166, 0.161, cream, 0.02);
-      a.block(s * (0.355 + i * 0.221), 2.733, -0.732, 0.112, 0.227, 0.068, brass, 0.014);
-    }
-    a.face(
-      [
-        [s * 0.395, 1.315, -0.749],
-        [s * 0.56, 1.315, -0.749],
-        [s * 0.464, 0.985, -0.719],
-      ],
-      cream,
-      1.03,
-      s > 0,
-    );
-  }
-  a.block(0, 2.02, -0.64, 0.326, 0.684, 0.306, brass, 0.055);
-  a.block(0, 1.792, -0.68, 0.42, 0.198, 0.236, gilt, 0.036);
-  a.seal(0, 2.775, -0.737, 0.309, 0.113, gilt, 8);
-  a.diamond(0, 2.775, -0.796, 0.223, 0.227, red);
-  light.diamond(0, 2.775, -0.799, 0.13, 0.13, 0xff8f21);
-}
-
-function hurdle(a: Batch, light: Batch) {
-  // Thick timber tied down with metal collars. Cross section in the YZ plane.
-  const count = 12;
-  function timber(x: number, w: number, r: number, c: number) {
-    for (let i = 0; i < count; i++) {
-      const ang = (i * tau) / count,
-        ang2 = ((i + 1) * tau) / count;
-      const at = (s: number, t: number): Point => [x + s * w * 0.5, 0.5 + r * cos(t), r * sin(t)];
-      a.face([at(-1, ang), at(1, ang), at(1, ang2), at(-1, ang2)], c, i % 2 ? 0.84 : 1);
-    }
-  }
-  timber(0, 7.19, 0.347, 0xa8451d);
-  for (const s of sides) {
-    for (const x of [0.67, 1.582, 2.918]) {
-      timber(x * s, 0.22, 0.377, red);
-      timber((x + 0.089) * s, 0.047, 0.394, gilt);
-      timber((x - 0.089) * s, 0.047, 0.394, gilt);
-    }
-    a.block(3.283 * s, 0.5, 0, 0.54, 1, 0.795, 0x793821, 0.058);
-    a.block(3.283 * s, 0.847, 0, 0.561, 0.128, 0.8, gilt, 0.024);
-    a.block(3.283 * s, 0.14, 0, 0.561, 0.128, 0.8, brass, 0.024);
-  }
-  for (const x of [-2.25, 0, 2.25]) {
-    a.block(x, 0.505, -0.13, 1.057, 0.972, 0.474, brass, 0.061);
-    a.block(x, 0.505, -0.211, 0.975, 0.874, 0.343, patina, 0.048);
-    arrows(light, x, 0.443, -0.393, true, 0.914);
-  }
-}
-
 const crownY = 3.6;
-function arch(posts: Batch, beam: Batch, light: Batch) {
-  for (const s of sides) {
-    const x = s * 3.476;
-    posts.block(x, 1.8, 0, 0.24, 3.6, 0.987, 0x98724e, 0.035);
-    for (const y of [0.18, 0.93, 2.4, 3.34]) {
-      posts.block(x, y, 0, 0.246, 0.244, 1.142, jade, 0.024);
-      posts.block(x, y + 0.118, 0, 0.246, 0.056, 1.142, gilt, 0.01);
-    }
-    bromeliad(posts, x, 3.46, 0, 0.35);
-  }
-  beam.block(0, 2.36 - crownY, 0, 6.93, 2.48, 0.89, patina, 0.1);
-  beam.block(0, 1.245 - crownY, 0, 6.94, 0.33, 1.12, jade, 0.04);
-  beam.block(0, 1.431 - crownY, 0, 6.94, 0.1, 1.05, gilt, 0.024);
-  beam.block(0, 3.45 - crownY, 0, 6.94, 0.3, 1.15, 0xbf965d, 0.044);
-  beam.block(0, 3.269 - crownY, 0, 6.94, 0.088, 1.08, brass, 0.015);
-  for (const x of [-2.25, 0, 2.25]) {
-    beam.seal(x, 2.36 - crownY, -0.463, 0.793, 0.09, brass, 12);
-    beam.seal(x, 2.36 - crownY, -0.524, 0.711, 0.064, 0x08323b, 12);
-    arrows(light, x, 2.46 - crownY, -0.567, false, 1.232);
-    for (const s of sides) {
-      beam.block(x + s * 0.906, 2.35 - crownY, -0.461, 0.204, 1.68, 0.151, jade, 0.033);
-      for (const h of [1.78, 2.35, 2.92]) {
-        beam.diamond(x + s * 0.906, h - crownY, -0.554, 0.085, 0.163, gilt);
-      }
-    }
-  }
-}
-
-function sun(a: Batch) {
-  a.seal(0, 0, 0, 0.32, 0.079, 0xfba329, 20);
-  a.seal(0, 0, 0, 0.265, 0.101, 0xed8011, 16);
-  a.seal(0, 0, 0, 0.141, 0.117, gilt, 12);
-  for (const s of sides) {
-    // The sloped milled rim produces a travelling specular highlight.
-    const rim = (k: number, outer: boolean): Point => {
-      const r = outer ? 0.32 : 0.263,
-        phi = (tau * k) / 20;
-      return [cos(phi) * r, sin(phi) * r, s * (outer ? 0.0395 : 0.062)];
-    };
-    for (let k = 0; k < 20; k++) {
-      a.face(
-        [rim(k, true), rim(k + 1, true), rim(k + 1, false), rim(k, false)],
-        cream,
-        1.11,
-        s > 0,
-      );
-    }
-    const z = s * 0.06;
-    for (let k = 0; k < 8; k++) {
-      const t = (tau * k) / 8;
-      const at = (r: number, o: number): Point => [r * cos(t + o), r * sin(t + o), z];
-      a.face([at(0.131, -0.275), at(0.245, 0), at(0.131, 0.275)], gilt, 1.3, s > 0);
-    }
-    a.face(
-      [
-        [-0.079, 0, z],
-        [0, -0.096, z],
-        [0.079, 0, z],
-        [0, 0.096, z],
-      ],
-      0xffffc9,
-      1.3,
-      s > 0,
-    );
-  }
-}
-
-// Project soft grounding onto the moving deck, including on the low tier
-// where shadow maps are off. The fringe tapers towards the parapets.
-function shade(
-  stage: Stage,
-  ink: StandardMaterial,
-  halfWidth: number,
-  halfDepth: number,
-  strength: number,
-) {
-  const mesh = new Mesh('ground shade', stage.scene);
-  const data = new VertexData();
-  const p: number[] = [],
-    indices: number[] = [],
-    colors: number[] = [];
-  const xs = [-1, -0.79, 0, 0.79, 1],
-    zs = [-1, -0.69, -0.36, 0, 0.36, 0.69, 1];
-  for (const z of zs) {
-    for (const x of xs) {
-      const k = p.length / 3;
-      p.push(x * halfWidth, 0.023, z * halfDepth);
-      const alpha = (1 - x ** 8) * (1 - z * z) ** 1.4;
-      colors.push(0.073, 0.056, 0.105, alpha * strength);
-      if (x > -1 && z > -1) indices.push(k - 6, k - 5, k, k - 6, k, k - 1);
-    }
-  }
-  data.indices = indices;
-  data.positions = p;
-  data.colors = colors;
-  data.applyToMesh(mesh);
-  mesh.material = ink;
-  mesh.hasVertexAlpha = true;
-  mesh.isVisible = false;
-  return mesh;
-}
 
 /** A soft halo round every lamp and its warm patch on the boards. Added to the picture, no lamps
  * for the renderer to count. */
@@ -443,56 +223,41 @@ function lampLight(stage: Stage) {
 
 /** Immutable geometry per prop. Factories allocate transforms and GPU instances for the course pool. */
 export async function trackArt(stage: Stage) {
-  const stone = new StandardMaterial('travertine', stage.scene);
-  const carved = loadTexture(stage, rockUrl, 4);
-  carved.level = 1.5;
-  stone.diffuseTexture = carved;
-  stone.specularColor.setAll(0.06);
-  // The sun stands ahead, so what faces the player lives on skylight: let it have more of it.
-  stone.diffuseColor.setAll(1.7);
-  stone.emissiveColor.setAll(0.14);
-  const metal = new StandardMaterial('gold', stage.scene);
-  metal.specularColor.set(1, 0.83, 0.29);
-  metal.specularPower = 23;
-  metal.emissiveColor.set(0.52, 0.36, 0.026);
+  const block = await props(stage);
   const light = new StandardMaterial('sunfire', stage.scene);
   light.disableLighting = true;
   light.emissiveColor.setAll(1.28);
-  const ink = new StandardMaterial('sun occlusion', stage.scene);
-  ink.disableLighting = true;
-  ink.emissiveColor.setAll(1);
-  ink.alpha = 0.9;
-
-  const mask = new Batch(),
-    eyes = new Batch(),
-    log = new Batch(),
-    jump = new Batch();
-  const supports = new Batch(),
-    crossbar = new Batch(),
-    duck = new Batch(),
-    token = new Batch();
-  guardian(mask, eyes);
-  hurdle(log, jump);
-  arch(supports, crossbar, duck);
-  sun(token);
+  // What glows on the blocks: the guardian's eyes and gem, and the arrows that say what to do.
+  const eyes = new Batch(),
+    jump = new Batch(),
+    duck = new Batch();
+  for (const s of sides) {
+    eyes.seal(0.41 * s, 1.99, -0.685, 0.118, 0.07, 0xff491a, 16);
+    eyes.seal(0.41 * s, 1.99, -0.722, 0.056, 0.02, 0xffeb81, 12);
+  }
+  eyes.diamond(0, 2.775, -0.803, 0.115, 0.115, 0xff8f21);
+  for (const x of [-2.25, 0, 2.25]) {
+    arrows(jump, x, 0.443, -0.422, true, 0.86);
+    arrows(duck, x, 2.43 - crownY, -0.532, false, 1.16);
+  }
 
   /** Every copy of a solid prop, for shadows and mirrors: they have to be told of each. */
   const copies: InstancedMesh[] = [];
-  const prop = (name: string, body: Batch, signs?: Batch, contact?: Mesh, material = stone) => {
-    const base = body.build(stage, name, material);
-    const emblem = signs?.build(stage, name + '-mark', light);
-    return () => {
-      const group = new TransformNode(name, stage.scene);
-      const copy = base.createInstance(name);
-      copy.parent = group;
-      if (material === stone) copies.push(copy);
-      if (emblem) emblem.createInstance(name + '-mark').parent = group;
-      if (contact) contact.createInstance('ground shade').parent = group;
-      return group;
-    };
+  const shades: InstancedMesh[] = [];
+  const put = (group: TransformNode, mesh: Mesh, solid = true) => {
+    const copy = mesh.createInstance(mesh.name);
+    copy.parent = group;
+    if (solid) copies.push(copy);
+    return copy;
   };
-  const posts = prop('posts', supports, undefined, shade(stage, ink, 3.38, 1.87, 0.41));
-  const beam = prop('lintel', crossbar, duck);
+  const lay = (group: TransformNode, name: string) => {
+    const sheet = put(group, block.part('shade ' + name), false);
+    shades.push(sheet);
+    return sheet;
+  };
+  const watch = eyes.build(stage, 'guardian eyes', light),
+    up = jump.build(stage, 'jump arrows', light),
+    down = duck.build(stage, 'duck arrows', light);
   const road = boardwalk(stage);
   const glass = new Batch();
   for (const { x, y, z } of lamps) glass.block(x, y, z, 0.13, 0.25, 0.13, 0xffc56b, 0.02);
@@ -525,15 +290,45 @@ export async function trackArt(stage: Stage) {
     },
     tile: stretch(road.near),
     distantTile: stretch(road.far),
-    barrier: prop('mask', mask, eyes, shade(stage, ink, 1.4, 1.57, 0.83)),
-    hurdle: prop('jump', log, jump, shade(stage, ink, 3.38, 0.996, 0.7)),
+    /** The colour of the day, how strong the sun's shadows are (0 with live ones), and night. */
+    setLight: block.setLight,
+    /** The guardian and its shade for each lane, since no shade falls beside the bridge. */
+    barrier() {
+      const group = new TransformNode('guardian', stage.scene);
+      put(group, block.part('guardian'));
+      put(group, watch, false);
+      const lanes = [-1, 0, 1].map((lane) => lay(group, 'guardian ' + lane));
+      group.metadata = {
+        lane(x: number) {
+          const at = Math.round(x / laneWidth) + 1;
+          lanes.forEach((sheet, i) => sheet.setEnabled(i === at));
+        },
+      };
+      return group;
+    },
+    hurdle() {
+      const group = new TransformNode('log', stage.scene);
+      put(group, block.part('log'));
+      put(group, up, false);
+      lay(group, 'log 0');
+      return group;
+    },
     overhang() {
-      const group = posts();
-      const header = beam();
+      const group = new TransformNode('gate', stage.scene);
+      for (const s of sides) {
+        const post = put(group, block.part('post'));
+        post.position.x = 3.476 * s;
+        post.scaling.x = s;
+      }
+      lay(group, 'gate 0');
+      const header = new TransformNode('lintel', stage.scene);
+      put(header, block.part('beam'));
+      put(header, down, false);
       header.position.y = crownY;
       header.parent = group;
       return group;
     },
-    coin: prop('sun', token, undefined, undefined, metal),
+    coin: () =>
+      put(new TransformNode('coin', stage.scene), block.coin, false).parent as TransformNode,
   };
 }

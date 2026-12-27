@@ -1,7 +1,7 @@
-"""Skybound's runner: a man from MakeHuman's free parts, his shirt hung on him as cloth, the shade in
-his folds, a skeleton of 21 bones, a light shape for his shadow and the recorded run.
-Run: MAKEHUMAN=path/to/ara3d-data/package python scripts/skybound/person/build.py
-(needs `pip install bpy==5.3.1 pillow` and `npm pack ara3d-data@1.4.0`, unpacked). About 90 seconds."""
+"""Skybound's runners: a man and a woman from MakeHuman's free parts, their shirts hung on them as
+cloth, the shade in the folds, a skeleton of 21 bones, a light shape for the shadow and the recorded run.
+Run: MAKEHUMAN=path/to/ara3d-data/package python scripts/skybound/person/build.py [man] [woman]
+(needs `pip install bpy==5.3.1 pillow` and `npm pack ara3d-data@1.4.0`, unpacked). About 90 seconds each."""
 
 import sys
 from pathlib import Path
@@ -27,9 +27,9 @@ def thin(o, r, name=None):
     return q
 
 
-def shirt(parts, frames=60, loose=1.24):
+def shirt(parts, frames=60, loose=1.24, upper=lambda u: u[1] > 0.59, soften=0):
     q = parts['outfit']
-    top = [all(q['uv'][i][1] > 0.59 for i in f) for f in q['fu']]
+    top = [all(upper(q['uv'][i]) for i in f) for f in q['fu']]
 
     def sub(keep):
         return dict(
@@ -48,7 +48,7 @@ def shirt(parts, frames=60, loose=1.24):
     P = parts['skin']['p']
     bodyf = [f for f in F if P[f][:, 1].min() > 0.55 and B['regions'][f[0]] != 255]
 
-    def solid(name, p, f, thick):
+    def solid(name, p, f, thick, soften=0):
         me = bpy.data.meshes.new(name)
         u = np.unique(np.concatenate(f))
         n = -np.ones(len(p), int)
@@ -56,13 +56,16 @@ def shirt(parts, frames=60, loose=1.24):
         me.from_pydata(p[u].tolist(), [], [n[g].tolist() for g in f])
         o = bpy.data.objects.new(name, me)
         sc.collection.objects.link(o)
+        if soften:  # cloth bridges small hollows instead of drawing them
+            m = o.modifiers.new('soft', 'SMOOTH')
+            m.factor, m.iterations = 0.6, soften
         m = o.modifiers.new('c', 'COLLISION')
         o.collision.thickness_outer = thick
         o.collision.cloth_friction = 6
         return o
 
-    solid('body', P, bodyf, 0.004)
-    solid('legs', q['p'], legs['f'], 0.004)
+    solid('body', P, bodyf, 0.004 if not soften else 0.012, soften)
+    solid('legs', q['p'], legs['f'], 0.004 if not soften else 0.009)
     p = q['p'].copy()
     u = np.unique(np.concatenate(tee['f']))
     y = p[u][:, 1]
@@ -126,10 +129,11 @@ def shirt(parts, frames=60, loose=1.24):
     return out, legs
 
 
-if __name__ == '__main__':
+def make(out, name, run, figure=None, look=None, cut=None, swing=None):
+    """One runner: `figure` for man.build, `look` for man.atlas, `cut` for the shirt."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    parts, J, toe, kn = build()
-    o, legs = shirt(parts)
+    parts, J, toe, kn = build(**(figure or {}))
+    o, legs = shirt(parts, **(cut or {}))
     parts['outfit'] = legs
     order = ['outfit', 'shoes', 'skin', 'face', 'eyes', 'hair', 'brows', 'lashes']
     m = extract(
@@ -153,6 +157,8 @@ if __name__ == '__main__':
     m['ao'] = np.where(cloth_, m['ao'] * np.clip(1 - cv * 1.6, 0.6, 1.35), m['ao'])
     y = m['p'][:, 1]
     m['flap'] = np.where(m['tag'] == 'tee', np.clip((1.28 - y) / 0.38, 0, 1) ** 1.5, 0)
+    if swing:
+        m['flap'] = np.where(m['tag'] == 'hair', swing(m['p'], J[NAMES.index('head')]), m['flap'])
     low = extract(
         [thin(o, 0.045, 'tee')]
         + joined(
@@ -161,6 +167,16 @@ if __name__ == '__main__':
             {'outfit': 0.35, 'shoes': 0.08, 'skin': 0.12, 'face': 0.12, 'hair': 0.06},
         )
     )
-    glb(m, J, OUT + '/runner.glb', low)
-    pictures(parts, OUT)
-    movement(J, toe, kn, OUT)
+    glb(m, J, f'{out}/{name}.glb', low)
+    pictures(parts, out, name, **(look or {}))
+    movement(J, toe, kn, out, run, recording=run == 'run')
+
+
+if __name__ == '__main__':
+    who = sys.argv[1:] or ['man', 'woman']
+    if 'man' in who:
+        make(OUT, 'runner', 'run')
+    if 'woman' in who:
+        import woman
+
+        make(OUT, 'runner-woman', 'run-woman', woman.FIGURE, woman.LOOK, woman.CUT, woman.swing)

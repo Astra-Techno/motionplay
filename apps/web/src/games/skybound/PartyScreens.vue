@@ -16,7 +16,7 @@ import {
 } from '@mp/game-kit';
 import { Greeter } from './greeter';
 import { laneEdge, partySeconds } from './run';
-import { mode } from './mode';
+import { mode, runners, who } from './mode';
 import {
   board,
   clearNight,
@@ -580,6 +580,14 @@ const figure =
             @click="retakePhoto"
           >
             {{ partyState.photo ? 'Retake photo' : 'Take photo' }}
+          </button>
+          <button
+            type="button"
+            class="chip"
+            data-testid="party-runner"
+            @click="who = who === 'man' ? 'woman' : 'man'"
+          >
+            Runner: {{ runners.find((it) => it.id === who)!.name }}
           </button>
         </div>
         <div class="actions" data-row>
