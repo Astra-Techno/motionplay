@@ -110,6 +110,8 @@ sh('settings put global window_animation_scale 0; settings put system screen_off
 sh('input keyevent 82; wm dismiss-keyguard');
 // Android's own "Viewing full screen" hint, once per device, would take the keys.
 sh('settings put secure immersive_mode_confirmations confirmed');
+// So would "Pixel Launcher isn't responding" on a slow test computer.
+sh('settings put global hide_error_dialogs 1');
 console.log(adb('install', '-r', 'motionplay-update-old.apk').trim());
 if (installed() === promised) throw new Error('both apps are the same');
 
