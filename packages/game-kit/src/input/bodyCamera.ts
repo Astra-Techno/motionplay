@@ -52,6 +52,8 @@ export interface BodyCamera {
   setBattingSide(side: BodySide | null): void;
   /** Keep following the current player only, so people walking past are ignored. */
   lockPlayer(): void;
+  /** This device's own tracker falls behind: from now on it looks for one person only. */
+  followOne(): void;
   /** Let someone else become the player again. */
   unlockPlayer(): void;
   getPlayerLock(): PlayerLockView;
@@ -130,6 +132,7 @@ export function createBodyCamera(
   });
   let timer: ReturnType<typeof setInterval> | null = null;
   let stopped = false;
+  let one = false;
   const isStopped = (): boolean => stopped;
 
   function release(): void {
@@ -256,6 +259,11 @@ export function createBodyCamera(
     getState: () => tracking.getState(),
     recentre: () => tracking.recentre(),
     setBattingSide: (side) => tracking.setBattingSide(side),
+    followOne(): void {
+      if (one) return;
+      one = true;
+      if (native) nativeLink?.send({ t: 'people', max: 1 });
+    },
     lockPlayer: () => tracking.lockPlayer(),
     unlockPlayer: () => tracking.unlockPlayer(),
     getPlayerLock: () => tracking.getPlayerLock(),

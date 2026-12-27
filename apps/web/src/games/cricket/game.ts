@@ -20,6 +20,7 @@ import { ground } from './ground';
 import { hud, type Trace } from './hud';
 import { Over, ballsInTest, runUpMs, strikeMs, type BallResult } from './over';
 import { settings } from './settings';
+import { PaceMeter } from './pace';
 import { Steady } from './steady';
 import CricketHUD from './CricketHUD.vue';
 
@@ -103,6 +104,7 @@ export default defineGame({
     const stance = new Steady<BodySide>(900);
     const hands = new Steady<typeof hud.hands>(600);
     const bat = new Steady<BatLook>(700);
+    const pace = new PaceMeter();
     /** Readings of the round, and those with a real bat in them. */
     let reads = { all: 0, bat: 0, last: 0, lastBat: 0 };
     let wasPaused = false;
@@ -170,7 +172,12 @@ export default defineGame({
       over = new Over(
         { side: hud.side, pace: settings.pace, delay: body ? settings.delay : 0 },
         {
-          swing: (off, inMs, stroke) => view.swing(over, off, inMs, stroke),
+          swing(off, inMs, stroke) {
+            // Two or three readings a second: hands on their way back look like a swing. Nobody
+            // wants to see him strike while the bowler still runs in.
+            const early = over?.phase === 'wait' || over?.phase === 'runup';
+            if (!(pace.slow && early)) view.swing(over, off, inMs, stroke);
+          },
           release: () => game.playSound('whoosh', { volume: 0.3, rate: 0.8 }),
           bounce: () => game.playSound('thunk', { volume: 0.45, rate: 1.3 }),
           hit(r) {
@@ -186,7 +193,7 @@ export default defineGame({
           },
           result(r) {
             if (r.verdict === 'missed') game.playSound('groan', { volume: 0.55 });
-            open.push({ n: r.n, until: r.arrival + r.delay + 1200 });
+            open.push({ n: r.n, until: r.arrival + r.delay + 1200 + over!.camera.ageMs });
             show(r);
           },
         },
@@ -213,7 +220,7 @@ export default defineGame({
           at: onTest(m.atMs),
           side: m.side,
           path: m.path ?? '',
-          stroke: m.stroke ?? null,
+          stroke: pace.slow ? null : (m.stroke ?? null),
           power: () => {
             const live = game.player.batting?.swing;
             return live && live.id === m.id ? live.power : first;
@@ -249,6 +256,7 @@ export default defineGame({
       if (over.phase === 'wait' || (over.phase === 'runup' && over.age < 400)) {
         over.side = hud.side = sideNow();
       }
+      if (body) over.camera = pace.read();
       over.advance(ms);
       if (body) {
         turned = Math.max(turned, player.batting?.turned ?? 0);
@@ -280,10 +288,11 @@ export default defineGame({
     });
     game.onAnyFrame((ms, player) => {
       pressed += ms;
+      pace.update(player.batting?.readings.at(-1)?.t, performance.now());
       const side = player.batting?.side;
       if (side) stance.update(side, ms);
       hud.hands = hands.update(player.batting?.hands ?? 'no_body', ms);
-      hud.bat = bat.update(player.batting?.bat?.look ?? 'off', ms);
+      hud.bat = bat.update(pace.slow ? 'off' : (player.batting?.bat?.look ?? 'off'), ms);
       hud.sideKnown = settings.hand !== 'auto' || stance.value !== null;
       sayOnScreen();
       if (game.phase === 'playing') return;
@@ -324,7 +333,7 @@ export default defineGame({
         over: hud.show ? demo.over : between && !hud.results ? null : over,
         side: hud.show ? demo.over.side : hud.side,
         preview: between && !hud.show,
-        bat: hud.show ? null : game.player.batting?.bat,
+        bat: hud.show || pace.slow ? null : game.player.batting?.bat,
       });
     }
     /** The big screen in the stadium: large enough to read from the back of a hall. */

@@ -462,6 +462,16 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     right: 3.75vw;
   }
 }
+/* There the open menu lay on the QR code of the swing details: it goes along the bottom instead. */
+@media (max-height: 500px) and (orientation: landscape) {
+  [data-game='cricket']:has(.cr.results) .hud-toggle + .hud:not(.collapsed) {
+    top: auto;
+    bottom: 2vh;
+    flex-direction: row;
+    align-items: center;
+    padding: 0.5em;
+  }
+}
 /* The kit's camera box and hint line wait a moment, so that a few lost readings do not make them
    jump in and out; without a picture (a phone sends only points) there is no box at all. */
 [data-game='cricket'] .camera-sink.setup-preview:empty {

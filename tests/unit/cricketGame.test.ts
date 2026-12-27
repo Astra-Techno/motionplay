@@ -94,7 +94,7 @@ async function playTest(
   late: number,
   swingsAt: (ball: number) => boolean,
   lag = 110,
-  every = 47,
+  every: number | readonly number[] = 47,
   lost: (n: number) => boolean = () => false,
 ) {
   const { r, stop } = await start(true);
@@ -103,6 +103,7 @@ async function playTest(
   let planned = 0;
   let nextPose = 0;
   let count = 0;
+  let taken = 0;
   const rnd = seeded(9);
   handsShown.clear();
   const waiting: { at: number; pose: ReturnType<typeof batter> }[] = [];
@@ -115,7 +116,7 @@ async function playTest(
       if (swingsAt(hud.ball)) swingFrom = clock + runUpMs + flightMs.slow + late - 1000;
     }
     if (clock >= nextPose) {
-      nextPose = clock + every; // 47: about 21 readings a second
+      nextPose = clock + (typeof every === 'number' ? every : every[taken++ % every.length]!); // 47: about 21 readings a second
       const ms = swingFrom === null ? -1 : clock - swingFrom;
       const pose =
         ms >= 0 && ms < 1500
@@ -170,6 +171,28 @@ describe('Six Ball Challenge', () => {
       expect(hud.rows[0]!.said.rate).toBeLessThan(9);
       expect([...handsShown]).toEqual([side]);
     }
+  });
+
+  it('is playable on a phone that plays alone, with two to five late readings a second', async () => {
+    for (const [every, lag] of [
+      [210, 250],
+      [300, 300],
+      [400, 350],
+      [480, 450],
+      [560, 600],
+      [[60, 90, 520, 70, 80, 640, 110], 350],
+    ] as const)
+      for (const side of ['right', 'left'] as const) {
+        settings.delay = 90;
+        await playTest({ side, noise: 1.5 }, 80, () => true, lag, every);
+        const hits = hud.rows.filter((b) => b.result.verdict !== 'missed');
+        expect(hits.length, `${String(every)} ms apart\n${hud.record}`).toBeGreaterThanOrEqual(5);
+      }
+  }, 60_000);
+
+  it('waits for a slow camera, but a ball nobody swings at is still missed', async () => {
+    await playTest({ noise: 1.5 }, 80, () => false, 450, 480);
+    expect(hud.rows.map((b) => b.result.verdict)).toEqual(Array(6).fill('missed'));
   });
 
   it('explains the balls nobody swung at, and a player who swings late learns the delay', async () => {

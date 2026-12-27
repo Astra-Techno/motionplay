@@ -33,8 +33,13 @@ export interface SwingConfig {
   readonly fewSpeed: number;
   /** How much faster the hands really were than few readings show. */
   readonly fewPeak: number;
-  /** A swing is looked for over this window; it also bridges readings lost to blur. */
+  /**
+   * A swing is looked for over this window; it also bridges readings lost to blur. A camera whose
+   * readings are far apart gets a longer one: two readings have to fit in, or nothing ever moves.
+   */
   readonly windowMs: number;
+  /** A swing takes no longer than this: a longer step between two readings held some waiting. */
+  readonly swingMs: number;
   /** One reading may jump; a swing needs two steps, or one that took at least this long. */
   readonly singleStepMs: number;
   /** The bat meets the ball when the hands have travelled this far. */
@@ -67,6 +72,7 @@ export const defaultSwingConfig: SwingConfig = Object.freeze({
   fewSpeed: 2,
   fewPeak: 1.35,
   windowMs: 420,
+  swingMs: 250,
   singleStepMs: 85,
   contactTravel: 0.8,
   followMs: 300,
@@ -134,6 +140,25 @@ interface Point {
   readonly apart: boolean;
 }
 
+/** Readings farther apart than this do not belong to one movement. */
+const slowestMs = 1000;
+const longestWindowMs = 1300;
+/** Hands that came this far (arm lengths) swung, whatever the bat seems to do. */
+const surelyTravel = 1;
+/** From this time between two readings on the end of a swing counts too, and how long it is over. */
+const farApartMs = 180;
+const finishMs = 170;
+
+/** The best way the hands came to where they are now. */
+interface Stretch {
+  readonly speed: number;
+  readonly travel: number;
+  readonly from: Point | null;
+  readonly steps: number;
+  /** The longest time between two of its readings. */
+  readonly longestMs: number;
+}
+
 type P3 = { x: number; y: number; z: number };
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const length = (a: P3, b: P3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -168,6 +193,8 @@ export class SwingReader {
   private readonly bat: BatReader;
   /** Usual time between two readings, ms; slow to follow. */
   private every = 47;
+  /** The last few times between two readings, for a camera that is really slow. */
+  private gaps: number[] = [];
 
   constructor(
     private readonly mirror = true,
@@ -196,9 +223,12 @@ export class SwingReader {
   /** One reading; `d` is null when the player was not found. Returns a swing once, as it starts. */
   update(d: BodyDetection | null, t: TimestampMs): Swing | null {
     if (!(t > this.lastT)) return null;
-    if (t - this.lastT < 400) this.every += (t - this.lastT - this.every) * 0.12;
+    const gap = t - this.lastT;
+    if (gap < 400) this.every += (gap - this.every) * 0.12;
+    if (gap < slowestMs) this.gaps = [...this.gaps.slice(-6), gap];
     this.lastT = t;
-    this.bat.update(d, t, t - this.firedAt < 900 || (this.readings.at(-1)?.speed ?? 0) > 1.5);
+    const quick = t - this.firedAt < 900 || (this.readings.at(-1)?.speed ?? 0) > 1.5;
+    this.bat.update(d, t, quick, this.paceMs());
     const w = d?.worldLandmarks;
     if (!d || !w || w.length < 33) {
       this.note(t, 'no_body', 0, 0);
@@ -231,7 +261,8 @@ export class SwingReader {
           : rw;
     const apart = left && right && length(lw, rw) / arm > this.cfg.apartMax;
     const point: Point = { t, x: hand.x / arm, y: hand.y / arm, z: hand.z / arm, apart };
-    this.points = this.points.filter((p) => t - p.t <= this.cfg.windowMs);
+    const windowMs = this.windowMs();
+    this.points = this.points.filter((p) => t - p.t <= windowMs);
     this.points.push(point);
     this.readStance(ls, rs, point, arm);
     const found = this.look();
@@ -285,29 +316,39 @@ export class SwingReader {
   }
 
   /** The best stretch that ends at the newest reading. */
-  private look(): { speed: number; travel: number; from: Point | null; steps: number } {
+  private look(): Stretch {
     const side = this.chosen ?? this.side ?? 'right';
     const now = this.points.at(-1)!;
     let from: Point | null = null;
     let travel = 0;
     let best = 0;
     let steps = 0;
+    let tookMs = 1;
+    /** Time since a point, each long step counted as no more than a swing. */
+    let since = 0;
+    let widest = 0;
+    let longestMs = 0;
     for (let i = this.points.length - 2; i >= 0; i--) {
       const p = this.points[i]!;
+      const step = this.points[i + 1]!.t - p.t;
+      since += Math.min(step, this.cfg.swingMs);
+      widest = Math.max(widest, step);
       const d = drive(now.x - p.x, now.y - p.y, now.z - p.z, side);
       // Waiting before the swing must not make it look slow.
-      const value = d - ((now.t - p.t) / 1000) * 1.2;
+      const value = d - (since / 1000) * 1.2;
       if (value <= best) continue;
       best = value;
       from = p;
       travel = d;
       steps = this.points.length - 1 - i;
+      tookMs = since;
+      longestMs = widest;
     }
-    if (!from) return { speed: 0, travel: 0, from: null, steps: 0 };
-    return { speed: (travel / (now.t - from.t)) * 1000, travel, from, steps };
+    if (!from) return { speed: 0, travel: 0, from: null, steps: 0, longestMs: 0 };
+    return { speed: (travel / tookMs) * 1000, travel, from, steps, longestMs };
   }
 
-  private decide(f: ReturnType<SwingReader['look']>, t: number): Swing | null {
+  private decide(f: Stretch, t: number): Swing | null {
     const c = this.cfg;
     const live = this.swing;
     if (live && t - this.firedAt <= c.followMs) {
@@ -316,29 +357,70 @@ export class SwingReader {
       if (peak > live.peak || power > live.power) this.swing = { ...live, peak, power };
       return null;
     }
+    if (t - this.firedAt < c.cooldownMs) return null;
+    const done = this.finish();
+    if (done) return this.fire(done, done.from, t, t - finishMs);
     const from = f.from;
-    if (!from || t - this.firedAt < c.cooldownMs || from.t < this.startT) return null;
-    if (this.batRests(t)) return null;
-    const flick = this.flick(t) && f.travel >= c.flickTravel;
-    const few = flick ? 1 : this.few();
-    if (flick) return this.fire(f, from, t);
+    if (!from || from.t < this.startT) return null;
+    // A bat that rests in view says more than a trembling hand, but not than a full swing.
+    if (f.travel < surelyTravel && this.batRests(t)) return null;
+    // An uneven camera: this swing fell into its slow moment.
+    const few = f.longestMs >= farApartMs ? 1 : this.few();
+    if (this.flick(t) && f.travel >= c.flickTravel) return this.fire(f, from, t);
     if (f.travel < c.minTravel + (c.fewTravel - c.minTravel) * few) return null;
     if (f.speed < c.minSpeed + (c.fewSpeed - c.minSpeed) * few) return null;
-    if (f.steps < 2 && t - from.t < c.singleStepMs) return null;
+    // The next reading may come when the swing is long over: then one clear step has to do.
+    const patchy = Math.max(...this.gaps.slice(-4)) >= farApartMs && f.travel >= c.minTravel;
+    if (f.steps < 2 && t - from.t < c.singleStepMs && !patchy) return null;
     const inside = this.points.filter((p) => p.t >= from.t);
     if (inside.filter((p) => p.apart).length * 2 > inside.length) return null;
     return this.fire(f, from, t);
   }
 
-  private fire(f: { speed: number; travel: number }, from: Point, t: number): Swing {
+  /**
+   * A slow camera often sees only where the hands wait and where they end: high over the front
+   * shoulder. The bat goes up on the other side, so nothing else looks like this.
+   */
+  private finish(): (Stretch & { readonly from: Point }) | null {
+    const side = this.chosen ?? this.side ?? 'right';
+    const now = this.points.at(-1)!;
+    let widest = 0;
+    for (let i = this.points.length - 2; i >= 0; i--) {
+      const from = this.points[i]!;
+      widest = Math.max(widest, this.points[i + 1]!.t - from.t);
+      if (from.t < this.startT) return null;
+      if (widest < farApartMs || from.apart) continue;
+      const leg = side === 'right' ? from.x - now.x : now.x - from.x;
+      const up = now.y - from.y;
+      const travel = Math.hypot(leg, up);
+      if (leg < 0.28 || up < 0.35 || travel < 0.75) continue;
+      // The hands went down and up again: a longer way than from start to end.
+      return {
+        speed: (travel * 1.5 * 1000) / this.cfg.swingMs,
+        travel,
+        from,
+        steps: 1,
+        longestMs: widest,
+      };
+    }
+    return null;
+  }
+
+  /** `metAt`: when the bat met the ball, where the way of the hands does not tell. */
+  private fire(
+    f: Pick<Stretch, 'speed' | 'travel' | 'longestMs'>,
+    from: Point,
+    t: number,
+    metAt = t + Math.min(120, ((this.cfg.contactTravel - f.travel) / f.speed) * 1000),
+  ): Swing {
     this.firedAt = t;
     this.startT = t;
     const now = this.points.at(-1)!;
-    const ahead = ((this.cfg.contactTravel - f.travel) / f.speed) * 1000;
     this.swing = {
       id: ++this.count,
       side: this.chosen ?? this.side ?? 'right',
-      atMs: t + Math.max(from.t - t, Math.min(120, ahead)),
+      // In a long step the swing was somewhere: the middle is the fairest guess.
+      atMs: Math.max(from.t, metAt - Math.max(0, f.longestMs - this.cfg.swingMs) / 2),
       peak: f.speed,
       power: Math.max(this.power(f.speed), this.batPower()),
       path: pathOf(now, from),
@@ -395,7 +477,8 @@ export class SwingReader {
 
   /** Which stroke the bat plays, from where it points while the swing is seen. */
   private stroke(t: number): SwingStroke | null {
-    const bat = this.batSince(320);
+    const slow = Math.max(1, this.paceMs() / 160);
+    const bat = this.batSince(320 * slow);
     const now = bat.at(-1);
     if (!now) return null;
     const m = (this.chosen ?? this.side ?? 'right') === 'right' ? 1 : -1;
@@ -403,19 +486,32 @@ export class SwingReader {
     const before = this.points.filter((p) => t - p.t >= 60 && t - p.t <= 230).at(-1) ?? hand;
     /** How far the hands went round to the leg side just now. */
     const round = (before.x - hand.x) * m;
-    if (t - now.t <= 170) {
+    const fresh = t - now.t <= 170 * slow;
+    if (fresh) {
       if (now.x < -0.55 && now.y < 0.3) return 'pull';
       if (bat.some((r) => r.y < -0.8)) return 'drive';
       if (now.x < -0.55 && now.y < 0.6) return 'pull';
     }
     // The bat is still on the off side, on its way: the hands say where it goes.
     if (now.x > 0.55) return round > 0.12 ? 'pull' : round < -0.08 || now.x > 0.9 ? 'cut' : null;
-    return t - now.t <= 170 ? 'drive' : null;
+    return fresh ? 'drive' : null;
   }
 
   /** 0 with 14 readings a second or more .. 1 with 8 or fewer. */
   private few(): number {
-    return clamp01((this.every - 70) / 50);
+    return clamp01((Math.max(this.every, this.paceMs()) - 70) / 50);
+  }
+
+  /** The usual time between two readings, also for a camera that gives only two a second. */
+  private paceMs(): number {
+    const g = [...this.gaps].sort((a, b) => a - b);
+    return g[Math.floor(g.length / 2)] ?? 47;
+  }
+
+  /** `windowMs`, or room for two steps of a slow or uneven camera. */
+  private windowMs(): number {
+    const step = Math.max(this.paceMs(), ...this.gaps.slice(-3));
+    return Math.max(this.cfg.windowMs, Math.min(longestWindowMs, step * 2.1));
   }
 
   private power(speed: number): number {

@@ -90,6 +90,21 @@ Known limits: lowering both hands quickly after a cheer looks like a swing (it o
 
 A real bat (`bat.ts`) is believed after three readings within 1.5 s and stays for 4 s after the last. One reading that points somewhere else has to be seen twice. A turn of 70 degrees at 300 degrees a second or more is a flick; bat speed counts for the power from 450 to 1,200 degrees a second.
 
+**A phone that plays alone** draws the game and reads the camera on one chip, so its readings can be 0.2 to 0.6 s apart and as late again. Until 2026-12-27 a swing was looked for within 0.42 s, so from that distance on no swing was ever seen and the bat never moved (the owner's phone: "Bat doesn't move"). Now:
+
+- The window grows with the camera (`windowMs()`), and a long step counts as no longer than a swing, so waiting before it does not make it look slow.
+- From 180 ms between two readings on, the end of a swing counts too: hands that are suddenly high over the front shoulder (`finish()`).
+- The game measures how late the camera is (`pace.ts`). The ball takes up to 0.7 s longer beside the bat, and up to 170 ms of timing is forgiven, because nobody can know it better.
+- A device that falls behind looks for one person instead of two (`{"t":"people","max":1}`): while the second is missing the model searches the whole picture every time, which doubled its time on the build computer (25 instead of 12 ms).
+
+- The batsman (owner, 2026-12-27, on the phone: "Now swing working but not using batter move it's doing some other action"): he used to lower his bat 0.4 s after the ball, stand still, and then poke at a ball that was already behind him. Now the ball hangs in front of him and his bat stays up until the swing is seen; then he plays a whole stroke, 0.22 s from the top to the ball instead of 0.11 s, because such a phone also draws few pictures a second.
+- With readings more than 0.19 s apart, or with holes of 0.3 s between them, he does not copy a real bat (`PaceMeter.slow`): what they say about it is long over. He plays the stroke that fits the timing, and stray hand movements while the bowler runs in are not drawn.
+- The marker on the timing bar and the "ms too late" have the forgiven part taken off, so they agree with the word.
+
+Readings up to 0.16 s apart and 0.33 s old change nothing of this: the TV with a phone as its camera plays as before.
+
+Swings seen by the reader, of the same drawn players as above (real pose model): 35 of 36 at 210 ms between readings (30 before), 58 of 60 at 350 (42), 69 of 72 at 420 (14), 80 of 84 at 490 (0).
+
 ## Finding out what went wrong
 
 After each ball a card says why; after six balls **Swing details** has a row for every ball: the reason, a timing bar, and a small chart of the hands' speed (green: when to hit, red: hands not seen). The QR code holds the same as text:

@@ -413,12 +413,17 @@ function updateHud(): void {
     // Only this device's own camera shares its chip with the picture; a TV's phone does not.
     const own = snap.stats.native;
     if (running && own && own.delegate !== 'phone') {
+      const waiting = !['countdown', 'playing'].includes(round.value.phase);
       const most = share.update(
         { hz: snap.stats.trackingHz, delayMs: own.delayP50Ms },
-        !['countdown', 'playing'].includes(round.value.phase),
+        waiting,
         performance.now(),
       );
-      if (most !== null) stage.giveWay(most);
+      if (most !== null) {
+        stage.giveWay(most);
+        // The app loads its model again for this: never in the middle of a round.
+        if (waiting) camera.followOne();
+      }
     }
     stage.setTrackingHz(trackerRateForQuality(snap, running));
     diag.value = buildDiagnostics({

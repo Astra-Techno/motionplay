@@ -13,6 +13,7 @@
  *                {"t":"hush"}                    stop speaking and listening
  *                {"t":"photo","id"}              one camera frame as a JPEG
  *                {"t":"bat","on"}               also look for a bat or stick in the hands
+ *                {"t":"people","max"}         look for one person only: a slow device is quicker
  *                {"t":"view","on"}              small camera pictures for the start screen
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
  *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}

@@ -52,6 +52,26 @@ describe("the batter's strokes", () => {
     }
   });
 
+  it('keeps the bat up for a swing that is seen late, and then plays the whole stroke', () => {
+    for (const side of ['left', 'right'] as const) {
+      const b = new Batsman();
+      const up: number[] = [];
+      const after: number[] = [];
+      let hit = 0;
+      for (let ms = -1500; ms < 2400; ms += 40) {
+        if (ms === 900) b.play('drive', 240, balls.drive);
+        b.advance(40, -ms, 700);
+        const f = figureOf(b.pose(), side);
+        if (ms > -200 && ms < 860) up.push(blade(f, 0.8)[1]);
+        if (ms === 1100) hit = Math.hypot(...blade(f).map((v, i) => (i ? v - balls.drive[i]! : 0)));
+        if (ms > 1300 && ms < 1500) after.push(blade(f, 0.8)[1]);
+      }
+      expect(Math.min(...up), side).toBeGreaterThan(1.4);
+      expect(hit, side).toBeLessThan(0.2);
+      expect(Math.min(...after), side).toBeGreaterThan(1.2);
+    }
+  });
+
   it('lifts the bat behind him before the ball, and follows through after it', () => {
     const at = (name: StrokeName, ms: number) => blade(play(name).find((q) => q.ms === ms)!.f, 0.8);
     for (const name of names) {
