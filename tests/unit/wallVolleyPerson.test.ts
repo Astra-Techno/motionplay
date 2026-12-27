@@ -208,7 +208,7 @@ describe("Wall Volley's real-looking player", () => {
     { timeout: 60_000 },
     (low) => {
       const stage = fakeStage(low);
-      const view = arena(stage, null, load());
+      const view = arena(stage, { person: load() });
       const r = new Rally(seededRandom(5), (e, at) => view.signal(e, at));
       const foot = ['footL', 'footR'].map((b) =>
         stage.scene.getTransformNodeByName('wv bone ' + b)!,

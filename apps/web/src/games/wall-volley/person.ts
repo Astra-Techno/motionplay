@@ -220,7 +220,7 @@ export function person(stage: Stage, data: PersonData, root: TransformNode) {
     const m = new StandardMaterial(name, scene);
     m.diffuseTexture = map;
     m.diffuseColor.setAll(1);
-    m.emissiveColor.set(0.1, 0.1, 0.115);
+    m.emissiveColor.set(0.07, 0.07, 0.085);
     m.emissiveFresnelParameters = edge();
     m.specularColor.setAll(0.09);
     m.specularPower = 28;
@@ -235,6 +235,9 @@ export function person(stage: Stage, data: PersonData, root: TransformNode) {
   hair.specularColor.setAll(0.22);
   const shirt = shirtPicture(stage, data);
   const cloth = material('wv jersey', shirt.map);
+  // Bright cloth lit fully would lose its folds: a real shirt throws back about three quarters.
+  cloth.diffuseColor.setAll(0.74);
+  cloth.emissiveColor.set(0.05, 0.05, 0.06);
   cloth.specularColor.setAll(0.06);
   cloth.specularPower = 16;
 

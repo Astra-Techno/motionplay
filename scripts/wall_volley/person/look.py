@@ -194,9 +194,10 @@ def shorts(o, n=1024):
     a = grow(a, hit)
     x, y, z = np.abs(a[..., 0]), a[..., 1], a[..., 2]
     r = np.random.default_rng(5).normal(size=(n, n)) * 0.02
-    col = np.array([0.105, 0.125, 0.215]) * (a[..., 6] + r)[..., None]
-    side = np.abs(a[..., 5]) * 0 + np.abs(np.arctan2(a[..., 5], np.abs(a[..., 3])))
-    line = np.clip((0.16 - side) * 30, 0, 1) * (np.abs(a[..., 3]) > 0.5)
+    col = np.array([0.115, 0.14, 0.25]) * (a[..., 6] + r)[..., None]
+    # The line runs straight down the outside of each leg, whatever the folds do.
+    outside = x > 0.13
+    line = np.clip((0.0105 - np.abs(z - np.median(p[np.abs(p[:, 0]) > 0.15][:, 2]))) / 0.0015 + 0.5, 0, 1) * outside
     white = np.array([0.88, 0.9, 0.95]) * a[..., 6][..., None]
     col = col * (1 - line[..., None]) + white * line[..., None]
     low = p[:, 1].min()
@@ -218,6 +219,36 @@ def shirt_place(uv):
 
 
 PIECE_BOX = {}
+
+
+def drape(p):
+    """Longer folds than the cloth simulation leaves: they hang from the shoulders and the armpits and
+    gather over the waist. Returns how much lighter or darker the hall's lamps make the cloth there."""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    turn = np.arctan2(x, np.abs(z - 0.02) + 0.02)  # 0 in the middle of the back and the chest
+    face = np.where(z < 0.02, 0.0, 3.7)
+    low = np.clip((1.5 - y) / 0.55, 0, 1)
+
+    def wave(a, b, seed):
+        """Smooth noise, stretched along the fold."""
+        r = np.random.default_rng(seed)
+        out = 0
+        for k in range(7):
+            f, t, o = r.uniform(0.7, 1.35), r.uniform(-0.35, 0.35), r.uniform(0, 6.3)
+            out = out + np.sin(a * f + b * t + o)
+        return out / 2.6
+
+    def height(turn, y):
+        hang = wave((turn + face) * 6.5 + (y - 1.2) * 4, y * 9, 3) * (0.25 + 0.75 * low)
+        pull = wave((np.sqrt(turn**2 + 0.12) * 0.8 - (1.42 - y) * 2.2 + face) * 9, turn * 3, 8) * np.exp(-(((y - 1.27) / 0.12) ** 2))
+        waist = wave((y + 0.03 * np.sin(turn * 2.1 + 1)) * 95, turn * 3 + face, 5) * np.exp(-(((y - 1.04) / 0.06) ** 2))
+        ridge = lambda v: 1 - np.abs(np.clip(v, -1.6, 1.6)) ** 1.3 * 0.7  # folds are sharp on top, wide between
+        return ridge(hang) * 0.0085 + ridge(pull) * 0.0075 + ridge(waist) * 0.0014
+
+    e = 0.004
+    down = (height(turn, y + e) - height(turn, y - e)) / (2 * e)
+    side = (height(turn + e / 0.15, y) - height(turn - e / 0.15, y)) / (2 * e)
+    return np.clip(1 - 0.75 * down + 0.55 * side, 0.5, 1.4)
 
 
 def shirt(o, path):
@@ -268,7 +299,7 @@ def shirt(o, path):
     seam += np.exp(-((raglan / 0.0014) ** 2)) * 0.8
     yy, xx = np.mgrid[0 : h * k, 0 : w * k]
     mesh = 0.018 * np.sin(xx * 2 * np.pi / 5) * np.sin(yy * 2 * np.pi / 5)
-    lightness = a[..., 6] * (1 - 0.3 * np.clip(seam, 0, 1)) + mesh
+    lightness = a[..., 6] * drape(a[..., :3]) * (1 - 0.3 * np.clip(seam, 0, 1)) + mesh
     out = grow(np.stack([deep * (1 - trim), trim, np.clip(lightness * 0.5, 0, 1)], -1), hit, 14)
     pic = Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype('u1')).resize((w, h), Image.BOX)
     pic.save(path, quality=90, method=6)

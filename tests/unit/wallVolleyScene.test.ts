@@ -142,7 +142,7 @@ describe('Wall Volley scene', () => {
         const q = n.rotationQuaternion;
         if (q) expect([q.x, q.y, q.z, q.w].every(Number.isFinite), n.name).toBe(true);
       }
-      expect(stage.scene.meshes.some((m) => m.name === 'wv person shirt')).toBe(!low);
+      expect(stage.scene.meshes.some((m) => m.name === 'wv person jersey')).toBe(!low);
       // Between rounds: the end pose and the preview camera.
       for (let i = 0; i < 30; i++) view.draw(r, 1 / 60, NO_POSE, null, true);
       stage.scene.dispose();

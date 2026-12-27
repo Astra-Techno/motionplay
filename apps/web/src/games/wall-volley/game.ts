@@ -93,8 +93,8 @@ export default defineGame({
       ...instruments,
     });
     const body = game.cameraControls === true;
-    const [person, hall] = await Promise.all([loadPlayer(), loadHall(game.stage)]);
-    const view = arena(game.stage, { person, hall });
+    const [person, hallLook] = await Promise.all([loadPlayer(), loadHall(game.stage)]);
+    const view = arena(game.stage, { person, hall: hallLook });
     let best = loadBest();
     // ---- The voice.
     const deviceVoice = getVoice();

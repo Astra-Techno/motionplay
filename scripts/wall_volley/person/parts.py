@@ -37,8 +37,8 @@ MIX = {
     'eyes/r-eye-height2-incr': 0.4,
     'eyebrows/eyebrows-angle-up': 0.1,
     # A friendly look: the corners of the mouth and the cheeks go up, the brows lift a little.
-    FACE + 'mouth-corner-puller': 0.95,
-    FACE + 'mouth-elevation': 0.12,
+    FACE + 'mouth-corner-puller': 0.75,
+    FACE + 'mouth-compression': 0.12,
     FACE + 'eyebrows-left-up': 0.25,
     FACE + 'eyebrows-right-up': 0.25,
 }
