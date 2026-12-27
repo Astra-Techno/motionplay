@@ -19,6 +19,8 @@
  *                {"t":"save","id","part","data","last","name","mime"}  a clip for the gallery, in
  *                                               parts of base64
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
+ *                {"t":"update","do"}            the Update button: look, lookNow, get, install, allow
+ *                                               or stop (see update/words.ts and Updater.java)
  *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
  *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...],
  *                 "bat":[[handle x,y, tip x,y, sure]...]}  only after "bat" on; sure -1: the room
@@ -33,6 +35,8 @@
  *                     once a second while tracking: the camera's own pictures a second, model ms,
  *                     a dark room, Android's thermal status (0 to 6). phone: it is the TV's phone,
  *                     with its Wi-Fi round trip, and paused when its app is in the background
+ *                {"t":"update","state","here","test","build"?,"newer"?,"size"?,"done"?,"problem"?}
+ *                     how the app's own update stands; builds are the time they were made, in s
  *                {"t":"link","state","url"?,"address"?,"tv"?,"phone"?,"note"?}
  *                     a phone as the camera (see PhoneCameraHost.java): "waiting" with the
  *                     QR code's url, "connected", "lost", or "off" (no home network)
@@ -112,7 +116,47 @@ export type NativeMessage =
   | { readonly t: 'saved'; readonly id: number; readonly ok: boolean; readonly where?: string }
   | { readonly t: 'flat'; readonly on: boolean }
   | ({ readonly t: 'health' } & CameraHealth)
+  | UpdateMessage
   | PhoneLinkMessage;
+
+const UPDATE_STATES = [
+  'off',
+  'none',
+  'looking',
+  'getting',
+  'checking',
+  'ready',
+  'allow',
+  'installer',
+] as const;
+const UPDATE_PROBLEMS = [
+  'offline',
+  'page',
+  'broke',
+  'changed',
+  'wrong',
+  'space',
+  'notInstalled',
+  'noInstaller',
+  'noSettings',
+] as const;
+export type UpdateProblem = (typeof UPDATE_PROBLEMS)[number];
+
+/** How the app's own update stands (Updater.java). */
+export interface UpdateMessage {
+  readonly t: 'update';
+  readonly state: (typeof UPDATE_STATES)[number];
+  /** When this app was built, seconds; 0: by hand. */
+  readonly here: number;
+  /** Not the main app: it can always go back to that one. */
+  readonly test: boolean;
+  /** The main app on the release page, when there is one to offer. */
+  readonly build?: number;
+  readonly newer?: boolean;
+  readonly size?: number;
+  readonly done?: number;
+  readonly problem?: UpdateProblem;
+}
 
 /** Where the TV's phone camera link stands (the app on the TV; the phone runs the app too). */
 export interface PhoneLinkMessage {
@@ -255,6 +299,22 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
       ...(tv ? { tv } : {}),
       ...(phone ? { phone } : {}),
       ...(note ? { note } : {}),
+    };
+  }
+  if (o['t'] === 'update') {
+    const state = UPDATE_STATES.find((s) => s === o['state']);
+    if (!state) return null;
+    const { here, build, size, done } = o;
+    const problem = UPDATE_PROBLEMS.find((p) => p === o['problem']);
+    return {
+      t: 'update',
+      state,
+      here: isNum(here) ? here : 0,
+      test: o['test'] === true,
+      ...(isNum(build) && build > 0 && isNum(size) && size > 0
+        ? { build, newer: o['newer'] === true, size, done: isNum(done) ? done : 0 }
+        : {}),
+      ...(problem ? { problem } : {}),
     };
   }
   if (o['t'] === 'photo') {

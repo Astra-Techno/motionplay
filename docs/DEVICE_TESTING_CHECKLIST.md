@@ -75,6 +75,15 @@ Before each part: Settings, **Tracking test numbers**, On. Note the numbers afte
 - [ ] Evening light: does the hint about light come, and does it help to switch a lamp on?
 - [ ] Two hours without a break: phone on a charger, how hot, and are the numbers of the tracking test the same as at the start?
 
+## 8. Update button (phone and TV, 5 minutes each)
+
+- [ ] "Update ready" shows in the menu after a new main app was made, and Up and OK on the remote open it
+- [ ] The download finishes on the home Wi-Fi, and Android's switch "Allow from this source" can be reached with the remote
+- [ ] After Back the update goes on, Android installs it, and Open starts the new app
+- [ ] Scores and settings are still there; Settings shows the new version at the bottom
+- [ ] Wi-Fi off: the menu and every game work as before
+- [ ] TV: Google's own warning about unknown apps, if it comes, can be answered with the remote
+
 ## If something is wrong
 
 Write down: the device, the build (Settings), the game, what happened, and a photo of the tracking test.

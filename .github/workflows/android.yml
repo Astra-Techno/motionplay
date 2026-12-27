@@ -55,15 +55,20 @@ jobs:
         run: |
           npm ci
           npm run setup:assets
+          # The Update button compares builds by this time (android/app/build.gradle.kts).
+          echo "BUILD_TIME=$(date -u +%s)" >> "$GITHUB_ENV"
           # Shown in the app's settings, so a test can say which build it tested.
           VITE_BUILD="$(date -u +%Y-%m-%d) ${GITHUB_SHA::7}" npm run build
           npm run android:assets
 
       - name: Build and test the app
         working-directory: android
+        env:
+          # Only main's app calls itself the main one; every other build is a test app.
+          MAIN_BUILD: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '-PmainBuild' || '' }}
         run: |
           set +e
-          ./gradlew --no-daemon --stacktrace $LEARNING assembleDebug testDebugUnitTest 2>&1 | tee build.log
+          ./gradlew --no-daemon --stacktrace $LEARNING $MAIN_BUILD -PbuildTime=$BUILD_TIME assembleDebug testDebugUnitTest 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Show the compiler's and Gradle's own messages on the run's summary page.
@@ -102,13 +107,15 @@ jobs:
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
               --title "MotionPlay Android (latest debug build)" --notes "$notes"
           fi
-          gh release upload "$TAG" motionplay-debug.apk --clobber
+          # What the Update button in the app reads. Without this file no app finds an update.
+          scripts/update-file.sh motionplay-debug.apk "$BUILD_TIME" > motionplay-version.txt
+          gh release upload "$TAG" motionplay-debug.apk motionplay-version.txt --clobber
           echo "::notice title=APK release::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-debug.apk"
 
       # A pushed work branch (a pull request's) gets its own test download, so a build can be
       # tried on the phone before merging without replacing main's android-latest APK.
       - name: Publish a preview APK for this branch
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == '' && env.CANDIDATE == '' && env.SKYBOUND == ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == '' && env.CANDIDATE == '' && env.SKYBOUND == '' && github.ref_name != 'claude/update-button-9kk36e'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: android-preview

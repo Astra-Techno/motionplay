@@ -14,6 +14,8 @@ import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { gameRoute, setupRoute } from '../input/cameraSource';
 import { exhibition } from '../exhibition/store';
+import { askUpdate, useUpdate } from '../update/store';
+import { updateNotice } from '../update/words';
 
 const { title, tagline, games } = useAppInfo();
 const shelves = shelvesOf(games);
@@ -69,9 +71,16 @@ function choose(id: string): void {
 const quickRoute = (g: GameEntry): string =>
   g.titleMenu ? `/play/${g.id}` : quick.value ? gameRoute(g.id, quick.value) : setupRoute(g.id);
 
+/** Never in exhibition mode: visitors stand before this screen. */
+const update = useUpdate();
+const newVersion = computed(() => (exhibition.on ? null : updateNotice(update.value)));
+
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, { active: () => true, enterPresses: () => true });
-onMounted(() => remote.focusPrimary());
+onMounted(() => {
+  remote.focusPrimary();
+  if (!exhibition.on) askUpdate('look');
+});
 onBeforeUnmount(() => {
   if (rest) clearTimeout(rest);
 });
@@ -110,8 +119,22 @@ onBeforeUnmount(() => {
       >
         {{ exhibition.on ? 'Exhibition is on' : 'Exhibition' }}
       </RouterLink>
-      <RouterLink class="chip" to="/settings" data-testid="settings-link" data-row-here>
+      <RouterLink
+        class="chip"
+        to="/settings"
+        data-testid="settings-link"
+        :data-row-here="newVersion ? undefined : ''"
+      >
         Settings
+      </RouterLink>
+      <RouterLink
+        v-if="newVersion"
+        class="chip on"
+        to="/update"
+        data-testid="update-link"
+        data-row-here
+      >
+        {{ newVersion }}
       </RouterLink>
     </header>
 

@@ -6,6 +6,15 @@ plugins {
 // MotionPlay on the same device instead of replacing it. Without it nothing changes.
 val learning = providers.gradleProperty("learning").isPresent
 
+// The Update button (Updater.java) compares builds by the time they were made, in seconds. The
+// workflow sets it; a build made by hand is 0, which is never called old. `-PmainBuild` marks the
+// app everyone gets; every other build says it is a test app and can always go back to that one.
+val buildTime = providers.gradleProperty("buildTime").orNull?.toLong() ?: 0L
+val mainBuild = providers.gradleProperty("mainBuild").isPresent
+// The release page and file the button installs from. The learning app has none: it is another app.
+val updateTag = if (learning) "" else providers.gradleProperty("updateTag").orNull ?: "android-latest"
+val updateFile = providers.gradleProperty("updateFile").orNull ?: "motionplay-debug.apk"
+
 android {
     namespace = "com.astratechno.motionplay"
     compileSdk = 36
@@ -14,8 +23,14 @@ android {
         applicationId = "com.astratechno.motionplay"
         minSdk = 26
         targetSdk = 36
+        // Always 1: Android refuses to install a lower number, and a test app or an older app must
+        // still install over a newer one (the way back before a party). BUILD tells them apart.
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("long", "BUILD", "${buildTime}L")
+        buildConfigField("boolean", "MAIN_BUILD", "$mainBuild")
+        buildConfigField("String", "UPDATE_TAG", "\"$updateTag\"")
+        buildConfigField("String", "UPDATE_FILE", "\"$updateFile\"")
         // Phones and ARM TV boxes. Leaving out x86 keeps MediaPipe's native code out twice.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -34,6 +49,10 @@ android {
             enableV2Signing = true
             enableV3Signing = true
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {

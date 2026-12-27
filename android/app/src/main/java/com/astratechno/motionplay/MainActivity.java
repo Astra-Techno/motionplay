@@ -115,6 +115,7 @@ public class MainActivity extends ComponentActivity
     /** A picture or a song the page asked the player to choose. */
     private ValueCallback<Uri[]> fileWanted;
     private ClipSaver clips;
+    private Updater updater;
 
     /** A phone that lies flat cannot see the player: the page says so. Main thread. */
     private final FlatCheck flatCheck = new FlatCheck();
@@ -195,6 +196,7 @@ public class MainActivity extends ComponentActivity
         tracker = new PoseTracker(this, this, this);
         voice = new Voice(this, main, this::sendToPage);
         clips = new ClipSaver(this, this::sendToPage);
+        updater = new Updater(this, main, this::sendToPage);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -326,6 +328,7 @@ public class MainActivity extends ComponentActivity
         super.onResume();
         hideSystemBars();
         tracker.health.paused(false);
+        updater.resumed(startWanted || cameraMode);
         if (!cameraMode) {
             web.onResume();
             return;
@@ -365,6 +368,7 @@ public class MainActivity extends ComponentActivity
         tracker.release();
         voice.release();
         clips.release();
+        updater.release();
         web.destroy();
         super.onDestroy();
     }
@@ -415,6 +419,7 @@ public class MainActivity extends ComponentActivity
                 case "start":
                     page = reply;
                     startWanted = true;
+                    updater.pause(); // the Wi-Fi may carry the phone's moves now
                     if (cameraMode) break; // the camera works for the TV now
                     if (usingPhone()) {
                         tracker.stop();
@@ -451,6 +456,10 @@ public class MainActivity extends ComponentActivity
                     page = reply;
                     clips.part(m.optInt("id"), m.optInt("part"), m.optString("data"),
                             m.optBoolean("last"), m.optString("name"), m.optString("mime"));
+                    break;
+                case "update":
+                    page = reply;
+                    updater.ask(m.optString("do"), startWanted || cameraMode);
                     break;
                 case "report":
                     gameFps = m.optInt("fps", -1);
@@ -715,6 +724,7 @@ public class MainActivity extends ComponentActivity
                 renderCameraPanel();
                 return;
             }
+            updater.pause();
             tracker.stop();
             tracker.followBat(false); // until the TV asks
             tracker.lookFor(PoseTracker.NUM_POSES); // here it has the chip for itself

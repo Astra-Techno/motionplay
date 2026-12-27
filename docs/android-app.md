@@ -157,6 +157,38 @@ smooth; under 15 poses/s will feel late on fast moves.
 
 Tested with numbers in unit tests. **Not confirmed on a real device.**
 
+## The Update button
+
+When the main app on the `android-latest` page is newer than the one on the device, the menu shows
+**Update ready** at the top right (one press Up on the remote, then OK). Settings, **App** always
+leads to the same page. There: **Update now**, a progress bar, and Android's own installer, which
+asks once more. The first time Android also wants its switch **Allow from this source** for
+MotionPlay; the page opens that setting, and the update goes on by itself after Back. Scores and
+settings stay.
+
+- **Which is newer:** every GitHub build carries the time it was made (`BuildConfig.BUILD`, from
+  `-PbuildTime`). Android's `versionCode` stays 1 on purpose: Android refuses a lower number, and
+  test apps and older apps must still install over a newer one.
+- **Test apps:** only main's build is marked with `-PmainBuild`. Every other build says it is a test
+  app: it gets the notice when main is newer, and Settings, **App** always offers **Get the main
+  app**, also when that one is older. The learning app has no updates; it is another app.
+- **Where from:** only `https://github.com/Astra-Techno/motionplay/releases/download/android-latest/`
+  and the store GitHub sends it to (`*.githubusercontent.com`). The address is in the app; the page
+  can only ask. main's workflow puts `motionplay-version.txt` (time, size, SHA-256) beside the APK.
+- **What is installed:** a file with exactly that size and SHA-256, the same app id and the same
+  signing key as the running app. Anything else is deleted. Note that the test key is public, so
+  what really protects the download is https and who may write to the release page.
+- **Weak internet:** a broken download is tried again four times and goes on where it stopped, also
+  after the app was closed. Without internet the menu is as always.
+- **Never in the way:** nothing is asked or shown in a game or in exhibition mode, and a running
+  download stops when a game opens the camera or the phone becomes a TV's camera.
+- **Once by hand:** an app without the button can't get it by the button.
+
+`Updater.java` is the Android side, `UpdateDownload.java` and `UpdateInfo.java` the tested parts
+without Android, `packages/game-kit/src/update/` the words. The workflow **Update button** presses
+it with a remote's keys on emulators with Android 15 and 16 (`scripts/try-update.mjs`), against a
+release page of its own, `android-update`.
+
 ## Files: a picture, a song, a clip
 
 The page may ask for a file (an event logo, an own song); Android's own chooser shows it, and the app
