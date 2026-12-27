@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/small';
 
 test('remote arrows select the camera and skip a disabled choice', async ({ page }) => {
   await page.addInitScript(() => {
@@ -116,7 +117,6 @@ test('party mode: a named 60-second round, the results board, and the demo when 
   test.setTimeout(150000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/play/skybound?source=keyboard&renderer=webgl');
   await expect(page.locator('.sb')).toHaveAttribute('data-state', 'ready', { timeout: 50000 });
   await page.getByTestId('sky-party').click();

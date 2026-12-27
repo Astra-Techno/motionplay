@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './helpers/small';
 
 /**
  * Every screen fits a phone with no scrolling, upright and on its side (owner request
@@ -43,6 +44,20 @@ const SCREENS: readonly Screen[] = [
     open: async (page) => {
       await page.goto('/');
       await expect(page.getByTestId('play-button')).toBeVisible();
+    },
+  },
+  {
+    name: 'settings',
+    open: async (page) => {
+      await page.goto('/settings');
+      await expect(page.getByTestId('settings-done')).toBeVisible();
+    },
+  },
+  {
+    name: 'exhibition setup',
+    open: async (page) => {
+      await page.goto('/exhibition');
+      await expect(page.getByTestId('exhibition-start')).toBeVisible();
     },
   },
   {
