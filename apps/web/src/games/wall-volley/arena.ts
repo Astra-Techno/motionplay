@@ -15,15 +15,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { BodyState, Stage } from '@mp/game-kit';
-import {
-  ballRadius,
-  contactZ,
-  wallZ,
-  type Effect,
-  type Rally,
-  type Shot,
-  type Vec,
-} from './rally';
+import { ballRadius, contactZ, wallZ, type Effect, type Rally, type Shot, type Vec } from './rally';
 import { volleyPlayer } from './player';
 import type { PoseRead } from './poses';
 import type { PersonData } from './person';
@@ -275,7 +267,32 @@ export function arena(stage: Stage, looks: Looks = {}) {
   );
   knot.material = solidMat(stage, 'wv knot', '#c4126a', 0.4);
   knot.setEnabled(false);
-  const trail = ballTrail(scene, camera);
+  const trail = ballTrail(
+    scene,
+    camera,
+    'wv trail',
+    canvasTexture(
+      stage,
+      'wv trail',
+      64,
+      4,
+      (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, w, 0);
+        for (const [at, a] of [
+          [0, 0],
+          [0.16, 0.5],
+          [0.34, 1],
+          [0.66, 1],
+          [0.84, 0.5],
+          [1, 0],
+        ] as const)
+          g.addColorStop(at, `rgba(255,255,255,${a})`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      },
+      { alpha: true },
+    ),
+  );
   const trailColors = {
     normal: Color3.FromHexString('#6fdcff'),
     perfect: Color3.FromHexString('#ffd84a'),
@@ -720,7 +737,7 @@ export function arena(stage: Stage, looks: Looks = {}) {
         color,
         // Most flights go straight away from the camera, so only a long trail shows behind the ball.
         life: smashing ? 0.75 : 0.45 + Math.min(0.25, speed * 0.025),
-        width: ballRadius * 2 * size * (smashing ? 1.5 : 1.1),
+        width: ballRadius * 2 * size * (smashing ? 1.8 : 1.4),
         strength: smashing ? 1 : 0.85,
       });
     // A smash sheds sparks all the way to the wall.

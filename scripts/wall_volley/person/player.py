@@ -93,6 +93,11 @@ def main():
     trousers = dress.shorts(legs, whole, J, at['shinL'][1] + 0.125)
     jersey = dress.jersey(tee, whole, trousers)
     trousers.modifiers.clear()
+    # Under the shirt nobody sees the shorts: there they stay close to him, or they would come through
+    # when he turns or lifts a knee.
+    hem = min(v.co.y for v in jersey.data.vertices)
+    for v in trousers.data.vertices:
+        v.co -= v.normal * 0.016 * min(1, max(0, (v.co.y - hem + 0.005) / 0.04))
     shorts_pic = look.shorts(trousers)
     spots = look.shirt(jersey, OUT / 'person-shirt.webp')
     x, y, w, h = look.PLACE['shorts']

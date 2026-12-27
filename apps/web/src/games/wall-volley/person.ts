@@ -242,6 +242,7 @@ export function person(stage: Stage, data: PersonData, root: TransformNode) {
   cloth.specularPower = 16;
   // The shirt hangs over the shorts, also where a lifted knee pushes them out.
   cloth.zOffset = -1.5;
+  cloth.zOffsetUnits = -120;
 
   const meshes: Mesh[] = [];
   let shade: Mesh | null = null;
