@@ -120,3 +120,37 @@ for (const size of [
     await inside('update-go');
     await inside('update-other');
   });
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const size of [
+    { width: 360, height: 640 },
+    { width: 412, height: 915 },
+    { width: 640, height: 360 },
+    { width: 844, height: 390 },
+  ]) {
+    test(`the menu ends above the app's own camera buttons, ${size.width}x${size.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await fakeApp(page, { here: OLD, there: NEW });
+      for (const path of ['/', '/settings', '/exhibition', '/update']) {
+        await page.goto(path);
+        await expect(page.locator('main')).toBeVisible();
+        await page.waitForTimeout(600); // shrinks to fit
+        const lowest = await page.evaluate(() =>
+          Math.max(
+            ...[
+              ...document.querySelectorAll('main a, main button, main p, main strong, main input'),
+            ]
+              .map((e) => e.getBoundingClientRect())
+              .filter((r) => r.width > 0 && r.height > 0)
+              .map((r) => r.bottom),
+          ),
+        );
+        // Two buttons 28 high, 8 from the bottom (MainActivity.java).
+        expect(lowest, path).toBeLessThanOrEqual(size.height - 38);
+      }
+    });
+  }
+});

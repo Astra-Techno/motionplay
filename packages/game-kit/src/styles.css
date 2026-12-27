@@ -718,3 +718,11 @@ body {
   background: #ffd23c;
   border-radius: 0.8rem;
 }
+
+/* The Android app draws two buttons of its own at the bottom left of a touch screen, "Use as TV
+   camera" and "Switch camera" (MainActivity.java). The menu's pages end above them. */
+@media (any-pointer: coarse) {
+  .in-app {
+    --app-buttons: 46px;
+  }
+}

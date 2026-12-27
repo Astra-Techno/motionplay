@@ -98,7 +98,8 @@ onMounted(() => {
   overflow: hidden;
   padding: max(clamp(1rem, 3.6vh, 2.8rem), env(safe-area-inset-top))
     max(6vw, env(safe-area-inset-right))
-    max(clamp(0.8rem, 2vh, 1.6rem), env(safe-area-inset-bottom)) max(6vw, env(safe-area-inset-left));
+    calc(max(clamp(0.8rem, 2vh, 1.6rem), env(safe-area-inset-bottom)) + var(--app-buttons, 0px))
+    max(6vw, env(safe-area-inset-left));
   font: 700 clamp(1.05rem, 1.9vw, 2.5rem) / 1.35 var(--text);
 }
 h1 {

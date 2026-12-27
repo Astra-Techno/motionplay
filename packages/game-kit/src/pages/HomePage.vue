@@ -226,7 +226,7 @@ onBeforeUnmount(() => {
   height: 100%;
   overflow: hidden;
   padding: max(clamp(1rem, 3.6vh, 2.8rem), env(safe-area-inset-top)) var(--pad)
-    max(clamp(0.6rem, 2vh, 1.6rem), env(safe-area-inset-bottom));
+    calc(max(clamp(0.6rem, 2vh, 1.6rem), env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
   font-family: var(--text);
   background: #0a0d20;
 }
@@ -525,7 +525,8 @@ onBeforeUnmount(() => {
       'chosen shelves' 1fr
       'privacy privacy' auto / minmax(0, 1fr) auto;
     gap: 0.3rem 1.2rem;
-    padding-block: max(0.6rem, env(safe-area-inset-top)) max(0.4rem, env(safe-area-inset-bottom));
+    padding-block: max(0.6rem, env(safe-area-inset-top))
+      calc(max(0.4rem, env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
   }
   .top {
     grid-area: top;

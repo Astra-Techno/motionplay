@@ -11,6 +11,7 @@ import {
   useRoute,
 } from 'vue-router';
 import { diagLog, initRemoteLog } from './diag/remoteLog';
+import { isNativeApp } from './input/nativeApp';
 import { APP_INFO, type AppInfo } from './game/registry';
 
 export { gamesFromFolders, type AppInfo } from './game/registry';
@@ -58,6 +59,7 @@ export interface GameAppOptions extends AppInfo {
 }
 
 export function startGameApp(options: GameAppOptions, selector = '#app'): void {
+  if (isNativeApp()) document.documentElement.classList.add('in-app');
   const router = createRouter({
     history: createWebHistory(),
     routes: [
