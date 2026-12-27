@@ -132,8 +132,12 @@ await until('"Update ready" in the menu', 90, () =>
     `document.querySelector('[data-testid=update-link]')?.textContent.trim() === 'Update ready'`,
   ),
 );
-key('DPAD_UP');
-await wait(500);
+// On a touch screen Android keeps the first arrow for itself; a TV does not.
+await until('the button is one press Up', 10, async () => {
+  key('DPAD_UP');
+  await wait(400);
+  return page(`document.activeElement?.dataset.testid === 'update-link'`);
+});
 shot('menu-update-ready');
 key('DPAD_CENTER');
 await until('the update page', 20, async () => (await title()) === 'A new MotionPlay is ready');

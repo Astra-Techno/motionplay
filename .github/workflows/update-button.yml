@@ -86,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [33, 35]
+        api: [31, 35]
     steps:
       - uses: actions/checkout@v5
       - name: Start an Android device
@@ -118,14 +118,21 @@ jobs:
         if: always()
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          timeout 30 adb logcat -d | grep -E ' (MotionPlay|AndroidRuntime|InstallStaging|InstallStart|PackageInstaller|ActivityTaskManager) *:' | tail -50 || true
+          timeout 30 adb logcat -d | grep -E ' (MotionPlay|AndroidRuntime|InstallStaging|InstallStart|PackageInstaller) *:' | tail -50 || true
       - name: Small pictures in the log
         if: always()
         run: |
-          command -v convert >/dev/null || sudo apt-get install -y imagemagick >/dev/null 2>&1 || exit 0
-          for f in shots/*.png; do
-            echo "PICTURE $(basename "$f" .png) $(convert "$f" -resize 900x900 -quality 60 jpg:- | base64 -w0)"
-          done
+          pip install --quiet --break-system-packages pillow
+          python3 - <<'EOF'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('shots/*.png')):
+              p = Image.open(f).convert('RGB')
+              p.thumbnail((900, 900))
+              b = io.BytesIO()
+              p.save(b, 'JPEG', quality=60)
+              print('PICTURE', f[6:-4], base64.b64encode(b.getvalue()).decode())
+          EOF
       - uses: actions/upload-artifact@v5
         if: always()
         with:
