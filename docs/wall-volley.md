@@ -60,9 +60,30 @@ Many TVs have no Tamil voice, so recordings are the sure way: drop files named a
 
 With a camera the character copies the player's whole body all the time (see below).
 
-## The player model
+## The hall's look
 
-`art/player.bin` is an original player sculpted in code by `node scripts/wall_volley_player.mjs` (rounded shapes melted together, turned into a mesh and thinned out; no other program or package needed). It has one part per joint of the game's rig (pelvis, torso, head, upper arms, forearms, thighs, shins, feet), about 26,000 triangles and 346 KB (16-bit positions, 8-bit normals and colours). Colours are in the points, so each part is one draw call; the eyes and the numbers are two more. `model.ts` reads it; `player.ts` hangs the parts on its joints. The shorts (the pelvis part) and the shirt (the torso part) are cloth: `cloth.ts` bends them over the hips and the waist every frame, so nothing opens or sticks out when he leans, squats or lifts a knee. All other parts are stiff. If the file cannot be loaded, the player is built from simple shapes instead. The four move pictures (`art/pose-*.webp`) and the menu picture (`cover.jpg`) show the same player, drawn from the game's own scene.
+The hall is modelled and lit once in Blender by our own scripts, and the game only draws the result, so a TV gets nearly the same picture as a fast computer.
+
+| Part | How it is done |
+| --- | --- |
+| Hall, stands, roof, banners, rebound wall | `scripts/wall_volley/hall.py` models it, Cycles works out the light, `hall_pack.py` packs it into `art/hall/` (571 KB). `hall.ts` draws it without a lamp |
+| Shine of the floor | The reflections of the wall, the light strips and the lamps are worked out for the camera's usual place and painted on. With spare power (High) the ball, the rings and the player are mirrored live as well |
+| Light strips | A second picture of their light, brighter with the crowd |
+| Crowd | 16 invented people from MakeHuman's free models, each sitting, clapping and cheering (`crowd.py`, `art/crowd.webp`). One mesh, one drawing call, both stands on every device (`crowd.ts`; the places are in `stands.ts`) |
+| Balls | Computed pictures of an 18-panel volleyball, a coconut, a balloon and a firework (`balls.py`, `balls.ts`) |
+| Targets, floor marker, sparks, trail | Soft light, added to what is behind it |
+
+A part that cannot be loaded gives way to a simple one built in code. The lamps in the scene (`fill`, `keyLight`, `sides`) light only the player and the ball. The kit's glow layer is off here: halos are part of the pictures.
+
+## The player
+
+An invented man, not a likeness of anyone: a body from MakeHuman's free models, blended and dressed by `scripts/wall_volley/person/`. The shirt and the shorts are hung on him as cloth in Blender; the shade in the folds is worked out once. 29 bones, about 20,000 triangles, three drawing calls and his shadow; `art/person.bin` and its pictures are 1 MB, with a smaller picture for the TV.
+
+- `player.ts` decides how he moves, with simple joints; `person.ts` hands the turns on to his bones (spine, collarbones, wrists and fingers share in), so skin and cloth do not twist. `hands()` gives the drawn palms.
+- The shirt is painted in the player's own colours with the number on it (`shirtPicture` in `person.ts`; `person-shirt.webp` says where each colour goes and how light the folds are).
+- `cast.ts` lays his own shape on the floor as a soft shadow, on every device.
+- The sculpted cartoon player (`model.ts`, `cloth.ts`, `art/player.bin`, `scripts/wall_volley_player.mjs`) is no longer used here. Cricket still draws its players with it, through the same `volleyPlayer(stage, model)`.
+- The four move pictures (`art/pose-*.webp`) and the menu pictures are drawn from the game's own scene.
 
 ## Copying the player
 
@@ -81,16 +102,17 @@ A move counts from a little before the ball arrives to a little after, as before
 - Ball: spins around the axis across its flight (faster on a smash), squashes on contact, lights itself and is drawn a little larger near the wall. A halo shines through the player when the ball is behind them and turns gold when it is time to play it. A ribbon trail (`trail.ts`, one draw call, all tiers) is blue, gold after a perfect hit, orange with sparks after a smash.
 - Hits: wall flash and sparks, the grid cell that was hit lights up, rings burst with a starburst; gold rings play a short slow motion (not with reduced motion) and the camera pushes in a little. The crowd on both stands jumps and raises its arms; a cheer plays on rings and every 10 in a row.
 - Power smash: a deep boom at the hands and at the wall, a short tremble of the view that dies away, a ring of pressure over the floor, orange light, sparks and a second ring where the ball lands, one soft pulse of the screen's edge (once a second at most). With reduced motion the tremble and the pulse are off. The ball's sound rises a little with every hit of a rally.
-- Light: the ball lights the floor under it and the wall where it lands; the neon tubes brighten slowly with the crowd; edges of the player catch the light (`emissiveFresnelParameters`).
-- Court and room: two blues with a centre circle, wood with neon streaks and light pools, sound panels lit by the neon. On every tier below the top one the wall's mirror image is painted into the court for the camera's usual place, so a TV has a glossy floor at no cost per frame.
-- Arena: real floor reflections of the wall, banners, rings, ball and player on the top quality tier only (rendered every other frame, at 40 % size); soft light beams and both stands on the fuller tiers; the low and TV tiers keep one stand without arms and no beams.
+- Light: the ball lights the floor under it and the wall where it lands; the light strips brighten slowly with the crowd.
+- Hall and floor: see [the hall's look](#the-halls-look).
 
 ## Files
 
 - `rally.ts`: the rules, pure (ball flight, contact, scoring, targets, levels). Tested in `tests/unit/wallVolley.test.ts` with automatic players.
 - `poses.ts`: set, bump and dig from the camera's joints (usual limits in `usualFit` and `POSE`, not tuned on real players; the body check replaces the first).
-- `arena.ts`, `player.ts`: the 3D scene and the player, built from simple shapes for mid-range Android devices. `tests/unit/wallVolleyScene.test.ts` builds the scene on Babylon's NullEngine and plays rounds through it on both detail levels (it checks that the code runs, not how it looks).
+- `hall.ts`, `hallShapes.ts`: the hall (above). `stands.ts` says where the seats are.
+- `arena.ts`, `player.ts`: the ball, targets, effects, lamps and camera, and the player. `tests/unit/wallVolleyScene.test.ts` builds the scene on Babylon's NullEngine and plays rounds through it on both detail levels (it checks that the code runs, not how it looks).
 - `VolleyHUD.vue`, `hud.ts`: title, gameplay HUD and results, in the approved design's colours and fonts.
+- Rebuilding the pictures needs Python with `numpy`, `Pillow` and Blender's module (`pip install bpy==5.3.1`), and for people MakeHuman's data (`npm pack ara3d-data@1.4.0`, unpacked, its `package` folder in `MAKEHUMAN`): `python scripts/wall_volley/hall.py` and `hall_pack.py`, `crowd.py`, `balls.py`, `person/player.py`.
 - Sounds: `node scripts/wall_volley_sounds.mjs`.
 - Music: original. `node scripts/wall_volley_music.mjs` makes the instruments (`art/band/`, 118 KB in all), `songs.ts` says what they play, and the kit's band (`packages/game-kit/src/game/band.ts`) plays it in time.
 
