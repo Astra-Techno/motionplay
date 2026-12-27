@@ -95,7 +95,17 @@ State of the branch for StartupTN, against the owner's plan. Baseline: main at `
 
 ## Test results
 
-RESULTS
+| Check | Main at `d452b93` | This branch |
+| --- | --- | --- |
+| Types (`npm run typecheck`) | 2 errors | none |
+| Lint | no errors | no errors, 7 warnings (several small components in one test file) |
+| Unit tests (`npm run test`) | 1,255 passed | 1,334 passed |
+| Browser tests (`npm run test:e2e`, on GitHub) | 43 passed, 16 failed | 80 tests; the result of the newest run stands on the pull request |
+| Android build and Java tests (GitHub) | passed | passed |
+
+In a browser on a computer, all five games: started, played and paused with the keyboard in windows the size of a phone, a tablet and a TV; started by a raised hand and paused when the player walks off, with a made-up player in front of the camera; opened and played without a network once loaded (`tests/e2e/all-games.spec.ts`). A paired phone camera, dropped links, a locked screen and a camera that stops are tried with a second browser as the phone (`tests/e2e/pairing.spec.ts`). Whole rounds of every game run in the unit tests.
+
+**Not tested: a real phone, tablet or TV, real players, phone calls and other sounds in between, heat and long days.**
 
 ## Measurements
 
@@ -114,7 +124,7 @@ Before is main at `d452b93`, after is this branch. "Computer" is a test computer
 | ... Dance Twin | 13.4 | 12.0 | computer, Chrome |
 | ... Brain Jump | 19 to 44 | 17 to 45 | computer, Chrome; too uneven to compare |
 | Lowest camera rate asked for, games without a bat | none | 15 pictures/s | the app's own rule, unit test |
-| Size of the app | 40.0 MB | APKSIZE | GitHub |
+| Size of the app | 40.0 MB | 40.1 MB | GitHub |
 
 The drawing speeds differ no more than two runs of the same build do, so nothing got clearly faster or slower to draw.
 

@@ -35,6 +35,9 @@ The debug app is called MotionPlay and has the id `com.astratechno.motionplay.de
 Every build of main also replaces `motionplay-debug.apk` on the `android-latest` release page.
 Every push to another branch (a pull request) replaces `motionplay-preview.apk` on the
 `android-preview` release page instead, so a change can be tried before it is merged.
+The StartupTN branch has a download of its own, `motionplay-startuptn.apk` on the
+`android-startuptn` release page. It has the same id and key as the main app, so it installs over
+it and back, and it replaces none of the other downloads.
 The learning branch builds with `./gradlew -Plearning`: an app called **MotionPlay Learning (test)**
 with the id `com.astratechno.motionplay.learning.debug` and its own icon, which sits beside
 MotionPlay instead of replacing it. It has its own download, `motionplay-learning.apk` on the
@@ -138,6 +141,28 @@ delay and any screen-mirroring delay to the TV. Those add to what you feel.
 
 As a rough guide: 25 or more poses/s with `camera->game` under about 80 ms should feel
 smooth; under 15 poses/s will feel late on fast moves.
+
+## Camera rate, heat and reconnecting
+
+- `FpsChoice.java`: every game asks the camera for at least 15 pictures a second; without that a dim
+  room makes some cameras take 7 long, smeared ones. A room too dark for 15 gives the camera its
+  own rate back.
+- `DeviceHealth.java` counts the camera's own pictures, notices a dark picture and Android's heat
+  status, and tells the page once a second (a phone tells its TV). A hot device follows at an even,
+  lower rate instead of an uneven one. The page turns this into one sentence for the player
+  (`packages/game-kit/src/input/cameraHealth.ts`).
+- The quicker of GPU and CPU is remembered for this install of the app, and a clearly slower one is
+  given up early.
+- A phone that lost its TV looks for it by name when the TV's address changed.
+
+Tested with numbers in unit tests. **Not confirmed on a real device.**
+
+## Files: a picture, a song, a clip
+
+The page may ask for a file (an event logo, an own song); Android's own chooser shows it, and the app
+sees only what was chosen. `ClipSaver.java` takes a finished clip from the page in parts and puts it
+into Movies/MotionPlay in the gallery; a clip that breaks off is deleted. No storage permission is
+needed from Android 10 on.
 
 ## Limits
 
