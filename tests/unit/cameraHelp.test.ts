@@ -200,6 +200,7 @@ describe('the game page inside the app', () => {
     const box = el.querySelector('.camera-sink')!;
     expect(box.classList.contains('setup-preview')).toBe(false);
     expect(sent).toContainEqual({ t: 'view', on: true });
+    expect(sent.map((m) => m['t'])).not.toContain('people'); // not slow yet
     receive({ t: 'view', mirror: true, data: image });
     await nextTick();
     expect(box.classList.contains('setup-preview')).toBe(true);
@@ -210,6 +211,8 @@ describe('the game page inside the app', () => {
       await vi.advanceTimersByTimeAsync(400);
     }
     expect(giveWay).toHaveBeenCalledWith(WAITING_FPS);
+    // And the app looks for one person only: said once.
+    expect(sent.filter((m) => m['t'] === 'people')).toEqual([{ t: 'people', max: 1 }]);
     receive({ t: 'flat', on: true });
     await vi.advanceTimersByTimeAsync(300);
     expect(el.querySelector('[data-testid="camera-reason"]')!.textContent).toBe(

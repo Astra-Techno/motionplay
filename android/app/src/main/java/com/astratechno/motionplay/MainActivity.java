@@ -392,6 +392,9 @@ public class MainActivity extends ComponentActivity
                     if (!cameraMode) tracker.followBat(batWanted);
                     if (host != null) host.wantBat(batWanted);
                     break;
+                case "people":
+                    if (!cameraMode) tracker.lookFor(m.optInt("max", PoseTracker.NUM_POSES));
+                    break;
                 case "view":
                     page = reply;
                     viewWanted = m.optBoolean("on");
@@ -645,6 +648,7 @@ public class MainActivity extends ComponentActivity
             }
             tracker.stop();
             tracker.followBat(false); // until the TV asks
+            tracker.lookFor(PoseTracker.NUM_POSES); // here it has the chip for itself
             tracker.showView(false);
             followTilt();
             startTracking();

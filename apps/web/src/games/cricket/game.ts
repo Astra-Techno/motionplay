@@ -20,6 +20,7 @@ import { ground } from './ground';
 import { hud, type Trace } from './hud';
 import { Over, ballsInTest, runUpMs, strikeMs, type BallResult } from './over';
 import { settings } from './settings';
+import { PaceMeter } from './pace';
 import { Steady } from './steady';
 import CricketHUD from './CricketHUD.vue';
 
@@ -103,6 +104,7 @@ export default defineGame({
     const stance = new Steady<BodySide>(900);
     const hands = new Steady<typeof hud.hands>(600);
     const bat = new Steady<BatLook>(700);
+    const pace = new PaceMeter();
     /** Readings of the round, and those with a real bat in them. */
     let reads = { all: 0, bat: 0, last: 0, lastBat: 0 };
     let wasPaused = false;
@@ -186,7 +188,7 @@ export default defineGame({
           },
           result(r) {
             if (r.verdict === 'missed') game.playSound('groan', { volume: 0.55 });
-            open.push({ n: r.n, until: r.arrival + r.delay + 1200 });
+            open.push({ n: r.n, until: r.arrival + r.delay + 1200 + over!.camera.ageMs });
             show(r);
           },
         },
@@ -249,6 +251,7 @@ export default defineGame({
       if (over.phase === 'wait' || (over.phase === 'runup' && over.age < 400)) {
         over.side = hud.side = sideNow();
       }
+      if (body) over.camera = pace.read();
       over.advance(ms);
       if (body) {
         turned = Math.max(turned, player.batting?.turned ?? 0);
@@ -280,6 +283,7 @@ export default defineGame({
     });
     game.onAnyFrame((ms, player) => {
       pressed += ms;
+      pace.update(player.batting?.readings.at(-1)?.t, performance.now());
       const side = player.batting?.side;
       if (side) stance.update(side, ms);
       hud.hands = hands.update(player.batting?.hands ?? 'no_body', ms);

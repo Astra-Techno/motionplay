@@ -62,6 +62,19 @@ export interface BallResult {
   readonly delay: number;
 }
 
+export interface CameraPace {
+  /** From the moment itself until the game knows it, at worst. */
+  readonly ageMs: number;
+  /** Between two readings. */
+  readonly everyMs: number;
+}
+/** Readings up to this old and this far apart need no help: the numbers above are made for them. */
+const quickAgeMs = 330;
+const quickEveryMs = 160;
+/** A ball never waits longer than this for a slow camera, and never forgives more. */
+const waitMost = 700;
+const forgiveMost = 170;
+
 export type Phase = 'wait' | 'runup' | 'flight' | 'shot' | 'past' | 'done';
 
 export interface OverEvents {
@@ -90,6 +103,9 @@ export class Over {
   side: BodySide;
   pace: Pace;
   shot: Shot | null = null;
+  /** How old the camera's readings are when they show, and how far apart: 0 for a quick one. */
+  camera: CameraPace = { ageMs: 0, everyMs: 0 };
+  private waitMs = 0;
   private since = 0;
   private releasedAt = 0;
   private bounced = false;
@@ -132,9 +148,20 @@ export class Over {
   /** The ball in the air; null while the bowler has it. */
   get ball(): Vec | null {
     if (this.phase === 'shot' && this.shot) return shotAt(this.shot, this.shotAge);
-    if (this.phase === 'flight' || this.phase === 'past')
-      return delivery(this.clock - this.arrival, flightMs[this.pace], this.side);
+    if (this.phase === 'flight' || this.phase === 'past') return this.ballIn(0);
     return null;
+  }
+
+  /** Where the ball is, or would be without a bat, `inMs` from now. */
+  ballIn(inMs: number): Vec {
+    return this.delivered(this.clock + inMs - this.arrival);
+  }
+  private delivered(ms: number): Vec {
+    return delivery(ms, flightMs[this.pace], this.side, this.waitMs);
+  }
+  /** The moment of a swing is only known to about half the time between two readings. */
+  private get forgiveMs(): number {
+    return clamp((this.camera.everyMs - quickEveryMs) / 2, 0, forgiveMost);
   }
 
   advance(ms: number): void {
@@ -148,6 +175,7 @@ export class Over {
           this.enter('flight');
           this.releasedAt = this.clock;
           this.bounced = false;
+          this.waitMs = clamp(this.camera.ageMs - quickAgeMs, 0, waitMost);
           this.pending = this.wide = null;
           this.events.release?.();
         }
@@ -177,7 +205,7 @@ export class Over {
     }
     if (this.pending) return;
     const raw = s.at - this.arrival;
-    if (Math.abs(raw - this.delay) <= contactMs) {
+    if (Math.abs(raw - this.delay) <= contactMs + this.forgiveMs) {
       this.pending = s;
       // An early swing waits for its ball.
       this.meetAt = Math.max(this.clock + strikeMs, this.arrival + Math.min(0, this.delay));
@@ -206,7 +234,7 @@ export class Over {
 
   private fly(): void {
     const late = this.clock - this.arrival;
-    if (!this.bounced && delivery(late, flightMs[this.pace], this.side).z <= bounceZ) {
+    if (!this.bounced && this.delivered(late).z <= bounceZ) {
       this.bounced = true;
       this.events.bounce?.();
     }
@@ -214,7 +242,7 @@ export class Over {
       if (this.clock >= this.meetAt) this.meet(this.pending);
       return;
     }
-    if (late <= this.delay + contactMs + graceMs) return;
+    if (late <= this.delay + contactMs + graceMs + this.waitMs) return;
     const w = this.wide;
     this.finish('past', {
       verdict: 'missed',
@@ -230,8 +258,9 @@ export class Over {
     const raw = s.at - this.arrival;
     const off = raw - this.delay;
     const power = s.power();
-    const from = delivery(this.clock - this.arrival, flightMs[this.pace], this.side);
-    const { verdict, runs, shot } = play(off, power, from, this.side, s.stroke);
+    const from = this.ballIn(0);
+    const fair = Math.sign(off) * Math.max(0, Math.abs(off) - this.forgiveMs);
+    const { verdict, runs, shot } = play(fair, power, from, this.side, s.stroke);
     this.shot = shot;
     this.hitAt = this.clock;
     this.finish('shot', { verdict, raw, power, path: s.path, stroke: s.stroke ?? null, runs });

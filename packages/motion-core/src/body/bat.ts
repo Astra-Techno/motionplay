@@ -73,8 +73,11 @@ export class BatReader {
     this.seen = false;
   }
 
-  /** `quick`: the hands are moving fast, so the bat may be anywhere. */
-  update(d: BodyDetection | null, t: TimestampMs, quick = false): void {
+  /**
+   * `quick`: the hands are moving fast, so the bat may be anywhere. `paceMs`: the usual time between
+   * two readings; a slow camera gets the time for as many readings.
+   */
+  update(d: BodyDetection | null, t: TimestampMs, quick = false, paceMs = 0): void {
     this.readings = this.readings.filter((r) => t - r.t <= keepMs);
     const held = d?.held;
     if (held) {
@@ -84,7 +87,8 @@ export class BatReader {
       const now = d && held.sure > 0 ? this.read(d, held, t) : null;
       if (now) this.believe(now, held.sure, quick);
     }
-    const lately = this.readings.filter((r) => t - r.t <= presentMs).length;
+    const within = Math.max(presentMs, 6 * paceMs);
+    const lately = this.readings.filter((r) => t - r.t <= within).length;
     if (lately >= presentCount) this.seen = true;
     else if (this.readings.length === 0) this.seen = false;
   }

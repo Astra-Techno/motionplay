@@ -29,9 +29,12 @@ const pastSpeed = 0.009;
 
 /**
  * The ball `ms` after it should be hit (minus: before), when it left the hand `flightMs` earlier.
- * For a left-hander everything is the mirror image.
+ * For a left-hander everything is the mirror image. `waitMs`: with a slow camera the ball takes so
+ * much longer to pass the bat, because the swing is seen later.
  */
-export function delivery(ms: number, flightMs: number, side: BodySide): Vec {
+export function delivery(ms: number, flightMs: number, side: BodySide, waitMs = 0): Vec {
+  if (waitMs > 0 && ms > 0)
+    ms = ms < easeToMs + waitMs ? (ms * easeToMs) / (easeToMs + waitMs) : ms - waitMs;
   const m = side === 'right' ? 1 : -1;
   const near = contactAt.z - nearSpeed * easeFromMs;
   let z: number;

@@ -17,7 +17,7 @@ import { playerScale } from '../wall-volley/rally';
 import { ballTrail } from '../wall-volley/trail';
 import { bowler, runUpAway } from './acting';
 import { BatFollower } from './follow';
-import { ballRadius, contactAt, delivery, releaseAt, type Vec } from './flight';
+import { ballRadius, contactAt, releaseAt, type Vec } from './flight';
 import { batterKit, bowlerKit, dress, type Kit } from './kit';
 import { flightMs, perfectMs, runUpMs, slowFor, slowPace, type Over, type Verdict } from './over';
 import { rgb, Sculpt } from './sculpt';
@@ -260,7 +260,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const name = stroke ?? strokeFor(off, perfectMs);
     const m = over.side === 'right' ? 1 : -1;
     if (inMs === null) return batsman.play(name);
-    const at = delivery(over.clock + inMs - over.arrival, flightMs[over.pace], over.side);
+    const at = over.ballIn(inMs);
     const k = playerScale;
     batsman.play(name, inMs, [(at.x * m - batterX) / k, at.y / k, at.z / k]);
   }
