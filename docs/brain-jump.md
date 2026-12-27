@@ -4,7 +4,7 @@ A small learning game. Moti asks a question, three slates show answers, and the 
 
 ## A round
 
-- Title: pick the language (Tamil or English), the questions (a bit of all, numbers, English ABC, Tamil letters, shapes) and how to answer (raised hand, or hand and jump). Only these choices are stored, on the device; nothing about a child is.
+- Title: pick the language (Tamil or English), the age (3 to 5, 5 to 7, 7 to 10 or all), the questions and how to answer. **For grown-ups** opens a page of its own: which topics a mix takes, standing or sitting, how far to step, and how long the hand stays up. Only these choices are stored, on the device; nothing about a child is.
 - Raise a hand, 3-2-1, then a practice: go to the star and raise a hand.
 - Before some questions Moti shows the answer first: the middle slate has the letter, the word or the number alone, the sign has its picture, and Moti says it ("A for apple!"). About three seconds later the three slates turn and the child finds it again; the sign then has only the picture. This is so for A to Z, the six first words and 1 to 10.
 - Five questions, without a clock. After a wrong answer that slate goes grey and the sign helps: it counts, shows the shape or shows the first letter. After two wrong answers Moti points out the right slate and the child goes there. Nobody is ever out.
@@ -13,7 +13,14 @@ A small learning game. Moti asks a question, three slates show answers, and the 
 
 ## Answering
 
-`choose.ts` decides which slate counts and when. A side slate needs a step or a good lean of half a body length (shoulders to hips), coming back needs less. The hand must stay up for 0.7 seconds while the child stands at the slate; walking on with the hand up starts it again, and after every answer the hand must come down first. A jump counts only when the child lands where they stood. All of this works from the phone's readings, so it also works at four late readings a second. The numbers are first guesses: tune them in `tuning` after real children have played.
+`choose.ts` decides which slate counts and when. A side slate needs a step or a good lean of half a body length (shoulders to hips), coming back needs less. The hand must stay up for 0.7 seconds while the child stands at the slate; walking on with the hand up starts it again, and after every answer the hand must come down first. A jump counts only when the child lands where they stood.
+
+- **Only what the camera saw counts.** The 0.7 seconds are the time between readings that both show the hand. A reading that is repeated because no new one came adds nothing, so a phone that stops sending can never choose an answer. After a gap or a lost child the hand starts again.
+- **Step to a board** (small, normal, big) and **Hold the hand up** (shortly, normal, longer) are for the grown-up: small rooms, small steps, restless or slow hands.
+- **Sitting**: nobody walks. The left hand picks the left slate, the right hand the right one and both hands the middle one. The practice asks for it, so the child learns it before the first question.
+- How high a hand must be follows the child's own arm length, measured while standing still.
+
+The numbers are first guesses: tune them in `tuning` after real children have played.
 
 ## The grown-up's remote
 
@@ -27,20 +34,26 @@ A small learning game. Moti asks a question, three slates show answers, and the 
 
 ## Questions
 
-`content.ts` holds them: three answers, the right one, a picture that helps, and the words in both languages. A question has either `ask` and `yes`, or `tell` (Moti shows it first) and one of the shared lines that ask for it.
+`content.ts` puts them together from `questions/*.ts`: three answers, the right one, a picture that helps, the ages it suits, and the words in both languages. A question has either `ask` and `yes`, or `tell` (Moti shows it first) and one of the shared lines that ask for it. There are 217.
 
-| Topic | What is in it |
-| --- | --- |
-| Numbers | 1 to 10 shown first, then found (10); counting (2); after, before and between (4); sums (3) |
-| English ABC | A to Z, each with its own picture (26); cat, dog, sun, egg, fish, van to read (6) |
-| Tamil letters | the first letter of a word (6) |
-| Shapes | circle, triangle, square, star, rectangle (6) |
+| Topic | Questions | What is in it |
+| --- | --- | --- |
+| Numbers | 38 | 1 to 10 shown first; counting; after, before, between; adding; taking away; steps of two and ten |
+| English ABC | 52 | A to Z, each with its own picture; short words to read; words with a missing letter |
+| Tamil letters | 43 | the 12 vowels; the 18 consonants; the first letter of a word; words to read |
+| Shapes | 12 | circle, triangle, square, star, rectangle, heart, oval, hexagon; corners and sides |
+| Colours | 17 | ten colours; the colour of a thing; mixing two |
+| Fruits and vegetables | 16 | ten to know by sight; which one is sour, grows underground, ... |
+| Animals | 22 | ten to know by sight; six sounds; which one flies, gives milk, ... |
+| Things at home | 17 | ten to know by sight; what one is for |
 
-Letters and numbers that small children mix up (O and Q, M and W, 6 and 9 …) never stand side by side; a test checks it. Add one there and nothing else needs to change; the tests check every question (one right answer, no doubles, the picture counts right, words in both languages). A round takes a question again only when the others of its topic have been used.
+Letters and numbers that small children mix up (O and Q, M and W, 6 and 9 ...) never stand side by side; a test checks it. The tests check every question: one right answer, no doubles, the picture counts right, sums are right, words in both languages, a drawing for every thing. A round takes a question again only when the others of its topic have been used.
+
+**Still to be checked by people:** the Tamil by a native speaker, and letters, words, sums and ages by a teacher. Nobody has done so yet. The animal sounds are words ("The cow says moo!"), not recordings of animals.
 
 ## Moti's voice
 
-`words.ts` has every line. A recording is used where there is one: `art/voice/<en|ta>/<line>.mp3` (or `.ogg`, `.wav`, `.m4a`), for example `art/voice/ta/ask_mangoes.mp3`. Without one the device's own voice speaks, if it has the language. Without that the line is only shown; English is never said in place of Tamil. Lines marked `only: 'en'` ("A for apple!") are said in English in both languages, from the recording in `en`. There are no recordings yet.
+`words.ts` has every line; `voice.ts` puts them on the shared voice (`moti-voice.md`). English is never said in place of Tamil. There are no recordings yet: `MOTI_VOICE_ASSET_MANIFEST.md` lists them.
 
 ## Moti and the yard
 

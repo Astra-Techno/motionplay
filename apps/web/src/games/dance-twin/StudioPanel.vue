@@ -89,6 +89,9 @@ const styleName = computed(() => hairStyles.find((s) => s.id === look.value.styl
             Me and the twin
           </button>
         </div>
+        <p v-else class="note" data-testid="st-no-camera">
+          To be in the clip yourself, open the studio on the phone or tablet that films you.
+        </p>
         <p v-if="studio.note" class="note" role="status" data-testid="st-note">{{ studio.note }}</p>
         <div class="row" data-row>
           <button

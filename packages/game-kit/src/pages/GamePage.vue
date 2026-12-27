@@ -235,6 +235,12 @@ function cameraPicture(): CameraPicture | null {
   return { image: video, width: video.videoWidth, height: video.videoHeight, mirror: true, stamp };
 }
 
+/** A phone that follows the player itself sends no picture: then there is none to show. */
+function seesPicture(): boolean {
+  if (inApp) return source === 'webcam' && phoneLink.value?.state !== 'connected';
+  return source === 'webcam' || cameraPicture() !== null;
+}
+
 const feetHidden = ref(false);
 /** Where the player stands in the camera picture (camera play), for the guide and the overlay. */
 const placement = shallowRef<BodyPlacement | null>(null);
@@ -638,7 +644,7 @@ async function startGame(s: Stage): Promise<void> {
     scene: s.scene,
     canvas: canvas.value!,
     sounds,
-    hasCamera: () => source === 'webcam' || (source === 'phone' && !inApp),
+    hasCamera: seesPicture,
     wantPictures: wantStudioPictures,
     picture: cameraPicture,
     speed: () => ({ fps: diag.value?.fps ?? 30, trackingHz: diag.value?.processedHz ?? 0 }),
