@@ -384,13 +384,18 @@ class Person:
         return out
 
     def sole(self, G, P, s):
-        """Height of the lowest point of a shoe."""
-        out = []
-        for b, z in (('foot', -0.06), ('toe', 0.09)):
-            i = NAMES.index(b + s)
-            h = self.J[i][1]
-            out.append((P[b + s] + G[b + s] @ np.array([0, -h, z]))[1])
-        return min(out)
+        """Height of the lowest point of a shoe, as the shoe's own points stand after the turn."""
+        if not hasattr(self, 'under'):
+            self.under = {}
+            q = self.parts['shoes']
+            for side_ in 'LR':
+                ids = [NAMES.index(b + side_) for b in ('foot', 'toe')]
+                w = q['w'][:, ids]
+                on = w.sum(1) > 0.5
+                p, w = q['p'][on], w[on] / w[on].sum(1, keepdims=True)
+                low = p[:, 1] < p[:, 1].min() + 0.035
+                self.under[side_] = [(b + side_, (self.C[b + side_] @ (p[low] - self.J[k]).T).T, w[low, n:n + 1]) for n, (b, k) in enumerate(zip(('foot', 'toe'), ids))]
+        return sum((P[n] + d @ G[n].T) * w for n, d, w in self.under[s])[:, 1].min()
 
     def set(self, pose, frame=None, **where):
         self.pose = pose

@@ -2,6 +2,8 @@
 
     python cut.py film   <name> <folder> <first> <count> [poster]     1280x720 film, poster, small poster
     python cut.py hero   <folder>                                     hero and hero-tall
+    python cut.py reel   <folder> [<folder> ...]                      hero.mp4 and hero-tall.mp4 out of several scenes
+    python cut.py first  <picture>                                    hero.webp and hero-tall.webp
     python cut.py still  <name> <picture>                             name.webp and name-800.webp
     python cut.py share  <name> <picture> [x y]                       1200x630, x y: middle of the cut
 Films loop: the last pictures melt into the first ones."""
@@ -90,6 +92,32 @@ def still(name, im, size=None, cx=0.5, cy=0.5):
     webp(fit(im, 800, round(800 * h / w), cx, cy), MEDIA / f'{name}-800.webp', 84, 90_000)
 
 
+WIDE = lambda im: im.convert('RGB').crop((0, 0, 1920, 1080))  # noqa: E731
+HIGH = lambda im: im.convert('RGB').crop(TALL).resize((900, 1200), Image.LANCZOS)  # noqa: E731
+
+
+def reel(folders, melt=9):
+    """The scenes one after another; each melts into the next, and the last one into the first."""
+    scenes = [pictures(f) for f in folders]
+    for name, cut, w, h, most in (('hero', WIDE, 1920, 1080, 4.8e6), ('hero-tall', HIGH, 900, 1200, 2.4e6)):
+        out = []
+        for i, files in enumerate(scenes):
+            before = scenes[i - 1]
+            for k, f in enumerate(files[: len(files) - melt]):
+                im = cut(Image.open(f))
+                if k < melt:
+                    t = (k + 1) / (melt + 1)
+                    im = Image.blend(cut(Image.open(before[len(before) - melt + k])), im, t * t * (3 - 2 * t))
+                out.append(im)
+        encode(out, MEDIA / f'{name}.mp4', w, h, most)
+
+
+def first(picture):
+    im = Image.open(picture)
+    webp(WIDE(im), MEDIA / 'hero.webp', 86, 380_000)
+    webp(HIGH(im), MEDIA / 'hero-tall.webp', 84, 220_000)
+
+
 def hero(folder, melt=30, poster=None):
     files = pictures(folder)
     wide = lambda im: im.convert('RGB').crop((0, 0, 1920, 1080))
@@ -123,6 +151,10 @@ if __name__ == '__main__':
         film(a[0], a[1], int(a[2]), int(a[3]), int(a[4]) if len(a) > 4 else None, *(float(q) for q in a[5:7]))
     elif what == 'hero':
         hero(a[0], poster=int(a[1]) if len(a) > 1 else None)
+    elif what == 'reel':
+        reel(a)
+    elif what == 'first':
+        first(a[0])
     elif what == 'still':
         still(a[0], a[1], (1600, 1200) if a[0].startswith('config') else (2000, 1250) if a[0].startswith(('scene', 'business')) else None)
     elif what == 'share':
