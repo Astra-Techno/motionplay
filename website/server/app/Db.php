@@ -20,6 +20,10 @@ final class Db
         $where = Config::get('db.socket')
             ? 'unix_socket=' . Config::get('db.socket')
             : 'host=' . Config::get('db.host', 'localhost') . ';port=' . (int) Config::get('db.port', 3306);
+        // PHP 8.4 gave these a class of their own, PHP 8.5 complains about the old names.
+        [$found, $files] = class_exists(\Pdo\Mysql::class)
+            ? [\Pdo\Mysql::ATTR_FOUND_ROWS, \Pdo\Mysql::ATTR_LOCAL_INFILE]
+            : [PDO::MYSQL_ATTR_FOUND_ROWS, PDO::MYSQL_ATTR_LOCAL_INFILE];
         try {
             self::$pdo = new PDO(
                 "mysql:$where;dbname=" . Config::get('db.name') . ';charset=utf8mb4',
@@ -31,9 +35,9 @@ final class Db
                     PDO::ATTR_EMULATE_PREPARES => false,
                     PDO::ATTR_TIMEOUT => 5,
                     // A changed row counts as found even when it held the same values already.
-                    PDO::MYSQL_ATTR_FOUND_ROWS => true,
+                    $found => true,
                     // Never read files of the web server for a database that asks for them.
-                    PDO::MYSQL_ATTR_LOCAL_INFILE => false,
+                    $files => false,
                 ],
             );
             // The same rules on every hosting: UTC, and too long or wrong values are errors.

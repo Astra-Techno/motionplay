@@ -13,8 +13,8 @@ final class SettingsForm
     ];
     public const PACKAGES = ['station' => 'Station', 'arena' => 'Arena', 'mega' => 'Mega'];
     public const PACKAGE_FIELDS = [
-        'screen' => 'Screen', 'camera' => 'Camera', 'device' => 'Computer or TV box', 'space' => 'Space needed',
-        'power' => 'Power', 'setup' => 'Setting up',
+        'space' => 'Space needed', 'screen' => 'Screen', 'setup' => 'Setting up', 'power' => 'Power',
+        'needs' => 'Equipment, roughly',
     ];
 
     /** @return list<array{0:string,1:string,2:string,3?:string}> path, label, kind, help */

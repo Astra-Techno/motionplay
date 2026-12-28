@@ -6,6 +6,12 @@
  */
 declare(strict_types=1);
 
+// Vite hands /api and /admin on under this server's name; the page itself came from Vite's.
+$from = (string) ($_SERVER['HTTP_ORIGIN'] ?? $_SERVER['HTTP_REFERER'] ?? '');
+if (preg_match('#^http://((?:localhost|127\.0\.0\.1):\d+)(?:/|$)#', $from, $m)) {
+    $_SERVER['HTTP_HOST'] = $m[1];
+}
+
 $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if (preg_match('#^/api(/|$)#', $path)) {
     require __DIR__ . '/public/api/index.php';

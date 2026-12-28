@@ -1,16 +1,149 @@
-# The weekly top 10
+# The server: enquiries, dashboard, weekly challenge
 
-One small PHP file and two tables. The website works without them; then every visitor sees only the
-scores made on their own device.
+Plain PHP and one MySQL database, for ordinary shared hosting. Nothing to install with Composer, no
+Node.js, Redis or Docker on the hosting. What the website sends and gets is written in
+[`../CONTRACTS.md`](../CONTRACTS.md).
 
-1. In the hosting panel create a MySQL database and a user for it, and run `schema.sql` in it.
-2. Copy `site-config.sample.php` as `site-config.php` one folder **above** the public folder and
-   fill it in. It holds the password: never put it into the public folder or into git.
-3. Copy `api/top10.php` to `api/top10.php` in the public folder.
-4. Set `top10: '/api/top10.php'` in `site.config.ts` and build the website again.
+| Folder | What | Where on the hosting |
+| --- | --- | --- |
+| `public/` | `api/`, `admin/`, `.htaccess`, `find.php` | in the public folder, together with the built website |
+| `app/`, `migrations/`, `bin/`, `config.sample.php` | the program, the tables, helpers | in a folder `site-private` **beside** the public one |
+| `tests/`, `dev-router.php` | for working on it | not on the hosting |
 
-It keeps a nickname (12 letters at most), the points, the week and the time. Against flooding it
-keeps a one-way code of the sender's address for an hour: 20 scores an hour from one address. Points
-come from the visitor's browser, so somebody who knows how can send a made-up number up to the
-limit: good enough for fun, not for prizes. `blocked` in the settings lists words that no nickname
-may contain. To take a name off the list: `DELETE FROM top10 WHERE name = '...'`.
+## 1. Does the hosting fit?
+
+It needs **PHP 8.2 or newer** and **MySQL 5.7+ or MariaDB 10.3+**, over **https**.
+
+- **PHP:** in cPanel "Select PHP Version" or "MultiPHP Manager", in hPanel "PHP Configuration". Choose
+  8.2 or newer there. The extensions `pdo_mysql` and `mbstring` have to be on (`intl` is nice: country
+  names instead of codes).
+- **Database:** open phpMyAdmin. The first page shows the version at "Database server".
+- **https:** the padlock has to be there before the setup. The dashboard does not open without it.
+
+## 2. Install
+
+1. **Pack:** in `website/` run `npm run build`, then `node server/bin/package.mjs`. It makes
+   `dist-package/public` and `dist-package/site-private`.
+2. **Database:** in the hosting panel make a database and a user for it with all rights on it. Write
+   down the three names and the password.
+3. **Private folder:** upload `site-private` so that it lies beside the public folder:
+
+   ```
+   /home/YOU/public_html/        the content of dist-package/public
+   /home/YOU/site-private/       dist-package/site-private
+   ```
+
+   A website in a folder inside `public_html` works too: `site-private` may lie up to three folders
+   higher. Anywhere else: write its place into `site-private-is-here.php` (see `public/find.php`).
+4. **Settings file:** in `site-private` copy `config.sample.php` as `config.php` and fill it in. For
+   `secret` and `setup_key` make two different long random texts (`php bin/secret.php`, or type at
+   least 40 random letters).
+5. **Public folder:** upload the content of `dist-package/public`, with `.htaccess` (some programs hide
+   it).
+6. **Set up:** open `https://YOUR-SITE/admin/?p=setup`, type the setup key, and choose your own
+   password. This makes the tables and the first owner. There is no password from the factory.
+7. **Close it:** empty `setup_key` in `config.php`. The overview reminds you until it is done.
+8. **Try it:** send an enquiry on the website. It has to show in the dashboard, with its reference.
+
+Check from outside that these three are **not** shown: `/find.php`, `/.htaccess`,
+`/site-private/config.php`.
+
+### E-mail
+
+`mail.how` in `config.php` is `off` at first: enquiries are kept and shown, nobody is mailed. With `smtp`
+and an e-mail account of the site's own domain, set who is told under Settings, E-mail, and press "Send
+a test mail". An enquiry is always written into the database first. A mail that fails is tried five
+times in about 15 hours, stays visible under E-mails, and can be sent again.
+
+### Regular work (cron)
+
+Not needed, but good: every 10 minutes `php /home/YOU/site-private/bin/tidy.php`. It sends waiting mails
+and deletes what is too old. Without it, both happen now and then when somebody visits.
+
+### nginx instead of Apache or LiteSpeed
+
+`.htaccess` does nothing there. The server's own settings need the same rules:
+
+```
+location ^~ /api/   { try_files $uri /api/index.php$is_args$args; }
+location = /find.php { deny all; }
+location ~ /\.(?!well-known) { deny all; }
+error_page 404 /404.html;
+```
+
+plus the headers written in `public/.htaccess`. This has not been tried.
+
+## 3. Update
+
+1. **Copy first:** export the database in phpMyAdmin, and keep a copy of `site-private` and the public
+   folder.
+2. Upload the new `site-private` (it holds no `config.php`, so yours stays) and the new public files.
+3. Sign in as an owner. If the tables need a step, the dashboard shows only that, with a button
+   (or `php bin/tables.php`). The website goes on taking enquiries meanwhile.
+
+## 4. Back to the version before
+
+1. Put back the folders you copied.
+2. If the tables had a step: `php bin/tables.php back` takes the newest one back. It **deletes the
+   tables of that step** and asks before. Safer: import the database copy in phpMyAdmin. Enquiries that
+   came after the copy are then missing, so export them first (Enquiries, Export).
+
+## 5. Who may do what
+
+| | Owner | Manager | Team member |
+| --- | --- | --- | --- |
+| Enquiries, demos, quotations | all | all | only those given to them |
+| Give to somebody, spam, export, e-mails, top 10 names | yes | yes | no |
+| Delete an enquiry, people, settings, activity log | yes | no | no |
+
+New people get a link to choose their own password. It works once, for three days, and you pass it on
+yourself.
+
+**Nobody can sign in any more?** Write a new `setup_key` into `config.php`, open `/admin/?p=setup`, and
+type an owner's e-mail and a new password. Empty the key again.
+
+## 6. What is kept, and for how long
+
+| What | How long |
+| --- | --- |
+| Enquiries with notes, demos, quotations and mails | 24 months after the last activity (Settings, Enquiries). Won ones, those with an accepted quotation, and those with a date ahead stay |
+| Spam | 30 days |
+| Mails that were sent | 90 days |
+| Scores with nicknames | 8 weeks |
+| Activity log, with the network address of the team | 24 months |
+| Codes for counting how often somebody sent something | up to a day; a one-way code, no address |
+| Robots that ran into the trap | only how many a day |
+
+The privacy page has to say the same.
+
+## 7. How it is guarded
+
+- **Enquiries:** checked on the server, 12 in 10 minutes and 60 a day from one network, counted in one step in
+  the database so that requests at the same moment all count. The same form twice is one enquiry.
+- **Dashboard:** hashed passwords of 12 letters or more, 6 tries in 15 minutes, sessions that end after 2
+  hours without a click, every change with a form token and a check where it came from, strict
+  content policy, no other website may frame it. Each page and action names who may use it in one place
+  (`app/Admin.php`); each enquiry is read through one check (`app/Leads.php`).
+- **Export:** owners and managers only, written into the activity log, harmless in Excel.
+- **Weekly challenge:** the server gives out rounds and counts the points from the stars themselves. A
+  number cannot be made up any more, and a round counts once. Still, the game runs on the player's
+  device: somebody who writes a program can hand in a perfect round. **Good for fun, not for prizes.**
+- **No second step at sign-in** (a code from an app) yet.
+
+## 8. Working on it
+
+```
+cp server/config.sample.php server/config.php     your local database, 'allow_http' => true
+php server/bin/tables.php
+php -S 127.0.0.1:8090 -t server/public server/dev-router.php
+npm run dev                                       hands /api and /admin on to it
+```
+
+(`config.php` here is kept out of git.)
+
+Tests: a real database, whose name has to end in `_test` because it is **emptied**. They start the server,
+play visitors, the team and attackers, and send mail only to a pretended mail server:
+
+```
+TEST_DB_PORT=3306 TEST_DB_NAME=site_test TEST_DB_USER=site TEST_DB_PASSWORD=... php server/tests/run.php
+```
