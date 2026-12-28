@@ -92,9 +92,11 @@ const games = {
   },
   'brain-jump': {
     whole: true, // the question is part of the picture
-    skip: 1,
+    skip: 0,
     seconds: 26,
     every: every(1 / 3),
+    // The film begins with the first question, after the try-out.
+    begun: async (page) => (await read(page, '/src/games/brain-jump/hud.ts')).step === 'ask',
     async before(page) {
       await page.addInitScript(() =>
         localStorage.setItem(
@@ -108,7 +110,7 @@ const games = {
       if (h.step !== 'choose' && h.step !== 'practice') return (memory.wait = i + every(0.6));
       if (i < (memory.wait ?? 0)) return;
       let goal;
-      if (h.step === 'practice') goal = i % every(2) < every(1) ? 1 : -1;
+      if (h.step === 'practice') goal = memory.side ??= 1;
       else {
         const right = h.question.answers[h.question.right];
         goal = h.boards.indexOf(right.text ?? right.shape ?? right.colour ?? right.thing) - 1;
@@ -116,6 +118,7 @@ const games = {
       if (goal !== h.lane) await key(page, goal < h.lane ? 'ArrowLeft' : 'ArrowRight');
       else {
         await key(page, 'ArrowUp');
+        memory.side = -h.lane; // the star of the try-out stands left or right
         memory.wait = i + every(1);
       }
     },
@@ -188,6 +191,13 @@ for (const name of wanted) {
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   const memory = { moves: [] };
+  if (g.begun)
+    for (let i = 0; i < 1200 && !(await g.begun(page)); i++) {
+      if (i % g.every === 0) await g.play(page, i, memory);
+      await step(1000 / fps);
+    }
+  memory.wait = 0;
+  memory.moves = [];
   const coarse = g.play ? 1 : 2; // bigger steps before the first kept picture
   const skip = Math.round((Number(env.SKIP ?? g.skip) * fps) / coarse);
   const total = skip + Number(env.FRAMES ?? Math.round(Number(env.SECONDS ?? g.seconds) * fps));

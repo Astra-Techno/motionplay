@@ -10,11 +10,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import kit  # noqa: E402
-from hero import developed, part, raw  # noqa: E402
+from hero import developed, enlarged, part, raw  # noqa: E402
 from kit import *  # noqa: E402,F403
 from kit import setup  # noqa: E402
 
 W, H, FPS = 1280, 720, 30
+PART, SAMPLES = 0.75, 40  # the player is traced a little smaller, then enlarged
 
 
 def tracking_place():
@@ -112,8 +113,9 @@ def make(name, out, a, b, seconds):
         qs.append((min(v.x for v in q), 1 - max(v.y for v in q), max(v.x for v in q), 1 - min(v.y for v in q)))
     setup(W, H, 40, exposure=0.35)
     q = np.array(qs)
-    x0, y0 = (q[:, 0].min() - 0.09) * W, (q[:, 1].min() - 0.13) * H
-    x1, y1 = (q[:, 2].max() + 0.09) * W, (q[:, 3].max() + 0.13) * H
+    # the shadow falls to the left in the dance room
+    x0, y0 = (q[:, 0].min() - (0.09 if name == 'tracking' else 0.2)) * W, (q[:, 1].min() - 0.13) * H
+    x1, y1 = (q[:, 2].max() + 0.09) * W, (q[:, 3].max() + (0.13 if name == 'tracking' else 0.2)) * H
     border = [int(max(0, x0) // 8 * 8), int(max(0, y0) // 8 * 8), int(min(W, x1) // 8 * 8), int(min(H, y1) // 8 * 8)]
     print(name, 'place', border, flush=True)
     from scipy.ndimage import gaussian_filter
@@ -127,9 +129,9 @@ def make(name, out, a, b, seconds):
         sc.frame_set(f)
     for i in range(a, b):
         sc.frame_set(lead + i)
-        raw(out / 'one.exr', W, H, 48, border)
+        raw(out / 'one.exr', round(W * PART), round(H * PART), SAMPLES, [v * PART for v in border])
         full = np.zeros_like(base)
-        full[y0:y1, x0:x1] = part(out / 'one.exr')['all']
+        full[y0:y1, x0:x1] = enlarged(part(out / 'one.exr')['all'], x1 - x0, y1 - y0)
         setup(W, H, 48, exposure=0.35 if name == 'tracking' else 0.15)
         v = developed(base * (1 - m) + full * m, out / 'tmp.png')
         z = np.zeros((H, W, 3), np.float32)
@@ -143,7 +145,7 @@ if __name__ == '__main__':
     name, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     # shown at 24 pictures a second, a little slower than life; the dance is the same again after 4 s
-    seconds = 9.8 if name == 'tracking' else 8
+    seconds = 9.8 if name == 'tracking' else 4
     a = int(sys.argv[3]) if len(sys.argv) > 3 else 0
     b = int(sys.argv[4]) if len(sys.argv) > 4 else round(seconds * FPS)
     make(name, out, a, b, seconds)

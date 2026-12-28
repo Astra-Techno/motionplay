@@ -124,6 +124,6 @@ if __name__ == '__main__':
     elif what == 'hero':
         hero(a[0], poster=int(a[1]) if len(a) > 1 else None)
     elif what == 'still':
-        still(a[0], a[1])
+        still(a[0], a[1], (1600, 1200) if a[0].startswith('config') else (2000, 1250) if a[0].startswith(('scene', 'business')) else None)
     elif what == 'share':
         share(a[0], a[1], *(float(q) for q in a[2:4]))

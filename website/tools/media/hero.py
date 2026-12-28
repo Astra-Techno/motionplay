@@ -23,6 +23,7 @@ FILM = Path(os.environ.get('FILM', '/tmp/mp-film/skybound'))
 FROM = int(os.environ.get('FROM', 0))
 FPS = 30  # as the game was filmed; the film itself runs at 24, a little slower than life
 COUNT = int(os.environ.get('COUNT', 366))
+PART = float(os.environ.get('PART', 0.75))  # the player is traced at this part of the size, then enlarged
 W, H = 1920, 1500  # the wide film is the upper 1080 rows; the tall one is cut from the right
 NX, NZ = 6, 3
 SW, SH = 5.6, 3.15
@@ -145,7 +146,7 @@ def basis(out):
     black = Path('/tmp/mp-black.png')
     Image.new('RGB', (8, 8)).save(black)
     set_picture(black)
-    raw(out / 'base.exr', W, H, 220)
+    raw(out / 'base.exr', W, H, 150)
     for l in [o for o in bpy.data.objects if o.type == 'LIGHT']:
         l.data.energy = 0
     for m in bpy.data.materials:
@@ -158,7 +159,7 @@ def basis(out):
     for i in range(NX):
         for k in range(NZ):
             set_picture(tent(i, k))
-            raw(out / f'part-{i}-{k}.exr', W, H, 90)
+            raw(out / f'part-{i}-{k}.exr', W * 3 // 5, H * 3 // 5, 90)  # light alone is soft
             print('part', i, k, flush=True)
 
 
@@ -212,7 +213,7 @@ def player(out, a, b):
     for i in range(a, b):
         sc.frame_set(lead + i)
         set_picture(pics[i])
-        raw(out / f'player-{i:04d}.exr', W, H, int(os.environ.get('SAMPLES', 56)), border)
+        raw(out / f'player-{i:04d}.exr', round(W * PART), round(H * PART), int(os.environ.get('SAMPLES', 40)), [v * PART for v in border])
         if i % 20 == 0:
             print('player', i, flush=True)
 
@@ -244,6 +245,15 @@ def developed(a, tmp):
     return kit.pixels(tmp)
 
 
+def enlarged(a, w, h):
+    if a.shape[:2] == (h, w):
+        return a
+    # through a logarithm, so that bright spots get no dark rim
+    b = np.log1p(np.clip(a, 0, None))
+    b = np.stack([np.asarray(Image.fromarray(b[..., c].astype(np.float32)).resize((w, h), Image.BICUBIC)) for c in range(b.shape[2])], -1)
+    return np.expm1(np.clip(b, 0, None))
+
+
 def join(out):
     from scipy.ndimage import gaussian_filter, map_coordinates
 
@@ -251,7 +261,7 @@ def join(out):
     setup(W, H, 8, exposure=float(os.environ.get('EXPOSURE', 0.5)))
     pl = part(out / 'places.exr')
     base = part(out / 'base.exr')['all']
-    P = np.stack([[part(out / f'part-{i}-{k}.exr')['all'] for k in range(NZ)] for i in range(NX)])
+    P = np.stack([[enlarged(part(out / f'part-{i}-{k}.exr')['all'], W, H) for k in range(NZ)] for i in range(NX)])
     g0 = np.clip(pl['glass'][..., :1], 0, 1)
     uv = np.where(g0 > 0.02, pl['screen'][..., :2] / np.maximum(g0, 0.02), 0)
     x0, y0, x1, y1 = json.loads((out / 'border.json').read_text())
@@ -266,7 +276,7 @@ def join(out):
             break
         L = light(pic)
         a = base + np.einsum('ikc,ikhwc->hwc', L, P, optimize=True).astype(np.float32)
-        q = part(f)
+        q = {n: enlarged(v, x1 - x0, y1 - y0) for n, v in part(f).items()}
         full = np.zeros_like(a)
         full[y0:y1, x0:x1] = q['all']
         a = a * (1 - m) + full * m
