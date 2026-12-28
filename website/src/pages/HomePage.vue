@@ -87,6 +87,7 @@ function worked(calculation: Calculation, model: Model) {
         :alt="t.hero.alt"
         fill
         first
+        :begin="0"
       />
       <div class="shade"></div>
       <p v-if="hasPicture('hero')" class="small mark">{{ ui.concept }}</p>
