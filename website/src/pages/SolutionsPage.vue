@@ -170,11 +170,16 @@ img {
   li {
     padding-block: clamp(18px, 1.7vw, 30px);
   }
-  li :is(h2, p) {
-    transition: color 0.25s;
-  }
-  li:not(.on) :is(h2, p) {
+  /* The name in question stands out, the others step back. */
+  li,
+  li p {
     color: var(--mute);
+  }
+  li.on {
+    color: var(--white);
+  }
+  li.on p {
+    color: #cbd5e1;
   }
   li :is(.pic, dl) {
     display: none;

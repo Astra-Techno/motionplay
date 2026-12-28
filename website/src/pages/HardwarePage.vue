@@ -51,9 +51,6 @@ const legend = computed(() => {
   const p = t.value.plan;
   return [p.screen, p.camera, p.player, p.floor, p.line, p.projector];
 });
-const message = computed(() =>
-  asked.value ? t.value.ask.replace('{config}', short(asked.value)) : undefined,
-);
 const print = () => window.print();
 </script>
 
@@ -166,7 +163,7 @@ const print = () => window.print();
       </div>
     </section>
 
-    <PageEnquiry :title="t.form.title" :lead="t.form.lead" kind="quote" :message="message" />
+    <PageEnquiry :title="t.form.title" :lead="t.form.lead" kind="quote" :setup="asked" />
   </div>
 </template>
 
@@ -222,7 +219,7 @@ const print = () => window.print();
 .one > * {
   grid-area: 1 / 1;
 }
-.one > .says {
+.one .says {
   position: relative;
   z-index: 1;
 }
@@ -241,8 +238,8 @@ const print = () => window.print();
 }
 .one dl div {
   display: grid;
-  align-content: start;
   gap: 2px;
+  align-content: start;
   padding-block: 14px;
   border-top: 1px solid var(--line);
 }
@@ -409,6 +406,11 @@ const print = () => window.print();
   .pic {
     position: relative;
   }
+  .pic :deep(figcaption) {
+    top: 14px;
+    bottom: auto;
+    color: #cbd5e1;
+  }
   .arena {
     background: var(--deep);
   }
@@ -460,9 +462,6 @@ const print = () => window.print();
 }
 /* Every row of the three stands on one line: the plans too, whatever their depth. */
 .plans {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(24px, 3.4vw, 64px);
   margin-bottom: 24px;
 }
 .plans article {
@@ -480,8 +479,8 @@ const print = () => window.print();
 }
 .plans dl div {
   display: grid;
-  align-content: start;
   gap: 3px;
+  align-content: start;
   padding-block: 14px;
   border-top: 1px solid var(--line);
 }
@@ -494,6 +493,11 @@ const print = () => window.print();
   line-height: 1.5;
 }
 @media (min-width: 761px) {
+  .plans {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 clamp(24px, 3.4vw, 64px);
+  }
   .plans article,
   .plans dl {
     display: grid;
