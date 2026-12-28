@@ -16,6 +16,10 @@ defineProps<{
   film?: string;
   poster?: Picture;
   alt?: string;
+  /** What the film is made of, under it. */
+  note?: string;
+  /** The film has to be seen whole: its own shape instead of the wide cut. */
+  shape?: string;
 }>();
 </script>
 
@@ -28,17 +32,18 @@ defineProps<{
         <slot />
       </div>
     </div>
-    <div v-if="(image && hasPicture(image)) || poster" class="shown">
+    <div v-if="(image && hasPicture(image)) || poster" class="shown" :class="{ cut: !shape }">
       <FilmView
         v-if="film || poster"
         :src="film"
         :poster="poster"
         :alt="alt ?? ''"
-        shape="21 / 9"
+        :shape="shape ?? '21 / 9'"
         first
       />
       <PicView v-else :name="image!" :alt="alt ?? ''" :concept="!real" shape="21 / 9" first />
     </div>
+    <p v-if="note" class="wrap small made">{{ note }}</p>
   </section>
 </template>
 
@@ -55,11 +60,15 @@ defineProps<{
 .shown {
   margin-top: clamp(40px, 5vw, 80px);
 }
+.made {
+  max-width: none;
+  padding-block: 18px 28px;
+}
 .shown :deep(figcaption) {
   padding-inline: var(--gap);
 }
 @media (max-width: 760px) {
-  .shown :deep(:is(.film, img)) {
+  .cut :deep(:is(.film, img)) {
     aspect-ratio: 4 / 3 !important;
   }
 }

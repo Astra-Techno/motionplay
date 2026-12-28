@@ -85,6 +85,8 @@ interface PageWords {
   readonly operator: { readonly title: string; readonly lead: string };
   readonly limits: string;
   readonly suits: string;
+  /** Of the picture of somebody playing it. */
+  readonly played: string;
   readonly demo: string;
   readonly previous: string;
   readonly next: string;
@@ -98,6 +100,7 @@ export const experiencePage: Local<PageWords> = {
     },
     limits: 'What to know beforehand',
     suits: 'Where it works well',
+    played: 'Somebody playing {name} in front of a large screen',
     demo: 'Try it in your browser',
     previous: 'Previous experience',
     next: 'Next experience',
@@ -110,6 +113,7 @@ export const experiencePage: Local<PageWords> = {
     },
     limits: 'முன்கூட்டியே அறிய வேண்டியவை',
     suits: 'எங்கே சிறப்பாக அமையும்',
+    played: 'பெரிய திரை முன் {name} விளையாடும் ஒருவர்',
     demo: 'உங்கள் உலாவியில் முயன்று பார்க்க',
     previous: 'முந்தைய அனுபவம்',
     next: 'அடுத்த அனுபவம்',

@@ -5,10 +5,12 @@ import { RouterLink, useRoute } from 'vue-router';
 import { experiences } from '../content/experiences';
 import { experienceLooks, experiencePage, experiencePages } from '../content/experience-pages';
 import { experienceIds, experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
+import { hasPicture } from '../media';
 import { demoPath, solutionPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FilmView from '../parts/FilmView.vue';
 import MovePlate from '../parts/MovePlate.vue';
+import PicView from '../parts/PicView.vue';
 import { named } from '../settings';
 import { useSite } from '../site';
 
@@ -143,7 +145,18 @@ const around = [
 
     <section class="sec">
       <div class="wrap cols">
-        <h2 v-reveal class="c4">{{ p.suits }}</h2>
+        <div class="c5 stack played">
+          <h2 v-reveal>{{ p.suits }}</h2>
+          <PicView
+            v-if="hasPicture(`play-${id}`)"
+            :name="`play-${id}`"
+            :alt="p.played.replace('{name}', ui.experience[id].name)"
+            concept
+            :wide="1600"
+            sizes="(min-width: 900px) 40vw, 100vw"
+            shape="8 / 5"
+          />
+        </div>
         <ul class="end7 rules">
           <li v-for="(s, i) in look.solutions" :key="s" class="place">
             <h3>

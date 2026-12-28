@@ -44,7 +44,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d+) (?=\S)/g, '$1\u00a0x\u00a0$
 
 <template>
   <div>
-    <SceneHero v-bind="t.hero" image="business" keep="42% 38%">
+    <SceneHero v-bind="t.hero" image="business" keep="100% 38%">
       <a class="btn" href="#compare">{{ t.hero.go }}</a>
       <a class="btn line" href="#calculate">{{ t.hero.calculate }}</a>
     </SceneHero>

@@ -88,9 +88,9 @@ img {
     linear-gradient(
       0deg,
       var(--ink) 0%,
-      rgb(9 13 23 / 84%) 20%,
-      rgb(9 13 23 / 36%) 42%,
-      transparent 64%
+      rgb(9 13 23 / 90%) 24%,
+      rgb(9 13 23 / 60%) 40%,
+      transparent 66%
     );
   content: '';
 }

@@ -492,7 +492,7 @@ h2 {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 40%;
+  object-position: 100% 40%;
 }
 .opening::before {
   position: absolute;
