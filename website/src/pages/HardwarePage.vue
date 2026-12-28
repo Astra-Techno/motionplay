@@ -301,19 +301,22 @@ const print = () => window.print();
   }
   /* The set moves to the left, clear of the words. */
   .station .pic {
-    right: 20vw;
+    right: 39vw;
+  }
+  .station .pic :deep(img) {
+    object-position: 66% 45%;
   }
   .station .says {
     display: grid;
     gap: 26px;
     align-content: center;
     padding-block: var(--space);
-    padding-left: 56vw;
+    padding-left: calc(62vw - max(var(--gap), (100vw - var(--wide)) / 2));
   }
   .station .pic::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(270deg, #0a101c 4%, rgb(10 16 28 / 70%) 20%, transparent 42%);
+    background: linear-gradient(270deg, #0a101c, transparent 24%);
     content: '';
   }
 
