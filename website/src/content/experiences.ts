@@ -1,0 +1,95 @@
+/** The six experiences in a few lines, for the home page, the overview and the industry pages. */
+import type { ExperienceId } from '../experiences';
+import type { Local } from '../i18n';
+
+export interface ExperienceShort {
+  readonly category: string;
+  readonly about: string;
+  /** How it is played. */
+  readonly how: string;
+  readonly places: string;
+}
+export const experiences: Local<Record<ExperienceId, ExperienceShort>> = {
+  en: {
+    skybound: {
+      category: 'Adventure',
+      about:
+        'A run along a stone bridge high above a jungle valley. Speed grows, and so does the queue.',
+      how: 'Run on the spot, jump, squat and step aside',
+      places: 'Play areas, malls, events',
+    },
+    'wall-volley': {
+      category: 'Sport',
+      about:
+        'A rally against the wall for one player, with rings to aim at and a two-minute clock.',
+      how: 'Step to the ball; set, pass or smash with bare hands',
+      places: 'Play areas, schools, offices',
+    },
+    cricket: {
+      category: 'Sport',
+      about: 'Six deliveries under stadium lights. The score sheet shows how each ball was timed.',
+      how: 'Swing with both hands, with a light bat or without',
+      places: 'Malls, events, offices',
+    },
+    'brain-jump': {
+      category: 'Learning',
+      about:
+        'Numbers, letters, words and shapes in Tamil and English. A wrong answer brings a hint, never a loss.',
+      how: 'Walk to one of three boards and raise a hand',
+      places: 'Schools, play areas, home',
+    },
+    'dance-twin': {
+      category: 'Dance',
+      about:
+        'A character on the stage copies the dancer as they move. There are no steps to learn.',
+      how: 'Dance freely with the whole body',
+      places: 'Events, malls, home',
+    },
+    'dance-studio': {
+      category: 'Dance and video',
+      about:
+        'Free dance to your own music, and a short clip of the performance saved on the device.',
+      how: 'Dance freely; the clip is recorded only on request',
+      places: 'Events, home',
+    },
+  },
+  ta: {
+    skybound: {
+      category: 'சாகசம்',
+      about: 'காட்டுப் பள்ளத்தாக்கின் மேல் ஒரு கல்பாலத்தில் ஓட்டம். நேரம் செல்லச் செல்ல வேகம் கூடுகிறது.',
+      how: 'நின்ற இடத்தில் ஓடி, குதித்து, குனிந்து, பக்கவாட்டில் நகர்ந்து',
+      places: 'விளையாட்டு மையங்கள், வணிக வளாகங்கள், நிகழ்ச்சிகள்',
+    },
+    'wall-volley': {
+      category: 'விளையாட்டு',
+      about: 'சுவருக்கு எதிரான ஒருவர் வாலிபால். குறி வைக்க வளையங்கள், இரண்டு நிமிட நேரம்.',
+      how: 'பந்தை நோக்கி நகர்ந்து, வெறும் கைகளால் அடித்து',
+      places: 'விளையாட்டு மையங்கள், பள்ளிகள், அலுவலகங்கள்',
+    },
+    cricket: {
+      category: 'விளையாட்டு',
+      about: 'அரங்க விளக்கொளியில் ஆறு பந்துகள். ஒவ்வொரு பந்தின் நேரக் கணிப்பும் முடிவில் தெரியும்.',
+      how: 'இரு கைகளையும் வீசி; லேசான மட்டையுடன் அல்லது இல்லாமல்',
+      places: 'வணிக வளாகங்கள், நிகழ்ச்சிகள், அலுவலகங்கள்',
+    },
+    'brain-jump': {
+      category: 'கற்றல்',
+      about:
+        'எண்கள், எழுத்துகள், சொற்கள், வடிவங்கள்: தமிழிலும் ஆங்கிலத்திலும். தவறான பதிலுக்குக் குறிப்பு கிடைக்கும்; தோல்வி இல்லை.',
+      how: 'மூன்று பலகைகளில் ஒன்றின் முன் சென்று கையை உயர்த்தி',
+      places: 'பள்ளிகள், விளையாட்டு மையங்கள், வீடு',
+    },
+    'dance-twin': {
+      category: 'நடனம்',
+      about: 'ஆடுபவரின் அசைவுகளை மேடையில் உள்ள பாத்திரம் அப்படியே பின்பற்றுகிறது. கற்க வேண்டிய அடவுகள் இல்லை.',
+      how: 'முழு உடலாலும் சுதந்திரமாக ஆடி',
+      places: 'நிகழ்ச்சிகள், வணிக வளாகங்கள், வீடு',
+    },
+    'dance-studio': {
+      category: 'நடனமும் வீடியோவும்',
+      about: 'உங்கள் சொந்த இசைக்குச் சுதந்திரமாக ஆடலாம்; அதன் சிறு காணொளி சாதனத்திலேயே சேமிக்கப்படும்.',
+      how: 'சுதந்திரமாக ஆடி; நீங்கள் கேட்டால் மட்டுமே பதிவாகும்',
+      places: 'நிகழ்ச்சிகள், வீடு',
+    },
+  },
+};

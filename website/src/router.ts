@@ -2,70 +2,168 @@ import {
   createMemoryHistory,
   createRouter,
   createWebHistory,
+  type RouteLocationNormalized,
   type RouteRecordRaw,
   type Router,
 } from 'vue-router';
-import { gameIds, placeIds } from './games';
+import { solutionTexts } from './content/solution';
+import { experienceIds, experiencePath } from './experiences';
+import { inLang, langs } from './i18n';
+import {
+  demoIds,
+  demoPath,
+  partnerIds,
+  partnerPath,
+  solutionIds,
+  solutionPath,
+  type SolutionId,
+} from './nav';
 import HomePage from './pages/HomePage.vue';
 
-const pages: readonly (RouteRecordRaw & { path: string; name: string })[] = [
+const one = (ids: readonly string[]) => `:id(${ids.join('|')})`;
+interface Page {
+  readonly path: string;
+  readonly name: string;
+  readonly component: RouteRecordRaw['component'];
+  readonly beforeEnter?: (to: RouteLocationNormalized) => Promise<void>;
+}
+const pages: readonly Page[] = [
   { path: '/', name: 'home', component: HomePage },
+  { path: '/solutions/', name: 'solutions', component: () => import('./pages/SolutionsPage.vue') },
   {
-    path: `/games/:id(${gameIds.join('|')})/`,
-    name: 'game',
-    component: () => import('./pages/GamePage.vue'),
+    path: `/solutions/${one(solutionIds)}/`,
+    name: 'solution',
+    component: () => import('./pages/SolutionPage.vue'),
+    // Its words come before the page is shown, so it never stands there half empty.
+    beforeEnter: async (to) => {
+      to.meta.text = await solutionTexts[to.params.id as SolutionId]();
+    },
   },
   {
-    path: `/for/:id(${placeIds.join('|')})/`,
-    name: 'place',
-    component: () => import('./pages/PlacePage.vue'),
+    path: '/experiences/',
+    name: 'experiences',
+    component: () => import('./pages/ExperiencesPage.vue'),
   },
-  { path: '/plan/', name: 'plan', component: () => import('./pages/PlanPage.vue') },
-  { path: '/room/', name: 'room', component: () => import('./pages/RoomPage.vue') },
-  { path: '/week/', name: 'week', component: () => import('./pages/WeekPage.vue') },
-  { path: '/party/', name: 'party', component: () => import('./pages/PartyPage.vue') },
-  { path: '/teachers/', name: 'teachers', component: () => import('./pages/TeacherPage.vue') },
-  { path: '/privacy/', name: 'privacy', component: () => import('./pages/PrivacyPage.vue') },
+  {
+    path: `/experiences/${one(experienceIds)}/`,
+    name: 'experience',
+    component: () => import('./pages/ExperiencePage.vue'),
+  },
+  {
+    path: '/technology/',
+    name: 'technology',
+    component: () => import('./pages/TechnologyPage.vue'),
+  },
+  { path: '/hardware/', name: 'hardware', component: () => import('./pages/HardwarePage.vue') },
+  { path: '/business/', name: 'business', component: () => import('./pages/BusinessPage.vue') },
+  {
+    path: '/business/calculator/',
+    name: 'calculator',
+    component: () => import('./pages/CalculatorPage.vue'),
+  },
+  {
+    path: `/business/${one(partnerIds)}/`,
+    name: 'partner',
+    component: () => import('./pages/PartnerPage.vue'),
+  },
+  { path: '/about/', name: 'about', component: () => import('./pages/AboutPage.vue') },
+  { path: '/contact/', name: 'contact', component: () => import('./pages/ContactPage.vue') },
+  { path: '/download/', name: 'download', component: () => import('./pages/DownloadPage.vue') },
+  {
+    path: `/${one(['privacy', 'camera-privacy', 'terms', 'safety'])}/`,
+    name: 'legal',
+    component: () => import('./pages/LegalPage.vue'),
+  },
+  {
+    path: '/demos/dance/',
+    name: 'demo-dance',
+    component: () => import('./demos/pages/DancePage.vue'),
+  },
+  {
+    path: '/demos/gestures/',
+    name: 'demo-gestures',
+    component: () => import('./demos/pages/GesturesPage.vue'),
+  },
+  {
+    path: '/demos/challenge/',
+    name: 'demo-challenge',
+    component: () => import('./demos/pages/WeekPage.vue'),
+  },
+  {
+    path: '/demos/room/',
+    name: 'demo-room',
+    component: () => import('./demos/pages/RoomPage.vue'),
+  },
+  {
+    path: '/demos/planner/',
+    name: 'demo-planner',
+    component: () => import('./demos/pages/PlanPage.vue'),
+  },
+  {
+    path: '/demos/class/',
+    name: 'demo-class',
+    component: () => import('./demos/pages/TeacherPage.vue'),
+  },
+  {
+    path: '/demos/party-page/',
+    name: 'demo-party',
+    component: () => import('./demos/pages/PartyPage.vue'),
+  },
 ];
 
-/** Every address of the site, for the build and the site map. */
+/** Every address of the site in English, for the build and the site map. */
 export const addresses: readonly string[] = [
   '/',
-  ...gameIds.map((id) => `/games/${id}/`),
-  ...placeIds.map((id) => `/for/${id}/`),
-  '/plan/',
-  '/room/',
-  '/week/',
-  '/party/',
-  '/teachers/',
+  '/solutions/',
+  ...solutionIds.map(solutionPath),
+  '/experiences/',
+  ...experienceIds.map(experiencePath),
+  '/technology/',
+  '/hardware/',
+  '/business/',
+  '/business/calculator/',
+  ...partnerIds.map(partnerPath),
+  '/about/',
+  '/contact/',
+  '/download/',
   '/privacy/',
+  '/camera-privacy/',
+  '/terms/',
+  '/safety/',
+  ...demoIds.map(demoPath),
 ];
+
+export const plain = (path: string): string => inLang(path, 'en');
 
 export function createSiteRouter(memory: boolean): Router {
   return createRouter({
     history: memory ? createMemoryHistory() : createWebHistory(),
     routes: [
-      ...pages,
-      ...pages.map((p) => ({ ...p, path: '/ta' + p.path, name: 'ta-' + p.name }) as RouteRecordRaw),
-      {
-        path: '/:rest(.*)*',
-        name: 'missing',
-        component: () => import('./pages/MissingPage.vue'),
-      },
+      ...langs.flatMap((lang) =>
+        pages.map(
+          (p) =>
+            ({
+              ...p,
+              path: inLang(p.path, lang),
+              name: lang === 'en' ? p.name : `${lang}-${p.name}`,
+            }) as RouteRecordRaw,
+        ),
+      ),
+      { path: '/:rest(.*)*', name: 'missing', component: () => import('./pages/MissingPage.vue') },
     ],
     scrollBehavior(to, from, saved) {
       if (saved) return saved;
-      // The rest of a party's or a class's link stands after the # too, and is no place on the page.
-      if (/^#[a-z]{4,8}$/.test(to.hash) && document.querySelector(to.hash))
-        return { el: to.hash, top: 72 };
+      // The rest of a results page's or a class's link stands after the # too, and is no place.
+      if (/^#[a-z-]{4,16}$/.test(to.hash) && document.querySelector(to.hash))
+        return { el: to.hash, top: 88 };
       // Another language of the same page: stay where you are.
-      if (to.path.replace(/^\/ta(?=\/)/, '') === from.path.replace(/^\/ta(?=\/)/, '')) return false;
+      if (plain(to.path) === plain(from.path)) return false;
       return { top: 0 };
     },
   });
 }
 
-/** `/ta/games/cricket/` as a plain word for an address that has no pages, and back. */
+/** `/ta/solutions/malls/` as a plain word for an address that has no pages, and back. */
 export const pathToName = (path: string): string =>
   path.replace(/^\/|\/$/g, '').replaceAll('/', '--') || 'start';
 export function nameToPath(name: string): string {

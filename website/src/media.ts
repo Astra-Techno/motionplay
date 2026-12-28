@@ -2,7 +2,11 @@
  * Films and pictures by name (CONTRACTS.md, 5). What is not there yet is answered with undefined,
  * and the page shows the game's cover or leaves the place out.
  */
-const films = import.meta.glob<string>('../media/*.mp4', { eager: true, import: 'default', query: '?url' });
+const films = import.meta.glob<string>('../media/*.mp4', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+});
 const pictures = import.meta.glob<string>('../media/*.{webp,jpg}', {
   eager: true,
   import: 'default',

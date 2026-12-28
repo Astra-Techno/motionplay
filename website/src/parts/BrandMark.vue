@@ -1,18 +1,38 @@
+<script setup lang="ts">
+/** The logo from the settings, or the drawn mark: a figure in motion, three points joined. */
+import { settings } from '../settings';
+</script>
+
 <template>
-  <svg viewBox="0 0 32 32" aria-hidden="true">
-    <g fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M16 13v7" stroke="#f8fafc" />
-      <path d="M16 13L8 6M16 20l-6 9" stroke="#22d3ee" />
-      <path d="M16 13l8-7M16 20l6 9" stroke="#a3e635" />
-    </g>
-    <circle cx="16" cy="6.5" r="3.3" fill="#f8fafc" />
+  <img v-if="settings.brand.logo" :src="settings.brand.logo" alt="" height="30" />
+  <svg v-else viewBox="0 0 32 32" aria-hidden="true">
+    <path d="M5 26 12 9l6 11 9-14" />
+    <circle cx="5" cy="26" r="3" />
+    <circle cx="12" cy="9" r="3" />
+    <circle cx="18" cy="20" r="3" />
+    <circle class="lead" cx="27" cy="6" r="3.6" />
   </svg>
 </template>
 
 <style scoped>
 svg {
-  width: 32px;
-  height: 32px;
   flex: none;
+  width: 30px;
+  height: 30px;
+}
+img {
+  width: auto;
+  height: 30px;
+}
+path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+}
+circle {
+  fill: currentcolor;
+}
+.lead {
+  fill: var(--sky);
 }
 </style>

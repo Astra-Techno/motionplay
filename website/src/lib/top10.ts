@@ -1,8 +1,8 @@
+/* global __PRIVATE__ */
 /**
  * The week's top 10. With a server (see site.config.ts) it is the same for everybody; without one
  * it holds the scores of this device only. Nicknames and points, nothing else.
  */
-import { site } from '../../site.config';
 import { line } from './link';
 
 /** Tapping stars is easier than catching them with your arms, so each has its own list. */
@@ -11,7 +11,8 @@ export interface Entry {
   readonly name: string;
   readonly points: number;
 }
-export const shared = site.top10 !== '';
+const server = '/api/top10';
+export const shared = !__PRIVATE__;
 export const nickname = (text: string): string =>
   // A phone number or an address is not a nickname.
   line(text, 12)
@@ -45,7 +46,7 @@ function own(week: number, how: How): Entry[] {
 
 export async function loadTop(week: number, how: How): Promise<Entry[]> {
   if (!shared) return own(week, how);
-  const answer = await fetch(`${site.top10}?week=${week}&how=${how}`);
+  const answer = await fetch(`${server}?week=${week}&how=${how}`);
   if (!answer.ok) throw new Error('top 10: ' + answer.status);
   return readList(await answer.json());
 }
@@ -62,7 +63,7 @@ export async function enter(week: number, how: How, entry: Entry): Promise<Entry
     }
     return list;
   }
-  const answer = await fetch(site.top10, {
+  const answer = await fetch(server, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ week, how, name, points: entry.points }),

@@ -1,11 +1,11 @@
-/** The message that opens in WhatsApp, already filled in. Pure. */
-import { site } from '../../site.config';
+/** The message that opens in WhatsApp, already filled in. */
+import { settings } from '../settings';
 
-/** True while no number is set: the visitor (or the owner, trying it) picks the chat. */
-export const testMode = !/^\d{8,15}$/.test(site.whatsapp);
-
+/** '' while no number is set: then there is no WhatsApp button anywhere. */
 export const whatsappLink = (text: string): string =>
-  `https://wa.me/${testMode ? '' : site.whatsapp}?text=${encodeURIComponent(text)}`;
+  /^\d{8,15}$/.test(settings.contact.whatsapp)
+    ? `https://wa.me/${settings.contact.whatsapp}?text=${encodeURIComponent(text)}`
+    : '';
 
 /** Lines with something to say, one under the other. */
 export const message = (...lines: (string | false | null | undefined)[]): string =>

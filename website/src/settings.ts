@@ -100,7 +100,8 @@ export function paint(): void {
 }
 
 /** The site's own address, or '' while there is none. */
-export const address = (): string => (settings.brand.domain ? `https://${settings.brand.domain}` : '');
+export const address = (): string =>
+  settings.brand.domain ? `https://${settings.brand.domain}` : '';
 export const companyName = (): string => settings.company.name || settings.brand.name;
 /** `{brand}` and `{company}` in the words become the names of today. */
 export const named = (text: string): string =>
