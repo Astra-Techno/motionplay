@@ -38,7 +38,8 @@ interface HomeText {
   readonly experiences: {
     title: string;
     lead: string;
-    cricket: string;
+    /** Under the large film. */
+    large: string;
     see: string;
     all: string;
     groups: { sports: string; adventure: string; learning: string; entertainment: string };
@@ -205,8 +206,8 @@ export const home: Local<HomeText> = {
     experiences: {
       title: 'More than gaming.\nA new way to interact.',
       lead: 'Six experiences come with every installation. All pictures and films here were recorded in the software.',
-      cricket:
-        'Six deliveries under stadium lights. A visitor picks up a light bat, the crowd behind them counts the runs.',
+      large:
+        'A wooden bridge above a jungle valley. The player steps aside, jumps and ducks, and the whole room sees it coming.',
       see: 'See the experience',
       all: 'Compare all six',
       groups: {
@@ -441,8 +442,8 @@ export const home: Local<HomeText> = {
     experiences: {
       title: 'விளையாட்டை விட அதிகம்.\nஊடாட ஒரு புதிய வழி.',
       lead: 'ஒவ்வொரு நிறுவலுடனும் ஆறு அனுபவங்கள். இங்குள்ள படங்களும் காணொளிகளும் மென்பொருளில் பதிவு செய்யப்பட்டவை.',
-      cricket:
-        'மைதான விளக்குகளின் கீழ் ஆறு பந்துகள். வருபவர் இலகுவான மட்டையை எடுக்க, பின்னால் நிற்பவர்கள் ஓட்டங்களை எண்ணுகிறார்கள்.',
+      large:
+        'காட்டுப் பள்ளத்தாக்கின் மேல் ஒரு மரப்பாலம். விளையாடுபவர் நகர்ந்து, குதித்து, குனிந்து தப்பிக்கிறார்; அடுத்து வருவதை அறை முழுவதும் பார்க்கிறது.',
       see: 'அனுபவத்தைப் பார்க்க',
       all: 'ஆறையும் ஒப்பிட',
       groups: {
