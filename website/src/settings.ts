@@ -59,6 +59,13 @@ const link = (address: string) => address === '' || /^https:\/\//.test(address) 
 
 /** What came from outside is only used where it cannot do harm. Pure. */
 export function safe(s: SiteSettings): SiteSettings {
+  // A number would do for a text, but the pages count on texts.
+  const packages = Object.fromEntries(
+    Object.entries(s.packages).map(([id, rows]) => [
+      id,
+      Object.fromEntries(Object.entries(plain(rows) ? rows : {}).map(([k, v]) => [k, String(v)])),
+    ]),
+  ) as SiteSettings['packages'];
   const social = Object.fromEntries(
     Object.entries(s.social).map(([k, v]) => [k, /^https:\/\//.test(v) ? v : '']),
   ) as SiteSettings['social'];
@@ -75,12 +82,16 @@ export function safe(s: SiteSettings): SiteSettings {
     },
     contact: { ...s.contact, whatsapp: s.contact.whatsapp.replace(/\D/g, '') },
     social,
+    packages,
     currency: currencies.includes(s.currency) ? s.currency : 'INR',
     download: { ...s.download, url: link(s.download.url) ? s.download.url : '' },
   };
 }
 
-export const settings: SiteSettings = reactive(safe(structuredClone(site)));
+/** What the dashboard gave for this build (tools/build.mjs --settings), over site.config.ts. */
+const baked = (): SiteSettings => layOver(structuredClone(site), __SETTINGS__);
+
+export const settings: SiteSettings = reactive(safe(baked()));
 
 /** Asks the server once. Without an answer the baked values stay, silently. */
 export async function freshen(): Promise<void> {
@@ -88,7 +99,7 @@ export async function freshen(): Promise<void> {
   try {
     const answer = await fetch('/api/settings', { headers: { Accept: 'application/json' } });
     if (!answer.ok || !answer.headers.get('content-type')?.includes('json')) return;
-    Object.assign(settings, safe(layOver(structuredClone(site), await answer.json())));
+    Object.assign(settings, safe(layOver(baked(), await answer.json())));
     paint();
   } catch {
     /* No server, or offline. */

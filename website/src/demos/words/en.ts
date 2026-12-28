@@ -54,6 +54,8 @@ export const en = {
   },
   close: 'Close',
   shared: {
+    notLoaded: 'This part could not be loaded. Please check your connection.',
+    reload: 'Load the page again',
     copy: 'Copy the link',
     copied: 'Copied',
     byHand: 'The browser did not allow copying. Mark the link and copy it yourself.',

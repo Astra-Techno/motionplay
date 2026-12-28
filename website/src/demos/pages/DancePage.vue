@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /** Live body tracking: the visitor in front of the camera, a character that does the same. */
-import { defineAsyncComponent, nextTick, ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import { filmOf, posterOf } from '../../experiences';
 import EndCall from '../../parts/EndCall.vue';
 import FilmView from '../../parts/FilmView.vue';
 import PageHero from '../../parts/PageHero.vue';
 import CameraNote from '../parts/CameraNote.vue';
+import { later } from '../parts/later';
 import ShareSheet from '../parts/ShareSheet.vue';
 import { useSite } from '../site';
-const TwinTry = defineAsyncComponent(() => import('../parts/TwinTry.vue'));
+const TwinTry = later(() => import('../parts/TwinTry.vue'));
 
 const { t } = useSite();
 const playing = ref<{ moves: boolean } | null>(null);

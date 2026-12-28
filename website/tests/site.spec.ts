@@ -131,3 +131,118 @@ test('nothing moves by itself for those who asked for that', async ({ browser })
   ).toBe(true);
   await context.close();
 });
+
+/** Fills in what is needed. */
+async function complete(page: import('@playwright/test').Page, email: string) {
+  await page.locator('[autocomplete=name]').fill('Asha');
+  await page.locator('#enquiry-category').selectOption('school');
+  await page.locator('#enquiry-email').fill(email);
+  await page.locator('#enquiry-contactBy').selectOption('email');
+  await page.locator('#enquiry-consent').check();
+}
+type Sent = { key: string; email: string; seconds: number; kind: string };
+
+test('a lost answer: the same enquiry goes again, also after a reload', async ({ page }) => {
+  const sent: Sent[] = [];
+  await page.route('**/api/enquiries', async (route) => {
+    sent.push(route.request().postDataJSON() as Sent);
+    if (sent.length < 3) return route.abort();
+    await route.fulfill({ status: 200, json: { ok: true, reference: 'ENQ-2612-ABCDE' } });
+  });
+  await page.goto('/contact/');
+  await complete(page, 'wrong@example.com');
+  await page.getByText('Ask for a quotation').click();
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('enquiry-failed')).toContainText('do not know whether');
+  await page.locator('#enquiry-email').fill('right@example.com');
+  await page.getByTestId('send').click();
+  await expect.poll(() => sent.length).toBe(2);
+  await page.waitForTimeout(3100);
+  await page.reload();
+  await expect(page.locator('#enquiry-email')).toHaveValue('right@example.com');
+  await page.locator('#enquiry-consent').check();
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('reference')).toHaveText('ENQ-2612-ABCDE');
+  expect(new Set(sent.map((s) => s.key)).size).toBe(1);
+  expect(sent[2]).toMatchObject({ email: 'right@example.com', kind: 'quote' });
+  expect(sent[2]!.seconds, 'a reload does not make a person look like a robot').toBeGreaterThan(2);
+  // The next one is another enquiry.
+  await page.getByText('Send another').click();
+  await page.locator('#enquiry-consent').check();
+  await page.getByTestId('send').click();
+  await expect.poll(() => sent.length).toBe(4);
+  expect(sent[3]!.key).not.toBe(sent[0]!.key);
+});
+
+test('whoever goes on reading while it is sent still gets the reference', async ({ page }) => {
+  await page.route('**/api/enquiries', async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.fulfill({ status: 201, json: { ok: true, reference: 'ENQ-2612-LATER' } });
+  });
+  await page.goto('/contact/');
+  await complete(page, 'asha@example.com');
+  await page.getByTestId('send').click();
+  await page.locator('footer').getByRole('link', { name: 'Shopping malls' }).click();
+  await expect(page.getByTestId('reference')).toHaveText('ENQ-2612-LATER');
+});
+
+test('the form works with storage switched off', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const k of ['getItem', 'setItem', 'removeItem'] as const)
+      Storage.prototype[k] = () => {
+        throw new DOMException('blocked', 'SecurityError');
+      };
+  });
+  await page.route('**/api/enquiries', (route) =>
+    route.fulfill({ status: 201, json: { ok: true, reference: 'ENQ-2612-NOSTO' } }),
+  );
+  const faults: string[] = [];
+  page.on('pageerror', (e) => faults.push(e.message));
+  await page.goto('/contact/');
+  await complete(page, 'asha@example.com');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('enquiry-done')).toBeFocused();
+  expect(faults).toEqual([]);
+});
+
+test('figures of the calculator stay for the visit', async ({ page }) => {
+  await page.goto('/business/calculator/');
+  await page.getByTestId('price').fill('777');
+  await page.getByTestId('investment').fill('350.000');
+  await page.locator('footer').getByRole('link', { name: 'About' }).click();
+  await expect(page).toHaveURL(/about/);
+  await page.goBack();
+  await expect(page.getByTestId('price')).toHaveValue('777');
+  await expect(page.getByTestId('investment')).toHaveValue('3,50,000');
+});
+
+test('the small menu lets go: turned tablet, same page, keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await page.goto('/technology/');
+  const burger = page.locator('.burger');
+  const menu = page.locator('.small-menu');
+  await burger.click();
+  for (let i = 0; i < 16; i++) await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('main')))).toBe(false);
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await expect(menu).toHaveCount(0);
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await burger.click();
+  await menu.getByRole('link', { name: 'Technology' }).click();
+  await expect(menu).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('');
+});
+
+test('another language keeps what the address carries', async ({ page }) => {
+  await page.goto('/contact/?kind=partnership');
+  await page.locator('footer').getByRole('link', { name: 'தமிழ்' }).click();
+  await expect(page).toHaveURL(/\/ta\/contact\/\?kind=partnership/);
+});
+
+test('a part of the site that does not load: the page comes whole', async ({ page }) => {
+  await page.goto('/');
+  await page.route(/assets\/AboutPage-.*\.js/, (route) => route.abort());
+  await page.locator('footer').getByRole('link', { name: 'About' }).click();
+  await expect(page).toHaveURL(/\/about\/$/);
+  await expect(page.locator('h1')).toBeVisible();
+});

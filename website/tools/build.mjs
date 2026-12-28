@@ -11,6 +11,12 @@ import { copyTracking } from './tracking.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const configFile = path.join(root, 'vite.config.ts');
 const mine = process.argv[2] === 'private';
+// Both halves of the build get them, so that a page and its script say the same.
+const given = process.argv.indexOf('--settings');
+if (given > 0)
+  process.env.SITE_SETTINGS = JSON.stringify(
+    JSON.parse(await readFile(process.argv[given + 1], 'utf8')),
+  );
 await copyTracking();
 await build({
   configFile,
@@ -26,11 +32,9 @@ if (!mine) {
     build: { ssr: 'src/entry-server.ts' },
   });
   const server = path.join(root, '.prerender/entry-server.js');
-  const { address, addresses, colours, inLang, langs, render, useSettings } = await import(
+  const { address, addresses, colours, inLang, langs, render } = await import(
     pathToFileURL(server).href
   );
-  const given = process.argv.indexOf('--settings');
-  if (given > 0) useSettings(JSON.parse(await readFile(process.argv[given + 1], 'utf8')));
   const dist = path.join(root, 'dist');
   const frame = await readFile(path.join(dist, 'index.html'), 'utf8');
   const all = addresses.flatMap((a) => langs.map((l) => inLang(a, l)));

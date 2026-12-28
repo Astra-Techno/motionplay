@@ -94,17 +94,34 @@ async function escape() {
 const outside = (e: Event) => {
   if (!bar.value?.contains(e.target as Node) && !small.value) open.value = null;
 };
+/** Safari leaves the focus where it was when a button is clicked: so the whole page listens. */
+const keys = (e: KeyboardEvent) => {
+  if (e.key === 'Escape' && (open.value || small.value)) void escape();
+};
+/** On a tablet that is turned the wide menu comes back, and the small one has nothing to close it. */
+let burger: ResizeObserver | undefined;
 const scrolled = () => (solid.value = scrollY > 24);
 watch(() => route.fullPath, closeAll);
-watch(small, (on) => (document.documentElement.style.overflow = on ? 'hidden' : ''));
+watch(small, (on) => {
+  document.documentElement.style.overflow = on ? 'hidden' : '';
+  // The page behind it cannot be reached by keyboard meanwhile.
+  for (const part of document.querySelectorAll<HTMLElement>('#app > main, #app > footer'))
+    part.inert = on;
+});
 onMounted(() => {
   scrolled();
   addEventListener('scroll', scrolled, { passive: true });
   document.addEventListener('pointerdown', outside);
+  document.addEventListener('keydown', keys);
+  const button = bar.value!.querySelector<HTMLElement>('.burger')!;
+  burger = new ResizeObserver(() => small.value && !button.offsetWidth && closeAll());
+  burger.observe(button);
 });
 onBeforeUnmount(() => {
   removeEventListener('scroll', scrolled);
   document.removeEventListener('pointerdown', outside);
+  document.removeEventListener('keydown', keys);
+  burger?.disconnect();
 });
 </script>
 
@@ -112,7 +129,7 @@ onBeforeUnmount(() => {
   <header
     ref="bar"
     :class="{ solid: solid || open || small }"
-    @keydown.esc="escape"
+    @click="($event.target as Element).closest('a') && closeAll()"
     @focusout="!small && $event.relatedTarget && outside({ target: $event.relatedTarget } as never)"
   >
     <div class="wrap bar">

@@ -3,14 +3,10 @@ import { renderToString } from 'vue/server-renderer';
 import { createSite } from './app';
 import { headLines } from './head';
 import { inLang, langOf, langs } from './i18n';
-import { address, layOver, safe, settings } from './settings';
+import { address, settings } from './settings';
 export { addresses } from './router';
 export { address, inLang, langs };
 
-/** Settings that the admin exported, over those of site.config.ts. */
-export function useSettings(given: unknown): void {
-  Object.assign(settings, safe(layOver(settings, given)));
-}
 /** The brand's colours when they are not those of style.css. */
 export const colours = (): string =>
   `<style>:root{--blue:${settings.brand.colours.accent};--sky:${settings.brand.colours.accent2}}</style>`;

@@ -29,10 +29,11 @@ final class Enquiries
         if (!preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/', $key)) {
             throw new Refused(422, 'invalid', ['key' => $key === '' ? 'required' : 'invalid']);
         }
+        $from = Request::network();
         if ($known = self::known($key)) {
+            self::correct($key, $in, $from);
             return [200, $known];
         }
-        $from = Request::network();
         Limit::hit('enquiry-try', $from, 60, 600);
         $row = self::check($in);
         // Most likely a robot. But a browser can fill in the hidden field for a real person, so it is
@@ -77,6 +78,46 @@ final class Enquiries
                 }
             }
         }
+    }
+
+    /**
+     * The first answer was lost on its way, and before sending again they changed something: the
+     * enquiry gets the new words, and what stood there before is kept as a note.
+     *
+     * @param array<string,mixed> $in
+     */
+    private static function correct(string $key, array $in, string $from): void
+    {
+        $old = Db::row('SELECT * FROM enquiries WHERE request_key = ?', [$key]);
+        $row = self::check($in);
+        // Where it was sent from is not what they wrote. The calculation is compared as it is read.
+        unset($row['page'], $row['source'], $row['lang'], $row['consent_version']);
+        $read = static fn(mixed $v, string $k): mixed => $k === 'calculator' && $v !== null ? json_decode((string) $v, true) : $v;
+        $new = array_filter($row, static fn($v, $k) => $read($v, $k) != $read($old[$k], $k), ARRAY_FILTER_USE_BOTH);
+        if ($old === null || $new === []) {
+            return;
+        }
+        // Later than that it is no second try, and somebody may be at work on it.
+        if (strtotime($old['created_at'] . ' UTC') < time() - DAY) {
+            return;
+        }
+        Limit::hit('enquiry', $from, 12, 600);
+        $before = [];
+        foreach (array_keys($new) as $k) {
+            if ($k !== 'calculator' && (string) $old[$k] !== '') {
+                $before[] = "$k: " . mb_substr((string) $old[$k], 0, 300);
+            }
+        }
+        $write = !$old['spam'] && ($new['email'] ?? '') !== '' && Settings::get('mail.customer')
+            && Limit::count('enquiry-mail', mb_strtolower($new['email']), DAY) <= 3;
+        Db::together(static function () use ($old, $new, $row, $before, $write): void {
+            $set = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($new)));
+            Db::run("UPDATE enquiries SET $set WHERE id = ?", [...array_values($new), $old['id']]);
+            Leads::note($old['id'], null, 'changed', trim("They corrected it while sending. Before that:\n" . implode("\n", $before)));
+            if ($write) {
+                Mails::confirm($old['id'], $old['reference'], $row + ['lang' => $old['lang']]);
+            }
+        });
     }
 
     private static function known(string $key): ?string

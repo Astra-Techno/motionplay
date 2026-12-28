@@ -64,6 +64,18 @@ same(201, $new()->json('/api/enquiries', enquiry(['seconds' => 1]))->status, 'fa
 same([2, 0], [$rows('enquiries', 'spam = 1'), $rows('mails', 'enquiry_id IN (SELECT id FROM enquiries WHERE spam = 1)')], 'also in Spam, and nobody gets a mail');
 $wrong(['website' => 'x', 'email' => 'nobody'], ['email' => 'invalid'], 'a person whose browser filled it in still hears what is wrong');
 
+part('An answer that was lost');
+$lostFirst = enquiry(['email' => 'wrogn@example.test', 'message' => 'One station']);
+$lostRef = $new()->json('/api/enquiries', $lostFirst)->answer()['reference'];
+$lostAgain = $new()->json('/api/enquiries', ['email' => 'right@example.test', 'message' => 'Two stations'] + $lostFirst);
+$lostRow = Db::row('SELECT * FROM enquiries WHERE reference = ?', [$lostRef]);
+same([200, $lostRef, 'right@example.test', 'Two stations'], [$lostAgain->status, $lostAgain->answer()['reference'], $lostRow['email'], $lostRow['message']], 'sent again with corrections: the corrections count');
+ok(str_contains((string) Db::value("SELECT words FROM enquiry_events WHERE enquiry_id = ? AND kind = 'changed'", [$lostRow['id']]), 'wrogn@example.test'), 'and what stood there before is a note');
+same(1, $rows('mails', "recipient = 'right@example.test'"), 'the confirmation goes to the right address');
+$new()->json('/api/enquiries', ['email' => 'right@example.test', 'message' => 'Two stations'] + $lostFirst);
+same([1, 1], [$rows('enquiry_events', "kind = 'changed' AND enquiry_id = " . (int) $lostRow['id']), $rows('mails', "recipient = 'right@example.test'")], 'a third time changes nothing');
+same(422, $new()->json('/api/enquiries', ['email' => 'nobody'] + $lostFirst)->status, 'a wrong correction is told');
+
 part('Attacks on the form');
 same(415, $new()->ask('POST', '/api/enquiries', enquiry())->status, 'a plain form from elsewhere');
 same(415, $new()->ask('POST', '/api/enquiries', json_encode(enquiry()), ['Content-Type' => 'text/plain'])->status, 'JSON sent as plain text');

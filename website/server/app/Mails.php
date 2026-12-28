@@ -31,16 +31,22 @@ final class Mails
             self::add($id, 'team', $to, "New enquiry $reference", $words);
         }
         if ($customer) {
-            $lang = isset(Settings::get('mail')[$row['lang']]) && $row['lang'] !== 'to' ? $row['lang'] : 'en';
-            $fill = ['{brand}' => $brand, '{reference}' => $reference];
-            self::add(
-                $id,
-                'customer',
-                $row['email'],
-                strtr(Settings::get("mail.$lang.subject"), $fill),
-                strtr(Settings::get("mail.$lang.words"), $fill),
-            );
+            self::confirm($id, $reference, $row);
         }
+    }
+
+    /** @param array<string,mixed> $row the enquiry; needs email and lang */
+    public static function confirm(int $id, string $reference, array $row): void
+    {
+        $lang = isset(Settings::get('mail')[$row['lang']]) && $row['lang'] !== 'to' ? $row['lang'] : 'en';
+        $fill = ['{brand}' => Settings::brand(), '{reference}' => $reference];
+        self::add(
+            $id,
+            'customer',
+            $row['email'],
+            strtr(Settings::get("mail.$lang.subject"), $fill),
+            strtr(Settings::get("mail.$lang.words"), $fill),
+        );
     }
 
     public static function add(?int $enquiry, string $kind, string $to, string $subject, string $words): int

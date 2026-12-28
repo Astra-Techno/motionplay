@@ -12,7 +12,7 @@ export default defineConfig({
       '@games': fileURLToPath(new URL('./apps/web/src/games', import.meta.url)),
     },
   },
-  define: { __PRIVATE__: 'false' },
+  define: { __PRIVATE__: 'false', __SETTINGS__: '{}' },
   test: {
     include: [
       'tests/unit/**/*.test.ts',

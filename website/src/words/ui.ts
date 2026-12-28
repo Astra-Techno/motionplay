@@ -170,6 +170,8 @@ const en = {
     limited: 'Too many enquiries came from your connection. Please try again in a few minutes.',
     unavailable:
       'Your enquiry could not be saved, so we have not received it. What you typed is still here. Please try again.',
+    unsure:
+      'No answer came back, so we do not know whether your enquiry has arrived. Please press “Send enquiry” again: it will not arrive twice.',
     offline: 'This is a preview of the website. Enquiries cannot be sent from it yet.',
     instead: 'You can also reach us directly:',
     done: 'Thank you. Your enquiry has reached us.',
@@ -350,6 +352,8 @@ const ta: Ui = {
     limited: 'உங்கள் இணைப்பிலிருந்து பல கோரிக்கைகள் வந்துள்ளன. சில நிமிடங்கள் கழித்து முயலவும்.',
     unavailable:
       'உங்கள் கோரிக்கையைச் சேமிக்க முடியவில்லை; அது எங்களுக்கு வந்து சேரவில்லை. நீங்கள் எழுதியது இங்கேயே உள்ளது. மீண்டும் முயலவும்.',
+    unsure:
+      'பதில் வரவில்லை; எனவே உங்கள் கோரிக்கை வந்து சேர்ந்ததா என்று தெரியவில்லை. மீண்டும் அனுப்புங்கள்; அது இரண்டு முறை பதிவாகாது.',
     offline: 'இது இணையதளத்தின் முன்னோட்டம். இங்கிருந்து இன்னும் கோரிக்கைகளை அனுப்ப முடியாது.',
     instead: 'எங்களை நேரடியாகவும் தொடர்பு கொள்ளலாம்:',
     done: 'நன்றி. உங்கள் கோரிக்கை எங்களுக்கு வந்து சேர்ந்தது.',
