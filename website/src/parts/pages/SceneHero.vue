@@ -84,7 +84,7 @@ img {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgb(9 13 23 / 62%), rgb(9 13 23 / 30%) 80px, transparent 170px),
+    linear-gradient(180deg, rgb(9 13 23 / 78%), rgb(9 13 23 / 56%) 70px, transparent 190px),
     linear-gradient(
       0deg,
       var(--ink) 0%,

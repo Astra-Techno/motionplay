@@ -45,6 +45,12 @@ li {
   max-width: none;
   margin-top: 8px;
 }
+/* Four stand two and two, never three and one. */
+@media (min-width: 621px) and (max-width: 1240px) {
+  ul:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 620px) {
   li {
     padding-block: 18px;

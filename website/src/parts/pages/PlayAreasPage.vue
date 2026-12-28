@@ -281,10 +281,7 @@ const calculator = computed(() => ({
 .offers-title {
   margin-block: clamp(56px, 6.4vw, 110px) clamp(24px, 3vw, 44px);
 }
-@media (max-width: 900px) {
-  .games {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media (max-width: 1240px) {
   .party {
     grid-template-columns: minmax(0, 1fr);
     margin-left: 7px;
@@ -301,6 +298,11 @@ const calculator = computed(() => ({
   .party li::before {
     top: 4px;
     left: -9px;
+  }
+}
+@media (max-width: 900px) {
+  .games {
+    grid-template-columns: minmax(0, 1fr);
   }
   .plan :deep(svg) {
     max-width: 380px;
