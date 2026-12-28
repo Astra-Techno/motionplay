@@ -29,6 +29,7 @@ import {
   type Model,
   type Result,
 } from '../lib/calculator';
+import { keepDraft, keptDraft, type Typed } from '../lib/calculatorDraft';
 import EnquirySection from '../parts/EnquirySection.vue';
 import PageHero from '../parts/PageHero.vue';
 import SpecList from '../parts/SpecList.vue';
@@ -47,7 +48,7 @@ const m = computed(() => t.value.models.of[model.value]);
  * Only what the visitor typed, for each model and currency: everything else is the example, so new
  * settings from the server show, and coming back to a model finds the figures as they were left.
  */
-const typed = reactive<Record<string, Partial<Record<InputKey, string>>>>({});
+const typed = reactive<Typed>({});
 const sheet = computed(() => `${currency.value}/${model.value}`);
 const given = computed(() => example(currency.value, model.value, settings.calculator));
 const write = (n: number) => number(n, currency.value, lang.value, 2);
@@ -173,42 +174,18 @@ watch(
   { immediate: true },
 );
 /** Going to another page and back, or a reload, leaves the figures as they were in this visit. */
-const draft = 'site.calculator';
 const ready = ref(false);
 onMounted(() => {
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(draft) ?? 'null') as {
-      model: Model;
-      currency: Currency | null;
-      level: Level;
-      typed: typeof typed;
-    } | null;
-    if (kept && !unpack(secret.value) && models.includes(kept.model)) {
-      model.value = kept.model;
-      chosen.value = currencies.find((c) => c === kept.currency) ?? null;
-      level.value = levels.find((l) => l === kept.level) ?? 'expected';
-      Object.assign(typed, kept.typed);
-    }
-  } catch {
-    /* No storage: the figures live on this page only. */
+  const kept = keptDraft();
+  if (kept && !unpack(secret.value)) {
+    model.value = kept.model;
+    chosen.value = kept.currency;
+    level.value = kept.level;
+    Object.assign(typed, kept.typed);
   }
   watch(
     [model, chosen, level, typed],
-    () => {
-      try {
-        sessionStorage.setItem(
-          draft,
-          JSON.stringify({
-            model: model.value,
-            currency: chosen.value,
-            level: level.value,
-            typed,
-          }),
-        );
-      } catch {
-        /* As above. */
-      }
-    },
+    () => keepDraft({ model: model.value, currency: chosen.value, level: level.value, typed }),
     { deep: true },
   );
   ready.value = true;

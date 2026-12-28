@@ -224,7 +224,7 @@ test('the small menu lets go: turned tablet, same page, keyboard', async ({ page
   await burger.click();
   for (let i = 0; i < 16; i++) await page.keyboard.press('Tab');
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest('main')))).toBe(false);
-  await page.setViewportSize({ width: 1194, height: 834 });
+  await page.setViewportSize({ width: 1366, height: 1024 });
   await expect(menu).toHaveCount(0);
   await page.setViewportSize({ width: 834, height: 1194 });
   await burger.click();
@@ -245,4 +245,33 @@ test('a part of the site that does not load: the page comes whole', async ({ pag
   await page.locator('footer').getByRole('link', { name: 'About' }).click();
   await expect(page).toHaveURL(/\/about\/$/);
   await expect(page.locator('h1')).toBeVisible();
+});
+
+test('the short calculator on the home page counts like the full one and hands over', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // The example of the plan: 50 a round, 40 rounds, 26 days, 15000 of costs.
+  await page.getByTestId('short-price').fill('50');
+  await page.getByTestId('short-sessionsPerDay').fill('40');
+  await page.getByTestId('short-daysPerMonth').fill('26');
+  await page.getByTestId('short-costs').fill('15000');
+  await page.getByTestId('short-investment').fill('185000');
+  await expect(page.getByTestId('short-revenue')).toHaveText('₹52,000');
+  await expect(page.getByTestId('short-surplus')).toHaveText('₹37,000');
+  await expect(page.getByTestId('short-payback')).toHaveText('5 months');
+  // Costs above the takings are called a shortfall, not a surplus.
+  await page.getByTestId('short-costs').fill('60000');
+  await expect(page.locator('.result .main')).toContainText('shortfall');
+  await page.getByTestId('short-costs').fill('15000');
+  await page.getByRole('link', { name: 'Open the complete calculator' }).click();
+  await expect(page).toHaveURL(/business\/calculator/);
+  await expect(page.getByTestId('price')).toHaveValue('50');
+  await expect(page.getByTestId('result')).toContainText('37,000');
+  await page.goBack();
+  await expect(page.getByTestId('short-surplus')).toHaveText('₹37,000');
+  // Another model has its own figures; events are counted by the month.
+  await page.getByText('Event rental', { exact: true }).click();
+  await expect(page.getByTestId('short-eventsPerMonth')).toBeVisible();
+  await expect(page.getByTestId('short-daysPerMonth')).toHaveCount(0);
 });

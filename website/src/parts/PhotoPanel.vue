@@ -62,7 +62,7 @@ const shown = computed(() => picture(props.image));
   align-items: end;
   aspect-ratio: var(--shape);
   overflow: hidden;
-  background: var(--deep);
+  background: var(--ink);
   color: var(--white);
   text-decoration: none;
 }
@@ -71,10 +71,11 @@ const shown = computed(() => picture(props.image));
 }
 img {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
   width: 100%;
-  height: 100%;
+  height: 84%;
   object-fit: cover;
+  transform-origin: 50% 40%;
   transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .photo:hover img {
@@ -83,7 +84,13 @@ img {
 .photo::after {
   position: absolute;
   inset: 0;
-  background: var(--shade-foot);
+  background: linear-gradient(
+    0deg,
+    var(--ink) 17%,
+    rgb(9 13 23 / 78%) 30%,
+    rgb(9 13 23 / 10%) 56%,
+    transparent
+  );
   content: '';
 }
 .says {
@@ -92,7 +99,7 @@ img {
   display: grid;
   gap: 10px;
   justify-items: start;
-  padding: clamp(20px, 2vw, 34px);
+  padding: clamp(18px, 1.7vw, 30px);
 }
 h3 {
   font-size: clamp(24px, 2.1vw, 34px);

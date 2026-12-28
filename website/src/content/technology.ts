@@ -222,7 +222,7 @@ export const technology: Local<TechnologyText> = {
     },
     end: {
       title: 'See the technology on real equipment',
-      lead: 'Investors, AV companies and technical partners can see the software on real equipment.',
+      lead: 'A session for investors, AV companies and technical partners, with time for questions.',
     },
   },
   ta: {
