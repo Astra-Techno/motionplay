@@ -1,0 +1,22 @@
+<?php use Site\{Auth, View}; ?>
+<div class="head"><div><h1>Your account</h1><p class="sub"><?= View::h($user['email']) ?></p></div></div>
+<div class="two">
+  <section>
+    <h2>Change your password</h2>
+    <form method="post">
+      <?= View::form('password') ?>
+      <?= View::field('old', 'Present password', '', ['type' => 'password', 'autocomplete' => 'current-password', 'required' => true]) ?>
+      <?= View::field('new', 'New password', '', ['type' => 'password', 'autocomplete' => 'new-password', 'required' => true, 'minlength' => Auth::SHORTEST, 'help' => 'At least ' . Auth::SHORTEST . ' letters.']) ?>
+      <?= View::field('again', 'The same once more', '', ['type' => 'password', 'autocomplete' => 'new-password', 'required' => true]) ?>
+      <button class="button" type="submit">Change it</button>
+    </form>
+  </section>
+  <section>
+    <h2>Signed in on</h2>
+    <ul class="people">
+      <?php foreach ($sessions as $s): ?><li><p><?= View::h(View::device($s['device'])) ?></p><em><?= $s['code'] === $user['code'] ? 'this one' : View::ago($s['seen_at']) ?></em></li><?php endforeach ?>
+    </ul>
+    <?php if (count($sessions) > 1): ?><form method="post"><?= View::form('end-sessions') ?><button class="button quiet" type="submit">Sign out everywhere else</button></form><?php endif ?>
+    <p class="small">You are signed out after two hours without a click, and after twelve hours in any case.</p>
+  </section>
+</div>

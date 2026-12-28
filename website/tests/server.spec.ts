@@ -1,0 +1,72 @@
+/**
+ * The website and the server together, as on the hosting: a real enquiry from the form into the
+ * database and the dashboard. Needs a server with an EMPTY database that is only for testing:
+ *   SITE_SERVER=http://127.0.0.1:8088 SITE_SETUP_KEY=... npx playwright test server
+ */
+import { expect, test } from '@playwright/test';
+
+const server = process.env.SITE_SERVER;
+test.skip(!server, 'SITE_SERVER is not set');
+test.describe.configure({ mode: 'serial' });
+const [email, password] = ['owner@example.com', 'only-for-this-test-3917'];
+
+test('set up, enquire, answer', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(server + '/admin/?p=setup');
+  await page.locator('[name=key]').fill(process.env.SITE_SETUP_KEY ?? '');
+  await page.locator('[name=name]').fill('Test owner');
+  await page.locator('[name=email]').fill(email);
+  await page.locator('[name=new]').fill(password);
+  await page.locator('[name=again]').fill(password);
+  await page.getByRole('button', { name: 'Set up' }).click();
+  await expect(page.getByRole('heading').first()).toBeVisible();
+
+  const faults: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && faults.push(m.text()));
+  await page.goto(server + '/ta/business/calculator/');
+  await page.getByTestId('price').fill('120');
+  await page.locator('[autocomplete=name]').fill('மீனா க');
+  await page.locator('#enquiry-phone').fill('+91 98765 43210');
+  await page.locator('#enquiry-city').fill('Madurai');
+  await page.locator('#enquiry-message').fill('<b>Two stations</b> & a "corner"');
+  await page.locator('#enquiry-contactBy').selectOption('whatsapp');
+  await page.locator('#enquiry-consent').check();
+  await page.waitForTimeout(3200); // Faster than that is no person.
+  await page.getByTestId('send').click();
+  const reference = await page.getByTestId('reference').innerText();
+  expect(reference).toMatch(/^[A-Z]+-\d{4}-[A-Z0-9]{5}$/);
+  expect(faults, 'the content policy lets everything through that the page needs').toEqual([]);
+
+  await page.goto(server + '/admin/');
+  if (await page.locator('[name=password]').count()) {
+    await page.locator('[name=email]').fill(email);
+    await page.locator('[name=password]').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  }
+  await page.goto(server + '/admin/?p=leads');
+  await expect(page.locator('table.list')).toContainText('மீனா க');
+  await page.getByRole('link', { name: 'மீனா க' }).click();
+  await expect(page.locator('body')).toContainText(reference);
+  await expect(page.locator('body')).toContainText('<b>Two stations</b> & a "corner"');
+  await expect(page.locator('body')).toContainText('Madurai');
+  await page.locator('select[name=stage]').last().selectOption('contacted');
+  if (process.env.SITE_PICTURE) await page.screenshot({ path: process.env.SITE_PICTURE });
+});
+
+test('the weekly challenge asks the server', async ({ page }) => {
+  const answers: number[] = [];
+  page.on('response', (r) => r.url().includes('/api/top10') && answers.push(r.status()));
+  await page.goto(server + '/demos/challenge/');
+  await page.waitForTimeout(1500);
+  expect(answers[0]).toBe(200);
+});
+
+test('private parts stay shut, and other sites cannot send', async ({ request }) => {
+  for (const p of ['/find.php', '/.htaccess', '/site-private/config.php', '/assets/'])
+    expect([403, 404]).toContain((await request.get(server + p)).status());
+  const other = await request.post(server + '/api/enquiries', {
+    data: {},
+    headers: { Origin: 'https://example.org' },
+  });
+  expect(other.status()).toBe(403);
+});

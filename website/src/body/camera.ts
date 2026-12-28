@@ -1,6 +1,6 @@
 /**
  * The visitor's camera on a page: the games' own tracker, started only by a press. The picture is
- * read on this device and thrown away; nothing is recorded or sent.
+ * read on this device and thrown away; nothing is recorded or sent. Loaded only after the press.
  */
 import {
   createBodyTracking,
@@ -10,7 +10,11 @@ import {
 } from '@mp/motion-core';
 import { WebcamFrameProvider } from '@mp/game-kit/internal/input/webcamFrameProvider';
 
-export type CameraTrouble = 'denied' | 'none' | 'failed';
+/**
+ * `denied`: not allowed. `none`: no camera. `closed`: this browser gives pages no camera, as those
+ * inside chat apps do. `failed`: anything else, for example another program is using it.
+ */
+export type CameraTrouble = 'denied' | 'none' | 'closed' | 'failed';
 export class CameraError extends Error {
   constructor(
     readonly trouble: CameraTrouble,
@@ -31,36 +35,36 @@ export interface BodyWatch {
   stop(): void;
 }
 
-/** Whether it is worth asking: a page without https or without a camera interface has none. */
-export const cameraPossible = (): boolean =>
-  typeof navigator !== 'undefined' &&
-  window.isSecureContext &&
-  typeof navigator.mediaDevices?.getUserMedia === 'function';
-
 const files = (name: string) =>
   new URL(`${import.meta.env.BASE_URL}tracking/${name}`, document.baseURI).href;
 
-export async function watchBody(): Promise<BodyWatch> {
-  if (!cameraPossible()) throw new CameraError('none');
+/**
+ * `signal` ends it at any moment, also while the camera or the model is still on its way.
+ * `lost`: the camera went away by itself (unplugged, or the permission was taken back).
+ */
+export async function watchBody(signal: AbortSignal, lost: () => void): Promise<BodyWatch> {
+  // A page without https has no camera either.
+  if (!window.isSecureContext || typeof navigator.mediaDevices?.getUserMedia !== 'function')
+    throw new CameraError('closed');
   const provider = new WebcamFrameProvider({ compactCapture: true });
   let tracking: BodyTracking | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
+  // The light beside the camera goes out at once, and the worker with the model ends.
   const stop = () => {
+    signal.removeEventListener('abort', stop);
     clearInterval(timer);
     tracking?.stop();
     provider.stop();
   };
+  signal.addEventListener('abort', stop);
   try {
+    signal.throwIfAborted();
     await provider.start();
   } catch (cause) {
-    const { error } = provider.getStatus();
+    const code = provider.getStatus().error?.code;
     stop();
     throw new CameraError(
-      error?.code === 'permission_denied'
-        ? 'denied'
-        : error?.code === 'no_camera'
-          ? 'none'
-          : 'failed',
+      code === 'permission_denied' ? 'denied' : code === 'no_camera' ? 'none' : 'failed',
       { cause },
     );
   }
@@ -78,8 +82,11 @@ export async function watchBody(): Promise<BodyWatch> {
     const listeners: ((move: BodyEvent) => void)[] = [];
     tracking.subscribe((frame) => frame.events.forEach((e) => listeners.forEach((l) => l(e))));
     await tracking.start();
+    signal.throwIfAborted();
     const t = tracking;
     timer = setInterval(() => t.tick(performance.now()), 100);
+    provider.subscribeStatus(({ state }) => (state === 'ended' || state === 'error') && lost());
+    if (provider.getStatus().state === 'ended') throw new Error('the camera went away');
     return {
       get state() {
         return t.getState();

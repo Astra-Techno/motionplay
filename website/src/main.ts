@@ -1,7 +1,8 @@
 import { createSite } from './app';
-import { headFor } from './head';
+import { langOf } from './i18n';
 import { nameToPath, pathToName } from './router';
-import { langOf, secret } from './site';
+import { freshen } from './settings';
+import { secret } from './site';
 import './style.css';
 
 const { app, router } = createSite(__PRIVATE__);
@@ -10,7 +11,9 @@ let shown = false;
 
 router.afterEach((to) => {
   document.documentElement.lang = langOf(to.path);
-  document.title = headFor(to.path).title;
+  // The page that was asked for has its title already; the others' titles are loaded when needed.
+  if (shown || __PRIVATE__)
+    void import('./head').then(({ titleOf }) => (document.title = titleOf(to.path)));
   // The owner's copy is one page without addresses of its own: the place is kept after the #.
   if (__PRIVATE__) {
     const name = pathToName(to.path);
@@ -19,6 +22,14 @@ router.afterEach((to) => {
 });
 if (__PRIVATE__) {
   void router.push(nameToPath(location.hash.slice(1)));
+  // A place on the page: there the # belongs to the page's name.
+  addEventListener('click', (e) => {
+    const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    const place = link && document.querySelector(link.hash || '#app');
+    if (!place || e.defaultPrevented) return;
+    e.preventDefault();
+    place.scrollIntoView({ behavior: 'smooth' });
+  });
   addEventListener('hashchange', () => void router.push(nameToPath(location.hash.slice(1))));
 }
 void router.isReady().then(() => {
@@ -28,4 +39,5 @@ void router.isReady().then(() => {
   app.mount('#app');
   shown = true;
   if (!__PRIVATE__) secret.value = router.currentRoute.value.hash.slice(1);
+  void freshen();
 });

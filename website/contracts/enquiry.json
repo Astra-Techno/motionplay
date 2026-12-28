@@ -1,0 +1,48 @@
+{
+  "kinds": ["demo", "partnership", "contact", "quote"],
+  "categories": [
+    "school",
+    "play_area",
+    "mall",
+    "event_planner",
+    "corporate",
+    "home",
+    "entrepreneur",
+    "distributor",
+    "installer",
+    "other"
+  ],
+  "solutions": [
+    "schools",
+    "play-areas",
+    "malls",
+    "events",
+    "corporate",
+    "home",
+    "start-business",
+    "event-partner",
+    "operator",
+    "distributor",
+    "installation",
+    "international",
+    "other"
+  ],
+  "spaces": ["under_10", "10_25", "25_60", "over_60", "unsure"],
+  "budgets": ["exploring", "under_2l", "2l_5l", "5l_15l", "15l_50l", "over_50l"],
+  "timelines": ["now", "1_3", "3_6", "later", "unsure"],
+  "contactBy": ["email", "phone", "whatsapp"],
+  "currencies": ["INR", "USD", "GBP", "EUR", "AUD"],
+  "calculatorModels": ["gaming-centre", "event-rental", "school-installation", "mall-attraction"],
+  "longest": {
+    "name": 80,
+    "company": 120,
+    "email": 160,
+    "phone": 24,
+    "region": 80,
+    "city": 80,
+    "existing": 600,
+    "message": 2000,
+    "page": 120,
+    "source": 200
+  }
+}

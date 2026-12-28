@@ -21,14 +21,18 @@ const inGame = 19;
 const size = 5.1;
 
 export interface TwinStage {
-  /** Copies this player from now on; null: she dances by herself. */
+  /** Copies this player from now on; null: the character moves by itself. */
   follow(player: (() => BodyState | null) | null): void;
   /** A new dance begins: the arches go dark. */
   begin(seconds: number): void;
   finish(): void;
+  /** Without a player: the character dances by itself, with every light on. */
+  show(): void;
   /** Arches lit, 0 to 3. */
   readonly stars: number;
   readonly copying: boolean;
+  /** Called by a press: an iPhone gives sound only then. */
+  wake(): void;
   dispose(): void;
 }
 
@@ -41,8 +45,15 @@ export async function createTwinStage(canvas: HTMLCanvasElement): Promise<TwinSt
     shareWithTracker: true,
   });
   const { scene } = stage;
+  const watcher = new ResizeObserver(() => stage.resize());
+  watcher.observe(canvas);
   stage.setLoading(true);
   const sounds = createSounds();
+  const end = () => {
+    watcher.disconnect();
+    sounds.dispose();
+    stage.dispose();
+  };
   try {
     const answer = await fetch(twinUrl);
     if (!answer.ok) throw new Error('twin: ' + answer.status);
@@ -61,6 +72,7 @@ export async function createTwinStage(canvas: HTMLCanvasElement): Promise<TwinSt
     const power = new Power();
     let player: (() => BodyState | null) | null = null;
     let dancing = false;
+    let alone = false;
     let faster = 1;
     let copying = false;
     let x = 0;
@@ -70,7 +82,7 @@ export async function createTwinStage(canvas: HTMLCanvasElement): Promise<TwinSt
     let heard: number | null = null;
     sounds.setPhase('ready');
 
-    /** On an upright phone the whole 16 units would make her tiny: the view comes closer. */
+    /** On an upright phone the whole 16 units would make the character tiny: the view comes closer. */
     function frameView() {
       const { camera } = stage;
       const [right, top] = [camera.orthoRight ?? 8, camera.orthoTop ?? 4.5];
@@ -113,7 +125,7 @@ export async function createTwinStage(canvas: HTMLCanvasElement): Promise<TwinSt
         dt,
         beat,
         energy: twin.energy,
-        power: dancing || player ? power.value : 1,
+        power: alone ? 1 : power.value,
         x,
         lift: now.jump * 0.6 * size,
       });
@@ -121,6 +133,8 @@ export async function createTwinStage(canvas: HTMLCanvasElement): Promise<TwinSt
     return {
       follow(p) {
         player = p;
+        alone = false;
+        if (p) power.reset();
         if (p) sounds.band.play(twinSong);
       },
       begin(seconds) {
@@ -130,6 +144,13 @@ export async function createTwinStage(canvas: HTMLCanvasElement): Promise<TwinSt
         sounds.band.play(twinSong);
         sounds.setPhase('playing');
         sounds.play('go');
+      },
+      show() {
+        player = null;
+        dancing = false;
+        alone = true;
+        sounds.band.play(twinSong);
+        sounds.setPhase('playing');
       },
       finish() {
         dancing = false;
@@ -145,16 +166,16 @@ export async function createTwinStage(canvas: HTMLCanvasElement): Promise<TwinSt
       get copying() {
         return copying;
       },
+      // Asking for a sound wakes the others; this one does not exist.
+      wake: () => sounds.play(''),
       dispose() {
         sounds.band.play(null);
-        sounds.dispose();
         twin.dispose();
-        stage.dispose();
+        end();
       },
     };
   } catch (err) {
-    sounds.dispose();
-    stage.dispose();
+    end();
     throw err;
   }
 }

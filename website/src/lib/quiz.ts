@@ -1,5 +1,6 @@
 /** A teacher's five questions, turned into a Brain Jump round. They live in the link. Pure. */
 import type { Asked, Question } from '@games/brain-jump/content';
+import type { Local } from '../i18n';
 import { line, pack, unpack } from './link';
 
 export interface QuizQuestion {
@@ -15,22 +16,34 @@ export const questionsInQuiz = 5;
 /** Longer words would be too small to read from the back of a class. */
 export const longestAnswer = 14;
 
-export const sampleQuiz: Quiz = {
-  title: 'Class 3, planets',
-  questions: [
-    { ask: 'Which planet do we live on?', answers: ['Earth', 'Mars', 'Venus'] },
-    { ask: 'Which planet has big rings?', answers: ['Saturn', 'Earth', 'Mars'] },
-    { ask: 'How many planets go round the Sun?', answers: ['8', '5', '12'] },
-    { ask: 'What does the Earth go round?', answers: ['The Sun', 'The Moon', 'Mars'] },
-    { ask: 'Which planet is called red?', answers: ['Mars', 'Venus', 'Saturn'] },
-  ],
+export const sampleQuiz: Local<Quiz> = {
+  en: {
+    title: 'Class 3, planets',
+    questions: [
+      { ask: 'Which planet do we live on?', answers: ['Earth', 'Mars', 'Venus'] },
+      { ask: 'Which planet has large rings?', answers: ['Saturn', 'Earth', 'Mars'] },
+      { ask: 'How many planets go round the Sun?', answers: ['8', '5', '12'] },
+      { ask: 'What does the Earth go round?', answers: ['The Sun', 'The Moon', 'Mars'] },
+      { ask: 'Which planet is called the red planet?', answers: ['Mars', 'Venus', 'Saturn'] },
+    ],
+  },
+  ta: {
+    title: 'மூன்றாம் வகுப்பு, கோள்கள்',
+    questions: [
+      { ask: 'நாம் வாழும் கோள் எது?', answers: ['பூமி', 'செவ்வாய்', 'வெள்ளி'] },
+      { ask: 'பெரிய வளையங்கள் உள்ள கோள் எது?', answers: ['சனி', 'பூமி', 'செவ்வாய்'] },
+      { ask: 'சூரியனை எத்தனை கோள்கள் சுற்றுகின்றன?', answers: ['8', '5', '12'] },
+      { ask: 'பூமி எதைச் சுற்றுகிறது?', answers: ['சூரியன்', 'நிலா', 'செவ்வாய்'] },
+      { ask: 'சிவப்புக் கோள் என்று அழைக்கப்படுவது எது?', answers: ['செவ்வாய்', 'வெள்ளி', 'சனி'] },
+    ],
+  },
 };
 
 export type QuizProblem = 'empty' | 'answers' | 'same';
 /** What is still missing in one question; null when it can be played. */
 export function problemOf(q: { ask: string; answers: readonly string[] }): QuizProblem | null {
   const answers = q.answers.map((a) => line(a, longestAnswer));
-  if (!line(q.ask, 90)) return answers.some(Boolean) ? 'empty' : 'empty';
+  if (!line(q.ask, 90)) return 'empty';
   if (answers.length !== 3 || answers.some((a) => !a)) return 'answers';
   return new Set(answers.map((a) => a.toLowerCase())).size < 3 ? 'same' : null;
 }
