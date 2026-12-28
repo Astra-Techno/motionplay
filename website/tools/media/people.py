@@ -562,7 +562,7 @@ def drink(look=(0, 0)):
 CAST = dict(
     navy_man=dict(sex='male', tone=0.55, outfit='male_casualsuit04', top='#22324c', legs='#1a202b', shoes='shoes02', hair='short02', height=1.76),
     white_man=dict(sex='male', tone=0.62, outfit='male_casualsuit04', top='#e3e8ef', legs='#20304a', shoes='shoes02', hair='short03', height=1.73),
-    grey_man=dict(sex='male', tone=0.4, outfit='male_casualsuit02', top='#6d7683', legs='#1b222d', shoes='shoes01', hair='short04', height=1.79),
+    grey_man=dict(sex='male', tone=0.4, outfit='male_casualsuit02', top='#6d7683', legs='#1b222d', shoes='shoes01', shoe=(0.34, 0.36, 0.42), hair='short04', height=1.79),
     shirt_man=dict(sex='male', tone=0.5, outfit='male_casualsuit03', shoes='shoes04', hair='short01', height=1.75, drape=False),
     suit_man=dict(sex='male', tone=0.5, outfit='male_elegantsuit01', shoes='shoes03', hair='short04', height=1.78),
     suit_old=dict(sex='male', tone=0.42, age='old', outfit='male_elegantsuit01', shoes='shoes03', hair='short02', haircolour='#6f6d6a', height=1.72),

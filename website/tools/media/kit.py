@@ -13,6 +13,7 @@ from mathutils import Vector
 from PIL import Image, ImageFilter
 
 HDRI = Path(os.environ.get('HDRI', Path.home() / 'hdri'))
+SPP = float(os.environ.get('SPP', 1))  # share of the rays, for a slow computer
 QUICK = float(os.environ.get('QUICK', 1))  # 0.3: a small, rough try
 V = Vector
 
@@ -696,7 +697,7 @@ def setup(w, h, samples=160, exposure=0.0, look='AgX - Medium High Contrast', bo
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     c = sc.cycles
-    c.samples = max(8, round(samples * (QUICK if QUICK < 1 else 1)))
+    c.samples = max(8, round(samples * SPP * (QUICK if QUICK < 1 else 1)))
     c.use_adaptive_sampling, c.adaptive_threshold = True, 0.02
     c.use_denoising, c.denoiser = True, 'OPENIMAGEDENOISE'
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces = bounces, 4, 4, 8

@@ -124,11 +124,10 @@ def home():
     books((-1.15, -0.25, 0.54), 7, 3)
     # soft things
     plane(3.3, 2.5, (0.35, -2.75, 0.008), carpet('#8d9097', '#a6a8ad'))
-    made(sofa, 2.25, mat('#59626f', 0.95, sheen=0.5, bump=0.3, scale=320), at=(-2.75, -2.9, 0), turn=90)
-    made(lambda: cushion((0.42, 0.14, 0.42), (0, 0, 0), mat('#b9763f', 0.9, sheen=0.4), round_=0.05), at=(-2.72, -2.12, 0.47), turn=70)
+    made(sofa, 2.25, mat('#59626f', 0.95, sheen=0.5, bump=0.3, scale=320), at=(-2.55, -2.35, 0), turn=78)
+    made(lambda: cushion((0.42, 0.14, 0.42), (0, 0, 0), mat('#b9763f', 0.9, sheen=0.4), round_=0.05), at=(-2.7, -1.62, 0.47), turn=60)
     made(plant, 1.75, '#dfe1e5', 'tree', 3, 84, at=(2.95, -0.62, 0))
     made(floor_lamp, 1.6, 45, at=(-3.1, -1.05, 0))
-    made(lambda: (lathe([(0.36, 0), (0.36, 0.03)], (0, 0, 0.36), wood('#b58757', '#8a6239', 0.4)), [rod((0.2 * c, 0.2 * s, 0.36), (0.27 * c, 0.27 * s, 0), 0.012, BLACK()) for c, s in ((1, 0), (-0.5, 0.86), (-0.5, -0.86))]), at=(-1.75, -3.9, 0))
     for i, (z, k) in enumerate(((1.35, 0.55), (1.35, 0.55))):
         y = -2.1 - i * 0.85
         box((0.03, k * 0.75, k), (x0 + 0.02, y, z - 0.05), mat('#1a1c20', 0.4), 0.003)
@@ -141,8 +140,8 @@ def home():
         downlight(x, y, h, 30, '#fff0df', 80)
     a = cast('teal_woman')
     b = cast('grey_man', top='#a7aeb8', legs='#2b3a52')
-    settle_all([(a, lean(1, 20), dict(at=(0.45, -2.75, 0), turn=183)), (b, sit(4, (18, -4)), dict(at=(-2.62, -3.15, 0), turn=82, hips=0.53))])
-    camera((-0.95, -6.5, 1.42), (0.12, -0.3, 1.12), 29)
+    settle_all([(a, lean(1, 20), dict(at=(0.45, -2.75, 0), turn=183)), (b, sit(4, (18, -4)), dict(at=(-2.38, -2.55, 0), turn=70, hips=0.53))])
+    camera((-0.7, -6.7, 1.42), (-0.02, -0.3, 1.12), 28)
     shot(OUT / 'scene-home.png', *SIZE, 220, exposure=0.35)
 
 
@@ -258,7 +257,10 @@ def bay(picture, w=2.0, c='#3b82f6'):
 
 def play_areas():
     x0, x1, y0, h = -7.5, 7.5, -13, 4.2
-    room(x0, x1, y0, h, stone('#4b525e', 0.10, 0.30, scale=0.9), '#1a212d', None, right=False, left=False)
+    room(x0, x1, y0, h, stone('#4b525e', 0.10, 0.30, scale=0.9), '#1a212d', None, left=False)
+    for k in range(5):  # panels on the end wall
+        box((0.06, 2.3, 3.4), (x1 - 0.03, -1.3 - k * 2.4, 0.1), mat('#202938', 0.5), 0.015)
+    strip((x1 - 0.08, -12, 0.05), (x1 - 0.08, 0, 0.05), '#3b82f6', 5, 0.01)
     box((15, 13, 0.1), (0, -6.5, h), mat('#0c0f15', 0.9), 0)
     pics = ['wall-volley', 'skybound', 'cricket', 'dance-twin']
     for i, x in enumerate((-4.95, -1.65, 1.65, 4.95)):
@@ -333,7 +335,7 @@ def malls():
             lathe([(0.32, 0), (0.32, H - 0.55)], (x - np.sign(x) * 2.6, y, 0), white, 64)
         for y in (-3.6, -8.8):
             made(shopfront, 4.6, 3.6, '#efe7da', seed=int(-y * 3 + (x > 0)), at=(x + np.sign(x) * 1.6, y, 0), turn=-90 * np.sign(x))
-    box((12.6, 0.4, 9.4), (0, 0.8, 0), mat('#d9dce0', 0.55), 0.01)
+    box((12.6, 0.4, 9.4), (0, 0.8, 0), mat('#3a4250', 0.55), 0.01)
     slat_wall(-6.2, -3.7, 0, 9, 0.62, 0.12)
     slat_wall(3.7, 6.2, 0, 9, 0.62, 0.12)
     box((7.3, 0.8, 0.32), (0, 0.15, 0), mat('#1b2029', 0.4, 0.3), 0.01)
@@ -359,10 +361,10 @@ def malls():
         box((12, 0.25, 0.5), (0, y, 10.4), white, 0.01)
     area((0, -6, 10.8), (0, -5, 0), 2600, (11, 12), '#f3f8ff')
     out = [
-        (cast('navy_man', top='#e6ebf2'), __import__('configs').bat(), dict(at=(0.5, -2.6, 0), turn=236)),
-        (cast('grey_man', drape=False), stand(3, (-10, -4), True), dict(at=(-2.35, -5.7, 0), turn=164)),
-        (cast('cream_woman', drape=False), drink((8, -4)), dict(at=(-1.55, -5.95, 0), turn=186)),
-        (cast('boy', top='#4f7ea1', drape=False), point((0, -8)), dict(at=(-0.85, -5.6, 0), turn=178)),
+        (cast('navy_man', top='#e6ebf2'), __import__('configs').bat(), dict(at=(0.95, -2.6, 0), turn=236)),
+        (cast('grey_man', drape=False), stand(3, (-10, -4), True), dict(at=(-2.95, -5.7, 0), turn=164)),
+        (cast('cream_woman', drape=False), drink((8, -4)), dict(at=(-2.2, -5.95, 0), turn=180)),
+        (cast('boy', top='#4f7ea1', drape=False), point((0, -8)), dict(at=(-1.5, -5.6, 0), turn=172)),
         (cast('teal_woman', drape=False), cheer(-1), dict(at=(2.2, -5.65, 0), turn=190)),
         (cast('shirt_man'), pocket((12, -4)), dict(at=(2.95, -5.9, 0), turn=202)),
         (cast('wine_woman', drape=False), stand(3, (-14, 0)), dict(at=(3.8, -6.6, 0), turn=196)),
@@ -370,8 +372,8 @@ def malls():
         (cast('suit_woman'), stand(2, (-20, 0)), dict(at=(5.9, -4.6, 0), turn=230)),
     ]
     settle_all(out)
-    camera((-3.3, -13.2, 1.9), (0.25, 0, 2.0), 29)
-    shot(OUT / 'scene-malls.png', *SIZE, 200, exposure=0.0)
+    camera((-3.0, -12.4, 1.8), (0.35, 0, 2.05), 31)
+    shot(OUT / 'scene-malls.png', *SIZE, 200, exposure=-0.65)
 
 
 # ---- an event --------------------------------------------------------------------------------------
@@ -390,14 +392,14 @@ def centrepiece(seed=0):
 
 def events():
     x0, x1, y0, h = -8.5, 8.5, -16, 5.4
-    room(x0, x1, y0, h, carpet('#26304a', '#34415f', patch=2.2), '#6e6a68', '#d9d4cc')
+    room(x0, x1, y0, h, carpet('#1b2745', '#2c3d66', patch=2.2), '#5a5757', '#8d8882')
     c = mat('#e7e2da', 0.85, sheen=0.4)
     curtain(x0 + 0.1, x1 - 0.1, 0.02, h - 0.3, -0.25, c, 0.22, 0.07)
     box((17, 0.5, 0.35), (0, -0.25, h - 0.35), mat('#efeae2', 0.7), 0.02)
     # uplights on the curtain and the side walls
     for i, x in enumerate(np.linspace(x0 + 0.9, x1 - 0.9, 8)):
         lathe([(0.09, 0), (0.09, 0.16)], (x, -0.75, 0), BLACK(), 24)
-        spot((x, -0.72, 0.2), (x, -0.22, 3.6), 260, 62, 0.8, '#3f7bff' if i % 2 else '#ffb469', 0.06)
+        spot((x, -0.72, 0.2), (x, -0.22, 3.6), 900 if i % 2 else 520, 66, 0.9, '#2f6bff' if i % 2 else '#ffa650', 0.06)
     for y in (-3.5, -7, -10.5):
         for x in (x0 + 0.25, x1 - 0.25):
             spot((x, y, 0.2), (x - np.sign(x) * -0.2, y, 3.8), 190, 60, 0.8, '#ffb469', 0.06)
@@ -433,7 +435,7 @@ def events():
         for t in (0, 2.09, 4.19):
             rod((x + 0.85 * math.cos(t), y + 0.85 * math.sin(t), h - 1.35), (x, y, h), 0.004, BLACK(), 6)
         d = bpy.data.lights.new('ring', 'POINT')
-        d.energy, d.color, d.shadow_soft_size = 260, rgb('#ffd2a0')[:3], 0.7
+        d.energy, d.color, d.shadow_soft_size = 110, rgb('#ffd2a0')[:3], 0.7
         link(bpy.data.objects.new('ring', d)).location = (x, y, h - 1.7)
     for i, (x, y) in enumerate(((-4.6, -6.3), (4.6, -6.3), (-5.6, -9.3), (5.4, -9.4), (2.9, -11.2))):
         made(round_table, 0.8, at=(x, y, 0))
@@ -442,7 +444,7 @@ def events():
             q = math.radians(t * 60 + 20 * i)
             made(banquet_chair, at=(x + 1.2 * math.cos(q), y + 1.2 * math.sin(q), 0), turn=math.degrees(q) - 90)
     world('hall', 0.05)
-    area((0, -12, 5), (0, -5, 0), 260, (6, 3), '#ffe6c8')
+    area((0, -12, 5), (0, -5, 0), 110, (6, 3), '#ffe6c8')
     out = [
         (cast('shirt_man', legs=None), spike('R'), dict(at=(-0.55, -4.5, 0), turn=178, up=0.14)),
         (cast('dress_woman'), cheer(1), dict(at=(0.95, -4.45, 0), turn=190)),
@@ -454,7 +456,7 @@ def events():
     ]
     settle_all(out)
     camera((-2.9, -13.6, 1.85), (0.1, -1.5, 1.95), 30)
-    shot(OUT / 'scene-events.png', *SIZE, 240, exposure=0.2)
+    shot(OUT / 'scene-events.png', *SIZE, 240, exposure=0.45)
 
 
 # ---- a company -------------------------------------------------------------------------------------
@@ -474,7 +476,7 @@ def corporate():
     # screen wall with wood beside it
     slat_wall(-6.1, -3.0, 0.0, h, 0.0, 0.07)
     slat_wall(3.0, 6.1, 0.0, h, 0.0, 0.07)
-    led_wall(GAMES / 'dance-studio.jpg' if (GAMES / 'dance-studio.jpg').exists() else GAMES / 'wall-volley.jpg', 5.0, 2.8125, (0, -0.12, 0.35), cell=0.625, glow=2.0)
+    led_wall(GAMES / 'skybound-2.jpg', 5.0, 2.8125, (0, -0.12, 0.35), cell=0.625, glow=2.0)
     camera_bar((0, -0.2, 3.18))
     plane(6.2, 4.6, (0, -3.2, 0.006), carpet('#28374f', '#334561'))
     mark(2.8, 1.7, (0, -2.7, 0.012), glow=3, line=0.018)
@@ -499,16 +501,16 @@ def corporate():
     world('city', 0.7, 130)
     area((x0 - 1, -5.5, 2.2), (0, -4, 0.8), 330, (9, 2.6), '#cfe0ff')
     out = [
-        (cast('shirt_man'), dance(1), dict(at=(-0.65, -2.7, 0), turn=182)),
-        (cast('teal_woman', top='#dfe5ec', legs='#1d2430'), dance(-1), dict(at=(0.85, -2.75, 0), turn=176)),
+        (cast('shirt_man'), lean(-1, 20), dict(at=(-0.75, -2.7, 0), turn=182)),
+        (cast('teal_woman', top='#dfe5ec', legs='#1d2430'), lean(-1, 16), dict(at=(0.75, -2.75, 0), turn=178)),
         (cast('suit_man', hair='short01'), stand(3, (-8, 0), True), dict(at=(-2.2, -4.9, 0), turn=160)),
         (cast('suit_woman'), cheer(1), dict(at=(2.05, -4.75, 0), turn=196)),
         (cast('grey_man', top='#e5e8ed', legs='#1b222d', drape=False), pocket((8, 0)), dict(at=(2.85, -5.1, 0), turn=205)),
         (cast('cream_woman', top='#8fa3b8', legs='#232a36', drape=False), sit(6, (-14, 0), 'clap'), dict(at=(-4.2, -4.75, 0), turn=60, hips=0.53)),
     ]
     settle_all(out)
-    camera((-1.9, -9.9, 1.62), (0.2, -0.6, 1.5), 27)
-    shot(OUT / 'scene-corporate.png', *SIZE, 220, exposure=0.35)
+    camera((1.9, -9.6, 1.6), (-0.75, -0.6, 1.52), 26)
+    shot(OUT / 'scene-corporate.png', *SIZE, 220, exposure=0.3)
 
 
 # ---- somebody's business ---------------------------------------------------------------------------
@@ -528,12 +530,12 @@ def business():
         strip((-0.82, -0.32, 0.06), (0.82, -0.32, 0.06), '#38bdf8', 8, 0.008)
         box((0.24, 0.02, 0.17), (-0.45, 0.02, 1.07), mat('#0c0f14', 0.2, coat=1), 0.01, tilt=-18)
         vase((0.62, 0.05, 1.06), 0.2, '#dfe3e8')
-    made(counter, at=(-2.75, -5.6, 0), turn=62)
+    made(counter, at=(-2.65, -5.0, 0), turn=48)
     made(plant, 1.5, '#39424f', 'tree', 21, 78, at=(-4.4, -2.6, 0))
     for x in (2.6, 3.4):
         made(stool, at=(x, -4.9, 0))
     world('warehouse', 0.12, 20)
-    area((-2.6, -8.6, 3.0), (-0.9, -5.2, 1.3), 150, (1.6, 1.2), '#fff2e2')
+    area((-2.6, -8.6, 3.0), (-0.9, -5.2, 1.3), 230, (1.6, 1.2), '#fff2e2')
     area((3.4, -7.5, 2.8), (-0.6, -5.2, 1.3), 60, (0.6, 2.0), '#8fbcff')
     out = [
         (cast('shirt_man', height=1.77), tablet((-16, 2)), dict(at=(-1.15, -5.35, 0), turn=-12)),
@@ -545,7 +547,7 @@ def business():
     hand = out[0][0].where
     at = (V(hand['handL']) + V(hand['handR'])) / 2 + V((0.02, -0.09, 0.05))
     o = box((0.25, 0.008, 0.18), at - V((0, 0, 0.05)), mat('#0d1015', 0.25, 0.4), 0.004, turn=-12, tilt=-52)
-    camera((-0.75, -8.75, 1.6), (0.3, -2.0, 1.22), 34, focus=(-1.1, -5.3, 1.4), stop=2.8)
+    camera((-0.8, -9.15, 1.6), (0.15, -2.0, 1.2), 34, focus=(-1.1, -5.3, 1.4), stop=2.8)
     shot(OUT / 'business.png', *SIZE, 240, exposure=0.5)
 
 

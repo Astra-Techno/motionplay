@@ -20,12 +20,12 @@ W, H, FPS = 1280, 720, 30
 def tracking_place():
     from configs import studio
 
-    studio(4.6, power=420, height=1.7)
+    studio(4.6, power=190, height=1.7)
     mark(2.4, 1.6, (0, 0, 0), glow=3, line=0.016)
     area((-1.6, -4.2, 3.6), (0, 0, 1), 210, (2.2, 1.6), '#f3f7ff', spread=110)
     area((2.9, 1.8, 2.7), (0, 0, 1.1), 190, (0.3, 2.4), '#8fc2ff', spread=120)
-    area((-3.0, 1.7, 2.5), (0, 0, 1.1), 150, (0.3, 2.4), '#dbe8ff', spread=120)
-    camera((1.15, -5.6, 1.32), (0.0, 0, 1.03), 40)
+    area((-3.0, 1.7, 2.5), (0, 0, 1.1), 90, (0.3, 2.4), '#dbe8ff', spread=90)
+    camera((1.2, -5.6, 1.25), (0.0, 0, 1.05), 50)
 
 
 def dance_place():
@@ -42,7 +42,7 @@ def dance_place():
     camera((0, -4.6, 1.35), (0, 0, 0.98), 30)
 
 
-TRACK = [(0.9, 'left'), (2.1, 'right'), (3.3, 'jump'), (4.6, 'slide'), (5.9, 'punch-left'), (6.5, 'punch-right'), (7.6, 'up'), (9.0, 'jump')]
+TRACK = [(0.9, 'left'), (2.1, 'right'), (3.3, 'jump'), (4.6, 'slide'), (5.9, 'punch-left'), (6.45, 'punch-right'), (7.5, 'up'), (8.6, 'left')]
 
 
 def steps(t, beat=0.5):
@@ -91,13 +91,14 @@ def make(name, out, a, b, seconds):
     if not bg.exists():
         raw(bg, W, H, 260)
     if name == 'tracking':
-        p = cast('navy_man', top='#d5dbe4', legs='#222b3a', hair='short03', tone=0.5, fine=2)
-        turn = 0
+        p = cast('navy_man', top='#d5dbe4', legs='#222b3a', hair='short04', tone=0.5, fine=2)
+        turn, place = 0, 0.0
         move = lambda t: at(t, TRACK, high=0.27)
     else:
         p = cast('teal_woman', top='#2b6f86', legs='#1d2533', hair='ponytail01', fine=2)
         turn = 0
         move = steps
+        place = 0.75  # the twin stands on the other side
     lead = 12
     sc.render.fps = FPS
     sc.frame_start, sc.frame_end = 1, lead + b
@@ -106,7 +107,7 @@ def make(name, out, a, b, seconds):
     qs = []
     for f in range(1, lead + b + 1):
         pose, up, step = move(max(0, (f - lead) / FPS))
-        p.set(pose, f, at=(step, 0, 0), turn=turn, up=up)
+        p.set(pose, f, at=(place + step, 0, 0), turn=turn, up=up)
         q = [world_to_camera_view(sc, cam, V(v)) for v in p.where.values()]
         qs.append((min(v.x for v in q), 1 - max(v.y for v in q), max(v.x for v in q), 1 - min(v.y for v in q)))
     setup(W, H, 40, exposure=0.35)
@@ -141,7 +142,8 @@ def make(name, out, a, b, seconds):
 if __name__ == '__main__':
     name, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
-    seconds = 11 if name == 'tracking' else 12
+    # shown at 24 pictures a second, a little slower than life; the dance is the same again after 4 s
+    seconds = 9.8 if name == 'tracking' else 8
     a = int(sys.argv[3]) if len(sys.argv) > 3 else 0
-    b = int(sys.argv[4]) if len(sys.argv) > 4 else seconds * FPS
+    b = int(sys.argv[4]) if len(sys.argv) > 4 else round(seconds * FPS)
     make(name, out, a, b, seconds)

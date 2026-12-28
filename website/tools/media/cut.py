@@ -6,6 +6,7 @@
     python cut.py share  <name> <picture> [x y]                       1200x630, x y: middle of the cut
 Films loop: the last pictures melt into the first ones."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,7 +15,7 @@ import numpy as np
 from PIL import Image
 
 MEDIA = Path(__file__).resolve().parents[2] / 'media'
-FPS = 30
+FPS = int(os.environ.get('FPS', 30))
 
 
 def fit(im, w, h, cx=0.5, cy=0.5):

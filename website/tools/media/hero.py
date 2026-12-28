@@ -21,8 +21,8 @@ import kit  # noqa: E402
 
 FILM = Path(os.environ.get('FILM', '/tmp/mp-film/skybound'))
 FROM = int(os.environ.get('FROM', 0))
-FPS = 30
-COUNT = int(os.environ.get('COUNT', 15 * FPS))
+FPS = 30  # as the game was filmed; the film itself runs at 24, a little slower than life
+COUNT = int(os.environ.get('COUNT', 366))
 W, H = 1920, 1500  # the wide film is the upper 1080 rows; the tall one is cut from the right
 NX, NZ = 6, 3
 SW, SH = 5.6, 3.15
