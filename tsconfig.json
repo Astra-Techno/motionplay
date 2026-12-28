@@ -5,5 +5,5 @@
     "types": ["node"],
     "paths": { "@games/*": ["./apps/web/src/games/*"] }
   },
-  "include": ["tests", "*.ts", "packages/game-kit/src/env.d.ts"]
+  "include": ["tests", "*.ts", "packages/game-kit/src/env.d.ts", "website/src/env.d.ts"]
 }
