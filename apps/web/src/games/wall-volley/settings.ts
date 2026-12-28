@@ -5,8 +5,6 @@ import type { Language } from './lines';
 export type VoiceChoice = Language | 'off';
 export interface Settings {
   voice: VoiceChoice;
-  /** A slow practice before a player's first round. */
-  practice: boolean;
   /** Players take turns, by name. */
   turns: boolean;
   /** Two teams take turns and add up their scores (then `turns` is off). */
@@ -19,7 +17,6 @@ export interface Settings {
 export const settingsKey = 'wallvolley.settings.v1';
 const defaults: Settings = {
   voice: 'en',
-  practice: true,
   turns: false,
   teams: false,
   music: true,
@@ -40,7 +37,6 @@ export function loadSettings(storage: Store | null = device()): Settings {
     const raw = JSON.parse(storage?.getItem(settingsKey) ?? 'null') as Partial<Settings> | null;
     return {
       voice: raw?.voice === 'ta' || raw?.voice === 'off' ? raw.voice : defaults.voice,
-      practice: raw?.practice !== false,
       turns: raw?.turns === true && raw.teams !== true,
       teams: raw?.teams === true,
       music: raw?.music !== false,

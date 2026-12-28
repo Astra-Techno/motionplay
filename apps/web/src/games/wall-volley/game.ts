@@ -9,7 +9,7 @@ import {
 import { arena } from './arena';
 import { loadHall } from './hall';
 import { Rally, courtX, courtHalf, type Effect, type Vec } from './rally';
-import { NO_POSE, measure, readPose, shotsOf, usualFit, type PoseRead } from './poses';
+import { NO_POSE, measure, readPose, shotsOf, type PoseRead } from './poses';
 import { BodyCheck } from './bodyCheck';
 import { Pace } from './pace';
 import { actions, hud, loadBest, saveBest } from './hud';
@@ -17,6 +17,8 @@ import { Announcer } from './announcer';
 import { Guide } from './guide';
 import { Usher } from './usher';
 import { Practice } from './practice';
+import { Coach, allMoves, type Move } from './coach';
+import { Fitting } from './fitting';
 import { Dance } from './dance';
 import { danceSong, fullBandRally, instruments, rallySong } from './songs';
 import { addRound, isOver, newBattle, roundOf, teamUp, teamWear, teams, winner } from './teams';
@@ -28,14 +30,13 @@ import {
   battleState,
   commitBattle,
   current,
-  fitFor,
   isUnnamed,
   keepProfile,
-  markPractised,
+  knownAbout,
   nameCurrent,
-  needsPractice,
   paceFor,
   recordTurn,
+  teamIsNew,
   turnState,
   wearOf,
 } from './turnStore';
@@ -54,6 +55,8 @@ import { loadPerson, type PersonData } from './person';
 
 /** Endless Rally: keep the rally going for two minutes; three missed balls end it sooner. */
 export const roundSeconds = 120;
+/** The kit waits this long for a player after a start button; so does the wish to practise. */
+const practiceWaitsMs = 15_000;
 /** Keyboard: a tapped arrow moves this far; held, the player runs. */
 const keyStep = 1.1;
 const keyRun = 5;
@@ -114,11 +117,16 @@ export default defineGame({
     /** Where the dancer stands: follows the player without a ball to run to. */
     let danceX = 0;
     /** How easily this player's poses count, and how fast their balls fly. */
-    let fit = usualFit;
+    let fitting = new Fitting(null, []);
+    let known: readonly Move[] = [];
+    /** Shows the moves during the first balls; null during the practice. */
+    let coach: Coach | null = null;
     let pace = new Pace();
     /** The ball now flying to the wall was smashed; the last time the screen's edge was lit. */
     let smashed = false,
       lastImpact = -10_000;
+    /** The practice button was pressed this long ago or less. */
+    let practiseMs = 0;
     /** Practice begins with the round's first frame, after the 3-2-1. */
     let practiceNext = false,
       checkNext = false;
@@ -152,7 +160,12 @@ export default defineGame({
         else if (effect === 'miss') pace.miss();
       }
       if (practice) practice.signal(effect);
-      else if (game.phase === 'playing') guide.signal(effect, r, best);
+      else {
+        if ((effect === 'hit' || effect === 'perfect' || effect === 'smash') && r.lastShot)
+          fitting.played(r.lastShot);
+        coach?.signal(effect);
+        if (game.phase === 'playing') guide.signal(effect, r, best, coach?.hint);
+      }
       const pan = at ? Math.max(-1, Math.min(1, at.x / 5)) : 0;
       switch (effect) {
         case 'hit':
@@ -240,6 +253,7 @@ export default defineGame({
       hud.cueShot = cue?.shot ?? null;
       hud.cueMove = cue?.move ?? null;
       hud.cueNow = cue?.now ?? false;
+      hud.hint = cue ? (coach?.hint ?? null) : null;
       if (hud.pops.at(-1)?.id !== r.pops.at(-1)?.id) hud.pops = r.pops.slice();
       hud.bestRally = r.bestRally;
       hud.hits = r.hits;
@@ -248,14 +262,16 @@ export default defineGame({
       hud.targets = r.targetsHit;
     }
     function newRally() {
-      check = practice = null;
+      check = practice = coach = null;
       smashed = false;
       r = new Rally(game.random, sound);
+      if (!practiceNext) coach = new Coach(r, known, (shot) => fitting.reopen(shot));
       r.tempo = pace.tempo;
       guide.startRound();
       leftMs = roundSeconds * 1000;
     }
-    const practiceKey = () => (hud.team === null ? hud.player : 'team ' + hud.team);
+    /** In a hall and in a team battle somebody else plays next: nothing is kept about them. */
+    const kept = () => !hall && hud.team === null;
     function startCheck() {
       checkNext = false;
       let good = false;
@@ -273,9 +289,9 @@ export default defineGame({
     function endCheck(done: BodyCheck) {
       check = null;
       if (!done.measured) return;
-      fit = done.fit;
-      // In a team battle someone else plays the team's next round.
-      if (hud.team === null) keepProfile(hud.player, { fit });
+      known = ['bump', 'set', 'dig'];
+      fitting = new Fitting(done.fit, known);
+      if (kept()) keepProfile(hud.player, { fit: done.fit, moves: known });
     }
     function startPractice() {
       practiceNext = false;
@@ -289,11 +305,13 @@ export default defineGame({
       });
     }
     function endPractice() {
-      markPractised(practiceKey());
+      known = allMoves;
+      if (kept()) keepProfile(hud.player, { fit: fitting.fit, moves: known });
       newRally();
       guide.realGame();
       report();
     }
+    actions.practise = () => void (practiseMs = practiceWaitsMs);
     actions.skipPractice = () => (dance ?? check ?? practice)?.skip();
     /** The rally is over: with a camera the player dances before the results come. */
     function endRally() {
@@ -319,11 +337,18 @@ export default defineGame({
       const seen = player.hint === 'ok';
       d.advance(ms, player);
       if (seen) danceX += (courtX(player.sideways) - danceX) * (1 - Math.exp(-ms / 90));
-      view.draw(r, ms / 1000, seen ? readPose(player, fit) : NO_POSE, seen ? player : null, false, {
-        x: danceX,
-        beat: game.band.beat ?? 0,
-        energy: d.energy,
-      });
+      view.draw(
+        r,
+        ms / 1000,
+        seen ? readPose(player, fitting.fit) : NO_POSE,
+        seen ? player : null,
+        false,
+        {
+          x: danceX,
+          beat: game.band.beat ?? 0,
+          energy: d.energy,
+        },
+      );
       report();
       if (d.done) game.finish();
     }
@@ -408,10 +433,13 @@ export default defineGame({
         hud.team = teamUp(battleState.data);
         hud.teamRound = roundOf(battleState.data);
       } else hud.team = null;
-      practiceNext = settings.practice && needsPractice(practiceKey());
+      practiceNext = practiseMs > 0;
+      practiseMs = 0;
       checkNext = body && practiceNext;
       // Both teams start with the same balls, whoever plays.
-      fit = hud.team === null ? fitFor(hud.player) : usualFit;
+      const about = kept() ? knownAbout(hud.player) : { fit: null, moves: [] };
+      known = hud.team === null || teamIsNew(hud.team) ? about.moves : allMoves;
+      fitting = new Fitting(about.fit, about.moves);
       pace = hud.team === null ? new Pace(paceFor(hud.player)) : new Pace();
       reset();
     });
@@ -466,7 +494,7 @@ export default defineGame({
       if (check) {
         // The ball waits; the character copies the player, so they see that the pose arrives.
         check.advance(ms, measure(player));
-        view.draw(r, ms / 1000, readPose(player, fit), player);
+        view.draw(r, ms / 1000, readPose(player, fitting.fit), player);
         report();
         return;
       }
@@ -475,7 +503,8 @@ export default defineGame({
       slowMs = Math.max(0, slowMs - ms);
       const dt = (ms / 1000) * slow;
       if (body) {
-        pose = player.hint === 'ok' ? readPose(player, fit) : NO_POSE;
+        if (player.hint === 'ok') fitting.read(ms, measure(player));
+        pose = player.hint === 'ok' ? readPose(player, fitting.fit) : NO_POSE;
         for (const shot of shotsOf(pose)) r.show(shot);
         r.aim = pose.aim;
         if (player.hint === 'ok') r.steer(courtX(player.sideways));
@@ -538,11 +567,12 @@ export default defineGame({
         usher.resumed();
         return;
       }
+      practiseMs = Math.max(0, practiseMs - ms);
       if (body) guidePlayer(phase, ms, player);
       if (phase === 'paused') wasPaused = true;
       const dt = ms / 1000;
       // Between rounds the character still copies the player's arms and squats.
-      const shown = body && player.hint === 'ok' ? readPose(player, fit) : NO_POSE;
+      const shown = body && player.hint === 'ok' ? readPose(player, fitting.fit) : NO_POSE;
       view.draw(
         r,
         phase === 'countdown' || phase === 'paused' ? 0 : dt,
@@ -578,7 +608,9 @@ export default defineGame({
     game.onRoundEnd(() => {
       // A round without a single ball played says nothing about the player.
       if (r.hits > 0 && hud.team === null) keepProfile(hud.player, { pace: pace.next });
-      check = practice = null;
+      if (coach && r.hits > 0 && kept())
+        keepProfile(hud.player, { fit: fitting.fit, moves: coach.known });
+      check = practice = coach = null;
       dance = null;
       game.band.play(null);
       report();
@@ -603,7 +635,7 @@ export default defineGame({
       asking++;
       farewell++;
       speaker.stop();
-      actions.skipPractice = actions.askName = actions.tryVoice = () => {};
+      actions.practise = actions.skipPractice = actions.askName = actions.tryVoice = () => {};
     };
   },
 });

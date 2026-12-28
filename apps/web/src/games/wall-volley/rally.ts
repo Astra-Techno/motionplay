@@ -70,6 +70,12 @@ export interface Drill {
   readonly step: boolean;
 }
 
+/** One of a player's first balls in the real game (`coach.ts`): slow, close, and a miss is free. */
+export interface FirstBall {
+  readonly height: Height;
+  readonly step: boolean;
+}
+
 /** The wall's face is at this depth; the player's hands meet the ball at `contactZ`. */
 export const wallZ = 10;
 export const contactZ = 0.8;
@@ -127,6 +133,8 @@ const serveTime = 1.1;
 const drillServeTime = 1.7;
 /** Practice balls fly at this speed. */
 export const drillTempo = 0.6;
+/** A player's first balls in a round come no faster than this. */
+export const gentleTempo = 0.65;
 /** A practice ball to step to arrives this far from the player. */
 export const drillStep = 1.7;
 const missTime = 1.5;
@@ -211,6 +219,9 @@ export class Rally {
   wallHitTime = -10;
   /** Practice: the ball to play now; null in the real game. */
   drill: Drill | null = null;
+  /** The ball being played now is one of the player's first: slow, and a miss costs no life. */
+  gentle = false;
+  private firstBall: FirstBall | null = null;
   /** Speed of the ball's flight: 1 as designed, lower is slower (same path, more time). See `pace.ts`. */
   tempo = 1;
   /**
@@ -271,6 +282,7 @@ export class Rally {
   }
   private get speed(): number {
     if (this.drill) return drillTempo;
+    if (this.gentle && this.phase === 'incoming') return Math.min(this.tempo, gentleTempo);
     const floats = this.party === 'balloon' && this.phase === 'incoming';
     return floats ? this.tempo * balloonTempo : this.tempo;
   }
@@ -287,6 +299,12 @@ export class Rally {
     if (this.phase !== 'serve') return;
     this.phaseTime = 0;
     this.pickArrival();
+  }
+
+  /** The next ball is this one (this one now, if it waits at the wall); null: any, as usual. */
+  teach(ball: FirstBall | null): void {
+    this.firstBall = ball;
+    if (this.phase === 'serve') this.pickArrival();
   }
 
   /** What the player should do next: the shot for this ball and which way to move. */
@@ -405,9 +423,11 @@ export class Rally {
 
   private pickArrival(): void {
     this.arrivalTime = flightTime(this.level);
-    this.party = this.drill ? null : this.pickParty();
-    if (this.drill) {
-      const { height, step } = this.drill;
+    const given = this.drill ?? this.firstBall;
+    this.gentle = !this.drill && !!given;
+    this.party = given ? null : this.pickParty();
+    if (given) {
+      const { height, step } = given;
       this.height = height;
       const side = this.x > 0 ? -1 : 1;
       this.arrival = {
@@ -630,11 +650,11 @@ export class Rally {
       this.signal('miss', { ...this.ball });
       return;
     }
-    this.lives--;
+    if (!this.gentle) this.lives--;
     this.rally = 0;
     this.phase = 'missed';
     this.phaseTime = 0;
-    this.pop(this.lives > 0 ? 'MISSED!' : 'LAST BALL!', 'miss');
+    this.pop(this.gentle ? 'TRY AGAIN!' : this.lives > 0 ? 'MISSED!' : 'LAST BALL!', 'miss');
     this.signal('miss', { ...this.ball });
   }
 

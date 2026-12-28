@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, beforeEach } from 'vitest';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
 import VolleyHUD from '../../apps/web/src/games/wall-volley/VolleyHUD.vue';
 import { actions, hud } from '../../apps/web/src/games/wall-volley/hud';
@@ -33,13 +33,14 @@ describe('Wall Volley screens', () => {
     Object.assign(hud, { pops: [], cueShot: null, cueMove: null, newBest: false, bestRally: 0 });
     Object.assign(hud, {
       lesson: null,
+      hint: null,
       check: null,
       impact: 0,
       voice: 'ok',
       canAsk: false,
       player: '',
     });
-    Object.assign(settings, { voice: 'en', practice: true, turns: false });
+    Object.assign(settings, { voice: 'en', turns: false });
     clearPlayers();
   });
   it('shows the moves and starts from the title', async () => {
@@ -49,6 +50,38 @@ describe('Wall Volley screens', () => {
     expect(el.querySelectorAll('.shots, .actions, .options')).toHaveLength(3);
     (el.querySelector('[data-testid="wv-start"]') as HTMLButtonElement).click();
     expect(started).toHaveLength(1);
+  });
+  it('has the practice as a button that starts it', async () => {
+    const { el, started } = mount({});
+    const practise = vi.fn();
+    actions.practise = practise;
+    await nextTick();
+    (el.querySelector('[data-testid="wv-practice"]') as HTMLButtonElement).click();
+    expect(practise).toHaveBeenCalledOnce();
+    expect(started).toHaveLength(1);
+  });
+  it('shows a new move with its picture, over a running round', async () => {
+    const { el } = mount({ phase: 'playing', source: 'webcam', hint: 'ok' });
+    Object.assign(hud, { cueShot: 'set', hint: 'set' });
+    await nextTick();
+    const cue = el.querySelector('[data-testid="wv-cue"]')!;
+    expect(cue.textContent).toContain('Both hands up high');
+    expect(cue.querySelector('img')).not.toBeNull();
+    // The round runs: score, clock and lives stay, and nothing has to be skipped.
+    expect(el.querySelector('[data-testid="wv-score"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="wv-skip"]')).toBeNull();
+    // First to the ball, then the move.
+    hud.cueMove = 'left';
+    await nextTick();
+    expect(cue.querySelector('img')).toBeNull();
+    expect(cue.textContent).toContain('LEFT');
+    hud.hint = 'step';
+    await nextTick();
+    expect(cue.textContent).toContain('Step to the glowing ring');
+    Object.assign(hud, { cueMove: null, hint: null });
+    await nextTick();
+    expect(cue.querySelector('img')).toBeNull();
+    expect(cue.textContent).toContain('SET');
   });
   it('shows the cue for the next ball and the call-outs while playing', async () => {
     const { el, p } = mount({ phase: 'playing', source: 'webcam', hint: 'ok', score: 1250 });

@@ -125,7 +125,6 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   Object.assign(settings, {
     voice: 'en',
-    practice: true,
     turns: false,
     teams: false,
     music: false,
@@ -137,10 +136,11 @@ beforeEach(() => {
 
 describe('Wall Volley game', () => {
   it(
-    'practises first, then plays, and ends after three missed balls',
+    'practises first when asked to, then plays, and ends after three missed balls',
     { timeout: 30_000 },
     async () => {
       const g = await start();
+      actions.practise();
       await g.run(1100, raise);
       expect(await g.run(3100, ok)).toBe('playing');
       // The body check comes first; a player who only stands there is not held up for long.
@@ -173,7 +173,6 @@ describe('Wall Volley game', () => {
     'waits when the player leaves, costs no life and goes on when they are back',
     { timeout: 30_000 },
     async () => {
-      settings.practice = false;
       const g = await start();
       await g.run(1100, raise);
       await g.run(3100, ok);
@@ -195,7 +194,6 @@ describe('Wall Volley game', () => {
     'passes the turn to the next player and keeps the night’s best',
     { timeout: 30_000 },
     async () => {
-      settings.practice = false;
       settings.turns = true;
       store.choose('Ravi');
       store.choose('Anu');
@@ -203,7 +201,7 @@ describe('Wall Volley game', () => {
       await g.run(1100, raise);
       await g.run(3100, ok);
       expect(hud.player).toBe('Anu');
-      expect(await g.run(20_000, ok)).toBe('finished');
+      expect(await g.run(60_000, ok)).toBe('finished');
       expect(store.turnState.last?.name).toBe('Anu');
       expect(store.current.value).toBe('Ravi');
       await g.run(2000, ok);
@@ -219,31 +217,76 @@ describe('Wall Volley game', () => {
       settings.turns = true;
       store.choose('Meena');
       const g = await start();
+      actions.practise();
       await g.run(1100, raise);
       await g.run(3100, ok);
       expect(hud.check).toBe('up');
       // A small child: the hands reach only a little above the shoulders.
       await g.run(1600, arms(-0.4, 0.5));
       expect(hud.check).toBe('together');
-      expect(store.fitFor('Meena').setAbove).toBe(0.45); // kept when the check is over
+      expect(store.knownAbout('Meena').fit).toBeNull(); // kept when the check is over
       actions.skipPractice();
       await g.run(100, ok);
       expect(hud.check).toBeNull();
       expect(hud.lesson).toBe('bump');
-      expect(store.fitFor('Meena').setAbove).toBeCloseTo(0.24, 2);
-      expect(store.fitFor('Someone else').setAbove).toBe(0.45);
+      expect(store.knownAbout('Meena').fit?.setAbove).toBeCloseTo(0.24, 2);
+      expect(store.knownAbout('Someone else').fit).toBeNull();
+      g.stop();
+    },
+  );
+
+  it(
+    'puts a new small child straight into the round and learns their moves from the first balls',
+    { timeout: 30_000 },
+    async () => {
+      settings.turns = true;
+      store.choose('Kutty');
+      const g = await start();
+      await g.run(1100, raise);
+      expect(await g.run(3100, ok)).toBe('playing');
+      // No body check, no practice: the clock runs and a ball is on its way.
+      expect([hud.check, hud.lesson, hud.hint]).toEqual([null, null, 'bump']);
+      expect(hud.left).toBeLessThanOrEqual(120);
+      // Short arms and a small squat, below the usual limits.
+      const child = (): BodyState => {
+        const standing = { ...arms(0.8, 1.3), sideways: r0() };
+        if (hud.cueShot === 'set') return { ...standing, ...arms(-0.36, 0.6), sideways: r0() };
+        if (hud.cueShot === 'dig') return { ...standing, drop: 0.24 };
+        return { ...arms(0.8, 0.45), sideways: r0() };
+      };
+      let place = 0;
+      const r0 = () => {
+        if (hud.cueMove) place += hud.cueMove === 'left' ? -0.03 : 0.03;
+        return place;
+      };
+      await g.run(24_000, child);
+      expect(hud.lives).toBe(3);
+      expect(hud.hits).toBeGreaterThan(4);
+      expect(hud.score).toBeGreaterThan(0);
+      expect(spoken.some((s) => s.includes('Put both hands up high'))).toBe(true);
+      await g.run(200_000, ok);
+      const kept = store.knownAbout('Kutty');
+      expect(kept.moves).toEqual(expect.arrayContaining(['bump', 'set', 'dig', 'step']));
+      expect(kept.fit!.setAbove).toBeCloseTo(0.216, 2);
+      expect(kept.fit!.digDrop).toBeLessThan(0.2);
+      // Next round: no hints and no free balls.
+      store.choose('Kutty');
+      await g.run(400, ok);
+      await g.run(1100, raise);
+      await g.run(3200, ok);
+      expect(hud.player).toBe('Kutty');
+      expect(hud.hint).not.toBe('bump');
       g.stop();
     },
   );
 
   it('gives a player who misses slower balls next time', { timeout: 30_000 }, async () => {
-    settings.practice = false;
     const g = await start();
     const before = store.paceFor('');
     await g.run(1100, raise);
     await g.run(3100, ok);
     // Hands together all the time: some middle balls go back, the others are missed.
-    expect(await g.run(60_000, arms(0.8, 0.1))).toBe('finished');
+    expect(await g.run(125_000, arms(0.8, 0.1))).toBe('finished');
     expect(hud.hits).toBeGreaterThan(0);
     expect(store.paceFor('')).toBeLessThan(before);
     g.stop();
@@ -253,7 +296,7 @@ describe('Wall Volley game', () => {
     'lets the player dance after the rally, then shows the results',
     { timeout: 30_000 },
     async () => {
-      Object.assign(settings, { practice: false, music: true, dance: true });
+      Object.assign(settings, { music: true, dance: true });
       const g = await start();
       await g.run(1100, raise);
       await g.run(3100, ok);
@@ -283,7 +326,7 @@ describe('Wall Volley game', () => {
   );
 
   it('ends the dance when the player skips it or walks off', { timeout: 30_000 }, async () => {
-    Object.assign(settings, { practice: false, music: true, dance: true });
+    Object.assign(settings, { music: true, dance: true });
     for (const how of ['skip', 'leave']) {
       const g = await start();
       await g.run(1100, raise);
@@ -298,7 +341,7 @@ describe('Wall Volley game', () => {
   });
 
   it('lets two teams take turns and announces the winner', { timeout: 60_000 }, async () => {
-    Object.assign(settings, { practice: false, teams: true, music: true });
+    Object.assign(settings, { teams: true, music: true });
     store.commitBattle(newBattle);
     const g = await start();
     for (let i = 0; i < 6; i++) {

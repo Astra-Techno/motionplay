@@ -137,9 +137,9 @@ const badges = computed(() =>
     hud.perfects >= 10 && { name: 'Perfect ×' + hud.perfects, tone: 'green', icon: 'star' },
   ].filter((b): b is { name: string; tone: string; icon: string } => !!b),
 );
-// ---- Practice: one big picture and one short line per move.
-const lesson = computed(() => {
-  switch (hud.lesson) {
+// ---- Practice, and hints in the first balls: one picture and one short line per move.
+const shown = (move: typeof hud.lesson) => {
+  switch (move) {
     case 'bump':
       return { img: poseBump, name: 'Bump', how: body.value ? 'Join both hands, low' : 'Press K' };
     case 'set':
@@ -157,7 +157,20 @@ const lesson = computed(() => {
     default:
       return null;
   }
-});
+};
+const lesson = computed(() => shown(hud.lesson));
+/** A ball to run to says so first; its move comes when the player is there. */
+const hinted = computed(() =>
+  hud.cueMove && hud.hint !== 'step'
+    ? null
+    : hud.hint === 'step' && !hud.cueMove
+      ? null
+      : shown(hud.hint),
+);
+function practise() {
+  actions.practise();
+  emit('start');
+}
 
 const checking = computed(() => {
   switch (hud.check) {
@@ -426,13 +439,8 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           <button type="button" class="chip" data-testid="wv-voice" @click="nextVoice">
             <small>Voice</small>{{ voiceNames[settings.voice] }}
           </button>
-          <button
-            type="button"
-            class="chip"
-            data-testid="wv-practice"
-            @click="settings.practice = !settings.practice"
-          >
-            <small>Warm-up</small>{{ settings.practice ? 'On' : 'Off' }}
+          <button type="button" class="chip" data-testid="wv-practice" @click="practise">
+            <small>Slow balls</small>Practice
           </button>
           <button type="button" class="chip" data-testid="wv-music" @click="nextMusic">
             <small>Music</small>{{ musicName }}
@@ -756,12 +764,13 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
       <div
         v-if="cue"
         class="cue"
-        :class="{ now: hud.cueNow, move: !!hud.cueMove }"
+        :class="{ now: hud.cueNow, move: !!hud.cueMove, taught: !!hinted }"
         data-testid="wv-cue"
         :data-cue="hud.cueMove ?? hud.cueShot ?? ''"
         role="status"
       >
-        <i class="cue-icon" aria-hidden="true">
+        <img v-if="hinted?.img" class="cue-pose" :src="hinted.img" alt="" data-testid="wv-hint" />
+        <i v-else class="cue-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <path v-if="hud.cueMove === 'left'" d="M15 5l-7 7 7 7" />
             <path v-else-if="hud.cueMove === 'right'" d="M9 5l7 7-7 7" />
@@ -771,7 +780,10 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             />
           </svg>
         </i>
-        <p>
+        <p v-if="hinted">
+          <em>{{ hinted.name }}</em>{{ hinted.how }}
+        </p>
+        <p v-else>
           {{ cue.lead }} <em>{{ cue.key }}</em> {{ cue.tail }}
         </p>
       </div>
@@ -796,6 +808,10 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
 /* The kit's own timer and score are replaced by this HUD. */
 [data-game='wall-volley'] .round-time {
   display: none;
+}
+/* The spoken words stand above the cue for the next ball, which says the same move. */
+[data-game='wall-volley'][data-session='playing'] .subtitle {
+  bottom: 14.5vh;
 }
 [data-game='wall-volley'] .hud-toggle {
   background: #0a1438dd;
@@ -1732,6 +1748,29 @@ kbd {
 .cue.move .cue-icon {
   background: var(--blue);
 }
+/* A move for the first time: with its picture, larger, and beside the player, not over them. */
+.cue.taught {
+  left: calc(2.2 * var(--u));
+  bottom: calc(15 * var(--u));
+  translate: none;
+  border-radius: calc(3 * var(--u));
+  border-color: var(--green);
+  max-width: 34vw;
+}
+.cue-pose {
+  height: calc(15 * var(--u));
+  width: auto;
+}
+.cue.taught p {
+  font-size: calc(3.4 * var(--u));
+}
+.cue.taught em {
+  display: block;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: calc(4.6 * var(--u));
+  line-height: 1.1;
+}
 .cue-icon svg {
   width: 60%;
   height: 60%;
@@ -1867,6 +1906,10 @@ kbd {
   }
   .status {
     bottom: calc(11 * var(--u));
+  }
+  .cue.taught {
+    bottom: calc(24 * var(--u));
+    max-width: 66vw;
   }
 }
 @media (prefers-reduced-motion: reduce) {

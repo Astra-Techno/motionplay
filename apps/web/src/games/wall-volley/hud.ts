@@ -3,6 +3,7 @@ import type { Pop, Shot } from './rally';
 import type { TeamId } from './teams';
 import type { CheckStep } from './bodyCheck';
 import type { Lesson } from './practice';
+import type { Move } from './coach';
 import type { VoiceStatus } from './speaker';
 
 /** What the overlay shows. The game writes it every frame; Vue only redraws what changed. */
@@ -17,6 +18,8 @@ export const hud = reactive({
   cueShot: null as Shot | null,
   cueMove: null as 'left' | 'right' | null,
   cueNow: false,
+  /** A move the player has not done yet: its cue has a picture. */
+  hint: null as Move | null,
   pops: [] as Pop[],
   /** The slow practice before the round; null in the real game. */
   lesson: null as Lesson | null,
@@ -54,6 +57,8 @@ export const hud = reactive({
 
 /** What the screens' buttons ask of the game (set while it runs). */
 export const actions = {
+  /** The next round begins with the body check and the practice. */
+  practise: (): void => {},
   /** Ends the body check or the practice, or the dance. */
   skipPractice: (): void => {},
   /** Asks the current player's name out loud. */
