@@ -225,8 +225,9 @@ def schools():
     world('park', 0.5, 60)
     area((x0 - 0.8, -4.5, 2.1), (1.5, -3.2, 0.4), 760, (7.6, 2.0), '#fff3df')
     out = [
-        (cast('boy'), jump(58, 60), dict(at=(-0.35, -2.75, 0), turn=184, up=0.17)),
-        (cast('girl'), lean(-1, 18), dict(at=(1.1, -2.8, 0), turn=178)),
+        # one plays at a time; the next one waits beside the marked floor
+        (cast('boy'), jump(58, 60), dict(at=(0.15, -2.75, 0), turn=184, up=0.17)),
+        (cast('girl'), stand(3, (-6, -2)), dict(at=(-1.5, -2.35, 0), turn=128)),
         (cast('girl', hair='rehmanpolanski_hair_bun_brown'), floor_sit((10, 0), 'clap'), dict(at=(-0.95, -4.25, 0), turn=172, hips=0.115)),
         (cast('boy', hair='short03'), floor_sit((-8, 0)), dict(at=(0.0, -4.55, 0), turn=184, hips=0.115)),
         (cast('girl', hair='bob01'), floor_sit((6, -4), 'up'), dict(at=(0.95, -4.35, 0), turn=190, hips=0.115)),
@@ -501,8 +502,9 @@ def corporate():
     world('city', 0.4, 130)
     area((x0 - 1, -5.5, 2.2), (0, -4, 0.8), 330, (9, 2.6), '#cfe0ff')
     out = [
-        (cast('shirt_man'), lean(-1, 20), dict(at=(-0.75, -2.7, 0), turn=182)),
-        (cast('teal_woman', top='#dfe5ec', legs='#1d2430'), lean(-1, 16), dict(at=(0.75, -2.75, 0), turn=178)),
+        # one plays at a time, the colleagues watch
+        (cast('shirt_man'), lean(-1, 20), dict(at=(0.05, -2.7, 0), turn=182)),
+        (cast('teal_woman', top='#dfe5ec', legs='#1d2430'), stand(3, (-6, -2)), dict(at=(-2.0, -2.75, 0), turn=122)),
         (cast('suit_man', hair='short01'), stand(3, (-8, 0), True), dict(at=(-2.2, -4.9, 0), turn=160)),
         (cast('suit_woman'), cheer(1), dict(at=(2.05, -4.75, 0), turn=196)),
         (cast('grey_man', top='#e5e8ed', legs='#1b222d', drape=False), pocket((8, 0)), dict(at=(2.85, -5.1, 0), turn=205)),

@@ -28,6 +28,8 @@ const video = ref<HTMLVideoElement | null>(null);
 const load = ref(false);
 const playing = ref(false);
 const moving = ref(false);
+// A film's end melts into its first pictures. It begins after them, on a clean picture.
+const BEGIN = 0.65;
 let near = false;
 let stopped = false;
 let watcher: IntersectionObserver | null = null;
@@ -92,7 +94,8 @@ onBeforeUnmount(() => watcher?.disconnect());
       tabindex="-1"
       @play="playing = true"
       @pause="playing = false"
-      @timeupdate="moving ||= ($event.target as HTMLVideoElement).currentTime > 0.2"
+      @loadedmetadata="($event.target as HTMLVideoElement).currentTime = BEGIN"
+      @timeupdate="moving ||= ($event.target as HTMLVideoElement).currentTime > BEGIN + 0.05"
     ></video>
     <button
       v-if="src"
