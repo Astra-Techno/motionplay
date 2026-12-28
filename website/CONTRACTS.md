@@ -7,7 +7,7 @@ The refinement of December 28, 2026 is built side by side on branches that are j
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Lead: look, home, joining | everything not named below: `src/style.css`, `src/words/ui.ts`, `src/parts` (shared), `HomePage`, `TechnologyPage`, `CalculatorPage`, `src/content/home.ts`, `content/meta`, settings, tools, tests, documents                                                                                                                                                                           |
 | Industry, business pages  | `SolutionPage`, `SolutionsPage`, `BusinessPage`, `PartnerPage`, `HardwarePage`, `ExperiencesPage`, `ExperiencePage`, `AboutPage` with their texts in `src/content` (`solutions/*`, `solution.ts`, `solutions-overview.ts`, `business.ts`, `partners.ts`, `hardware.ts`, `experience*.ts`, `about.ts`) and their entries in `content/meta`. New parts of its own go to `src/parts/pages/` |
-| Quick enquiry             | `website/server`, `contracts/`, `src/lib/enquiry.ts`, `src/parts/EnquiryForm.vue`, `src/parts/EnquirySection.vue`, `src/parts/QuickEnquiry.vue` (new), the `form` words in `src/words/ui.ts`, `ContactPage`, server tests                                                                                                                                                                |
+| Quick enquiry             | `website/server`, `contracts/`, `src/lib/enquiry.ts`, `src/lib/useEnquiry.ts`, `src/parts/Enquiry*.vue`, `src/parts/Quick*.vue`, `tests/enquiry.spec.ts`, `tests/server.spec.ts`, the `form` words in `src/words/ui.ts`, `ContactPage`, server tests                                                                                                                                     |
 | Films and pictures        | `website/media`, `website/tools/media`                                                                                                                                                                                                                                                                                                                                                   |
 
 Names that all of them build on (details in DESIGN_SYSTEM.md):
@@ -15,9 +15,19 @@ Names that all of them build on (details in DESIGN_SYSTEM.md):
 - `<PhotoPanel image alt title text to go shape keep>` in `.tiles`: a picture that is a link.
 - `<CompactCalculator :model="'event-rental'">`: the six figures and three results on any page; it
   uses `lib/calculator.ts` and hands its figures over to the full calculator. On a dark ground.
-- `<QuickEnquiry :title :lead :category :solution :message :calculator>`: the short form as a section of
-  its own (`id="enquiry"`), with a way to the detailed one. It stands at the end of the home page, the
-  industry, business and hardware pages. What it was opened from goes along by itself.
+- `<QuickEnquiry :title :lead :kind :category :solution :setup :message :calculator>`: the short form as a
+  section of its own (`id="enquiry"`), with a way to the detailed one. It stands at the end of the home
+  page, the industry, business, hardware and calculator pages. Only `title` and `lead` are needed, and
+  every one of them may change while the page is open (a chosen installation, a changed calculation).
+  What it was opened from goes along by itself: the page, `kind` (what the button said), `solution`,
+  `setup` (`station`, `arena`, `mega`), `message` and the `calculator` block of `forEnquiry()`. The
+  visitor sees it as "This enquiry is about: ...". `category` only chooses for them; they can change it.
+- `<QuickForm>`: the same without title and section, for a place that has its own (the contact page).
+- Both take what was typed over into the detailed form, in the same place, before sending or after it.
+  `EnquirySection` (the detailed form at once) stays for a page that wants it.
+- `/contact/?kind=quote&solution=malls&setup=arena` opens the short form with that; `&form=full` the
+  detailed one. `contactPath` does not know
+  `setup` and `form` yet; whoever needs them adds them there.
 - `contactPath(kind, solution)`: any other button that leads to a form.
 - Pictures: `hero`, `hero-tall`, `scene-<industry>`, `config-<station|arena|mega>`, `business`,
   `tracking`, the covers by the name of the game. A page never shows the same picture twice.
@@ -38,6 +48,7 @@ place where they are written.
 | Field            | Needed         | What                                                                                                                                                |
 | ---------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `key`            | yes            | UUID made by the page for this form. The same key twice is the same enquiry: same reference, no second row                                          |
+| `form`           | no             | `full` (also when it is missing) or `quick`: the short form, see below                                                                              |
 | `kind`           | yes            | one of `kinds`                                                                                                                                      |
 | `name`           | yes            | contact name                                                                                                                                        |
 | `company`        | no             | company or institution                                                                                                                              |
@@ -50,6 +61,7 @@ place where they are written.
 | `space`          | no             | one of `spaces` (square metres: under 10, 10 to 25, 25 to 60, over 60)                                                                              |
 | `budget`         | no             | one of `budgets` (rupees: under 2 lakh, 2 to 5, 5 to 15, 15 to 50, over 50 lakh)                                                                    |
 | `solution`       | no             | one of `solutions` (what they are interested in)                                                                                                    |
+| `setup`          | no             | one of `setups`: the installation it is about                                                                                                       |
 | `timeline`       | no             | one of `timelines` (months)                                                                                                                         |
 | `message`        | no             |                                                                                                                                                     |
 | `contactBy`      | yes            | one of `contactBy`; `email` needs `email`, the other two need `phone`                                                                               |
@@ -63,6 +75,17 @@ place where they are written.
 | `seconds`        | yes            | how long the form was open. Under 3: treated as the trap                                                                                            |
 
 Unknown fields are ignored. Empty texts mean "not given".
+
+**The quick enquiry** (`"form": "quick"`) needs `name`, `email` or `phone`, `category`, `city` or
+`country`, and the consent, besides what the page fills in (`key`, `kind`, `lang`, `page`, `seconds`,
+`consentVersion`). `contactBy` may be missing. A city alone leaves `country` empty: nothing is guessed.
+Everything else holds as for the detailed form: checks, limits, trap, one enquiry for one key.
+
+**Details afterwards** are the detailed form (`"form": "full"`) with the **same key**. They go into the
+same enquiry, under the same reference; the answer is 200 with that reference. Empty answers take
+nothing away from what the quick form said. What they change is kept as a note, the team gets one more
+mail, and the enquiry is marked "Quick, details added". More than a day later only empty fields are
+filled in, and the rest is written into the history, because somebody may be at work on it.
 
 `calculator`, when the enquiry comes from the calculator:
 

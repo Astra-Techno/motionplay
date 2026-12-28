@@ -40,11 +40,11 @@ final class Settings
                 'customer' => true,
                 'en' => [
                     'subject' => 'We received your enquiry {reference}',
-                    'words' => "Hello,\n\nThank you for contacting {brand}. Your enquiry is with our team.\n\nYour reference: {reference}\n\nWe will contact you the way you asked us to. To add something, reply to this e-mail and keep the reference in the subject.\n\nIf you did not send this enquiry, please ignore this message.\n\n{brand}",
+                    'words' => "Hello,\n\nThank you for contacting {brand}. Your enquiry is with our team.\n\nYour reference: {reference}\n\nWe read every enquiry ourselves and will get back to you. To add something, reply to this e-mail and keep the reference in the subject.\n\nIf you did not send this enquiry, please ignore this message.\n\n{brand}",
                 ],
                 'ta' => [
                     'subject' => 'உங்கள் விசாரணை பதிவு செய்யப்பட்டது: {reference}',
-                    'words' => "வணக்கம்,\n\n{brand} குழுவைத் தொடர்பு கொண்டதற்கு நன்றி. உங்கள் விசாரணை எங்களிடம் பதிவாகியுள்ளது.\n\nகுறிப்பு எண்: {reference}\n\nநீங்கள் தேர்ந்தெடுத்த வழியில் எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்.\n\nஇந்த விசாரணையை நீங்கள் அனுப்பவில்லை என்றால், இந்த மின்னஞ்சலைப் பொருட்படுத்த வேண்டாம்.\n\n{brand}",
+                    'words' => "வணக்கம்,\n\n{brand} குழுவைத் தொடர்பு கொண்டதற்கு நன்றி. உங்கள் விசாரணை எங்களிடம் பதிவாகியுள்ளது.\n\nகுறிப்பு எண்: {reference}\n\nஎங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்.\n\nஇந்த விசாரணையை நீங்கள் அனுப்பவில்லை என்றால், இந்த மின்னஞ்சலைப் பொருட்படுத்த வேண்டாம்.\n\n{brand}",
                 ],
             ],
             'leads' => [

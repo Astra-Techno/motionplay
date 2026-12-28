@@ -30,8 +30,8 @@ import {
   type Result,
 } from '../lib/calculator';
 import { keepDraft, keptDraft, type Typed } from '../lib/calculatorDraft';
-import EnquirySection from '../parts/EnquirySection.vue';
 import PageHero from '../parts/PageHero.vue';
+import QuickEnquiry from '../parts/QuickEnquiry.vue';
 import SpecList from '../parts/SpecList.vue';
 import { currencies, settings, type Currency } from '../settings';
 import { secret, useSite } from '../site';
@@ -382,7 +382,7 @@ const solution: Readonly<Record<Model, string>> = {
       </div>
     </section>
 
-    <EnquirySection
+    <QuickEnquiry
       class="no-print"
       :title="t.form.title"
       :lead="t.form.lead"
@@ -390,7 +390,6 @@ const solution: Readonly<Record<Model, string>> = {
       category="entrepreneur"
       :solution="solution[model]"
       :calculator="calculation"
-      :calculated="sentence"
     />
   </div>
 </template>

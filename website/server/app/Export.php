@@ -19,14 +19,14 @@ final class Export
         );
         $file = fopen('php://temp', 'r+');
         self::put($file, [
-            'Reference', 'Received', 'Stage', 'Why lost', 'Given to', 'Follow up on', 'About', 'Interested in', 'Name', 'Company',
+            'Reference', 'Received', 'Stage', 'Why lost', 'Given to', 'Follow up on', 'Form', 'About', 'Interested in', 'Installation', 'Name', 'Company',
             'They are', 'E-mail', 'Phone', 'Contact by', 'Country', 'State', 'City', 'Space', 'Budget', 'When', 'Present business',
             'Message', 'Source', 'Page', 'Language',
         ]);
         foreach ($rows as $r) {
             self::put($file, [
                 $r['reference'], Settings::time($r['created_at'], 'Y-m-d H:i'), Labels::stage($r['stage']), $r['lost_reason'],
-                $r['owner'] ?? '', $r['follow_up_on'] ?? '', Labels::kind($r['kind']), Labels::solution($r['solution']), $r['name'],
+                $r['owner'] ?? '', $r['follow_up_on'] ?? '', Labels::form($r['form']), Labels::kind($r['kind']), Labels::solution($r['solution']), Labels::setup($r['setup']), $r['name'],
                 $r['company'], Labels::category($r['category']), $r['email'], $r['phone'], Labels::contactBy($r['contact_by']),
                 Labels::country($r['country']), $r['region'], $r['city'], Labels::space($r['space']), Labels::budget($r['budget']),
                 Labels::timeline($r['timeline']), $r['existing'], $r['message'], $r['source'], $r['page'], $r['lang'],
@@ -55,7 +55,7 @@ final class Export
     private static function said(array $q): string
     {
         $out = [];
-        foreach (['stage', 'category', 'solution', 'country', 'owner', 'from', 'to', 'due', 'show'] as $k) {
+        foreach (['stage', 'form', 'category', 'solution', 'setup', 'country', 'owner', 'from', 'to', 'due', 'show'] as $k) {
             if (($v = Text::line($q[$k] ?? '')) !== '') {
                 $out[] = "$k $v";
             }

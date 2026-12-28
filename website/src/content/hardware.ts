@@ -37,8 +37,6 @@ type PartKey = (typeof partKeys)[number];
 
 interface HardwareText {
   readonly hero: { title: string; lead: string; go: string; scale: string };
-  /** What stands in the form when it is opened from one configuration. `{config}` is its name. */
-  readonly ask: string;
   readonly inside: { title: string; lead: string };
   readonly plan: {
     readonly title: string;
@@ -75,7 +73,6 @@ export const hardware: Local<HardwareText> = {
       go: 'Ask for a quotation',
       scale: 'All three to the same scale. The blue line is the screen, the dot the player.',
     },
-    ask: 'Please send a quotation for the {config} configuration.',
     inside: {
       title: 'What stands where, and what is inside',
       lead: 'Example floor plans seen from above, and the parts that belong to them.',
@@ -191,7 +188,6 @@ export const hardware: Local<HardwareText> = {
       go: 'விலைப்புள்ளி கேட்க',
       scale: 'மூன்றும் ஒரே அளவுகோலில். நீலக் கோடு திரை, புள்ளி விளையாடுபவர்.',
     },
-    ask: '{config} அமைப்புக்கான விலைப்புள்ளியை அனுப்புங்கள்.',
     inside: {
       title: 'எது எங்கே நிற்கும், உள்ளே என்ன இருக்கும்',
       lead: 'மேலிருந்து பார்த்த மாதிரித் தள வரைபடங்களும், அவற்றிற்கான பாகங்களும்.',

@@ -5,16 +5,16 @@ import { experiences } from '../content/experiences';
 import { home } from '../content/home';
 import { experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
 import type { Model } from '../lib/calculator';
-import type { Calculation } from '../lib/enquiry';
+import { kinds, type Calculation, type Kind } from '../lib/enquiry';
 import { film, hasPicture, picture, uprightScreen } from '../media';
 import { contactPath, partnerPath, solutionIds, solutionPath } from '../nav';
 import CompactCalculator from '../parts/CompactCalculator.vue';
 import ConfigView from '../parts/ConfigView.vue';
-import EnquirySection from '../parts/EnquirySection.vue';
 import FilmView from '../parts/FilmView.vue';
 import FloorLine from '../parts/FloorLine.vue';
 import PhotoPanel from '../parts/PhotoPanel.vue';
 import PicView from '../parts/PicView.vue';
+import QuickEnquiry from '../parts/QuickEnquiry.vue';
 import SpecList from '../parts/SpecList.vue';
 import { inWords, named, settings } from '../settings';
 import { useSite } from '../site';
@@ -59,6 +59,8 @@ const others = computed(() =>
 /** On a phone the configurations are looked at one by one. */
 const config = ref<'station' | 'arena' | 'mega'>('station');
 
+/** The three offers beside the form at the end. */
+const kind = ref<Kind>('demo');
 /** What the visitor worked out goes along with the enquiry at the end of the page. */
 const sums = ref<Calculation>();
 const wanted = ref<string>();
@@ -382,12 +384,25 @@ function worked(calculation: Calculation, model: Model) {
     </section>
 
     <!-- 10: getting in touch -->
-    <EnquirySection
+    <QuickEnquiry
       :title="named(t.end.title)"
       :lead="t.end.lead"
+      :kind="kind"
       :calculator="sums"
       :solution="wanted"
-    />
+    >
+      <div class="about-it" role="group" :aria-label="ui.form.kind.label">
+        <button
+          v-for="k in kinds.slice(0, 3)"
+          :key="k"
+          type="button"
+          :aria-pressed="kind === k"
+          @click="kind = k"
+        >
+          {{ ui.form.kind[k] }}
+        </button>
+      </div>
+    </QuickEnquiry>
   </div>
 </template>
 
@@ -815,6 +830,43 @@ h2 {
 }
 .partners :focus-visible {
   outline-color: #fff;
+}
+
+/* 10 */
+.about-it {
+  display: grid;
+  width: 100%;
+  max-width: 340px;
+  margin-top: 6px;
+}
+.about-it button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--mute);
+  font: 600 17px/1.3 var(--body);
+  text-align: left;
+  cursor: pointer;
+}
+.about-it button::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid #9aa7b8;
+  border-radius: 50%;
+  content: '';
+}
+.about-it button:hover,
+.about-it [aria-pressed='true'] {
+  color: var(--text);
+}
+.about-it [aria-pressed='true']::before {
+  border-color: var(--blue);
+  background: var(--blue);
 }
 
 @media (max-width: 1100px) {

@@ -77,6 +77,10 @@ $who = static fn(array $r) => View::h($r['name']) . ($r['company'] !== '' ? '<sp
   <section><h2>By stage</h2><?= View::bars(array_map(static fn($k) => [Labels::stage($k), (int) ($stages[$k] ?? 0), View::link('leads', ['stage' => $k, 'from' => $from])], array_keys(Labels::STAGES))) ?></section>
   <section><h2>By city or state</h2><?= View::bars($places) ?></section>
   <section><h2>By source</h2><?= View::bars($sources) ?></section>
+  <section><h2>By form</h2><?= View::bars(array_values(array_filter([
+      ['Detailed form', (int) ($forms['full'] ?? 0), View::link('leads', ['form' => 'full', 'from' => $from])],
+      ['Quick enquiry', (int) ($forms['quick'] ?? 0) + (int) ($forms['added'] ?? 0), View::link('leads', ['form' => 'quick', 'from' => $from])],
+  ], static fn($r) => $r[1] > 0))) ?></section>
   <?php if (count($countries) > 1): ?><section><h2>By country</h2><?= View::bars($countries) ?></section><?php endif ?>
 </div>
 <?php if ($spam > 0): ?><p class="small"><a href="?p=leads&amp;show=spam"><?= $spam === 1 ? 'One enquiry is' : "$spam enquiries are" ?> in Spam</a>. Look through it now and then: a real one can end up there, and it is deleted after <?= (int) Settings::get('leads.keepSpamDays') ?> days.</p><?php endif ?>

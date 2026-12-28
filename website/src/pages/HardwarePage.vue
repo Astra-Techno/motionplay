@@ -51,9 +51,6 @@ const legend = computed(() => {
   const p = t.value.plan;
   return [p.screen, p.camera, p.player, p.floor, p.line, p.projector];
 });
-const message = computed(() =>
-  asked.value ? t.value.ask.replace('{config}', short(asked.value)) : undefined,
-);
 const print = () => window.print();
 </script>
 
@@ -166,7 +163,7 @@ const print = () => window.print();
       </div>
     </section>
 
-    <PageEnquiry :title="t.form.title" :lead="t.form.lead" kind="quote" :message="message" />
+    <PageEnquiry :title="t.form.title" :lead="t.form.lead" kind="quote" :setup="asked" />
   </div>
 </template>
 

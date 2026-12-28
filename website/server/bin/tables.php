@@ -20,7 +20,7 @@ try {
         case 'back':
             $done = Migrations::done();
             $done !== [] || exit("Nothing to take back.\n");
-            echo 'This DELETES the tables of step ', max($done), ' in "', Config::get('db.name'), "\" with all they hold.\n";
+            echo 'This DELETES what step ', max($done), ' added to "', Config::get('db.name'), "\", with all it holds.\n";
             echo 'Make a copy of the database first. Type the name of the database to go on: ';
             trim((string) fgets(STDIN)) === Config::get('db.name') || exit("Nothing was changed.\n");
             echo 'Taken back: ', Migrations::back(), "\n";
