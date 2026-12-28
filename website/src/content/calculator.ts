@@ -52,6 +52,17 @@ interface CalculatorText {
   readonly keep: { print: string; copy: string; copied: string; failed: string };
   readonly how: { title: string; list: readonly (readonly [string, string])[] };
   readonly form: { title: string; lead: string };
+  /** The short one on the home page. */
+  readonly short: {
+    costs: string;
+    revenue: string;
+    surplus: string;
+    shortfall: string;
+    payback: string;
+    note: string;
+    full: string;
+    ask: string;
+  };
   /** {model} {level} {revenue} {costs} {surplus} and the two parts after it. */
   readonly sentence: { surplus: string; short: string };
 }
@@ -188,6 +199,16 @@ export const calculatorText: Local<CalculatorText> = {
     form: {
       title: 'Go through these figures with us',
       lead: 'Your calculation goes with the enquiry. We review it with you and suggest a first step.',
+    },
+    short: {
+      costs: 'Operating expenses per month',
+      revenue: 'Estimated monthly revenue',
+      surplus: 'Estimated operating surplus',
+      shortfall: 'Estimated shortfall per month',
+      payback: 'Estimated equipment payback',
+      note: 'Illustrative assumptions, not guaranteed earnings. The starting figures are made up; put in your own.',
+      full: 'Open the complete calculator',
+      ask: 'Discuss these figures',
     },
     sentence: {
       surplus:
@@ -333,6 +354,16 @@ export const calculatorText: Local<CalculatorText> = {
     form: {
       title: 'இந்த எண்களை எங்களுடன் சேர்ந்து பாருங்கள்',
       lead: 'உங்கள் கணக்கீடும் இந்தக் கோரிக்கையுடன் அனுப்பப்படும். அதை உங்களுடன் சேர்ந்து பார்த்து, முதல் படியைப் பரிந்துரைக்கிறோம்.',
+    },
+    short: {
+      costs: 'மாதாந்திர இயக்கச் செலவுகள்',
+      revenue: 'உத்தேச மாத வருவாய்',
+      surplus: 'உத்தேச இயக்க உபரி',
+      shortfall: 'உத்தேச மாதப் பற்றாக்குறை',
+      payback: 'உபகரண முதலீடு திரும்பும் காலம்',
+      note: 'இவை விளக்கத்திற்கான அனுமானங்கள்; உறுதியளிக்கப்பட்ட வருமானம் அல்ல. தொடக்க எண்கள் எடுத்துக்காட்டுகளே; உங்கள் எண்களை இடுங்கள்.',
+      full: 'முழுக் கணிப்பானைத் திறக்க',
+      ask: 'இந்த எண்களைப் பற்றிப் பேச',
     },
     sentence: {
       surplus:

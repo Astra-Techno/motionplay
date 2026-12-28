@@ -1,82 +1,49 @@
-/** What an industry page holds, in the order it is read. The texts are in solutions/<id>.ts. */
-import type { ExperienceId } from '../experiences';
+/**
+ * The six industry pages. Each has a view of its own (parts/pages/<Name>Page.vue) with its texts in
+ * solutions/<id>.ts, because each place asks something else: a school wants to see a lesson, a mall
+ * a year, an event the hours of one day.
+ */
+import { markRaw, type Component } from 'vue';
 import type { Local } from '../i18n';
 import type { SolutionId } from '../nav';
 
-export interface SolutionText {
-  readonly hero: { readonly title: string; readonly lead: string; readonly alt: string };
-  /** What stands in the way today, in the visitor's words, and what we put there instead. */
-  readonly problem: {
+/** What every industry page has, whatever else it tells. */
+export interface PageFrame {
+  readonly hero: {
     readonly title: string;
-    readonly text: string;
-    readonly answer: string;
-    readonly points: readonly { readonly name: string; readonly text: string }[];
-  };
-  readonly experiences: {
-    readonly title: string;
-    /** Why this one fits here, in the order of `solutions[id].experiences`. */
-    readonly why: readonly string[];
-  };
-  /** The proposed installation: equipment, space and running it day by day in one list. */
-  readonly setup: {
-    readonly title: string;
-    readonly text: string;
-    readonly alt: string;
-    readonly rows: readonly (readonly [string, string])[];
-  };
-  readonly model: {
-    readonly title: string;
-    /** That these are proposals, and what the price depends on. Said here only. */
     readonly lead: string;
+    readonly alt: string;
+    readonly facts: readonly (readonly [string, string])[];
+  };
+  /** What can be ordered. */
+  readonly offers: {
+    readonly title: string;
     readonly rows: readonly (readonly [string, string])[];
   };
   /** Only what the page has not answered already. */
   readonly faq: { readonly title: string; readonly list: readonly { q: string; a: string }[] };
   readonly form: { readonly title: string; readonly lead: string };
 }
-
-export interface Solution {
-  /** Who they are in the enquiry form. */
-  readonly category: string;
-  /** The first one stands large, unless it is a cartoon: then all three have the same size. */
-  readonly experiences: readonly ExperienceId[];
-  readonly config: 'station' | 'arena' | 'mega';
-}
-export const solutions: Readonly<Record<SolutionId, Solution>> = {
-  schools: {
-    category: 'school',
-    experiences: ['brain-jump', 'wall-volley', 'dance-twin'],
-    config: 'station',
+/** Beneath the offers of every page. */
+export const offerWords: Local<{ note: string; go: string }> = {
+  en: {
+    note: 'Proposed offers. Each one is quoted for the place and agreed in writing.',
+    go: 'What is ready today',
   },
-  'play-areas': {
-    category: 'play_area',
-    experiences: ['skybound', 'wall-volley', 'cricket'],
-    config: 'station',
-  },
-  malls: { category: 'mall', experiences: ['cricket', 'dance-twin', 'skybound'], config: 'mega' },
-  events: {
-    category: 'event_planner',
-    experiences: ['cricket', 'dance-studio', 'skybound'],
-    config: 'arena',
-  },
-  corporate: {
-    category: 'corporate',
-    experiences: ['cricket', 'wall-volley', 'dance-twin'],
-    config: 'arena',
-  },
-  home: {
-    category: 'home',
-    experiences: ['skybound', 'brain-jump', 'dance-twin'],
-    config: 'station',
+  ta: {
+    note: 'இவை முன்மொழிவுகள். ஒவ்வொரு இடத்திற்கும் தனி விலைப்புள்ளி; எழுத்து வடிவில் ஒப்பந்தம்.',
+    go: 'இன்று தயாராக உள்ளவை',
   },
 };
 
-/** One file for each page, loaded with it. */
-export const solutionTexts: Readonly<Record<SolutionId, () => Promise<Local<SolutionText>>>> = {
-  schools: () => import('./solutions/schools').then((m) => m.schools),
-  'play-areas': () => import('./solutions/play-areas').then((m) => m.playAreas),
-  malls: () => import('./solutions/malls').then((m) => m.malls),
-  events: () => import('./solutions/events').then((m) => m.events),
-  corporate: () => import('./solutions/corporate').then((m) => m.corporate),
-  home: () => import('./solutions/home').then((m) => m.homeSolution),
+const view = (load: () => Promise<{ default: Component }>) => () =>
+  load().then((m) => markRaw(m.default));
+/** Loaded with the page, before it is shown (router.ts), so it never stands there half empty. */
+export const solutionTexts: Readonly<Record<SolutionId, () => Promise<Component>>> = {
+  schools: view(() => import('../parts/pages/SchoolsPage.vue')),
+  'play-areas': view(() => import('../parts/pages/PlayAreasPage.vue')),
+  malls: view(() => import('../parts/pages/MallsPage.vue')),
+  events: view(() => import('../parts/pages/EventsPage.vue')),
+  corporate: view(() => import('../parts/pages/CorporatePage.vue')),
+  home: view(() => import('../parts/pages/FamilyPage.vue')),
 };

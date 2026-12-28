@@ -18,6 +18,8 @@ import {
   unpack,
   wholeUp,
   type Inputs,
+  costsOf,
+  spread,
 } from '../../website/src/lib/calculator';
 import { currencies } from '../../website/src/settings';
 
@@ -286,5 +288,29 @@ describe('money in words', () => {
     expect(money(-0.2, 'INR', 'en')).toBe('₹0');
     expect(money(4.5, 'USD', 'en', true)).toBe('$4.50');
     expect(number(16.538, 'INR', 'en')).toBe('16.5');
+  });
+});
+
+describe('one total for all running costs', () => {
+  it('is shared out like the example and adds up to the last rupee', () => {
+    const like = examples.INR['gaming-centre'];
+    for (const total of [0, 1, 999, 15000, 43000, 1234567]) {
+      const parts = spread(total, like);
+      expect(Object.values(parts).every((n) => n >= 0)).toBe(true);
+      expect(costsOf(parts)).toBe(total);
+    }
+    expect(spread(43000, like)).toMatchObject({ staff: 18000, venue: 15000, rental: 0 });
+  });
+  it('goes to the other costs when the example has none', () => {
+    const none = {
+      ...examples.INR['gaming-centre'],
+      staff: 0,
+      venue: 0,
+      software: 0,
+      maintenance: 0,
+      marketing: 0,
+      other: 0,
+    };
+    expect(spread(500, none)).toMatchObject({ other: 500, staff: 0 });
   });
 });

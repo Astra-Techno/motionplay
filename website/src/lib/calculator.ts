@@ -185,6 +185,20 @@ export function example(currency: Currency, model: Model, over: Money = {}): Inp
   return out;
 }
 
+export const costsOf = (inputs: Partial<Inputs>): number =>
+  costKeys.reduce((sum, key) => sum + clean(key, inputs[key]), 0);
+/** One total for all running costs, shared out as the example has them, so that the full calculator
+ * can go on from it. What rounding leaves is in the largest part. */
+export function spread(total: number, like: Inputs): Pick<Inputs, (typeof costKeys)[number]> {
+  const whole = costsOf(like);
+  const out = Object.fromEntries(
+    costKeys.map((key) => [key, whole ? Math.floor((total * like[key]) / whole) : 0]),
+  ) as Record<(typeof costKeys)[number], number>;
+  const largest = costKeys.reduce((a, b) => (like[b] > like[a] ? b : a));
+  out[whole ? largest : 'other'] += total - costsOf(out);
+  return out;
+}
+
 export interface Result {
   /** Sessions per station and day, or events per month, at this level. */
   readonly sales: number;
@@ -210,7 +224,7 @@ export function calculate(
   /** What one more session a day, or one more event a month, brings in a month. */
   const each = v('price') * (byEvent(model) ? 1 : v('stations') * v('daysPerMonth'));
   const monthlyRevenue = sales * each;
-  const monthlyCosts = costKeys.reduce((sum, key) => sum + v(key), 0);
+  const monthlyCosts = costsOf(inputs);
   const monthlySurplus = monthlyRevenue - monthlyCosts;
   return {
     sales,

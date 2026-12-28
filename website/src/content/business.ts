@@ -1,6 +1,7 @@
 import type { Local } from '../i18n';
 import type { Model } from '../lib/calculator';
 import type { PartnerId } from '../nav';
+import type { ConfigId } from './hardware';
 
 export const businessIds = [
   'rental',
@@ -11,14 +12,80 @@ export const businessIds = [
   'installation',
 ] as const;
 export type BusinessId = (typeof businessIds)[number];
-/** Where a model goes on: its partner page, and the figures it is counted with. */
-export const businessLinks: Readonly<Record<BusinessId, { page: PartnerId; model?: Model }>> = {
-  rental: { page: 'event-partner', model: 'event-rental' },
-  station: { page: 'operator', model: 'gaming-centre' },
-  school: { page: 'installation', model: 'school-installation' },
-  mall: { page: 'operator', model: 'mall-attraction' },
-  distribution: { page: 'distributor' },
-  installation: { page: 'installation' },
+interface Link {
+  readonly page: PartnerId;
+  /** The example it is counted with; `own` when that is their customer's sum and not theirs. */
+  readonly model: Model;
+  readonly own: boolean;
+  /** Preset in the enquiry form. */
+  readonly solution: string;
+  readonly category: string;
+  readonly image: string;
+  readonly keep: string;
+  readonly configs: readonly ConfigId[];
+}
+/** Where a model goes on: partner page, figures, enquiry; and its picture. */
+export const businessLinks: Readonly<Record<BusinessId, Link>> = {
+  rental: {
+    page: 'event-partner',
+    model: 'event-rental',
+    own: true,
+    solution: 'event-partner',
+    category: 'entrepreneur',
+    image: 'scene-events',
+    keep: '50% 48%',
+    configs: ['station', 'arena'],
+  },
+  station: {
+    page: 'operator',
+    model: 'gaming-centre',
+    own: true,
+    solution: 'operator',
+    category: 'entrepreneur',
+    image: 'scene-play-areas',
+    keep: '50% 45%',
+    configs: ['station'],
+  },
+  school: {
+    page: 'installation',
+    model: 'school-installation',
+    own: true,
+    solution: 'schools',
+    category: 'entrepreneur',
+    image: 'scene-schools',
+    keep: '50% 42%',
+    configs: ['station'],
+  },
+  mall: {
+    page: 'operator',
+    model: 'mall-attraction',
+    own: true,
+    solution: 'malls',
+    category: 'entrepreneur',
+    image: 'scene-malls',
+    keep: '50% 45%',
+    configs: ['mega'],
+  },
+  distribution: {
+    page: 'distributor',
+    model: 'gaming-centre',
+    own: false,
+    solution: 'distributor',
+    category: 'distributor',
+    image: 'config-arena',
+    keep: '50% 40%',
+    configs: ['station', 'arena', 'mega'],
+  },
+  installation: {
+    page: 'installation',
+    model: 'mall-attraction',
+    own: false,
+    solution: 'installation',
+    category: 'installer',
+    image: 'config-mega',
+    keep: '40% 45%',
+    configs: ['arena', 'mega'],
+  },
 };
 
 interface Named {
@@ -27,34 +94,51 @@ interface Named {
 }
 interface ModelText {
   readonly name: string;
-  /** The row of the table: customers, income, equipment, what decides it. Said nowhere else. */
-  readonly row: readonly [string, string, string, string];
-  /** What opens beneath the row. */
+  /** In the table: how it is paid, people to run it, and what one should have already. */
+  readonly short: readonly [string, string, string];
   readonly lead: string;
+  /** Customers, revenue, equipment, space, staff, what decides it. */
+  readonly row: readonly [string, string, string, string, string, string];
   readonly process: readonly Named[];
   readonly support: string;
 }
 interface BusinessText {
-  readonly hero: { title: string; lead: string; alt: string; go: string };
-  readonly what: {
-    title: string;
-    text: string;
-    ask: string;
-    questions: readonly string[];
-    go: string;
+  readonly hero: {
+    readonly title: string;
+    readonly lead: string;
+    readonly alt: string;
+    readonly go: string;
+    readonly calculate: string;
+    readonly facts: readonly (readonly [string, string])[];
   };
   readonly compare: {
-    title: string;
-    lead: string;
-    heads: readonly [string, string, string, string, string];
-    process: string;
-    support: string;
-    page: string;
-    calculate: string;
-    abroad: string;
+    readonly title: string;
+    readonly lead: string;
+    /** Model, paid, set, people, fits when you have. */
+    readonly heads: readonly [string, string, string, string, string];
+    readonly open: string;
+    readonly note: string;
+  };
+  readonly models: {
+    readonly title: string;
+    readonly heads: readonly [string, string, string, string, string, string];
+    readonly process: string;
+    readonly support: string;
+    readonly page: string;
+    readonly calculate: string;
+    readonly ask: string;
+  };
+  readonly sum: {
+    readonly title: string;
+    readonly text: string;
+    /** For those who sell to operators. */
+    readonly theirs: string;
+    readonly send: string;
+    readonly ask: string;
+    readonly questions: readonly string[];
   };
   readonly of: Readonly<Record<BusinessId, ModelText>>;
-  readonly steps: { title: string; lead: string; list: readonly Named[] };
+  readonly steps: { title: string; lead: string; abroad: string; list: readonly Named[] };
   readonly status: { title: string; list: readonly (readonly [string, string])[] };
   readonly faq: { title: string; list: readonly { q: string; a: string }[] };
   readonly form: { title: string; lead: string };
@@ -65,37 +149,55 @@ export const business: Local<BusinessText> = {
     hero: {
       title: 'Start your own interactive entertainment business',
       lead: 'Six ways to earn with {brand}, from one portable set to a region of your own.',
-      alt: 'An operator welcoming visitors at an interactive gaming station',
-      go: 'Discuss your business',
+      alt: 'An operator welcoming visitors at a row of interactive gaming stations',
+      go: 'Compare the six models',
+      calculate: 'Calculate your revenue',
+      facts: [
+        ['One set', 'is enough for the first customer'],
+        ['3 x 3 metres', 'for a station, at your place or theirs'],
+        ['One person', 'runs a station or a portable set'],
+        ['A trial first', 'before either side commits'],
+      ],
     },
-    what: {
+    compare: {
+      title: 'Which one is yours?',
+      lead: 'The last column is the quickest answer: start from what you already have.',
+      heads: ['Model', 'You are paid', 'You begin with', 'People', 'It fits when you have'],
+      open: 'Look at this model',
+      note: 'All six are proposals; terms are agreed with each partner. No model promises an income, and none is a franchise.',
+    },
+    models: {
+      title: 'A closer look',
+      heads: ['Customers', 'Revenue', 'Equipment', 'Space', 'Staff', 'What decides it'],
+      process: 'The work, step by step',
+      support: 'What we contribute',
+      page: 'See the partner page',
+      calculate: 'Calculate this model',
+      ask: 'Ask about this model',
+    },
+    sum: {
       title: 'What you sell is time in front of the screen',
-      text: 'One person plays for 40 seconds to two minutes while the others watch, then the next one steps in. Income therefore depends on how many rounds are paid for in a day, or on how many dates a customer books the whole set.',
+      text: 'Income follows the rounds that are paid for in a day, or the dates on which a customer books the whole set. Begin with the example and make it yours.',
+      theirs:
+        'You sell to operators and venues, so this is the sum your customer will do. Bring it to the first meeting.',
+      send: 'Send my figures',
       ask: 'Find out before you buy',
       questions: [
         'How many people come on a Tuesday, not only on a Sunday?',
         'What does the place cost in a month when nobody comes?',
         'What happens on a booked day when a screen or a phone fails?',
       ],
-      go: 'Open the revenue calculator',
-    },
-    compare: {
-      title: 'Six models, side by side',
-      lead: 'All of them are proposals. Open a model to see the working day and our support.',
-      heads: ['Model', 'Customers', 'Income', 'Equipment', 'What decides it'],
-      process: 'The work, step by step',
-      support: 'Our support',
-      page: 'See the partner page',
-      calculate: 'Calculate this model',
-      abroad: 'Your company is outside India?',
     },
     of: {
       rental: {
-        name: 'Portable event rental operator',
+        name: 'Portable event rental',
+        short: ['Per event', 'One operator', 'A vehicle, and friends in the events trade'],
         row: [
           'Families, event planners, schools, companies',
           'A fee per event, extra hours, travel',
           'TV on a stand or projector with a portable screen, phone as camera, speaker, cases, spare phone',
+          'At the customer’s: from 3 x 3 metres with a TV, 5 x 6 with projection',
+          'One operator for each event, a helper for projection',
           'How many dates you fill in a month',
         ],
         lead: 'You take one set to weddings, birthdays, school days and company events, run it and bring it home again.',
@@ -118,11 +220,14 @@ export const business: Local<BusinessText> = {
           'Introduction to setup and operation, a checklist for the site, and answers while you prepare your first events.',
       },
       station: {
-        name: 'Permanent gaming station operator',
+        name: 'Permanent gaming attraction',
+        short: ['Per round', 'One attendant', 'A venue with people in it, or a corner to rent'],
         row: [
           'Families, teenagers and groups who are already there',
           'Paid rounds, passes, birthday packages',
           'TV fixed to a wall or heavy stand, phone on a fixed mount, speaker, floor marking, barrier',
+          'From 3 x 3 metres for each station, and room for the queue',
+          'One attendant for each station during opening hours',
           'Paid rounds on an ordinary weekday',
         ],
         lead: 'You run one or more stations that stay in place, in your own centre or in a rented corner of a café, sports hall or play area.',
@@ -145,11 +250,14 @@ export const business: Local<BusinessText> = {
           'Help with the layout, an introduction for your staff, and software updates as agreed in the licence.',
       },
       school: {
-        name: 'School installation partner',
+        name: 'School installation',
+        short: ['Per day, per year', 'You, by appointment', 'The trust of schools near you'],
         row: [
           'Kindergartens, primary schools, tuition centres, camps',
           'Activity days, installation, yearly service',
           'TV of the school or yours, phone on a stand, floor marking, Wi-Fi router if needed',
+          'A classroom or hall of the school, 3 x 3 metres free',
+          'You on demonstration and activity days; a teacher in daily use',
           'Trust of school heads, and the school calendar',
         ],
         lead: 'You bring movement-based learning into the schools of your area, first as an activity day, later as an installation that stays.',
@@ -175,11 +283,18 @@ export const business: Local<BusinessText> = {
           'Material for the first meeting, an introduction to the learning activity, and camera privacy information for parents.',
       },
       mall: {
-        name: 'Mall entertainment operator',
+        name: 'Shopping mall entertainment',
+        short: [
+          'Per round, or by the season',
+          'Two at busy times',
+          'Experience with malls and crowds',
+        ],
         row: [
           'Shoppers, mall management, sponsors',
           'Paid rounds, a seasonal fee from the mall, sponsored weeks',
           'Large screen or LED wall, computer, camera, sound, barriers, cable covers',
+          'From about 6 x 8 metres in the atrium; a first weekend needs less',
+          'One attendant, two at busy times; an AV company for LED',
           'Rent for the floor against paid rounds',
         ],
         lead: 'You run an attraction in the atrium, for a season or a festival weekend.',
@@ -205,11 +320,18 @@ export const business: Local<BusinessText> = {
           'Planning of the site together, a check of screen and camera before opening, and a person to call during the first days.',
       },
       distribution: {
-        name: 'Regional distributor',
+        name: 'Regional distribution',
+        short: [
+          'Margin and licence share',
+          'You and a service person',
+          'Customers in a region who know you',
+        ],
         row: [
           'Operators, schools, venues and AV dealers in your region',
           'Margin on equipment and installation, a share of licences',
           'One set for demonstrations, spare phones and cables, a vehicle',
+          'A place to demonstrate, 3 x 3 metres, and a small store',
+          'Someone who sells and someone who can repair',
           'Your existing contacts and service people',
         ],
         lead: 'You build the market in a region and are the first person customers call.',
@@ -232,11 +354,14 @@ export const business: Local<BusinessText> = {
           'Introduction, sales material in English and Tamil, joint first meetings, and a direct line for technical questions.',
       },
       installation: {
-        name: 'AV and installation partner',
+        name: 'AV installation partnership',
+        short: ['Per project', 'Your own team', 'A company for displays, sound or lighting'],
         row: [
           'Malls, venues, showrooms and schools you already work for',
           'Planning, equipment, installation, maintenance',
           'Displays, projectors and LED walls of your own range, plus a device and a camera',
+          'The customer’s site; a trial area of about 3 x 5 metres at yours',
+          'Your technicians, and an electrician where LED is used',
           'Projects where a screen should do more',
         ],
         lead: 'You already sell and install displays, sound or lighting. This adds something people can do with the screen.',
@@ -262,6 +387,7 @@ export const business: Local<BusinessText> = {
     steps: {
       title: 'How a partnership begins',
       lead: 'Five steps, as we propose them. Either side can stop after each one.',
+      abroad: 'Your company is outside India?',
       list: [
         {
           name: 'You write to us',
@@ -286,7 +412,7 @@ export const business: Local<BusinessText> = {
       ],
     },
     status: {
-      title: 'Availability',
+      title: 'What is ready, and what is not',
       list: [
         [
           'Ready',
@@ -340,37 +466,55 @@ export const business: Local<BusinessText> = {
     hero: {
       title: 'சொந்தமாக ஊடாடும் பொழுதுபோக்குத் தொழிலைத் தொடங்குங்கள்',
       lead: 'எடுத்துச் செல்லும் ஒரே தொகுப்பு முதல் ஒரு பகுதி முழுவதும் வரை, {brand} மூலம் வருவாய் ஈட்ட ஆறு வழிகள்.',
-      alt: 'ஊடாடும் விளையாட்டு நிலையத்தில் வருபவர்களை வரவேற்கும் ஆபரேட்டர்',
-      go: 'உங்கள் தொழில் திட்டம் பற்றிப் பேச',
+      alt: 'வரிசையாக உள்ள ஊடாடும் விளையாட்டு நிலையங்களில் வருபவர்களை வரவேற்கும் ஆபரேட்டர்',
+      go: 'ஆறு மாதிரிகளையும் ஒப்பிட',
+      calculate: 'வருவாயைக் கணக்கிட',
+      facts: [
+        ['ஒரே தொகுப்பு', 'முதல் வாடிக்கையாளருக்குப் போதும்'],
+        ['3 x 3 மீட்டர்', 'ஒரு நிலையத்திற்கு; உங்கள் இடத்திலோ அவர்கள் இடத்திலோ'],
+        ['ஒருவர்', 'ஒரு நிலையத்தையோ நடமாடும் தொகுப்பையோ இயக்கலாம்'],
+        ['முதலில் சோதனை', 'இரு தரப்பும் முடிவு செய்யும் முன்'],
+      ],
     },
-    what: {
+    compare: {
+      title: 'உங்களுக்கு எது பொருந்தும்?',
+      lead: 'கடைசி நெடுவரிசையே விரைவான விடை: உங்களிடம் ஏற்கனவே உள்ளதிலிருந்து தொடங்குங்கள்.',
+      heads: ['மாதிரி', 'கட்டணம் கிடைப்பது', 'தொடங்கும் அமைப்பு', 'ஆட்கள்', 'உங்களிடம் இவை இருந்தால்'],
+      open: 'இந்த மாதிரியைப் பார்க்க',
+      note: 'ஆறும் முன்மொழிவுகள்; விதிமுறைகள் ஒவ்வொரு கூட்டாளருடனும் பேசி முடிவாகும். எந்த மாதிரியும் வருமானத்திற்கு உறுதியளிப்பதில்லை; எதுவும் ஃபிரான்சைஸ் அல்ல.',
+    },
+    models: {
+      title: 'சற்று நெருக்கமாக',
+      heads: ['வாடிக்கையாளர்கள்', 'வருவாய்', 'உபகரணங்கள்', 'இடம்', 'பணியாளர்கள்', 'எதைப் பொறுத்தது'],
+      process: 'வேலை, படிப்படியாக',
+      support: 'எங்கள் பங்கு',
+      page: 'கூட்டாளர் பக்கத்தைப் பார்க்க',
+      calculate: 'இந்த மாதிரியைக் கணக்கிட',
+      ask: 'இந்த மாதிரி பற்றிக் கேட்க',
+    },
+    sum: {
       title: 'நீங்கள் விற்பது திரையின் முன் செலவிடும் நேரம்',
-      text: 'ஒருவர் 40 விநாடி முதல் இரண்டு நிமிடம் வரை விளையாட, மற்றவர்கள் பார்க்கிறார்கள்; பிறகு அடுத்தவர் வருகிறார். எனவே ஒரு நாளில் எத்தனை சுற்றுகளுக்குக் கட்டணம் கிடைக்கிறது, அல்லது முழுத் தொகுப்பும் எத்தனை நாட்கள் முன்பதிவாகிறது என்பதைப் பொறுத்தே வருவாய் அமையும்.',
+      text: 'ஒரு நாளில் எத்தனை சுற்றுகளுக்குக் கட்டணம் கிடைக்கிறது, அல்லது முழுத் தொகுப்பும் எத்தனை நாட்கள் முன்பதிவாகிறது என்பதைப் பொறுத்தே வருவாய் அமையும். எடுத்துக்காட்டில் தொடங்கி, அதை உங்கள் கணக்காக மாற்றுங்கள்.',
+      theirs:
+        'நிலையம் நடத்துபவர்களுக்கும் இடங்களுக்கும் நீங்கள் விற்கிறீர்கள்; எனவே இது உங்கள் வாடிக்கையாளர் போடும் கணக்கு. முதல் சந்திப்பிற்கு இதை எடுத்துச் செல்லுங்கள்.',
+      send: 'என் எண்களை அனுப்ப',
       ask: 'வாங்கும் முன் அறிய வேண்டியவை',
       questions: [
         'ஞாயிற்றுக்கிழமை மட்டுமல்ல, செவ்வாய்க்கிழமை எத்தனை பேர் வருகிறார்கள்?',
         'யாருமே வராத மாதத்தில் அந்த இடத்திற்கு எவ்வளவு செலவாகும்?',
         'முன்பதிவான நாளில் திரையோ ஃபோனோ பழுதானால் என்ன செய்வீர்கள்?',
       ],
-      go: 'வருவாய்க் கணிப்பானைத் திறக்க',
-    },
-    compare: {
-      title: 'ஆறு மாதிரிகள், ஒரே பார்வையில்',
-      lead: 'இவை அனைத்தும் முன்மொழிவுகள். அன்றாட வேலையையும் எங்கள் ஆதரவையும் பார்க்க ஒரு மாதிரியைத் திறக்கவும்.',
-      heads: ['மாதிரி', 'வாடிக்கையாளர்கள்', 'வருவாய்', 'உபகரணங்கள்', 'எதைப் பொறுத்தது'],
-      process: 'வேலை, படிப்படியாக',
-      support: 'எங்கள் ஆதரவு',
-      page: 'கூட்டாளர் பக்கத்தைப் பார்க்க',
-      calculate: 'இந்த மாதிரியைக் கணக்கிட',
-      abroad: 'உங்கள் நிறுவனம் இந்தியாவுக்கு வெளியே உள்ளதா?',
     },
     of: {
       rental: {
-        name: 'நிகழ்ச்சி வாடகை நிறுவனம்',
+        name: 'நடமாடும் நிகழ்ச்சி வாடகை',
+        short: ['நிகழ்ச்சிக்கு', 'ஓர் ஆபரேட்டர்', 'ஒரு வாகனமும், நிகழ்ச்சித் துறையில் நண்பர்களும்'],
         row: [
           'குடும்பங்கள், நிகழ்ச்சி நடத்துநர்கள், பள்ளிகள், நிறுவனங்கள்',
           'நிகழ்ச்சிக் கட்டணம், கூடுதல் நேரம், பயணச் செலவு',
           'தாங்கியுடன் டிவி அல்லது மடக்கும் திரையுடன் புரொஜெக்டர், கேமராவாக ஃபோன், ஒலிபெருக்கி, பெட்டிகள், கூடுதல் ஃபோன்',
+          'வாடிக்கையாளரின் இடத்தில்: டிவியுடன் 3 x 3 மீட்டர் முதல், புரொஜெக்டருடன் 5 x 6 மீட்டர்',
+          'ஒவ்வொரு நிகழ்ச்சிக்கும் ஓர் ஆபரேட்டர்; புரொஜெக்டருக்கு ஓர் உதவியாளர்',
           'மாதத்தில் எத்தனை நாட்கள் முன்பதிவாகின்றன',
         ],
         lead: 'திருமணம், பிறந்தநாள், பள்ளி விழா, நிறுவன நிகழ்ச்சிகளுக்கு ஒரு தொகுப்பைக் கொண்டு சென்று, இயக்கி, மீண்டும் எடுத்து வருகிறீர்கள்.',
@@ -396,11 +540,14 @@ export const business: Local<BusinessText> = {
           'அமைக்கவும் இயக்கவும் அறிமுகப் பயிற்சி, இடத்தைச் சரிபார்க்கும் பட்டியல், முதல் நிகழ்ச்சிகளுக்குத் தயாராகும்போது உங்கள் கேள்விகளுக்கான பதில்கள்.',
       },
       station: {
-        name: 'நிரந்தர விளையாட்டு நிலையம் நடத்துபவர்',
+        name: 'நிரந்தர விளையாட்டு நிலையம்',
+        short: ['சுற்றுக்கு', 'ஒரு பணியாளர்', 'மக்கள் வரும் ஓர் இடம், அல்லது வாடகைக்கு ஒரு மூலை'],
         row: [
           'ஏற்கனவே அங்கு வரும் குடும்பங்கள், இளைஞர்கள், நண்பர் குழுக்கள்',
           'கட்டணச் சுற்றுகள், பல சுற்று அட்டைகள், பிறந்தநாள் தொகுப்புகள்',
           'சுவரில் அல்லது உறுதியான தாங்கியில் டிவி, நிலையான பிடிப்பில் ஃபோன், ஒலிபெருக்கி, தரைக் குறியீடு, தடுப்பு',
+          'ஒவ்வொரு நிலையத்திற்கும் 3 x 3 மீட்டர் முதல்; கூடவே வரிசைக்கான இடம்',
+          'திறந்திருக்கும் நேரத்தில் ஒவ்வொரு நிலையத்திற்கும் ஒருவர்',
           'சாதாரண வார நாளில் கிடைக்கும் கட்டணச் சுற்றுகள்',
         ],
         lead: 'ஒரே இடத்தில் நிலைத்திருக்கும் ஒன்று அல்லது பல நிலையங்களை நடத்துகிறீர்கள்: சொந்த மையத்தில், அல்லது உணவகம், விளையாட்டு அரங்கம், விளையாட்டு மையத்தில் வாடகைக்கு எடுத்த மூலையில்.',
@@ -426,11 +573,14 @@ export const business: Local<BusinessText> = {
           'இட அமைப்பில் உதவி, ஊழியர்களுக்கு அறிமுகப் பயிற்சி, உரிமத்தில் ஒப்புக்கொண்டபடி மென்பொருள் புதுப்பிப்புகள்.',
       },
       school: {
-        name: 'பள்ளி நிறுவல் கூட்டாளர்',
+        name: 'பள்ளி நிறுவல்',
+        short: ['நாளுக்கு, ஆண்டுக்கு', 'நீங்கள், முன்பதிவின்படி', 'உங்கள் பகுதிப் பள்ளிகளின் நம்பிக்கை'],
         row: [
           'மழலையர், தொடக்கப் பள்ளிகள், பயிற்சி மையங்கள், முகாம்கள்',
           'செயல்பாட்டு நாட்கள், நிறுவல், ஆண்டுப் பராமரிப்பு',
           'பள்ளியின் அல்லது உங்கள் டிவி, தாங்கியில் ஃபோன், தரைக் குறியீடு, தேவைப்பட்டால் Wi-Fi ரூட்டர்',
+          'பள்ளியின் வகுப்பறை அல்லது அரங்கு; 3 x 3 மீட்டர் காலி இடம்',
+          'டெமோ, செயல்பாட்டு நாட்களில் நீங்கள்; அன்றாடப் பயன்பாட்டில் ஓர் ஆசிரியர்',
           'பள்ளித் தலைமையின் நம்பிக்கை, பள்ளி நாட்காட்டி',
         ],
         lead: 'உடலசைவு வழிக் கற்றலை உங்கள் பகுதிப் பள்ளிகளுக்குக் கொண்டு செல்கிறீர்கள்: முதலில் ஒரு செயல்பாட்டு நாளாக, பிறகு நிலையான நிறுவலாக.',
@@ -456,11 +606,18 @@ export const business: Local<BusinessText> = {
           'முதல் சந்திப்புக்கான தகவல்கள், கற்றல் செயல்பாடு பற்றிய அறிமுகம், பெற்றோருக்கான கேமரா தனியுரிமைத் தகவல்.',
       },
       mall: {
-        name: 'வணிக வளாகப் பொழுதுபோக்கு நடத்துபவர்',
+        name: 'வணிக வளாகப் பொழுதுபோக்கு',
+        short: [
+          'சுற்றுக்கு, அல்லது பருவத்திற்கு',
+          'கூட்ட நேரத்தில் இருவர்',
+          'வளாகங்களிலும் கூட்டத்திலும் அனுபவம்',
+        ],
         row: [
           'வருகையாளர்கள், வளாக நிர்வாகம், விளம்பரதாரர்கள்',
           'கட்டணச் சுற்றுகள், பருவத்திற்கு வளாகம் தரும் கட்டணம், விளம்பரதாரர் வாரங்கள்',
           'பெரிய திரை அல்லது LED சுவர், கணினி, கேமரா, ஒலி அமைப்பு, தடுப்புகள், கேபிள் மூடிகள்',
+          'மைய அரங்கில் சுமார் 6 x 8 மீட்டர் முதல்; முதல் வார இறுதிக்குக் குறைவாகவே போதும்',
+          'ஒரு பணியாளர், கூட்ட நேரத்தில் இருவர்; LED-க்கு ஒரு AV நிறுவனம்',
           'இட வாடகைக்கு ஈடான கட்டணச் சுற்றுகள்',
         ],
         lead: 'வளாகத்தின் மைய அரங்கில், ஒரு பருவத்திற்கோ பண்டிகை வார இறுதிக்கோ ஒரு பொழுதுபோக்கு அம்சத்தை நடத்துகிறீர்கள்.',
@@ -486,11 +643,18 @@ export const business: Local<BusinessText> = {
           'இடத்தைச் சேர்ந்து திட்டமிடுதல், திறப்பதற்கு முன் திரை, கேமரா சரிபார்ப்பு, முதல் நாட்களில் தொடர்பு கொள்ள ஒருவர்.',
       },
       distribution: {
-        name: 'பிராந்திய விநியோகஸ்தர்',
+        name: 'பிராந்திய விநியோகம்',
+        short: [
+          'இலாபம், உரிமத்தில் பங்கு',
+          'நீங்களும் ஒரு சேவை ஊழியரும்',
+          'உங்களை அறிந்த வாடிக்கையாளர்கள் உள்ள ஒரு பகுதி',
+        ],
         row: [
           'உங்கள் பகுதியில் நிலையம் நடத்துபவர்கள், பள்ளிகள், பொழுதுபோக்கு இடங்கள், AV விற்பனையாளர்கள்',
           'உபகரண, நிறுவல் இலாபம், உரிமத்தில் ஒரு பங்கு',
           'செய்து காட்ட ஒரு தொகுப்பு, கூடுதல் ஃபோன்கள், கேபிள்கள், ஒரு வாகனம்',
+          'செய்து காட்ட 3 x 3 மீட்டர் இடமும் ஒரு சிறிய கிடங்கும்',
+          'விற்பனைக்கு ஒருவர், பழுது பார்க்க ஒருவர்',
           'ஏற்கனவே உள்ள தொடர்புகளும் சேவை ஊழியர்களும்',
         ],
         lead: 'ஒரு பகுதியில் சந்தையை உருவாக்கி, வாடிக்கையாளர் முதலில் அழைக்கும் நபராக இருக்கிறீர்கள்.',
@@ -516,11 +680,14 @@ export const business: Local<BusinessText> = {
           'அறிமுகப் பயிற்சி, தமிழிலும் ஆங்கிலத்திலும் விற்பனைத் தகவல்கள், முதல் சந்திப்புகளில் உடனிருத்தல், தொழில்நுட்பக் கேள்விகளுக்கு நேரடித் தொடர்பு.',
       },
       installation: {
-        name: 'AV, நிறுவல் கூட்டாளர்',
+        name: 'AV நிறுவல் கூட்டாண்மை',
+        short: ['திட்டத்திற்கு', 'உங்கள் சொந்தக் குழு', 'திரை, ஒலி அல்லது ஒளி அமைப்பு நிறுவனம்'],
         row: [
           'நீங்கள் ஏற்கனவே பணியாற்றும் வளாகங்கள், அரங்குகள், காட்சியறைகள், பள்ளிகள்',
           'திட்டமிடல், உபகரணம், நிறுவல், பராமரிப்பு',
           'உங்களிடம் உள்ள திரைகள், புரொஜெக்டர்கள், LED சுவர்கள்; கூடவே ஒரு சாதனமும் கேமராவும்',
+          'வாடிக்கையாளரின் இடம்; உங்களிடம் சோதனைக்குச் சுமார் 3 x 5 மீட்டர்',
+          'உங்கள் தொழில்நுட்பப் பணியாளர்கள்; LED உள்ள இடங்களில் எலக்ட்ரீஷியன்',
           'காட்சிக்கும் மேலான பயன் கேட்கும் திட்டங்கள்',
         ],
         lead: 'நீங்கள் ஏற்கனவே திரைகள், ஒலி, ஒளி அமைப்புகளை விற்று நிறுவுகிறீர்கள். அந்தத் திரையை மக்கள் பயன்படுத்தி மகிழ இது ஒரு வழியைச் சேர்க்கிறது.',
@@ -549,6 +716,7 @@ export const business: Local<BusinessText> = {
     steps: {
       title: 'கூட்டாண்மை எப்படித் தொடங்குகிறது',
       lead: 'நாங்கள் முன்மொழியும் ஐந்து படிகள். ஒவ்வொரு படிக்குப் பிறகும் இரு தரப்பும் நிறுத்திக்கொள்ளலாம்.',
+      abroad: 'உங்கள் நிறுவனம் இந்தியாவுக்கு வெளியே உள்ளதா?',
       list: [
         {
           name: 'எங்களுக்கு எழுதுகிறீர்கள்',
