@@ -16,7 +16,7 @@ Sizes and names: `../CONTRACTS.md`, part 5. The tools that made them: `../tools/
 | `skybound`, `cricket`, `wall-volley`, `brain-jump`, `dance-twin` | game | the five games being played |
 | `dance-studio` | mixed | Dance Twin's Studio, a mode inside Dance Twin: the real game screen; the dancer in front of its camera is rendered |
 | `tracking` | mixed | a rendered player; the points and lines are what the games' own tracker found in these pictures |
-| `hero`, `hero-tall` | mixed | a rendered mall at night with rendered people (a concept picture, no such place exists); the big screen shows the real game Cricket. Until the film of five scenes comes there are only the two still pictures |
+| `hero`, `hero-tall` | mixed | a rendered mall at night with rendered people (a concept picture, no such place exists); the big screen shows the real game Cricket. The film has two of five scenes so far (cricket, wall sport); school, dance and a gaming centre follow under the same names |
 | `scene-schools`, `scene-play-areas`, `scene-malls`, `scene-events`, `scene-corporate`, `scene-home` | render | ideas for six kinds of places |
 | `config-station`, `config-arena`, `config-mega` | render | the three set-ups in one view and one light, each with a rendered player and the camera on top; the screens show the real games |
 | `business` | render | a gaming corner with someone who runs it |
