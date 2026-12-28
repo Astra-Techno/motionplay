@@ -247,7 +247,29 @@ class Person:
             self.objects[k] = o
         self.cloth = None
         if drape and outfit in SHEET:
+            if top:
+                self.under_shirt(top)
             self.cut_shirt()
+
+    def under_shirt(self, colour):
+        """The skin that the shirt covers gets its colour, so that no gap under a lifted arm shows."""
+        o, q = self.objects['skin'], self.parts['skin']
+        J = lambda n: self.J[NAMES.index(n)]
+        from kit import mat as plain_mat
+
+        o.data.materials.append(plain_mat(colour, 0.85))
+        w = q['w']
+        neck = J('neck')[1] - 0.045
+        for f, poly in zip(q['f'], o.data.polygons):
+            c, v = q['p'][f].mean(0), w[f].mean(0)
+            n = NAMES[int(v.argmax())]
+            if n in ('armL', 'armR'):
+                a, b = J(n), J('fore' + n[-1])
+                hidden = (c - a) @ (b - a) / ((b - a) @ (b - a)) < 0.45
+            else:
+                hidden = n in ('spine', 'chest', 'clavicleL', 'clavicleR') and c[1] < neck
+            if hidden:
+                poly.material_index = 1
 
     def whole_skin(self, waist):
         q = self.parts['skin']
@@ -357,10 +379,7 @@ class Person:
                 g.add([v.index], w, 'REPLACE')
 
     # ---- movement ----------------------------------------------------------------------------------
-    def bones(self, pose, at=(0, 0, 0), turn=0.0, up=None, hips=None):
-        """World matrix of every bone for turns from standing straight. `turn`: degrees round the
-        vertical, 0 faces -y. `up`: height of the lowest sole. `hips`: height of the hips instead, for
-        those who sit on the floor."""
+    def turned(self, pose):
         G, P = {}, {}
         for i, n in enumerate(NAMES):
             par = PAR[n]
@@ -370,6 +389,34 @@ class Person:
             else:
                 G[n] = G[par] @ T
                 P[n] = P[par] + G[par] @ (self.C[par] @ (self.J[i] - self.J[NAMES.index(par)]))
+        return G, P
+
+    def both_feet(self, pose):
+        """The same pose with both soles at one height: the leg that hangs in the air stretches or the other bends."""
+        gap = lambda p: (lambda q: self.sole(*q, 'L') - self.sole(*q, 'R'))(self.turned(p))
+        s = 'L' if gap(pose) > 0 else 'R'
+
+        def bent(a):
+            """The higher leg straighter by a, the other one more bent by a third of it."""
+            o = 'R' if s == 'L' else 'L'
+            p = dict(pose)
+            for q, k in ((s, -a), (o, a * 0.35)):
+                for b, w in (('thigh', -0.5), ('shin', 1), ('foot', -0.5)):
+                    p[b + q] = p.get(b + q, np.eye(3)) @ deg(k * w)
+            return p
+
+        a, b = 0.0, 60.0
+        sign = 1 if s == 'L' else -1
+        for _ in range(14):
+            m = (a + b) / 2
+            a, b = (m, b) if gap(bent(m)) * sign > 0 else (a, m)
+        return bent((a + b) / 2)
+
+    def bones(self, pose, at=(0, 0, 0), turn=0.0, up=None, hips=None):
+        """World matrix of every bone for turns from standing straight. `turn`: degrees round the
+        vertical, 0 faces -y. `up`: height of the lowest sole. `hips`: height of the hips instead, for
+        those who sit on the floor."""
+        G, P = self.turned(pose)
         low = min(self.sole(G, P, s) for s in 'LR')
         lift = hips if hips is not None else -low + (up or 0)
         Y = rot(np.array([0, 1.0, 0]), np.radians(turn))
