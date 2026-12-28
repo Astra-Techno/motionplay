@@ -1,7 +1,9 @@
-"""Skybound's runners: a man and a woman from MakeHuman's free parts, their shirts hung on them as
-cloth, the shade in the folds, a skeleton of 21 bones, a light shape for the shadow and the recorded run.
+"""Skybound's runners: an explorer (explorer.py) and a woman, from MakeHuman's free parts. Their
+clothes hang on them as cloth, with the shade in the folds, a skeleton of 21 bones (the explorer's
+backpack has one more), a light shape for the shadow and the recorded run.
 Run: MAKEHUMAN=path/to/ara3d-data/package python scripts/skybound/person/build.py [man] [woman]
-(needs `pip install bpy==5.3.1 pillow` and `npm pack ara3d-data@1.4.0`, unpacked). About 90 seconds each."""
+(needs `pip install bpy==5.3.1 pillow scipy scikit-image` and `npm pack ara3d-data@1.4.0`, unpacked).
+About five minutes for the man, 90 seconds for the woman."""
 
 import sys
 from pathlib import Path
@@ -175,7 +177,9 @@ def make(out, name, run, figure=None, look=None, cut=None, swing=None):
 if __name__ == '__main__':
     who = sys.argv[1:] or ['man', 'woman']
     if 'man' in who:
-        make(OUT, 'runner', 'run')
+        import explorer
+
+        explorer.make(OUT, 'runner', 'run')
     if 'woman' in who:
         import woman
 

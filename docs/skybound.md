@@ -61,12 +61,13 @@ The scenery is made ahead of time, so a TV gets nearly the same picture as a fas
 
 ## The runner
 
-An invented man or an invented woman, both in a T-shirt, trousers and trail shoes. They are not likenesses of anyone. The **Runner** switch on the start screen picks who runs, and a button does the same in party mode; the choice is kept on the device (`who` in `mode.ts`). The second runner is loaded only when somebody picks them.
+An invented man or an invented woman. He is an explorer: a green shirt with rolled-up sleeves, loose khaki cargo trousers with mud on them, boots, a canvas backpack, a belt and pouches (after the owner's picture of 2026-12-28). She wears a T-shirt, jeans and trail shoes. They are not likenesses of anyone. The **Runner** switch on the start screen picks who runs, and a button does the same in party mode; the choice is kept on the device (`who` in `mode.ts`). The second runner is loaded only when somebody picks them.
 
-- **Body, face, hair, clothes** come from MakeHuman's own free models (CC0 1.0), blended, dressed and recoloured by `scripts/skybound/person/`. The T-shirt is hung on him as cloth in Blender, so it falls in folds. The shade in the folds and under the chin is worked out once and stored in the corner colours. The hem flutters a little while he runs (`Breeze`).
+- **Body, face, hair, clothes** come from MakeHuman's own free models (CC0 1.0), blended, dressed and recoloured by `scripts/skybound/person/`. Clothes are hung on them as cloth in Blender, so they fall in folds. The shade under the chin and between the parts is worked out once and stored in the corner colours. The hem of her shirt and the loose ends of his straps flutter a little (`Breeze`).
+- **The explorer's clothes and kit** (`person/explorer.py`, `person/kitbag.py`): the creases, seams, pockets and mud are painted from the fine cloth into the picture, so that the light mesh still shows them. Backpack, straps, belt and pouches are one distance field shaped round his clothes, thinned and painted like the blocks. The backpack has a bone of its own, `pack`, which `runner.ts` moves: it bobs after every step. After a fall he lies back on it.
 - **The run** is a recorded one, from the CMU motion capture database: one stride in 32 pictures (`art/run.json`). Everything else is posed in `moves.ts` and blended with it.
 - **His shadow** has his own shape on every device. `cast.ts` draws a light version of him (4,200 triangles) from the sun into a small picture, 128 dots wide on the TV setting, and lays it on the bridge.
-- **Cost:** 19,400 triangles and two drawing calls, the same speed as the cartoon courier before him in software drawing. The TV setting loads a smaller picture for him.
+- **Cost:** about 20,000 triangles and two drawing calls, the same speed as the cartoon courier before them in software drawing. The TV setting loads a smaller picture for him.
 - **The woman** is built by the same scripts (`person/woman.py`), does every move with the same recorded run, and has her own body lengths in `art/run-woman.json`. Her ponytail swings a little (`Breeze`). Her shirt is hung on a smoothed body, so that it bridges small hollows.
 - The head stays under the low gates in a slide, the feet stay on the boards and no move jumps: `tests/unit/skyboundRunner.test.ts` checks it.
 
@@ -99,7 +100,7 @@ python scripts/skybound/land.py 160
 python scripts/skybound/props.py      # needs scipy and scikit-image as well; about four minutes
 ```
 
-The runners need the same Python modules and MakeHuman's data, which is not in this repository. Each takes about 90 seconds. Add `man` or `woman` to build only one.
+The runners need the same Python modules and MakeHuman's data, which is not in this repository. He takes about five minutes, she 90 seconds. Add `man` or `woman` to build only one.
 
 ```bash
 npm pack ara3d-data@1.4.0 && mkdir -p /tmp/human && tar xzf ara3d-data-1.4.0.tgz -C /tmp/human

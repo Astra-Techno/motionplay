@@ -2,6 +2,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { Axis } from '@babylonjs/core/Maths/math.axis';
 import { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Stage } from '@mp/game-kit';
@@ -25,7 +26,7 @@ const people = {
 };
 
 /** A person: one skinned mesh in two parts (solid, and cut-out hair). Local +Z follows the route,
- * origin at the soles. Made by scripts/skybound/person.py. */
+ * origin at the soles. Made by scripts/skybound/person/build.py. */
 export async function runner(stage: Stage, who: Who) {
   const { scene } = stage;
   const { url, look, small, build } = people[who];
@@ -50,7 +51,7 @@ export async function runner(stage: Stage, who: Who) {
   cutout.alphaCutOff = 0.45;
   cutout.backFaceCulling = false;
   cutout.specularColor.setAll(0.16);
-  // The hem of the shirt flutters while he moves.
+  // The hem of a shirt flutters while they move, and so do the loose straps of the backpack.
   const cloth = new Breeze(solid);
   cloth.strength = 0;
   // So does a ponytail, for whoever wears one.
@@ -81,6 +82,10 @@ export async function runner(stage: Stage, who: Who) {
     const parent = parents[i]!;
     return { node, before: parent < 0 ? null : back(rest[parent]!), after: rest[i]! };
   });
+  // His backpack has a bone of its own: it bobs a moment after every step, and settles when he stands.
+  const pack = data.transformNodes.find((it) => it.name === 'pack');
+  if (pack) pack.rotationQuaternion = new Quaternion();
+  const packAt = pack?.position.y ?? 0;
   const pose = moves(recorded, build as unknown as Build);
   function move(doing: Doing) {
     cloth.time = tail.time = doing.time * 6.5;
@@ -93,6 +98,23 @@ export async function runner(stage: Stage, who: Who) {
       node.rotationQuaternion!.set(q[0], q[1], q[2], q[3]);
     });
     nodes[0]!.node.position.set(...hips);
+    if (!pack) return;
+    if (doing.crash > 0) {
+      // After a fall he lies back on his pack, not in the boards.
+      const rest = 0.31 * Math.min(1, Math.max(0, (doing.crash - 0.25) / 0.75));
+      nodes[1]!.node.rotationQuaternion!.multiplyInPlace(Quaternion.RotationAxis(Axis.X, rest));
+      nodes[2]!.node.rotationQuaternion!.multiplyInPlace(Quaternion.RotationAxis(Axis.X, rest));
+    }
+    if (stage.reducedMotion) return;
+    const go = Math.min(1, doing.speed / 10) * (1 - doing.crash);
+    const step = 2 * doing.stride;
+    pack.position.y = packAt + 0.007 * go * Math.sin(step - 0.9);
+    Quaternion.RotationYawPitchRollToRef(
+      0.03 * go * Math.sin(doing.stride + 0.4),
+      0.028 * go * Math.sin(step - 1.3),
+      0.018 * go * Math.sin(doing.stride - 0.5),
+      pack.rotationQuaternion!,
+    );
   }
   move({ stride: 0, speed: 0, lean: 0, air: 0, slide: 0, crash: 0, time: 0 });
   return { root, move, shade };
