@@ -238,7 +238,7 @@ const solution: Readonly<Record<Model, string>> = {
         </fieldset>
 
         <div class="cols">
-          <form class="c6" novalidate @submit.prevent>
+          <form class="c5" novalidate @submit.prevent>
             <div class="start">
               <p class="small">{{ changed ? t.changed : t.example }}</p>
               <button
@@ -298,7 +298,7 @@ const solution: Readonly<Record<Model, string>> = {
             </fieldset>
           </form>
 
-          <div class="end5 side">
+          <div class="end6 side">
             <div class="result" data-testid="result">
               <h2>{{ t.result.title }}</h2>
               <table>
@@ -467,7 +467,7 @@ form legend {
 /* A name on the left, its figure on the right, like a page of accounts. */
 .figure {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(130px, 220px);
+  grid-template-columns: minmax(0, 1fr) clamp(132px, 14vw, 220px);
   gap: 6px 24px;
   align-items: center;
   padding-block: 9px;
@@ -601,7 +601,7 @@ i {
   background: #7c8a9c;
 }
 .strong td {
-  font: 500 clamp(19px, 1.6vw, 25px) / 1.25 var(--head);
+  font: 500 clamp(18px, 1.5vw, 25px) / 1.25 var(--head);
 }
 .strong .on {
   font-weight: 700;
@@ -637,21 +637,50 @@ i {
   font-size: clamp(25px, 2.3vw, 36px);
 }
 
+/* On the screen the result stands out as the dark panel, as on the home page; on paper it is plain. */
+@media screen {
+  .result {
+    --line: rgb(148 163 184 / 26%);
+    --mute: #a9b6c8;
+    --text: #fff;
+    --bad: #ffb4a8;
+
+    padding: clamp(20px, 2vw, 34px);
+    background: var(--ink);
+    color: var(--white);
+  }
+  .result i:first-child,
+  .take th::before {
+    background: var(--sky);
+  }
+  .result thead .on {
+    box-shadow: inset 0 -3px var(--sky);
+  }
+  .result thead .on label {
+    color: var(--sky);
+  }
+  .result :focus-visible,
+  .result label:has(:focus-visible) {
+    outline-color: var(--sky);
+  }
+}
 @media (max-width: 1100px) {
   .models {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 899px) {
+  .work {
+    padding-bottom: 0;
+  }
   .result {
     position: static;
-    margin-top: 12px;
-    padding-top: 28px;
-    border-top: 2px solid var(--text);
+    margin: 12px calc(-1 * var(--gap)) 0;
+    padding: 28px var(--gap);
   }
 }
 /* No room beside the names: they stand above, the three levels stay side by side. */
-@container (max-width: 500px) {
+@container (max-width: 560px) {
   table,
   thead,
   tbody {
