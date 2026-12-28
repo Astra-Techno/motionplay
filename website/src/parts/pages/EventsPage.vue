@@ -252,6 +252,12 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
 .hall {
   margin-block: clamp(44px, 5vw, 80px) 18px;
 }
+@media (max-width: 1240px) {
+  .line li {
+    padding: 10px 6px;
+    font-size: 14px;
+  }
+}
 @media (max-width: 900px) {
   .kinds li {
     grid-template-columns: minmax(0, 1fr) auto;

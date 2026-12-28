@@ -37,7 +37,41 @@ def lights(key=(-3.6, -3.4, 4.2), to=(0, 0, 1), power=260):
     area((-3.6 * k, 1.9 * k, 2.4 * k), to, power * 0.7, (0.3, 2.6 * k), '#dbe8ff', spread=120)
 
 
+def eye(at):
+    """The camera that follows the player, large enough to be seen: a bar with a lens and a line of light."""
+    x, y, z = at
+    box((0.46, 0.10, 0.095), at, mat('#12151b', 0.32, 0.4), 0.03)
+    for prof, m in (([(0.040, 0), (0.040, 0.012), (0.030, 0.014)], mat('#05070a', 0.05, 0.2, coat=1)), ([(0.046, 0), (0.046, 0.006), (0.041, 0.006), (0.041, 0)], mat('#38bdf8', glow=9))):
+        o = lathe(prof, (x, y - 0.05, z + 0.048), m, 48)
+        o.rotation_euler = (math.radians(90), 0, 0)
+    for k in (-0.15, 0.15):
+        box((0.09, 0.004, 0.008), (x + k, y - 0.052, z + 0.044), mat('#38bdf8', glow=9), 0)
+
+
+def seen(name, size, middle, player):
+    """The same view for all three: one lens, one angle, the eye at a standing person's height, lamps in the same
+    places. size: metres the picture is wide at the installation."""
+    d = size * 40 / 36
+    a = math.radians(27)
+    x, y, z = middle
+    lights((-0.42 * size, -0.42 * size, 0.42 * size + 1.0), (x, y, z), 19 * size ** 1.45)
+    px, py = player
+    for at, to, w, dim, c, sp in (((px - 2.6, py - 3.2, 3.0), 1.2, 42, (1.2, 1.2), '#ffeedd', 55), ((px + 2.4, py + 1.2, 3.2), 1.2, 95, (0.5, 1.6), '#9cc8ff', 70)):
+        area(at, (px, py, to), w, dim, c, spread=sp).visible_glossy = False
+    camera((x - d * math.sin(a), y - d * math.cos(a), 1.6), (x, y, z), 40)
+    shot(OUT / f'{name}.png', 1600, 1200, 200)
+
+
+def player(who, pose, at, turn, up=0.0):
+    from people import settle_all
+
+    settle_all([(who, pose, dict(at=(*at, up), turn=turn))])
+
+
 def station():
+    from motion import at as moved
+    from people import cast
+
     studio(4.2, power=230)
     # stand
     m = mat('#171b22', 0.36, 0.55)
@@ -50,16 +84,18 @@ def station():
     box((0.62, 0.40, 0.022), (0, 0.02, 0.62), m, 0.01)
     box((0.66, 0.04, 0.42), (0, 0.10, 1.30), m, 0.008)
     television(GAMES / 'skybound.jpg', 1.88, 1.50)
-    camera_bar((0, -0.03, 1.50 + 1.88 * 9 / 32 + 0.013))
+    eye((0, -0.03, 1.50 + 1.88 * 9 / 32 + 0.013))
     player_box((0, 0.0, 0.642))
     tube([(0.06, 0.1, 0.66), (0.1, 0.2, 0.8), (0.12, 0.17, 1.2)], 0.005, mat('#07080a', 0.6))
-    mark(1.7, 1.3, (0, -1.85, 0), glow=4)
-    lights(power=260)
-    camera((-2.6, -5.0, 1.5), (0.06, -0.45, 1.0), 48)
-    shot(OUT / 'config-station.png', 1600, 1200, 200)
+    mark(1.7, 1.3, (0.35, -1.85, 0), glow=4)
+    pose, up, _ = moved(0.95 + 0.62, [(0.95, 'jump')], high=0.30)
+    player(cast('sport_woman', top='#2f6f83', shoes='shoes02', fine=2), pose, (0.45, -1.8), 182, up)
+    seen('config-station', 4.3, (0.12, -0.75, 1.02), (0.45, -1.8))
 
 
 def arena():
+    from people import cast, spike
+
     studio(5.2, power=300)
     a = mat('#b9bfc8', 0.3, 1.0)
     w, h, z = 3.3, 3.3 * 9 / 16, 0.95
@@ -87,8 +123,8 @@ def arena():
     box((0.42, 0.34, 0.13), (0, -0.95, 0.375), mat('#e7eaf0', 0.35), 0.03)
     o = lathe([(0.045, 0), (0.05, 0.01), (0.036, 0.018)], (0.09, -0.86, 0.505), mat('#0a0d14', 0.05, coat=1), 32)
     area((0.09, -0.86, 0.53), (0, y, 1.6), 2.0, (0.03, 0.03), '#bcd8ff')
-    # camera on a tripod at the side of the screen's foot
-    made(lambda: (tripod(0.86), camera_bar((0, 0, 0.86))), at=(-1.32, -0.42, 0), turn=-14)
+    # the camera sits in the middle of the frame's upper edge
+    eye((0, y - 0.02, z + h + b))
     # loudspeakers
     for x in (-1, 1):
         def tower():
@@ -97,10 +133,9 @@ def arena():
             box((0.27, 0.25, 0.46), (0, 0, 1.32), mat('#101318', 0.7), 0.02)
             box((0.24, 0.01, 0.42), (0, -0.125, 1.34), mat('#1c212a', 0.55, 0.6, bump=0.8, scale=900), 0.008)
         made(tower, at=(x * 2.22, 0.15, 0), turn=x * 12)
-    mark(2.6, 1.7, (0, -2.75, 0), glow=4)
-    lights((-4.5, -4.2, 4.8), (0, 0, 1.2), 330)
-    camera((-4.1, -7.6, 2.05), (0.1, -0.55, 1.12), 40)
-    shot(OUT / 'config-arena.png', 1600, 1200, 200)
+    mark(2.6, 1.7, (0.5, -2.75, 0), glow=4)
+    player(cast('navy_man', top='#cf6a2c', legs='#1a2130', hair='short04', fine=2), spike('R'), (0.75, -2.7), 182, 0.28)
+    seen('config-arena', 6.6, (0.2, -1.0, 1.32), (0.75, -2.7))
 
 
 def led_wall(picture, w, h, at=(0, 0, 0), cell=0.5, glow=2.2, back=True):
@@ -120,7 +155,7 @@ def led_wall(picture, w, h, at=(0, 0, 0), cell=0.5, glow=2.2, back=True):
 
 
 def mega():
-    from people import Person, settle_all, spike
+    from people import cast
 
     studio(7.5, power=420, height=2.4)
     w, h = 6.0, 3.5
@@ -135,7 +170,7 @@ def mega():
         o = lathe([(0.075, 0), (0.09, 0.2), (0.06, 0.24)], (x, -0.12, h + 0.18), BLACK(), 28)
         o.rotation_euler = (math.radians(28), 0, 0)
         spot((x, -0.2, h + 0.3), (x * 0.9, -2.6, 0), 130, 46, 0.7, '#cfe3ff')
-    camera_bar((0, -0.12, 0.2 + h + 0.06))
+    eye((0, -0.12, 0.2 + h + 0.03))
     # rack of equipment at the side
     def rack():
         box((0.6, 0.7, 1.15), (0, 0, 0.08), mat('#12151b', 0.5, 0.3), 0.015)
@@ -143,12 +178,39 @@ def mega():
             box((0.5, 0.01, 0.13), (0, -0.353, 0.2 + i * 0.165), mat('#1d222b', 0.4, 0.6), 0.004)
             box((0.012, 0.004, 0.012), (0.2, -0.361, 0.26 + i * 0.165), mat('#38bdf8', glow=12), 0)
     made(rack, at=(w / 2 + 1.15, 0.5, 0), turn=-10)
-    mark(3.2, 2.0, (0, -2.7, 0), glow=4, line=0.02)
-    p = Person('player', 'male', 0.5, outfit='male_casualsuit04', top='#dfe5ee', legs='#1a2230', shoes='shoes02', hair='short02', height=1.76)
-    settle_all([(p, bat(), dict(at=(0.1, -2.7, 0), turn=180 + 62))])
-    lights((-6, -5.5, 5.8), (0, 0, 1.6), 620)
-    camera((-5.9, -10.4, 2.2), (0.35, -0.5, 1.86), 38)
-    shot(OUT / 'config-mega.png', 1600, 1200, 200)
+    mark(3.2, 2.0, (0.6, -2.7, 0), glow=4, line=0.02)
+    p = cast('navy_man', top='#e6ebf2', legs='#1a2130', hair='short04', fine=2)
+    player(p, bat(), (0.95, -2.7), 236)
+    bat_in_hands(bat_object(), p, (0.30, 0.55, 0.80), 236)
+    seen('config-mega', 9.6, (0.35, -0.9, 1.92), (0.95, -2.7))
+
+
+def bat_object():
+    """A plain bat without any sign on it; its handle's middle is the origin, the blade goes along +z."""
+    wood_ = wood('#e0c08c', '#c79f66', 0.42, (0.3, 0.05))
+    grip = mat('#1f2937', 0.7)
+    e = link(bpy.data.objects.new('bat', None))
+    parts = [box((0.104, 0.042, 0.53), (0, 0, 0.17), wood_, 0.014), rod((0, 0, -0.13), (0, 0, 0.18), 0.0155, grip)]
+    for o in parts:
+        o.parent = e
+    return e
+
+
+def bat_in_hands(thing, p, d, turn):
+    """Lays the bat into both hands; d: where the blade points, seen from the player. Gives the blade's end."""
+    from mathutils import Matrix
+
+    a = math.radians(turn)
+    c, s_ = math.cos(a), math.sin(a)
+    h = [np.array(p.where['hand' + s]) + 0.30 * (np.array(p.where['hand' + s]) - np.array(p.where['fore' + s])) for s in 'LR']
+    mid = V((h[0] + h[1]) / 2)
+    z = V((d[0] * c - d[1] * s_, d[0] * s_ + d[1] * c, d[2])).normalized()
+    y = V((s_, -c, 0.2))
+    x = y.cross(z).normalized()
+    y = z.cross(x)
+    thing.rotation_mode = 'QUATERNION'
+    thing.matrix_world = Matrix(((x.x, y.x, z.x, mid.x), (x.y, y.y, z.y, mid.y), (x.z, y.z, z.z, mid.z), (0, 0, 0, 1)))
+    return mid + z * 0.72
 
 
 def bat():

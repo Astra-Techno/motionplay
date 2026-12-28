@@ -19,4 +19,10 @@
   stroke-width: 2;
   pointer-events: none;
 }
+/* On small screens the list reaches the foot: no line behind words. */
+@media (max-width: 1000px) {
+  .floor {
+    display: none;
+  }
+}
 </style>

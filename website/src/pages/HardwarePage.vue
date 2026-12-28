@@ -219,7 +219,7 @@ const print = () => window.print();
 .one > * {
   grid-area: 1 / 1;
 }
-.one > .says {
+.one .says {
   position: relative;
   z-index: 1;
 }
@@ -238,8 +238,8 @@ const print = () => window.print();
 }
 .one dl div {
   display: grid;
-  align-content: start;
   gap: 2px;
+  align-content: start;
   padding-block: 14px;
   border-top: 1px solid var(--line);
 }
@@ -308,7 +308,7 @@ const print = () => window.print();
     gap: 26px;
     align-content: center;
     padding-block: var(--space);
-    padding-left: max(54vw, 520px);
+    padding-left: 56vw;
   }
   .station .pic::after {
     position: absolute;
@@ -479,8 +479,8 @@ const print = () => window.print();
 }
 .plans dl div {
   display: grid;
-  align-content: start;
   gap: 3px;
+  align-content: start;
   padding-block: 14px;
   border-top: 1px solid var(--line);
 }

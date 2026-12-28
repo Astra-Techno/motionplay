@@ -40,15 +40,15 @@ const industries = computed(() =>
 );
 
 /**
- * Cricket stands large, the others under it, each with the group it belongs to. The studio's film
+ * Skybound stands large (cricket opens the page already), the others under it, each with its group. The studio's film
  * stands beside the live demonstration as long as that has no picture of its own: never twice.
  */
 const live = hasPicture('live');
 const others = computed(() =>
   (
     [
+      ['cricket', t.value.experiences.groups.sports],
       ['wall-volley', t.value.experiences.groups.sports],
-      ['skybound', t.value.experiences.groups.adventure],
       ['brain-jump', t.value.experiences.groups.learning],
       ['dance-twin', t.value.experiences.groups.entertainment],
       ['dance-studio', t.value.experiences.groups.entertainment],
@@ -200,18 +200,18 @@ function worked(calculation: Calculation, model: Model) {
           <p class="lead end4">{{ t.experiences.lead }}</p>
         </div>
       </div>
-      <div class="cricket">
+      <div class="large">
         <FilmView
-          :src="filmOf('cricket')"
-          :poster="posterOf('cricket')"
-          :alt="ui.experience.cricket.name"
+          :src="filmOf('skybound')"
+          :poster="posterOf('skybound')"
+          :alt="ui.experience.skybound.name"
           fill
         />
         <div class="wrap">
-          <p class="group">{{ t.experiences.groups.sports }}</p>
-          <h3>{{ ui.experience.cricket.name }}</h3>
-          <p>{{ t.experiences.cricket }}</p>
-          <RouterLink class="go" :to="to(experiencePath('cricket'))">{{
+          <p class="group">{{ t.experiences.groups.adventure }}</p>
+          <h3>{{ ui.experience.skybound.name }}</h3>
+          <p>{{ t.experiences.large }}</p>
+          <RouterLink class="go" :to="to(experiencePath('skybound'))">{{
             t.experiences.see
           }}</RouterLink>
         </div>
@@ -457,7 +457,7 @@ h2 {
   display: block;
 }
 :lang(ta) .hero h1 {
-  font-size: clamp(29px, 3.4vw, 58px);
+  font-size: clamp(24px, 3.4vw, 58px);
 }
 .hero .lead {
   max-width: 46ch;
@@ -595,21 +595,21 @@ h2 {
   font-size: 15px;
   font-weight: 600;
 }
-.cricket {
+.large {
   position: relative;
   display: grid;
   align-items: end;
   height: min(46vw, 78vh);
   overflow: hidden;
 }
-.cricket::after {
+.large::after {
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, rgb(9 13 23 / 82%), rgb(9 13 23 / 40%) 34%, transparent 58%);
   content: '';
   pointer-events: none;
 }
-.cricket .wrap {
+.large .wrap {
   position: relative;
   z-index: 1;
   display: grid;
@@ -617,16 +617,19 @@ h2 {
   justify-items: start;
   padding-block: clamp(24px, 3.4vw, 60px);
 }
-.cricket h3 {
+.large h3 {
   font-size: clamp(32px, 4vw, 64px);
   font-weight: 500;
   letter-spacing: -0.03em;
 }
-.cricket p:not(.group) {
+.large p:not(.group) {
   max-width: 34ch;
   font-size: clamp(17px, 1.3vw, 20px);
 }
-.cricket :deep(button) {
+.large :deep(video) {
+  object-position: 50% 60%;
+}
+.large :deep(button) {
   z-index: 3;
 }
 .gallery {
@@ -925,18 +928,18 @@ h2 {
   #calculator {
     padding-bottom: 0;
   }
-  .cricket {
+  .large {
     height: auto;
     margin-bottom: 26px;
   }
-  .cricket::after {
+  .large::after {
     display: none;
   }
-  .cricket :deep(.film) {
+  .large :deep(.film) {
     position: relative;
     aspect-ratio: 16 / 10;
   }
-  .cricket .wrap {
+  .large .wrap {
     gap: 8px;
     padding-block: 16px 0;
   }

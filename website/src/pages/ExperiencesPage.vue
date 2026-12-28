@@ -387,7 +387,7 @@ dd {
 .demos .need {
   grid-row: 1 / span 2;
   grid-column: 2;
-  color: inherit;
+  color: #cbd5e1;
   font-size: 16px;
   line-height: 1.45;
 }

@@ -58,3 +58,55 @@ what has not, and a calculator with open assumptions.
 - **Tried or proposed** stands beside each configuration, once, instead of warnings all over the site.
 - **The week** answers the question that decides a purchase: what the equipment does on a Tuesday.
 - **No investment ranges.** They wait for approval; until then "Request a configuration quote".
+
+## The other pages
+
+| Page        | Before                                | Now                                                                                                                                                               |
+| ----------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schools     | six industry pages in one form        | a question to answer on the page, a lesson of one's own, the course of a demonstration morning                                                                     |
+| Play areas  |                                       | an hour at one station turn by turn, a birthday planned to the minute, the plan of the corner                                                                      |
+| Malls       |                                       | a year of campaigns, a cricket tournament, what a sponsor can have, from a weekend to a permanent place                                                            |
+| Events      |                                       | four occasions, an evening hour by hour with the set beside the programme, the clip for guests                                                                     |
+| Companies   |                                       | three formats, a contest between departments with its table, a booth that runs without a host                                                                      |
+| Homes       |                                       | three steps to the first round, three ways to have it, what to clear away                                                                                          |
+| Business    | text and lists                        | six models in one table by "it fits when you have", each with picture, customers, work step by step and our part; calculator; five steps to a partnership          |
+| Hardware    | a table with small pictures           | three floors drawn to scale, each configuration on a screen of its own, floor plans, a list to print                                                               |
+| Experiences | six films in turn left and right      | each experience in a form of its own, with length, movement and place                                                                                              |
+| About       | a letter                              | one claim, the founder with verified facts only, what stands today and what comes next, whom we look for                                                           |
+| Enquiry     | twelve fields, always                 | name, phone or e-mail, who you are, town: enough to get a number. Details can follow, before or after sending, in the same enquiry                                  |
+
+## Two rounds of looking
+
+Every kind of page was looked at in pictures of 1920, 1440, 1024, 768, 390 and 360 pixels, in English and Tamil,
+after the parts were joined, and again after the corrections. Found and corrected, among others:
+
+- Words of two configurations lay hidden behind the shade of their own picture; a title stood on the batsman.
+- Names and texts of the company formats lay over each other on phones.
+- One month was too narrow for its words on tablets: the year is a list there. The birthday line, too.
+- Four offers stood three and one on tablets; now two and two.
+- The comparison of models was cramped on phones; two Tamil pages were wider than a phone or a tablet.
+- "With your camera" was dark on dark; menu entries lost themselves on a lit ceiling.
+- The outline on the floor ran through a list on small screens.
+
+## Pictures before and after
+
+`docs/refinement/<page>.webp` shows the whole page before and after, on a computer (1440) and a phone (390).
+`docs/refinement/<page>-sizes.webp` shows the first screen at all six sizes. For home, six industries, business,
+calculator, hardware, technology, experiences, about and contact.
+
+![Home page before and after](docs/refinement/home.webp)
+
+## Decisions of the owner
+
+- The name and the domain. Both are settings; nothing in the code or the pictures depends on them.
+- Investment ranges for the three configurations and the partner models. The site says "Request a configuration
+  quote" until then.
+- WhatsApp number, e-mail and phone; how fast enquiries are answered (the site promises no time).
+- A lawyer for the legal pages, a native reader for the Tamil.
+- Whether the home page keeps its headlines in sentence case.
+- Partner terms: licence, region, support. The pages call them proposals.
+
+## Pictures still missing
+
+- Real players, real rooms, real installations: only with written consent. The place for clips is ready.
+- A photo of the founder.

@@ -281,6 +281,7 @@ td {
     grid-template-columns: minmax(0, 1fr);
   }
   .formats > li {
+    grid-template-rows: none;
     grid-row: auto;
     padding: 26px 0;
     border-top: 1px solid var(--line);

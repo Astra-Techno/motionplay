@@ -149,7 +149,7 @@ export const technology: Local<TechnologyText> = {
       alt: 'A jungle valley with a wooden bridge, drawn by the software',
     },
     engine: {
-      title: 'The {brand} engine: one base under every experience',
+      title: 'The {brand} engine',
       lead: 'An experience brings its own world and rules. What lies beneath is shared, so an improvement reaches all of them, and a new experience needs no new installation.',
       own: 'World and rules of each experience',
       layers: [
@@ -314,7 +314,7 @@ export const technology: Local<TechnologyText> = {
       alt: 'மென்பொருள் வரைந்த காட்டுப் பள்ளத்தாக்கும் மரப்பாலமும்',
     },
     engine: {
-      title: '{brand} இயங்குதளம்: எல்லா அனுபவங்களுக்கும் ஒரே அடித்தளம்',
+      title: '{brand} இயங்குதளம்',
       lead: 'ஒவ்வோர் அனுபவமும் தன் உலகத்தையும் விதிகளையும் கொண்டு வருகிறது. கீழே உள்ளவை பொதுவானவை; ஒரு மேம்பாடு எல்லாவற்றுக்கும் பயன்படும், புதிய அனுபவத்திற்குப் புதிய நிறுவல் தேவையில்லை.',
       own: 'ஒவ்வோர் அனுபவத்தின் உலகமும் விதிகளும்',
       layers: [
