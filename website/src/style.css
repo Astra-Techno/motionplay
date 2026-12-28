@@ -92,6 +92,8 @@ h4 {
   font-family: var(--head);
   font-weight: 600;
   text-wrap: balance;
+  /* Tamil words can be longer than a small phone is wide. */
+  overflow-wrap: break-word;
 }
 /* The larger the lighter: set large, the medium weight is the finer one. */
 h1,

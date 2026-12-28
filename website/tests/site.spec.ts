@@ -1,7 +1,10 @@
 /** What visitors do: menus, languages, the enquiry, the calculator. */
 import { expect, test, type Page } from '@playwright/test';
 
+/** Opens the detailed form where a page shows the short one, and fills it in. */
 async function fill(page: Page) {
+  const more = page.getByRole('button', { name: 'Use the detailed form' });
+  if (await more.count()) await more.click();
   await page.getByTestId('enquiry').locator('[autocomplete=name]').fill('Anitha R');
   await page.locator('#enquiry-category').selectOption('mall');
   await page.locator('#enquiry-email').fill('anitha@example.com');
@@ -59,8 +62,8 @@ test('an enquiry: faults first, then the reference', async ({ page }) => {
   });
   await page.goto('/solutions/malls/');
   await page.getByTestId('send').click();
-  await expect(page.locator('#enquiry-name')).toBeFocused();
-  await expect(page.locator('#enquiry-name')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#quick-name')).toBeFocused();
+  await expect(page.locator('#quick-name')).toHaveAttribute('aria-invalid', 'true');
   expect(sent).toEqual({});
   await fill(page);
   await page.getByTestId('send').click();

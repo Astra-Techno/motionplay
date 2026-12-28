@@ -25,6 +25,7 @@ test('set up, enquire, answer', async ({ page }) => {
   page.on('console', (m) => m.type() === 'error' && faults.push(m.text()));
   await page.goto(server + '/ta/business/calculator/');
   await page.getByTestId('price').fill('120');
+  await page.getByRole('button', { name: 'விரிவான படிவத்தைப் பயன்படுத்த' }).click();
   await page.locator('[autocomplete=name]').fill('மீனா க');
   await page.locator('#enquiry-phone').fill('+91 98765 43210');
   await page.locator('#enquiry-city').fill('Madurai');

@@ -420,7 +420,14 @@ tr:hover button {
 @media (max-width: 900px) {
   thead {
     position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
     clip-path: inset(50%);
+  }
+  thead tr {
+    display: block;
+    width: 1px;
   }
   :is(table, tbody, tr, tbody th, td) {
     display: block;
@@ -442,6 +449,9 @@ tr:hover button {
   /* On a phone only what decides: how it is paid, and what one should have. */
   tbody td:not(:nth-child(2), .fits) {
     display: none;
+  }
+  tbody .fits {
+    width: auto;
   }
   .fits::before {
     content: attr(data-head) ': ';
