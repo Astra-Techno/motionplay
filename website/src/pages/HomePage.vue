@@ -626,6 +626,9 @@ h2 {
   max-width: 34ch;
   font-size: clamp(17px, 1.3vw, 20px);
 }
+.cricket :deep(video) {
+  object-position: 50% 12%;
+}
 .cricket :deep(button) {
   z-index: 3;
 }
