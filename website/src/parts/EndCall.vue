@@ -3,7 +3,6 @@
 import { RouterLink } from 'vue-router';
 import { contactPath } from '../nav';
 import { useSite } from '../site';
-import FloorLine from './FloorLine.vue';
 
 defineProps<{ title: string; lead?: string; solution?: string }>();
 const { ui, to } = useSite();
@@ -12,7 +11,6 @@ const ways = ['demo', 'partnership', 'contact'] as const;
 
 <template>
   <section class="sec call">
-    <FloorLine />
     <div class="wrap cols">
       <div class="c7 stack">
         <h2>{{ title }}</h2>
@@ -32,13 +30,8 @@ const ways = ['demo', 'partnership', 'contact'] as const;
 
 <style scoped>
 .call {
-  position: relative;
-  overflow: hidden;
   background: var(--blue);
   color: #fff;
-}
-.call .wrap {
-  position: relative;
 }
 .call p {
   font-size: clamp(18px, 1.45vw, 22px);

@@ -49,7 +49,7 @@ heading, no single word of a heading in another colour.
   a phone.
 - Rooms, people and setups are renders of one kind: dark or evening light, one screen as the source of
   light, the play area as a thin light outline on the floor. The outline is the sign of the brand
-  (`FloorLine`), whatever its name will be: it may stand in the closing section, nowhere else.
+  (`FloorLine`), whatever its name will be: it stands in the partner section of the home page, nowhere else.
 - "Concept picture, not a real installation" stands once with every picture or group of pictures.
 
 ## Motion

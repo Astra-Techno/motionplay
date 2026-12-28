@@ -145,7 +145,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d+) (?=\S)/g, '$1\u00a0x\u00a0$
       </div>
     </section>
 
-    <section id="calculate" class="sec on-deep">
+    <section id="calculate" class="sec on-light">
       <div class="wrap">
         <div class="cols">
           <h2 v-reveal class="c7">{{ t.sum.title }}</h2>
@@ -163,7 +163,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d+) (?=\S)/g, '$1\u00a0x\u00a0$
       </div>
     </section>
 
-    <section class="sec on-white">
+    <section class="sec on-deep">
       <div class="wrap">
         <div class="cols">
           <h2 v-reveal class="c7">{{ t.steps.title }}</h2>
@@ -185,7 +185,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d+) (?=\S)/g, '$1\u00a0x\u00a0$
       </div>
     </section>
 
-    <section id="availability" class="sec">
+    <section id="availability" class="sec on-white">
       <div class="wrap cols">
         <h2 v-reveal class="c4 state">{{ t.status.title }}</h2>
         <SpecList class="end7" :rows="t.status.list" />
@@ -264,7 +264,7 @@ tr:hover button {
   font-weight: 600;
 }
 .beneath {
-  max-width: 80ch;
+  max-width: none;
   margin-top: 20px;
 }
 
@@ -286,6 +286,15 @@ tr:hover button {
   color: inherit;
   font: 600 16px/1.3 var(--body);
   cursor: pointer;
+}
+@media (min-width: 1200px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .tabs button {
+    padding-inline: 12px;
+  }
 }
 .tabs button:hover {
   border-color: #fff;
@@ -397,7 +406,7 @@ tr:hover button {
   align-content: start;
 }
 .steps span {
-  color: var(--blue);
+  color: var(--sky);
   font: 500 clamp(44px, 4.4vw, 72px) / 1 var(--head);
   letter-spacing: -0.04em;
 }
@@ -419,17 +428,9 @@ tr:hover button {
 }
 @media (max-width: 900px) {
   thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    display: none;
   }
-  thead tr {
-    display: block;
-    width: 1px;
-  }
-  :is(table, tbody, tr, tbody th, td) {
+  :is(table, tbody, tr, tbody th, td, .fits) {
     display: block;
     width: auto;
     padding: 0;
@@ -449,9 +450,6 @@ tr:hover button {
   /* On a phone only what decides: how it is paid, and what one should have. */
   tbody td:not(:nth-child(2), .fits) {
     display: none;
-  }
-  tbody .fits {
-    width: auto;
   }
   .fits::before {
     content: attr(data-head) ': ';
