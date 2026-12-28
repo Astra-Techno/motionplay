@@ -44,7 +44,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d+) (?=\S)/g, '$1\u00a0x\u00a0$
 
 <template>
   <div>
-    <SceneHero v-bind="t.hero" image="business" keep="42% 38%">
+    <SceneHero v-bind="t.hero" image="business" keep="100% 38%">
       <a class="btn" href="#compare">{{ t.hero.go }}</a>
       <a class="btn line" href="#calculate">{{ t.hero.calculate }}</a>
     </SceneHero>
@@ -239,6 +239,15 @@ tbody tr:hover {
 }
 tbody th {
   width: 32%;
+}
+@media (min-width: 761px) {
+  /* A name on two lines keeps its row on the first one. */
+  tbody :is(th, td) {
+    vertical-align: top;
+  }
+  tbody td {
+    padding-top: calc(clamp(16px, 1.5vw, 24px) + clamp(1px, 0.9vw - 8px, 9px));
+  }
 }
 tbody button {
   display: inline;

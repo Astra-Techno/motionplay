@@ -32,8 +32,9 @@ const screen = posterOf('brain-jump');
 const stills = ['step-camera', 'step-points', 'step-gesture'].every(hasPicture)
   ? ['step-camera', 'step-points', 'step-gesture'].map((name) => picture(name, 1000))
   : [];
-/** The real tracking, filmed; while there is none the page begins with its words. */
-const seen = computed(() => picture('tracking', 1600));
+/** Player, points and game side by side; the tracking alone while that is not there. */
+const whole = film('technology') !== undefined;
+const seen = computed(() => picture(whole ? 'technology' : 'tracking', whole ? 1920 : 1600));
 </script>
 
 <template>
@@ -41,9 +42,11 @@ const seen = computed(() => picture('tracking', 1600));
     <PageHero
       :title="t.hero.title"
       :lead="named(t.hero.lead)"
-      :film="seen && film('tracking')"
+      :film="seen && film(whole ? 'technology' : 'tracking')"
       :poster="seen"
-      :alt="t.hero.alt"
+      :alt="whole ? t.hero.whole : t.hero.alt"
+      :note="whole ? t.hero.note : undefined"
+      :shape="whole ? '2 / 1' : undefined"
     />
 
     <section class="sec on-white">

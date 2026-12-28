@@ -149,7 +149,7 @@ export const business: Local<BusinessText> = {
     hero: {
       title: 'Start your own interactive entertainment business',
       lead: 'Six ways to earn with {brand}, from one portable set to a region of your own.',
-      alt: 'An operator welcoming visitors at a row of interactive gaming stations',
+      alt: 'An operator with a tablet in a gaming corner, and somebody batting at the station behind',
       go: 'Compare the six models',
       calculate: 'Calculate your revenue',
       facts: [
@@ -466,7 +466,7 @@ export const business: Local<BusinessText> = {
     hero: {
       title: 'சொந்தமாக ஊடாடும் பொழுதுபோக்குத் தொழிலைத் தொடங்குங்கள்',
       lead: 'எடுத்துச் செல்லும் ஒரே தொகுப்பு முதல் ஒரு பகுதி முழுவதும் வரை, {brand} மூலம் வருவாய் ஈட்ட ஆறு வழிகள்.',
-      alt: 'வரிசையாக உள்ள ஊடாடும் விளையாட்டு நிலையங்களில் வருபவர்களை வரவேற்கும் ஆபரேட்டர்',
+      alt: 'விளையாட்டு நிலையத்தின் முன் டேப்லெட்டுடன் நிற்கும் ஆபரேட்டர்; பின்னால் ஒருவர் பேட் செய்கிறார்',
       go: 'ஆறு மாதிரிகளையும் ஒப்பிட',
       calculate: 'வருவாயைக் கணக்கிட',
       facts: [

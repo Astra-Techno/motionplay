@@ -225,8 +225,8 @@ def schools():
     world('park', 0.5, 60)
     area((x0 - 0.8, -4.5, 2.1), (1.5, -3.2, 0.4), 760, (7.6, 2.0), '#fff3df')
     out = [
-        (cast('boy'), jump(58, 60), dict(at=(-0.35, -2.75, 0), turn=184, up=0.17)),
-        (cast('girl'), lean(-1, 18), dict(at=(1.1, -2.8, 0), turn=178)),
+        (cast('boy'), jump(58, 60), dict(at=(0.3, -2.75, 0), turn=182, up=0.17)),  # one player at a time, as in the games
+        (cast('girl'), cheer(1), dict(at=(-1.95, -2.55, 0), turn=204)),
         (cast('girl', hair='rehmanpolanski_hair_bun_brown'), floor_sit((10, 0), 'clap'), dict(at=(-0.95, -4.25, 0), turn=172, hips=0.115)),
         (cast('boy', hair='short03'), floor_sit((-8, 0)), dict(at=(0.0, -4.55, 0), turn=184, hips=0.115)),
         (cast('girl', hair='bob01'), floor_sit((6, -4), 'up'), dict(at=(0.95, -4.35, 0), turn=190, hips=0.115)),
@@ -501,8 +501,8 @@ def corporate():
     world('city', 0.4, 130)
     area((x0 - 1, -5.5, 2.2), (0, -4, 0.8), 330, (9, 2.6), '#cfe0ff')
     out = [
-        (cast('shirt_man'), lean(-1, 20), dict(at=(-0.75, -2.7, 0), turn=182)),
-        (cast('teal_woman', top='#dfe5ec', legs='#1d2430'), lean(-1, 16), dict(at=(0.75, -2.75, 0), turn=178)),
+        (cast('shirt_man'), lean(-1, 20), dict(at=(-0.1, -2.7, 0), turn=182)),
+        (cast('teal_woman', top='#dfe5ec', legs='#1d2430'), stand(4, (-12, 0), True), dict(at=(-1.95, -2.3, 0), turn=206)),
         (cast('suit_man', hair='short01'), stand(3, (-8, 0), True), dict(at=(-2.2, -4.9, 0), turn=160)),
         (cast('suit_woman'), cheer(1), dict(at=(2.05, -4.75, 0), turn=196)),
         (cast('grey_man', top='#e5e8ed', legs='#1b222d', drape=False), pocket((8, 0)), dict(at=(2.85, -5.1, 0), turn=205)),
@@ -515,14 +515,16 @@ def corporate():
 
 # ---- somebody's business ---------------------------------------------------------------------------
 def business():
-    x0, x1, y0, h = -5, 6, -10, 3.6
+    """A headline stands on the left: there is only a dark wall and the low counter."""
+    x0, x1, y0, h = -6.5, 8, -10, 3.6
     room(x0, x1, y0, h, stone('#565d69', 0.08, 0.28, scale=0.8), '#1c2330', None, right=False)
-    box((11, 10, 0.1), (0.5, -5, h), mat('#0d1117', 0.9), 0)
-    for i, x in enumerate((-2.9, 0.4, 3.7)):
-        made(bay, GAMES / ('cricket.jpg', 'skybound.jpg', 'wall-volley.jpg')[i], 2.05, c=('#38bdf8', '#3b82f6', '#38bdf8')[i], at=(x, 0, 0))
+    box((14.5, 10, 0.1), (0.75, -5, h), mat('#0d1117', 0.9), 0)
+    slat_wall(-6.4, 0.55, 0.0, h, 0.0, 0.07, wood('#4d3a29', '#33261b', 0.6, (3, 0.5)))
+    for i, x in enumerate((2.35, 5.65)):
+        made(bay, GAMES / ('cricket.jpg', 'wall-volley.jpg')[i], 2.05, c='#38bdf8', at=(x, 0, 0))
     for x in (-3.2, -0.4, 2.4, 5.2):
         box((0.06, 7, 0.04), (x, -5.2, h - 0.4), mat('#f4f8ff', glow=5), 0.004)
-        area((x, -5.2, h - 0.45), (x, -5.2, 0), 60, (0.1, 7), '#eaf2ff')
+        area((x, -5.2, h - 0.45), (x, -5.2, 0), 18 if x < 0 else 60, (0.1, 7), '#eaf2ff')
     # the counter
     def counter():
         box((1.7, 0.62, 1.02), (0, 0, 0), mat('#222b39', 0.45), 0.02)
@@ -530,28 +532,82 @@ def business():
         strip((-0.82, -0.32, 0.06), (0.82, -0.32, 0.06), '#38bdf8', 8, 0.008)
         box((0.24, 0.02, 0.17), (-0.45, 0.02, 1.07), mat('#0c0f14', 0.2, coat=1), 0.01, tilt=-18)
         vase((0.62, 0.05, 1.06), 0.2, '#dfe3e8')
-    made(counter, at=(-2.65, -5.0, 0), turn=48)
-    made(plant, 1.5, '#39424f', 'tree', 21, 78, at=(-4.4, -2.6, 0))
-    for x in (2.6, 3.4):
-        made(stool, at=(x, -4.9, 0))
+    made(counter, at=(-1.75, -4.6, 0), turn=40)
+    made(plant, 1.5, '#39424f', 'tree', 21, 78, at=(-3.4, -1.0, 0))
     world('warehouse', 0.12, 20)
-    area((-2.6, -8.6, 3.0), (-0.9, -5.2, 1.3), 230, (1.6, 1.2), '#fff2e2')
-    area((3.4, -7.5, 2.8), (-0.6, -5.2, 1.3), 60, (0.6, 2.0), '#8fbcff')
+    area((-1.0, -8.6, 3.0), (0.45, -5.35, 1.3), 170, (1.6, 1.2), '#fff2e2')
+    area((3.6, -7.0, 2.8), (0.45, -5.35, 1.3), 80, (0.6, 2.0), '#8fbcff')
+    configs = __import__('configs')
+    batter = cast('navy_man', top='#d7dee8')
     out = [
-        (cast('shirt_man', height=1.77), tablet((-16, 2)), dict(at=(-1.15, -5.35, 0), turn=-12)),
-        (cast('sport_woman'), jump(60, 60), dict(at=(0.45, -2.35, 0), turn=182, up=0.22)),
-        (cast('navy_man', top='#d7dee8'), spike('R'), dict(at=(3.7, -2.35, 0), turn=178, up=0.12)),
-        (cast('grey_man'), stand(3, (10, 0), True), dict(at=(2.2, -3.7, 0), turn=196)),
+        (cast('shirt_man', height=1.77), tablet((-16, 2)), dict(at=(0.55, -5.35, 0), turn=-14)),
+        (batter, batter.both_feet(configs.bat()), dict(at=(2.75, -2.35, 0), turn=236)),
     ]
     settle_all(out)
+    configs.bat_in_hands(configs.bat_object(), batter, (0.30, 0.55, 0.80), 236)
     hand = out[0][0].where
     at = (V(hand['handL']) + V(hand['handR'])) / 2 + V((0.02, -0.09, 0.05))
-    o = box((0.25, 0.008, 0.18), at - V((0, 0, 0.05)), mat('#0d1015', 0.25, 0.4), 0.004, turn=-12, tilt=-52)
-    camera((-0.8, -9.15, 1.6), (0.15, -2.0, 1.2), 34, focus=(-1.1, -5.3, 1.4), stop=2.8)
+    o = box((0.25, 0.008, 0.18), at - V((0, 0, 0.05)), mat('#0d1015', 0.25, 0.4), 0.004, turn=-14, tilt=-52)
+    camera((0.1, -9.3, 1.6), (0.1, -2.0, 1.22), 34, focus=(0.55, -5.3, 1.4), stop=3.2)
     shot(OUT / 'business.png', *SIZE, 240, exposure=0.5)
 
 
+# ---- the demonstration on this website: an ordinary laptop ----------------------------------------
+def laptop(picture, w=0.46):
+    m = mat('#9aa1ab', 0.35, 0.85)
+    d, h = w * 0.68, w * 9 / 16
+    box((w + 0.012, d, 0.014), (0, -d / 2, 0), m, 0.006)
+    box((w * 0.86, d * 0.42, 0.002), (0, -d * 0.36, 0.0135), mat('#14171c', 0.6), 0.002)
+    box((w * 0.32, d * 0.3, 0.001), (0, -d * 0.78, 0.0142), mat('#868d97', 0.3, 0.8), 0.002)
+    c, k = math.cos(math.radians(14)), math.sin(math.radians(14))
+    z = 0.016 + (h / 2 + 0.012) * c
+    box((w + 0.012, 0.006, h + 0.02), (0, k * 0.01 + 0.004, 0.014), m, 0.004, tilt=-14)
+    screen(picture, w, (0, (h / 2 + 0.012) * k - 0.0035, z), glow=1.6, gloss=0.2, tilt=-14)
+
+
+def live():
+    """A grown-up at home or in a small office, moving in front of a laptop; the twin does the same."""
+    from people import deg, sides  # noqa: F401
+    from motion import idle
+
+    x0, x1, y0, h = -3.4, 3.6, -7, 2.8
+    room(x0, x1, y0, h, wood('#b48e62', '#8d6b45', 0.36, (1.9, 0.18), 90), '#d8d9d8', '#f2f2f0', back='#c3cad2', left=False)
+    w = mat('#d8d9d8', 0.75)
+    box((0.1, 7, 0.4), (x0 - 0.05, -3.5, 0), w, 0)
+    box((0.1, 7, 0.3), (x0 - 0.05, -3.5, h - 0.3), w, 0)
+    side_window(x0, -6.4, -0.5, 0.4, h - 0.3, 4, '#e6e8ea')
+    curtain(0, 0.8, 0.02, h - 0.05, 0, mat('#eceae4', 0.9, sheen=0.3), 0.12, 0.05).matrix_world = __import__('mathutils').Matrix.Translation((x0 + 0.14, -0.2, 0)) @ __import__('mathutils').Matrix.Rotation(math.radians(-90), 4, 'Z')
+    # a desk against the wall, the laptop on two books
+    box((1.9, 0.72, 0.035), (-0.1, -0.42, 0.74), wood('#c39c6c', '#9c7748', 0.4, (2, 0.6)), 0.006)
+    for x in (-0.98, 0.78):
+        for y in (-0.72, -0.12):
+            rod((x, y, 0), (x, y, 0.74), 0.018, mat('#1d2128', 0.4, 0.5))
+    for q, (a, c) in enumerate(((0.34, '#31475e'), (0.31, '#d9d3c7'), (0.33, '#8a5a44'))):
+        box((a, 0.25, 0.045), (-0.1, -0.40, 0.775 + 0.046 * q), mat(c, 0.7), 0.003, turn=3 * q - 3)
+    made(laptop, GAMES / 'dance-twin-up.jpg', at=(-0.1, -0.30, 0.914), turn=-4)
+    vase((0.60, -0.3, 0.775), 0.24, '#e8e4dc')
+    box((0.09, 0.09, 0.095), (-0.70, -0.5, 0.775), mat('#eef0f2', 0.3), 0.03)
+    box((1.5, 0.2, 0.03), (0.9, -0.1, 1.78), wood('#c39c6c', '#9c7748', 0.4), 0.004)
+    books((0.3, -0.1, 1.81), 12, 5)
+    vase((1.35, -0.1, 1.81), 0.2, '#6f879c')
+    for x, c in ((-1.62, '#8fa3b5'), (-1.0, '#d0b48c')):
+        box((0.5, 0.025, 0.66), (x, -0.015, 1.42), mat('#f5f5f3', 0.5), 0.003)
+        box((0.36, 0.006, 0.5), (x, -0.03, 1.5), mat(c, 0.8), 0)
+    made(plant, 1.75, '#eceff2', 'tree', 9, 84, at=(1.75, -0.62, 0))
+    plane(2.8, 2.2, (0.35, -2.1, 0.008), carpet('#b8bfc7', '#cdd2d8'))
+    world('studio', 0.55, 60)
+    area((x0 - 0.7, -3.2, 1.7), (0, -2.2, 1.0), 260, (5.4, 2.1), '#fff6ea')
+    area((2.6, -5.6, 2.5), (0.3, -1.9, 1.1), 45, (1.6, 1.2), '#dfe9f6')
+    p = idle(0, 12)
+    p.update(chest=deg(-5), head=deg(-4), armL=deg(-14, 0, 122), foreL=deg(-26), armR=deg(-14, 0, -122), foreR=deg(-26))
+    p.update(thighL=deg(-10, 0, 20), shinL=deg(16), footL=deg(-4, 0, -14), thighR=deg(-10, 0, -20), shinR=deg(16), footR=deg(-4, 0, 14))
+    a = cast('grey_man', top='#3f6f8f', legs='#273142', drape=True)
+    settle_all([(a, p, dict(at=(0.55, -1.95, 0), turn=176))])
+    camera((-1.28, -4.2, 1.5), (0.10, -0.9, 1.13), 39)
+    shot(OUT / 'live.png', 1600, 900, 220, exposure=0.1)
+
+
 if __name__ == '__main__':
-    for n in sys.argv[2:] or ['home', 'schools', 'play_areas', 'malls', 'events', 'corporate', 'business']:
+    for n in sys.argv[2:] or ['home', 'schools', 'play_areas', 'malls', 'events', 'corporate', 'business', 'live']:
         fresh()
         globals()[n]()

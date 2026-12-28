@@ -10,7 +10,14 @@ interface Named {
   readonly text: string;
 }
 interface TechnologyText {
-  readonly hero: { readonly title: string; readonly lead: string; readonly alt: string };
+  readonly hero: {
+    readonly title: string;
+    readonly lead: string;
+    readonly alt: string;
+    /** Of the film that shows player, points and game together, and what it is made of. */
+    readonly whole: string;
+    readonly note: string;
+  };
   readonly path: {
     readonly title: string;
     /** Picture, points, gesture, experience. */
@@ -68,6 +75,9 @@ export const technology: Local<TechnologyText> = {
       title: 'One ordinary camera reads the whole body',
       lead: '{brand} turns the movement of a player into control of a 3D scene. This page shows how, and what is ready today.',
       alt: 'A player and the points and lines that the software follows on the body',
+      whole:
+        'A player going down for a low ball, with the points found on the body, and beside it the player of Wall Volley in the same move',
+      note: 'An illustration. The player on this page is drawn, and the points are those that the games’ own tracker found on the pictures. The game was recorded separately and set beside the player at the same moment.',
     },
     path: {
       title: 'From a camera picture to a move on the screen',
@@ -230,6 +240,9 @@ export const technology: Local<TechnologyText> = {
       title: 'ஒரே ஒரு சாதாரணக் கேமரா முழு உடலையும் கணிக்கிறது',
       lead: '{brand} விளையாடுபவரின் அசைவால் ஒரு 3D காட்சியை இயக்குகிறது. அது எப்படி நடக்கிறது, இன்று எது தயார் என்பதை இந்தப் பக்கம் காட்டுகிறது.',
       alt: 'விளையாடுபவரும், அவர் உடலில் மென்பொருள் பின்தொடரும் புள்ளிகளும் கோடுகளும்',
+      whole:
+        'தாழ்வான பந்தை எடுக்கக் குனியும் ஒருவர், அவர் உடலில் கண்டறியப்பட்ட புள்ளிகள், அருகில் அதே அசைவில் Wall Volley வீரர்',
+      note: 'விளக்கப் படம். இந்தப் பக்கத்தில் விளையாடுபவர் கணினியில் வரையப்பட்டவர்; புள்ளிகள் விளையாட்டுகளின் கணிப்பு மென்பொருள் அந்தப் படங்களில் கண்டறிந்தவை. விளையாட்டு தனியாகப் பதிவு செய்யப்பட்டு, அதே தருணத்தில் அருகில் வைக்கப்பட்டது.',
     },
     path: {
       title: 'கேமராப் படத்திலிருந்து திரையில் ஓர் அசைவு வரை',

@@ -19,8 +19,17 @@ const props = withDefaults(
     fill?: boolean;
     /** Another picture for narrow upright screens (`uprightScreen`). */
     tall?: Picture;
+    /** Seconds. A film's end melts into its first pictures; it begins after them, on a clean one. */
+    begin?: number;
   }>(),
-  { src: undefined, poster: undefined, shape: '16 / 9', sizes: '100vw', tall: undefined },
+  {
+    src: undefined,
+    poster: undefined,
+    shape: '16 / 9',
+    sizes: '100vw',
+    tall: undefined,
+    begin: 0.65,
+  },
 );
 const { ui } = useSite();
 const box = ref<HTMLElement | null>(null);
@@ -92,7 +101,8 @@ onBeforeUnmount(() => watcher?.disconnect());
       tabindex="-1"
       @play="playing = true"
       @pause="playing = false"
-      @timeupdate="moving ||= ($event.target as HTMLVideoElement).currentTime > 0.2"
+      @loadedmetadata="($event.target as HTMLVideoElement).currentTime = begin"
+      @timeupdate="moving ||= ($event.target as HTMLVideoElement).currentTime > begin + 0.2"
     ></video>
     <button
       v-if="src"

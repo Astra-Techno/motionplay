@@ -38,6 +38,8 @@ interface HomeText {
   readonly experiences: {
     title: string;
     lead: string;
+    /** Instead of `lead`, once there are pictures of players in front of the games. */
+    leadPlayed: string;
     /** Under the large film. */
     large: string;
     see: string;
@@ -147,7 +149,7 @@ export const home: Local<HomeText> = {
     business: {
       title: 'Your next business starts with motion.',
       lead: 'One installation serves many customers: a school on Monday, a wedding on Saturday. Choose the model that fits what you already have.',
-      alt: 'An operator welcoming visitors at a row of interactive gaming stations',
+      alt: 'An operator with a tablet in a gaming corner, and somebody batting at the station behind',
       rows: ['Equipment', 'Customers', 'Revenue', 'Running it', 'Partnership'],
       list: [
         {
@@ -206,6 +208,8 @@ export const home: Local<HomeText> = {
     experiences: {
       title: 'More than gaming.\nA new way to interact.',
       lead: 'Six experiences come with every installation. All pictures and films here were recorded in the software.',
+      leadPlayed:
+        'Six experiences come with every installation. The games are recorded in the software; the players and rooms around them are drawn.',
       large:
         'A wooden bridge above a jungle valley. The player steps aside, jumps and ducks, and the whole room sees it coming.',
       see: 'See the experience',
@@ -383,7 +387,7 @@ export const home: Local<HomeText> = {
     business: {
       title: 'உங்கள் அடுத்த தொழில் அசைவில் தொடங்குகிறது.',
       lead: 'ஒரே நிறுவல், பல வாடிக்கையாளர்கள்: திங்களன்று பள்ளி, சனிக்கிழமை திருமணம். உங்களிடம் ஏற்கெனவே இருப்பதற்குப் பொருந்தும் மாதிரியைத் தேர்ந்தெடுங்கள்.',
-      alt: 'வரிசையாக உள்ள விளையாட்டு நிலையங்களில் வருபவர்களை வரவேற்கும் ஆபரேட்டர்',
+      alt: 'விளையாட்டு நிலையத்தின் முன் டேப்லெட்டுடன் நிற்கும் ஆபரேட்டர்; பின்னால் ஒருவர் பேட் செய்கிறார்',
       rows: ['உபகரணங்கள்', 'வாடிக்கையாளர்கள்', 'வருவாய்', 'நடத்தும் முறை', 'கூட்டாண்மை'],
       list: [
         {
@@ -442,6 +446,8 @@ export const home: Local<HomeText> = {
     experiences: {
       title: 'விளையாட்டை விட அதிகம்.\nஊடாட ஒரு புதிய வழி.',
       lead: 'ஒவ்வொரு நிறுவலுடனும் ஆறு அனுபவங்கள். இங்குள்ள படங்களும் காணொளிகளும் மென்பொருளில் பதிவு செய்யப்பட்டவை.',
+      leadPlayed:
+        'ஒவ்வொரு நிறுவலுடனும் ஆறு அனுபவங்கள். விளையாட்டுகள் மென்பொருளில் பதிவு செய்யப்பட்டவை; விளையாடுபவர்களும் அறைகளும் கணினியில் வரையப்பட்டவை.',
       large:
         'காட்டுப் பள்ளத்தாக்கின் மேல் ஒரு மரப்பாலம். விளையாடுபவர் நகர்ந்து, குதித்து, குனிந்து தப்பிக்கிறார்; அடுத்து வருவதை அறை முழுவதும் பார்க்கிறது.',
       see: 'அனுபவத்தைப் பார்க்க',

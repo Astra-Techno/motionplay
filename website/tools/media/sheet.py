@@ -11,6 +11,10 @@ MEDIA = Path(__file__).resolve().parents[2] / 'media'
 FONT = '/usr/share/fonts/opentype/inter/Inter-{}.otf'
 W, PAD, GAP = 2400, 70, 28
 parts = [
+    ('Homepage film', 'Five scenes; concept pictures, real games on the screens', 1, (16, 9), [('hero', 'First screen')]),
+    ('Experience gallery', 'Concept pictures of people playing, real games on the screens', 3, (16, 10), [
+        ('play-cricket', 'Cricket'), ('play-wall-volley', 'Wall Volley'), ('play-skybound', 'Skybound'),
+        ('play-brain-jump', 'Brain Jump'), ('play-dance-twin', 'Dance Twin'), ('play-dance-studio', 'Dance Twin, Studio')]),
     ('The games', 'Recorded from the real games, films of 10 to 13 seconds', 3, (16, 9), [
         ('skybound', 'Skybound'), ('cricket', 'Cricket'), ('wall-volley', 'Wall Volley'),
         ('brain-jump', 'Brain Jump'), ('dance-twin', 'Dance Twin'), ('dance-studio', 'Dance Twin, Studio')]),
@@ -19,8 +23,11 @@ parts = [
     ('Places', 'Concept pictures with invented people, real game pictures on the screens', 3, (16, 10), [
         ('scene-schools', 'Schools'), ('scene-play-areas', 'Play areas'), ('scene-malls', 'Malls'),
         ('scene-events', 'Events'), ('scene-corporate', 'Companies'), ('scene-home', 'Home'), ('business', 'Running a gaming corner')]),
-    ('Moving pictures of the technology', 'A rendered player with the real game and the real tracker', 3, (16, 9), [
-        ('hero', 'First screen of the home page'), ('tracking', 'What the camera follows')]),
+    ('Technology', 'A rendered player with the real game and the real tracker', 3, (16, 9), [
+        ('tracking', 'What the camera follows'), ('live', 'Live demonstration')]),
+    ('Player, points and game', 'Film for the Technology page', 1, (2, 1), [('technology', 'Player, tracked points and the game at the same moment')]),
+    ('The steps', 'The same player in the same pose', 3, (4, 5), [
+        ('step-camera', 'The camera sees a player'), ('step-points', 'The body is found'), ('step-gesture', 'The way of the hand')]),
 ]
 
 

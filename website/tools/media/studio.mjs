@@ -1,6 +1,8 @@
 // Films Dance Twin's studio with a rendered dancer as the camera's picture. The twin follows what the
 // games' own tracker found in that film (track.mjs), handed over as the Android app would do it.
 //   node website/tools/media/studio.mjs <folder with 0000.png and pose.json> <folder for the pictures>
+// Some pictures may come out black (the game was not drawn yet when it was copied): cut.py refuses such a film.
+// The dance repeats every 4 s, so a black picture can be taken from another round.
 import { chromium } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

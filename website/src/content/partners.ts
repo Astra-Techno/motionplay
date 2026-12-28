@@ -189,7 +189,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
       hero: {
         title: 'Run paid stations in your venue',
         lead: 'For owners of play areas, gaming centres, sports halls, cafés and family restaurants who want an attraction that needs no new building.',
-        alt: 'An operator welcoming visitors at an interactive gaming station',
+        alt: 'An operator with a tablet in a gaming corner, and somebody batting at the station behind',
       },
       fit: {
         title: 'For places that already have visitors',
@@ -671,7 +671,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
       hero: {
         title: 'உங்கள் இடத்தில் கட்டண நிலையங்களை நடத்துங்கள்',
         lead: 'புதிய கட்டடம் தேவைப்படாத ஒரு பொழுதுபோக்கு அம்சத்தை விரும்பும் விளையாட்டு மையங்கள், விளையாட்டு அரங்குகள், காபி கடைகள், குடும்ப உணவகங்களின் உரிமையாளர்களுக்காக.',
-        alt: 'ஊடாடும் விளையாட்டு நிலையத்தில் வருபவர்களை வரவேற்கும் ஆபரேட்டர்',
+        alt: 'விளையாட்டு நிலையத்தின் முன் டேப்லெட்டுடன் நிற்கும் ஆபரேட்டர்; பின்னால் ஒருவர் பேட் செய்கிறார்',
       },
       fit: {
         title: 'ஏற்கனவே மக்கள் வரும் இடங்களுக்கு',

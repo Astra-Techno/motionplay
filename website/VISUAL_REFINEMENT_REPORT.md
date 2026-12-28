@@ -1,7 +1,7 @@
 # Visual refinement, December 28, 2026
 
-Branch `feature/premium-website-refinement`, starting from `f9ea7d7` (pull requests 42 and 43). Not merged, not
-online. Before and after, page by page and at six sizes: [`docs/refinement`](docs/refinement).
+Branch `feature/premium-website-refinement`, starting from `f9ea7d7` (pull requests 42 and 43). Merged with pull
+requests 44, 45 and the one that brings this line. Not online. Before and after, page by page and at six sizes: [`docs/refinement`](docs/refinement).
 
 ## What was wrong
 
@@ -88,6 +88,31 @@ after the parts were joined, and again after the corrections. Found and correcte
 - "With your camera" was dark on dark; menu entries lost themselves on a lit ceiling.
 - The outline on the floor ran through a list on small screens.
 
+A third round on December 29, 31 pages at the six sizes, one by one, at the end with every new picture in place:
+
+- Films began on two pictures at once, because their end melts into their beginning: a second runner like a ghost, two
+  questions on top of each other. They begin after that place now; the opening film begins at its own poster.
+- Skybound's film went pale and clear again in one step wherever the camera ran through mist, up to six times in ten
+  seconds. The mist is taken out of those pictures (`tools/media/mist.py`); the largest step in brightness fell from 19 to 8 of 255.
+- In the school and the company picture two people moved, but the games follow one player. Drawn again: one plays, the
+  others wait, watch and cheer.
+- In the table of business models, names on two lines pushed the rest of their row down on tablets.
+- "Concept picture" ran into the frame of the Mega wall on tablets; long choices in the enquiry form were cut in the
+  middle of a word.
+- On the business page a line of light on the wall ran through the words. The shade below every opening picture is deeper.
+
+## The last pictures
+
+- The opening film has its five scenes: cricket, wall sport, school, dance, gaming centre, in a wide and a tall form.
+- The gallery on the home page shows somebody playing each experience in an invented room, with the real game on the
+  screen. The page of each experience shows the same picture where it says which places suit it.
+- The technology page opens with a film of player, points and game side by side. The page says that it is an
+  illustration: the player is drawn, the points are those the games' own tracker found, and the game was recorded on
+  its own. The four steps below show the same player as the camera, the points and the gesture see them.
+- The live demonstration and the business pages have pictures of their own.
+
+All people and rooms are computer-made. `media/README.md` lists what each picture and film is.
+
 ## Pictures before and after
 
 `docs/refinement/<page>.webp` shows the whole page before and after, on a computer (1440) and a phone (390).
@@ -110,8 +135,6 @@ calculator, hardware, technology, experiences, about and contact.
 
 - Real players, real rooms, real installations: only with written consent. The place for clips is ready.
 - A photo of the founder.
-- Three of the five scenes of the first film: school, dance and gaming centre. Cricket and wall sport are in. They are
-  being made, and take their place without a change to the pages.
 
 ## Tests
 

@@ -218,6 +218,10 @@ name. No text, logo or name laid over any of them: the page writes its own words
 | `scene-schools`, `scene-play-areas`, `scene-malls`, `scene-events`, `scene-corporate`, `scene-home` (`.webp`, `-800.webp`) | 2000x1250                                                   | industry pages and home. Rendered rooms with a real game picture on the screen                       |
 | `config-station`, `config-arena`, `config-mega` (`.webp`, `-800.webp`)                                                     | 1600x1200                                                   | the three installations, plain dark studio ground                                                    |
 | `business.webp`, `business-800.webp`                                                                                       | 2000x1250                                                   | business pages: a gaming station with an operator                                                    |
+| `play-<experience id>` (`.webp`, `-800.webp`) | 1600x1000 | home gallery and the page of each experience: somebody playing it |
+| `live` (`.webp`, `-800.webp`) | 1600x900 | home: the live demonstration |
+| `step-camera`, `step-points`, `step-gesture` (`.webp`, `-800.webp`) | 1000x1250 | technology page, the steps from camera to game |
+| `technology.mp4`, `technology.webp` | 1920x960, 3 to 10 s | technology page, first screen: player, points and game side by side, called an illustration there |
 | `share.jpg`, `share-<solution id>.jpg`                                                                                     | 1200x630, up to 300 KB                                      | link previews, without any name on them                                                              |
 
 Every `scene-*`, `config-*`, `business` and rendered part of `hero` is a **concept picture**; the

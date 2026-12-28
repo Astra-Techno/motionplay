@@ -29,3 +29,6 @@ const covers: Readonly<Record<ExperienceId, string>> = {
 export const filmOf = (id: ExperienceId): string | undefined =>
   film(id) ?? (id === 'dance-studio' ? film('dance-twin') : undefined);
 export const posterOf = (id: ExperienceId): Picture => picture(id, 1600) ?? { src: covers[id] };
+/** A drawn player in front of the game, for galleries; the game's own picture until there is one. */
+export const played = picture('play-cricket') !== undefined;
+export const coverOf = (id: ExperienceId): Picture => picture(`play-${id}`, 1600) ?? posterOf(id);

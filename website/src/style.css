@@ -394,6 +394,9 @@ textarea {
   color-scheme: dark;
   font: 400 17px/1.35 var(--body);
 }
+select {
+  text-overflow: ellipsis;
+}
 :is(.on-light, .on-white) :is(input, select, textarea) {
   border-color: #8b98aa;
   background: #fff;

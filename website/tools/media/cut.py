@@ -5,6 +5,7 @@
     python cut.py reel   <folder> [<folder> ...]                      hero.mp4 and hero-tall.mp4 out of several scenes
     python cut.py first  <picture>                                    hero.webp and hero-tall.webp
     python cut.py still  <name> <picture>                             name.webp and name-800.webp
+    python cut.py answer <name> <folder> [poster]                 a film in its own size, two pictures side by side
     python cut.py share  <name> <picture> [x y]                       1200x630, x y: middle of the cut
 Films loop: the last pictures melt into the first ones."""
 
@@ -105,20 +106,21 @@ WIDE = lambda im: im.convert('RGB').crop((0, 0, 1920, 1080))  # noqa: E731
 HIGH = lambda im: im.convert('RGB').crop(TALL).resize((900, 1200), Image.LANCZOS)  # noqa: E731
 
 
-def calm(cut, w):
-    """A bright room gets darker where the page's white words stand: the left of the wide film."""
+def calm(cut, w, right=0.92):
+    """A bright room, or a screen on the left, gets darker where the page's white words stand: the left of the wide film."""
     x = np.clip((np.arange(w) / w - 0.28) / 0.38, 0, 1)
     x = (x * x * (3 - 2 * x))[:, None]
-    k = (np.array([0.34, 0.40, 0.52]) * (1 - x) + 0.92 * x).astype(np.float32)[None] if w == 1920 else 0.85
+    k = (np.array([0.34, 0.40, 0.52]) * (1 - x) + right * x).astype(np.float32)[None] if w == 1920 else right
     return lambda im: Image.fromarray((np.asarray(cut(im)).astype(np.float32) * k + 0.5).astype('u1'))
 
 
-def reel(folders, melt=9):
-    """The scenes one after another; each melts into the next, and the last one into the first."""
+def reel(folders, melt=9, start=41):
+    """The scenes one after another; each melts into the next, and the last one into the first. The film begins at
+    the picture that `first` made the poster of (the six), so that nothing jumps when it starts."""
     scenes = [pictures(f) for f in folders]
     for name, cut, w, h, most in (('hero', WIDE, 1920, 1080, 4.8e6), ('hero-tall', HIGH, 900, 1200, 2.4e6)):
         out = []
-        cuts = [calm(cut, w) if 'school' in str(f) else cut for f in folders]
+        cuts = [calm(cut, w, 0.92 if 'school' in str(f) else 1.0) if 'school' in str(f) or 'centre' in str(f) else cut for f in folders]
         for i, files in enumerate(scenes):
             before = scenes[i - 1]
             for k, f in enumerate(files[: len(files) - melt]):
@@ -127,7 +129,7 @@ def reel(folders, melt=9):
                     t = (k + 1) / (melt + 1)
                     im = Image.blend(cuts[i - 1](Image.open(before[len(before) - melt + k])), im, t * t * (3 - 2 * t))
                 out.append(im)
-        encode(out, MEDIA / f'{name}.mp4', w, h, most)
+        encode(out[start:] + out[:start], MEDIA / f'{name}.mp4', w, h, most)
 
 
 def first(picture):
@@ -148,6 +150,14 @@ def hero(folder, melt=30, poster=None):
 
 
 TALL = (880, 140, 1900, 1500)
+
+
+def answer(name, folder, poster=0, melt=9):
+    """In the size it was drawn in; it begins with the poster."""
+    frames = looped(pictures(folder), melt, lambda im: im.convert('RGB'))
+    frames = frames[poster:] + frames[:poster]
+    encode(frames, MEDIA / f'{name}.mp4', *frames[0].size, 1.6e6)
+    still(name, frames[0])
 
 
 def share(name, im, cx=0.5, cy=0.5):
@@ -175,5 +185,7 @@ if __name__ == '__main__':
         first(a[0])
     elif what == 'still':
         still(a[0], a[1], (1600, 1200) if a[0].startswith('config') else (2000, 1250) if a[0].startswith(('scene', 'business')) else None)
+    elif what == 'answer':
+        answer(a[0], a[1], *(int(q) for q in a[2:3]))
     elif what == 'share':
         share(a[0], a[1], *(float(q) for q in a[2:4]))

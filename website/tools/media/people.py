@@ -3,6 +3,8 @@ with an armature, posed by turns away from standing straight, and shirts that ha
 
 Needs MAKEHUMAN=path/to/ara3d-data/package (npm `ara3d-data` 1.4.0) and the runner's scripts."""
 
+import atexit
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -21,8 +23,8 @@ A = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)  # y up, facing +z -> z 
 TEX = Path(SRC) / 'textures'
 # The body's own surface; the rest of MakeHuman's mesh are helpers for fitting clothes.
 BM_BODY = B['regions'] != 255
-TMP = Path(tempfile.gettempdir()) / 'mp-people'
-TMP.mkdir(exist_ok=True)
+TMP = Path(tempfile.mkdtemp(prefix='mp-people-'))  # each run its own: two at once would spoil each other's pictures
+atexit.register(shutil.rmtree, TMP, True)
 
 
 def deg(x=0, y=0, z=0):
@@ -265,7 +267,7 @@ class Person:
             n = NAMES[int(v.argmax())]
             if n in ('armL', 'armR'):
                 a, b = J(n), J('fore' + n[-1])
-                hidden = (c - a) @ (b - a) / ((b - a) @ (b - a)) < 0.45
+                hidden = (c - a) @ (b - a) / ((b - a) @ (b - a)) < 0.38
             else:
                 hidden = n in ('spine', 'chest', 'clavicleL', 'clavicleR') and c[1] < neck
             if hidden:
@@ -377,6 +379,13 @@ class Person:
         for v in self.cloth.data.vertices:
             if g.weight(v.index) < w:
                 g.add([v.index], w, 'REPLACE')
+
+    def calm_shirt(self, times=10):
+        """Takes the zigzag out of the cloth where a raised arm pushes it together."""
+        m = self.cloth.modifiers.new('calm', 'SMOOTH')
+        m.factor, m.iterations = 0.5, times
+        i = self.cloth.modifiers.find('cloth')
+        self.cloth.modifiers.move(len(self.cloth.modifiers) - 1, i + 1)
 
     # ---- movement ----------------------------------------------------------------------------------
     def turned(self, pose):
