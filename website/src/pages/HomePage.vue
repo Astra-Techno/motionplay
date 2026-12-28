@@ -246,11 +246,11 @@ const config = ref<'station' | 'arena' | 'mega'>('station');
             <SpecList
               narrow
               :rows="[
-                [t.hardware.rows.space, c.space],
-                [t.hardware.rows.screen, c.screen],
-                [t.hardware.rows.setup, c.setup],
-                [t.hardware.rows.power, c.power],
-                [t.hardware.rows.needs, c.needs],
+                [t.hardware.rows.space, settings.packages[c.id]?.space || c.space],
+                [t.hardware.rows.screen, settings.packages[c.id]?.screen || c.screen],
+                [t.hardware.rows.setup, settings.packages[c.id]?.setup || c.setup],
+                [t.hardware.rows.power, settings.packages[c.id]?.power || c.power],
+                [t.hardware.rows.needs, settings.packages[c.id]?.needs || c.needs],
               ]"
             />
           </article>

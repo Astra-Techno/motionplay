@@ -34,7 +34,7 @@ onMounted(() => {
         <ol class="next">
           <li v-for="s in t.next" :key="s">{{ s }}</li>
         </ol>
-        <p v-if="settings.contact.email || settings.contact.phone" class="stack direct">
+        <p v-if="Object.values(settings.contact).some(Boolean)" class="stack direct">
           <a
             v-if="settings.contact.email"
             class="link"

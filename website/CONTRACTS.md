@@ -129,7 +129,7 @@ public values:
   "download": { "url": "", "version": "", "preview": true },
   "hiddenCategories": [],
   "calculator": { "INR": { "gaming-centre": { "investment": 350000 } } },
-  "packages": { "station": { "screen": "", "space": "", "power": "" } }
+  "packages": { "station": { "space": "", "screen": "", "setup": "", "power": "", "needs": "" } }
 }
 ```
 
