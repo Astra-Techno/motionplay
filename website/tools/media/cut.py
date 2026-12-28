@@ -101,7 +101,7 @@ def hero(folder, melt=30, poster=None):
     webp(tall(p), MEDIA / 'hero-tall.webp', 80, 220_000)
 
 
-TALL = (900, 140, 1920, 1500)
+TALL = (880, 140, 1900, 1500)
 
 
 def share(name, im, cx=0.5, cy=0.5):
