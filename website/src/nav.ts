@@ -1,0 +1,44 @@
+/** The pages of the site and where they stand in the menus. Their names are in words/ui.ts. */
+export const solutionIds = [
+  'schools',
+  'play-areas',
+  'malls',
+  'events',
+  'corporate',
+  'home',
+] as const;
+export type SolutionId = (typeof solutionIds)[number];
+
+export const partnerIds = [
+  'event-partner',
+  'operator',
+  'distributor',
+  'installation',
+  'international',
+] as const;
+export type PartnerId = (typeof partnerIds)[number];
+
+export const demoIds = [
+  'dance',
+  'gestures',
+  'challenge',
+  'room',
+  'planner',
+  'class',
+  'party-page',
+] as const;
+export type DemoId = (typeof demoIds)[number];
+
+export const solutionPath = (id: SolutionId) => `/solutions/${id}/`;
+export const partnerPath = (id: PartnerId) => `/business/${id}/`;
+export const demoPath = (id: DemoId) => `/demos/${id}/`;
+
+/** The contact page with the form set to what the visitor pressed. */
+export function contactPath(
+  kind: 'demo' | 'partnership' | 'contact' | 'quote',
+  solution?: string,
+  /** station, arena or mega */
+  setup?: string,
+) {
+  return `/contact/?kind=${kind}${solution ? `&solution=${solution}` : ''}${setup ? `&setup=${setup}` : ''}`;
+}

@@ -19,7 +19,10 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
       '@games': at('../apps/web/src/games'),
     },
   },
-  define: { __PRIVATE__: JSON.stringify(mode === 'private') },
+  define: {
+    __PRIVATE__: JSON.stringify(mode === 'private'),
+    __SETTINGS__: process.env.SITE_SETTINGS || '{}',
+  },
   worker: { format: 'es' },
   build: {
     outDir: at(isSsrBuild ? './.prerender' : mode === 'private' ? './dist-private' : './dist'),
@@ -34,6 +37,16 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
         // half stays apart, since the website draws with WebGL.
         codeSplitting: {
           groups: [
+            // The owner's copy is sent file by file: few files instead of one for each page.
+            ...(mode === 'private'
+              ? [
+                  {
+                    name: 'site',
+                    test: /website\/src\/(?!body|demos\/parts)|node_modules\/(@?vue)/,
+                    priority: 4,
+                  },
+                ]
+              : []),
             { name: 'load', test: /preload-helper/, priority: 3 },
             { name: 'webgpu', test: /@babylonjs.*(webgpu|WebGPU|ShadersWGSL)/, priority: 2 },
             { name: 'engine', test: /@babylonjs/, priority: 1 },
@@ -42,6 +55,12 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
       },
     },
   },
-  server: { port: 5190, strictPort: true, fs: { allow: [at('..')] } },
+  server: {
+    port: 5190,
+    strictPort: true,
+    fs: { allow: [at('..')] },
+    // The PHP server while working: see CONTRACTS.md, 4.
+    proxy: { '/api': 'http://127.0.0.1:8090', '/admin': 'http://127.0.0.1:8090' },
+  },
   preview: { port: 4190, strictPort: true },
 }));

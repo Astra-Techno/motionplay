@@ -1,7 +1,7 @@
 /**
- * The game of the week: catch stars with your hands for half a minute. Everybody gets the same
- * stars in the same week, so the scores can be compared, and every week has another twist. Pure:
- * time and hands come from outside.
+ * The weekly challenge: reach targets with your hands for half a minute. Everybody gets the same
+ * targets in the same week, so the scores can be compared, and every week has another twist. In the
+ * code and in contracts/stars.json they are stars. Pure: time and hands come from outside.
  */
 export const roundMs = 30_000;
 /** What makes this week different. */
@@ -95,7 +95,9 @@ export interface Caught {
 export class WeekRound {
   points = 0;
   time = 0;
-  readonly caught = new Set<number>();
+  /** What the server counts again: [star, milliseconds from the start], in the order caught. */
+  readonly caught: [id: number, at: number][] = [];
+  private readonly gone = new Set<number>();
   readonly stars: readonly Star[];
   constructor(week: number) {
     this.stars = starsOf(week);
@@ -105,7 +107,7 @@ export class WeekRound {
   }
   get live(): Star[] {
     return this.stars.filter(
-      (s) => s.from <= this.time && this.time < s.until && !this.caught.has(s.id),
+      (s) => s.from <= this.time && this.time < s.until && !this.gone.has(s.id),
     );
   }
   /** `reach` is how near a hand must come. */
@@ -119,7 +121,8 @@ export class WeekRound {
           Math.hypot(t.x - star.x, t.y - star.y) < reach,
       );
       if (!hit) continue;
-      this.caught.add(star.id);
+      this.gone.add(star.id);
+      this.caught.push([star.id, Math.round(this.time)]);
       const points = worth[star.kind];
       this.points = Math.max(0, this.points + points);
       out.push({ star, points });

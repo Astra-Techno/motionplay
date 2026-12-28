@@ -7,11 +7,18 @@ import path from 'node:path';
 
 const folder = process.argv[2];
 const fps = Number(process.argv[3] ?? 30);
-const files = readdirSync(folder).filter((f) => /^\d{4}\.png$/.test(f)).sort();
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const files = readdirSync(folder)
+  .filter((f) => /^\d{4}\.png$/.test(f))
+  .sort();
+const browser = await chromium.launch({
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
 const page = await browser.newPage();
 await page.route('**/film/*.png', (r) =>
-  r.fulfill({ body: readFileSync(path.join(folder, path.basename(new URL(r.request().url()).pathname))), contentType: 'image/png' }),
+  r.fulfill({
+    body: readFileSync(path.join(folder, path.basename(new URL(r.request().url()).pathname))),
+    contentType: 'image/png',
+  }),
 );
 await page.goto((process.env.GAMES_URL ?? 'http://localhost:5180') + '/favicon.svg');
 await page.evaluate(async () => {
@@ -34,7 +41,12 @@ for (const [i, f] of files.entries()) {
       c.getContext('2d').drawImage(im, 0, 0);
       const r = window.pose.detectForVideo(c, t);
       const flat = (l) => l.flatMap((p) => [p.x, p.y, p.z, p.visibility ?? 1]);
-      return { w: im.width, h: im.height, p: r.landmarks.map(flat), wp: r.worldLandmarks.map(flat) };
+      return {
+        w: im.width,
+        h: im.height,
+        p: r.landmarks.map(flat),
+        wp: r.worldLandmarks.map(flat),
+      };
     },
     [f, Math.round((i * 1000) / fps) + 1],
   );

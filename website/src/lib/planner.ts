@@ -1,7 +1,7 @@
 /** Turns ages, guests and hours into an order of games that everybody gets a turn in. Pure. */
-import { gameIds, games, type GameId, type PlaceId } from '../games';
+import { gameIds, games, type GameFacts, type GameId, type PlaceId } from '../games';
 
-export interface PartyWish {
+export interface EventWish {
   readonly place: PlaceId;
   readonly youngest: number;
   readonly oldest: number;
@@ -25,7 +25,7 @@ export interface Plan {
 }
 export const limits = { age: [3, 80], guests: [2, 200], hours: [1, 6] } as const;
 
-type Group = keyof (typeof games)[GameId]['fits'];
+type Group = keyof GameFacts['fits'];
 const groupOf = (age: number): Group =>
   age < 6 ? 'little' : age < 13 ? 'kids' : age < 18 ? 'teens' : 'adults';
 const edges = [3, 6, 13, 18, 81] as const;
@@ -45,7 +45,7 @@ export function fitOf(game: GameId, youngest: number, oldest: number): number {
   return groups ? sum / groups : 0;
 }
 
-export function planParty(wish: PartyWish): Plan {
+export function planEvent(wish: EventWish): Plan {
   const youngest = Math.min(wish.youngest, wish.oldest);
   const oldest = Math.max(wish.youngest, wish.oldest);
   const minutes = Math.round(wish.hours * 60);
@@ -58,7 +58,7 @@ export function planParty(wish: PartyWish): Plan {
     .sort((a, b) => b.fit - a.fit || a.i - b.i)
     .slice(0, many)
     .map((g) => g.game);
-  // Everybody can join in the dance: it opens the party. The best game ends it.
+  // Everybody can join in the dance: it opens the event. The best game ends it.
   const order = [...best];
   const dance = order.indexOf('dance-twin');
   if (dance > 0) order.unshift(...order.splice(dance, 1));

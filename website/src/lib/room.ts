@@ -1,5 +1,5 @@
 /**
- * Puts a TV with a game on it into somebody's own photo. Everything happens on their device: the
+ * Puts a screen with a game on it into a photo of somebody's space. Everything happens on their device: the
  * photo is only ever drawn on the canvas of the page. The placing is pure.
  */
 export interface Placed {
@@ -69,6 +69,8 @@ export function paintRoom(
   photo: Drawable,
   screen: Drawable | null,
   placed: Placed,
+  /** Upright strips the slanted picture is cut into: fewer while the film runs. */
+  most = 240,
 ) {
   ctx.drawImage(photo, 0, 0, w, h);
   const p = place(placed);
@@ -84,7 +86,7 @@ export function paintRoom(
     p.y * h,
     unit * 0.95,
   );
-  glow.addColorStop(0, 'rgb(150 200 255 / 28%)');
+  glow.addColorStop(0, 'rgb(150 200 255 / 20%)');
   glow.addColorStop(1, 'rgb(150 200 255 / 0%)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
@@ -103,7 +105,7 @@ export function paintRoom(
     // The phone that watches the player.
     ctx.fillStyle = '#22262f';
     ctx.fillRect(p.x * w - unit * 0.05, under + unit * 0.045, unit * 0.1, unit * 0.055);
-    ctx.fillStyle = '#22d3ee';
+    ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
     ctx.arc(p.x * w + unit * 0.034, under + unit * 0.072, unit * 0.006, 0, Math.PI * 2);
     ctx.fill();
@@ -115,7 +117,7 @@ export function paintRoom(
   const [sw, sh] = sizeOf(screen);
   if (!sw || !sh) return;
   // Thin upright strips give the slant; enough of them that no steps show.
-  const strips = p.turn === 0 ? 1 : Math.min(240, Math.ceil(unit / 3));
+  const strips = p.turn === 0 ? 1 : Math.min(most, Math.ceil(unit / 3));
   for (let i = 0; i < strips; i++) {
     const [a, b] = [edgeAt(p, w, h, i / strips), edgeAt(p, w, h, (i + 1) / strips)];
     ctx.drawImage(
