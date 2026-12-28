@@ -138,49 +138,31 @@ const find = computed(() => {
       return 'Step into the picture';
   }
 });
-/** What the camera sees right now, so a problem shows before the first ball. */
-const checks = computed(() => [
-  { ok: hint.value === 'ok', text: hint.value === 'ok' ? 'I see you' : find.value },
-  {
-    ok: hud.hands === 'ok',
-    text:
-      hud.hands === 'ok'
-        ? hud.bat === 'seen'
-          ? 'I see your bat'
-          : 'Hands together'
-        : hud.hands === 'apart'
-          ? 'Put both hands on the bat'
-          : 'I cannot see your hands',
-  },
-  {
-    ok: hud.sideKnown,
-    text: hud.sideKnown ? `Batting ${hud.side}-handed` : 'Turn sideways to the TV',
-  },
-  {
-    ok: hud.seenSwings > 0,
-    text: hud.seenSwings ? `Swings seen: ${hud.seenSwings}` : 'Try a swing',
-  },
-]);
-/** One line under the checks: what helps most right now. */
+/** One line under the raised hand: what helps most right now. Nothing here has to be done. */
 const help = useCameraHelp();
 const tell = computed(() => {
   if (help.value.reason) return ''; // that first
   if ((props.people ?? 0) > 1)
     return 'Only the batter in the picture, please. Everybody else: one step back.';
   if (hud.bat === 'seen')
-    return 'Light bats only. Hold on tight, and keep 2 metres clear around you.';
+    return 'I see your bat. Light bats only: hold on tight, and keep 2 metres clear around you.';
   if (hud.bat === 'room')
     return 'Playing with a bat? Step out of the picture for 3 seconds, so that I can find it.';
-  return 'Swing as the white ring closes on the ball.';
+  return 'Then stand sideways to the TV and swing as the white ring closes on the ball.';
 });
 
-/** The start screen asks for one thing at a time, in large letters. */
-const next = computed(() => {
-  if (hint.value !== 'ok') return find.value;
-  if (hud.hands !== 'ok') return batOk ? 'Hold the bat in both hands' : 'Put both hands together';
-  if (!hud.sideKnown) return 'Turn sideways to the TV';
-  if (!hud.seenSwings) return 'Take a practice swing';
-  return 'Hold one hand up high to start';
+/** A raised hand starts the test, and nothing has to come before it. */
+const next = computed(() => find.value || 'Hold one hand up high to start');
+/** While the bowler gets ready for the first ball: how to stand, then what the camera made of it. */
+const stance = computed(() => {
+  const early =
+    props.phase === 'countdown' || (playing.value && ['wait', 'runup'].includes(hud.phase));
+  if (!body.value || !early || hud.ball > 1 || card.value) return null;
+  if (hud.sideKnown && hud.hands === 'ok') return { ok: true, text: `Batting ${hud.side}-handed` };
+  return {
+    ok: false,
+    text: `Stand sideways, both hands ${hud.bat === 'seen' ? 'on the bat' : 'together'}`,
+  };
 });
 
 const handNames: Readonly<Record<HandChoice, string>> = {
@@ -227,11 +209,6 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
         <template v-if="body">
           <p class="next" data-testid="cricket-next">{{ next }}</p>
           <CameraHelp class="tell" />
-          <ul class="checks" data-testid="cricket-checks">
-            <li v-for="(c, i) in checks" :key="i" :class="{ ok: c.ok }">
-              <i aria-hidden="true">{{ c.ok ? '✓' : '•' }}</i>{{ c.text }}
-            </li>
-          </ul>
           <p v-if="tell" class="tell" data-testid="cricket-tell">{{ tell }}</p>
         </template>
         <p v-else class="next">Press F as the ring closes on the ball</p>
@@ -308,6 +285,9 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
           <strong>{{ kmh(flightMs[settings.pace]) }}</strong> km/h
         </p>
       </div>
+      <p v-if="stance" class="stance" :class="{ ok: stance.ok }" data-testid="cricket-stance">
+        {{ stance.text }}
+      </p>
       <p v-if="playing && hud.ball === 1 && !card" class="tip">
         {{ body ? 'Swing' : 'Press F' }} as the white ring closes on the green one
       </p>
@@ -634,32 +614,6 @@ h1 span {
   color: var(--gold);
   font-family: var(--display);
 }
-.checks {
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: calc(0.8 * var(--u));
-  padding: calc(1.4 * var(--u));
-  border-radius: calc(1.6 * var(--u));
-  background: rgba(255, 255, 255, 0.09);
-  font-size: calc(1.8 * var(--u));
-  color: #ffd9a8;
-}
-.checks li {
-  flex: 0 0 50%;
-  /* Room for two lines, whatever it says: the card must not move while the words change. */
-  height: 2.3em;
-  align-items: center;
-  display: flex;
-  gap: calc(0.8 * var(--u));
-}
-.checks i {
-  font-style: normal;
-  width: 1em;
-  flex: none;
-}
-.checks .ok {
-  color: #9dffb0;
-}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -825,6 +779,25 @@ h1 span {
 .pace-card strong {
   font-family: var(--display);
   font-size: calc(4.05 * var(--u));
+}
+.stance {
+  position: absolute;
+  right: calc(3.75 * var(--u));
+  /* Under the camera's sign; the lower edge belongs to the subtitles. */
+  top: calc(9.4 * var(--u));
+  max-width: calc(34 * var(--u));
+  box-sizing: border-box;
+  padding: calc(1.1 * var(--u)) calc(2 * var(--u));
+  border-radius: calc(1.875 * var(--u));
+  background: var(--gold);
+  color: #221b00;
+  font-size: calc(3.1 * var(--u));
+  line-height: 1.15;
+  text-align: right;
+}
+.stance.ok {
+  background: var(--panel);
+  color: #9dffb0;
 }
 .tip {
   position: absolute;
@@ -1314,6 +1287,11 @@ h1 span {
   .sign {
     right: 12px;
     top: calc(17.6 * var(--u));
+  }
+  .stance {
+    right: 12px;
+    top: calc(24.6 * var(--u));
+    max-width: calc(44 * var(--u));
   }
   .moti,
   .pace-card {

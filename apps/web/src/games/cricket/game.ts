@@ -214,7 +214,6 @@ export default defineGame({
     });
     game.onAnyMove((m) => {
       if (m.type !== 'swing') return;
-      hud.seenSwings++;
       // Before the test he shows at once that a swing was seen.
       if (game.phase !== 'playing') view.swing(null, null, null, m.stroke ?? null);
     });
@@ -300,11 +299,15 @@ export default defineGame({
       pace.update(player.batting?.readings.at(-1)?.t, performance.now());
       const side = player.batting?.side;
       if (side) stance.update(side, ms);
+      // A hand was raised: another player, perhaps. Until the new stance shows, the last one stands.
+      else if (player.batting) stance.value = null;
       hud.hands = hands.update(player.batting?.hands ?? 'no_body', ms);
       hud.bat = bat.update(pace.slow ? 'off' : (player.batting?.bat?.look ?? 'off'), ms);
       hud.sideKnown = settings.hand !== 'auto' || stance.value !== null;
       sayOnScreen();
       if (game.phase === 'playing') return;
+      // The countdown is the time to take the stance: he turns with the player.
+      if (game.phase === 'countdown' && over?.phase === 'wait') over.side = hud.side = sideNow();
       if (game.phase === 'paused') wasPaused = true;
       pausedMs = body && game.phase === 'paused' ? pausedMs + ms : 0;
       if (pausedMs > abandonMs) {
@@ -410,7 +413,6 @@ export default defineGame({
       game.setBattingSide(settings.hand === 'auto' ? null : settings.hand);
     });
     Object.assign(hud, {
-      seenSwings: 0,
       rows: [],
       record: '',
       advice: '',
