@@ -23,6 +23,7 @@ FILM = Path(os.environ.get('FILM', '/tmp/mp-film/skybound'))
 FROM = int(os.environ.get('FROM', 0))
 FPS = 30  # as the game was filmed; the film itself runs at 24, a little slower than life
 COUNT = int(os.environ.get('COUNT', 366))
+PART = float(os.environ.get('PART', 0.75))  # the player is traced at this part of the size, then enlarged
 W, H = 1920, 1500  # the wide film is the upper 1080 rows; the tall one is cut from the right
 NX, NZ = 6, 3
 SW, SH = 5.6, 3.15
@@ -212,7 +213,7 @@ def player(out, a, b):
     for i in range(a, b):
         sc.frame_set(lead + i)
         set_picture(pics[i])
-        raw(out / f'player-{i:04d}.exr', W, H, int(os.environ.get('SAMPLES', 56)), border)
+        raw(out / f'player-{i:04d}.exr', round(W * PART), round(H * PART), int(os.environ.get('SAMPLES', 40)), [v * PART for v in border])
         if i % 20 == 0:
             print('player', i, flush=True)
 
@@ -244,6 +245,15 @@ def developed(a, tmp):
     return kit.pixels(tmp)
 
 
+def enlarged(a, w, h):
+    if a.shape[:2] == (h, w):
+        return a
+    # through a logarithm, so that bright spots get no dark rim
+    b = np.log1p(np.clip(a, 0, None))
+    b = np.stack([np.asarray(Image.fromarray(b[..., c].astype(np.float32)).resize((w, h), Image.BICUBIC)) for c in range(b.shape[2])], -1)
+    return np.expm1(np.clip(b, 0, None))
+
+
 def join(out):
     from scipy.ndimage import gaussian_filter, map_coordinates
 
@@ -266,7 +276,7 @@ def join(out):
             break
         L = light(pic)
         a = base + np.einsum('ikc,ikhwc->hwc', L, P, optimize=True).astype(np.float32)
-        q = part(f)
+        q = {n: enlarged(v, x1 - x0, y1 - y0) for n, v in part(f).items()}
         full = np.zeros_like(a)
         full[y0:y1, x0:x1] = q['all']
         a = a * (1 - m) + full * m

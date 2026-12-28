@@ -32,3 +32,18 @@ Put a file with the same name and size here and build the site again. Nothing el
   everybody in the picture, adults first, and no child can be recognised. Name them
   `clips/<game>-<number>.mp4` with a `.webp` of the same name, and say under them where and when they
   were filmed.
+
+## Where the parts come from
+
+For the Website part of `THIRD_PARTY_NOTICES.md`:
+
+- The people in the rendered pictures are invented, made by `website/tools/media/` from MakeHuman's
+  core assets (body, skins, clothes, shoes, hair), CC0 1.0, npm package `ara3d-data` 1.4.0, as for
+  Skybound's runner. Badges on clothes were left out.
+- The light around the rendered rooms comes from Poly Haven pictures, CC0 1.0, npm package
+  `@pmndrs/assets` 1.7.0.
+- Rooms, furniture, screens and the logo mark are our own, made in code, with Blender as the tool. No
+  photographs are used.
+
+Dance Twin's Studio is a mode inside Dance Twin (`StudioPanel.vue`, `studio.ts`), not a game of its
+own: there are five games.
