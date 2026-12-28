@@ -38,8 +38,17 @@ def webp(im, path, quality=82, most=None):
     print(path.name, im.size, path.stat().st_size // 1024, 'KB, quality', quality)
 
 
+def no_gaps(frames):
+    """A picture that failed to draw is black and makes the film flicker: better no film than that one."""
+    light = np.array([np.asarray(f.convert('L').resize((32, 18))).mean() for f in frames])
+    black = np.nonzero(light < 0.25 * np.median(light))[0]
+    if len(black):
+        sys.exit(f'{len(black)} black pictures, the first at {black[0]}: film them again')
+
+
 def encode(frames, path, w, h, most, fps=FPS):
     """Two passes, to a size: the best picture that stays below it."""
+    no_gaps(frames)
     n = len(frames)
     rate = min(most * 8 * 0.94 / (n / fps), 6.5e6 if h > 720 else 3.4e6)
     raw = b''.join(np.asarray(f).tobytes() for f in frames) if n * w * h * 3 < 1.2e9 else None
@@ -96,18 +105,27 @@ WIDE = lambda im: im.convert('RGB').crop((0, 0, 1920, 1080))  # noqa: E731
 HIGH = lambda im: im.convert('RGB').crop(TALL).resize((900, 1200), Image.LANCZOS)  # noqa: E731
 
 
+def calm(cut, w):
+    """A bright room gets darker where the page's white words stand: the left of the wide film."""
+    x = np.clip((np.arange(w) / w - 0.28) / 0.38, 0, 1)
+    x = (x * x * (3 - 2 * x))[:, None]
+    k = (np.array([0.34, 0.40, 0.52]) * (1 - x) + 0.92 * x).astype(np.float32)[None] if w == 1920 else 0.85
+    return lambda im: Image.fromarray((np.asarray(cut(im)).astype(np.float32) * k + 0.5).astype('u1'))
+
+
 def reel(folders, melt=9):
     """The scenes one after another; each melts into the next, and the last one into the first."""
     scenes = [pictures(f) for f in folders]
     for name, cut, w, h, most in (('hero', WIDE, 1920, 1080, 4.8e6), ('hero-tall', HIGH, 900, 1200, 2.4e6)):
         out = []
+        cuts = [calm(cut, w) if 'school' in str(f) else cut for f in folders]
         for i, files in enumerate(scenes):
             before = scenes[i - 1]
             for k, f in enumerate(files[: len(files) - melt]):
-                im = cut(Image.open(f))
+                im = cuts[i](Image.open(f))
                 if k < melt:
                     t = (k + 1) / (melt + 1)
-                    im = Image.blend(cut(Image.open(before[len(before) - melt + k])), im, t * t * (3 - 2 * t))
+                    im = Image.blend(cuts[i - 1](Image.open(before[len(before) - melt + k])), im, t * t * (3 - 2 * t))
                 out.append(im)
         encode(out, MEDIA / f'{name}.mp4', w, h, most)
 
