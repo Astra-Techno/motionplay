@@ -308,7 +308,7 @@ const print = () => window.print();
     gap: 26px;
     align-content: center;
     padding-block: var(--space);
-    padding-left: max(54vw, 520px);
+    padding-left: 56vw;
   }
   .station .pic::after {
     position: absolute;
