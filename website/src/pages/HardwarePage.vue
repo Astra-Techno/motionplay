@@ -414,6 +414,10 @@ const print = () => window.print();
     bottom: auto;
     color: #cbd5e1;
   }
+  .mega .pic :deep(figcaption) {
+    right: var(--gap);
+    left: auto;
+  }
   .arena {
     background: var(--deep);
   }

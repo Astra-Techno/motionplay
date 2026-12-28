@@ -240,6 +240,15 @@ tbody tr:hover {
 tbody th {
   width: 32%;
 }
+@media (min-width: 761px) {
+  /* A name on two lines keeps its row on the first one. */
+  tbody :is(th, td) {
+    vertical-align: top;
+  }
+  tbody td {
+    padding-top: calc(clamp(16px, 1.5vw, 24px) + clamp(1px, 0.9vw - 8px, 9px));
+  }
+}
 tbody button {
   display: inline;
   padding: 0;
