@@ -44,7 +44,7 @@ def encode(frames, path, w, h, most, fps=FPS):
     for k in (1, 2):
         cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', '-',
                '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-               '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-b:v', str(int(rate)), '-maxrate', str(int(rate * 1.8)), '-bufsize', str(int(rate * 3)),
+               '-c:v', 'libx264', '-preset', 'veryslow', '-profile:v', 'high', '-b:v', str(int(rate)), '-maxrate', str(int(rate * 1.8)), '-bufsize', str(int(rate * 3)),
                '-g', str(fps * 2), '-pass', str(k), '-passlogfile', '/tmp/mp-pass', '-an', '-movflags', '+faststart']
         p = subprocess.Popen(cmd + (['-f', 'null', '/dev/null'] if k == 1 else [str(path)]), stdin=subprocess.PIPE)
         if raw is not None:
