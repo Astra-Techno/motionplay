@@ -34,6 +34,11 @@ export const partnerPath = (id: PartnerId) => `/business/${id}/`;
 export const demoPath = (id: DemoId) => `/demos/${id}/`;
 
 /** The contact page with the form set to what the visitor pressed. */
-export function contactPath(kind: 'demo' | 'partnership' | 'contact' | 'quote', solution?: string) {
-  return `/contact/?kind=${kind}${solution ? `&solution=${solution}` : ''}`;
+export function contactPath(
+  kind: 'demo' | 'partnership' | 'contact' | 'quote',
+  solution?: string,
+  /** station, arena or mega */
+  setup?: string,
+) {
+  return `/contact/?kind=${kind}${solution ? `&solution=${solution}` : ''}${setup ? `&setup=${setup}` : ''}`;
 }

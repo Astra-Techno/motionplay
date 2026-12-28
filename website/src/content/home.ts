@@ -336,7 +336,7 @@ export const home: Local<HomeText> = {
     },
     end: {
       title: 'Ready to bring {brand} to your space?',
-      lead: 'A demonstration, a business idea or a quotation: tell us how to reach you, and we take it from there.',
+      lead: 'Tell us how to reach you, and we take it from there.',
     },
   },
   ta: {
@@ -578,7 +578,7 @@ export const home: Local<HomeText> = {
     },
     end: {
       title: '{brand}-ஐ உங்கள் இடத்திற்குக் கொண்டு வரத் தயாரா?',
-      lead: 'டெமோ, தொழில் யோசனை அல்லது விலைப்புள்ளி: உங்களைத் தொடர்பு கொள்ளும் வழியைச் சொல்லுங்கள், மற்றதை நாங்கள் பார்த்துக்கொள்கிறோம்.',
+      lead: 'உங்களைத் தொடர்பு கொள்ளும் வழியைச் சொல்லுங்கள், மற்றதை நாங்கள் பார்த்துக்கொள்கிறோம்.',
     },
   },
 };
