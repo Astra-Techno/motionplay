@@ -340,6 +340,9 @@ const o = words(offerWords);
   .evening h2 {
     font-size: clamp(28px, 2.9vw, 46px);
   }
+  .evening:lang(ta) h2 {
+    font-size: clamp(22px, 2.1vw, 38px);
+  }
 }
 /* A month is too narrow for its words: a list then. */
 @media (max-width: 1240px) {

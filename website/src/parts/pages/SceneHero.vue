@@ -106,7 +106,7 @@ img {
 }
 h1 {
   max-width: 13em;
-  font-size: clamp(38px, 5vw, 86px);
+  font-size: clamp(38px, 5vw, 78px);
 }
 :lang(ta) h1 {
   max-width: 15em;
@@ -157,12 +157,6 @@ dd {
   font-size: 14px;
 }
 @media (max-width: 1100px) {
-  dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 18px;
-  }
-}
-@media (max-width: 900px) {
   .scene {
     grid-template-rows: auto auto auto;
   }
@@ -184,9 +178,15 @@ dd {
     grid-row: 3;
   }
 }
-@media (min-width: 621px) and (max-width: 900px) {
+@media (min-width: 621px) and (max-width: 1100px) {
   .pic {
     aspect-ratio: 16 / 9;
+  }
+}
+@media (max-width: 760px) {
+  dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
   }
 }
 @media (max-width: 620px) {
