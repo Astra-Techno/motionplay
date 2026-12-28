@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Five questions typed here become a Brain Jump round; the link carries them to the class. */
-import { computed, defineAsyncComponent, reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import {
   checkQuiz,
   longestAnswer,
@@ -15,9 +15,10 @@ import { demoPath } from '../../nav';
 import EndCall from '../../parts/EndCall.vue';
 import PageHero from '../../parts/PageHero.vue';
 import CameraNote from '../parts/CameraNote.vue';
+import { later } from '../parts/later';
 import LinkBox from '../parts/LinkBox.vue';
 import { secret, useSite } from '../site';
-const ClassGame = defineAsyncComponent(() => import('../parts/ClassGame.vue'));
+const ClassGame = later(() => import('../parts/ClassGame.vue'));
 
 const { t, lang } = useSite();
 const given = computed(() => (secret.value ? unpackQuiz(secret.value) : null));

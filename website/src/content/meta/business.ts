@@ -42,7 +42,7 @@ export const businessMeta: Local<Metas> = {
     '/hardware/': {
       title: 'Installation configurations: Station, Arena and Mega',
       about:
-        'Floor plans, displays, cameras, light, power, transport and setup of three configurations, what has been tried so far, and a checklist for your site.',
+        'Floor plans, displays, cameras, light, power, transport and setup of three configurations, verification status, and a checklist for your site.',
     },
   },
   ta: {
@@ -57,7 +57,7 @@ export const businessMeta: Local<Metas> = {
         'நீங்கள் நடத்தும் திருமணம், விழா, நிறுவன நிகழ்ச்சிகளில் அசைவு விளையாட்டுகளையும் நடனத்தையும் சேருங்கள். யார் எதைச் செய்கிறார்கள், முதல் நிகழ்ச்சி எப்படித் தயாராகிறது.',
     },
     '/business/operator/': {
-      title: 'வணிக இயக்குநர் ஆகுங்கள்',
+      title: 'கட்டண விளையாட்டு நிலையம் நடத்துங்கள்',
       about:
         'உங்கள் விளையாட்டு மையத்தில் அல்லது உணவகத்தில் கட்டண விளையாட்டு நிலையங்களை நடத்துங்கள். இடம், ஊழியர்கள், சோதனைக் காலம், கவனிக்க வேண்டிய எண்கள்.',
     },
@@ -84,7 +84,7 @@ export const businessMeta: Local<Metas> = {
     '/hardware/': {
       title: 'நிறுவல் அமைப்புகள்: Station, Arena, Mega',
       about:
-        'மூன்று அமைப்புகளின் தள வரைபடங்கள், திரை, கேமரா, வெளிச்சம், மின்சாரம், போக்குவரத்து, அமைக்கும் நேரம்; இதுவரை முயன்று பார்த்தவை; உங்கள் இடத்திற்கான சரிபார்ப்புப் பட்டியல்.',
+        'மூன்று அமைப்புகளின் தள வரைபடங்கள், திரை, கேமரா, வெளிச்சம், மின்சாரம், போக்குவரத்து, அமைக்கும் நேரம்; சரிபார்ப்பின் நிலை; உங்கள் இடத்திற்கான சரிபார்ப்புப் பட்டியல்.',
     },
   },
 };

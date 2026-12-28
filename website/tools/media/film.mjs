@@ -85,7 +85,9 @@ const games = {
     every: every(5 / 6),
     async play(page, i, memory) {
       const n = Math.round(i / every(5 / 6));
-      const k = ['f', 'ArrowLeft', 'ArrowUp', 'k', 'ArrowRight', 'f', 'ArrowDown', 'ArrowUp'][n % 8];
+      const k = ['f', 'ArrowLeft', 'ArrowUp', 'k', 'ArrowRight', 'f', 'ArrowDown', 'ArrowUp'][
+        n % 8
+      ];
       await key(page, k);
       memory.moves.push([i, k]);
     },
@@ -142,7 +144,8 @@ async function withoutName(page) {
     const file = new URL(route.request().url()).pathname.replace(/^.*\/src\/games\//, '');
     const copy = path.join(blank, file);
     // `?import` and `?url` are asked for as code; only the picture itself is replaced.
-    if (/[?&](import|url)/.test(route.request().url()) || !existsSync(copy)) return route.fallback();
+    if (/[?&](import|url)/.test(route.request().url()) || !existsSync(copy))
+      return route.fallback();
     return route.fulfill({ body: readFileSync(copy), contentType: 'image/webp' });
   });
   await page.route(/\/src\/games\/cricket\/(stadium|game)\.ts/, async (route) => {
@@ -170,9 +173,7 @@ for (const name of wanted) {
       ),
     );
   await g.before?.(page);
-  await page.goto(
-    `${base}/play/${name}?source=keyboard&renderer=webgl&graphics=full&e2e=1`,
-  );
+  await page.goto(`${base}/play/${name}?source=keyboard&renderer=webgl&graphics=full&e2e=1`);
   await page.waitForFunction(() => '__mpBody' in window, null, { timeout: 300_000 });
   await g.ready?.(page);
   await page.waitForTimeout(3000);
@@ -223,7 +224,8 @@ for (const name of wanted) {
         path.join(out, String(i - skip).padStart(4, '0') + '.jpg'),
         Buffer.from(picture, 'base64'),
       );
-    if (i % 60 === 0) console.log(name, i, '/', total, Math.round((Date.now() - began) / 1000), 's');
+    if (i % 60 === 0)
+      console.log(name, i, '/', total, Math.round((Date.now() - began) / 1000), 's');
   }
   // What was pressed at which kept picture: the player in the rendered films does the same.
   await writeFile(

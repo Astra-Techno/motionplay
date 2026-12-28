@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useSite as useAll } from '../site';
 import type { Lang } from '../i18n';
+import { handed } from '../lib/enquiry';
 import { contactPath } from '../nav';
 import { address } from '../settings';
 import { en, type Words } from './words/en';
@@ -25,12 +26,7 @@ export function useBook() {
   const router = useRouter();
   const { to } = useAll();
   return (known: Known = {}) => {
-    try {
-      const draft = JSON.parse(sessionStorage.getItem('site.enquiry') ?? '{}') as object;
-      sessionStorage.setItem('site.enquiry', JSON.stringify({ ...draft, ...known }));
-    } catch {
-      /* Without storage the form starts empty. */
-    }
+    handed.message = known.message ?? '';
     void router.push(to(contactPath('demo', known.solution)));
   };
 }

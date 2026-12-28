@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /** A screen that is run by leaning and raised hands, for places where nobody should touch it. */
-import { defineAsyncComponent, ref } from 'vue';
+import { ref } from 'vue';
 import { filmOf, posterOf } from '../../experiences';
 import EndCall from '../../parts/EndCall.vue';
 import FilmView from '../../parts/FilmView.vue';
 import PageHero from '../../parts/PageHero.vue';
 import CameraNote from '../parts/CameraNote.vue';
+import { later } from '../parts/later';
 import { useSite } from '../site';
-const MoveMode = defineAsyncComponent(() => import('../parts/MoveMode.vue'));
+const MoveMode = later(() => import('../parts/MoveMode.vue'));
 
 const { t } = useSite();
 const playing = ref<{ moves: boolean } | null>(null);

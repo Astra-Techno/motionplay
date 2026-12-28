@@ -44,6 +44,8 @@ export const site: SiteSettings = {
   /** Over the calculator's own examples, by currency and model (src/lib/calculator.ts). */
   calculator: {},
   packages: {},
+  /** The front page in search results. Empty: the words in src/content/meta/home.ts. */
+  seo: { title: { en: '', ta: '' }, about: { en: '', ta: '' }, google: '' },
   /**
    * Clips of real players: files in `public/clips/`. Only people who agreed to be on the website;
    * for a child, a parent. Empty: recordings of the games themselves.

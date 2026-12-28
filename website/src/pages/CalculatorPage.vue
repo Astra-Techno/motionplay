@@ -4,7 +4,7 @@
  * The revenue calculator: figures on the left, on the right what they lead to at all three levels of
  * demand, live. Every result stands there once.
  */
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { calculatorText } from '../content/calculator';
 import {
   calculate,
@@ -52,8 +52,11 @@ const sheet = computed(() => `${currency.value}/${model.value}`);
 const given = computed(() => example(currency.value, model.value, settings.calculator));
 const write = (n: number) => number(n, currency.value, lang.value, 2);
 const shown = (key: InputKey) => typed[sheet.value]?.[key] ?? write(given.value[key]);
-const type = (key: InputKey, text: string) =>
-  (typed[sheet.value] = { ...typed[sheet.value], [key]: text });
+const type = (key: InputKey, text: string) => {
+  // From the first figure on the currency is theirs, whatever the server's settings say later.
+  chosen.value = currency.value;
+  typed[sheet.value] = { ...typed[sheet.value], [key]: text };
+};
 const changed = computed(() => Object.keys(typed[sheet.value] ?? {}).length > 0);
 
 const inputs = computed(
@@ -169,6 +172,47 @@ watch(
   },
   { immediate: true },
 );
+/** Going to another page and back, or a reload, leaves the figures as they were in this visit. */
+const draft = 'site.calculator';
+const ready = ref(false);
+onMounted(() => {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(draft) ?? 'null') as {
+      model: Model;
+      currency: Currency | null;
+      level: Level;
+      typed: typeof typed;
+    } | null;
+    if (kept && !unpack(secret.value) && models.includes(kept.model)) {
+      model.value = kept.model;
+      chosen.value = currencies.find((c) => c === kept.currency) ?? null;
+      level.value = levels.find((l) => l === kept.level) ?? 'expected';
+      Object.assign(typed, kept.typed);
+    }
+  } catch {
+    /* No storage: the figures live on this page only. */
+  }
+  watch(
+    [model, chosen, level, typed],
+    () => {
+      try {
+        sessionStorage.setItem(
+          draft,
+          JSON.stringify({
+            model: model.value,
+            currency: chosen.value,
+            level: level.value,
+            typed,
+          }),
+        );
+      } catch {
+        /* As above. */
+      }
+    },
+    { deep: true },
+  );
+  ready.value = true;
+});
 /** The owner's private copy has no address that others could open. */
 const hasLink = !__PRIVATE__;
 const copied = ref<'' | 'yes' | 'no'>('');
@@ -207,7 +251,7 @@ const solution: Readonly<Record<Model, string>> = {
 
     <section class="sec on-white work">
       <div class="wrap">
-        <fieldset class="models">
+        <fieldset class="models" :disabled="!ready">
           <legend>{{ t.models.label }}</legend>
           <label v-for="id in models" :key="id" :class="{ on: model === id }">
             <input v-model="model" class="hide" type="radio" name="model" :value="id" />
@@ -240,7 +284,7 @@ const solution: Readonly<Record<Model, string>> = {
                 </select>
               </label>
             </div>
-            <fieldset v-for="g in groups" :key="g.id">
+            <fieldset v-for="g in groups" :key="g.id" :disabled="!ready">
               <legend>
                 {{ g.name }}
               </legend>

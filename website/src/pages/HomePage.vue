@@ -240,23 +240,27 @@ const config = ref<'station' | 'arena' | 'mega'>('station');
               :alt="c.alt"
               sizes="(min-width: 900px) 32vw, 100vw"
               shape="4 / 3"
+              unmarked
             />
             <h3>{{ named(c.name) }}</h3>
             <p class="quiet">{{ c.text }}</p>
             <SpecList
               narrow
               :rows="[
-                [t.hardware.rows.space, c.space],
-                [t.hardware.rows.screen, c.screen],
-                [t.hardware.rows.setup, c.setup],
-                [t.hardware.rows.power, c.power],
-                [t.hardware.rows.needs, c.needs],
+                [t.hardware.rows.space, settings.packages[c.id]?.space || c.space],
+                [t.hardware.rows.screen, settings.packages[c.id]?.screen || c.screen],
+                [t.hardware.rows.setup, settings.packages[c.id]?.setup || c.setup],
+                [t.hardware.rows.power, settings.packages[c.id]?.power || c.power],
+                [t.hardware.rows.needs, settings.packages[c.id]?.needs || c.needs],
               ]"
             />
           </article>
         </div>
         <div class="under">
-          <p class="small">{{ named(t.hardware.note) }}</p>
+          <p class="small">
+            <template v-if="hasPicture('config-station')">{{ ui.concept }}. </template
+            >{{ named(t.hardware.note) }}
+          </p>
           <RouterLink class="btn line" :to="to('/hardware/')">{{ t.hardware.go }}</RouterLink>
         </div>
       </div>
@@ -293,8 +297,10 @@ const config = ref<'station' | 'arena' | 'mega'>('station');
 .shade {
   position: absolute;
   inset: 0;
+  --top: linear-gradient(rgb(9 13 23 / 72%), transparent 150px);
+
   background:
-    linear-gradient(90deg, rgb(9 13 23 / 86%), rgb(9 13 23 / 45%) 48%, transparent 76%),
+    var(--top), linear-gradient(90deg, rgb(9 13 23 / 86%), rgb(9 13 23 / 45%) 48%, transparent 76%),
     linear-gradient(0deg, rgb(9 13 23 / 70%), transparent 45%);
   pointer-events: none;
 }
@@ -507,11 +513,28 @@ dd {
 .operator {
   width: 100%;
 }
+/* Three roles, set large: the last one ends level with the picture beside them. */
 .models {
-  align-self: start;
+  align-self: end;
 }
 .models > * {
-  padding-block: 14px;
+  display: grid;
+  gap: 8px;
+  padding-block: clamp(22px, 2.4vw, 40px);
+}
+.models > :last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.models dt {
+  font-size: clamp(26px, 2.5vw, 44px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+:lang(ta) .models dt {
+  font-size: clamp(23px, 2vw, 34px);
+  line-height: 1.3;
+  letter-spacing: 0;
 }
 .adds {
   display: grid;
@@ -685,6 +708,10 @@ dd {
     width: min(100% - 2 * var(--gap), var(--wide));
     margin-inline: auto;
   }
+  /* Tamil words are long. */
+  .scenes article:lang(ta) {
+    grid-template-columns: 30vw minmax(0, 1fr);
+  }
   .scenes article:first-child {
     grid-template-columns: minmax(0, 1fr);
     width: 100%;
@@ -721,12 +748,9 @@ dd {
     min-height: 100svh;
   }
   .shade {
-    background: linear-gradient(
-      0deg,
-      rgb(9 13 23 / 94%) 22%,
-      rgb(9 13 23 / 66%) 56%,
-      rgb(9 13 23 / 12%) 84%
-    );
+    background:
+      var(--top),
+      linear-gradient(0deg, rgb(9 13 23 / 94%) 22%, rgb(9 13 23 / 66%) 56%, rgb(9 13 23 / 12%) 84%);
   }
   .hero :deep(button) {
     top: calc(var(--bar) + 8px);

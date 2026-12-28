@@ -6,7 +6,8 @@ import { useSite } from '../site';
 import FloorPlan from './FloorPlan.vue';
 import PicView from './PicView.vue';
 
-defineProps<{ id: ConfigId; alt: string; sizes?: string; shape?: string }>();
+/** `unmarked`: the page says once, beside the row, that these are concept pictures. */
+defineProps<{ id: ConfigId; alt: string; sizes?: string; shape?: string; unmarked?: boolean }>();
 const { words } = useSite();
 const t = words(hardware);
 </script>
@@ -17,7 +18,7 @@ const t = words(hardware);
     :name="`config-${id}`"
     :alt="alt"
     :wide="1600"
-    concept
+    :concept="!unmarked"
     :sizes="sizes"
     :shape="shape ?? '4 / 3'"
   />

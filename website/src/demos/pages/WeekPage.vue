@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Thirty seconds that are the same for everybody, and the ten best of the week. */
-import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import {
   enter,
   EntryError,
@@ -15,10 +15,11 @@ import { twistOf, weekEnds, weekOf } from '../../lib/week';
 import EndCall from '../../parts/EndCall.vue';
 import PageHero from '../../parts/PageHero.vue';
 import CameraNote from '../parts/CameraNote.vue';
+import { later } from '../parts/later';
 import ShareSheet from '../parts/ShareSheet.vue';
 import WeekMap from '../parts/WeekMap.vue';
 import { useSite } from '../site';
-const WeekGame = defineAsyncComponent(() => import('../parts/WeekGame.vue'));
+const WeekGame = later(() => import('../parts/WeekGame.vue'));
 
 const { t } = useSite();
 // The page is built on another day than it is read: the week is known only in the browser.

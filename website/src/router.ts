@@ -164,6 +164,12 @@ export function createSiteRouter(memory: boolean): Router {
   });
   // Also from one industry to the next, where the router keeps the page and `beforeEnter` is silent.
   router.beforeResolve((to) => (to.meta.load as Page['load'])?.(to));
+  // A part that does not load (the site was renewed meanwhile, or the network was gone): the page is
+  // fetched whole, as finished HTML. Never the one that is open already, so it cannot go in circles.
+  router.onError((_, to) => {
+    if (!memory && to.fullPath !== location.pathname + location.search + location.hash)
+      location.assign(to.fullPath);
+  });
   return router;
 }
 

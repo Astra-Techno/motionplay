@@ -19,7 +19,10 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
       '@games': at('../apps/web/src/games'),
     },
   },
-  define: { __PRIVATE__: JSON.stringify(mode === 'private') },
+  define: {
+    __PRIVATE__: JSON.stringify(mode === 'private'),
+    __SETTINGS__: process.env.SITE_SETTINGS || '{}',
+  },
   worker: { format: 'es' },
   build: {
     outDir: at(isSsrBuild ? './.prerender' : mode === 'private' ? './dist-private' : './dist'),

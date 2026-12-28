@@ -21,6 +21,12 @@ export function metaOf(path: string): Meta | undefined {
   const lang = langOf(path);
   const plain = inLang(path, 'en');
   const all = [homeMeta, businessMeta, productMeta, companyMeta];
+  const own = homeMeta[lang]['/'];
+  if (plain === '/' && own)
+    return {
+      title: settings.seo.title[lang] || own.title,
+      about: settings.seo.about[lang] || own.about,
+    };
   return all.map((m) => m[lang][plain]).find(Boolean) ?? all.map((m) => m.en[plain]).find(Boolean);
 }
 export function titleOf(path: string): string {
@@ -100,6 +106,9 @@ export function headLines(path: string): string {
       .filter((l) => l !== lang)
       .map((l) => `<meta property="og:locale:alternate" content="${languages[l].og}" />`),
     `<meta name="twitter:card" content="summary_large_image" />`,
+    ...(path === '/' && settings.seo.google
+      ? [`<meta name="google-site-verification" content="${safe(settings.seo.google)}" />`]
+      : []),
   ];
   if (!meta || hidden.has(plain)) {
     out.push(`<meta name="robots" content="noindex, nofollow" />`);

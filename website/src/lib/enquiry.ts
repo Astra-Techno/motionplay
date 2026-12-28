@@ -77,6 +77,9 @@ export function check(a: Answers): Faults {
   return out;
 }
 
+/** A message that a demonstration wrote (a plan, a room), on its way to the form. */
+export const handed = { message: '' };
+
 /** What the calculator hands over (CONTRACTS.md, 1). */
 export interface Calculation {
   readonly model: string;
@@ -107,22 +110,30 @@ export type Answer =
   | { readonly kind: 'kept'; readonly reference: string }
   | { readonly kind: 'faults'; readonly faults: Faults }
   | { readonly kind: 'limited' }
+  /** No answer came: it may have been kept or not. The same key sent again is the same enquiry. */
+  | { readonly kind: 'unsure' }
   | { readonly kind: 'failed' };
 
 export async function send(what: Record<string, unknown>): Promise<Answer> {
+  let got: Response;
   try {
-    const got = await fetch('/api/enquiries', {
+    got = await fetch('/api/enquiries', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(what),
       signal: AbortSignal.timeout(20_000),
     });
+  } catch {
+    return { kind: 'unsure' };
+  }
+  try {
     const said = (await got.json()) as { ok?: boolean; reference?: string; fields?: Faults };
     if (got.ok && said.ok && said.reference) return { kind: 'kept', reference: said.reference };
     if (got.status === 422 && said.fields) return { kind: 'faults', faults: said.fields };
     if (got.status === 429) return { kind: 'limited' };
   } catch {
-    /* No server, no network, or no JSON: nothing was kept. */
+    /* Cut off on the way, or no JSON. */
+    if (got.ok) return { kind: 'unsure' };
   }
   return { kind: 'failed' };
 }

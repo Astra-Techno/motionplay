@@ -42,7 +42,7 @@ export const malls: Local<SolutionText> = {
     },
     setup: {
       title: 'From a weekend stand to an LED wall',
-      text: 'For a permanent place we propose {brand} Mega. We have not verified an LED installation yet; what we have tried is a TV with a phone as the camera. We suggest beginning there, with one weekend.',
+      text: 'For a permanent place we propose {brand} Mega, confirmed after a site survey. A weekend with a large TV is the quickest way to begin.',
       alt: 'A large modular LED wall with a marked play area in front',
       rows: [
         ['Display', 'Modular LED wall, sized by the distance from which it is watched'],
@@ -84,7 +84,7 @@ export const malls: Local<SolutionText> = {
       list: [
         {
           q: 'Will it bring more visitors?',
-          a: 'We have no figures and will not suggest any. A weekend with a clear question tells you more: how many rounds were played, how long people stayed, what the shops nearby noticed.',
+          a: 'A trial weekend answers that for your mall: rounds played, time spent, and what the shops nearby noticed.',
         },
         {
           q: 'Who is liable if somebody falls?',
@@ -107,7 +107,7 @@ export const malls: Local<SolutionText> = {
   },
   ta: {
     hero: {
-      title: 'மைய அரங்கம் முழுவதும் பார்க்கும் ஓர் ஈர்ப்பு',
+      title: 'மைய அரங்கம் முழுவதும் பார்க்கும் ஒரு பொழுதுபோக்கு',
       lead: 'வருபவர் ஒருவர் குறிக்கப்பட்ட தளத்தில் நின்று, பெரிய திரையில் கிரிக்கெட் ஆடுகிறார், நடனமாடுகிறார் அல்லது ஓடுகிறார்; மேல் தளங்களில் உள்ளவர்கள் பார்க்கிறார்கள்.',
       alt: 'பெரிய ஊடாடும் கிரிக்கெட் திரை உள்ள வணிக வளாகம்',
     },
@@ -145,7 +145,7 @@ export const malls: Local<SolutionText> = {
     },
     setup: {
       title: 'வார இறுதி அரங்கிலிருந்து LED சுவர் வரை',
-      text: 'நிரந்தர இடத்திற்கு {brand} Mega அமைப்பை முன்மொழிகிறோம். LED நிறுவலை நாங்கள் இன்னும் சரிபார்க்கவில்லை; ஃபோனைக் கேமராவாகக் கொண்ட டிவியில் பயன்படுத்திப் பார்த்துள்ளோம். அதைக் கொண்டே ஒரு வார இறுதியுடன் தொடங்கப் பரிந்துரைக்கிறோம்.',
+      text: 'நிரந்தர இடத்திற்கு {brand} Mega அமைப்பை முன்மொழிகிறோம்; இட ஆய்வுக்குப் பிறகு உறுதி செய்யப்படும். ஒரு பெரிய டிவியுடன் ஒரு வார இறுதி: தொடங்க அதுவே விரைவான வழி.',
       alt: 'முன்னால் விளையாடும் பகுதி குறிக்கப்பட்ட பெரிய LED சுவர்',
       rows: [
         ['திரை', 'LED சுவர்; பார்க்கும் தொலைவைப் பொறுத்து அளவு'],
@@ -173,10 +173,10 @@ export const malls: Local<SolutionText> = {
       title: 'தற்காலிகம், பருவகாலம் அல்லது நிரந்தரம்',
       lead: 'முன்மொழியப்படும் முறைகள்; இடத்தைப் பார்த்த பிறகு விலைப்புள்ளி தரப்படும். வாடகையும் வருவாய்ப் பகிர்வும் ஒவ்வொன்றுக்கும் தனியாக முடிவு செய்யப்படும்.',
       rows: [
-        ['போட்டி வார இறுதி', 'இரண்டு மூன்று நாட்களுக்கு உபகரணங்கள், இயக்குநர், கால அட்டவணை'],
+        ['போட்டி வார இறுதி', 'இரண்டு மூன்று நாட்களுக்கு உபகரணங்கள், ஆபரேட்டர், கால அட்டவணை'],
         ['பருவகால நிறுவல்', 'விடுமுறையில் அல்லது பண்டிகையில் பல வாரங்கள்; மாறும் விளையாட்டுகளுடன்'],
         ['விளம்பரதாரர் நிகழ்வு', 'வளாகம் தரும் இடத்தில், விளம்பரதாரரின் பிரசாரத்தின் பகுதியாக'],
-        ['நிரந்தர ஈர்ப்பு', 'இட ஆய்வு, நிறுவல், உரிமம், ஒப்புக்கொண்ட ஆதரவு'],
+        ['நிரந்தரப் பொழுதுபோக்கு அம்சம்', 'இட ஆய்வு, நிறுவல், உரிமம், ஒப்புக்கொண்ட ஆதரவு'],
       ],
     },
     faq: {
@@ -184,7 +184,7 @@ export const malls: Local<SolutionText> = {
       list: [
         {
           q: 'இதனால் வருகை அதிகரிக்குமா?',
-          a: 'எங்களிடம் புள்ளிவிவரங்கள் இல்லை; ஊகமாகவும் சொல்ல மாட்டோம். எத்தனை சுற்றுகள் விளையாடப்பட்டன, மக்கள் எவ்வளவு நேரம் நின்றார்கள், அருகிலுள்ள கடைகள் என்ன கவனித்தன என்பதை ஒரு வார இறுதி காட்டும்.',
+          a: 'உங்கள் வளாகத்திற்கான பதிலை ஒரு சோதனை வார இறுதி தரும்: விளையாடப்பட்ட சுற்றுகள், மக்கள் செலவிட்ட நேரம், அருகிலுள்ள கடைகள் கவனித்தவை.',
         },
         {
           q: 'யாராவது விழுந்தால் யார் பொறுப்பு?',

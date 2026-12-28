@@ -27,6 +27,7 @@ div:last-child {
   border-bottom: 1px solid var(--line);
 }
 dt {
+  overflow-wrap: anywhere;
   font: 600 18px/1.35 var(--head);
 }
 dd {

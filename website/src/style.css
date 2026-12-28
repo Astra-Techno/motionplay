@@ -18,6 +18,18 @@
   font-display: swap;
   unicode-range: U+0B82-0BFA, U+200C-200D, U+25CC;
 }
+/* What stands there until the fonts have come, as wide as they are, so that no line moves. */
+@font-face {
+  font-family: 'Head first';
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 101.2%;
+}
+@font-face {
+  font-family: 'Body first';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 106.8%;
+}
 
 :root {
   --ink: #090d17;
@@ -34,8 +46,8 @@
   --line: rgb(148 163 184 / 26%);
   --line-light: #d3dae4;
   --bad: #c62828;
-  --head: 'Space Grotesk', 'Anek Tamil', 'Noto Sans Tamil', system-ui, sans-serif;
-  --body: 'Inter', 'Anek Tamil', 'Noto Sans Tamil', system-ui, sans-serif;
+  --head: 'Space Grotesk', 'Anek Tamil', 'Head first', 'Noto Sans Tamil', system-ui, sans-serif;
+  --body: 'Inter', 'Anek Tamil', 'Body first', 'Noto Sans Tamil', system-ui, sans-serif;
   --gap: clamp(20px, 5vw, 80px);
   --wide: 1520px;
   --bar: 72px;

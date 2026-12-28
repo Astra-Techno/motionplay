@@ -6,15 +6,15 @@ forms) and the parts below. No CSS framework, no icon set, no pictures of text.
 
 ## Colour
 
-| Name | Value | For |
-| --- | --- | --- |
-| `--ink` | #090D17 | the page itself |
-| `--deep` | #182231 | second dark ground (`.on-deep`) |
-| `--paper`, `--white` | #F5F7FA, #FFFFFF | light grounds (`.on-light`, `.on-white`) |
-| `--blue` | #2563EB | buttons, marks on light, the closing section. One main button per screen |
-| `--sky` | #38BDF8 | small marks on dark only: focus, active entry, name of an industry |
-| `--mute` | #94A3B8 on dark, #4A5768 on light | quiet words (switches by itself with the ground) |
-| `--line` | hairline | switches by itself with the ground |
+| Name                 | Value                             | For                                                                      |
+| -------------------- | --------------------------------- | ------------------------------------------------------------------------ |
+| `--ink`              | #090D17                           | the page itself                                                          |
+| `--deep`             | #182231                           | second dark ground (`.on-deep`)                                          |
+| `--paper`, `--white` | #F5F7FA, #FFFFFF                  | light grounds (`.on-light`, `.on-white`)                                 |
+| `--blue`             | #2563EB                           | buttons, marks on light, the closing section. One main button per screen |
+| `--sky`              | #38BDF8                           | small marks on dark only: focus, active entry, name of an industry       |
+| `--mute`             | #94A3B8 on dark, #4A5768 on light | quiet words (switches by itself with the ground)                         |
+| `--line`             | hairline                          | switches by itself with the ground                                       |
 
 `--blue` and `--sky` can be changed in the settings; never write their values in a component. Colour
 comes from the pictures. No gradients, except the shade under words that stand on a film.
@@ -45,15 +45,15 @@ Nothing else moves by itself. With reduced motion films stay pictures and nothin
 
 ## Parts (`src/parts`)
 
-| Part | Use |
-| --- | --- |
-| `PageHero` | first section of an inner page: `title`, `lead`, picture by name or film, buttons in the slot |
-| `PicView` | picture by name from `media/`; `concept` writes "Concept picture, not a real installation" beside it; `instead` is the cover shown while the file is missing |
-| `FilmView` | silent film with poster, loads when near, always stoppable. Contains a button: never put it inside a link |
-| `SpecList` | rows of name and text; `narrow` for a slim column |
-| `FaqList` | questions and answers on the light ground |
-| `EnquirySection`, `EnquiryForm` | the form, with `kind`, `category`, `solution`, `message`, `calculator` preset. `#enquiry` leads to it |
-| `EndCall` | blue closing section for pages without a form |
+| Part                            | Use                                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PageHero`                      | first section of an inner page: `title`, `lead`, picture by name or film, buttons in the slot                                                                |
+| `PicView`                       | picture by name from `media/`; `concept` writes "Concept picture, not a real installation" beside it; `instead` is the cover shown while the file is missing |
+| `FilmView`                      | silent film with poster, loads when near, always stoppable. Contains a button: never put it inside a link                                                    |
+| `SpecList`                      | rows of name and text; `narrow` for a slim column                                                                                                            |
+| `FaqList`                       | questions and answers on the light ground                                                                                                                    |
+| `EnquirySection`, `EnquiryForm` | the form, with `kind`, `category`, `solution`, `message`, `calculator` preset. `#enquiry` leads to it                                                        |
+| `EndCall`                       | blue closing section for pages without a form                                                                                                                |
 
 ## Words
 

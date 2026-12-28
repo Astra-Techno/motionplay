@@ -222,11 +222,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
             'Sell rounds, call players, keep the floor clear',
             'Answer technical questions during agreed hours',
           ],
-          [
-            'Over the year',
-            'Tell us what visitors ask for',
-            'Send updates and further experiences',
-          ],
+          ['Over the year', 'Tell us what visitors ask for', 'Provide software updates as agreed'],
         ],
       },
       need: {
@@ -267,7 +263,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         },
         {
           q: 'How many players can I serve in an hour?',
-          a: 'One person plays at a time, for 40 seconds to two minutes, and changing players takes time as well. Measure it with your own visitors during the trial.',
+          a: 'Plan two to three minutes for each turn, which gives 20 to 30 turns in an hour without gaps. The trial shows the real number for your place.',
         },
         {
           q: 'Is it safe for children?',
@@ -290,7 +286,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         alt: 'An indoor play area with a motion gaming station',
       },
       fit: {
-        title: 'For companies that sell and look after',
+        title: 'For companies that sell and support',
         yes: [
           'can demonstrate and install with your own people or a fixed partner',
           'are registered to invoice, supply and give warranty on equipment',
@@ -381,10 +377,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
           'have about 3 by 5 metres in your workshop to try a combination',
           'offer maintenance, and work with an electrician where regulations ask for one',
         ],
-        no: [
-          'expect a list of approved devices today',
-          'need everything verified by us before you begin',
-        ],
+        no: ['need a certified device list before a first trial'],
       },
       roles: {
         lead: 'As we propose it. The project is yours, the software and its behaviour are ours.',
@@ -459,7 +452,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         },
         {
           name: 'A first project',
-          text: 'With a customer who knows that it is the first of its kind, and a written scope.',
+          text: 'With a customer who wants to be among the first, and a written scope.',
         },
       ],
       faq: [
@@ -521,13 +514,13 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
           [
             'Growing',
             'Sales, installation and first support',
-            'Updates, answers to technical questions, further content',
+            'Updates as agreed, answers to technical questions',
           ],
         ],
       },
       own: {
         title: 'What travels, and what is settled in each country',
-        lead: 'The software goes over a wire. Screens, sockets and rules do not.',
+        lead: 'The software is delivered online. Screens, power and regulations are settled locally.',
         heads: ['Subject', 'The same everywhere', 'Settled for your country'],
         rows: [
           [
@@ -613,7 +606,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
           [
             'சேவை வழங்கல்',
             'வாடிக்கையாளரிடம் அறிமுகப்படுத்தி, கட்டணம் நிர்ணயித்து, முன்பதிவு செய்தல்',
-            'உங்கள் முன்மொழிவுக்கான பதிவுகள், எழுத்துகள்',
+            'உங்கள் முன்மொழிவுக்கான காணொளிப் பதிவுகளும் விளக்க உரைகளும்',
           ],
           [
             'தயாரிப்பு',
@@ -641,7 +634,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
           ],
           ['தளம்', 'விளையாடுபவருக்குச் சுமார் 3 x 3 மீட்டர் காலி இடம்; பார்ப்பவர்களுக்குக் கூடுதல் இடம்'],
           ['வெளிச்சம்', 'திரையில் நேரடி வெயில் படக்கூடாது; விளையாடுபவர் மீது முன்பக்கமிருந்து வெளிச்சம்'],
-          ['ஊழியர்கள்', 'ஓர் இயக்குநர்; பெரிய அமைப்பை அமைக்க இன்னொருவர்'],
+          ['ஊழியர்கள்', 'ஓர் ஆபரேட்டர்; பெரிய அமைப்பை அமைக்க இன்னொருவர்'],
         ],
       },
       decide: [
@@ -677,8 +670,8 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
     operator: {
       hero: {
         title: 'உங்கள் இடத்தில் கட்டண நிலையங்களை நடத்துங்கள்',
-        lead: 'புதிய கட்டடம் தேவைப்படாத ஓர் ஈர்ப்பை விரும்பும் விளையாட்டு மையங்கள், விளையாட்டு அரங்குகள், காபி கடைகள், குடும்ப உணவகங்களின் உரிமையாளர்களுக்காக.',
-        alt: 'ஊடாடும் விளையாட்டு நிலையத்தில் வருபவர்களை வரவேற்கும் இயக்குநர்',
+        lead: 'புதிய கட்டடம் தேவைப்படாத ஒரு பொழுதுபோக்கு அம்சத்தை விரும்பும் விளையாட்டு மையங்கள், விளையாட்டு அரங்குகள், காபி கடைகள், குடும்ப உணவகங்களின் உரிமையாளர்களுக்காக.',
+        alt: 'ஊடாடும் விளையாட்டு நிலையத்தில் வருபவர்களை வரவேற்கும் ஆபரேட்டர்',
       },
       fit: {
         title: 'ஏற்கனவே மக்கள் வரும் இடங்களுக்கு',
@@ -689,7 +682,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         ],
         no: [
           'இந்த ஒரு நிலையத்திற்காக மட்டும் ஓர் இடத்தைத் திறக்க நினைக்கிறீர்கள்',
-          'நேரடி வெயில் படாத இடம் இல்லாமல் இருக்கிறீர்கள்',
+          'நேரடி வெயில் படாத இடம் உங்களிடம் இல்லை',
           'மேற்பார்வை இல்லாமல் விட விரும்புகிறீர்கள்',
         ],
       },
@@ -714,7 +707,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
           [
             'ஆண்டு முழுவதும்',
             'வருபவர்கள் விரும்புவதை எங்களிடம் சொல்லுதல்',
-            'புதுப்பிப்புகளும் புதிய அனுபவங்களும்',
+            'ஒப்புக்கொண்டபடி மென்பொருள் புதுப்பிப்புகள்',
           ],
         ],
       },
@@ -753,7 +746,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         },
         {
           q: 'ஒரு மணி நேரத்தில் எத்தனை பேர் விளையாடலாம்?',
-          a: 'ஒரு நேரத்தில் ஒருவர், 40 விநாடி முதல் இரண்டு நிமிடம் வரை; ஆள் மாறவும் நேரம் ஆகும். சோதனைக் காலத்தில் உங்கள் வாடிக்கையாளர்களைக் கொண்டு அளந்து பாருங்கள்.',
+          a: 'ஒருவருக்கு இரண்டு முதல் மூன்று நிமிடங்கள் என்று திட்டமிடுங்கள்; இடைவெளியே இல்லாத ஒரு மணி நேரத்தில் 20 முதல் 30 பேர். உங்கள் இடத்திற்கான உண்மையான எண்ணிக்கையைச் சோதனைக் காலம் காட்டும்.',
         },
         {
           q: 'குழந்தைகளுக்குப் பாதுகாப்பானதா?',
@@ -776,7 +769,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         alt: 'அசைவு விளையாட்டு நிலையம் உள்ள உள்ளரங்க விளையாட்டு மையம்',
       },
       fit: {
-        title: 'விற்பதோடு பராமரிக்கவும் செய்யும் நிறுவனங்களுக்கு',
+        title: 'விற்பனையும் ஆதரவும் தரும் நிறுவனங்களுக்கு',
         yes: [
           'சொந்த ஊழியர்களுடனோ நிலையான கூட்டாளருடனோ செய்து காட்டி நிறுவ முடியும்',
           'விலைப்பட்டியல் தரவும், பொருள் வழங்கவும், உத்தரவாதம் தரவும் பதிவு செய்த நிறுவனம் வைத்திருக்கிறீர்கள்',
@@ -784,8 +777,8 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         ],
         no: [
           'பொருள் பட்டியலில் சேர்க்க மட்டும் விரும்புகிறீர்கள்',
-          'முழுமையான விலைப் பட்டியலும் இருப்பு ஒப்பந்தமும் இன்றே தேவை என்கிறீர்கள்',
-          'உள்ளூர் மொழியில் முதல்நிலை ஆதரவு தர இயலாத நிலையில் இருக்கிறீர்கள்',
+          'முழுமையான விலைப் பட்டியலும் இருப்பு ஒப்பந்தமும் உங்களுக்கு உடனடியாகத் தேவை',
+          'உள்ளூர் மொழியில் முதல்நிலை ஆதரவு தர உங்களால் இயலாது',
         ],
       },
       roles: {
@@ -794,7 +787,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
           [
             'சந்தை',
             'உங்கள் பகுதியின் வாடிக்கையாளர்களையும் முன்னுரிமைகளையும் சொல்லுதல்',
-            'தமிழிலும் ஆங்கிலத்திலும் பதிவுகள், எழுத்துகள், கணக்கீட்டு உதாரணங்கள்',
+            'தமிழிலும் ஆங்கிலத்திலும் காணொளிப் பதிவுகள், விளக்க உரைகள், கணக்கீட்டு உதாரணங்கள்',
           ],
           [
             'விற்பனை',
@@ -865,12 +858,9 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         yes: [
           'திரைகள், புரொஜெக்டர்கள் அல்லது LED சுவர்களைத் திட்டமிட்டு நிறுவுகிறீர்கள்',
           'சோதித்துப் பார்க்க உங்கள் பட்டறையில் சுமார் 3 x 5 மீட்டர் இடம் உள்ளது',
-          'பராமரிப்பும் வழங்குகிறீர்கள்; விதிமுறைகள் கேட்கும் இடத்தில் மின் பணியாளருடன் பணியாற்றுகிறீர்கள்',
+          'பராமரிப்பும் வழங்குகிறீர்கள்; விதிமுறைகள் கேட்கும் இடத்தில் எலக்ட்ரீஷியனுடன் பணியாற்றுகிறீர்கள்',
         ],
-        no: [
-          'அங்கீகரிக்கப்பட்ட சாதனங்களின் பட்டியலை இன்றே எதிர்பார்க்கிறீர்கள்',
-          'தொடங்கும் முன் எல்லாவற்றையும் நாங்கள் உறுதி செய்திருக்க வேண்டும் என விரும்புகிறீர்கள்',
-        ],
+        no: ['முதல் சோதனைக்கு முன்பே சான்றளிக்கப்பட்ட சாதனங்களின் பட்டியல் உங்களுக்குத் தேவை'],
       },
       roles: {
         lead: 'இது எங்கள் முன்மொழிவு. திட்டம் உங்களுடையது; மென்பொருளும் அதன் செயல்பாடும் எங்கள் பொறுப்பு.',
@@ -942,7 +932,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         },
         {
           name: 'முதல் திட்டம்',
-          text: 'இத்தகையவற்றில் இதுவே முதல் என்பதை அறிந்த வாடிக்கையாளருடன்; வரம்பு எழுத்தில்.',
+          text: 'முதல் சிலரில் ஒருவராக இருக்க விரும்பும் வாடிக்கையாளருடன்; பணியின் வரம்பு எழுத்தில்.',
         },
       ],
       faq: [
@@ -968,7 +958,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
       hero: {
         title: 'உங்கள் நாட்டிற்கு இதைக் கொண்டு செல்லுங்கள்',
         lead: 'உடலசைவு வழிப் பொழுதுபோக்குக்கும் கற்றலுக்கும் தங்கள் நாட்டில் சந்தை இருப்பதாகக் கருதி, அங்கு என்ன தேவை என்பதை எங்களுடன் சேர்ந்து அறிய விரும்பும் வெளிநாட்டு நிறுவனங்களுக்காக.',
-        alt: 'நடனமாடும் ஒருவரும் அவர் அசைவைப் பின்பற்றும் அனிமேஷன் பாத்திரமும்',
+        alt: 'நடனமாடும் ஒருவரும் அவர் அசைவைப் பின்பற்றும் அனிமேஷன் கதாபாத்திரமும்',
       },
       fit: {
         title: 'அந்த இடத்தை அறிந்த ஒரு கூட்டாளர்',
@@ -993,7 +983,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
           ],
           [
             'பொருத்தமாக்குதல்',
-            'அந்த மொழியைத் தாய்மொழியாகக் கொண்டவர்களுடன் எழுத்துகளையும் குரல் வரிகளையும் மொழிபெயர்த்தல் அல்லது சரிபார்த்தல்',
+            'அந்த மொழியைத் தாய்மொழியாகக் கொண்டவர்களுடன் உரைகளையும் குரல் வரிகளையும் மொழிபெயர்த்தல் அல்லது சரிபார்த்தல்',
             'அந்த மொழியை மென்பொருளிலும் இணையதளத்திலும் சேர்த்தல்',
           ],
           [
@@ -1004,18 +994,18 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
           [
             'வளர்ச்சி',
             'விற்பனை, நிறுவல், முதல்நிலை ஆதரவு',
-            'புதுப்பிப்புகள், தொழில்நுட்பக் கேள்விகளுக்குப் பதில், புதிய உள்ளடக்கம்',
+            'ஒப்புக்கொண்டபடி புதுப்பிப்புகள், தொழில்நுட்பக் கேள்விகளுக்குப் பதில்',
           ],
         ],
       },
       own: {
         title: 'எது எங்கும் ஒன்றே, எது நாட்டிற்கு நாடு மாறும்',
-        lead: 'மென்பொருள் இணையம் வழியாக வந்து சேரும். திரைகளும் மின் இணைப்புகளும் விதிகளும் அப்படியல்ல.',
+        lead: 'மென்பொருள் இணையம் வழியாக வழங்கப்படும். திரைகள், மின்சாரம், விதிகள் ஆகியவை உள்ளூரிலேயே முடிவு செய்யப்படும்.',
         heads: ['பொருள்', 'எங்கும் ஒன்றே', 'உங்கள் நாட்டிற்காக முடிவு செய்வது'],
         rows: [
           [
             'மொழி',
-            'இன்று ஆங்கிலமும் தமிழும் உள்ளன; மேலும் மொழிகளைச் சேர்க்க வசதியாக எழுத்துகள் தனியாக உள்ளன',
+            'இன்று ஆங்கிலமும் தமிழும் உள்ளன; மேலும் மொழிகளைச் சேர்க்க வசதியாக உரைகள் தனியாக உள்ளன',
             'மொழிபெயர்ப்பு, குரல் வரிகள், உங்கள் பள்ளிகளுக்கு ஏற்ற கற்றல் உள்ளடக்கம்',
           ],
           [
@@ -1030,7 +1020,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
           ],
           [
             'பாதுகாப்பும் தரவும்',
-            'கேமராப் படங்கள் சாதனத்திலேயே கணிக்கப்படுகின்றன; சேவையகத்திற்குச் செல்வதில்லை',
+            'கேமராப் படங்கள் சாதனத்திலேயே கணிக்கப்படுகின்றன; சர்வருக்குச் செல்வதில்லை',
             'பொது இடங்கள், குழந்தைகள், தரவுப் பாதுகாப்புக்கான விதிகள்; நீங்களோ உங்கள் வழக்கறிஞரோ சரிபார்க்க வேண்டும்',
           ],
         ],

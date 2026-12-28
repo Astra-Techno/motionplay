@@ -54,6 +54,8 @@ export const en = {
   },
   close: 'Close',
   shared: {
+    notLoaded: 'This part could not be loaded. Please check your connection.',
+    reload: 'Load the page again',
     copy: 'Copy the link',
     copied: 'Copied',
     byHand: 'The browser did not allow copying. Mark the link and copy it yourself.',
@@ -106,7 +108,7 @@ export const en = {
     places: 'Suited to',
     end: {
       title: 'Plan a screen that answers to gestures',
-      lead: 'Products, floor plans or stories can take the place of these six films. Tell us what your visitors should find.',
+      lead: 'On request, products, floor plans or stories take the place of these six films. Tell us what your visitors should find.',
     },
   },
   week: {
@@ -160,7 +162,7 @@ export const en = {
     save: 'Save the result as a picture',
     end: {
       title: 'A contest for your visitors',
-      lead: 'Daily, for a weekend or for a season, with your name on the screen.',
+      lead: 'On request, for a day, a weekend or a season, with your name on the screen.',
     },
   },
   room: {
@@ -203,7 +205,7 @@ export const en = {
     },
     end: {
       title: 'Plan the installation with us',
-      lead: 'The picture gives an impression. Dimensions, light and power are checked for each site before anything is promised.',
+      lead: 'The picture gives an impression. Dimensions, light and power are confirmed after a site check.',
     },
   },
   plan: {

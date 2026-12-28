@@ -85,6 +85,8 @@ export function clean(key: InputKey, value: unknown): number {
 export function read(text: string): number | null {
   const bare = text.trim().replace(/[\s\u00a0\u202f'₹$£€]|^(?:INR|USD|GBP|EUR|AUD)/gi, '');
   if (!bare) return 0;
+  // "350.000" and "1.250.000", as in German or Spanish: three digits after a point only group.
+  if (/^[-−]?[1-9]\d{0,2}(\.\d{3})+$/.test(bare)) return read(bare.replaceAll('.', ''));
   if (!/^[-−]?[\d,]*\.?\d*$/.test(bare) || !/\d/.test(bare)) return null;
   // One comma with one or two digits after it stands for a decimal point, all others only group.
   const n = Number(

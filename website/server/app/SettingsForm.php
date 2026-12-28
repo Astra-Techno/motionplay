@@ -8,7 +8,7 @@ final class SettingsForm
 {
     public const TABS = [
         'brand' => 'Brand', 'contact' => 'Contact', 'mail' => 'E-mail', 'enquiries' => 'Enquiries',
-        'calculator' => 'Calculator', 'packages' => 'Hardware', 'quotations' => 'Quotations', 'top10' => 'Top 10',
+        'calculator' => 'Calculator', 'packages' => 'Hardware', 'quotations' => 'Quotations', 'top10' => 'Top 10', 'seo' => 'Search engines',
         'file' => 'For the next build',
     ];
     public const PACKAGES = ['station' => 'Station', 'arena' => 'Arena', 'mega' => 'Mega'];
@@ -68,6 +68,13 @@ final class SettingsForm
                 ['quotes.taxRate', 'Tax in percent', 'percent', 'Filled into a new quotation. Ask your accountant which rate applies.'],
                 ['quotes.days', 'Valid for so many days', 'number:1:365'],
                 ['quotes.terms', 'Terms', 'lines:3000', 'Printed at the end.'],
+            ],
+            'seo' => [
+                ['seo.title.en', 'Front page in English: title', 'text:70', 'The brand name stands before it. Empty: the website\'s own words.'],
+                ['seo.about.en', 'Front page in English: description', 'text:170', 'Search engines and link previews get these words with the next build: see the last tab.'],
+                ['seo.title.ta', 'Front page in Tamil: title', 'text:70'],
+                ['seo.about.ta', 'Front page in Tamil: description', 'text:170'],
+                ['seo.google', 'Code from Google Search Console', 'code', 'Only the code from content="...". It proves that the site is yours.'],
             ],
             'top10' => [
                 ['top10.check', 'Show a name only after somebody has looked at it', 'yes', 'Otherwise names show at once, and you can hide them.'],
@@ -192,6 +199,8 @@ final class SettingsForm
                 $ok = $line === '' || (preg_match('#^https://[^\s"\'<>]{4,300}$#', $line) && filter_var($line, FILTER_VALIDATE_URL))
                     || ($kind === 'link' && preg_match('#^/(?!/)[\w./-]{1,150}$#', $line));
                 return $ok ? $line : throw $no('an address that starts with https://');
+            case 'code':
+                return preg_match('/^[\w-]{0,100}$/', $line) ? $line : throw $no('only the code: letters, digits, - and _.');
             case 'prefix':
                 return preg_match('/^[A-Z]{2,6}$/', strtoupper($line)) ? strtoupper($line) : throw $no('2 to 6 letters from A to Z.');
             case 'zone':

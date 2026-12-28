@@ -28,7 +28,7 @@ export const overview: Local<OverviewText> = {
     title: 'What kind of place is yours?',
     lead: 'The software is the same everywhere. The screen, the floor, the staff and the agreement are planned for the place.',
     heads: { space: 'Space and light', config: 'We propose' },
-    note: 'One player at a time in every configuration. We have tried a TV with a phone as the camera; projection and LED are proposals, checked for each site before anything is promised.',
+    note: 'One player at a time in every configuration. The configurations are proposals; projection and LED are confirmed after a site check.',
     pictures: 'The pictures are concept pictures, not real installations.',
     of: {
       schools: {
@@ -42,7 +42,7 @@ export const overview: Local<OverviewText> = {
         name: 'Play areas',
         line: 'For operators who need one more paid attraction and have a free corner for it.',
         alt: 'An indoor play area with a motion gaming station',
-        space: '3 by 3 metres, and a waiting line beside it',
+        space: '3 by 3 metres, and room outside it for those who wait',
         config: 'Station, fixed in place',
       },
       malls: {
@@ -75,16 +75,16 @@ export const overview: Local<OverviewText> = {
       },
     },
     end: {
-      title: 'Not in the list, or in two rows of it?',
-      lead: 'Describe the room and the people in a few lines. We answer with a configuration, and say so if it is not a good fit.',
+      title: 'Is your space different?',
+      lead: 'Describe the room and the people in a few lines. We recommend a configuration that suits it.',
     },
   },
   ta: {
     title: 'உங்கள் இடம் எப்படிப்பட்டது?',
     lead: 'மென்பொருள் எல்லா இடத்திற்கும் ஒன்றே. திரை, தளம், பணியாளர்கள், ஒப்பந்தம் ஆகியவை இடத்திற்கு ஏற்பத் திட்டமிடப்படுகின்றன.',
     heads: { space: 'பரப்பும் வெளிச்சமும்', config: 'எங்கள் முன்மொழிவு' },
-    note: 'எல்லா அமைப்புகளிலும் ஒரு நேரத்தில் ஒருவர் விளையாடலாம். ஃபோனைக் கேமராவாகக் கொண்ட டிவியை நாங்கள் பயன்படுத்திப் பார்த்துள்ளோம்; புரொஜெக்டரும் LED சுவரும் முன்மொழிவுகள், ஒவ்வோர் இடத்திலும் சரிபார்த்த பிறகே உறுதி செய்யப்படும்.',
-    pictures: 'இவை கருத்துப் படங்கள்; உண்மையான நிறுவல்கள் அல்ல.',
+    note: 'எல்லா அமைப்புகளிலும் ஒரு நேரத்தில் ஒருவர் விளையாடலாம். இவை முன்மொழிவுகள்; புரொஜெக்டர், LED அமைப்புகள் இடத்தைச் சரிபார்த்த பிறகு உறுதி செய்யப்படும்.',
+    pictures: 'இவை மாதிரிக் காட்சிப் படங்கள்; உண்மையான நிறுவல்கள் அல்ல.',
     of: {
       schools: {
         name: 'பள்ளிகள்',
@@ -95,9 +95,9 @@ export const overview: Local<OverviewText> = {
       },
       'play-areas': {
         name: 'விளையாட்டு மையங்கள்',
-        line: 'இன்னொரு கட்டண ஈர்ப்பைத் தேடும், அதற்கு ஒரு மூலை காலியாக உள்ள மைய உரிமையாளர்களுக்கு.',
+        line: 'இன்னொரு கட்டணப் பொழுதுபோக்கைத் தேடும், அதற்கு ஒரு மூலை காலியாக உள்ள மைய உரிமையாளர்களுக்கு.',
         alt: 'அசைவு விளையாட்டு நிலையம் உள்ள உள்ளரங்க விளையாட்டு மையம்',
-        space: '3 x 3 மீட்டர்; பக்கத்தில் காத்திருப்பவர்களுக்கு இடம்',
+        space: '3 x 3 மீட்டர்; அதற்கு வெளியே காத்திருப்பவர்களுக்கு இடம்',
         config: 'ஒரே இடத்தில் பொருத்திய Station',
       },
       malls: {
@@ -130,8 +130,8 @@ export const overview: Local<OverviewText> = {
       },
     },
     end: {
-      title: 'பட்டியலில் இல்லையா, அல்லது இரண்டிற்கும் பொருந்துகிறதா?',
-      lead: 'இடத்தையும் மக்களையும் பற்றிச் சில வரிகள் எழுதுங்கள். ஓர் அமைப்பைப் பரிந்துரைக்கிறோம்; பொருந்தாது என்றால் அதையும் சொல்கிறோம்.',
+      title: 'உங்கள் இடம் இந்தப் பட்டியலில் இல்லையா?',
+      lead: 'இடத்தையும் மக்களையும் பற்றிச் சில வரிகள் எழுதுங்கள். அதற்குப் பொருத்தமான அமைப்பைப் பரிந்துரைக்கிறோம்.',
     },
   },
 };

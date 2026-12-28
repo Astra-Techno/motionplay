@@ -30,7 +30,8 @@ how to become a customer or partner, and then sends an enquiry. Not a children's
   clip that somebody asked for.
 - The Android app holds all games and runs without internet once installed. The TV and the phone need
   the same Wi-Fi network, not the internet. Android 8 or newer, ARM devices. iPhones: browser only.
-- One player at a time; others watch. About 3 by 3 metres of free floor, the camera about 2.5 metres
+- One player at a time; others watch from behind a line, outside the marked floor. Only the player
+  stands inside it. About 3 by 3 metres of free floor, the camera about 2.5 metres
   from the player at chest height, light from the front.
 - Six experiences: **Skybound** (adventure run: jump, squat, step aside; 60-second rounds in party
   mode), **Wall Volley** (volleyball against a wall, two-minute rounds), **Six Ball Challenge**
@@ -53,9 +54,17 @@ how to become a customer or partner, and then sends an enquiry. Not a children's
 - **Arena:** projection of 100 to 150 inches, portable screen, camera, sound; darkened or shaded
   place; about 5 x 6 m.
 - **Mega:** modular LED wall, professional installation, computer; planned for each site.
+- Planning values used on the pages, **to be confirmed by the owner**: Station set up by one person in
+  under an hour, on one ordinary socket; Arena by two people in a few hours, on two sockets of one
+  circuit; Mega from about 6 x 8 m; two to three minutes for each turn, so 20 to 30 turns in an hour
+  without gaps; about 3 x 5 m of workshop and about two weeks for a partner's trial. The home page
+  calls the setup row "planning value".
 - Business models, licences, prices, support: "proposed", "in preparation", "agreed case by case".
 - Only the TV with a phone as camera has been tried on real devices by the maker. Projector, LED and
-  other cameras are designed for, not yet verified.
+  other cameras are designed for, not yet verified. This stands in full on `/hardware/`,
+  `/technology/`, `/business/` and `/business/installation/`; other pages say only "Proposed
+  configurations. Projection and LED are confirmed after a site check."
+- Screens controlled by gestures and contests under a customer's name: only "on request".
 
 ## Never
 
@@ -69,16 +78,16 @@ online payment, remote management, analytics, a distributor portal, more than on
 
 ## Pages
 
-| Address | Page | Content file |
-| --- | --- | --- |
-| `/` | Home, ten sections | `content/home.ts` |
-| `/solutions/schools/` `play-areas/` `malls/` `events/` `corporate/` `home/` | Industry pages | `content/solutions/*.ts` |
-| `/experiences/` | All six, and the live demonstrations | `content/experiences.ts` |
-| `/experiences/<skybound, cricket, wall-volley, brain-jump, dance-twin, dance-studio>/` | One experience | same |
-| `/demos/dance/` `gestures/` `challenge/` `room/` `planner/` `class/` `party-page/` | Live demonstrations and tools | `demos/words/` |
-| `/technology/` | Technology | `content/technology.ts` |
-| `/business/` | Start a business: models compared | `content/business.ts` |
-| `/business/event-partner/` `operator/` `distributor/` `installation/` `international/` | Partner pages | same |
-| `/business/calculator/` | Revenue calculator | `content/calculator.ts` |
-| `/hardware/` | The three configurations in detail | `content/hardware.ts` |
-| `/about/` `/contact/` `/download/` `/privacy/` `/camera-privacy/` `/terms/` `/safety/` | Trust | `content/about.ts`, `contact.ts`, `legal.ts` |
+| Address                                                                                | Page                                 | Content file                                 |
+| -------------------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------- |
+| `/`                                                                                    | Home, ten sections                   | `content/home.ts`                            |
+| `/solutions/schools/` `play-areas/` `malls/` `events/` `corporate/` `home/`            | Industry pages                       | `content/solutions/*.ts`                     |
+| `/experiences/`                                                                        | All six, and the live demonstrations | `content/experiences.ts`                     |
+| `/experiences/<skybound, cricket, wall-volley, brain-jump, dance-twin, dance-studio>/` | One experience                       | same                                         |
+| `/demos/dance/` `gestures/` `challenge/` `room/` `planner/` `class/` `party-page/`     | Live demonstrations and tools        | `demos/words/`                               |
+| `/technology/`                                                                         | Technology                           | `content/technology.ts`                      |
+| `/business/`                                                                           | Start a business: models compared    | `content/business.ts`                        |
+| `/business/event-partner/` `operator/` `distributor/` `installation/` `international/` | Partner pages                        | same                                         |
+| `/business/calculator/`                                                                | Revenue calculator                   | `content/calculator.ts`                      |
+| `/hardware/`                                                                           | The three configurations in detail   | `content/hardware.ts`                        |
+| `/about/` `/contact/` `/download/` `/privacy/` `/camera-privacy/` `/terms/` `/safety/` | Trust                                | `content/about.ts`, `contact.ts`, `legal.ts` |

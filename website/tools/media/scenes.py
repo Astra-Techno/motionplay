@@ -222,15 +222,15 @@ def schools():
         for y in (-2.0, -5.0):
             box((1.5, 0.3, 0.05), (x, y, h - 0.06), mat('#ffffff', glow=2.4), 0.004)
             area((x, y, h - 0.09), (x, y, 0), 34, (1.5, 0.3), '#fff8ee')
-    world('park', 1.0, 60)
-    area((x0 - 0.8, -4.5, 2.1), (1.5, -3.2, 0.4), 620, (7.6, 2.0), '#fff3df')
+    world('park', 0.5, 60)
+    area((x0 - 0.8, -4.5, 2.1), (1.5, -3.2, 0.4), 760, (7.6, 2.0), '#fff3df')
     out = [
         (cast('boy'), jump(58, 60), dict(at=(-0.35, -2.75, 0), turn=184, up=0.17)),
         (cast('girl'), lean(-1, 18), dict(at=(1.1, -2.8, 0), turn=178)),
-        (cast('girl', hair='braid01'), floor_sit((10, 0), 'clap'), dict(at=(-0.95, -4.25, 0), turn=172, hips=0.13)),
-        (cast('boy', hair='short03'), floor_sit((-8, 0)), dict(at=(0.0, -4.55, 0), turn=184, hips=0.13)),
-        (cast('girl', hair='bob01'), floor_sit((6, -4), 'up'), dict(at=(0.95, -4.35, 0), turn=190, hips=0.13)),
-        (cast('boy', hair='short04'), floor_sit((-14, 0)), dict(at=(1.85, -4.15, 0), turn=196, hips=0.13)),
+        (cast('girl', hair='rehmanpolanski_hair_bun_brown'), floor_sit((10, 0), 'clap'), dict(at=(-0.95, -4.25, 0), turn=172, hips=0.115)),
+        (cast('boy', hair='short03'), floor_sit((-8, 0)), dict(at=(0.0, -4.55, 0), turn=184, hips=0.115)),
+        (cast('girl', hair='bob01'), floor_sit((6, -4), 'up'), dict(at=(0.95, -4.35, 0), turn=190, hips=0.115)),
+        (cast('boy', hair='short04'), floor_sit((-14, 0)), dict(at=(1.85, -4.15, 0), turn=196, hips=0.115)),
         (cast('cream_woman', top='#40607a', legs='#20262f', hair='rehmanpolanski_hair_bun_brown'), tablet((-10, 4)), dict(at=(2.55, -1.75, 0), turn=-52)),
     ]
     settle_all(out)
@@ -363,9 +363,9 @@ def malls():
     out = [
         (cast('navy_man', top='#e6ebf2'), __import__('configs').bat(), dict(at=(0.95, -2.6, 0), turn=236)),
         (cast('grey_man', drape=False), stand(3, (-10, -4), True), dict(at=(-2.95, -5.7, 0), turn=164)),
-        (cast('cream_woman', drape=False), drink((8, -4)), dict(at=(-2.2, -5.95, 0), turn=180)),
+        (cast('cream_woman', hair='bob01'), stand(3, (10, -4)), dict(at=(-2.2, -5.95, 0), turn=180)),
         (cast('boy', top='#4f7ea1', drape=False), point((0, -8)), dict(at=(-1.5, -5.6, 0), turn=172)),
-        (cast('teal_woman', drape=False), cheer(-1), dict(at=(2.2, -5.65, 0), turn=190)),
+        (cast('teal_woman'), cheer(-1), dict(at=(2.2, -5.65, 0), turn=190)),
         (cast('shirt_man'), pocket((12, -4)), dict(at=(2.95, -5.9, 0), turn=202)),
         (cast('wine_woman', drape=False), stand(3, (-14, 0)), dict(at=(3.8, -6.6, 0), turn=196)),
         (cast('suit_man'), stand(-2, (24, 0)), dict(at=(-6.3, -4.1, 0), turn=120)),

@@ -62,7 +62,7 @@ $number = static fn(string $k, mixed $v) => $v === null ? 'none' : (in_array($k,
       </form>
       <ol class="history">
         <?php foreach ($events as $e): ?>
-          <li class="k-<?= $h($e['kind']) ?>"><p><?= nl2br($h($e['words'])) ?></p><small><?= $h($e['person'] ?? ($e['user_id'] === null && !in_array($e['kind'], ['created', 'spam'], true) ? 'Somebody who has left' : 'Website')) ?>, <?= View::ago($e['created_at']) ?></small></li>
+          <li class="k-<?= $h($e['kind']) ?>"><p><?= nl2br($h($e['words'])) ?></p><small><?= $h($e['person'] ?? ($e['user_id'] === null && !in_array($e['kind'], ['created', 'spam', 'changed'], true) ? 'Somebody who has left' : 'Website')) ?>, <?= View::ago($e['created_at']) ?></small></li>
         <?php endforeach ?>
       </ol>
     </section>

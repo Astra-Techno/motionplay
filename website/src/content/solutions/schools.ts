@@ -5,7 +5,7 @@ export const schools: Local<SolutionText> = {
   en: {
     hero: {
       title: 'Learning that gets the whole class on its feet',
-      lead: 'Maths and language practice in front of an ordinary TV. Students answer in Tamil or English by walking to the right board and raising a hand.',
+      lead: 'Maths and language practice in front of an ordinary TV. Questions appear in Tamil or English. Students answer by walking to the right board and raising a hand.',
       alt: 'A classroom with a learning activity on a large screen',
     },
     problem: {
@@ -19,7 +19,7 @@ export const schools: Local<SolutionText> = {
         },
         {
           name: 'Questions from the teacher',
-          text: 'Five of your own, typed in a few minutes, for today’s lesson or for older students.',
+          text: 'Five of your own, typed on this website in a few minutes, for today’s lesson or for older students.',
         },
         {
           name: 'No loss, no ranking',
@@ -48,7 +48,10 @@ export const schools: Local<SolutionText> = {
         ['Camera', 'An Android phone on a stand, at chest height'],
         ['Free floor', 'About 3 by 3 metres without bags and desks; the class stays behind a line'],
         ['Light', 'From the front, with no bright window behind the student'],
-        ['Network', 'Both devices on the same Wi-Fi. No internet during lessons'],
+        [
+          'Network',
+          'Both devices on the same Wi-Fi. The 217 ready questions need no internet; your own five open in a browser',
+        ],
         ['Supervision', 'A teacher is present and starts the activity with the remote control'],
       ],
     },
@@ -63,7 +66,7 @@ export const schools: Local<SolutionText> = {
         ],
         [
           'Institutional licence',
-          'The software for an agreed number of rooms per school year, for schools with their own TVs',
+          'The software for an agreed number of rooms per school year. Needs Android TV, or an Android TV device on any TV with HDMI, and an Android phone; both Android 8 or newer',
         ],
         [
           'Complete installation',
@@ -76,15 +79,15 @@ export const schools: Local<SolutionText> = {
       list: [
         {
           q: 'Does it improve learning results?',
-          a: 'We make no such claim. There is no study on {brand} yet. We welcome schools that want to look into the effect with us.',
+          a: '{brand} is an activity for practice, not a proven teaching method, and has not been studied yet. We welcome schools that want to look into its effect with us.',
         },
         {
           q: 'Does it follow our syllabus?',
-          a: 'The ready questions cover general basics and are not tied to a board’s syllabus. Adapting content to a syllabus is something we discuss with each school.',
+          a: 'The ready questions cover general basics and are not tied to a board’s syllabus. Adapting content to a syllabus is something we discuss with each school. A teacher should look through the questions before the first lesson; a formal review is still to come.',
         },
         {
-          q: 'Is this the finished product?',
-          a: 'The software is a preview build. We have tried it on a TV with a phone as the camera. A demonstration shows you how it does in your own classroom.',
+          q: 'Which version would we use?',
+          a: 'Today’s version is a preview build for demonstrations and agreed trials. You see it in your own classroom before you decide.',
         },
       ],
     },
@@ -96,7 +99,7 @@ export const schools: Local<SolutionText> = {
   ta: {
     hero: {
       title: 'முழு வகுப்பையும் எழுந்து இயங்க வைக்கும் கற்றல்',
-      lead: 'சாதாரண டிவியின் முன் கணித, மொழிப் பயிற்சி. மாணவர்கள் சரியான பலகைக்கு நடந்து சென்று கையை உயர்த்தி, தமிழில் அல்லது ஆங்கிலத்தில் பதிலளிக்கிறார்கள்.',
+      lead: 'சாதாரண டிவியின் முன் கணித, மொழிப் பயிற்சி. கேள்விகள் தமிழில் அல்லது ஆங்கிலத்தில் தோன்றும். மாணவர்கள் சரியான பலகைக்கு நடந்து சென்று கையை உயர்த்திப் பதிலளிக்கிறார்கள்.',
       alt: 'பெரிய திரையில் கற்றல் செயல்பாடு உள்ள வகுப்பறை',
     },
     problem: {
@@ -110,7 +113,7 @@ export const schools: Local<SolutionText> = {
         },
         {
           name: 'ஆசிரியரின் கேள்விகள்',
-          text: 'இன்றைய பாடத்திற்கோ மேல் வகுப்புகளுக்கோ, சில நிமிடங்களில் தட்டச்சு செய்யும் ஐந்து சொந்தக் கேள்விகள்.',
+          text: 'இன்றைய பாடத்திற்கோ மேல் வகுப்புகளுக்கோ, இந்த இணையதளத்தில் சில நிமிடங்களில் தட்டச்சு செய்யும் ஐந்து சொந்தக் கேள்விகள்.',
         },
         {
           name: 'தோல்வி இல்லை, தரவரிசை இல்லை',
@@ -139,7 +142,10 @@ export const schools: Local<SolutionText> = {
         ['கேமரா', 'தாங்கியில் ஓர் Android ஃபோன், மார்பளவு உயரத்தில்'],
         ['காலி இடம்', 'பைகளும் மேசைகளும் இல்லாமல் சுமார் 3 x 3 மீட்டர்; வகுப்பு ஒரு கோட்டிற்குப் பின்னால் நிற்கும்'],
         ['வெளிச்சம்', 'முன்பக்கமிருந்து; மாணவருக்குப் பின்னால் பிரகாசமான சன்னல் இல்லாமல்'],
-        ['நெட்வொர்க்', 'இரு சாதனங்களும் ஒரே Wi-Fi-இல். பாடத்தின்போது இணையம் தேவையில்லை'],
+        [
+          'நெட்வொர்க்',
+          'இரு சாதனங்களும் ஒரே Wi-Fi-இல். 217 ஆயத்தக் கேள்விகளுக்கு இணையம் தேவையில்லை; உங்கள் சொந்த ஐந்து கேள்விகள் உலாவியில் திறக்கும்',
+        ],
         ['மேற்பார்வை', 'ஆசிரியர் உடனிருந்து, ரிமோட் மூலம் செயல்பாட்டைத் தொடங்குவார்'],
       ],
     },
@@ -150,11 +156,11 @@ export const schools: Local<SolutionText> = {
         ['பள்ளி டெமோ', 'உபகரணங்களுடன் ஒரு வருகை; ஒரு வகுப்பிற்கும் அதன் ஆசிரியர்களுக்கும்'],
         [
           'செயல்பாட்டு நாள்',
-          'ஒரு நாளுக்கு உபகரணங்களும் இயக்குநரும், பல வகுப்புகளுக்கு; உதாரணமாக அறிவியல் நாளில் அல்லது கோடை முகாமில்',
+          'ஒரு நாளுக்கு உபகரணங்களும் ஆபரேட்டரும், பல வகுப்புகளுக்கு; உதாரணமாக அறிவியல் நாளில் அல்லது கோடை முகாமில்',
         ],
         [
           'நிறுவன உரிமம்',
-          'ஒப்புக்கொண்ட அறைகளுக்கு, கல்வியாண்டு அடிப்படையில் மென்பொருள்; சொந்த டிவி உள்ள பள்ளிகளுக்கு',
+          'ஒப்புக்கொண்ட அறைகளுக்கு, கல்வியாண்டு அடிப்படையில் மென்பொருள். தேவையானவை: Android TV, அல்லது HDMI உள்ள எந்த டிவியிலும் ஓர் Android TV சாதனம்; ஓர் Android ஃபோன்; இரண்டிலும் Android 8 அல்லது புதியது',
         ],
         ['முழுமையான நிறுவல்', 'உபகரணங்கள், அமைத்தல், ஆசிரியர்களுக்கான அறிமுகம்; உரிமத்துடன்'],
       ],
@@ -164,15 +170,15 @@ export const schools: Local<SolutionText> = {
       list: [
         {
           q: 'இது கற்றல் முடிவுகளை மேம்படுத்துமா?',
-          a: 'அப்படி ஓர் உறுதியை நாங்கள் தரவில்லை. {brand} பற்றி இன்னும் ஆய்வு எதுவும் இல்லை. இதன் விளைவை எங்களுடன் ஆராய விரும்பும் பள்ளிகளை வரவேற்கிறோம்.',
+          a: '{brand} ஒரு பயிற்சிச் செயல்பாடு; நிரூபிக்கப்பட்ட கற்பித்தல் முறை அல்ல, இன்னும் ஆய்வு செய்யப்படவும் இல்லை. இதன் விளைவை எங்களுடன் ஆராய விரும்பும் பள்ளிகளை வரவேற்கிறோம்.',
         },
         {
           q: 'எங்கள் பாடத்திட்டத்தைப் பின்பற்றுகிறதா?',
-          a: 'ஆயத்தக் கேள்விகள் பொதுவான அடிப்படைகளைப் பற்றியவை; எந்த வாரியத்தின் பாடத்திட்டத்துடனும் இணைக்கப்படவில்லை. பாடத்திட்டத்திற்கு ஏற்ப மாற்றுவது பற்றி ஒவ்வொரு பள்ளியுடனும் பேசலாம்.',
+          a: 'ஆயத்தக் கேள்விகள் பொதுவான அடிப்படைகளைப் பற்றியவை; எந்த வாரியத்தின் பாடத்திட்டத்துடனும் இணைக்கப்படவில்லை. பாடத்திட்டத்திற்கு ஏற்ப மாற்றுவது பற்றி ஒவ்வொரு பள்ளியுடனும் பேசலாம். முதல் பாடவேளைக்கு முன் ஓர் ஆசிரியர் கேள்விகளைப் பார்வையிட வேண்டும்; முறையான சரிபார்ப்பு இனிமேல்தான் நடைபெறும்.',
         },
         {
-          q: 'இது முழுமையடைந்த தயாரிப்பா?',
-          a: 'மென்பொருள் ஒரு முன்னோட்டப் பதிப்பு. ஃபோனைக் கேமராவாகக் கொண்ட டிவியில் பயன்படுத்திப் பார்த்துள்ளோம். உங்கள் வகுப்பறையில் எப்படி இயங்குகிறது என்பதை ஒரு டெமோ காட்டும்.',
+          q: 'எந்தப் பதிப்பைப் பயன்படுத்துவோம்?',
+          a: 'இன்றைய பதிப்பு டெமோக்களுக்கும் ஒப்புக்கொண்ட சோதனைகளுக்குமான முன்னோட்டப் பதிப்பு. முடிவு செய்யும் முன் உங்கள் வகுப்பறையிலேயே அதைப் பார்க்கலாம்.',
         },
       ],
     },

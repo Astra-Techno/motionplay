@@ -187,7 +187,7 @@ export const calculatorText: Local<CalculatorText> = {
     },
     form: {
       title: 'Go through these figures with us',
-      lead: 'Your calculation goes with the enquiry, and we tell you openly what we can confirm and what has to be tried first.',
+      lead: 'Your calculation goes with the enquiry. We review it with you and suggest a first step.',
     },
     sentence: {
       surplus:
@@ -199,7 +199,7 @@ export const calculatorText: Local<CalculatorText> = {
   ta: {
     hero: {
       title: 'எதையும் வாங்கும் முன் தொழிலைக் கணக்கிட்டுப் பாருங்கள்',
-      lead: 'உங்கள் விலை, வருகை, செலவுகளை உள்ளிடுங்கள். கேள்வியை அனுப்பும் வரை அவை உங்கள் உலாவியிலேயே இருக்கும்.',
+      lead: 'உங்கள் விலை, வருகை, செலவுகளை உள்ளிடுங்கள். கோரிக்கையை அனுப்பும் வரை அவை உங்கள் உலாவியிலேயே இருக்கும்.',
     },
     models: {
       label: 'எந்தத் தொழிலைப் பற்றி யோசிக்கிறீர்கள்?',
@@ -215,7 +215,7 @@ export const calculatorText: Local<CalculatorText> = {
           line: 'ஒரே உபகரணத் தொகுப்பு, நிகழ்ச்சிக்கு இவ்வளவு என்ற கட்டணத்தில்',
           fields: {
             price: { name: 'ஒரு நிகழ்ச்சிக்கான கட்டணம்' },
-            staff: { name: 'இயக்குநர்கள், உதவியாளர்கள்' },
+            staff: { name: 'ஆபரேட்டர்கள், உதவியாளர்கள்' },
             venue: { name: 'உபகரணங்களை வைக்கும் இடம்' },
             other: { name: 'போக்குவரத்து, பிற செலவுகள்' },
           },
@@ -229,18 +229,18 @@ export const calculatorText: Local<CalculatorText> = {
             stations: { name: 'ஒரே நேரத்தில் பயன்படும் தொகுப்புகள்' },
             sessionsPerDay: { name: 'ஒரு தொகுப்பில் நாளொன்றுக்குக் கட்டண அமர்வுகள்' },
             daysPerMonth: { name: 'மாதத்தில் பள்ளி நாட்கள்' },
-            staff: { name: 'இயக்குநர்கள், பயிற்றுநர்கள்' },
+            staff: { name: 'ஆபரேட்டர்கள், பயிற்றுநர்கள்' },
             venue: { name: 'அலுவலகம் அல்லது வைப்பிடம்' },
             other: { name: 'போக்குவரத்து, பிற செலவுகள்' },
           },
           sales: 'அமர்வுகளில்',
         },
         'mall-attraction': {
-          name: 'வணிக வளாக ஈர்ப்பு',
+          name: 'வணிக வளாகப் பொழுதுபோக்கு',
           line: 'வளாகத்தின் வாடகை இடத்தில் கட்டணச் சுற்றுகள்',
           fields: {
             venue: { name: 'வளாகத்திற்கான வாடகை அல்லது வருவாய்ப் பங்கு' },
-            staff: { name: 'இயக்குநர்கள், எல்லா நேரப் பணிகளுக்கும்' },
+            staff: { name: 'ஆபரேட்டர்கள், எல்லா நேரப் பணிகளுக்கும்' },
           },
           sales: 'சுற்றுகளில்',
         },
@@ -332,7 +332,7 @@ export const calculatorText: Local<CalculatorText> = {
     },
     form: {
       title: 'இந்த எண்களை எங்களுடன் சேர்ந்து பாருங்கள்',
-      lead: 'உங்கள் கணக்கீடு கேள்வியுடன் சேர்ந்து வரும். எதை உறுதியாகச் சொல்ல முடியும், எதை முதலில் முயன்று பார்க்க வேண்டும் என்பதை வெளிப்படையாகச் சொல்வோம்.',
+      lead: 'உங்கள் கணக்கீடும் இந்தக் கோரிக்கையுடன் அனுப்பப்படும். அதை உங்களுடன் சேர்ந்து பார்த்து, முதல் படியைப் பரிந்துரைக்கிறோம்.',
     },
     sentence: {
       surplus:

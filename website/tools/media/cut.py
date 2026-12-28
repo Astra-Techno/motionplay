@@ -44,7 +44,7 @@ def encode(frames, path, w, h, most, fps=FPS):
     for k in (1, 2):
         cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', '-',
                '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-               '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-b:v', str(int(rate)), '-maxrate', str(int(rate * 1.8)), '-bufsize', str(int(rate * 3)),
+               '-c:v', 'libx264', '-preset', 'veryslow', '-profile:v', 'high', '-b:v', str(int(rate)), '-maxrate', str(int(rate * 1.8)), '-bufsize', str(int(rate * 3)),
                '-g', str(fps * 2), '-pass', str(k), '-passlogfile', '/tmp/mp-pass', '-an', '-movflags', '+faststart']
         p = subprocess.Popen(cmd + (['-f', 'null', '/dev/null'] if k == 1 else [str(path)]), stdin=subprocess.PIPE)
         if raw is not None:
@@ -86,8 +86,8 @@ def film(name, folder, first, count, poster=None, cx=0.5, cy=0.5, melt=18):
 def still(name, im, size=None, cx=0.5, cy=0.5):
     im = im if isinstance(im, Image.Image) else Image.open(im)
     w, h = size or im.size
-    webp(fit(im, w, h, cx, cy), MEDIA / f'{name}.webp', 82, 420_000)
-    webp(fit(im, 800, round(800 * h / w), cx, cy), MEDIA / f'{name}-800.webp', 80, 120_000)
+    webp(fit(im, w, h, cx, cy), MEDIA / f'{name}.webp', 88, 330_000)
+    webp(fit(im, 800, round(800 * h / w), cx, cy), MEDIA / f'{name}-800.webp', 84, 90_000)
 
 
 def hero(folder, melt=30, poster=None):
@@ -101,7 +101,7 @@ def hero(folder, melt=30, poster=None):
     webp(tall(p), MEDIA / 'hero-tall.webp', 80, 220_000)
 
 
-TALL = (900, 140, 1920, 1500)
+TALL = (880, 140, 1900, 1500)
 
 
 def share(name, im, cx=0.5, cy=0.5):

@@ -5,12 +5,12 @@ export const events: Local<SolutionText> = {
   en: {
     hero: {
       title: 'Portable entertainment that guests take part in',
-      lead: 'For weddings, birthdays, company evenings and exhibitions. Nobody needs practice before the first turn.',
+      lead: 'For weddings, birthdays, company evenings and exhibitions. One guest plays while the others watch and cheer, and nobody needs practice.',
       alt: 'An event hall with a projected interactive game and guests around it',
     },
     problem: {
-      title: 'Between the programme points, guests wait.',
-      text: 'A band, a speaker or a magician needs the attention of the whole hall at a fixed hour. The time before and after belongs to nobody.',
+      title: 'Keep guests entertained between speeches, music and dinner.',
+      text: 'A band, a speaker or a magician needs the attention of the whole hall at a fixed hour. The time before and after is often empty.',
       answer:
         'This set runs beside your programme and stops when the speeches begin. An operator looks after it until it is packed again.',
       points: [
@@ -28,21 +28,21 @@ export const events: Local<SolutionText> = {
         },
         {
           name: 'Exhibitions and launches',
-          text: 'A loop that runs without a host, under your logo: demonstration play, a round for whoever steps in, then the next visitor.',
+          text: 'A loop that needs no host at the controls: demonstration play, a round for whoever steps in, then the next visitor, all under your logo. One person watches the floor.',
         },
       ],
     },
     experiences: {
-      title: 'Cricket with a score, and a dance clip to keep',
+      title: 'Cricket for the contest, dance for everybody',
       why: [
         'Six balls for each guest, in a game that most Indian guests know. The best score of the evening is the target for the next one.',
-        'A character copies the dancer. If they ask for it, 15, 30 or 60 seconds are saved as a clip.',
+        'A character copies the dancer. On devices that support recording, guests can ask for a clip of 15, 30 or 60 seconds; we confirm this for your set beforehand.',
         'For younger guests with energy to spare, away from the dining tables.',
       ],
     },
     setup: {
       title: 'A set that is built up in the hall',
-      text: 'We propose the {brand} Arena, with projection onto a free-standing screen, and try it in your kind of hall before we confirm it. In daylight or a small room a TV on a stand is better; that set we have tried ourselves.',
+      text: 'We propose the {brand} Arena, with projection onto a free-standing screen, confirmed after a check of your hall. In daylight or a small room a TV on a stand is better.',
       alt: 'A free-standing projection screen with a projector and a camera',
       rows: [
         ['Display', 'Projection of 100 to 150 inches, or a TV of up to 65 inches'],
@@ -55,7 +55,7 @@ export const events: Local<SolutionText> = {
         ],
         [
           'Clothes and floor',
-          'Long garments and high heels call for dancing, not for the run. A taped line keeps chairs and serving staff clear',
+          'Dancing suits formal clothes best. Loose garments are tucked in, and high heels come off before playing. A taped line keeps chairs and serving staff clear',
         ],
       ],
     },
@@ -78,7 +78,7 @@ export const events: Local<SolutionText> = {
         },
         {
           q: 'How do guests receive their dance clip?',
-          a: 'It is saved on the device that ran the studio, and handed over from there. With a TV and a phone as its camera, the clip shows only the character; to be in it themselves, guests dance in front of the phone or tablet that runs the studio. Everybody in the picture must agree first, and a parent for every child.',
+          a: 'Where the set supports recording, the clip is saved on the device that ran the studio and handed over from there. With a TV and a phone as its camera, the clip shows only the character; to be in it themselves, guests dance in front of the phone or tablet that runs the studio. Everybody in the picture must agree first, and a parent for every child.',
         },
         {
           q: 'Which music may we use?',
@@ -89,27 +89,27 @@ export const events: Local<SolutionText> = {
           a: 'Not in daylight, wind or rain. A covered place after dark may work, but we would look at it first.',
         },
         {
-          q: 'Is this the finished product?',
-          a: 'The software is a preview build, and we say so before you book. Ask for a demonstration before you promise it to your guests.',
+          q: 'Which version would we use?',
+          a: 'Today’s version is a preview build for demonstrations and agreed trials. You see it in a demonstration before you book.',
         },
       ],
     },
     form: {
       title: 'Ask about your date',
-      lead: 'Give us the day, the town, the occasion and the number of guests. We tell you what suits the hall, and also what does not.',
+      lead: 'Give us the day, the town, the occasion and the number of guests. We recommend the set that suits the hall.',
     },
   },
   ta: {
     hero: {
       title: 'விருந்தினர்கள் பங்கேற்கும் நடமாடும் பொழுதுபோக்கு',
-      lead: 'திருமணம், பிறந்தநாள், நிறுவன விழா, கண்காட்சி ஆகியவற்றிற்கு. விளையாட முன்பயிற்சி தேவையில்லை.',
+      lead: 'திருமணம், பிறந்தநாள், நிறுவன விழா, கண்காட்சி ஆகியவற்றிற்கு. ஒருவர் விளையாட, மற்றவர்கள் பார்த்து உற்சாகப்படுத்துகிறார்கள்; முன்பயிற்சி தேவையில்லை.',
       alt: 'திரையில் ஊடாடும் விளையாட்டும் சுற்றிலும் விருந்தினர்களும் உள்ள மண்டபம்',
     },
     problem: {
-      title: 'நிகழ்ச்சிகளுக்கு இடையில் விருந்தினர்கள் காத்திருக்கிறார்கள்.',
-      text: 'இசைக்குழுவுக்கும் பேச்சாளருக்கும் குறிப்பிட்ட நேரத்தில் மண்டபம் முழுவதன் கவனமும் தேவை. அதற்கு முன்னும் பின்னும் உள்ள நேரம் யாருக்கும் உரியதாக இல்லை.',
+      title: 'உரைகள், இசை, விருந்துக்கு இடையிலும் விருந்தினர்களை உற்சாகமாக வைத்திருங்கள்.',
+      text: 'இசைக்குழுவுக்கும் பேச்சாளருக்கும் குறிப்பிட்ட நேரத்தில் மண்டபம் முழுவதன் கவனமும் தேவை. அதற்கு முன்னும் பின்னும் உள்ள நேரம் பெரும்பாலும் வெறுமையாகவே கழிகிறது.',
       answer:
-        'இந்தத் தொகுப்பு உங்கள் நிகழ்ச்சியுடன் நடக்கும்; உரைகள் தொடங்கும்போது நிற்கும். மீண்டும் எடுத்துச் செல்லும் வரை ஓர் இயக்குநர் கவனித்துக்கொள்வார்.',
+        'இந்தத் தொகுப்பு உங்கள் நிகழ்ச்சியுடன் நடக்கும்; உரைகள் தொடங்கும்போது நிற்கும். மீண்டும் எடுத்துச் செல்லும் வரை ஓர் ஆபரேட்டர் கவனித்துக்கொள்வார்.',
       points: [
         {
           name: 'திருமணங்கள்',
@@ -125,21 +125,21 @@ export const events: Local<SolutionText> = {
         },
         {
           name: 'கண்காட்சிகளும் அறிமுகங்களும்',
-          text: 'உங்கள் சின்னத்துடன், தொகுப்பாளர் இல்லாமல் இயங்கும் சுழற்சி: செயல்விளக்கம், உள்ளே வருபவருக்கு ஒரு சுற்று, பிறகு அடுத்தவர்.',
+          text: 'யாரும் இயக்கத் தேவையில்லாத சுழற்சி: செயல்விளக்கம், உள்ளே வருபவருக்கு ஒரு சுற்று, பிறகு அடுத்தவர்; எல்லாம் உங்கள் சின்னத்துடன். தளத்தை ஒருவர் கவனிப்பார்.',
         },
       ],
     },
     experiences: {
-      title: 'புள்ளிகளுடன் கிரிக்கெட், நினைவாக ஒரு நடனக் காணொளி',
+      title: 'போட்டிக்குக் கிரிக்கெட், எல்லோருக்கும் நடனம்',
       why: [
         'ஒவ்வொருவருக்கும் ஆறு பந்துகள். விதிகள் பெரும்பாலானோருக்குத் தெரியும்; அன்றைய சிறந்த புள்ளியே அடுத்தவரின் இலக்கு.',
-        'ஆடுபவரை ஒரு பாத்திரம் பின்பற்றுகிறது. அவர் கேட்டால் மட்டுமே 15, 30 அல்லது 60 விநாடிக் காணொளி சேமிக்கப்படும்.',
+        'ஆடுபவரை ஓர் அனிமேஷன் கதாபாத்திரம் பின்பற்றுகிறது. பதிவு வசதி உள்ள சாதனங்களில், விருந்தினர்கள் 15, 30 அல்லது 60 விநாடிக் காணொளி கேட்கலாம்; உங்கள் தொகுப்பில் அது இயங்குமா என்பதை முன்கூட்டியே உறுதி செய்கிறோம்.',
         'சுறுசுறுப்பான இளைய விருந்தினர்களுக்கு; உணவு மேசைகளிலிருந்து தள்ளி.',
       ],
     },
     setup: {
       title: 'மண்டபத்திலேயே அமைக்கப்படும் தொகுப்பு',
-      text: 'தனித்து நிற்கும் திரையில் புரொஜெக்டர் மூலம் காட்டும் {brand} Arena அமைப்பை முன்மொழிகிறோம்; உங்களுடையதைப் போன்ற மண்டபத்தில் முயன்ற பிறகே உறுதி செய்கிறோம். பகல் வெளிச்சத்திலும் சிறிய அறையிலும் தாங்கியில் வைத்த டிவியே சிறந்தது; அதை நாங்கள் பயன்படுத்திப் பார்த்துள்ளோம்.',
+      text: 'தனித்து நிற்கும் திரையில் புரொஜெக்டர் மூலம் காட்டும் {brand} Arena அமைப்பை முன்மொழிகிறோம்; உங்கள் மண்டபத்தைச் சரிபார்த்த பிறகு உறுதி செய்கிறோம். பகல் வெளிச்சத்திலும் சிறிய அறையிலும் தாங்கியில் வைத்த டிவியே சிறந்தது.',
       alt: 'புரொஜெக்டரும் கேமராவும் கொண்ட தனித்து நிற்கும் திரை',
       rows: [
         ['திரை', '100 முதல் 150 அங்குலப் புரொஜெக்டர் திரை, அல்லது 65 அங்குலம் வரை டிவி'],
@@ -152,7 +152,7 @@ export const events: Local<SolutionText> = {
         ['அமைத்தல்', 'புரொஜெக்டர் தொகுப்பிற்கு இருவர், சில மணி நேரம். மண்டபத்தின் படங்களை முன்கூட்டியே கேட்போம்'],
         [
           'உடையும் தளமும்',
-          'பட்டுச் சேலைக்கும் உயரமான காலணிக்கும் ஓட்டத்தைவிட நடனமே பொருந்தும். நாற்காலிகளும் பரிமாறுபவர்களும் விலகியிருக்கத் தரையில் ஒரு கோடு',
+          'விழா உடைகளுக்கு நடனமே மிகவும் பொருந்தும். தளர்வான உடைகளைச் செருகிக்கொள்ள வேண்டும்; உயரமான காலணிகளை விளையாடும் முன் கழற்ற வேண்டும். நாற்காலிகளும் பரிமாறுபவர்களும் விலகியிருக்கத் தரையில் ஒரு கோடு',
         ],
       ],
     },
@@ -160,7 +160,7 @@ export const events: Local<SolutionText> = {
       title: 'நாள் வாடகை, அல்லது உங்கள் சேவையின் பகுதியாக',
       lead: 'முன்மொழியப்படும் ஏற்பாடுகள். தொலைவு, கால அளவு, அமைப்பு ஆகியவை விலையைத் தீர்மானிக்கும்; விதிமுறைகள் எழுத்து வடிவில் முடிவான பிறகே தேதி உறுதியாகும்.',
       rows: [
-        ['நாள் வாடகை', 'இயக்குநருடன் ஒரு தொகுப்பு; நீங்கள் தேர்ந்தெடுக்கும் விளையாட்டுகள்'],
+        ['நாள் வாடகை', 'ஆபரேட்டருடன் ஒரு தொகுப்பு; நீங்கள் தேர்ந்தெடுக்கும் விளையாட்டுகள்'],
         ['கண்காட்சி அரங்கு', 'கண்காட்சி நாட்கள் முழுவதும் ஒரு தொகுப்பு'],
         ['அறிமுகம் அல்லது பிரசாரம்', 'ஒரு தொகுப்பும், பிராண்டிற்கென உருவாக்க ஒப்புக்கொண்ட உள்ளடக்கமும்'],
         ['ஒருங்கிணைப்பாளர் கூட்டணி', 'தொடர் முன்பதிவுகள், அல்லது உங்கள் குழுவே இயக்கக் கற்கும் ஒரு தொகுப்பு'],
@@ -175,7 +175,7 @@ export const events: Local<SolutionText> = {
         },
         {
           q: 'விருந்தினர்களுக்கு நடனக் காணொளி எப்படிக் கிடைக்கும்?',
-          a: 'Studio இயங்கிய சாதனத்தில் சேமித்து அங்கிருந்து தரப்படும். டிவிக்கு ஃபோன் கேமராவாக இருக்கும்போது காணொளியில் பாத்திரம் மட்டுமே இருக்கும்; தாங்களும் இடம்பெற விரும்புபவர்கள் Studio இயங்கும் ஃபோன் அல்லது டேப்லெட்டின் முன் ஆட வேண்டும். படத்தில் உள்ள எல்லோரும் முதலில் ஒப்புக்கொள்ள வேண்டும்; குழந்தைக்குப் பெற்றோர் ஒப்புதல் தர வேண்டும்.',
+          a: 'பதிவு வசதி உள்ள தொகுப்பில், Studio இயங்கிய சாதனத்தில் காணொளி சேமிக்கப்பட்டு அங்கிருந்து தரப்படும். டிவிக்கு ஃபோன் கேமராவாக இருக்கும்போது காணொளியில் கதாபாத்திரம் மட்டுமே இருக்கும்; தாங்களும் இடம்பெற விரும்புபவர்கள் Studio இயங்கும் ஃபோன் அல்லது டேப்லெட்டின் முன் ஆட வேண்டும். படத்தில் உள்ள எல்லோரும் முதலில் ஒப்புக்கொள்ள வேண்டும்; குழந்தைக்குப் பெற்றோர் ஒப்புதல் தர வேண்டும்.',
         },
         {
           q: 'எந்த இசையைப் பயன்படுத்தலாம்?',
@@ -186,14 +186,14 @@ export const events: Local<SolutionText> = {
           a: 'பகல் வெளிச்சம், காற்று, மழை ஆகியவற்றில் முடியாது. இருட்டிய பிறகு கூரையுள்ள இடத்தில் சாத்தியமாகலாம்; முதலில் இடத்தைப் பார்க்க வேண்டும்.',
         },
         {
-          q: 'இது முழுமையடைந்த தயாரிப்பா?',
-          a: 'மென்பொருள் ஒரு முன்னோட்டப் பதிப்பு; முன்பதிவுக்கு முன்பே அதைச் சொல்கிறோம். விருந்தினர்களுக்கு வாக்களிக்கும் முன் ஒரு டெமோ கேளுங்கள்.',
+          q: 'எந்தப் பதிப்பைப் பயன்படுத்துவோம்?',
+          a: 'இன்றைய பதிப்பு டெமோக்களுக்கும் ஒப்புக்கொண்ட சோதனைகளுக்குமான முன்னோட்டப் பதிப்பு. முன்பதிவு செய்யும் முன் ஒரு டெமோவில் அதைப் பார்க்கலாம்.',
         },
       ],
     },
     form: {
       title: 'உங்கள் தேதியைப் பற்றிக் கேளுங்கள்',
-      lead: 'நாள், ஊர், நிகழ்ச்சி, விருந்தினர்களின் எண்ணிக்கை ஆகியவற்றைச் சொல்லுங்கள். மண்டபத்திற்கு எது பொருந்தும், எது பொருந்தாது என்பதைச் சொல்கிறோம்.',
+      lead: 'நாள், ஊர், நிகழ்ச்சி, விருந்தினர்களின் எண்ணிக்கை ஆகியவற்றைச் சொல்லுங்கள். மண்டபத்திற்குப் பொருத்தமான தொகுப்பைப் பரிந்துரைக்கிறோம்.',
     },
   },
 };

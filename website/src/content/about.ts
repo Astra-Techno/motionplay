@@ -15,7 +15,6 @@ interface AboutText {
     next: { title: string; list: readonly string[] };
     note: string;
   };
-  readonly claims: { title: string; list: readonly Named[] };
   readonly looking: { title: string; lead: string; list: readonly (Named & { path: string })[] };
   readonly end: { title: string; lead: string };
 }
@@ -23,12 +22,12 @@ interface AboutText {
 /** Recorded in the software; its film stands at the top of the page. */
 export const aboutFilm: ExperienceId = 'wall-volley';
 
-/** Who we are, what stands and what we do not claim. Each fact in one section only. */
+/** Who we are, what stands and what comes next. Each fact in one section only. */
 export const about: Local<AboutText> = {
   en: {
     hero: {
       title: 'Motion-based experiences, developed in Sivakasi',
-      lead: '{company} makes software that turns an ordinary screen and an ordinary camera into something people play with their whole body. We are at an early stage, and this page says what that means.',
+      lead: '{company} develops software that turns an ordinary screen and an ordinary camera into an experience people play with their whole body.',
       alt: 'Wall Volley, recorded in the software: a player returns a ball against a wall of light',
     },
     idea: {
@@ -68,8 +67,7 @@ export const about: Local<AboutText> = {
         list: [
           'Six experiences and an exhibition mode for halls',
           'An Android app for TV and phone, as a preview build',
-          '217 learning questions, and rounds that teachers write themselves',
-          'Tried so far: an Android TV with a phone as its camera',
+          '217 learning questions in the app, and rounds that teachers write on this website',
         ],
       },
       next: {
@@ -82,24 +80,7 @@ export const about: Local<AboutText> = {
           'Licences, remote management and more than one player',
         ],
       },
-      note: 'Apart from the presentation, this is a plan and not a promise. We name dates when a feature can be shown.',
-    },
-    claims: {
-      title: 'What we do not claim',
-      list: [
-        {
-          name: 'That it improves marks or health',
-          text: 'What moving does for learning or fitness has not been studied for {brand}.',
-        },
-        {
-          name: 'That it earns a certain income',
-          text: 'The revenue calculator works with your own assumptions and says so.',
-        },
-        {
-          name: 'That others already vouch for us',
-          text: 'There are no customer logos, awards or certificates here. We will show installations when they exist and their owners agree.',
-        },
-      ],
+      note: 'Planned steps. We name dates when a feature can be shown.',
     },
     looking: {
       title: 'Whom we would like to meet',
@@ -135,7 +116,7 @@ export const about: Local<AboutText> = {
   ta: {
     hero: {
       title: 'உடலசைவால் இயங்கும் அனுபவங்கள், சிவகாசியில் உருவாகின்றன',
-      lead: 'சாதாரணத் திரையையும் சாதாரணக் கேமராவையும், மக்கள் முழு உடலாலும் விளையாடும் ஒன்றாக மாற்றும் மென்பொருளை {company} உருவாக்குகிறது. நாங்கள் தொடக்க நிலையில் இருக்கிறோம்; அதன் பொருள் என்ன என்பதை இந்தப் பக்கம் சொல்கிறது.',
+      lead: 'சாதாரணத் திரையையும் சாதாரணக் கேமராவையும், மக்கள் முழு உடலாலும் விளையாடும் அனுபவமாக மாற்றும் மென்பொருளை {company} உருவாக்குகிறது.',
       alt: 'மென்பொருளில் பதிவு செய்யப்பட்ட Wall Volley: ஒளிரும் சுவரை நோக்கிப் பந்தைத் திருப்பி அடிக்கும் ஒருவர்',
     },
     idea: {
@@ -175,8 +156,7 @@ export const about: Local<AboutText> = {
         list: [
           'ஆறு அனுபவங்களும், அரங்குகளுக்கான கண்காட்சி முறையும்',
           'டிவிக்கும் ஃபோனுக்குமான Android செயலி, முன்னோட்டப் பதிப்பாக',
-          '217 கற்றல் கேள்விகளும், ஆசிரியர்களே எழுதும் சுற்றுகளும்',
-          'இதுவரை முயன்று பார்த்தது: ஃபோனைக் கேமராவாகக் கொண்ட Android டிவி',
+          'செயலியில் 217 கற்றல் கேள்விகள்; இந்த இணையதளத்தில் ஆசிரியர்களே எழுதும் சுற்றுகள்',
         ],
       },
       next: {
@@ -189,24 +169,7 @@ export const about: Local<AboutText> = {
           'உரிமங்கள், தொலை நிர்வாகம், ஒன்றுக்கும் மேற்பட்டவர்கள் விளையாடுதல்',
         ],
       },
-      note: 'அறிமுகத்தைத் தவிர, இது எங்கள் திட்டம்; உறுதிமொழி அல்ல. ஒரு வசதியைக் காட்ட முடிந்த பிறகே அதற்கான தேதியைச் சொல்வோம்.',
-    },
-    claims: {
-      title: 'நாங்கள் சொல்லாதவை',
-      list: [
-        {
-          name: 'மதிப்பெண்ணையோ உடல்நலத்தையோ மேம்படுத்தும் என்று',
-          text: 'அசைவு கற்றலுக்கோ உடற்தகுதிக்கோ என்ன தருகிறது என்பது {brand} தொடர்பாக இன்னும் ஆராயப்படவில்லை.',
-        },
-        {
-          name: 'குறிப்பிட்ட வருமானம் கிடைக்கும் என்று',
-          text: 'வருவாய்க் கணிப்பான் உங்கள் சொந்த அனுமானங்களைக் கொண்டே கணக்கிடுகிறது; அதை அங்கேயே சொல்கிறோம்.',
-        },
-        {
-          name: 'மற்றவர்கள் ஏற்கனவே எங்களுக்குச் சான்று தருகிறார்கள் என்று',
-          text: 'வாடிக்கையாளர் சின்னங்கள், விருதுகள், சான்றிதழ்கள் எதையும் இங்கே காண மாட்டீர்கள். நிறுவல்கள் உருவாகி, உரிமையாளர்கள் சம்மதிக்கும்போது அவற்றைக் காட்டுவோம்.',
-        },
-      ],
+      note: 'திட்டமிட்டுள்ள படிகள். ஒரு வசதியைக் காட்ட முடியும்போது அதற்கான தேதியைச் சொல்வோம்.',
     },
     looking: {
       title: 'நாங்கள் சந்திக்க விரும்புபவர்கள்',
@@ -218,7 +181,7 @@ export const about: Local<AboutText> = {
           path: '/contact/?kind=demo',
         },
         {
-          name: 'இயக்குநர்களும் நிகழ்ச்சி நிறுவனங்களும்',
+          name: 'நிலையம் நடத்துபவர்களும் நிகழ்ச்சி நிறுவனங்களும்',
           text: 'கட்டண நிலையங்களையோ நிகழ்ச்சி வாடகையையோ உங்கள் சேவையில் சேர்க்க.',
           path: '/business/operator/',
         },

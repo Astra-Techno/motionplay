@@ -17,8 +17,12 @@ export function useSite() {
     words: <T>(all: Local<T>) => computed(() => all[lang.value]),
     /** A link to another page, in the language of this one. */
     to: (path: string) => inLang(path, lang.value),
-    /** This page in another language. */
-    as: (other: Lang) => inLang(route.path, other),
+    /** This page in another language, with all that its address carries. */
+    as: (other: Lang) => ({
+      path: inLang(route.path, other),
+      query: route.query,
+      hash: route.hash,
+    }),
   };
 }
 

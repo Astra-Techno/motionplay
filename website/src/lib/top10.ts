@@ -103,6 +103,9 @@ export class EntryError extends Error {
     this.name = 'EntryError';
   }
 }
+/** A round whose answer was lost, and the name it was handed in with: it may be on the list. */
+let doubt = '';
+
 export async function enter(round: Round, text: string): Promise<Top> {
   if (!nameFits(text)) throw new EntryError('name');
   const name = nickname(text);
@@ -127,10 +130,12 @@ export async function enter(round: Round, text: string): Promise<Top> {
     });
     raw = await answer.json();
   } catch {
+    doubt = token + name;
     throw new EntryError('offline');
   }
   if (answer.ok && Array.isArray(raw)) return { list: readList(raw), shared: true };
   if (answer.status === 422 && (raw as { error?: unknown } | null)?.error === 'name')
     throw new EntryError('name');
+  if (answer.status === 422 && doubt === token + name) return loadTop(week, how);
   throw new EntryError(answer.status >= 500 || answer.status === 429 ? 'offline' : 'round');
 }

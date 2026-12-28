@@ -53,6 +53,38 @@ test('set up, enquire, answer', async ({ page }) => {
   if (process.env.SITE_PICTURE) await page.screenshot({ path: process.env.SITE_PICTURE });
 });
 
+test('a new name, colour, number and package reach the pages', async ({ page }) => {
+  await page.goto(server + '/admin/');
+  await page.locator('[name=email]').fill(email);
+  await page.locator('[name=password]').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  const change = async (tab: string, name: string, value: string) => {
+    await page.goto(`${server}/admin/?p=settings&tab=${tab}`);
+    await page.locator(`[name="${name}"]`).fill(value);
+    await page.getByRole('button', { name: 'Save' }).first().click();
+  };
+  await change('brand', 'brand-name', 'Tryname');
+  await change('brand', 'brand-colours-accent', '#0F766E');
+  await change('contact', 'contact-whatsapp', '919876543210');
+  await change('packages', 'station-screen', 'A screen of our own');
+
+  await page.goto(server + '/');
+  await expect(page.locator('header')).toContainText('Tryname');
+  await expect(page.locator('main')).not.toContainText('MotionPlay');
+  await expect(page.locator('footer')).toContainText('Tryname');
+  await expect(page.locator('main')).toContainText('A screen of our own');
+  const accent = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--blue').trim(),
+  );
+  expect(accent.toLowerCase()).toBe('#0f766e');
+  await page.goto(server + '/contact/');
+  await expect(page.locator('a[href^="https://wa.me/919876543210"]').first()).toBeVisible();
+  await page.goto(server + '/hardware/');
+  await expect(page.locator('main')).toContainText('A screen of our own');
+
+  await change('brand', 'brand-name', 'MotionPlay');
+});
+
 test('the weekly challenge asks the server', async ({ page }) => {
   const answers: number[] = [];
   page.on('response', (r) => r.url().includes('/api/top10') && answers.push(r.status()));

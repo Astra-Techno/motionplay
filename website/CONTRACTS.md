@@ -2,11 +2,11 @@
 
 Three parts are built side by side on `feature/premium-business-website`:
 
-| Part | Folders it may change |
-| --- | --- |
-| Front end | `website/src`, `website/tools`, `website/public`, `website/contracts`, `website/site.config.ts`, documents in `website/`, `tests/` |
-| Server and admin | `website/server` only |
-| Films and pictures | `website/media` only (and its own tools in `website/tools/media/`) |
+| Part               | Folders it may change                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Front end          | `website/src`, `website/tools`, `website/public`, `website/contracts`, `website/site.config.ts`, documents in `website/`, `tests/` |
+| Server and admin   | `website/server` only                                                                                                              |
+| Films and pictures | `website/media` only (and its own tools in `website/tools/media/`)                                                                 |
 
 To change something written here, say so first: the others build on it.
 
@@ -21,32 +21,32 @@ JSON in, JSON out, same origin only (`Content-Type: application/json`, and `Orig
 sent). The lists of allowed values and the longest texts are in `contracts/enquiry.json`, the only
 place where they are written.
 
-| Field | Needed | What |
-| --- | --- | --- |
-| `key` | yes | UUID made by the page for this form. The same key twice is the same enquiry: same reference, no second row |
-| `kind` | yes | one of `kinds` |
-| `name` | yes | contact name |
-| `company` | no | company or institution |
-| `category` | yes | one of `categories` (who they are) |
-| `email` | one of the two | |
-| `phone` | one of the two | digits, spaces, `+ ( ) -`; 7 to 15 digits |
-| `country` | yes | ISO 3166-1 alpha-2, capital letters, for example `IN` |
-| `region`, `city` | no | state, city |
-| `existing` | no | their present business |
-| `space` | no | one of `spaces` (square metres: under 10, 10 to 25, 25 to 60, over 60) |
-| `budget` | no | one of `budgets` (rupees: under 2 lakh, 2 to 5, 5 to 15, 15 to 50, over 50 lakh) |
-| `solution` | no | one of `solutions` (what they are interested in) |
-| `timeline` | no | one of `timelines` (months) |
-| `message` | no | |
-| `contactBy` | yes | one of `contactBy`; `email` needs `email`, the other two need `phone` |
-| `consent` | yes | `true`; the server keeps the time and `consentVersion` |
-| `consentVersion` | yes | for example `2026-12` |
-| `lang` | yes | `en` or `ta`; any `xx` later |
-| `page` | yes | address the form stood on, without `?` and `#` |
-| `source` | no | `utm_source/utm_medium/utm_campaign` or the host of the referrer |
-| `calculator` | no | see below |
-| `website` | no | **trap**: people never see it. Filled in: answered like any other, and kept as Spam for 30 days, so a browser that fills it by itself loses nothing |
-| `seconds` | yes | how long the form was open. Under 3: treated as the trap |
+| Field            | Needed         | What                                                                                                                                                |
+| ---------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`            | yes            | UUID made by the page for this form. The same key twice is the same enquiry: same reference, no second row                                          |
+| `kind`           | yes            | one of `kinds`                                                                                                                                      |
+| `name`           | yes            | contact name                                                                                                                                        |
+| `company`        | no             | company or institution                                                                                                                              |
+| `category`       | yes            | one of `categories` (who they are)                                                                                                                  |
+| `email`          | one of the two |                                                                                                                                                     |
+| `phone`          | one of the two | digits, spaces, `+ ( ) -`; 7 to 15 digits                                                                                                           |
+| `country`        | yes            | ISO 3166-1 alpha-2, capital letters, for example `IN`                                                                                               |
+| `region`, `city` | no             | state, city                                                                                                                                         |
+| `existing`       | no             | their present business                                                                                                                              |
+| `space`          | no             | one of `spaces` (square metres: under 10, 10 to 25, 25 to 60, over 60)                                                                              |
+| `budget`         | no             | one of `budgets` (rupees: under 2 lakh, 2 to 5, 5 to 15, 15 to 50, over 50 lakh)                                                                    |
+| `solution`       | no             | one of `solutions` (what they are interested in)                                                                                                    |
+| `timeline`       | no             | one of `timelines` (months)                                                                                                                         |
+| `message`        | no             |                                                                                                                                                     |
+| `contactBy`      | yes            | one of `contactBy`; `email` needs `email`, the other two need `phone`                                                                               |
+| `consent`        | yes            | `true`; the server keeps the time and `consentVersion`                                                                                              |
+| `consentVersion` | yes            | for example `2026-12`                                                                                                                               |
+| `lang`           | yes            | `en` or `ta`; any `xx` later                                                                                                                        |
+| `page`           | yes            | address the form stood on, without `?` and `#`                                                                                                      |
+| `source`         | no             | `utm_source/utm_medium/utm_campaign` or the host of the referrer                                                                                    |
+| `calculator`     | no             | see below                                                                                                                                           |
+| `website`        | no             | **trap**: people never see it. Filled in: answered like any other, and kept as Spam for 30 days, so a browser that fills it by itself loses nothing |
+| `seconds`        | yes            | how long the form was open. Under 3: treated as the trap                                                                                            |
 
 Unknown fields are ignored. Empty texts mean "not given".
 
@@ -57,11 +57,29 @@ Unknown fields are ignored. Empty texts mean "not given".
   "model": "gaming-centre",
   "currency": "INR",
   "scenario": "expected",
-  "inputs": { "investment": 350000, "stations": 1, "price": 100, "sessionsPerDay": 25,
-              "eventsPerMonth": 0, "daysPerMonth": 26, "rental": 0, "staff": 18000, "venue": 15000,
-              "software": 3000, "maintenance": 2000, "marketing": 3000, "other": 2000 },
-  "results": { "monthlyRevenue": 65000, "annualRevenue": 780000, "monthlySurplus": 22000,
-               "annualSurplus": 264000, "breakEvenSessionsPerDay": 16.5, "paybackMonths": 15.9 }
+  "inputs": {
+    "investment": 350000,
+    "stations": 1,
+    "price": 100,
+    "sessionsPerDay": 25,
+    "eventsPerMonth": 0,
+    "daysPerMonth": 26,
+    "rental": 0,
+    "staff": 18000,
+    "venue": 15000,
+    "software": 3000,
+    "maintenance": 2000,
+    "marketing": 3000,
+    "other": 2000
+  },
+  "results": {
+    "monthlyRevenue": 65000,
+    "annualRevenue": 780000,
+    "monthlySurplus": 22000,
+    "annualSurplus": 264000,
+    "breakEvenSessionsPerDay": 16.5,
+    "paybackMonths": 15.9
+  }
 }
 ```
 
@@ -97,8 +115,13 @@ public values:
 
 ```json
 {
-  "brand": { "name": "MotionPlay", "logo": null, "domain": "", "tagline": { "en": "", "ta": "" },
-             "colours": { "accent": "#2563EB", "accent2": "#38BDF8" } },
+  "brand": {
+    "name": "MotionPlay",
+    "logo": null,
+    "domain": "",
+    "tagline": { "en": "", "ta": "" },
+    "colours": { "accent": "#2563EB", "accent2": "#38BDF8" }
+  },
   "company": { "name": "", "place": { "en": "Sivakasi, Tamil Nadu, India", "ta": "" } },
   "contact": { "email": "", "phone": "", "whatsapp": "" },
   "social": { "linkedin": "", "youtube": "", "instagram": "", "facebook": "", "x": "" },
@@ -106,7 +129,8 @@ public values:
   "download": { "url": "", "version": "", "preview": true },
   "hiddenCategories": [],
   "calculator": { "INR": { "gaming-centre": { "investment": 350000 } } },
-  "packages": { "station": { "screen": "", "space": "", "power": "" } }
+  "packages": { "station": { "space": "", "screen": "", "setup": "", "power": "", "needs": "" } },
+  "seo": { "title": { "en": "", "ta": "" }, "about": { "en": "", "ta": "" }, "google": "" }
 }
 ```
 
@@ -136,11 +160,11 @@ GET  /api/top10?week=3&how=moves                                     200 [ {"nam
 
 ## 4. Addresses
 
-| Address | What |
-| --- | --- |
-| `/`, `/solutions/...`, `/experiences/...`, `/technology/`, `/business/...`, `/about/` ... | prerendered pages; Tamil under `/ta/` |
-| `/api/...` | the server, `Cache-Control: no-store` |
-| `/admin/` | the dashboard, `noindex`, no link to it on the site |
+| Address                                                                                   | What                                                |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `/`, `/solutions/...`, `/experiences/...`, `/technology/`, `/business/...`, `/about/` ... | prerendered pages; Tamil under `/ta/`               |
+| `/api/...`                                                                                | the server, `Cache-Control: no-store`               |
+| `/admin/`                                                                                 | the dashboard, `noindex`, no link to it on the site |
 
 On the hosting: what is in `website/dist` and `website/server/public` goes into the public folder;
 everything else of `website/server` lies next to it, outside, with the private settings file.
@@ -159,16 +183,16 @@ missing, so they can come one by one. Pictures are WebP (quality about 80) in tw
 and `name-800.webp`. Films are MP4 (H.264, yuv420p, faststart, no sound), with a poster of the same
 name. No text, logo or name laid over any of them: the page writes its own words in two languages.
 
-| Name | Size | For |
-| --- | --- | --- |
-| `skybound`, `cricket`, `wall-volley`, `brain-jump`, `dance-twin`, `dance-studio` (`.mp4`, `.webp`, `-800.webp`) | 1280x720, 10 to 15 s, up to 2.5 MB; poster 1600x900 | home, experiences, industry pages |
-| `hero.mp4`, `hero.webp` | 1920x1080, 12 to 18 s that loops without a jump, up to 5 MB | home, first screen: the technology in use. The left 45 % is calm, words stand there |
-| `hero-tall.mp4`, `hero-tall.webp` | 900x1200, the same film cut for phones, up to 2.5 MB | home on a phone; the lower half is calm |
-| `tracking.mp4`, `tracking.webp` | 1280x720, 8 to 12 s | home and technology: a player from behind or the side and the points and lines that the tracker sees |
-| `scene-schools`, `scene-play-areas`, `scene-malls`, `scene-events`, `scene-corporate`, `scene-home` (`.webp`, `-800.webp`) | 2000x1250 | industry pages and home. Rendered rooms with a real game picture on the screen |
-| `config-station`, `config-arena`, `config-mega` (`.webp`, `-800.webp`) | 1600x1200 | the three installations, plain dark studio ground |
-| `business.webp`, `business-800.webp` | 2000x1250 | business pages: a gaming station with an operator |
-| `share.jpg`, `share-<solution id>.jpg` | 1200x630, up to 300 KB | link previews, without any name on them |
+| Name                                                                                                                       | Size                                                        | For                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `skybound`, `cricket`, `wall-volley`, `brain-jump`, `dance-twin`, `dance-studio` (`.mp4`, `.webp`, `-800.webp`)            | 1280x720, 10 to 15 s, up to 2.5 MB; poster 1600x900         | home, experiences, industry pages                                                                    |
+| `hero.mp4`, `hero.webp`                                                                                                    | 1920x1080, 12 to 18 s that loops without a jump, up to 5 MB | home, first screen: the technology in use. The left 45 % is calm, words stand there                  |
+| `hero-tall.mp4`, `hero-tall.webp`                                                                                          | 900x1200, the same film cut for phones, up to 2.5 MB        | home on a phone; the lower half is calm                                                              |
+| `tracking.mp4`, `tracking.webp`                                                                                            | 1280x720, 8 to 12 s                                         | home and technology: a player from behind or the side and the points and lines that the tracker sees |
+| `scene-schools`, `scene-play-areas`, `scene-malls`, `scene-events`, `scene-corporate`, `scene-home` (`.webp`, `-800.webp`) | 2000x1250                                                   | industry pages and home. Rendered rooms with a real game picture on the screen                       |
+| `config-station`, `config-arena`, `config-mega` (`.webp`, `-800.webp`)                                                     | 1600x1200                                                   | the three installations, plain dark studio ground                                                    |
+| `business.webp`, `business-800.webp`                                                                                       | 2000x1250                                                   | business pages: a gaming station with an operator                                                    |
+| `share.jpg`, `share-<solution id>.jpg`                                                                                     | 1200x630, up to 300 KB                                      | link previews, without any name on them                                                              |
 
 Every `scene-*`, `config-*`, `business` and rendered part of `hero` is a **concept picture**; the
 page says so beside it ("Concept picture, not a real installation"). People in them are rendered,

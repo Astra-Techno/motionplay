@@ -8,7 +8,7 @@ const { t, ui, to } = useSite();
 
 <template>
   <div>
-    <h3>{{ t.camera.before }}</h3>
+    <h2>{{ t.camera.before }}</h2>
     <ul class="rules">
       <li>{{ t.camera.picture }}</li>
       <li>{{ t.camera.place }}</li>
@@ -22,8 +22,10 @@ const { t, ui, to } = useSite();
 div {
   width: 100%;
 }
-h3 {
+h2 {
   margin-bottom: 14px;
+  font-size: clamp(20px, 1.6vw, 24px);
+  line-height: 1.25;
 }
 .link {
   display: inline-block;

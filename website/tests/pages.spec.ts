@@ -1,6 +1,6 @@
 /** Every page at every size that is checked before a release. */
 import { expect, test } from '@playwright/test';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const dist = new URL('../dist/', import.meta.url);
 const pages = readdirSync(dist, { recursive: true, encoding: 'utf8' })
@@ -55,6 +55,9 @@ for (const address of pages)
       await page.waitForTimeout(60);
       const wide = await page.evaluate(() => {
         const w = document.documentElement.clientWidth;
+        // Also what a phone would widen the page for: a long word that sticks out of its box.
+        const more = document.documentElement.scrollWidth - w;
+        if (more > 0) return [`${more} px wider`];
         return [...document.querySelectorAll('body *')]
           .filter((e) => {
             const r = e.getBoundingClientRect();
@@ -74,4 +77,24 @@ test('an unknown address says so', async ({ page }) => {
   await page.goto('/404.html');
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
+});
+
+test('no link leads to a page or a place that is not there', () => {
+  const gone = new Set<string>();
+  for (const from of pages) {
+    const text = readFileSync(new URL(`.${from}index.html`, dist), 'utf8');
+    for (const [, link = ''] of text.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
+      const [, path = '', place] = /^([^?#]*)[^#]*#?(.*)$/.exec(link) ?? [];
+      const file = new URL(`.${path}${path.endsWith('/') ? 'index.html' : ''}`, dist);
+      if (!existsSync(file)) gone.add(link);
+      // `#model=...` is what the calculator reads, not a place.
+      else if (
+        place &&
+        !place.includes('=') &&
+        !readFileSync(file, 'utf8').includes(`id="${place}"`)
+      )
+        gone.add(link);
+    }
+  }
+  expect([...gone]).toEqual([]);
 });

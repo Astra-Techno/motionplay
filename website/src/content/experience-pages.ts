@@ -105,7 +105,7 @@ export const experiencePage: Local<PageWords> = {
   ta: {
     facts: ['ஒரு சுற்று', 'காலி இடம்', 'மொழிகள்'],
     operator: {
-      title: 'இயக்குநர் முடிவு செய்பவை',
+      title: 'நிலையத்தை நடத்துபவர் முடிவு செய்பவை',
       lead: 'திறப்பதற்கு முன்போ இரண்டு சுற்றுகளுக்கு இடையிலோ ரிமோட் மூலம் அமைக்கலாம்.',
     },
     limits: 'முன்கூட்டியே அறிய வேண்டியவை',
@@ -262,7 +262,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         ['Voice', 'On or off'],
       ],
       limits: [
-        'Arms swing in every direction. The audience stands behind the line, not beside the player.',
+        'Arms swing in every direction. Everybody else stays behind the line, outside the marked floor.',
         'An arm stretched straight at the camera is read less exactly than one to the side. Fingers are not read.',
         'When the camera loses the player, the round pauses and goes on after a count of three. No life is lost.',
       ],
@@ -306,7 +306,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         note: 'The short delay of camera, network and TV is learned from the first swings and taken into account.',
       },
       flow: {
-        title: 'Turns that everybody in the queue can foresee',
+        title: 'Short, predictable turns',
         moments: [
           {
             name: 'Invitation',
@@ -350,7 +350,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
       facts: [
         'Five questions, no clock',
         'About 3 by 3 metres; the step is adjustable',
-        'Tamil and English, on the screen and spoken',
+        'Tamil and English on the screen; spoken where the device has the voice',
       ],
       scene: {
         title: 'The answer is a place in the room',
@@ -510,7 +510,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
       },
     },
     'dance-studio': {
-      line: 'Free dance without a score, to music of your choice, with a short clip to keep.',
+      line: 'Free dance without a score, to music of your choice, with a short clip on devices that support recording.',
       alt: 'A character dancing on a lit stage with three arches',
       facts: ['No limit; clips of 15, 30 or 60 seconds', 'About 3 by 3 metres', voice],
       scene: {
@@ -577,7 +577,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
       ],
       end: {
         title: 'Plan a dance corner for your event',
-        lead: 'Tell us about the guests and the music. We say honestly which devices it takes.',
+        lead: 'Tell us about the guests and the music. We recommend the right equipment.',
       },
     },
   },
@@ -773,7 +773,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         note: 'கேமரா, நெட்வொர்க், டிவி ஆகியவற்றின் சிறு தாமதம் முதல் சில வீச்சுகளிலிருந்து அறியப்பட்டுக் கணக்கில் கொள்ளப்படுகிறது.',
       },
       flow: {
-        title: 'வரிசையில் நிற்பவர்கள் முன்கூட்டியே கணிக்கக்கூடிய முறைகள்',
+        title: 'குறுகிய சுற்றுகள்; காத்திருப்பவர்களுக்குத் தங்கள் முறை எப்போது என்பது தெரியும்',
         moments: [
           {
             name: 'அழைப்பு',
@@ -813,15 +813,15 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
     },
     'brain-jump': {
       line: 'மாணவர்கள் அசைவால் பதிலளிக்கும் தமிழ், ஆங்கிலக் கேள்விகள்.',
-      alt: 'விடைகள் உள்ள மூன்று பலகைகளும் அவற்றின் முன் ஒரு பாத்திரமும் உள்ள பள்ளி முற்றம்',
+      alt: 'விடைகள் உள்ள மூன்று பலகைகளும் அவற்றின் முன் ஓர் அனிமேஷன் கதாபாத்திரமும் உள்ள பள்ளி முற்றம்',
       facts: [
         'ஐந்து கேள்விகள், நேரக் கட்டுப்பாடு இல்லை',
         'சுமார் 3 x 3 மீட்டர்; அடியின் அளவை மாற்றலாம்',
-        'தமிழும் ஆங்கிலமும்; திரையிலும் குரலிலும்',
+        'திரையில் தமிழும் ஆங்கிலமும்; சாதனத்தில் குரல் வசதி இருந்தால் ஒலியாகவும்',
       ],
       scene: {
-        title: 'பதில் என்பது அறையில் ஓர் இடம்',
-        text: 'படத்துடன் ஒரு கேள்வி தோன்றும்; தேவையான அளவு மீண்டும் கேட்கலாம். மூன்று பலகைகளில் சாத்தியமான விடைகள். தவறினால் அந்தப் பலகை மங்கி ஒரு குறிப்பு தோன்றும்; மீண்டும் தவறினால் Moti என்ற பாத்திரம் சரியான பலகையைக் காட்டும். யாரும் வெளியேற்றப்படுவதில்லை; தரவரிசையும் இல்லை.',
+        title: 'சரியான விடையை நோக்கி நடந்து சென்று பதிலளிக்கலாம்',
+        text: 'படத்துடன் ஒரு கேள்வி தோன்றும்; தேவையான அளவு மீண்டும் கேட்கலாம். மூன்று பலகைகளில் சாத்தியமான விடைகள். தவறினால் அந்தப் பலகை மங்கி ஒரு குறிப்பு தோன்றும்; மீண்டும் தவறினால் Moti என்ற கதாபாத்திரம் சரியான பலகையைக் காட்டும். யாரும் வெளியேற்றப்படுவதில்லை; தரவரிசையும் இல்லை.',
       },
       steps: [
         {
@@ -893,17 +893,17 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
       },
     },
     'dance-twin': {
-      line: 'திரையின் முன் நிற்பவரை அப்படியே பின்பற்றும், மேடையில் ஒரு பாத்திரம்.',
-      alt: 'மூன்று வளைவுகள் உள்ள ஒளிரும் மேடையில் ஆடும் ஒரு பாத்திரம்',
+      line: 'திரையின் முன் நிற்பவரை அப்படியே பின்பற்றும், மேடையில் ஆடும் அனிமேஷன் கதாபாத்திரம்.',
+      alt: 'மூன்று வளைவுகள் உள்ள ஒளிரும் மேடையில் ஆடும் ஓர் அனிமேஷன் கதாபாத்திரம்',
       facts: ['சுமார் 40 விநாடிகள்', 'சுமார் 3 x 3 மீட்டர்', kural],
       scene: {
         title: 'வழிமுறையைப் படிக்கும் முன்பே அது பதிலளிக்கிறது',
-        text: 'கேமரா பார்த்த உடனேயே, சுற்று தொடங்கும் முன்பே, வருபவரின் அசைவைப் பாத்திரம் பின்பற்றத் தொடங்கும். ஓர் அரங்கில் இந்த நிறுவல் என்ன செய்கிறது என்பதைக் காட்ட இதுவே விரைவான வழி. தவறான அசைவு என்று எதுவும் இல்லை.',
+        text: 'கேமரா பார்த்த உடனேயே, சுற்று தொடங்கும் முன்பே, வருபவரின் அசைவைக் கதாபாத்திரம் பின்பற்றத் தொடங்கும். ஓர் அரங்கில் இந்த நிறுவல் என்ன செய்கிறது என்பதைக் காட்ட இதுவே விரைவான வழி. தவறான அசைவு என்று எதுவும் இல்லை.',
       },
       steps: [
         {
           name: 'முன்னே வந்து நிற்க',
-          text: 'பாத்திரம் உடனே பின்பற்றும். கையை உயர்த்தினால் இசை தொடங்கும்.',
+          text: 'கதாபாத்திரம் உடனே பின்பற்றும். கையை உயர்த்தினால் இசை தொடங்கும்.',
         },
         { name: 'ஆட', text: 'எந்தப் பாணியிலும்; சிறிதாகவோ பெரிதாகவோ, சுழன்றும் ஆடலாம்.' },
         {
@@ -935,7 +935,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         moments: [
           {
             name: 'அழைப்பு',
-            text: 'கேமராவின் முன் யாராவது நிற்கும் வரை பாத்திரம் தன் சொந்த அடவுகளை ஆடும்.',
+            text: 'கேமராவின் முன் யாராவது நிற்கும் வரை கதாபாத்திரம் தன் சொந்த நடனத்தை ஆடும்.',
           },
           {
             name: 'நடனம்',
@@ -949,13 +949,13 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         ],
       },
       operator: [
-        ['பாத்திரம்', 'ஒன்பது உடைகள், மூன்று சிகை அலங்காரங்கள், முடிக்கும் சருமத்திற்கும் நிறங்கள்'],
+        ['கதாபாத்திரம்', 'ஒன்பது உடைகள், மூன்று சிகை அலங்காரங்கள், முடிக்கும் சருமத்திற்கும் நிறங்கள்'],
         ['குரல்', 'உரக்க, மெதுவாக அல்லது இல்லாமல்'],
         ['கண்காட்சி முறை', 'தனியாக, அல்லது மற்ற அனுபவங்களுடன் மாறி மாறி'],
       ],
       limits: [
         'ஒரு நேரத்தில் ஒருவர். கேமரா சரியான நபரைப் பின்தொடர, மற்றவர்கள் கோட்டிற்குப் பின்னால் காத்திருக்க வேண்டும்.',
-        'பாத்திரம் எவ்வளவு நெருக்கமாகப் பின்பற்றும் என்பது ஃபோன், நெட்வொர்க், வெளிச்சம் ஆகியவற்றைப் பொறுத்தது. நிகழ்ச்சிக்கு முன் அந்த இடத்திலேயே சோதித்துப் பார்ப்பது நல்லது.',
+        'கதாபாத்திரம் எவ்வளவு நெருக்கமாகப் பின்பற்றும் என்பது ஃபோன், நெட்வொர்க், வெளிச்சம் ஆகியவற்றைப் பொறுத்தது. நிகழ்ச்சிக்கு முன் அந்த இடத்திலேயே சோதித்துப் பார்ப்பது நல்லது.',
         'டிவியின் ஒலிபெருக்கி ஓர் அறைக்குப் போதும்; அரங்கிற்குப் போதாது.',
       ],
       suits: [
@@ -969,8 +969,8 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
       },
     },
     'dance-studio': {
-      line: 'புள்ளிகள் இல்லாத சுதந்திர நடனம்; நீங்கள் தேர்ந்தெடுக்கும் இசைக்கு; நினைவாக ஒரு சிறு காணொளி.',
-      alt: 'மூன்று வளைவுகள் உள்ள ஒளிரும் மேடையில் ஆடும் ஒரு பாத்திரம்',
+      line: 'புள்ளிகள் இல்லாத சுதந்திர நடனம்; நீங்கள் தேர்ந்தெடுக்கும் இசைக்கு; பதிவு வசதி உள்ள சாதனங்களில் ஒரு சிறு காணொளியும்.',
+      alt: 'மூன்று வளைவுகள் உள்ள ஒளிரும் மேடையில் ஆடும் ஓர் அனிமேஷன் கதாபாத்திரம்',
       facts: ['வரம்பு இல்லை; காணொளி 15, 30 அல்லது 60 விநாடிகள்', 'சுமார் 3 x 3 மீட்டர்', kural],
       scene: {
         title: 'திரையின் முன் ஒரு சிறிய பதிவுக் கூடம்',
@@ -981,7 +981,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
           name: 'தயாராக',
           text: 'உடை, முடி, நிறங்களையும், எங்கள் பாடலையோ சாதனத்தில் உள்ள ஒன்றையோ தேர்ந்தெடுங்கள்.',
         },
-        { name: 'ஆட', text: 'ஒவ்வோர் அசைவையும் பாத்திரம் பின்பற்றும். திருப்தியாகும் வரை பயிலலாம்.' },
+        { name: 'ஆட', text: 'ஒவ்வோர் அசைவையும் கதாபாத்திரம் பின்பற்றும். திருப்தியாகும் வரை பயிலலாம்.' },
         {
           name: 'பதிவு செய்ய',
           text: 'பின்னால் சென்று நிற்க எண்ணிக்கை நேரம் தரும். எந்த நேரத்திலும் நிறுத்தலாம்.',
@@ -992,10 +992,10 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         title: 'இரண்டு வகைக் காணொளிகள்',
         heads: ['காணொளி', 'என்ன தெரியும்', 'என்ன தேவை'],
         rows: [
-          ['பாத்திரம் மட்டும்', 'மேடையில் பாத்திரமும் இசையும்', 'எந்தக் கேமரா ஏற்பாடும்'],
+          ['கதாபாத்திரம் மட்டும்', 'மேடையில் கதாபாத்திரமும் இசையும்', 'எந்தக் கேமரா ஏற்பாடும்'],
           [
-            'ஆடுபவரும் பாத்திரமும்',
-            'ஆடுபவரின் கேமராப் படமும் அதன் முன் பாத்திரமும்',
+            'ஆடுபவரும் கதாபாத்திரமும்',
+            'ஆடுபவரின் கேமராப் படமும் அதன் முன் கதாபாத்திரமும்',
             'ஆடுபவரைப் படமெடுக்கும் ஃபோன், டேப்லெட் அல்லது கணினி. ஃபோனைக் கேமராவாகக் கொண்ட டிவியில் இயலாது; ஃபோன் படம் எதையும் அனுப்புவதில்லை',
           ],
         ],
@@ -1032,7 +1032,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
       ],
       end: {
         title: 'உங்கள் நிகழ்ச்சிக்கு ஒரு நடன மூலையைத் திட்டமிடுங்கள்',
-        lead: 'விருந்தினர்களையும் இசையையும் பற்றிச் சொல்லுங்கள். எந்தச் சாதனங்கள் தேவை என்பதை வெளிப்படையாகச் சொல்கிறோம்.',
+        lead: 'விருந்தினர்களையும் இசையையும் பற்றிச் சொல்லுங்கள். பொருத்தமான உபகரணங்களைப் பரிந்துரைக்கிறோம்.',
       },
     },
   },
