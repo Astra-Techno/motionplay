@@ -29,5 +29,10 @@ set_error_handler(static function (int $level, string $message, string $file, in
     if (!(error_reporting() & $level)) {
         return false;
     }
+    if ($level === E_DEPRECATED || $level === E_USER_DEPRECATED) {
+        // A newer PHP that will drop something one day is no reason to stop today.
+        error_log("[site] $message in " . basename($file) . ":$line");
+        return true;
+    }
     throw new \ErrorException($message, 0, $level, $file, $line);
 });

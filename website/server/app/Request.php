@@ -24,7 +24,9 @@ final class Request
         $header = (string) Config::get('address_header', '');
         if ($header !== '') {
             $value = (string) ($_SERVER['HTTP_' . strtoupper(strtr($header, '-', '_'))] ?? '');
-            $value = trim(explode(',', $value)[0]);
+            // Each proxy adds at the end; what stands in front the visitor could have written.
+            $list = explode(',', $value);
+            $value = trim(end($list));
             if (filter_var($value, FILTER_VALIDATE_IP)) {
                 return $value;
             }
@@ -35,8 +37,10 @@ final class Request
     /** For counting: one household with IPv6 has endless addresses, but one network (/64). */
     public static function network(): string
     {
-        $raw = @inet_pton(self::address());
-        return $raw !== false && strlen($raw) === 16 ? bin2hex(substr($raw, 0, 8)) : self::address();
+        // Some servers write 1.2.3.4 as ::ffff:1.2.3.4.
+        $address = (string) preg_replace('/^::ffff:(?=\d+\.)/i', '', self::address());
+        $raw = @inet_pton($address);
+        return $raw !== false && strlen($raw) === 16 ? bin2hex(substr($raw, 0, 8)) : $address;
     }
 
     /** A page of another website must not send anything here. */

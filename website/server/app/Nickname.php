@@ -32,7 +32,7 @@ final class Nickname
         if (!preg_match("/^[\p{L}\p{M}\p{N}\x{200C}\x{200D} _.'-]+$/u", $name) || !preg_match('/\p{L}/u', $name)) {
             return null;
         }
-        if (preg_match('/\d{5,}/', (string) preg_replace('/\D+/', '', $name))
+        if (preg_match('/\p{N}{5,}/u', (string) preg_replace('/\P{N}+/u', '', $name))
             || preg_match('/(www\.|\.(com|in|net|org|app|io|co|me)\b)/i', $name)) {
             return null;
         }
@@ -52,8 +52,10 @@ final class Nickname
         }
         $roots = [...explode(',', base64_decode(self::ROOTS)), ...self::TAMIL, ...array_map('mb_strtolower', Settings::get('top10.blocked'))];
         foreach ($roots as $root) {
+            // "xxx" would become "x", which stands in many good names.
+            $short = (string) preg_replace('/(.)\1+/u', '$1', $root);
             if ($root !== '' && (str_contains($small, $root) || str_contains($joined, $root)
-                || str_contains($once, (string) preg_replace('/(.)\1+/u', '$1', $root)))) {
+                || (mb_strlen($short) >= 3 && str_contains($once, $short)))) {
                 return true;
             }
         }

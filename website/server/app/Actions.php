@@ -189,6 +189,7 @@ final class Actions
                 self::twice($in);
                 Auth::setPassword((int) $user['id'], self::secret($in, 'new'));
                 Auth::endSessions((int) $user['id'], $user['code']);
+                Auth::remember((int) $user['id']);
                 Audit::add($user, 'changed their password');
                 Admin::go('account', ['said' => 'password']);
                 return;

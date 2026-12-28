@@ -162,7 +162,8 @@ final class Quotes
             if ($state === 'sent' && $quote['sums']['net'] === 0) {
                 throw new Refused(422, 'Write at least one line with a price first, and save.');
             }
-            Db::update('quotes', $id, ['state' => $state, 'updated_at' => Db::now()]);
+            Db::update('quotes', $id, ['state' => $state, 'updated_at' => Db::now()]
+                + ($state === 'sent' ? ['brand' => mb_substr(Settings::brand(), 0, 60), 'seller' => Settings::get('quotes.seller')] : []));
             $lead = Leads::find((int) $quote['enquiry_id'], $user, true);
             Leads::note((int) $lead['id'], (int) $user['id'], 'quote', "Quotation {$quote['number']} " . lcfirst(Labels::quoteState($state))
                 . ': ' . Money::show($quote['sums']['total'], $quote['currency']));

@@ -20,10 +20,12 @@ final class Retention
         $out = [];
         $months = (int) Settings::get('leads.keepMonths');
         if ($months > 0) {
-            // Customers stay; everybody else goes when nothing has happened for that long.
+            // Customers stay, and whoever accepted a quotation or has a demo ahead; everybody else goes when nothing has happened for that long.
             $out['enquiries'] = Db::run(
-                "DELETE FROM enquiries WHERE spam = 0 AND stage <> 'won' AND updated_at < ? AND (follow_up_on IS NULL OR follow_up_on < ?)",
-                [gmdate('Y-m-d H:i:s', strtotime("-$months months")), gmdate('Y-m-d')],
+                "DELETE FROM enquiries WHERE spam = 0 AND stage <> 'won' AND updated_at < ? AND (follow_up_on IS NULL OR follow_up_on < ?)
+                 AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.enquiry_id = enquiries.id AND q.state = 'accepted')
+                 AND NOT EXISTS (SELECT 1 FROM demos d WHERE d.enquiry_id = enquiries.id AND d.state = 'planned' AND d.starts_at > ?)",
+                [gmdate('Y-m-d H:i:s', strtotime("-$months months")), gmdate('Y-m-d'), Db::now()],
             )->rowCount();
         }
         $out['spam'] = Db::run(

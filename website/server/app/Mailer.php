@@ -43,7 +43,7 @@ final class Mailer
     private static function word(string $text): string
     {
         $text = Text::line($text);
-        if (preg_match('/^[A-Za-z0-9 .,:_-]*$/', $text)) {
+        if (preg_match('/^[A-Za-z0-9 ._-]*$/', $text)) {
             return $text;
         }
         // Pieces of at most 75 signs, never cutting through a letter.

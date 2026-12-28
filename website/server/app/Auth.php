@@ -11,6 +11,8 @@ final class Auth
     private const IDLE = 2 * HOUR;
     private const LONGEST = 12 * HOUR;
     private const LINK = 3 * DAY;
+    /** The hash of a password that nobody has. */
+    private const NOBODY = '$2y$10$zlf/LgjelcBr7pebWBH1qOV4YJ12NXMKC4EzqAuOtdLK7/Z.a67sC';
 
     /** What each role may do; `all` means enquiries that are not given to them. */
     private const MAY = [
@@ -64,14 +66,22 @@ final class Auth
     {
         $email = mb_strtolower(trim($email));
         $from = Request::network();
+        // Plain letters only: the database takes "ówner" for "owner", but each would be counted alone.
+        if (!Text::isEmail($email)) {
+            Limit::hit('sign-in-from', $from, 30, 900);
+            throw new Refused(403, 'That e-mail and password do not go together.');
+        }
         // By address and person, by address, and slowly for a person from everywhere.
         Limit::hit('sign-in-pair', "$from|$email", 6, 900);
         Limit::hit('sign-in-from', $from, 30, 900);
-        Limit::hit('sign-in-to', $email, 60, HOUR);
-
         $user = Db::row('SELECT * FROM users WHERE email = ? AND active = 1', [$email]);
+        // Strangers cannot use this last limit to lock somebody out of a browser they know.
+        if ($user === null || !self::isKnown($user)) {
+            Limit::hit('sign-in-to', $email, 60, HOUR);
+        }
+
         // Somebody unknown takes as long as somebody with a wrong password.
-        $hash = $user['password_hash'] ?? password_hash('nobody', PASSWORD_DEFAULT);
+        $hash = $user['password_hash'] ?? self::NOBODY;
         $right = password_verify($password, $hash);
         if ($user === null || $user['password_hash'] === null || !$right) {
             Audit::add(null, 'sign-in refused', '', 'for ' . mb_substr($email, 0, 80));
@@ -96,7 +106,8 @@ final class Auth
             'created_at' => Db::now(), 'seen_at' => Db::now(), 'ends_at' => Db::now(self::LONGEST),
         ]);
         Db::update('users', (int) $user['id'], ['last_login_at' => Db::now()]);
-        self::send($token, 0);
+        self::send(self::cookie(), $token, 0);
+        self::remember((int) $user['id']);
         $_COOKIE[self::cookie()] = $token;
         self::$user = null;
     }
@@ -106,15 +117,33 @@ final class Auth
         $token = $_COOKIE[self::cookie()] ?? null;
         if (is_string($token) && $token !== '') {
             Db::run('DELETE FROM sessions WHERE code = ?', [hash('sha256', $token)]);
-            self::send('', 1);
+            self::send(self::cookie(), '', 1);
         }
         unset($_COOKIE[self::cookie()]);
         self::$user = null;
     }
 
-    private static function send(string $value, int $until): void
+    /** Tells a browser in which this person has signed in before. A new password makes it worthless. @param array<string,mixed> $user */
+    private static function known(array $user): string
     {
-        setcookie(self::cookie(), $value, [
+        return Config::sign('known', $user['id'] . '|' . $user['password_hash']);
+    }
+
+    public static function remember(int $user): void
+    {
+        self::send(self::cookie() . '-known', self::known(Db::row('SELECT * FROM users WHERE id = ?', [$user]) ?? []), time() + 365 * DAY);
+    }
+
+    /** @param array<string,mixed> $user */
+    private static function isKnown(array $user): bool
+    {
+        $sent = $_COOKIE[self::cookie() . '-known'] ?? '';
+        return is_string($sent) && hash_equals(self::known($user), $sent);
+    }
+
+    private static function send(string $name, string $value, int $until): void
+    {
+        setcookie($name, $value, [
             'expires' => $until, 'path' => '/', 'secure' => !Config::get('allow_http'), 'httponly' => true,
             'samesite' => 'Lax',
         ]);

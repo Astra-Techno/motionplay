@@ -46,9 +46,12 @@ final class Top10
             Db::together(static function () use ($round, $given, $week, $how, $name, $points): void {
                 Db::insert('top10_used', ['round' => $round, 'ends_at' => $given + self::LASTS]);
                 if ($points > 0) {
+                    // A name that was hidden stays hidden for the week, however often it plays.
+                    $hidden = Settings::get('top10.check')
+                        || Db::value('SELECT 1 FROM top10 WHERE week = ? AND name = ? AND hidden = 1 LIMIT 1', [$week, $name]) !== null;
                     Db::insert('top10', [
                         'week' => $week, 'how' => $how, 'name' => $name, 'points' => $points,
-                        'hidden' => (int) (bool) Settings::get('top10.check'), 'created_at' => Db::now(),
+                        'hidden' => (int) $hidden, 'created_at' => Db::now(),
                     ]);
                 }
             });

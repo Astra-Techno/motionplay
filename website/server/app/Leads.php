@@ -119,10 +119,11 @@ final class Leads
         if ($stage === 'lost' && $why === '') {
             throw new Refused(422, 'Write in a few words why it was lost.');
         }
-        if ($stage === $lead['stage']) {
+        $why = mb_substr($why, 0, 200);
+        if ($stage === $lead['stage'] && ($stage !== 'lost' || $why === $lead['lost_reason'])) {
             return;
         }
-        $set = ['stage' => $stage, 'lost_reason' => $stage === 'lost' ? mb_substr($why, 0, 200) : ''];
+        $set = ['stage' => $stage, 'lost_reason' => $stage === 'lost' ? $why : ''];
         if (!in_array($stage, Labels::OPEN, true)) {
             $set['follow_up_on'] = null;
         }
@@ -131,7 +132,7 @@ final class Leads
             (int) $lead['id'],
             (int) $user['id'],
             'stage',
-            Labels::stage($lead['stage']) . ' → ' . Labels::stage($stage) . ($stage === 'lost' ? ": $why" : ''),
+            ($stage === $lead['stage'] ? '' : Labels::stage($lead['stage']) . ' → ') . Labels::stage($stage) . ($stage === 'lost' ? ": $why" : ''),
         );
     }
 

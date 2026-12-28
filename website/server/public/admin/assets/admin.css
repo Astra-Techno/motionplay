@@ -75,7 +75,11 @@ a:hover {
   color: var(--night);
 }
 code {
-  font: 500 0.92em/1.4 ui-monospace, Menlo, Consolas, monospace;
+  font:
+    500 0.92em/1.4 ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
   overflow-wrap: anywhere;
 }
 small,

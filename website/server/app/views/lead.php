@@ -39,7 +39,7 @@ $number = static fn(string $k, mixed $v) => $v === null ? 'none' : (in_array($k,
     <a class="button" href="tel:<?= $h(preg_replace('/[^\d+]/', '', $lead['phone'])) ?>"><?= View::icon('phone') ?><?= $h($lead['phone']) ?></a>
     <a class="button quiet" href="https://wa.me/<?= $h($whatsapp) ?>" target="_blank" rel="noopener noreferrer">WhatsApp</a>
   <?php endif ?>
-  <?php if ($lead['email'] !== ''): ?><a class="button quiet" href="mailto:<?= $h($lead['email']) ?>?subject=<?= rawurlencode($lead['reference']) ?>"><?= View::icon('mail') ?><?= $h($lead['email']) ?></a><?php endif ?>
+  <?php if ($lead['email'] !== ''): ?><a class="button quiet" href="mailto:<?= $h(str_replace('%40', '@', rawurlencode($lead['email']))) ?>?subject=<?= rawurlencode($lead['reference']) ?>"><?= View::icon('mail') ?><?= $h($lead['email']) ?></a><?php endif ?>
 </div>
 <p class="jump"><a href="#work">Change the stage, the date or the person</a></p>
 <div class="lead">

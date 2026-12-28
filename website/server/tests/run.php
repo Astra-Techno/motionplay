@@ -163,6 +163,7 @@ function atOnce(array $people, callable $make): array
     $m = curl_multi_init();
     $all = [];
     foreach ($people as $p) {
+        $p ??= new Person();
         $all[] = [$p, $c = $make($p)];
         curl_multi_add_handle($m, $c);
     }

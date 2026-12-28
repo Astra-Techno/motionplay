@@ -93,6 +93,9 @@ final class Admin
             return;
         }
         self::$user = $user;
+        if ($p === 'sign-in') {
+            $p = 'overview';
+        }
         self::$form = $user['form_token'];
 
         if ($post) {

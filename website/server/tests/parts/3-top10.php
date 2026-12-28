@@ -60,3 +60,11 @@ same([422, 'name'], [$x->json('/api/top10', ['token' => $t, 'name' => 'fuck', 'c
 same(200, $x->json('/api/top10', ['token' => $t, 'name' => 'Better', 'caught' => $caught(array_slice($stars, 0, 2))])->status, 'does not cost the round');
 same(422, $new()->get('/api/top10?week=999&how=moves')->status, 'a week that is not there yet');
 same(200, $new()->get("/api/top10?week=$week&how=taps")->status, 'the list for everybody');
+Db::run("UPDATE top10 SET hidden = 1 WHERE name = 'Better'");
+$new()->json('/api/top10', ['token' => $token(60), 'name' => 'BETTER', 'caught' => $caught($stars)]);
+same(2, $rows('top10', "name = 'Better' AND hidden = 1"), 'a hidden name stays hidden when it plays again');
+foreach (['９９９４４３９A' => null, 'க௯௯௯௪௪௩' => null] as $name => $want) {
+    same($want, Nickname::read($name), "a phone number in other digits: $name");
+}
+Settings::save('top10', ['blocked' => ['xxx']] + Settings::get('top10'));
+same(['Max', 'Alex', null], array_map(Nickname::read(...), ['Max', 'Alex', 'Xxx rated']), 'a blocked word of one letter does not block the letter');

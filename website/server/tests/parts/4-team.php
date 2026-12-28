@@ -23,6 +23,23 @@ foreach (range(1, 6) as $i) {
 same(429, $go($guess, 'owner@example.test', 'four green kites fly')->status, 'after 6 wrong ones even the right one has to wait');
 same(200, $owner->get('/admin/')->status, 'which does not throw out the real owner');
 
+foreach (['ówner@example.test', "o\u{200D}wner@example.test"] as $like) {
+    same(403, $go($new(), $like, 'four green kites fly')->status, 'an e-mail that only looks like the owner\'s is nobody');
+}
+$known = $new();
+$go($known, 'owner@example.test', 'four green kites fly');
+foreach (range(1, 14) as $i) {
+    $x = $new();
+    $x->get('/admin/');
+    preg_match('/name="t" value="([^"]+)"/', $x->body, $m);
+    atOnce(array_fill(0, 5, null), static function () use ($x, $m) {
+        return $x->handle('POST', '/admin/', ['do' => 'sign-in', 'email' => 'owner@example.test', 'password' => 'wrong!', 't' => $m[1]]);
+    });
+}
+same(429, $go($new(), 'owner@example.test', 'four green kites fly')->status, 'guessing from many addresses is stopped');
+unset($known->cookies['desk']);
+same(303, $go($known, 'owner@example.test', 'four green kites fly')->status, 'but the owner still gets in from a browser they used before');
+
 foreach (['overview', 'leads', 'demos', 'quotes', 'mails', 'top10', 'people', 'audit', 'account', 'settings-file'] as $p) {
     same(200, $owner->get("/admin/?p=$p")->status, "page $p");
 }
@@ -106,6 +123,10 @@ same(303, $agent->send($page, ['do' => 'note', 'id' => $lead, 'note' => "Called.
 ok(str_contains($agent->get($page)->body, '&lt;b&gt;Asked&lt;/b&gt;'), 'shown as words');
 same(303, $agent->send($page, ['do' => 'stage', 'id' => $lead, 'stage' => 'contacted'])->status, 'changes the stage');
 same(422, $agent->send($page, ['do' => 'stage', 'id' => $lead, 'stage' => 'lost'])->status, 'lost needs a reason');
+$sad = (int) Db::value("SELECT id FROM enquiries WHERE stage = 'new' AND id <> ? ORDER BY id DESC LIMIT 1", [$lead]);
+$owner->send("/admin/?p=lead&id=$sad", ['do' => 'stage', 'id' => $sad, 'stage' => 'lost', 'why' => 'Too dear']);
+$owner->send("/admin/?p=lead&id=$sad", ['do' => 'stage', 'id' => $sad, 'stage' => 'lost', 'why' => 'Too far']);
+same('Too far', Db::value('SELECT lost_reason FROM enquiries WHERE id = ?', [$sad]), 'the reason can be corrected');
 same(422, $agent->send($page, ['do' => 'stage', 'id' => $lead, 'stage' => 'nonsense'])->status, 'a stage that is not there');
 same(303, $agent->send($page, ['do' => 'follow-up', 'id' => $lead, 'day' => Settings::today()])->status, 'a follow-up date');
 same(422, $agent->send($page, ['do' => 'follow-up', 'id' => $lead, 'day' => '2027-02-31'])->status, 'a date that is not there');
@@ -150,6 +171,8 @@ same(303, $agent->send($qp, ['do' => 'quote-state', 'id' => $q['id'], 'state' =>
 same('quoted', Db::value('SELECT stage FROM enquiries WHERE id = ?', [$lead]), 'the stage moves on');
 same(422, $agent->send($qp, ['words' => ['Changed'], 'price' => ['1'], 'kind' => ['service'], 'quantity' => ['1'], 'discount' => ''] + $fields)->status, 'a sent one cannot be changed');
 same(3, $rows('quote_items'), 'and is not');
+Settings::save('quotes', ['seller' => 'A new address'] + Settings::get('quotes'));
+ok(!str_contains($agent->get("/admin/?p=quote-print&id={$q['id']}")->body, 'A new address'), 'not even by a new address in the settings');
 same(422, $agent->send($qp, ['do' => 'quote-state', 'id' => $q['id'], 'state' => 'draft'])->status, 'nor made a draft again');
 same('12,34,56,789.00', Money::digits(12345678900, 'INR'), 'crores');
 same('1,234,567.05', Money::digits(123456705, 'USD'), 'millions');
@@ -226,7 +249,15 @@ Db::run("UPDATE enquiries SET stage = 'won' WHERE id = ?", [$ids[0]]);
 Db::run('UPDATE enquiries SET follow_up_on = ? WHERE id = ?', [Settings::today(5), $ids[1]]);
 Db::run('UPDATE enquiries SET spam = 1, updated_at = ? WHERE id = ?', [Db::now(-31 * 86400), $ids[3]]);
 Settings::forget();
+$keep = Db::rows('SELECT id FROM enquiries ORDER BY id LIMIT 2 OFFSET 4');
+foreach ($keep as $k => $r) {
+    Db::run("UPDATE enquiries SET updated_at = '2024-01-01' WHERE id = ?", [$r['id']]);
+    $k === 0
+        ? Db::insert('quotes', ['number' => 'X', 'enquiry_id' => $r['id'], 'currency' => 'INR', 'bill_to' => 'x', 'valid_until' => '2024-01-01', 'notes' => '', 'terms' => '', 'state' => 'accepted', 'created_at' => Db::now(), 'updated_at' => Db::now()])
+        : Db::insert('demos', ['enquiry_id' => $r['id'], 'starts_at' => Db::now(86400), 'minutes' => 30, 'how' => 'here', 'outcome' => '', 'created_at' => Db::now(), 'updated_at' => Db::now()]);
+}
 $gone = Retention::run();
+same([1, 1], array_map(static fn($r) => $rows('enquiries', 'id = ?', [$r['id']]), $keep), 'an accepted quotation or a demo ahead protects');
 same([1, 1], [$gone['enquiries'], $gone['spam']], 'old ones and spam are deleted');
 same([1, 1, 0, 0], array_map(static fn($i) => $rows('enquiries', 'id = ?', [$i]), $ids), 'customers and those with a date ahead stay');
 

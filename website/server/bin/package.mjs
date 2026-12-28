@@ -1,8 +1,8 @@
 // Puts together what goes onto the hosting, after `npm run build` in website/:
-//   node website/server/bin/package.mjs            into website/release
+//   node website/server/bin/package.mjs            into website/dist-package
 //   node website/server/bin/package.mjs /tmp/out   into another empty folder
-// release/public        the content of the public folder (public_html)
-// release/site-private  goes BESIDE the public folder, never into it
+// dist-package/public        the content of the public folder (public_html)
+// dist-package/site-private  goes BESIDE the public folder, never into it
 import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const server = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const website = path.resolve(server, '..');
-const out = path.resolve(process.argv[2] ?? path.join(website, 'release'));
+const out = path.resolve(process.argv[2] ?? path.join(website, 'dist-package'));
 const dist = path.join(website, 'dist');
 
 if (existsSync(out) && (await readdir(out)).length) {
@@ -23,7 +23,12 @@ await mkdir(to, { recursive: true });
 if (existsSync(dist)) await cp(dist, to, { recursive: true });
 else console.warn('website/dist is missing (npm run build): only the server is packed.');
 // Not over a file of the website: that would be a mistake in one of the two.
-await cp(path.join(server, 'public'), to, { recursive: true, force: false, errorOnExist: true });
+for (const one of await readdir(path.join(server, 'public')))
+  await cp(path.join(server, 'public', one), path.join(to, one), {
+    recursive: true,
+    force: false,
+    errorOnExist: true,
+  });
 for (const part of ['app', 'migrations', 'bin', 'config.sample.php', 'README.md'])
   await cp(path.join(server, part), path.join(own, part), {
     recursive: true,

@@ -34,7 +34,8 @@ return [
     ],
 
     // Only behind a proxy such as Cloudflare: the header that holds the visitor's address, for
-    // example 'CF-Connecting-IP'. Leave it empty otherwise, or anybody could pretend.
+    // example 'CF-Connecting-IP'. The proxy has to write it itself, over anything the visitor sent.
+    // Leave it empty otherwise, or anybody could pretend.
     'address_header' => '',
 
     // Only for trying it on your own computer without https.

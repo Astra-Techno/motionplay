@@ -13,6 +13,12 @@ final class After
             fastcgi_finish_request();
         } elseif (function_exists('litespeed_finish_request')) {
             litespeed_finish_request();
+        } else {
+            // With its length known, the browser has the whole answer now.
+            while (ob_get_level() > 0) {
+                ob_end_flush();
+            }
+            flush();
         }
         try {
             Mails::sendDue();

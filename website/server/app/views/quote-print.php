@@ -4,6 +4,9 @@ use Site\{Labels, Money, Quotes, Settings, View};
 $h = View::h(...);
 $cur = $quote['currency'];
 $sums = $quote['sums'];
+$draft = $quote['state'] === 'draft';
+$brand = $draft ? Settings::brand() : $quote['brand'];
+$seller = $draft ? Settings::get('quotes.seller') : $quote['seller'];
 $main = array_filter($quote['items'], static fn($i) => !$i['optional']);
 $extra = array_filter($quote['items'], static fn($i) => (bool) $i['optional']);
 $rows = static function (array $items) use ($h, $cur): void {
@@ -26,7 +29,7 @@ $rows = static function (array $items) use ($h, $cur): void {
   <p class="tools"><button class="button" type="button" data-print>Print or save as PDF</button> <a href="?p=quote&amp;id=<?= $quote['id'] ?>">Back</a></p>
   <article>
     <header>
-      <div><p class="brand"><?= $h(Settings::brand()) ?></p><p><?= nl2br($h(Settings::get('quotes.seller'))) ?></p></div>
+      <div><p class="brand"><?= $h($brand) ?></p><p><?= nl2br($h($seller)) ?></p></div>
       <div class="n"><h1>Quotation</h1><p><?= $h($quote['number']) ?><?= $quote['state'] === 'draft' ? ' (draft)' : '' ?><br><?= Settings::time($quote['created_at'], 'j F Y') ?><br>Valid until <?= date('j F Y', strtotime($quote['valid_until'])) ?></p></div>
     </header>
     <p class="to"><small>For</small><br><?= nl2br($h($quote['bill_to'])) ?></p>
