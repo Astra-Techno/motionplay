@@ -55,6 +55,9 @@ for (const address of pages)
       await page.waitForTimeout(60);
       const wide = await page.evaluate(() => {
         const w = document.documentElement.clientWidth;
+        // Also what a phone would widen the page for: a long word that sticks out of its box.
+        const more = document.documentElement.scrollWidth - w;
+        if (more > 0) return [`${more} px wider`];
         return [...document.querySelectorAll('body *')]
           .filter((e) => {
             const r = e.getBoundingClientRect();

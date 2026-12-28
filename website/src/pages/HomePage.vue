@@ -708,6 +708,10 @@ dd {
     width: min(100% - 2 * var(--gap), var(--wide));
     margin-inline: auto;
   }
+  /* Tamil words are long. */
+  .scenes article:lang(ta) {
+    grid-template-columns: 30vw minmax(0, 1fr);
+  }
   .scenes article:first-child {
     grid-template-columns: minmax(0, 1fr);
     width: 100%;
