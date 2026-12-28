@@ -21,8 +21,8 @@ what nobody has tried is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 | English and Tamil on every page                                                               | Done; a native reader has to read the Tamil                                  |
 | Seven live demonstrations from the first version                                              | Moved in                                                                     |
 | Titles, link previews, site map, data for search engines                                      | Done; addresses appear once a domain is set                                  |
-| Films of the experiences                                                                      | All six in, with the studio of Dance Twin and the tracking                   |
-| Concept pictures: six kinds of places, three configurations, running a station, link previews | In                                                                           |
+| Films of the experiences                                                                      | All six in, with the tracking and the technology film                        |
+| Concept pictures: places, configurations, running a station, playing each game, link previews | In                                                                           |
 | First screen                                                                                  | A film of five scenes: cricket, wall sport, school, dance, gaming centre     |
 | Quick enquiry with four fields, details later                                                 | Done on the home, industry, business, hardware, calculator and contact pages |
 | Short calculator on the home and business pages                                               | Done                                                                         |

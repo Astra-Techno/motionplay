@@ -88,7 +88,7 @@ after the parts were joined, and again after the corrections. Found and correcte
 - "With your camera" was dark on dark; menu entries lost themselves on a lit ceiling.
 - The outline on the floor ran through a list on small screens.
 
-A third round on December 29, 27 pages at the six sizes, one by one:
+A third round on December 29, 31 pages at the six sizes, one by one, at the end with every new picture in place:
 
 - Films began on two pictures at once, because their end melts into their beginning: a second runner like a ghost, two
   questions on top of each other. They begin after that place now; the opening film begins at its own poster.
@@ -99,6 +99,19 @@ A third round on December 29, 27 pages at the six sizes, one by one:
 - In the table of business models, names on two lines pushed the rest of their row down on tablets.
 - "Concept picture" ran into the frame of the Mega wall on tablets; long choices in the enquiry form were cut in the
   middle of a word.
+- On the business page a line of light on the wall ran through the words. The shade below every opening picture is deeper.
+
+## The last pictures
+
+- The opening film has its five scenes: cricket, wall sport, school, dance, gaming centre, in a wide and a tall form.
+- The gallery on the home page shows somebody playing each experience in an invented room, with the real game on the
+  screen. The page of each experience shows the same picture where it says which places suit it.
+- The technology page opens with a film of player, points and game side by side. The page says that it is an
+  illustration: the player is drawn, the points are those the games' own tracker found, and the game was recorded on
+  its own. The four steps below show the same player as the camera, the points and the gesture see them.
+- The live demonstration and the business pages have pictures of their own.
+
+All people and rooms are computer-made. `media/README.md` lists what each picture and film is.
 
 ## Pictures before and after
 
