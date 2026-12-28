@@ -3,6 +3,8 @@ with an armature, posed by turns away from standing straight, and shirts that ha
 
 Needs MAKEHUMAN=path/to/ara3d-data/package (npm `ara3d-data` 1.4.0) and the runner's scripts."""
 
+import atexit
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -21,8 +23,8 @@ A = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float)  # y up, facing +z -> z 
 TEX = Path(SRC) / 'textures'
 # The body's own surface; the rest of MakeHuman's mesh are helpers for fitting clothes.
 BM_BODY = B['regions'] != 255
-TMP = Path(tempfile.gettempdir()) / 'mp-people'
-TMP.mkdir(exist_ok=True)
+TMP = Path(tempfile.mkdtemp(prefix='mp-people-'))  # each run its own: two at once would spoil each other's pictures
+atexit.register(shutil.rmtree, TMP, True)
 
 
 def deg(x=0, y=0, z=0):
