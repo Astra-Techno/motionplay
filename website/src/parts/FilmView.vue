@@ -4,7 +4,7 @@
  * reduced motion or a data saver, and can always be stopped.
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import type { Picture } from '../media';
+import { uprightScreen, type Picture } from '../media';
 import { useSite } from '../site';
 
 const props = withDefaults(
@@ -17,8 +17,10 @@ const props = withDefaults(
     sizes?: string;
     /** Fills its parent, which has a place of its own. */
     fill?: boolean;
+    /** Another picture for narrow upright screens (`uprightScreen`). */
+    tall?: Picture;
   }>(),
-  { src: undefined, poster: undefined, shape: '16 / 9', sizes: '100vw' },
+  { src: undefined, poster: undefined, shape: '16 / 9', sizes: '100vw', tall: undefined },
 );
 const { ui } = useSite();
 const box = ref<HTMLElement | null>(null);
@@ -65,16 +67,17 @@ onBeforeUnmount(() => watcher?.disconnect());
 
 <template>
   <div ref="box" class="film" :class="{ fill }" :style="fill ? undefined : { aspectRatio: shape }">
-    <img
-      v-if="poster"
-      :src="poster.src"
-      :srcset="poster.set"
-      :sizes="sizes"
-      :alt="alt"
-      :loading="first ? 'eager' : 'lazy'"
-      :fetchpriority="first ? 'high' : undefined"
-      decoding="async"
-    />
+    <picture v-if="poster">
+      <source v-if="tall" :media="uprightScreen" :srcset="tall.src" />
+      <img
+        :src="poster.src"
+        :srcset="poster.set"
+        :sizes="sizes"
+        :alt="alt"
+        :loading="first ? 'eager' : 'lazy'"
+        :fetchpriority="first ? 'high' : undefined"
+        decoding="async"
+    /></picture>
     <video
       v-if="src"
       ref="video"

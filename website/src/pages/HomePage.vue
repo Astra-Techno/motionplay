@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router';
 import { experiences } from '../content/experiences';
 import { home } from '../content/home';
 import { experienceIds, experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
-import { film, hasPicture, picture } from '../media';
+import { film, hasPicture, picture, uprightScreen } from '../media';
 import { solutionIds, solutionPath } from '../nav';
 import ConfigView from '../parts/ConfigView.vue';
 import EndCall from '../parts/EndCall.vue';
@@ -21,13 +21,15 @@ const e = words(experiences);
 
 // The finished page has the wide film's picture; a phone changes to its own cut when it runs.
 const tall = ref(false);
-onMounted(() => (tall.value = matchMedia('(max-width: 760px)').matches));
+onMounted(() => (tall.value = matchMedia(uprightScreen).matches));
 const heroFilm = computed(
-  () => (tall.value && film('hero-tall')) || film('hero') || filmOf('skybound'),
+  () =>
+    (tall.value && film('hero-tall')) ||
+    film('hero') ||
+    // Its still stands alone until its film is there: another film would not go on from it.
+    (picture('hero') ? undefined : filmOf('skybound')),
 );
-const heroPoster = computed(
-  () => (tall.value && picture('hero-tall', 900)) || picture('hero', 1920) || posterOf('skybound'),
-);
+const heroPoster = computed(() => picture('hero', 1920) ?? posterOf('skybound'));
 
 const industries = computed(() =>
   solutionIds.filter((id) => !settings.hiddenCategories.includes(id)),
@@ -45,8 +47,16 @@ const config = ref<'station' | 'arena' | 'mega'>('station');
   <div>
     <!-- 1 -->
     <section class="hero">
-      <FilmView :src="heroFilm" :poster="heroPoster" :alt="t.hero.alt" fill first />
+      <FilmView
+        :src="heroFilm"
+        :poster="heroPoster"
+        :tall="picture('hero-tall', 900)"
+        :alt="t.hero.alt"
+        fill
+        first
+      />
       <div class="shade"></div>
+      <p v-if="hasPicture('hero')" class="small mark">{{ ui.concept }}</p>
       <div class="wrap says">
         <h1>{{ t.hero.title }}</h1>
         <p class="lead">{{ t.hero.lead }}</p>
@@ -311,6 +321,21 @@ const config = ref<'station' | 'arena' | 'mega'>('station');
 }
 .hero h1 {
   max-width: 11.5em;
+}
+/* On a wide screen the words stand beside the player, not over them. */
+@media (min-width: 901px) {
+  .hero h1 {
+    max-width: 43vw;
+  }
+  .hero :deep(:is(img, video)) {
+    object-position: 82% 50%;
+  }
+}
+.mark {
+  position: absolute;
+  right: 72px;
+  bottom: 22px;
+  color: #dbe3ee;
 }
 .hero .lead {
   max-width: 44ch;
@@ -743,9 +768,11 @@ dd {
     margin-top: 16px;
   }
 }
-@media (max-width: 760px) {
+/* As `uprightScreen` in media.ts. */
+@media (max-width: 760px), (max-width: 900px) and (orientation: portrait) {
   .hero {
     min-height: 100svh;
+    padding-bottom: 52px;
   }
   .shade {
     background:
@@ -756,6 +783,16 @@ dd {
     top: calc(var(--bar) + 8px);
     bottom: auto;
   }
+  .mark {
+    right: var(--gap);
+    bottom: 14px;
+    left: var(--gap);
+    max-width: none;
+    font-size: 12px;
+    text-align: right;
+  }
+}
+@media (max-width: 760px) {
   .choose {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
