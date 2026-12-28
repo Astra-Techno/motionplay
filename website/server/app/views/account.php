@@ -14,7 +14,7 @@
   <section>
     <h2>Signed in on</h2>
     <ul class="people">
-      <?php foreach ($sessions as $s): ?><li><p><?= View::h($s['device'] ?: 'Unknown device') ?></p><em><?= $s['code'] === $user['code'] ? 'this one' : View::ago($s['seen_at']) ?></em></li><?php endforeach ?>
+      <?php foreach ($sessions as $s): ?><li><p><?= View::h(View::device($s['device'])) ?></p><em><?= $s['code'] === $user['code'] ? 'this one' : View::ago($s['seen_at']) ?></em></li><?php endforeach ?>
     </ul>
     <?php if (count($sessions) > 1): ?><form method="post"><?= View::form('end-sessions') ?><button class="button quiet" type="submit">Sign out everywhere else</button></form><?php endif ?>
     <p class="small">You are signed out after two hours without a click, and after twelve hours in any case.</p>

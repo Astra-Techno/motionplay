@@ -19,6 +19,7 @@ $who = static fn(array $r) => View::h($r['name']) . ($r['company'] !== '' ? '<sp
   </nav>
 </div>
 
+<div class="hints">
 <?php foreach ($hints as [$words, $to]): ?>
   <p class="hint"><?= View::h($words) ?><?php if ($to !== ''): ?> <a href="<?= View::h($to) ?>">Set it</a><?php endif ?></p>
 <?php endforeach ?>
@@ -26,11 +27,13 @@ $who = static fn(array $r) => View::h($r['name']) . ($r['company'] !== '' ? '<sp
   <p class="problem"><?= $mailProblems === 1 ? 'One e-mail' : "$mailProblems e-mails" ?> could not be sent. The enquiries themselves are safe. <a href="?p=mails&amp;state=failed">Look at them</a></p>
 <?php endif ?>
 
+</div>
+
 <dl class="figures">
   <?php foreach ($figures as [$words, $n, $to]): ?>
     <div><dt><?= $words ?></dt><dd><a href="<?= View::h($to) ?>"><?= $n ?></a></dd></div>
   <?php endforeach ?>
-  <div class="now"><dt>To follow up now and later</dt><dd><a href="?p=leads&amp;stage=open"><?= $followUps ?></a></dd></div>
+  <div class="now"><dt>With a follow-up date</dt><dd><a href="?p=leads&amp;stage=open"><?= $followUps ?></a></dd></div>
   <div class="now"><dt>Demos planned</dt><dd><a href="?p=demos"><?= $demosPlanned ?></a></dd></div>
 </dl>
 

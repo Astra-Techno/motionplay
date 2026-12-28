@@ -22,6 +22,7 @@ $titles = array_column($menu, 1, 0) + ['account' => 'Your account', 'tables' => 
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= View::h($titles[$here] ?? '') ?> · <?= View::h(Settings::brand()) ?></title>
   <link rel="preload" href="assets/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="<?= Site\View::asset('admin.css') ?>">
   <script src="<?= Site\View::asset('admin.js') ?>" defer></script>
 </head>

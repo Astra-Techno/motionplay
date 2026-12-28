@@ -18,6 +18,7 @@ $rows = static function (array $items) use ($h, $cur): void {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= $h($quote['number']) ?></title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="<?= Site\View::asset('admin.css') ?>">
   <script src="<?= Site\View::asset('admin.js') ?>" defer></script>
 </head>

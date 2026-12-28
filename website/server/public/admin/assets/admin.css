@@ -198,6 +198,7 @@ body:has(.side) {
 }
 main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 24px;
   width: 100%;
@@ -357,6 +358,27 @@ main > .tabs {
 }
 .stage-lost::before {
   border-color: #94a3b8;
+}
+
+main > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+main > section + section,
+.list + section {
+  margin-top: 14px;
+}
+.hints {
+  display: grid;
+  gap: 6px;
+}
+.hints:empty,
+.hints:not(:has(p)) {
+  display: none;
+}
+time {
+  white-space: nowrap;
 }
 
 /* Forms */
@@ -540,22 +562,31 @@ th {
   font-size: 13.5px;
   overflow-wrap: anywhere;
 }
-.list form {
+.list form:not(.line) {
   gap: 0;
+}
+form.line {
+  display: flex;
 }
 .list .line {
   flex-wrap: nowrap;
+  gap: 8px;
 }
 .list .line select {
   width: auto;
 }
-.list .button {
+.list td:has(.button) {
+  vertical-align: middle;
+}
+.list .button,
+.list .line select {
   min-height: 38px;
   padding-inline: 13px;
   font-size: 14px;
   white-space: nowrap;
 }
 .who {
+  min-width: 190px;
   overflow-wrap: anywhere;
 }
 .who a {
@@ -684,7 +715,6 @@ th {
   display: block;
   width: 100%;
   height: 14px;
-  border-radius: 0 3px 3px 0;
   fill: var(--blue);
 }
 .bars .n {
@@ -694,6 +724,9 @@ th {
 }
 
 /* One enquiry */
+.jump {
+  display: none;
+}
 .lead {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 290px;
@@ -788,6 +821,16 @@ th {
 .items td:first-child {
   width: 44%;
 }
+.items[data-items] td:nth-child(2) {
+  width: 20%;
+}
+.items[data-items] td:nth-child(3) {
+  width: 11%;
+}
+.items[data-items] td:last-child {
+  padding-left: 10px;
+  vertical-align: middle;
+}
 .items:not([data-items]) td:first-child {
   width: auto;
 }
@@ -811,6 +854,9 @@ th {
 form > fieldset {
   gap: 22px;
   width: 100%;
+}
+fieldset > .button {
+  justify-self: start;
 }
 
 /* Before signing in */
@@ -841,6 +887,7 @@ form > fieldset {
 }
 .paper article {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 26px;
   max-width: 820px;
   margin: 0 auto;
@@ -904,9 +951,14 @@ form > fieldset {
   }
   .lead aside {
     order: -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+  .lead aside .facts {
+    grid-column: span 3;
   }
 }
-@media (max-width: 860px) {
+@media (max-width: 1100px) {
   body:has(.side) {
     display: block;
   }
@@ -949,6 +1001,8 @@ form > fieldset {
   main {
     padding-top: 24px;
   }
+}
+@media (max-width: 860px) {
   .charts,
   .two {
     grid-template-columns: minmax(0, 1fr);
@@ -1021,9 +1075,27 @@ form > fieldset {
   .items:not([data-items]) td {
     padding: 0;
   }
+  .items[data-items] td:last-child {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    padding-left: 0;
+  }
   .sums {
     justify-self: stretch;
     width: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .jump {
+    display: block;
+  }
+  .lead aside {
+    order: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lead aside .facts {
+    grid-column: auto;
   }
 }
 @media (max-width: 520px) {
@@ -1063,6 +1135,17 @@ form > fieldset {
   }
   .bars th {
     max-width: 150px;
+  }
+  .paper table {
+    font-size: 13px;
+  }
+  .paper th.n,
+  .paper td.n {
+    padding-left: 8px;
+  }
+  .paper thead th {
+    white-space: normal !important;
+    vertical-align: bottom;
   }
 }
 @media print {

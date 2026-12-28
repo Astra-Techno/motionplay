@@ -34,15 +34,16 @@ $number = static fn(string $k, mixed $v) => $v === null ? 'none' : (in_array($k,
 </div>
 <?php if ($lead['stage'] === 'lost'): ?><p class="hint">Lost: <?= $h($lead['lost_reason']) ?></p><?php endif ?>
 
+<div class="reach">
+  <?php if ($lead['phone'] !== ''): ?>
+    <a class="button" href="tel:<?= $h(preg_replace('/[^\d+]/', '', $lead['phone'])) ?>"><?= View::icon('phone') ?><?= $h($lead['phone']) ?></a>
+    <a class="button quiet" href="https://wa.me/<?= $h($whatsapp) ?>" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+  <?php endif ?>
+  <?php if ($lead['email'] !== ''): ?><a class="button quiet" href="mailto:<?= $h($lead['email']) ?>?subject=<?= rawurlencode($lead['reference']) ?>"><?= View::icon('mail') ?><?= $h($lead['email']) ?></a><?php endif ?>
+</div>
+<p class="jump"><a href="#work">Change the stage, the date or the person</a></p>
 <div class="lead">
   <div class="tell">
-    <div class="reach">
-      <?php if ($lead['phone'] !== ''): ?>
-        <a class="button" href="tel:<?= $h(preg_replace('/[^\d+]/', '', $lead['phone'])) ?>"><?= View::icon('phone') ?><?= $h($lead['phone']) ?></a>
-        <a class="button quiet" href="https://wa.me/<?= $h($whatsapp) ?>" target="_blank" rel="noopener noreferrer">WhatsApp</a>
-      <?php endif ?>
-      <?php if ($lead['email'] !== ''): ?><a class="button quiet" href="mailto:<?= $h($lead['email']) ?>?subject=<?= rawurlencode($lead['reference']) ?>"><?= View::icon('mail') ?><?= $h($lead['email']) ?></a><?php endif ?>
-    </div>
 
     <?php if ($lead['message'] !== ''): ?><section><h2>Message</h2><p class="words"><?= nl2br($h($lead['message'])) ?></p></section><?php endif ?>
     <?php if ($lead['existing'] !== ''): ?><section><h2>Their present business</h2><p class="words"><?= nl2br($h($lead['existing'])) ?></p></section><?php endif ?>
@@ -52,16 +53,19 @@ $number = static fn(string $k, mixed $v) => $v === null ? 'none' : (in_array($k,
       <dl class="facts"><?php foreach ($facts as $k => $v): if ($v !== ''): ?><div><dt><?= $k ?></dt><dd><?= $h($v) ?></dd></div><?php endif; endforeach ?></dl>
     </section>
 
-    <?php if ($calc): ?>
-      <section>
-        <h2>From the calculator</h2>
-        <p><?= $h(Labels::model($calc['model'])) ?>, <?= $h($calc['scenario']) ?> demand. These are the visitor's own numbers.</p>
-        <div class="two">
-          <dl class="facts"><?php foreach (Labels::INPUTS as $k => $w): if ((float) ($calc['inputs'][$k] ?? 0) != 0): ?><div><dt><?= $w ?></dt><dd><?= $h($number($k, $calc['inputs'][$k])) ?></dd></div><?php endif; endforeach ?></dl>
-          <dl class="facts"><?php foreach (Labels::RESULTS as $k => $w): ?><div><dt><?= $w ?></dt><dd><?= $h($number($k, $calc['results'][$k])) ?></dd></div><?php endforeach ?></dl>
-        </div>
-      </section>
-    <?php endif ?>
+    <section>
+      <h2>What happened</h2>
+      <form method="post" class="note">
+        <?= View::form('note') ?><input type="hidden" name="id" value="<?= $id ?>">
+        <?= View::field('note', 'Add a note', '', ['type' => 'area', 'rows' => 3, 'maxlength' => 4000, 'required' => true]) ?>
+        <button class="button quiet" type="submit">Add the note</button>
+      </form>
+      <ol class="history">
+        <?php foreach ($events as $e): ?>
+          <li class="k-<?= $h($e['kind']) ?>"><p><?= nl2br($h($e['words'])) ?></p><small><?= $h($e['person'] ?? ($e['user_id'] === null && $e['kind'] !== 'created' ? 'Somebody who has left' : 'Website')) ?>, <?= View::ago($e['created_at']) ?></small></li>
+        <?php endforeach ?>
+      </ol>
+    </section>
 
     <section>
       <h2>Demos</h2>
@@ -100,22 +104,19 @@ $number = static fn(string $k, mixed $v) => $v === null ? 'none' : (in_array($k,
       </form>
     </section>
 
-    <section>
-      <h2>What happened</h2>
-      <form method="post" class="note">
-        <?= View::form('note') ?><input type="hidden" name="id" value="<?= $id ?>">
-        <?= View::field('note', 'Add a note', '', ['type' => 'area', 'rows' => 3, 'maxlength' => 4000, 'required' => true]) ?>
-        <button class="button quiet" type="submit">Add the note</button>
-      </form>
-      <ol class="history">
-        <?php foreach ($events as $e): ?>
-          <li class="k-<?= $h($e['kind']) ?>"><p><?= nl2br($h($e['words'])) ?></p><small><?= $h($e['person'] ?? ($e['user_id'] === null && $e['kind'] !== 'created' ? 'Somebody who has left' : 'Website')) ?>, <?= View::ago($e['created_at']) ?></small></li>
-        <?php endforeach ?>
-      </ol>
-    </section>
+    <?php if ($calc): ?>
+      <section>
+        <h2>From the calculator</h2>
+        <p><?= $h(Labels::model($calc['model'])) ?>, <?= $h($calc['scenario']) ?> demand. These are the visitor's own numbers.</p>
+        <div class="two">
+          <dl class="facts"><?php foreach (Labels::INPUTS as $k => $w): if ((float) ($calc['inputs'][$k] ?? 0) != 0): ?><div><dt><?= $w ?></dt><dd><?= $h($number($k, $calc['inputs'][$k])) ?></dd></div><?php endif; endforeach ?></dl>
+          <dl class="facts"><?php foreach (Labels::RESULTS as $k => $w): ?><div><dt><?= $w ?></dt><dd><?= $h($number($k, $calc['results'][$k])) ?></dd></div><?php endforeach ?></dl>
+        </div>
+      </section>
+    <?php endif ?>
   </div>
 
-  <aside>
+  <aside id="work">
     <form method="post">
       <?= View::form('stage') ?><input type="hidden" name="id" value="<?= $id ?>">
       <?= View::field('stage', 'Stage', $lead['stage'], ['options' => Labels::STAGES, 'data-shows' => 'why']) ?>

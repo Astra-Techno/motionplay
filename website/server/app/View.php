@@ -109,6 +109,22 @@ final class View
         return '<time datetime="' . self::h(str_replace(' ', 'T', $utc) . 'Z') . '" title="' . self::h(Settings::time($utc)) . '">' . $words . '</time>';
     }
 
+    /** "Chrome on Windows" from what a browser says about itself. */
+    public static function device(string $agent): string
+    {
+        $first = static function (array $list) use ($agent): ?string {
+            foreach ($list as $sign => $name) {
+                if (str_contains($agent, $sign)) {
+                    return $name;
+                }
+            }
+            return null;
+        };
+        $browser = $first(['Edg' => 'Edge', 'OPR' => 'Opera', 'SamsungBrowser' => 'Samsung Internet', 'Firefox' => 'Firefox', 'FxiOS' => 'Firefox', 'Chrome' => 'Chrome', 'CriOS' => 'Chrome', 'Safari' => 'Safari']);
+        $on = $first(['iPhone' => 'iPhone', 'iPad' => 'iPad', 'Android' => 'Android', 'Windows' => 'Windows', 'Mac OS' => 'Mac', 'Linux' => 'Linux']);
+        return $browser && $on ? "$browser on $on" : ($browser ?? $on ?? 'Unknown device');
+    }
+
     /**
      * Bars for one measure: one colour, longest first, the number beside each.
      * @param list<array{0:string,1:int,2?:string}> $rows words, number, link
