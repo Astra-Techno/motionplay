@@ -171,11 +171,6 @@ const o = words(offerWords);
   font-weight: 600;
   font-size: 16px;
 }
-/* Tamil names of months are long for a twelfth of a small laptop. */
-:lang(ta) .months li {
-  overflow-wrap: anywhere;
-  font-size: clamp(11.5px, 1.1vw, 16px);
-}
 .plan li {
   display: grid;
   grid-column: var(--from) / var(--till);
