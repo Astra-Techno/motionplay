@@ -515,19 +515,16 @@ const seen = computed(() => picture('tracking', 1600));
 }
 @media (max-width: 760px) {
   /* One below the other: the picture above the line, the points beneath it. */
-  .path,
-  .path ol,
-  .path li {
-    display: block;
-  }
-  .path ol {
-    display: grid;
-    grid-template-rows: none;
-    grid-template-columns: minmax(0, 1fr);
+  .path {
+    display: flex;
+    flex-direction: column;
     gap: 20px;
   }
+  .path ol {
+    display: contents;
+  }
   .path li {
-    display: grid;
+    order: 3;
     grid-row: auto;
     grid-template-rows: auto 1fr;
     grid-template-columns: 92px minmax(0, 1fr);
@@ -544,8 +541,16 @@ const seen = computed(() => picture('tracking', 1600));
   .path li > p {
     margin-top: 6px;
   }
+  .path li:first-child {
+    order: 0;
+  }
   .span {
-    margin-top: 22px;
+    align-self: stretch;
+    order: 1;
+    margin-top: 0;
+  }
+  .rest {
+    order: 2;
   }
   .groups div,
   .states {
