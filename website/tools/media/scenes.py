@@ -363,9 +363,9 @@ def malls():
     out = [
         (cast('navy_man', top='#e6ebf2'), __import__('configs').bat(), dict(at=(0.95, -2.6, 0), turn=236)),
         (cast('grey_man', drape=False), stand(3, (-10, -4), True), dict(at=(-2.95, -5.7, 0), turn=164)),
-        (cast('cream_woman', drape=False), drink((8, -4)), dict(at=(-2.2, -5.95, 0), turn=180)),
+        (cast('cream_woman', hair='bob01'), stand(3, (10, -4)), dict(at=(-2.2, -5.95, 0), turn=180)),
         (cast('boy', top='#4f7ea1', drape=False), point((0, -8)), dict(at=(-1.5, -5.6, 0), turn=172)),
-        (cast('teal_woman', drape=False), cheer(-1), dict(at=(2.2, -5.65, 0), turn=190)),
+        (cast('teal_woman'), cheer(-1), dict(at=(2.2, -5.65, 0), turn=190)),
         (cast('shirt_man'), pocket((12, -4)), dict(at=(2.95, -5.9, 0), turn=202)),
         (cast('wine_woman', drape=False), stand(3, (-14, 0)), dict(at=(3.8, -6.6, 0), turn=196)),
         (cast('suit_man'), stand(-2, (24, 0)), dict(at=(-6.3, -4.1, 0), turn=120)),
