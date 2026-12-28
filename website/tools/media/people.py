@@ -267,7 +267,7 @@ class Person:
             n = NAMES[int(v.argmax())]
             if n in ('armL', 'armR'):
                 a, b = J(n), J('fore' + n[-1])
-                hidden = (c - a) @ (b - a) / ((b - a) @ (b - a)) < 0.45
+                hidden = (c - a) @ (b - a) / ((b - a) @ (b - a)) < 0.38
             else:
                 hidden = n in ('spine', 'chest', 'clavicleL', 'clavicleR') and c[1] < neck
             if hidden:

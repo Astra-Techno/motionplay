@@ -150,7 +150,7 @@ SCENES = {
 COVERS = {
     'cricket': ('cricket', 41, dict(eye=(-1.75, -6.5, 1.25), to=(0.42, 0, 1.98), lens=25, keep=(5,))),
     'wall-volley': ('sport', 36, dict(eye=(-1.55, -6.3, 1.25), to=(0.3, 0, 1.78), lens=28, keep=())),
-    'brain-jump': ('school', 48, dict(eye=(-1.35, -5.9, 1.3), to=(0.42, -0.75, 1.22), lens=32, keep=())),
+    'brain-jump': ('school', 30, dict(eye=(-1.35, -5.9, 1.3), to=(0.42, -0.75, 1.22), lens=32, keep=())),
     'dance-studio': ('dance', 20, dict(eye=(-1.7, -6.5, 1.25), to=(0.2, 0, 1.72), lens=28, keep=())),
     'skybound': ('centre', 34, dict(eye=(-3.15, -5.7, 1.3), to=(-1.62, -0.8, 1.38), lens=33, keep=())),
     'dance-twin': ('party', 20, dict()),
