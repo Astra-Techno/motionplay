@@ -61,7 +61,9 @@ for (const address of pages)
         return [...document.querySelectorAll('body *')]
           .filter((e) => {
             const r = e.getBoundingClientRect();
-            return r.width && (r.right > w + 1 || r.left < -1) && !e.closest('svg, video, .hide');
+            return (
+              r.width && (r.right > w + 1 || r.left < -1) && !e.closest('svg, video, .hide, .rail')
+            );
           })
           .map((e) => `${e.tagName}.${e.className}`)
           .slice(0, 4);

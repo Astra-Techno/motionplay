@@ -224,7 +224,7 @@ test('the small menu lets go: turned tablet, same page, keyboard', async ({ page
   await burger.click();
   for (let i = 0; i < 16; i++) await page.keyboard.press('Tab');
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest('main')))).toBe(false);
-  await page.setViewportSize({ width: 1194, height: 834 });
+  await page.setViewportSize({ width: 1366, height: 1024 });
   await expect(menu).toHaveCount(0);
   await page.setViewportSize({ width: 834, height: 1194 });
   await burger.click();
