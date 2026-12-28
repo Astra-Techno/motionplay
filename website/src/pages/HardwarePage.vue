@@ -300,12 +300,12 @@ const print = () => window.print();
     gap: 26px;
     align-content: center;
     padding-block: var(--space);
-    padding-left: max(54vw, 520px);
+    padding-left: 62vw;
   }
   .station .pic::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(270deg, rgb(9 13 23 / 92%) 30%, transparent 62%);
+    background: linear-gradient(270deg, rgb(9 13 23 / 90%) 24%, transparent 46%);
     content: '';
   }
 
