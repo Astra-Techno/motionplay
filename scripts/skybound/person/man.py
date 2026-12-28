@@ -192,6 +192,7 @@ def atlas(
     tone=skin,
     coat=outfit,
     boots=(1.12, 1.0, 0.86),
+    locks=hair,
 ):
     A = np.zeros((size, size, 4), np.float32)
     rgb = lambda a: np.concatenate([a, np.ones_like(a[..., :1])], -1)
@@ -212,7 +213,7 @@ def atlas(
         'outfit': rgb(of),
         'skin': rgb(only(sk, parts['skin'], flat)),
         'face': rgb(only(fc, parts['face'], flat)),
-        'hair': hair(hairdo),
+        'hair': locks(hairdo),
         'shoes': rgb(np.clip(im(f'outfit_{shoes}.jpg') * list(boots), 0, 1)),
         'eyes': ey,
         'brows': br,

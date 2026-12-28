@@ -17,8 +17,8 @@ type Person = Build & { rest: Quat[] };
 const read = <T>(name: string) => JSON.parse(readFileSync(art + name, 'utf8')) as T;
 const recorded = read<Person & { run: number[][] }>('run.json');
 const people = {
-  man: { build: recorded as Person, glb: 'runner.glb', tall: 1.77 },
-  woman: { build: read<Person>('run-woman.json'), glb: 'runner-woman.glb', tall: 1.69 },
+  man: { build: recorded as Person, glb: 'runner.glb', tall: 1.8, extra: ['pack'] },
+  woman: { build: read<Person>('run-woman.json'), glb: 'runner-woman.glb', tall: 1.69, extra: [] },
 };
 const still: Doing = { stride: 0, speed: 0, lean: 0, air: 0, slide: 0, crash: 0, time: 0 };
 
@@ -41,7 +41,7 @@ const standing = (build: Build, tall: number) => {
 };
 
 describe.each(['man', 'woman'] as const)("Skybound's runner, a %s", (who) => {
-  const { build, glb: model, tall } = people[who];
+  const { build, glb: model, tall, extra } = people[who];
   const stand = standing(build, tall);
   it('has a recorded run for every bone, in sound numbers', () => {
     expect(build.rest).toHaveLength(bones.length);
@@ -120,7 +120,10 @@ describe.each(['man', 'woman'] as const)("Skybound's runner, a %s", (who) => {
       const node = glb.nodes.find((n) => n.name === name)!;
       return glb.accessors[glb.meshes[node.mesh!]!.primitives[0]!.indices]!.count / 3;
     };
-    expect(glb.skins[0]!.joints.map((j) => glb.nodes[j]!.name)).toEqual([...bones]);
+    expect(glb.skins[0]!.joints.map((j) => glb.nodes[j]!.name)).toEqual([
+      ...bones,
+      ...extra, // his backpack swings by itself
+    ]);
     expect(faces('Runner solid') + faces('Runner cutout')).toBeLessThan(22_500);
     expect(faces('Runner shade')).toBeLessThan(5_000);
     expect(glb.images).toBeUndefined();
