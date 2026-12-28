@@ -220,6 +220,10 @@ const print = () => window.print();
 .one > * {
   grid-area: 1 / 1;
 }
+.one .says {
+  position: relative;
+  z-index: 1;
+}
 .name {
   color: var(--sky);
   font: 500 19px/1.3 var(--head);
@@ -236,6 +240,7 @@ const print = () => window.print();
 .one dl div {
   display: grid;
   gap: 2px;
+  align-content: start;
   padding-block: 14px;
   border-top: 1px solid var(--line);
 }
@@ -396,6 +401,11 @@ const print = () => window.print();
   .pic {
     position: relative;
   }
+  .pic :deep(figcaption) {
+    top: 14px;
+    bottom: auto;
+    color: #cbd5e1;
+  }
   .arena {
     background: var(--deep);
   }
@@ -447,9 +457,6 @@ const print = () => window.print();
 }
 /* Every row of the three stands on one line: the plans too, whatever their depth. */
 .plans {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(24px, 3.4vw, 64px);
   margin-bottom: 24px;
 }
 .plans article {
@@ -468,6 +475,7 @@ const print = () => window.print();
 .plans dl div {
   display: grid;
   gap: 3px;
+  align-content: start;
   padding-block: 14px;
   border-top: 1px solid var(--line);
 }
@@ -480,6 +488,11 @@ const print = () => window.print();
   line-height: 1.5;
 }
 @media (min-width: 761px) {
+  .plans {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 clamp(24px, 3.4vw, 64px);
+  }
   .plans article,
   .plans dl {
     display: grid;

@@ -347,6 +347,17 @@ dd {
   display: grid;
   align-content: end;
 }
+/* Both begin and end on the same lines. */
+@media (min-width: 800px) {
+  .pair {
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+  }
+  .pair .says {
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+  }
+}
 
 .demos li:last-child {
   border-bottom: 1px solid var(--line);
@@ -376,7 +387,7 @@ dd {
 .demos .need {
   grid-row: 1 / span 2;
   grid-column: 2;
-  color: var(--text);
+  color: #cbd5e1;
   font-size: 16px;
   line-height: 1.45;
 }
