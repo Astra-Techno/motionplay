@@ -79,4 +79,4 @@ $who = static fn(array $r) => View::h($r['name']) . ($r['company'] !== '' ? '<sp
   <section><h2>By source</h2><?= View::bars($sources) ?></section>
   <?php if (count($countries) > 1): ?><section><h2>By country</h2><?= View::bars($countries) ?></section><?php endif ?>
 </div>
-<?php if ($traps > 0): ?><p class="small">In the last 30 days the form turned away <?= $traps ?> automatic <?= $traps === 1 ? 'message' : 'messages' ?>.</p><?php endif ?>
+<?php if ($spam > 0): ?><p class="small"><a href="?p=leads&amp;show=spam"><?= $spam === 1 ? 'One enquiry is' : "$spam enquiries are" ?> in Spam</a>. Look through it now and then: a real one can end up there, and it is deleted after <?= (int) Settings::get('leads.keepSpamDays') ?> days.</p><?php endif ?>

@@ -25,12 +25,6 @@ final class Enquiries
      */
     public static function take(array $in): array
     {
-        // A robot filled in what nobody sees, or was faster than a person can be.
-        $seconds = $in['seconds'] ?? null;
-        if (Text::line($in['website'] ?? '') !== '' || (is_numeric($seconds) && $seconds < 3)) {
-            self::countTrap();
-            return [201, self::reference()];
-        }
         $key = strtolower(Text::line($in['key'] ?? ''));
         if (!preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/', $key)) {
             throw new Refused(422, 'invalid', ['key' => $key === '' ? 'required' : 'invalid']);
@@ -41,25 +35,36 @@ final class Enquiries
         $from = Request::network();
         Limit::hit('enquiry-try', $from, 60, 600);
         $row = self::check($in);
+        // Most likely a robot. But a browser can fill in the hidden field for a real person, so it is
+        // kept in Spam for a while, without any mail. The answer is the same as always.
+        $trap = match (true) {
+            Text::line($in['website'] ?? '') !== '' => 'Held as spam: the field that nobody sees was filled in.',
+            $in['seconds'] < 3 => 'Held as spam: it was sent faster than a person can write.',
+            default => null,
+        };
         // Several people may stand at one stall and share its network.
         Limit::hit('enquiry', $from, 12, 600);
         Limit::hit('enquiry-day', $from, 60, DAY);
 
         // Somebody could type a stranger's address again and again: they get three mails a day.
-        $write = $row['email'] !== '' && Settings::get('mail.customer')
+        $write = $trap === null && $row['email'] !== '' && Settings::get('mail.customer')
             && Limit::count('enquiry-mail', mb_strtolower($row['email']), DAY) <= 3;
 
         for ($try = 1; ; $try++) {
             try {
                 $reference = self::reference();
-                Db::together(static function () use ($row, $key, $reference, $write): void {
+                Db::together(static function () use ($row, $key, $reference, $write, $trap): void {
                     $now = Db::now();
                     $id = Db::insert('enquiries', $row + [
                         'reference' => $reference, 'request_key' => $key, 'consent_at' => $now,
-                        'created_at' => $now, 'updated_at' => $now,
+                        'created_at' => $now, 'updated_at' => $now, 'spam' => (int) ($trap !== null),
                     ]);
                     Leads::note($id, null, 'created', 'Sent on the website, page ' . $row['page']);
-                    Mails::aboutEnquiry($id, $reference, $row, $write);
+                    if ($trap === null) {
+                        Mails::aboutEnquiry($id, $reference, $row, $write);
+                    } else {
+                        Leads::note($id, null, 'spam', $trap);
+                    }
                 });
                 return [201, $reference];
             } catch (PDOException $e) {
@@ -86,14 +91,6 @@ final class Enquiries
             $code .= self::LETTERS[random_int(0, strlen(self::LETTERS) - 1)];
         }
         return Settings::get('leads.prefix') . '-' . Settings::time(Db::now(), 'ym') . '-' . $code;
-    }
-
-    private static function countTrap(): void
-    {
-        Db::run(
-            "INSERT INTO counts (name, day, hits) VALUES ('trap', ?, 1) ON DUPLICATE KEY UPDATE hits = hits + 1",
-            [gmdate('Y-m-d')],
-        );
     }
 
     /**

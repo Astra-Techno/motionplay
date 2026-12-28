@@ -122,7 +122,7 @@ CREATE TABLE limits (
   KEY limits_end (ends_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Plain counts, for example how often the trap for robots closed on a day.
+-- Plain counts, for example the numbers of quotations in a year.
 CREATE TABLE counts (
   name VARCHAR(30) CHARACTER SET ascii NOT NULL,
   day DATE NOT NULL,

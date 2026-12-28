@@ -107,12 +107,11 @@ type an owner's e-mail and a new password. Empty the key again.
 | What | How long |
 | --- | --- |
 | Enquiries with notes, demos, quotations and mails | 24 months after the last activity (Settings, Enquiries). Won ones, those with an accepted quotation, and those with a date ahead stay |
-| Spam | 30 days |
+| Spam, also what a robot (or a browser that fills in everything) put into the hidden field | 30 days |
 | Mails that were sent | 90 days |
 | Scores with nicknames | 8 weeks |
 | Activity log, with the network address of the team | 24 months |
 | Codes for counting how often somebody sent something | up to a day; a one-way code, no address |
-| Robots that ran into the trap | only how many a day |
 
 The privacy page has to say the same.
 

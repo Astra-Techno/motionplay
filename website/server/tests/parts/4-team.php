@@ -142,6 +142,12 @@ ok(str_contains($owner->body, 'Page 2 of'), 'the second page');
 $owner->get("/admin/?p=leads&stage='%20OR%201=1--&owner=1%20OR%201");
 same(200, $owner->status, 'SQL in a filter does nothing');
 
+$spam = (int) Db::value("SELECT id FROM enquiries WHERE email = 'autofill@example.test'");
+ok(!str_contains($owner->get('/admin/?p=leads&find=autofill')->body, 'class="who"'), 'what is held as spam is not among the enquiries');
+ok(str_contains($owner->get('/admin/?p=leads&show=spam&find=autofill')->body, 'class="who"') && str_contains($owner->get('/admin/')->body, 'in Spam'), 'but in Spam, and the overview says so');
+same(303, $owner->send("/admin/?p=lead&id=$spam", ['do' => 'spam', 'id' => $spam, 'spam' => '0'])->status, 'not spam after all');
+ok(str_contains($owner->get('/admin/?p=leads&find=autofill')->body, 'class="who"'), 'then it is a normal enquiry');
+
 part('Demos and quotations');
 same(422, $agent->send($page, ['do' => 'demo-add', 'id' => $lead, 'day' => '', 'time' => '10:00', 'minutes' => 45, 'how' => 'here'])->status, 'a demo without a day');
 same(303, $agent->send($page, ['do' => 'demo-add', 'id' => $lead, 'day' => '2027-01-05', 'time' => '10:30', 'minutes' => 45, 'how' => 'visit', 'place' => 'Hall 2'])->status, 'a demo');

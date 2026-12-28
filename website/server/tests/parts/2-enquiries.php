@@ -55,11 +55,14 @@ $wrong(['key' => 'abc'], ['key' => 'invalid'], 'a key that is no UUID');
 same($before, $rows('enquiries'), 'none of these is kept');
 same(201, $new()->json('/api/enquiries', enquiry(['message' => str_repeat('அ', 2000)]))->status, 'the longest message fits');
 
-$trap = $new()->json('/api/enquiries', enquiry(['website' => 'http://spam.test']));
-ok($trap->status === 201 && preg_match('/^ENQ-\d{4}-/', $trap->answer()['reference'] ?? ''), 'the trap answers like always', $trap->body);
+$filled = enquiry(['website' => 'http://spam.test', 'email' => 'autofill@example.test']);
+$trap = $new()->json('/api/enquiries', $filled);
+$held = Db::row('SELECT * FROM enquiries WHERE reference = ?', [$trap->answer()['reference'] ?? '']);
+same([201, 1, 'new'], [$trap->status, $held['spam'] ?? null, $held['stage'] ?? null], 'the hidden field filled in: kept in Spam under its own reference');
+same(200, $new()->json('/api/enquiries', $filled)->status, 'and sent again it is still the same one');
 same(201, $new()->json('/api/enquiries', enquiry(['seconds' => 1]))->status, 'faster than a person');
-same($before + 1, $rows('enquiries'), 'nothing of the trap is kept');
-same(2, (int) Db::value("SELECT SUM(hits) FROM counts WHERE name = 'trap'"), 'but it is counted');
+same([2, 0], [$rows('enquiries', 'spam = 1'), $rows('mails', 'enquiry_id IN (SELECT id FROM enquiries WHERE spam = 1)')], 'also in Spam, and nobody gets a mail');
+$wrong(['website' => 'x', 'email' => 'nobody'], ['email' => 'invalid'], 'a person whose browser filled it in still hears what is wrong');
 
 part('Attacks on the form');
 same(415, $new()->ask('POST', '/api/enquiries', enquiry())->status, 'a plain form from elsewhere');

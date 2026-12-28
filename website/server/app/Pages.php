@@ -66,7 +66,7 @@ final class Pages
             'places' => array_map(static fn($r) => [$r['what'], (int) $r['n']], $by("CASE WHEN e.city <> '' THEN e.city WHEN e.region <> '' THEN e.region ELSE '(not given)' END", 8)),
             'countries' => array_map(static fn($r) => [Labels::country($r['what']), (int) $r['n'], $link(['country' => $r['what']])], $by('e.country', 8)),
             'sources' => array_map(static fn($r) => [$r['what'] === '' ? 'Came directly' : $r['what'], (int) $r['n']], $by($source, 8)),
-            'traps' => Auth::may($user, 'settings') ? (int) Db::value("SELECT COALESCE(SUM(hits), 0) FROM counts WHERE name = 'trap' AND day >= ?", [Settings::today(-30)]) : 0,
+            'spam' => Auth::may($user, 'all') ? (int) Db::value('SELECT COUNT(*) FROM enquiries WHERE spam = 1') : 0,
             'mailProblems' => Auth::may($user, 'mails') ? (int) Db::value("SELECT COUNT(*) FROM mails WHERE state = 'failed'") : 0,
             'hints' => Auth::may($user, 'settings') ? self::hints() : [],
         ];
