@@ -105,11 +105,11 @@ WIDE = lambda im: im.convert('RGB').crop((0, 0, 1920, 1080))  # noqa: E731
 HIGH = lambda im: im.convert('RGB').crop(TALL).resize((900, 1200), Image.LANCZOS)  # noqa: E731
 
 
-def calm(cut, w):
-    """A bright room gets darker where the page's white words stand: the left of the wide film."""
+def calm(cut, w, right=0.92):
+    """A bright room, or a screen on the left, gets darker where the page's white words stand: the left of the wide film."""
     x = np.clip((np.arange(w) / w - 0.28) / 0.38, 0, 1)
     x = (x * x * (3 - 2 * x))[:, None]
-    k = (np.array([0.34, 0.40, 0.52]) * (1 - x) + 0.92 * x).astype(np.float32)[None] if w == 1920 else 0.85
+    k = (np.array([0.34, 0.40, 0.52]) * (1 - x) + right * x).astype(np.float32)[None] if w == 1920 else right
     return lambda im: Image.fromarray((np.asarray(cut(im)).astype(np.float32) * k + 0.5).astype('u1'))
 
 
@@ -119,7 +119,7 @@ def reel(folders, melt=9, start=41):
     scenes = [pictures(f) for f in folders]
     for name, cut, w, h, most in (('hero', WIDE, 1920, 1080, 4.8e6), ('hero-tall', HIGH, 900, 1200, 2.4e6)):
         out = []
-        cuts = [calm(cut, w) if 'school' in str(f) else cut for f in folders]
+        cuts = [calm(cut, w, 0.92 if 'school' in str(f) else 1.0) if 'school' in str(f) or 'centre' in str(f) else cut for f in folders]
         for i, files in enumerate(scenes):
             before = scenes[i - 1]
             for k, f in enumerate(files[: len(files) - melt]):
