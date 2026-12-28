@@ -2,14 +2,23 @@
 /** The floor of one configuration as a line, all of them to the same scale, with a person on it. */
 import { plans, type ConfigId } from '../../content/hardware';
 
-defineProps<{ id: ConfigId; label: string }>();
+/** `fit`: only the floor itself, for a row whose columns are as wide as the floors. */
+defineProps<{ id: ConfigId; label: string; fit?: boolean }>();
 /** Pixels of the drawing for one metre; the largest floor is 8 by 8. */
 const m = 40;
 const most = 8;
 </script>
 
 <template>
-  <svg :viewBox="`0 0 ${most * m} ${most * m + 4}`" role="img" :aria-label="label">
+  <svg
+    :viewBox="
+      fit
+        ? `0 ${(most - plans[id].deep) * m - 4} ${plans[id].wide * m} ${plans[id].deep * m + 8}`
+        : `0 0 ${most * m} ${most * m + 4}`
+    "
+    role="img"
+    :aria-label="label"
+  >
     <rect
       :x="2"
       :y="(most - plans[id].deep) * m + 2"

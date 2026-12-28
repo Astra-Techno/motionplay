@@ -8,9 +8,10 @@ import { RouterLink, useRoute } from 'vue-router';
 import { partnerLooks, partners, partnerWords } from '../content/partners';
 import { hasPicture } from '../media';
 import type { PartnerId } from '../nav';
-import EnquirySection from '../parts/EnquirySection.vue';
 import FaqList from '../parts/FaqList.vue';
 import PageHero from '../parts/PageHero.vue';
+import PageEnquiry from '../parts/pages/PageEnquiry.vue';
+import SceneHero from '../parts/pages/SceneHero.vue';
 import PicView from '../parts/PicView.vue';
 import SpecList from '../parts/SpecList.vue';
 import { useSite } from '../site';
@@ -26,7 +27,16 @@ const w = words(partnerWords);
 
 <template>
   <div>
-    <PageHero :title="t.hero.title" :lead="t.hero.lead" :image="look.image" :alt="t.hero.alt">
+    <SceneHero
+      v-if="look.image"
+      :title="t.hero.title"
+      :lead="t.hero.lead"
+      :image="look.image"
+      :alt="t.hero.alt"
+    >
+      <a class="btn" href="#enquiry">{{ t.form.title }}</a>
+    </SceneHero>
+    <PageHero v-else :title="t.hero.title" :lead="t.hero.lead">
       <a class="btn" href="#enquiry">{{ t.form.title }}</a>
     </PageHero>
 
@@ -148,7 +158,7 @@ const w = words(partnerWords);
     </section>
 
     <FaqList :title="w.faq" :list="t.faq" />
-    <EnquirySection
+    <PageEnquiry
       :title="t.form.title"
       :lead="t.form.lead"
       kind="partnership"

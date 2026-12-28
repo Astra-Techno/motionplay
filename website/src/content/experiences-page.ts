@@ -9,10 +9,11 @@ import type { DemoId } from '../nav';
 interface PageText {
   readonly hero: { readonly title: string; readonly lead: string };
   readonly more: string;
+  /** Cricket stands first, for the places that live from people who stop and watch. */
+  readonly cricket: string;
   readonly table: {
-    readonly title: string;
-    /** Experience, round, movement, suits, reason. */
-    readonly heads: readonly [string, string, string, string, string];
+    /** Round, movement, suits. The reason to choose it stands as a sentence of its own. */
+    readonly heads: readonly [string, string, string];
     readonly rows: Readonly<Record<ExperienceId, readonly [string, string, string, string]>>;
     readonly note: string;
   };
@@ -32,9 +33,10 @@ export const experiencesPage: Local<PageText> = {
       lead: 'Adventure, sport, learning and dance. One person plays, the others watch, and changing from one to the next takes seconds.',
     },
     more: 'See the experience',
+    cricket:
+      'The bowler runs up, the batter swings with both hands, and the crowd in the stadium answers every four and six. It is watched as much as it is played.',
     table: {
-      title: 'Side by side',
-      heads: ['Experience', 'One round', 'Movement', 'Suited to', 'Reason to choose it'],
+      heads: ['One round', 'Movement', 'Suited to'],
       rows: {
         skybound: [
           '60 seconds in party mode',
@@ -104,9 +106,10 @@ export const experiencesPage: Local<PageText> = {
       lead: 'சாகசம், விளையாட்டு, கற்றல், நடனம். ஒருவர் விளையாட, மற்றவர்கள் பார்க்கலாம்; ஒன்றிலிருந்து மற்றொன்றுக்கு மாறச் சில விநாடிகள் போதும்.',
     },
     more: 'அனுபவத்தைப் பார்க்க',
+    cricket:
+      'பந்து வீச்சாளர் ஓடி வருகிறார், ஆடுபவர் இரு கைகளையும் வீசுகிறார், ஒவ்வொரு நான்குக்கும் ஆறுக்கும் அரங்கின் கூட்டம் ஆரவாரிக்கிறது. விளையாடுபவர்களைப் போலவே பார்ப்பவர்களுக்கும் இது ஒரு நிகழ்ச்சி.',
     table: {
-      title: 'ஒரே பார்வையில் ஒப்பீடு',
-      heads: ['அனுபவம்', 'ஒரு சுற்று', 'அசைவு', 'பொருத்தமான இடங்கள்', 'தேர்ந்தெடுக்கக் காரணம்'],
+      heads: ['ஒரு சுற்று', 'அசைவு', 'பொருத்தமான இடங்கள்'],
       rows: {
         skybound: [
           'பார்ட்டி முறையில் 60 விநாடிகள்',
