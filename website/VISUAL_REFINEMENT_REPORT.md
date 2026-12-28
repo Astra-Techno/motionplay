@@ -43,7 +43,7 @@ what has not, and a calculator with open assumptions.
 | Industries    | Six picture panels: three, two or one beside each other                                                                                                             |
 | Business      | Full-width opening, three models compared in five rows, and one week of one set: school, office, café, wedding, mall                                                |
 | Calculator    | On the home page: four models, sliders, surplus, revenue and payback at once. The same engine as the full page, which takes the figures over                        |
-| Experiences   | Cricket across the whole width, the others under Sports, Adventure, Learning, Entertainment                                                                         |
+| Experiences   | Skybound across the whole width, the others under Sports, Learning, Entertainment                                                                                   |
 | Hardware      | Its own entry in the menu; on the home page display, equipment, space, portability, use, installation, and whether it has been tried. A quotation instead of prices |
 | Technology    | The tracking film: a player with the points that the games' own tracker finds                                                                                       |
 | Menu          | Six entries, pictures in every panel, arrow keys lead into the panel, "Request a demo" always in reach on a phone                                                   |
@@ -61,19 +61,19 @@ what has not, and a calculator with open assumptions.
 
 ## The other pages
 
-| Page        | Before                                | Now                                                                                                                                                               |
-| ----------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Schools     | six industry pages in one form        | a question to answer on the page, a lesson of one's own, the course of a demonstration morning                                                                     |
-| Play areas  |                                       | an hour at one station turn by turn, a birthday planned to the minute, the plan of the corner                                                                      |
-| Malls       |                                       | a year of campaigns, a cricket tournament, what a sponsor can have, from a weekend to a permanent place                                                            |
-| Events      |                                       | four occasions, an evening hour by hour with the set beside the programme, the clip for guests                                                                     |
-| Companies   |                                       | three formats, a contest between departments with its table, a booth that runs without a host                                                                      |
-| Homes       |                                       | three steps to the first round, three ways to have it, what to clear away                                                                                          |
-| Business    | text and lists                        | six models in one table by "it fits when you have", each with picture, customers, work step by step and our part; calculator; five steps to a partnership          |
-| Hardware    | a table with small pictures           | three floors drawn to scale, each configuration on a screen of its own, floor plans, a list to print                                                               |
-| Experiences | six films in turn left and right      | each experience in a form of its own, with length, movement and place                                                                                              |
-| About       | a letter                              | one claim, the founder with verified facts only, what stands today and what comes next, whom we look for                                                           |
-| Enquiry     | twelve fields, always                 | name, phone or e-mail, who you are, town: enough to get a number. Details can follow, before or after sending, in the same enquiry                                  |
+| Page        | Before                           | Now                                                                                                                                                       |
+| ----------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schools     | six industry pages in one form   | a question to answer on the page, a lesson of one's own, the course of a demonstration morning                                                            |
+| Play areas  |                                  | an hour at one station turn by turn, a birthday planned to the minute, the plan of the corner                                                             |
+| Malls       |                                  | a year of campaigns, a cricket tournament, what a sponsor can have, from a weekend to a permanent place                                                   |
+| Events      |                                  | four occasions, an evening hour by hour with the set beside the programme, the clip for guests                                                            |
+| Companies   |                                  | three formats, a contest between departments with its table, a booth that runs without a host                                                             |
+| Homes       |                                  | three steps to the first round, three ways to have it, what to clear away                                                                                 |
+| Business    | text and lists                   | six models in one table by "it fits when you have", each with picture, customers, work step by step and our part; calculator; five steps to a partnership |
+| Hardware    | a table with small pictures      | three floors drawn to scale, each configuration on a screen of its own, floor plans, a list to print                                                      |
+| Experiences | six films in turn left and right | each experience in a form of its own, with length, movement and place                                                                                     |
+| About       | a letter                         | one claim, the founder with verified facts only, what stands today and what comes next, whom we look for                                                  |
+| Enquiry     | twelve fields, always            | name, phone or e-mail, who you are, town: enough to get a number. Details can follow, before or after sending, in the same enquiry                        |
 
 ## Two rounds of looking
 
@@ -110,3 +110,18 @@ calculator, hardware, technology, experiences, about and contact.
 
 - Real players, real rooms, real installations: only with written consent. The place for clips is ready.
 - A photo of the founder.
+- The film of the first screen in five scenes, and matching new pictures of the three configurations. They are being
+  made; each takes its place without a change to the pages.
+
+## Tests
+
+All in [`TEST_REPORT.md`](TEST_REPORT.md): lint, types, 1,495 unit tests, 76 pages at six sizes, menus, language, enquiry
+and quick enquiry (also sent twice, and after a lost answer), calculator, camera permission refused and simulated,
+dashboard, server and database, a build with another name. On a computer only. **No real phone, tablet, TV, camera
+or hosting was used.**
+
+## Ready to go online?
+
+Technically yes: `npm run build` and the package for PHP hosting are tested. It waits for the owner's word, a name with
+its domain, hosting access and the contact details; the legal pages say "Draft" until a domain is set. Updating an
+installation needs one step in the dashboard, see [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md).

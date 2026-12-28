@@ -37,7 +37,8 @@ Follow [`server/README.md`](server/README.md), part 2: database, private folder 
 
 1. Export the database, and copy both folders on the hosting.
 2. Build, pack, upload both parts. `config.php` is never in the package, so yours stays.
-3. Open the dashboard. If the tables need a step, it shows a button for it.
+3. Open the dashboard. If the tables need a step, it shows a button for it. The quick enquiry brings such a step
+   (`003_quick_enquiry.sql`, two columns); a new installation has it from the start.
 
 Upload `assets/` first and the pages last: then nobody gets a page whose files are not there yet. Old files in
 `assets/` can stay for some days.

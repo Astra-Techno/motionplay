@@ -1,14 +1,6 @@
 # What the parts of the website agree on
 
-The refinement of December 28, 2026 is built side by side on branches that are joined into
-`feature/premium-website-refinement`:
-
-| Part                      | Files it may change                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lead: look, home, joining | everything not named below: `src/style.css`, `src/words/ui.ts`, `src/parts` (shared), `HomePage`, `TechnologyPage`, `CalculatorPage`, `src/content/home.ts`, `content/meta`, settings, tools, tests, documents                                                                                                                                                                           |
-| Industry, business pages  | `SolutionPage`, `SolutionsPage`, `BusinessPage`, `PartnerPage`, `HardwarePage`, `ExperiencesPage`, `ExperiencePage`, `AboutPage` with their texts in `src/content` (`solutions/*`, `solution.ts`, `solutions-overview.ts`, `business.ts`, `partners.ts`, `hardware.ts`, `experience*.ts`, `about.ts`) and their entries in `content/meta`. New parts of its own go to `src/parts/pages/` |
-| Quick enquiry             | `website/server`, `contracts/`, `src/lib/enquiry.ts`, `src/lib/useEnquiry.ts`, `src/parts/Enquiry*.vue`, `src/parts/Quick*.vue`, `tests/enquiry.spec.ts`, `tests/server.spec.ts`, the `form` words in `src/words/ui.ts`, `ContactPage`, server tests                                                                                                                                     |
-| Films and pictures        | `website/media`, `website/tools/media`                                                                                                                                                                                                                                                                                                                                                   |
+Kept short on purpose: what one part may expect from another.
 
 Names that all of them build on (details in DESIGN_SYSTEM.md):
 
@@ -26,13 +18,10 @@ Names that all of them build on (details in DESIGN_SYSTEM.md):
 - Both take what was typed over into the detailed form, in the same place, before sending or after it.
   `EnquirySection` (the detailed form at once) stays for a page that wants it.
 - `/contact/?kind=quote&solution=malls&setup=arena` opens the short form with that; `&form=full` the
-  detailed one. `contactPath` does not know
-  `setup` and `form` yet; whoever needs them adds them there.
+  detailed one.
 - `contactPath(kind, solution)`: any other button that leads to a form.
 - Pictures: `hero`, `hero-tall`, `scene-<industry>`, `config-<station|arena|mega>`, `business`,
   `tracking`, the covers by the name of the game. A page never shows the same picture twice.
-
-To change something written here, say so first: the others build on it.
 
 The brand name is **not** final. No part writes "MotionPlay" into code, tables, file names or
 pictures it makes: the name comes from the settings. (Films of the games show it on their boards;
