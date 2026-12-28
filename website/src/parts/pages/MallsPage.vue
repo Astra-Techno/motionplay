@@ -117,7 +117,7 @@ const o = words(offerWords);
           <li v-for="g in t.grow.of" :key="g.id">
             <FloorScale :id="g.id" :label="g.size" />
             <h3>{{ g.name }}</h3>
-            <p class="time">{{ g.time }}, {{ g.size }}</p>
+            <p class="time">{{ g.time }}<br />{{ g.size.replaceAll(' ', '\u00a0') }}</p>
             <p class="quiet">{{ g.text }}</p>
           </li>
         </ol>
@@ -153,6 +153,9 @@ const o = words(offerWords);
 
 <style scoped>
 /* Twelve months; what stands in the atrium lies across them. */
+.year + .small {
+  max-width: none;
+}
 .year {
   margin-block: clamp(30px, 3.6vw, 60px) 24px;
 }
@@ -374,7 +377,7 @@ const o = words(offerWords);
     gap: 34px;
   }
   .grow li {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
     gap: 4px 20px;
   }
   .grow :deep(svg) {
