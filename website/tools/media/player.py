@@ -124,6 +124,9 @@ def make(name, out, a, b, seconds):
     x0, y0, x1, y1 = border
     m[y0 + (10 if y0 else 0) : y1 - (10 if y1 < H - 8 else -20), x0 + 10 : x1 - 10] = 1
     m = gaussian_filter(m, 4, mode='nearest')[..., None]
+    # the light around the player fades into the empty place
+    k = np.clip(np.minimum(np.arange(W) - x0 - 8, x1 - 8 - np.arange(W)) / 84, 0, 1)
+    m = m * (k * k * (3 - 2 * k))[None, :, None].astype(np.float32)
     base = part(bg)['all']
     for f in range(1, lead + a):
         sc.frame_set(f)
