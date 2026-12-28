@@ -419,6 +419,7 @@ input[type='range'] {
 @media print {
   header,
   footer,
+  .skip,
   .no-print {
     display: none !important;
   }

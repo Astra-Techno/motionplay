@@ -34,6 +34,8 @@ export interface ClassStage {
   /** Plays these questions; with `player` null the boards are tapped. */
   play(round: readonly Asked[], player: (() => BodyState | null) | null): void;
   tap(lane: Lane): void;
+  /** Called by a press: an iPhone gives sound only then. */
+  wake(): void;
   readonly now: ClassNow | null;
   dispose(): void;
 }
@@ -46,8 +48,17 @@ export async function createClassStage(canvas: HTMLCanvasElement): Promise<Class
     shareWithTracker: true,
   });
   const { scene } = stage;
+  const watcher = new ResizeObserver(() => stage.resize());
+  watcher.observe(canvas);
+  const timers = new Set<ReturnType<typeof setTimeout>>();
   stage.setLoading(true);
   const sounds = createSounds();
+  const end = () => {
+    watcher.disconnect();
+    timers.forEach(clearTimeout);
+    sounds.dispose();
+    stage.dispose();
+  };
   try {
     const answer = await fetch(twinUrl);
     if (!answer.ok) throw new Error('Moti: ' + answer.status);
@@ -72,9 +83,13 @@ export async function createClassStage(canvas: HTMLCanvasElement): Promise<Class
     let x = 0;
     let joy = 0;
     const chime = (notes: readonly number[]) =>
-      notes.forEach((n, i) =>
-        setTimeout(() => sounds.play('bell', { volume: 0.5, rate: 2 ** (n / 12) }), i * 110),
-      );
+      notes.forEach((n, i) => {
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          sounds.play('bell', { volume: 0.5, rate: 2 ** (n / 12) });
+        }, i * 110);
+        timers.add(timer);
+      });
     const happened: Partial<Record<Happening, () => void>> = {
       ready: () => ((joy = 1.4), chime([0, 4, 7])),
       ask: () => (chooser.rest(), chime([0, 5])),
@@ -192,15 +207,15 @@ export async function createClassStage(canvas: HTMLCanvasElement): Promise<Class
           }
         );
       },
+      // Asking for a sound wakes the others; this one does not exist.
+      wake: () => sounds.play(''),
       dispose() {
-        sounds.dispose();
         twin.dispose();
-        stage.dispose();
+        end();
       },
     };
   } catch (err) {
-    sounds.dispose();
-    stage.dispose();
+    end();
     throw err;
   }
 }

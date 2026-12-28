@@ -81,7 +81,7 @@ export const home: Local<HomeText> = {
         },
         {
           name: 'Processing on the spot',
-          text: 'Camera pictures are read on the device itself. They are not stored and not sent anywhere.',
+          text: 'Camera pictures are read on the device itself. They do not go to a server or to us.',
         },
         {
           name: 'Works without internet',
@@ -308,7 +308,7 @@ export const home: Local<HomeText> = {
         },
         {
           name: 'சாதனத்திலேயே செயலாக்கம்',
-          text: 'கேமராப் படங்கள் அந்தச் சாதனத்திலேயே கணிக்கப்படுகின்றன. அவை சேமிக்கப்படுவதில்லை; எங்கும் அனுப்பப்படுவதில்லை.',
+          text: 'கேமராப் படங்கள் அந்தச் சாதனத்திலேயே கணிக்கப்படுகின்றன. அவை எந்த சர்வருக்கும், எங்களுக்கும் அனுப்பப்படுவதில்லை.',
         },
         {
           name: 'இணையம் இல்லாமலும் இயங்கும்',

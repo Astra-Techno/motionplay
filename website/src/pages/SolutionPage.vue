@@ -35,6 +35,9 @@ const instead = { station: 'wall-volley', arena: 'cricket', mega: 'skybound' } a
       :alt="t.hero.alt"
     >
       <a class="btn" href="#enquiry">{{ t.form.title }}</a>
+      <RouterLink v-if="id === 'home'" class="btn line" :to="to('/download/')">{{
+        ui.menu.download
+      }}</RouterLink>
     </PageHero>
 
     <section class="sec on-white">
@@ -86,7 +89,7 @@ const instead = { station: 'wall-volley', arena: 'cricket', mega: 'skybound' } a
 
     <section class="sec">
       <div class="wrap cols">
-        <div class="c6">
+        <div class="c6 stays">
           <PicView
             :name="`config-${look.config}`"
             :instead="instead[look.config]"
@@ -232,6 +235,14 @@ tbody th {
 }
 td {
   color: var(--mute);
+}
+/* The picture stays beside the longer list of facts. */
+@media (min-width: 900px) {
+  .stays {
+    position: sticky;
+    top: calc(var(--bar) + 32px);
+    align-self: start;
+  }
 }
 @media (max-width: 900px) {
   .points {

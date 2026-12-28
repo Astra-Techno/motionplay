@@ -139,6 +139,10 @@ h2 {
   font: 600 16px/1.3 var(--body);
   letter-spacing: 0;
 }
+:lang(ta) h2 {
+  font-size: 16px;
+  line-height: 1.4;
+}
 nav a {
   display: inline-block;
   padding-block: 6px;

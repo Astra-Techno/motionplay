@@ -25,7 +25,7 @@ interface Page {
   readonly path: string;
   readonly name: string;
   readonly component: RouteRecordRaw['component'];
-  readonly beforeEnter?: (to: RouteLocationNormalized) => Promise<void>;
+  readonly load?: (to: RouteLocationNormalized) => Promise<void>;
 }
 const pages: readonly Page[] = [
   { path: '/', name: 'home', component: HomePage },
@@ -35,7 +35,7 @@ const pages: readonly Page[] = [
     name: 'solution',
     component: () => import('./pages/SolutionPage.vue'),
     // Its words come before the page is shown, so it never stands there half empty.
-    beforeEnter: async (to) => {
+    load: async (to) => {
       to.meta.text = await solutionTexts[to.params.id as SolutionId]();
     },
   },
@@ -136,14 +136,15 @@ export const addresses: readonly string[] = [
 export const plain = (path: string): string => inLang(path, 'en');
 
 export function createSiteRouter(memory: boolean): Router {
-  return createRouter({
+  const router = createRouter({
     history: memory ? createMemoryHistory() : createWebHistory(),
     routes: [
       ...langs.flatMap((lang) =>
         pages.map(
-          (p) =>
+          ({ load, ...p }) =>
             ({
               ...p,
+              meta: { load },
               path: inLang(p.path, lang),
               name: lang === 'en' ? p.name : `${lang}-${p.name}`,
             }) as RouteRecordRaw,
@@ -161,6 +162,9 @@ export function createSiteRouter(memory: boolean): Router {
       return { top: 0 };
     },
   });
+  // Also from one industry to the next, where the router keeps the page and `beforeEnter` is silent.
+  router.beforeResolve((to) => (to.meta.load as Page['load'])?.(to));
+  return router;
 }
 
 /** `/ta/solutions/malls/` as a plain word for an address that has no pages, and back. */

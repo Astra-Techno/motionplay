@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The glowing player: acts out a move, or copies whoever stands in front of the camera. */
+/** A figure of lines inside a running tool: shows a gesture, or whoever stands before the camera. */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { actAt, drawing, type ActName, type ActNow } from '../../body/acts';
 
@@ -71,7 +71,7 @@ onBeforeUnmount(() => {
     :aria-label="label"
     :aria-hidden="label ? undefined : 'true'"
   >
-    <ellipse class="floor" :cx="now.x" cy="0.03" :rx="0.42 - now.lift * 0.3" ry="0.05" />
+    <ellipse class="floor" :cx="now.x" cy="0.03" rx="0.42" ry="0.05" />
     <polyline v-for="(l, i) in lines.limbs" :key="i" :class="l.side" :points="l.points" />
     <circle class="head" :cx="lines.head[0]" :cy="lines.head[1]" r="0.125" />
   </svg>
@@ -86,23 +86,18 @@ onBeforeUnmount(() => {
 }
 polyline {
   fill: none;
-  stroke-width: 0.085;
+  stroke: #fff;
+  stroke-width: 0.07;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.middle {
-  stroke: var(--white);
-}
 .left {
-  stroke: var(--cyan);
-}
-.right {
-  stroke: var(--lime);
+  stroke: var(--sky);
 }
 .head {
-  fill: var(--white);
+  fill: #fff;
 }
 .floor {
-  fill: rgb(0 0 0 / 45%);
+  fill: rgb(255 255 255 / 10%);
 }
 </style>

@@ -8,7 +8,7 @@ import { address } from '../settings';
 import { en, type Words } from './words/en';
 import { ta } from './words/ta';
 
-export { day, secret } from '../site';
+export { day, named, secret } from '../site';
 export const words: Readonly<Record<Lang, Words>> = { en, ta };
 
 export function useSite() {

@@ -1,11 +1,10 @@
 <script setup lang="ts">
-/** Shows the score picture and hands it to the phone's own share sheet. */
+/** Shows the picture of a result and hands it to the phone's own share sheet. */
 import { onBeforeUnmount, ref } from 'vue';
-import { address, settings } from '../../settings';
-import type { ActNow } from '../../body/acts';
-import { games, type GameId } from '../../games';
+import { posterOf, type ExperienceId } from '../../experiences';
 import { givePicture } from '../../lib/save';
 import { drawScore } from '../../lib/scorePicture';
+import { address, settings } from '../../settings';
 import { useSite } from '../site';
 
 const { t } = useSite();
@@ -14,59 +13,64 @@ const url = ref('');
 const failed = ref(false);
 const stuck = ref(false);
 let picture: Blob | null = null;
-let words = '';
+const words = ref('');
+let turn = 0;
 
-const host = address().replace(/^https?:\/\//, '');
 async function open(o: {
-  game: GameId;
-  /** What was played, when it is not the game itself. */
-  title?: string;
+  cover: ExperienceId;
+  title: string;
   points: string;
   line: string;
+  under?: string;
   name?: string;
-  act: ActNow;
 }) {
+  const mine = ++turn;
   failed.value = stuck.value = false;
-  picture = null;
   forget();
   box.value?.showModal();
-  words = [`${o.points} ${o.line}.`, t.value.week.dare, address()].filter(Boolean).join(' ');
+  words.value = `${o.title}: ${o.points} ${o.line}. ${address()}`.trim();
   try {
-    picture = await drawScore(
+    const drawn = await drawScore(
       {
-        line: o.line,
+        title: o.title,
         points: o.points,
+        line: o.line,
         name: o.name ?? '',
-        game: o.title ?? t.value.game[o.game].name,
-        dare: t.value.week.dare,
+        under: o.under ?? '',
         brand: settings.brand.name,
-        address: host,
+        address: settings.brand.domain,
       },
-      games[o.game].cover,
-      o.act,
+      posterOf(o.cover).src,
+      settings.brand.colours.accent,
     );
-    url.value = URL.createObjectURL(picture);
+    if (mine !== turn) return;
+    picture = drawn;
+    url.value = URL.createObjectURL(drawn);
   } catch (err) {
     console.warn('[picture]', err);
-    failed.value = true;
+    if (mine === turn) failed.value = true;
   }
 }
 function forget() {
   if (url.value) URL.revokeObjectURL(url.value);
   url.value = '';
+  picture = null;
 }
 async function send() {
-  if (picture) stuck.value = !(await givePicture(picture, 'score.jpg', words));
+  if (picture) stuck.value = !(await givePicture(picture, 'result.jpg', words.value));
 }
-onBeforeUnmount(forget);
+onBeforeUnmount(() => {
+  turn++;
+  forget();
+});
 defineExpose({ open });
 </script>
 
 <template>
   <dialog ref="box" aria-labelledby="share-title" @click.self="box?.close()">
     <div class="sheet">
-      <h3 id="share-title">{{ t.share.title }}</h3>
-      <p v-if="failed" class="note">{{ t.share.failed }}</p>
+      <h3 id="share-title">{{ t.picture.title }}</h3>
+      <p v-if="failed" class="note" role="alert">{{ t.picture.failed }}</p>
       <img
         v-else-if="url"
         :src="url"
@@ -75,14 +79,11 @@ defineExpose({ open });
         height="1350"
         data-testid="picture"
       />
-      <div v-else class="wait"></div>
-      <p v-if="!address()" class="small">{{ t.share.noAddress }}</p>
-      <p v-if="stuck" class="small">{{ t.share.long }}</p>
+      <div v-else class="blank"></div>
+      <p v-if="stuck" class="small" role="status">{{ t.picture.long }}</p>
       <div class="row">
-        <button v-if="url" class="button" type="button" @click="send">{{ t.share.send }}</button>
-        <button class="button quiet" type="button" @click="box?.close()">
-          {{ t.share.close }}
-        </button>
+        <button v-if="url" class="btn" type="button" @click="send">{{ t.picture.send }}</button>
+        <button class="btn line" type="button" @click="box?.close()">{{ t.close }}</button>
       </div>
     </div>
   </dialog>
@@ -90,35 +91,33 @@ defineExpose({ open });
 
 <style scoped>
 dialog {
-  width: min(420px, calc(100% - 24px));
+  width: min(440px, calc(100% - 24px));
   max-height: 96dvh;
   padding: 0;
-  border: 0;
-  border-radius: 22px;
-  background: var(--night);
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: var(--deep);
   color: var(--white);
 }
 dialog::backdrop {
-  background: rgb(5 7 15 / 82%);
+  background: rgb(5 8 15 / 84%);
 }
 .sheet {
   display: grid;
-  gap: 14px;
-  padding: 20px;
+  gap: 18px;
+  padding: 24px;
 }
-img,
-.wait {
+:is(img, .blank) {
   width: auto;
   max-width: 100%;
   height: auto;
-  max-height: 58dvh;
+  max-height: 56dvh;
   margin-inline: auto;
   aspect-ratio: 4 / 5;
-  border-radius: 10px;
   -webkit-touch-callout: default;
 }
-.wait {
+.blank {
   width: 100%;
-  background: var(--night-2);
+  background: var(--ink);
 }
 </style>

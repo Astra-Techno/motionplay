@@ -1,40 +1,53 @@
 <script setup lang="ts">
-/** The whole screen, run by the visitor's body: lean for the next game, raise a hand to open it. */
+/** The experiences over the whole screen, run by the visitor's body, by keys, or by touch. */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { liveAct } from '../../body/live';
 import { useCamera } from '../../body/useCamera';
-import { gameIds, games } from '../../games';
+import { experiences } from '../../content/experiences';
+import { experienceIds, experiencePath, filmOf, posterOf } from '../../experiences';
 import { MovePage, type Wish } from '../../lib/movePage';
-import { useBook, useSite } from '../site';
+import { useSite } from '../site';
+import CameraHelp from './CameraHelp.vue';
 import DrawnPlayer from './DrawnPlayer.vue';
+import WholeScreen from './WholeScreen.vue';
 
-const props = defineProps<{ camera: ReturnType<typeof useCamera> }>();
+const props = defineProps<{ moves: boolean }>();
 const emit = defineEmits<{ leave: [] }>();
-const { t } = useSite();
-const book = useBook();
+const { t, ui, to, words } = useSite();
+const about = words(experiences);
+const router = useRouter();
+const camera = useCamera();
 const at = ref(0);
 const opened = ref(false);
 const hold = ref(0);
-const side = ref(0);
+const side = ref<-1 | 0 | 1>(0);
+/** Where the next picture comes from. */
+const from = ref<'left' | 'right'>('right');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const page = new MovePage();
-const box = ref<HTMLElement | null>(null);
+const many = experienceIds.length;
+const id = computed(() => experienceIds[at.value]!);
+const watch = computed(() => camera.watch.value);
+const live = () => (watch.value ? liveAct(watch.value.state) : null);
+const hint = ref<keyof typeof t.value.camera.hint>('no_body');
 let frame = 0;
 let last = 0;
 
 function act(wish: Wish) {
   if (wish === 'back') opened.value = false;
   else if (wish === 'open') opened.value = true;
-  else at.value = (at.value + (wish === 'next' ? 1 : gameIds.length - 1)) % gameIds.length;
+  else {
+    from.value = wish === 'next' ? 'right' : 'left';
+    at.value = (at.value + (wish === 'next' ? 1 : many - 1)) % many;
+  }
 }
-const watch = computed(() => props.camera.watch.value);
-const live = () => (watch.value ? liveAct(watch.value.state) : null);
-const hint = ref<'no_body' | 'stand_still' | 'step_back' | 'come_closer' | 'ok'>('no_body');
 function run(now: number) {
   frame = requestAnimationFrame(run);
   const dt = last ? Math.min(0.2, (now - last) / 1000) : 0;
   last = now;
   const s = watch.value?.state;
-  if (!s) return;
+  if (!s) return void (hold.value = side.value = 0);
   hint.value = s.hint;
   const wish = page.advance(dt, {
     here: s.hint === 'ok',
@@ -45,287 +58,340 @@ function run(now: number) {
   side.value = page.side;
   if (wish) act(wish);
 }
+const keys: Readonly<Record<string, Wish>> = {
+  ArrowRight: 'next',
+  ArrowLeft: 'previous',
+  ArrowUp: 'open',
+  ArrowDown: 'back',
+  Enter: 'open',
+};
 function key(e: KeyboardEvent) {
-  const wish = { ArrowRight: 'next', ArrowLeft: 'previous', Enter: 'open', ArrowUp: 'open' }[
-    e.key
-  ] as Wish | undefined;
-  if (e.key === 'Escape') {
-    if (opened.value) opened.value = false;
-    else emit('leave');
-  } else if (wish && !(e.key === 'Enter' && e.target instanceof HTMLButtonElement)) act(wish);
-  else return;
+  const wish = keys[e.key];
+  // Enter on a button presses that button.
+  if (!wish || camera.trouble.value) return;
+  if (e.key === 'Enter' && (e.target as HTMLElement).closest('button, a')) return;
+  act(wish);
   e.preventDefault();
 }
+/** Escape goes back one step, the button leaves at once. */
+const leave = (byKey: boolean) => (byKey && opened.value ? act('back') : emit('leave'));
+
 // A finger does the same as a lean.
-let from: { x: number; y: number } | null = null;
-const down = (e: PointerEvent) => (from = { x: e.clientX, y: e.clientY });
+let touch: { x: number; y: number } | null = null;
+const down = (e: PointerEvent) => (touch = { x: e.clientX, y: e.clientY });
 function up(e: PointerEvent) {
-  if (!from) return;
-  const dx = e.clientX - from.x;
-  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(e.clientY - from.y))
+  if (!touch) return;
+  const dx = e.clientX - touch.x;
+  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(e.clientY - touch.y))
     act(dx < 0 ? 'next' : 'previous');
-  from = null;
+  touch = null;
+}
+function read() {
+  emit('leave');
+  void router.push(to(experiencePath(id.value)));
+}
+function without() {
+  camera.trouble.value = null;
 }
 onMounted(() => {
   document.addEventListener('keydown', key);
-  document.documentElement.style.overflow = 'hidden';
-  box.value?.focus();
   frame = requestAnimationFrame(run);
+  if (props.moves) void camera.start();
 });
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', key);
-  document.documentElement.style.overflow = '';
   cancelAnimationFrame(frame);
 });
-const game = computed(() => games[gameIds[at.value]!]);
+const tells = computed(() => {
+  if (camera.state.value === 'starting') return t.value.camera.starting;
+  if (!watch.value) return t.value.gestures.keys;
+  if (hint.value !== 'ok') return t.value.camera.hint[hint.value];
+  return opened.value ? t.value.gestures.both : t.value.gestures.lean;
+});
 </script>
 
 <template>
-  <div
-    ref="box"
-    class="over move"
-    role="dialog"
-    aria-modal="true"
-    :aria-label="t.moves.title"
-    tabindex="-1"
+  <WholeScreen
+    class="move"
+    :label="t.gestures.title"
     data-testid="move-mode"
-    :data-game="game.id"
+    :data-game="id"
     :data-open="opened"
+    @leave="leave"
     @pointerdown="down"
     @pointerup="up"
+    @pointercancel="touch = null"
   >
-    <div class="shelf" :class="{ opened }">
-      <figure
-        v-for="(id, i) in gameIds"
-        :key="id"
-        :style="{ '--o': ((i - at + gameIds.length + 2) % gameIds.length) - 2 }"
-        :class="{ now: i === at }"
-        :aria-hidden="i !== at"
-      >
+    <Transition :name="from">
+      <div :key="id" class="film" :class="{ opened }">
         <video
-          v-if="i === at"
-          :src="games[id].clip"
-          :poster="games[id].coverSmall"
+          :src="calm ? undefined : filmOf(id)"
+          :poster="posterOf(id).src"
           muted
           autoplay
           loop
           playsinline
+          disablepictureinpicture
+          aria-hidden="true"
+          tabindex="-1"
         ></video>
-        <img v-else :src="games[id].coverSmall" alt="" />
-      </figure>
-    </div>
-    <div class="text" :class="{ opened }" aria-live="polite">
-      <h2>{{ t.game[game.id].name }}</h2>
-      <p class="lead">{{ opened ? t.game[game.id].about : t.game[game.id].line }}</p>
-      <div v-if="opened" class="row">
-        <button class="button" type="button" @click="book()">{{ t.menu.book }}</button>
-        <button class="button quiet" type="button" @click="act('back')">{{ t.moves.back }}</button>
       </div>
-      <div v-else class="row">
-        <button class="button" type="button" @click="act('open')">{{ t.moves.open }}</button>
+    </Transition>
+    <div class="shade" :class="{ opened }"></div>
+
+    <div class="text" :class="{ opened }">
+      <div aria-live="polite">
+        <p class="count">{{ at + 1 }} / {{ many }}</p>
+        <h2>{{ ui.experience[id].name }}</h2>
+        <p class="lead">{{ opened ? about[id].about : ui.experience[id].line }}</p>
+      </div>
+      <template v-if="opened">
+        <dl class="rules">
+          <div>
+            <dt>{{ t.gestures.play }}</dt>
+            <dd>{{ about[id].how }}</dd>
+          </div>
+          <div>
+            <dt>{{ t.gestures.places }}</dt>
+            <dd>{{ about[id].places }}</dd>
+          </div>
+        </dl>
+        <div class="row">
+          <button class="btn" type="button" @click="read">{{ t.gestures.page }}</button>
+          <button class="btn line" type="button" @click="act('back')">{{ t.gestures.back }}</button>
+        </div>
+      </template>
+      <button v-else class="btn" type="button" @click="act('open')">{{ t.gestures.open }}</button>
+    </div>
+
+    <div class="foot">
+      <div class="me">
+        <DrawnPlayer :live="watch ? live : undefined" :act="opened ? 'both' : 'lean'" />
+      </div>
+      <div class="tells">
+        <p role="status">{{ tells }}</p>
+        <i class="hold" :class="{ on: hold > 0 }"
+          ><b :style="{ transform: `scaleX(${hold})` }"></b
+        ></i>
+      </div>
+      <div class="turn">
+        <button
+          type="button"
+          :class="{ lit: side < 0 }"
+          :aria-label="t.gestures.previous"
+          @click="act('previous')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7" /></svg>
+        </button>
+        <button
+          type="button"
+          :class="{ lit: side > 0 }"
+          :aria-label="t.gestures.next"
+          @click="act('next')"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7" /></svg>
+        </button>
       </div>
     </div>
-    <div class="me">
-      <DrawnPlayer v-if="watch" :live="live" act="stand" />
-      <DrawnPlayer v-else :act="opened ? 'raise' : 'lean'" />
-      <svg v-if="hold > 0" class="ring" viewBox="0 0 40 40" aria-hidden="true">
-        <circle cx="20" cy="20" r="16" pathLength="1" :stroke-dasharray="`${hold} 1`" />
-      </svg>
-    </div>
-    <p class="hint" role="status">
-      <template v-if="watch && hint !== 'ok'">{{ t.camera[hint] }}</template>
-      <template v-else-if="watch">{{
-        opened ? t.moves.both : `${t.moves.lean}. ${t.moves.raise}.`
-      }}</template>
-      <template v-else
-        >{{ camera.trouble.value ? t.camera[camera.trouble.value] : '' }}
-        {{ t.moves.keys }}</template
-      >
-    </p>
-    <div class="turn">
-      <button
-        type="button"
-        :class="{ lit: side < 0 }"
-        :aria-label="t.moves.previous"
-        @click="act('previous')"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" /></svg>
-      </button>
-      <button
-        type="button"
-        :class="{ lit: side > 0 }"
-        :aria-label="t.moves.next"
-        @click="act('next')"
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" /></svg>
-      </button>
-    </div>
-    <button class="leave button quiet" type="button" @click="emit('leave')">
-      {{ t.moves.leave }}
-    </button>
-  </div>
+    <CameraHelp
+      v-if="camera.trouble.value"
+      :trouble="camera.trouble.value"
+      :without="t.gestures.without"
+      @retry="camera.start()"
+      @without="without"
+    />
+  </WholeScreen>
 </template>
 
 <style scoped>
 .move {
-  outline: 0;
   touch-action: pan-y;
-  user-select: none;
-  background: linear-gradient(#0a0e1c 70%, #0f1530 70%);
 }
-.shelf {
+.film {
   position: absolute;
   inset: 0;
-  perspective: 1400px;
-}
-figure {
-  position: absolute;
-  top: 9%;
-  left: 50%;
-  width: min(74vw, 96vh);
-  margin: 0;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border: 6px solid #04050a;
-  border-radius: 12px;
-  background: #04050a;
-  opacity: calc(1 - max(var(--o), -1 * var(--o)) * 0.45);
-  transform: translateX(calc(-50% + var(--o) * 82%)) rotateY(calc(var(--o) * -28deg))
-    scale(calc(1 - max(var(--o), -1 * var(--o)) * 0.16));
   transition:
-    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 0.45s;
+    transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.5s;
 }
-figure > * {
+.film video {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.now {
-  z-index: 2;
+.film.opened {
+  transform: scale(1.04);
 }
-.opened .now {
-  transform: translateX(-50%) scale(1.06);
-}
-.opened figure:not(.now) {
+:is(.right-enter-from, .left-leave-to) {
   opacity: 0;
+  transform: translateX(9%);
+}
+:is(.left-enter-from, .right-leave-to) {
+  opacity: 0;
+  transform: translateX(-9%);
+}
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    78deg,
+    rgb(9 13 23 / 92%) 8%,
+    rgb(9 13 23 / 62%) 36%,
+    rgb(9 13 23 / 0%) 68%
+  );
+}
+.shade::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 150px;
+  background: rgb(9 13 23 / 86%);
+  content: '';
+}
+.shade.opened {
+  background: rgb(9 13 23 / 86%);
 }
 .text {
   position: absolute;
-  bottom: 13%;
-  left: 50%;
+  bottom: 190px;
+  left: var(--gap);
   z-index: 3;
   display: grid;
-  gap: 10px;
-  width: min(46vw, 620px);
-  transform: translateX(-20%);
+  gap: 26px;
+  justify-items: start;
+  width: min(680px, 100% - 2 * var(--gap));
 }
-.me {
-  position: absolute;
-  bottom: 3%;
-  left: 4%;
-  z-index: 4;
-  width: min(30vw, 44vh);
-  aspect-ratio: 2 / 2.32;
-  filter: drop-shadow(0 0 16px rgb(34 211 238 / 50%));
+.text h2 {
+  font-size: clamp(38px, 6vw, 92px);
 }
-.ring {
-  position: absolute;
-  top: -4%;
-  right: 0;
-  width: 30%;
-  fill: none;
-  stroke: var(--lime);
-  stroke-width: 5;
-  stroke-linecap: round;
-  transform: rotate(-90deg);
+:lang(ta) .text h2 {
+  font-size: clamp(36px, 5.6vw, 84px);
 }
-.hint {
-  position: absolute;
-  bottom: 2.5%;
-  left: 38%;
-  z-index: 5;
-  max-width: 56vw;
+.text .lead {
+  margin-top: 14px;
+  color: #e6ebf3;
+}
+.count {
+  margin-bottom: 12px;
   font-weight: 600;
 }
-.turn {
+.text :is(dl, .row) {
+  width: 100%;
+}
+dt {
+  color: var(--mute);
+  font-size: 15px;
+}
+.foot {
   position: absolute;
-  top: calc(9% + min(41.6vw, 54vh) / 2);
-  right: 3%;
-  left: 3%;
-  z-index: 5;
+  inset: auto 0 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  height: 150px;
+  padding-inline: var(--gap);
+}
+.me {
+  height: 126px;
+}
+.tells {
+  display: grid;
+  gap: 12px;
+  font: 600 clamp(17px, 1.5vw, 23px) / 1.35 var(--head);
+}
+.hold {
+  width: min(100%, 320px);
+  height: 6px;
+  background: rgb(255 255 255 / 16%);
+  opacity: 0;
+}
+.hold.on {
+  opacity: 1;
+}
+.hold b {
+  display: block;
+  height: 100%;
+  background: var(--sky);
+  transform-origin: left;
+}
+.turn {
   display: flex;
-  justify-content: space-between;
-  transform: translateY(-50%);
-  pointer-events: none;
+  gap: 10px;
 }
-.turn > * {
-  pointer-events: auto;
-}
-.turn > button {
-  width: 58px;
-  height: 58px;
-  padding: 15px;
-  border: 0;
-  border-radius: 50%;
-  background: rgb(8 11 22 / 72%);
-  color: var(--white);
+.turn button {
+  width: 60px;
+  height: 60px;
+  padding: 16px;
+  border: 1px solid rgb(255 255 255 / 42%);
+  border-radius: var(--round);
+  background: transparent;
+  color: #fff;
   cursor: pointer;
 }
-.turn > .lit {
-  background: var(--lime) !important;
-  color: var(--midnight) !important;
+.turn button:hover {
+  border-color: #fff;
+}
+.turn .lit {
+  border-color: #fff;
+  background: #fff;
+  color: var(--ink);
+}
+svg {
+  fill: none;
 }
 .turn svg {
-  fill: none;
   stroke: currentcolor;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-width: 2.2;
 }
-.leave {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  z-index: 6;
-  min-height: 44px;
-  padding: 8px 18px;
-  background: rgb(8 11 22 / 78%);
-}
-@media (max-aspect-ratio: 1/1) {
-  figure {
-    top: 68px;
-    width: 92vw;
+@media (max-width: 760px) {
+  .film {
+    inset: 0 0 auto;
+    aspect-ratio: 4 / 5;
+    max-height: 62dvh;
+  }
+  .shade {
+    background: linear-gradient(rgb(9 13 23 / 20%) 24%, var(--ink) 56dvh);
   }
   .text {
-    inset: calc(68px + 52vw + 22px) var(--gap) auto;
-    width: auto;
-    transform: none;
+    bottom: 170px;
+    gap: 20px;
+  }
+  .foot {
+    grid-template-columns: 62px minmax(0, 1fr) auto;
+    gap: 14px;
+    height: 132px;
   }
   .me {
-    bottom: 92px;
-    left: 50%;
-    width: min(58vw, 34vh);
-    transform: translateX(-50%);
+    height: 84px;
   }
-  .opened + .text + .me,
-  .shelf.opened ~ .me {
-    width: min(38vw, 22vh);
+  .turn button {
+    width: 52px;
+    height: 52px;
+    padding: 13px;
   }
-  .turn {
-    top: auto;
-    bottom: 104px;
-    transform: none;
-    align-items: end;
+  .tells {
+    font-size: 16px;
   }
-  .hint {
-    right: var(--gap);
-    bottom: 14px;
-    left: var(--gap);
-    max-width: none;
-    font-size: 15px;
-    line-height: 1.35;
-    text-align: center;
+}
+/* A phone held sideways. */
+@media (max-height: 520px) {
+  .text {
+    bottom: 100px;
+    gap: 12px;
+  }
+  .text h2 {
+    font-size: 34px;
+  }
+  .text dl {
+    display: none;
+  }
+  .foot,
+  .shade::after {
+    height: 88px;
+  }
+  .me {
+    height: 78px;
   }
 }
 </style>

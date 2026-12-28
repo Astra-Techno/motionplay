@@ -14,20 +14,20 @@ export const experiences: Local<Record<ExperienceId, ExperienceShort>> = {
     skybound: {
       category: 'Adventure',
       about:
-        'A run along a stone bridge high above a jungle valley. Speed grows, and so does the queue.',
-      how: 'Run on the spot, jump, squat and step aside',
+        'A run along a wooden bridge above a jungle valley, past stone guardians and under timber gates.',
+      how: 'Step aside, jump and squat',
       places: 'Play areas, malls, events',
     },
     'wall-volley': {
       category: 'Sport',
       about:
-        'A rally against the wall for one player, with rings to aim at and a two-minute clock.',
-      how: 'Step to the ball; set, pass or smash with bare hands',
+        'A volleyball rally against the wall for one player. Two minutes, three lives, rings to aim at.',
+      how: 'Step to the ball, then set, pass or smash with bare hands',
       places: 'Play areas, schools, offices',
     },
     cricket: {
       category: 'Sport',
-      about: 'Six deliveries under stadium lights. The score sheet shows how each ball was timed.',
+      about: 'Six deliveries under stadium lights. The result shows how each ball was timed.',
       how: 'Swing with both hands, with a light bat or without',
       places: 'Malls, events, offices',
     },
@@ -56,13 +56,15 @@ export const experiences: Local<Record<ExperienceId, ExperienceShort>> = {
   ta: {
     skybound: {
       category: 'சாகசம்',
-      about: 'காட்டுப் பள்ளத்தாக்கின் மேல் ஒரு கல்பாலத்தில் ஓட்டம். நேரம் செல்லச் செல்ல வேகம் கூடுகிறது.',
-      how: 'நின்ற இடத்தில் ஓடி, குதித்து, குனிந்து, பக்கவாட்டில் நகர்ந்து',
+      about:
+        'காட்டுப் பள்ளத்தாக்கின் மேல் ஒரு மரப்பாலத்தில் ஓட்டம்; கற்காவலர்களைக் கடந்து, மரக் கதவுகளுக்கு அடியில் குனிந்து.',
+      how: 'பக்கவாட்டில் நகர்ந்து, குதித்து, குனிந்து',
       places: 'விளையாட்டு மையங்கள், வணிக வளாகங்கள், நிகழ்ச்சிகள்',
     },
     'wall-volley': {
       category: 'விளையாட்டு',
-      about: 'சுவருக்கு எதிரான ஒருவர் வாலிபால். குறி வைக்க வளையங்கள், இரண்டு நிமிட நேரம்.',
+      about:
+        'சுவருக்கு எதிராக ஒருவர் ஆடும் வாலிபால். இரண்டு நிமிடங்கள், மூன்று வாய்ப்புகள், குறி வைக்க வளையங்கள்.',
       how: 'பந்தை நோக்கி நகர்ந்து, வெறும் கைகளால் அடித்து',
       places: 'விளையாட்டு மையங்கள், பள்ளிகள், அலுவலகங்கள்',
     },

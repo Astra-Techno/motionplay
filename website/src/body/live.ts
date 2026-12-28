@@ -1,4 +1,4 @@
-/** The visitor as the drawn player shows them. */
+/** The visitor as the drawn figure shows them. */
 import type { BodyState } from '@mp/motion-core';
 import type { ActNow } from './acts';
 

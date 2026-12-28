@@ -45,8 +45,8 @@ place where they are written.
 | `page` | yes | address the form stood on, without `?` and `#` |
 | `source` | no | `utm_source/utm_medium/utm_campaign` or the host of the referrer |
 | `calculator` | no | see below |
-| `website` | no | **trap**: people never see it. Filled in: answer 201 with a made-up reference and keep nothing but a count |
-| `seconds` | yes | how long the form was open. Under 3: treat as the trap |
+| `website` | no | **trap**: people never see it. Filled in: answered like any other, and kept as Spam for 30 days, so a browser that fills it by itself loses nothing |
+| `seconds` | yes | how long the form was open. Under 3: treated as the trap |
 
 Unknown fields are ignored. Empty texts mean "not given".
 

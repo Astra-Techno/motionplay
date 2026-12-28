@@ -1,21 +1,22 @@
 <script setup lang="ts">
+/** The event planner. */
+import EndCall from '../../parts/EndCall.vue';
+import PageHero from '../../parts/PageHero.vue';
+import DemoNotes from '../parts/DemoNotes.vue';
 import PlannerForm from '../parts/PlannerForm.vue';
 import { useSite } from '../site';
 const { t } = useSite();
 </script>
 
 <template>
-  <section class="on-lime">
-    <div class="wrap page-top stack">
-      <h1>{{ t.plan.title }}</h1>
-      <p class="lead">{{ t.plan.lead }}</p>
-    </div>
-    <div class="wrap end"><PlannerForm /></div>
-  </section>
+  <div>
+    <PageHero :title="t.plan.title" :lead="t.plan.lead">
+      <a class="btn" href="#planner">{{ t.plan.start }}</a>
+    </PageHero>
+    <section id="planner" class="sec on-light">
+      <div class="wrap"><PlannerForm /></div>
+    </section>
+    <DemoNotes :around="t.plan" />
+    <EndCall :title="t.plan.end.title" :lead="t.plan.end.lead" solution="events" />
+  </div>
 </template>
-
-<style scoped>
-.end {
-  padding-bottom: clamp(56px, 8vw, 110px);
-}
-</style>

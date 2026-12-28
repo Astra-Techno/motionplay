@@ -1,17 +1,27 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { actAt } from '../../body/acts';
-import { useCamera } from '../../body/useCamera';
-import { enter, loadTop, nickname, shared, type Entry, type How } from '../../lib/top10';
+/** Thirty seconds that are the same for everybody, and the ten best of the week. */
+import { computed, defineAsyncComponent, nextTick, onMounted, ref } from 'vue';
+import {
+  enter,
+  EntryError,
+  loadTop,
+  longestName,
+  nickname,
+  type How,
+  type Round,
+  type Top,
+} from '../../lib/top10';
 import { twistOf, weekEnds, weekOf } from '../../lib/week';
-import BookCall from '../parts/BookCall.vue';
-import DrawnPlayer from '../parts/DrawnPlayer.vue';
+import EndCall from '../../parts/EndCall.vue';
+import PageHero from '../../parts/PageHero.vue';
+import CameraNote from '../parts/CameraNote.vue';
+import DemoNotes from '../parts/DemoNotes.vue';
 import ShareSheet from '../parts/ShareSheet.vue';
-import WeekGame from '../parts/WeekGame.vue';
+import WeekMap from '../parts/WeekMap.vue';
 import { useSite } from '../site';
+const WeekGame = defineAsyncComponent(() => import('../parts/WeekGame.vue'));
 
 const { t } = useSite();
-const camera = useCamera();
 // The page is built on another day than it is read: the week is known only in the browser.
 const now = ref(0);
 const week = computed(() => weekOf(now.value));
@@ -19,63 +29,58 @@ const twist = computed(() => t.value.week.twist[twistOf(week.value)]);
 const days = computed(() => Math.ceil((weekEnds(week.value) - now.value) / 86_400_000));
 
 const playing = ref<{ moves: boolean } | null>(null);
-const result = ref<{ points: number; how: How } | null>(null);
+const result = ref<Round | null>(null);
 const how = ref<How>('moves');
-const list = ref<Entry[]>([]);
-const failed = ref(false);
+const top = ref<Top | null>(null);
 const name = ref('');
-const entered = ref(false);
-const share = ref<InstanceType<typeof ShareSheet> | null>(null);
+const fault = ref<EntryError['fault'] | null>(null);
+const state = ref<'write' | 'sending' | 'entered'>('write');
+const sheet = ref<InstanceType<typeof ShareSheet> | null>(null);
 const after = ref<HTMLElement | null>(null);
 
 async function load(which: How) {
   how.value = which;
-  failed.value = false;
-  try {
-    const got = await loadTop(week.value, which);
-    if (how.value === which) list.value = got;
-  } catch {
-    failed.value = true;
-    list.value = [];
-  }
+  const got = await loadTop(week.value, which);
+  if (how.value === which) top.value = got;
 }
 function play(moves: boolean) {
-  if (moves) void camera.start();
+  now.value = Date.now(); // the page may have been open since last week
   result.value = null;
-  entered.value = false;
   playing.value = { moves };
 }
-function leave() {
+async function done(round: Promise<Round>) {
   playing.value = null;
-  camera.stop();
-}
-function done(points: number, moves: boolean) {
-  leave();
-  result.value = { points, how: moves ? 'moves' : 'taps' };
+  fault.value = null;
+  state.value = 'write';
+  result.value = await round;
   void load(result.value.how);
-  requestAnimationFrame(() => after.value?.scrollIntoView({ block: 'center' }));
+  await nextTick();
+  after.value?.scrollIntoView({ block: 'center' });
+  after.value?.focus({ preventScroll: true });
 }
 async function join() {
-  if (!result.value || !nickname(name.value)) return;
+  const round = result.value;
+  if (!round || state.value === 'sending') return;
+  state.value = 'sending';
+  fault.value = null;
   try {
-    list.value = await enter(week.value, result.value.how, {
-      name: name.value,
-      points: result.value.points,
-    });
-    entered.value = true;
-  } catch {
-    failed.value = true;
+    top.value = await enter(round, name.value);
+    how.value = round.how;
+    state.value = 'entered';
+  } catch (err) {
+    fault.value = err instanceof EntryError ? err.fault : 'offline';
+    state.value = 'write';
   }
 }
-const send = () =>
+const save = () =>
   result.value &&
-  share.value?.open({
-    game: 'dance-twin',
+  void sheet.value?.open({
+    cover: 'skybound',
     title: t.value.week.title,
     points: String(result.value.points),
-    line: t.value.week.line(result.value.points),
+    line: t.value.week.line,
+    under: twist.value.name,
     name: nickname(name.value),
-    act: actAt('jump', 0.7),
   });
 onMounted(() => {
   now.value = Date.now();
@@ -85,61 +90,80 @@ onMounted(() => {
 
 <template>
   <div>
-    <section class="sky">
-      <div class="wrap page-top head">
-        <div class="stack">
-          <h1>{{ t.week.title }}</h1>
-          <p class="lead">{{ t.week.lead }}</p>
-          <div v-if="now" class="twist">
-            <h3>{{ twist.name }}</h3>
-            <p>{{ twist.rule }}</p>
-            <p class="small">{{ t.week.ends(days) }}</p>
+    <PageHero :title="t.week.title" :lead="t.week.lead">
+      <button class="btn" type="button" data-testid="week-moves" @click="play(true)">
+        {{ t.week.start }}
+      </button>
+      <button class="btn line" type="button" data-testid="week-taps" @click="play(false)">
+        {{ t.week.without }}
+      </button>
+    </PageHero>
+
+    <section class="sec on-deep">
+      <div class="wrap cols">
+        <div class="c4 stack big">
+          <div v-if="now" class="stack">
+            <div class="this">
+              <p>{{ t.week.this }}</p>
+              <p class="quiet">{{ t.week.ends(days) }}</p>
+            </div>
+            <h2>{{ twist.name }}</h2>
+            <p class="lead">{{ twist.rule }}</p>
           </div>
-          <div class="row">
-            <button class="button" type="button" data-testid="week-moves" @click="play(true)">
-              {{ t.week.moves }}
-            </button>
-            <button class="button quiet" type="button" data-testid="week-taps" @click="play(false)">
-              {{ t.week.taps }}
-            </button>
-          </div>
-          <p class="small">{{ t.try.private }}</p>
+          <CameraNote :mb="21" />
         </div>
-        <div class="catch" aria-hidden="true">
-          <svg v-for="n in 5" :key="n" viewBox="-10 -10 20 20" :class="'s' + n">
-            <path d="M0-10 2.9-3.6 9.5-3.1 4.6 1.6 6 8.1 0 4.7-6 8.1-4.6 1.6-9.5-3.1-2.9-3.6Z" />
-          </svg>
-          <DrawnPlayer act="dance" />
-        </div>
+        <WeekMap v-if="now" class="end7 map" :week="week" />
       </div>
     </section>
-    <section class="on-light band">
-      <div class="wrap two">
-        <div v-if="result" ref="after" class="stack" data-testid="week-result">
-          <h2>{{ t.week.result(result.points) }}</h2>
-          <p v-if="camera.trouble.value" class="note">{{ t.camera[camera.trouble.value] }}</p>
-          <form v-if="result.points > 0 && !entered" class="join" @submit.prevent="join">
-            <label
-              >{{ t.week.name
-              }}<input v-model="name" maxlength="12" autocomplete="off" data-testid="nickname"
-            /></label>
-            <p class="small">{{ t.week.nameHint }}</p>
-            <button class="button quiet" type="submit" :disabled="!nickname(name)">
+
+    <section class="sec on-light">
+      <div class="wrap cols">
+        <div
+          v-if="result"
+          ref="after"
+          class="c5 stack big mine"
+          tabindex="-1"
+          data-testid="week-result"
+        >
+          <div>
+            <p class="quiet">{{ t.week.result }}</p>
+            <h2>{{ t.week.points(result.points) }}</h2>
+          </div>
+          <p v-if="!result.points">{{ t.week.none }}</p>
+          <p v-else-if="state === 'entered'" class="note" role="status">{{ t.week.entered }}</p>
+          <form v-else class="stack" @submit.prevent="join">
+            <label for="nickname">{{ t.week.name }}</label>
+            <input
+              id="nickname"
+              v-model="name"
+              :maxlength="longestName"
+              required
+              autocomplete="off"
+              :aria-invalid="fault === 'name'"
+              aria-describedby="nickname-hint"
+              data-testid="nickname"
+            />
+            <p id="nickname-hint" class="small">{{ t.week.nameHint }}</p>
+            <p v-if="fault" class="note" role="alert" data-testid="week-fault">
+              {{ t.week.fault[fault] }}
+            </p>
+            <button class="btn" type="submit" :disabled="state === 'sending'">
               {{ t.week.enter }}
             </button>
           </form>
           <div class="row">
-            <button v-if="result.points > 0" class="button" type="button" @click="send">
-              {{ t.week.share }}
-            </button>
-            <button class="button quiet" type="button" @click="play(result.how === 'moves')">
+            <button class="btn line" type="button" @click="play(result.how === 'moves')">
               {{ t.week.again }}
+            </button>
+            <button v-if="result.points" class="link" type="button" @click="save">
+              {{ t.week.save }}
             </button>
           </div>
         </div>
-        <div class="table">
-          <h2>{{ t.week.top }}</h2>
-          <div class="which" role="group">
+        <h2 v-else class="c5">{{ t.week.top }}</h2>
+        <div class="end6 stack big">
+          <h3 v-if="result">{{ t.week.top }}</h3>
+          <div class="which" role="group" :aria-label="t.week.top">
             <button
               v-for="h in ['moves', 'taps'] as const"
               :key="h"
@@ -147,147 +171,96 @@ onMounted(() => {
               :aria-pressed="how === h"
               @click="load(h)"
             >
-              {{ h === 'moves' ? t.week.byMoves : t.week.byTaps }}
+              {{ t.week.by[h] }}
             </button>
           </div>
-          <p v-if="failed" class="note">{{ t.week.failed }}</p>
-          <ol v-else-if="list.length" data-testid="top">
-            <li v-for="(e, i) in list" :key="i">
+          <ol v-if="top?.list.length" data-testid="top">
+            <li v-for="(e, i) in top.list" :key="i">
               <span>{{ i + 1 }}</span><b>{{ e.name }}</b
               ><em>{{ e.points }}</em>
             </li>
           </ol>
           <p v-else class="none">{{ t.week.empty }}</p>
-          <p v-if="!shared" class="small">{{ t.week.own }}</p>
+          <p v-if="top && !top.shared" class="small" data-testid="own-list">{{ t.week.own }}</p>
         </div>
       </div>
     </section>
-    <BookCall />
-    <ShareSheet ref="share" />
-    <Teleport v-if="playing" to="body">
-      <WeekGame :week="week" :moves="playing.moves" :camera="camera" @leave="leave" @done="done" />
-    </Teleport>
+
+    <DemoNotes :around="t.week" camera />
+    <EndCall :title="t.week.end.title" :lead="t.week.end.lead" solution="malls" />
+    <ShareSheet ref="sheet" />
+    <WeekGame
+      v-if="playing"
+      :week="week"
+      :moves="playing.moves"
+      @leave="playing = null"
+      @done="done"
+    />
   </div>
 </template>
 
 <style scoped>
-.sky {
-  background: linear-gradient(160deg, #2b2f7d, #0b0f26 75%);
+.this {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  font-weight: 600;
 }
-.head {
-  display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-  gap: 32px;
-  align-items: center;
+.map {
+  align-self: end;
 }
-.twist {
-  padding-left: 18px;
-  border-left: 6px solid var(--yellow);
+.mine {
+  outline: 0;
 }
-.catch {
-  position: relative;
-  max-width: 440px;
-  aspect-ratio: 1;
-  justify-self: center;
-  width: 100%;
+.mine h2 {
+  margin-top: 6px;
+  font-size: clamp(44px, 6vw, 92px);
 }
-.catch > svg:not(.player) {
-  position: absolute;
-  width: 13%;
-  fill: var(--yellow);
-  animation: float 3s ease-in-out infinite alternate;
-}
-.s1 {
-  top: 6%;
-  left: 6%;
-}
-.s2 {
-  top: 0;
-  left: 62%;
-  animation-delay: -1s !important;
-}
-.catch .s3 {
-  top: 24%;
-  left: 86%;
-  width: 18%;
-  fill: #ffb020;
-  animation-delay: -2s;
-}
-.s4 {
-  top: 44%;
-  left: 0;
-  animation-delay: -0.6s !important;
-}
-.s5 {
-  top: 58%;
-  left: 90%;
-  animation-delay: -1.7s !important;
-}
-@keyframes float {
-  from {
-    transform: translateY(8%) rotate(-10deg);
-  }
-  to {
-    transform: translateY(-14%) rotate(12deg);
-  }
-}
-.two {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: clamp(36px, 6vw, 96px);
-}
-.join {
-  display: grid;
-  gap: 10px;
-  width: min(100%, 360px);
-}
-.table {
-  display: grid;
-  gap: 18px;
-  align-content: start;
-  max-width: 620px;
+form.stack {
+  gap: 12px;
+  width: min(100%, 420px);
 }
 .which {
   display: flex;
-  gap: 20px;
+  gap: 28px;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
 }
 .which button {
+  min-height: 48px;
+  margin-bottom: -1px;
   padding: 8px 0;
   border: 0;
-  border-bottom: 4px solid transparent;
+  border-bottom: 3px solid transparent;
   background: none;
-  color: #5d6880;
-  font: 600 17px var(--body);
+  color: var(--mute);
+  font: 600 17px/1.3 var(--body);
   cursor: pointer;
 }
 .which [aria-pressed='true'] {
-  border-color: var(--violet);
-  color: var(--midnight);
+  border-color: var(--blue);
+  color: var(--text);
 }
 ol {
-  display: grid;
+  width: 100%;
 }
 li {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  gap: 10px;
-  padding-block: 9px;
-  border-bottom: 2px solid #dde3ee;
-  font: 700 21px/1.3 var(--head);
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding-block: 14px;
+  border-bottom: 1px solid var(--line);
+  font: 600 clamp(19px, 1.5vw, 24px) / 1.3 var(--head);
 }
 li span {
-  color: #5d6880;
+  color: var(--mute);
 }
 em {
   font-style: normal;
+  font-variant-numeric: tabular-nums;
 }
-@media (max-width: 760px) {
-  .head {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .catch {
-    order: -1;
-    max-width: 230px;
-  }
+.none {
+  padding-block: 14px 40px;
 }
 </style>

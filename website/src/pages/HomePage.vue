@@ -294,22 +294,18 @@ const configInstead = { station: 'wall-volley', arena: 'cricket', mega: 'skyboun
   align-items: end;
   min-height: min(100svh, 1100px);
   padding: calc(var(--bar) + 60px) 0 clamp(40px, 6vw, 96px);
-  isolation: isolate;
-}
-.hero > .film {
-  z-index: -2;
 }
 /* The words stay readable whatever the film shows behind them. */
 .shade {
   position: absolute;
   inset: 0;
-  z-index: -1;
   background:
     linear-gradient(90deg, rgb(9 13 23 / 86%), rgb(9 13 23 / 45%) 48%, transparent 76%),
     linear-gradient(0deg, rgb(9 13 23 / 70%), transparent 45%);
   pointer-events: none;
 }
 .hero .says {
+  position: relative;
   display: grid;
   gap: clamp(20px, 2vw, 32px);
 }

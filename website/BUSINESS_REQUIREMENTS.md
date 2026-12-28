@@ -24,8 +24,10 @@ how to become a customer or partner, and then sends an enquiry. Not a children's
 - An ordinary camera: the camera of an Android phone, or a webcam on a computer. No depth sensor, no
   wearable, no markers.
 - The body is found by a machine-learning model that runs on the device itself. 33 body points. The
-  picture is not stored and not sent; with a phone as camera, only the points of the body go to the
-  TV, over the local network.
+  picture is not sent to a server; with a phone and the Android app as camera, only the points of the
+  body go to the TV, over the local network. Pictures are kept only in two cases, on the device:
+  Skybound's party mode (small photos for the board, can be switched off) and a Dance Twin Studio
+  clip that somebody asked for.
 - The Android app holds all games and runs without internet once installed. The TV and the phone need
   the same Wi-Fi network, not the internet. Android 8 or newer, ARM devices. iPhones: browser only.
 - One player at a time; others watch. About 3 by 3 metres of free floor, the camera about 2.5 metres
@@ -73,7 +75,7 @@ online payment, remote management, analytics, a distributor portal, more than on
 | `/solutions/schools/` `play-areas/` `malls/` `events/` `corporate/` `home/` | Industry pages | `content/solutions/*.ts` |
 | `/experiences/` | All six, and the live demonstrations | `content/experiences.ts` |
 | `/experiences/<skybound, cricket, wall-volley, brain-jump, dance-twin, dance-studio>/` | One experience | same |
-| `/demos/dance/` `gestures/` `challenge/` `room/` `planner/` `class/` `party-page/` | Live demonstrations and tools | `content/demos.ts` |
+| `/demos/dance/` `gestures/` `challenge/` `room/` `planner/` `class/` `party-page/` | Live demonstrations and tools | `demos/words/` |
 | `/technology/` | Technology | `content/technology.ts` |
 | `/business/` | Start a business: models compared | `content/business.ts` |
 | `/business/event-partner/` `operator/` `distributor/` `installation/` `international/` | Partner pages | same |

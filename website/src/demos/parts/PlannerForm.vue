@@ -1,64 +1,68 @@
 <script setup lang="ts">
-/** Ages, players and hours in; an order of games out, ready to send. */
+/** Kind of event, ages, players and hours in; a schedule out, ready to go with an enquiry. */
 import { computed, reactive } from 'vue';
-import { games, placeIds, type PlaceId } from '../../games';
-import { limits, planParty } from '../../lib/planner';
+import { posterOf } from '../../experiences';
+import { placeIds, solutionOf, type PlaceId } from '../../games';
+import { limits, planEvent } from '../../lib/planner';
 import { useBook, useSite } from '../site';
 
-const { t } = useSite();
+const { t, ui } = useSite();
 const book = useBook();
 const wish = reactive({
-  place: 'party' as PlaceId,
-  youngest: 6,
-  oldest: 10,
-  guests: 15,
-  hours: 2,
+  place: 'corporate' as PlaceId,
+  youngest: 22,
+  oldest: 50,
+  guests: 40,
+  hours: 3,
   start: '16:00',
 });
 const within = (v: unknown, [least, most]: readonly [number, number]) =>
-  Math.min(most, Math.max(least, Number(v) || least));
-const plan = computed(() =>
-  planParty({
-    place: wish.place,
-    youngest: within(wish.youngest, limits.age),
-    oldest: within(wish.oldest, limits.age),
-    guests: Math.round(within(wish.guests, limits.guests)),
-    hours: within(wish.hours, limits.hours),
-  }),
-);
+  Math.round(Math.min(most, Math.max(least, Number(v) || least)));
+/** What is counted with, also while a field is half typed. */
+const said = computed(() => ({
+  place: wish.place,
+  youngest: within(wish.youngest, limits.age),
+  oldest: within(wish.oldest, limits.age),
+  guests: within(wish.guests, limits.guests),
+  hours: wish.hours,
+}));
+const plan = computed(() => planEvent(said.value));
 const clock = (minutes: number) => {
   const [h, m] = wish.start.split(':').map(Number);
   const at = ((h || 0) * 60 + (m || 0) + minutes) % 1440;
   return `${((Math.floor(at / 60) + 11) % 12) + 1}:${String(at % 60).padStart(2, '0')} ${at < 720 ? 'AM' : 'PM'}`;
 };
-const each = computed(() => Math.max(1, Math.floor(plan.value.each)));
 const why = (i: number) =>
-  i === 0
-    ? t.value.plan.why.open
-    : i === plan.value.parts.length - 1
-      ? t.value.plan.why.close
-      : t.value.plan.why.mid;
+  t.value.plan.why[i === 0 ? 'open' : i === plan.value.parts.length - 1 ? 'close' : 'mid'];
+const enough = computed(() => {
+  const { each, needHours } = plan.value;
+  if (needHours === null) return t.value.plan.each(Math.max(1, Math.floor(each)));
+  return needHours <= 8 ? t.value.plan.short(needHours) : t.value.plan.crowd;
+});
 function send() {
+  const { plan: p } = t.value;
+  const s = said.value;
   book({
-    solution: { party: 'events', school: 'schools', 'play-zone': 'play-areas', mall: 'malls' }[
-      wish.place
-    ],
+    solution: solutionOf[s.place],
     message: [
-      `${t.value.place[wish.place].book}, ${t.value.plan.guests}: ${Math.round(within(wish.guests, limits.guests))}`,
-      `${t.value.plan.youngest}: ${wish.youngest}, ${t.value.plan.oldest}: ${wish.oldest}, ${t.value.plan.hours}: ${wish.hours}`,
-      ...plan.value.parts.map((p) => `${clock(p.from)} ${t.value.game[p.game].name}`),
+      p.message(p.place[s.place]),
+      `${p.guests}: ${s.guests}. ${p.youngest}: ${s.youngest}. ${p.oldest}: ${s.oldest}.`,
+      `${p.from}: ${clock(0)}. ${p.hours}: ${s.hours}.`,
+      ...plan.value.parts.map(
+        (x) => `${clock(x.from)} ${ui.value.experience[x.game].name}, ${p.minutes(x.minutes)}`,
+      ),
     ].join('\n'),
   });
 }
 </script>
 
 <template>
-  <div class="planner">
-    <form class="ask" @submit.prevent="send">
+  <div class="cols">
+    <form class="c4 ask" @submit.prevent="send">
       <label class="all">
-        {{ t.book.what }}
-        <select v-model="wish.place">
-          <option v-for="p in placeIds" :key="p" :value="p">{{ t.place[p].name }}</option>
+        {{ t.plan.what }}
+        <select v-model="wish.place" data-testid="place">
+          <option v-for="p in placeIds" :key="p" :value="p">{{ t.plan.place[p] }}</option>
         </select>
       </label>
       <label
@@ -70,6 +74,7 @@ function send() {
           :min="limits.age[0]"
           :max="limits.age[1]"
           data-testid="youngest"
+          @change="wish.youngest = said.youngest"
       /></label>
       <label
         >{{ t.plan.oldest
@@ -80,6 +85,7 @@ function send() {
           :min="limits.age[0]"
           :max="limits.age[1]"
           data-testid="oldest"
+          @change="wish.oldest = said.oldest"
       /></label>
       <label
         >{{ t.plan.guests
@@ -90,6 +96,7 @@ function send() {
           :min="limits.guests[0]"
           :max="limits.guests[1]"
           data-testid="guests"
+          @change="wish.guests = said.guests"
       /></label>
       <label
         >{{ t.plan.hours
@@ -97,29 +104,33 @@ function send() {
           <option v-for="h in [1, 1.5, 2, 2.5, 3, 4, 5, 6]" :key="h" :value="h">{{ h }}</option>
         </select></label
       >
-      <label class="all">{{ t.plan.start }}<input v-model="wish.start" type="time" /></label>
+      <label class="all">{{ t.plan.from }}<input v-model="wish.start" type="time" /></label>
+      <p class="all enough" aria-live="polite" data-testid="enough">{{ enough }}</p>
+      <p class="all small">{{ t.plan.estimate }}</p>
     </form>
-    <div class="plan" data-testid="plan">
-      <h3>{{ t.plan.list }}</h3>
+    <div class="end7 plan" data-testid="plan">
+      <h2>{{ t.plan.list }}</h2>
       <ol>
         <li v-for="(p, i) in plan.parts" :key="p.game">
-          <img :src="games[p.game].coverSmall" alt="" width="640" height="360" loading="lazy" />
-          <div>
-            <b>{{ t.game[p.game].name }}</b>
-            <span>{{ why(i) }}</span>
-          </div>
           <time
             >{{ clock(p.from) }}<small>{{ t.plan.minutes(p.minutes) }}</small></time
           >
+          <img
+            :src="posterOf(p.game).src"
+            :srcset="posterOf(p.game).set"
+            sizes="190px"
+            alt=""
+            width="640"
+            height="360"
+            loading="lazy"
+          />
+          <div>
+            <h3>{{ ui.experience[p.game].name }}</h3>
+            <p class="quiet">{{ t.plan.turns(p.turns) }}. {{ why(i) }}.</p>
+          </div>
         </li>
       </ol>
-      <p aria-live="polite">
-        <b v-if="plan.needHours === null">{{ t.plan.each(each) }}</b>
-        <b v-else-if="plan.needHours <= 8">{{ t.plan.short(plan.needHours) }}</b>
-        <b v-else>{{ t.plan.crowd }}</b>
-        {{ t.places.one }}
-      </p>
-      <button class="button" type="button" data-testid="send-plan" @click="send">
+      <button class="btn" type="button" data-testid="send-plan" @click="send">
         {{ t.plan.send }}
       </button>
     </div>
@@ -127,15 +138,10 @@ function send() {
 </template>
 
 <style scoped>
-.planner {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-  gap: clamp(28px, 4vw, 72px);
-}
 .ask {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 20px 16px;
   align-content: start;
 }
 .all {
@@ -143,50 +149,60 @@ function send() {
 }
 .plan {
   display: grid;
-  gap: 18px;
+  gap: 20px;
   justify-items: start;
   align-content: start;
 }
+.plan h2 {
+  margin-bottom: 8px;
+  font-size: clamp(27px, 2.7vw, 44px);
+}
 ol {
-  display: grid;
-  gap: 10px;
   width: 100%;
 }
 li {
   display: grid;
-  grid-template-columns: clamp(88px, 16vw, 150px) minmax(0, 1fr) auto;
-  gap: 12px 18px;
+  grid-template-columns: 116px clamp(110px, 13vw, 190px) minmax(0, 1fr);
+  gap: 12px clamp(14px, 2vw, 32px);
   align-items: center;
+  padding-block: 18px;
+  border-top: 1px solid var(--line);
 }
-li img {
+li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+img {
   width: 100%;
   height: auto;
-  border-radius: 10px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
 }
-li b {
-  display: block;
-  font: 700 clamp(18px, 1.9vw, 23px) / 1.2 var(--head);
-}
-li span {
-  font-size: 15px;
-  line-height: 1.35;
+li p {
+  margin-top: 4px;
+  font-size: 16px;
 }
 time {
-  font: 700 clamp(17px, 1.9vw, 22px) / 1.1 var(--head);
-  text-align: right;
+  font: 600 20px/1.2 var(--head);
   white-space: nowrap;
 }
 small {
   display: block;
-  margin-top: 4px;
-  font: 500 15px/1.2 var(--body);
+  margin-top: 5px;
+  color: var(--mute);
+  font: 400 15px/1.2 var(--body);
 }
-@media (max-width: 860px) {
-  .planner {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.enough {
+  margin-top: 14px;
+  font: 600 clamp(20px, 1.6vw, 25px) / 1.35 var(--head);
+}
+@media (max-width: 620px) {
   li {
-    gap: 10px 12px;
+    grid-template-columns: 104px minmax(0, 1fr);
+    align-items: start;
+  }
+  li div {
+    grid-row: 1 / span 2;
+    grid-column: 2;
   }
 }
 </style>

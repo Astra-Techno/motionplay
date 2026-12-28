@@ -366,7 +366,6 @@ form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 22px clamp(16px, 1.8vw, 28px);
-  align-items: start;
 }
 .all {
   grid-column: 1 / -1;

@@ -22,6 +22,13 @@ defineProps<{ title: string; list: readonly { q: string; a: string }[] }>();
 </template>
 
 <style scoped>
+/* A narrow column: long words, above all Tamil ones, have to fit. */
+h2 {
+  font-size: clamp(30px, 3.3vw, 52px);
+}
+:lang(ta) h2 {
+  font-size: clamp(25px, 2.3vw, 36px);
+}
 details {
   border-top: 1px solid var(--line);
 }

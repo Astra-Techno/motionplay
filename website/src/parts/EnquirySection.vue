@@ -42,3 +42,12 @@ defineProps<{
     </div>
   </section>
 </template>
+
+<style scoped>
+h2 {
+  font-size: clamp(30px, 3.3vw, 52px);
+}
+:lang(ta) h2 {
+  font-size: clamp(25px, 2.3vw, 36px);
+}
+</style>
