@@ -38,6 +38,8 @@ jobs:
       CANDIDATE: ${{ github.event_name == 'push' && github.ref_name == 'claude/startuptn-release-is16oo' && 'yes' || '' }}
       # Skybound's real-looking scenery has a download of its own (owner request 2026-12-27).
       SKYBOUND: ${{ github.event_name == 'push' && github.ref_name == 'claude/skybound-real-look-kz89id' && 'yes' || '' }}
+      # All the parts of the end of December joined in one test app (owner's ask, 2026-12-28).
+      TOGETHER: ${{ github.event_name == 'push' && github.ref_name == 'claude/motionplay-together-1798409578' && 'yes' || '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -55,15 +57,20 @@ jobs:
         run: |
           npm ci
           npm run setup:assets
+          # The Update button compares builds by this time (android/app/build.gradle.kts).
+          echo "BUILD_TIME=$(date -u +%s)" >> "$GITHUB_ENV"
           # Shown in the app's settings, so a test can say which build it tested.
           VITE_BUILD="$(date -u +%Y-%m-%d) ${GITHUB_SHA::7}" npm run build
           npm run android:assets
 
       - name: Build and test the app
         working-directory: android
+        env:
+          # Only main's app calls itself the main one; every other build is a test app.
+          MAIN_BUILD: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && '-PmainBuild' || '' }}
         run: |
           set +e
-          ./gradlew --no-daemon --stacktrace $LEARNING assembleDebug testDebugUnitTest 2>&1 | tee build.log
+          ./gradlew --no-daemon --stacktrace $LEARNING $MAIN_BUILD -PbuildTime=$BUILD_TIME assembleDebug testDebugUnitTest 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             # Show the compiler's and Gradle's own messages on the run's summary page.
@@ -102,13 +109,15 @@ jobs:
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
               --title "MotionPlay Android (latest debug build)" --notes "$notes"
           fi
-          gh release upload "$TAG" motionplay-debug.apk --clobber
+          # What the Update button in the app reads. Without this file no app finds an update.
+          scripts/update-file.sh motionplay-debug.apk "$BUILD_TIME" > motionplay-version.txt
+          gh release upload "$TAG" motionplay-debug.apk motionplay-version.txt --clobber
           echo "::notice title=APK release::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-debug.apk"
 
       # A pushed work branch (a pull request's) gets its own test download, so a build can be
       # tried on the phone before merging without replacing main's android-latest APK.
       - name: Publish a preview APK for this branch
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == '' && env.CANDIDATE == '' && env.SKYBOUND == ''
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == '' && env.CANDIDATE == '' && env.SKYBOUND == '' && env.TOGETHER == '' && github.ref_name != 'claude/update-button-9kk36e'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: android-preview
@@ -187,3 +196,22 @@ jobs:
           fi
           gh release upload "$TAG" motionplay-skybound.apk --clobber
           echo "::notice title=Skybound APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-skybound.apk"
+
+      # Every new part in one app, on a page of its own: it replaces no other download.
+      - name: Publish the joined test app
+        if: github.event_name == 'push' && env.TOGETHER != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: android-together
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-together.apk
+          notes="Test build (not merged) of MotionPlay with every new part joined, from commit ${GITHUB_SHA::7}. Install motionplay-together.apk; it installs over the main build and back. Replaced by the next test build."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "MotionPlay Android (all new parts, test)" --notes "$notes"
+          fi
+          gh release upload "$TAG" motionplay-together.apk --clobber
+          echo "::notice title=Joined APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-together.apk"

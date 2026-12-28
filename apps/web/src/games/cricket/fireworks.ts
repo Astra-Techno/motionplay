@@ -33,28 +33,28 @@ export function burstAt(age: number): { size: number; fall: number; light: numbe
 function burst(random: () => number, colour: Color3): Sculpt {
   const s = new Sculpt();
   const n = [0, 0, -1] as const;
-  const rays = 46;
+  const rays = 130;
   for (let i = 0; i < rays; i++) {
-    // Even directions on a ball, seen flat.
+    // Even directions on a ball, seen flat: thin trails that hang down a little at their ends.
     const h = 1 - (2 * (i + 0.5)) / rays;
     const a = i * 2.39996;
     const across = Math.sqrt(1 - h * h);
-    const far = 0.82 + 0.26 * random();
+    const far = 0.72 + 0.32 * random();
     const [x, y] = [Math.cos(a) * across * far, h * far];
     const d = Math.hypot(x, y) || 1;
-    const [ox, oy] = [(-y / d) * 0.021, (x / d) * 0.021];
-    const tail = 0.38;
-    const tip = [
-      Math.min(1.3, colour.r + 0.45),
-      Math.min(1.3, colour.g + 0.45),
-      Math.min(1.3, colour.b + 0.45),
-    ] as const;
+    const thin = 0.0085;
+    const [ox, oy] = [(-y / d) * thin, (x / d) * thin];
+    const tail = 0.3 + 0.25 * random();
+    const hot = 0.25 + 0.6 * random();
+    const tip = [colour.r + hot, colour.g + hot, colour.b + hot].map((v) => Math.min(1.3, v));
     const c = [colour.r, colour.g, colour.b] as const;
+    const [mx, my] = [x * 0.8, y * 0.8 + 0.012];
     const k = s.point([x * tail, y * tail, 0], n, c, 0);
-    s.point([x * 0.86 + ox, y * 0.86 + oy, 0], n, c, 0.75);
-    s.point([x * 0.86 - ox, y * 0.86 - oy, 0], n, c, 0.75);
-    s.point([x, y, 0], n, tip, 1);
-    s.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    s.point([mx + ox, my + oy, 0], n, c, 0.55);
+    s.point([mx - ox, my - oy, 0], n, c, 0.55);
+    s.point([x + ox * 1.5, y + oy * 1.5 - 0.02, 0], n, tip as unknown as typeof c, 1);
+    s.point([x - ox * 1.5, y - oy * 1.5 - 0.02, 0], n, tip as unknown as typeof c, 1);
+    s.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k + 2, k + 3, k + 4);
   }
   return s;
 }

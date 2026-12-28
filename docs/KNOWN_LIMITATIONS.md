@@ -42,6 +42,7 @@ Everything new on this branch was checked by automatic tests, with drawn or simu
 ## The app
 
 - The APK is a debug build signed with the usual test key, made for testing by hand and not for a store.
-- It does not look for updates.
+- The Update button needs one install by hand first, and Android asks before every install. Tried on emulators, not on a real phone or TV.
+- Going back to an older app is still by hand; only a test app can go back to the main one with the button.
+- With an "Android System WebView" older than 92 the menu stays empty (seen on an Android 12 emulator with 91). Phones and TVs with a Play Store update it by themselves.
 - Android 8 or newer, on ARM phones, tablets and TVs. iPhones can only use the web version.
-- Wall Volley with **Full detail** shows a pale floor in the test browser, as before this branch. The TV setting does not.

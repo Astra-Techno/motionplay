@@ -23,6 +23,23 @@ export const lines = {
 
 There are no recordings yet, and many TVs have no Tamil voice.
 
+## Recording Moti
+
+One person speaks all lines of a language. Nothing has to be cut or named by hand.
+
+1. **Record** one set of [`moti-voice-sets.md`](moti-voice-sets.md) with any phone's recorder, one recording per set. Wait a second, say the first line, count to three silently, say the next. Don't read the numbers. After a slip, start the set again.
+2. **Import** it, with [ffmpeg](https://ffmpeg.org) on the computer: `npm run voice:import -- 1=memo.m4a 2=other.ogg`. It finds the lines at the pauses, takes some of the room noise away, makes all lines equally loud and saves each under its name. M4A, WhatsApp's OGG, MP3 and WAV work. The title and place a phone writes into a recording are left out.
+3. **Listen**: `--hear folder` also writes one MP3 per set, as the games will play it.
+4. `npm run voice:manifest`, the tests, the build.
+
+The importer writes a set completely or not at all. It says so when it hears too many or too few lines, when pauses are too short, or when another set fits the recording better. `--skip 1:3` leaves out the third thing heard in set 1 (a cough); `--check` only looks.
+
+**Other words:** a speaker who says a line in a better way is right. `npm run voice:import -- --say "4=என்ன நண்பா, கொசு அடிக்கிறியா?"` puts the words of line 4 into the game's text, so the screen shows what is heard. Brain Jump's words are changed by hand in `words.ts`, because its pictures and questions belong to them.
+
+**Wall Volley:** record all 48 lines of a language before a build. Without a Tamil voice on the TV the game speaks English; once a single Tamil recording is there it keeps to Tamil, and lines without a recording are silent.
+
+This repository is public, so anybody can download a recording that is pushed here. Ask the speaker first, and a parent for a child. Recordings straight from the phone never belong in it. No computer-made voice goes into these folders.
+
 ## Who may interrupt whom
 
 `announcer.ts` holds the rules, without sound, so they can be tested. A line has a level: `praise`, `call` or `must`. A higher level cuts a lower one off. At most two lines wait, and one that has waited too long is dropped, because "Left!" is wrong a second later. The same line is not said again within its gap, and never twice in the queue.

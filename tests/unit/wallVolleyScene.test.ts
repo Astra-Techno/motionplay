@@ -10,6 +10,7 @@ import { arena } from '../../apps/web/src/games/wall-volley/arena';
 import { Rally, perfectShot, wallZ, type Effect } from '../../apps/web/src/games/wall-volley/rally';
 import { NO_POSE } from '../../apps/web/src/games/wall-volley/poses';
 import { PARTS, parseModel } from '../../apps/web/src/games/wall-volley/model';
+import { parsePerson } from '../../apps/web/src/games/wall-volley/person';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Ray } from '@babylonjs/core/Culling/ray';
@@ -20,10 +21,17 @@ import { fakeStage, noCanvas } from './helpers/nullStage';
 const bin = readFileSync(resolve(__dirname, '../../apps/web/src/games/wall-volley/art/player.bin'));
 const loadModel = () =>
   parseModel(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength));
+const personBin = readFileSync(
+  resolve(__dirname, '../../apps/web/src/games/wall-volley/art/person.bin'),
+);
+const loadPerson = () =>
+  parsePerson(
+    personBin.buffer.slice(personBin.byteOffset, personBin.byteOffset + personBin.byteLength),
+  );
 
 beforeAll(noCanvas);
 
-describe('Wall Volley player model', () => {
+describe("The sculpted player (now cricket's)", () => {
   it('has every part of the rig, within the triangle budget', () => {
     const m = loadModel();
     expect(new Set(m.pieces.map((p) => p.part))).toEqual(new Set(PARTS));
@@ -78,7 +86,7 @@ describe('Wall Volley player model', () => {
 describe('Wall Volley scene', () => {
   it.each([false, true])('nothing hides the wall during play (low detail: %s)', (low) => {
     const stage = fakeStage(low);
-    const view = arena(stage, null);
+    const view = arena(stage);
     const r = new Rally(seededRandom(11));
     for (let i = 0; i < 120; i++) view.draw(r, 1 / 60, NO_POSE, null);
     stage.scene.render();
@@ -108,7 +116,7 @@ describe('Wall Volley scene', () => {
     (low) => {
       const stage = fakeStage(low);
       const effects: Effect[] = [];
-      const view = arena(stage, low ? null : loadModel());
+      const view = arena(stage, { person: low ? null : loadPerson() });
       const r = new Rally(seededRandom(11), (e, at) => {
         effects.push(e);
         view.signal(e, at);
@@ -134,7 +142,7 @@ describe('Wall Volley scene', () => {
         const q = n.rotationQuaternion;
         if (q) expect([q.x, q.y, q.z, q.w].every(Number.isFinite), n.name).toBe(true);
       }
-      expect(stage.scene.meshes.some((m) => m.name.startsWith('wv model'))).toBe(!low);
+      expect(stage.scene.meshes.some((m) => m.name === 'wv person jersey')).toBe(!low);
       // Between rounds: the end pose and the preview camera.
       for (let i = 0; i < 30; i++) view.draw(r, 1 / 60, NO_POSE, null, true);
       stage.scene.dispose();

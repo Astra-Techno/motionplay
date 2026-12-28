@@ -10,6 +10,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 
 /** Points kept: 0.75 s at 60 frames a second. */
@@ -22,7 +23,13 @@ interface Past {
   age: number;
 }
 
-export function ballTrail(scene: Scene, camera: FreeCamera, name = 'wv trail') {
+/** `soft`: a picture that fades the ribbon towards its two edges; without it the edges are sharp. */
+export function ballTrail(
+  scene: Scene,
+  camera: FreeCamera,
+  name = 'wv trail',
+  soft: Texture | null = null,
+) {
   const mesh = new Mesh(name, scene);
   const positions = new Float32Array(points * 2 * 3);
   const colors = new Float32Array(points * 2 * 4);
@@ -35,6 +42,10 @@ export function ballTrail(scene: Scene, camera: FreeCamera, name = 'wv trail') {
   data.positions = positions;
   data.colors = colors;
   data.indices = indices;
+  if (soft)
+    data.uvs = Float32Array.from({ length: points * 4 }, (_, i) =>
+      i % 4 === 2 ? 1 : i % 2 ? 0.5 : 0,
+    );
   data.applyToMesh(mesh, true);
   mesh.hasVertexAlpha = true;
   mesh.alwaysSelectAsActiveMesh = true;
@@ -45,6 +56,7 @@ export function ballTrail(scene: Scene, camera: FreeCamera, name = 'wv trail') {
   mat.emissiveColor.setAll(1);
   mat.specularColor.setAll(0);
   mat.backFaceCulling = false;
+  if (soft) mat.opacityTexture = soft;
   mesh.material = mat;
 
   let past: Past[] = [];

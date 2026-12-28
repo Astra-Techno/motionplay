@@ -47,7 +47,7 @@ export function trails(stage: Stage) {
       p.dz = force * Math.cos(a) - 1;
       p.age = 0;
       p.life = 0.23 + (0.26 * (serial % 8)) / 8;
-      p.size = 0.021 + 0.013 * force;
+      p.size = group === 1 ? 0.012 + 0.006 * force : 0.008 + 0.004 * force;
     }
   }
   return {
@@ -56,7 +56,7 @@ export function trails(stage: Stage) {
         scatter(1, 28, r.x, 0.67, r.distance + 0.2, 5);
         scatter(0, 11, r.x, 1.1, r.distance + 0.1, 4);
       }
-      if (s === 'coin' && o) scatter(0, 6, r.x, r.y + 0.92, r.distance, 2.5);
+      if (s === 'coin' && o) scatter(0, 6, r.x, r.y + 1.1, r.distance + 0.7, 2.5);
       if (s === 'rush') scatter(2, 26, r.x, 1, r.distance, 4);
       if (s === 'land' || s === 'slide') scatter(1, 10, r.x, 0.16, r.distance, 2.6);
     },

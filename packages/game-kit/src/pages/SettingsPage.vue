@@ -17,6 +17,8 @@ import {
   saveGraphicsMode,
   type GraphicsMode,
 } from '../stage/graphics';
+import { askUpdate, useUpdate } from '../update/store';
+import { updateNotice } from '../update/words';
 import { voiceSettings } from '../voice/settings';
 import MenuBackdrop from './MenuBackdrop.vue';
 import OptionRow from './OptionRow.vue';
@@ -70,12 +72,32 @@ const ON_OFF = [
   { value: false, label: 'Off' },
 ] as const;
 
+/** The Android app only: a browser always has the newest version. */
+const update = useUpdate();
+const app = computed(() => {
+  const m = update.value;
+  if (!m || m.state === 'off') return null;
+  if (m.newer)
+    return {
+      text: 'A new version is ready',
+      button: m.state === 'getting' ? updateNotice(m)! : 'Update',
+    };
+  if (m.test) return { text: 'This is a test app', button: 'Get the main app' };
+  return {
+    text: m.problem || m.state !== 'none' ? '' : 'The newest version',
+    button: 'Look for a new version',
+  };
+});
+
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, {
   active: () => !phoneCode.value,
   enterPresses: () => true,
 });
-onMounted(() => remote.focusPrimary());
+onMounted(() => {
+  remote.focusPrimary();
+  askUpdate('look');
+});
 </script>
 
 <template>
@@ -147,6 +169,15 @@ onMounted(() => remote.focusPrimary());
         <div class="value" data-row>
           <span>{{ exhibition.on ? 'On' : 'Off' }}</span>
           <RouterLink to="/exhibition">Set it up</RouterLink>
+        </div>
+      </div>
+      <div v-if="app" class="line" data-testid="app-update">
+        <span class="name">App</span>
+        <div class="value" data-row>
+          <span v-if="app.text">{{ app.text }}</span>
+          <RouterLink to="/update" :class="{ new: update?.newer }" data-testid="settings-update">
+            {{ app.button }}
+          </RouterLink>
         </div>
       </div>
     </div>

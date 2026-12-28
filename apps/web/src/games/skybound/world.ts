@@ -8,6 +8,9 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { loadTexture, valley } from './valley';
 import { trackArt } from './trackArt';
 import { runner } from './runner';
+import { who, type Who } from './mode';
+import { castShadow } from './cast';
+import { puff } from './air';
 import { type Run, type Entity, type Effect } from './run';
 import skyImage from './art/sky.webp';
 import { trails } from './trails';
@@ -49,11 +52,14 @@ export async function world(stage: Stage) {
   sky.applyFog = false;
   sky.material = skyMat;
   sky.position.set(0, -13, 117);
-  const [land, art, hero] = await Promise.all([
+  const [land, art, first] = await Promise.all([
     valley(stage, skyMap),
     trackArt(stage),
-    runner(stage),
+    runner(stage, who.value),
   ]);
+  type Hero = typeof first;
+  const heroes = new Map<Who, Promise<Hero>>([[who.value, Promise.resolve(first)]]);
+  let hero = first;
   const effects = trails(stage);
   const tint = new Color3();
   const sunlit = new Color3(0.66, 0.77, 0.86);
@@ -90,6 +96,7 @@ export async function world(stage: Stage) {
       dim * (1 - 0.42 * amber),
     );
     art.lamps(Math.min(1, evening + 0.35 * amber));
+    art.setLight(tint, bright.on ? 0 : 1 - 0.45 * evening, evening);
     bright.setLight(tint, (1 - evening) * (1 - 0.3 * amber));
     keyLight.diffuse.set(
       1 - 0.42 * evening,
@@ -97,14 +104,19 @@ export async function world(stage: Stage) {
       0.72 - 0.23 * amber + 0.51 * evening,
     );
     keyLight.intensity = 0.8 - 0.2 * evening;
+    sunny = 1 - 0.45 * evening;
   }
+  // A soft dark patch under him, where neither sun nor sky reaches, and his shadow.
   const shade = new StandardMaterial('footprint', scene);
   shade.disableLighting = true;
-  shade.emissiveColor = Color3.FromHexString('#1d1221');
-  shade.backFaceCulling = false;
-  const shadow = B.CreateDisc('contact', { radius: 0.5, tessellation: 18 }, scene);
-  shadow.rotation.x = Math.PI / 2;
+  shade.emissiveColor = Color3.FromHexString('#0c0d16');
+  shade.opacityTexture = puff(stage, true);
+  shade.disableDepthWrite = true;
+  const shadow = B.CreateGround('contact', { width: 1, height: 1 }, scene);
   shadow.material = shade;
+  const cast = castShadow(stage);
+  cast.of(hero.shade);
+  let sunny = 1;
   // Slots recycle in camera order. Keep the same footprint but omit subpixel
   // bevels and small plants beyond 30 m. The last span ends inside full fog.
   const tiles = Array.from({ length: 19 }, (_, i) => ({
@@ -167,6 +179,7 @@ export async function world(stage: Stage) {
       if (!node) continue;
       node.setEnabled(true);
       node.position.set(offset(z) + o.x, o.y, z);
+      if (k === 'barrier') node.metadata.lane(o.x);
       if (k === 'coin') {
         node.rotation.y = o.at * 0.23 + clock * 3.25;
         node.position.y += 0.06 * Math.sin(clock * 6 + o.at);
@@ -199,11 +212,22 @@ export async function world(stage: Stage) {
     const intro = preview ? 1 : reducedMotion ? 0 : 1 - ease(r.time / 0.56);
     hero.root.position.set(r.x + push, r.y + bounce, -fall * 0.87);
     hero.root.rotation.y = angle + lean * 0.31 + intro * (Math.PI - 0.38) + push * 0.45;
-    hero.pose(phase, preview ? 0 : r.speed, lean, gap ? 1 : unit(r.y / 2), r.slide, fall, clock);
-    shadow.setEnabled(!gap && !gaps.some((g) => Math.abs(g.at - road) < 3));
-    shadow.position.set(r.x + push, 0.044, -0.15 - fall * 1.2);
-    shadow.scaling.set(0.91 - 0.14 * r.y, 1.12 + 0.84 * Math.max(r.slide, fall), 1);
-    shade.alpha = (0.49 - r.y * 0.135) * (bright.on ? 0.45 : 1);
+    hero.move({
+      stride: phase,
+      speed: preview ? 0 : r.speed,
+      lean,
+      air: gap ? 1 : unit(r.y / 2),
+      slide: r.slide,
+      crash: fall,
+      time: clock,
+    });
+    const hole = gap || gaps.some((g) => Math.abs(g.at - road) < 3);
+    shadow.setEnabled(!hole);
+    shadow.position.set(r.x + push, 0.026, -0.05 - fall * 0.95);
+    const flat = Math.max(r.slide, fall);
+    shadow.scaling.set(1.15 + 0.2 * flat + 0.25 * r.y, 1, 1.25 + 1.1 * flat + 0.25 * r.y);
+    shade.alpha = 0.62 * Math.max(0, 1 - r.y * 0.55);
+    cast.update(hero.root.position, hole || bright.on ? 0 : 0.6 * sunny);
     effects.update(r, dt, offset, preview);
     const impact =
       reducedMotion || !r.hit || gap
@@ -235,6 +259,25 @@ export async function world(stage: Stage) {
   return {
     signal,
     draw,
+    /** The other runner is loaded on the first use, and takes over as soon as they are ready. */
+    async setRunner(id: Who) {
+      let coming = heroes.get(id);
+      if (!coming) heroes.set(id, (coming = runner(stage, id)));
+      try {
+        const next = await coming;
+        const mine = who.value === id;
+        if (next !== hero) next.root.setEnabled(mine);
+        if (!mine || next === hero) return;
+        hero.root.setEnabled(false);
+        next.root.position.copyFrom(hero.root.position);
+        next.root.rotation.copyFrom(hero.root.rotation);
+        hero = next;
+        cast.of(hero.shade);
+      } catch (error) {
+        heroes.delete(id);
+        throw error;
+      }
+    },
     /** A night sky for party mode, or the usual day that turns to evening along the run. */
     setNight(on: boolean) {
       nightSky = on;

@@ -1,28 +1,29 @@
 /**
- * What the cricket looks like: a pitch in a night stadium (`stadium.ts`), a bowler, the batter
- * in helmet and pads, and a ring that closes on the ball when it is time to swing.
+ * What the cricket looks like: a pitch in a night stadium (`stadium.ts`), real-looking people on it
+ * (`figures.ts`), and a ring that closes on the ball when it is time to swing.
  */
 import { Camera } from '@babylonjs/core/Cameras/camera';
+import { Constants } from '@babylonjs/core/Engines/constants';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import type { BatState, BodySide, BodySkeleton, BodyState, Stage } from '@mp/game-kit';
-// The two figures are Wall Volley's sculpted player, so both games keep one person.
-import { volleyPlayer } from '../wall-volley/player';
-import type { PlayerModel } from '../wall-volley/model';
-import { playerScale } from '../wall-volley/rally';
+import type { BatState, BodySide, Stage } from '@mp/game-kit';
 import { ballTrail } from '../wall-volley/trail';
-import { bowler, runUpAway } from './acting';
+import { bowlerAt, drawn, type BowlerMoment } from './acting';
+import { blendPosed, mix, soft } from './body';
+import { figuresIn, type Loads } from './figures';
 import { BatFollower } from './follow';
-import { ballRadius, contactAt, releaseAt, type Vec } from './flight';
-import { batterKit, bowlerKit, dress, type Kit } from './kit';
+import { ballRadius, contactAt, type Vec } from './flight';
 import { flightMs, perfectMs, runUpMs, slowFor, slowPace, type Over, type Verdict } from './over';
+import { fielderAt, umpireNow, type PlayMoment } from './people';
 import { rgb, Sculpt } from './sculpt';
-import { stadium } from './stadium';
-import { Batsman, figureOf, practiceMs, strokeFor, type StrokeName } from './strokes';
+import { lamps, stadium } from './stadium';
+import { Batsman, batterFigure, practiceMs, strokeFor, type StrokeName } from './strokes';
 
 const colours: Readonly<Record<Verdict, string>> = {
   perfect: '#ffd600',
@@ -34,46 +35,10 @@ const colours: Readonly<Record<Verdict, string>> = {
 const batterX = -0.6;
 /** The ring starts to close this long before the ball should be hit. */
 const ringMs = 900;
-
-const still = { set: false, bump: false, dig: false };
-const nothing = { shot: null, age: 99 };
-const noBall = { shot: null, in: Infinity };
-/** What Wall Volley's player also asks for, and nobody here does. */
-const plain = {
-  dt: 0,
-  clock: 0,
-  ball: { x: 0, y: 2, z: 14 },
-  last: nothing,
-  held: still,
-  coming: noBall,
-  missAge: 99,
-  cheerAge: 99,
-  celebrate: false,
-};
 /** Changing from right- to left-handed takes this long. */
-const changeMs = 420;
-
-/** A body state that only carries a 3D body. */
-function acted(skeleton: BodySkeleton): BodyState {
-  return {
-    timestampMs: 0,
-    hint: 'ok',
-    readyProgress: 1,
-    sideways: 0,
-    lean: 0,
-    rise: 0,
-    drop: 0,
-    arms: { left: null, right: null },
-    legs: { left: null, right: null },
-    dodging: null,
-    airborne: false,
-    ducking: false,
-    raised: null,
-    joints: null,
-    placement: null,
-    skeleton,
-  };
-}
+const changeMs = 650;
+/** In his hand the ball is smaller than on its way, when everybody has to see it. */
+const ballInHand = 0.075;
 
 export interface View {
   over: Over | null;
@@ -83,17 +48,44 @@ export interface View {
   bat?: BatState | null;
 }
 
-export function ground(stage: Stage, model: PlayerModel | null) {
+export async function ground(stage: Stage, from?: Loads) {
   const { scene, camera, keyLight } = stage;
   stage.usePerspective();
   stage.useGlow(false);
-  scene.clearColor.set(0.07, 0.19, 0.37, 1);
-  // Floodlight from behind the batter's shoulder, so both players stand out from the grass.
-  const light = new Vector3(0.62, -1, 0.5).normalize();
-  keyLight.direction = light;
+  scene.clearColor.set(0.02, 0.03, 0.06, 1);
+  const place = stadium(stage);
+  const cast = await figuresIn(stage, from);
+  const made: { dispose(): void }[] = [place, cast];
+
+  // ---- The floodlights on the people. The place has its light painted in.
+  // Two lamps behind the camera light what we see; those ahead draw a bright edge round everybody.
+  const towards = (l: (typeof lamps)[number]) => new Vector3(-l.x, -l.y * 1.5, 7 - l.z).normalize();
+  keyLight.direction = towards(lamps[2]);
   keyLight.position = new Vector3(-8, 20, -10);
-  const place = stadium(stage, light);
-  const made: { dispose(): void }[] = [place];
+  keyLight.intensity = 0.7;
+  keyLight.diffuse.set(1, 0.985, 0.95);
+  const lamp = (name: string, way: Vector3, strength: number) => {
+    const l = new DirectionalLight('cr ' + name, way, scene);
+    l.diffuse.set(1, 0.985, 0.95);
+    l.intensity = strength;
+    made.push(l);
+    return l;
+  };
+  // A weak chip gets one lamp behind the camera in place of two.
+  if (stage.isLowDetail()) {
+    keyLight.direction = towards(lamps[2]).add(towards(lamps[3]).scale(0.55)).normalize();
+    keyLight.intensity = 1.1;
+  } else lamp('second lamp', towards(lamps[3]), 0.55);
+  lamp('lamp ahead', new Vector3(0.12, -0.62, -0.78).normalize(), 0.55);
+  // A little from all round: the sky full of light, and the green ground below.
+  for (const l of scene.lights)
+    if (l instanceof HemisphericLight) {
+      l.direction = Vector3.Up();
+      l.intensity = 1;
+      l.diffuse.set(0.42, 0.43, 0.47);
+      l.groundColor.set(0.15, 0.17, 0.09);
+      l.specular.setAll(0);
+    }
 
   function material(name: string, hex: string, glow = 0.12, flat = false) {
     const m = new StandardMaterial('cr ' + name, scene);
@@ -111,79 +103,31 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     return mesh;
   }
 
-  // ---- Both wickets in one mesh; the bails shine green.
-  const solid = material('solid', '#ffffff', 0.12);
-  solid.specularColor.setAll(0.14);
-  const wickets = new Sculpt();
-  for (const [z, k] of [
-    [-0.95, 1],
-    [13.3, 1.15],
-  ] as const) {
-    for (const x of [-0.17, 0, 0.17])
-      wickets.stick([x, 0, z], [x, 1.02 * k, z], 0.036, 0.036, '#e6bd78', 10, true);
-  }
-  const stumps = place.mesh('wickets', wickets, solid);
-  const bails = new Sculpt();
-  for (const [z, k] of [
-    [-0.95, 1],
-    [13.3, 1.15],
-  ] as const)
-    for (const x of [-0.088, 0.088])
-      bails.stick(
-        [x - 0.076, 1.045 * k, z],
-        [x + 0.076, 1.045 * k, z],
-        0.026,
-        0.026,
-        '#19f08a',
-        8,
-        true,
-      );
-  place.mesh('bails', bails);
-
-  // ---- The two people.
-  const person = (kit: Kit) => {
-    const p = volleyPlayer(stage, model && dress(model, kit));
-    // Without the sculpted player he is made of simple shapes, in Wall Volley's own colours.
-    p.wear({ shirt: model ? 0 : kit.batting ? 4 : 5, number: kit.number });
-    return p;
-  };
-  const hitter = person(batterKit);
-  const batterPlace = new TransformNode('cr batter place', scene);
-  hitter.root.parent = batterPlace;
-  const thrower = person(bowlerKit);
-  const bowlerPlace = new TransformNode('cr bowler place', scene);
-  bowlerPlace.rotation.y = Math.PI; // he runs towards the batter
-  thrower.root.parent = bowlerPlace;
-
-  // ---- The bat, held where the player's hands are.
-  const bat = new TransformNode('cr bat', scene);
+  // ---- The people.
+  const { batter, bowler, umpire, fielders, bat, ball } = cast;
+  const few = stage.isLowDetail();
+  // Far away two pale shadows look like four, so there a weak chip draws two.
+  const far = few ? [2, 3] : undefined;
+  place.shadows.cast(batter.shade, () => batter.root.position);
+  for (const man of [bowler, umpire, ...fielders])
+    place.shadows.cast(man.shade, () => man.root.position, far);
   bat.rotationQuaternion = Quaternion.Identity();
-  bat.scaling.setAll(playerScale);
-  const wood = new Sculpt()
-    .egg([0, -0.46, 0], [0.066, 0.3, 0.026], '#d4b07a', { square: 0.35, around: 20 })
-    .egg([0, -0.5, -0.022], [0.028, 0.24, 0.024], '#c39d66', { square: 0.6, around: 10 })
-    .egg([0, -0.27, 0], [0.069, 0.06, 0.029], '#0d2a52', { square: 0.3, around: 20 })
-    .stick([0, -0.2, 0], [0, 0.14, 0], 0.021, 0.021, '#00c767', 10, true)
-    .egg([0, 0.145, 0], [0.028, 0.02, 0.028], '#00a85a', { around: 10 });
-  const batMesh = place.mesh('bat', wood, solid, false);
-  batMesh.parent = bat;
-  stage.addShadowCaster(batMesh);
+  bat.scaling.setAll(drawn);
+  place.shadows.cast(cast.part('Bat'), () => bat.position);
+  // The wickets: one behind the batter, one where the bowler comes from.
+  const wickets = [-0.95, 13.3].map((z) => {
+    const w = z < 0 ? cast.stumps : (cast.stumps.clone('cr far stumps', null) as TransformNode);
+    w.position.set(0, 0, z);
+    w.scaling.setAll(drawn);
+    return w;
+  });
+  for (const w of wickets) {
+    const part = w.getChildMeshes()[0] as Mesh;
+    place.shadows.cast(part, () => w.position, w === wickets[0] ? undefined : far);
+    part.freezeWorldMatrix();
+  }
 
-  // Shadows of their own shape, instead of a dark disc under the feet.
-  for (const p of [hitter, thrower]) p.shadow.isVisible = false;
-  // The eyes and the painted number lie on the figure and add nothing to its shadow.
-  const outline = (p: typeof hitter) => p.meshes.filter((m) => !/number|gloss/.test(m.name));
-  const far = outline(thrower).filter((m) => !/foot/.test(m.name));
-  place.shadows.cast(stumps, batMesh, ...outline(hitter), ...far);
-
-  // ---- Ball, its shadow and trail, the ring, and the spark of a hit.
-  const leather = material('leather', '#ffffff', 0.55);
-  leather.specularColor.setAll(0.4);
-  const ball = put(
-    B.CreateSphere('cr ball', { diameter: ballRadius * 2.2, segments: 14 }, scene),
-    leather,
-  );
-  stage.addShadowCaster(ball);
+  // ---- The ball's shadow and trail, the ring, and the spark of a hit.
   const shade = material('shade', '#0b2410', 0, true);
   shade.alpha = 0.35;
   const ballShade = put(
@@ -214,20 +158,46 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     ringColour,
   );
   for (const m of [goalRing, inside, ring]) m.parent = target;
-  const spikes = new Sculpt();
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + 0.2;
-    const [c, s] = [Math.cos(a), Math.sin(a)];
-    const far = i % 2 ? 1 : 0.68;
+  // A hit: a soft puff of light and fine sparks, gone in a moment.
+  const sparks = new Sculpt();
+  {
     const n = [0, 0, -1] as const;
-    spikes.point([c * 0.34 - s * 0.05, s * 0.34 + c * 0.05, 0], n, rgb('#ffffff'));
-    spikes.point([c * 0.34 + s * 0.05, s * 0.34 - c * 0.05, 0], n, rgb('#ffffff'));
-    spikes.point([c * far, s * far, 0], n, rgb('#ffffff'));
-    spikes.indices.push(i * 3, i * 3 + 1, i * 3 + 2);
+    const white = rgb('#ffffff');
+    const round = (k: number, steps: number, r: number) => {
+      const a = (k / steps) * Math.PI * 2;
+      return [Math.cos(a) * r, Math.sin(a) * r, 0] as const;
+    };
+    const mid = sparks.point([0, 0, 0], n, white, 0.85);
+    const steps = 20;
+    for (const [r, alpha] of [
+      [0.3, 0.34],
+      [0.72, 0],
+    ] as const)
+      for (let i = 0; i < steps; i++) sparks.point(round(i, steps, r), n, white, alpha);
+    for (let i = 0; i < steps; i++) {
+      const [p, q] = [mid + 1 + i, mid + 1 + ((i + 1) % steps)];
+      sparks.indices.push(mid, p, q, p, p + steps, q + steps, p, q + steps, q);
+    }
+    for (let i = 0; i < 22; i++) {
+      // No two sparks are alike: long and short, and never evenly spread.
+      const at = i + 0.6 * Math.sin(i * 7.3);
+      const [from, to] = [
+        0.28 + 0.1 * Math.sin(i * 3.1),
+        0.62 + 0.36 * Math.abs(Math.sin(i * 5.7)),
+      ];
+      const k = sparks.point(round(at - 0.05, 22, from), n, white, 0);
+      sparks.point(round(at + 0.05, 22, from), n, white, 0);
+      sparks.point(round(at + 0.045, 22, to), n, white, 0.95);
+      sparks.point(round(at - 0.045, 22, to), n, white, 0.95);
+      sparks.indices.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
   }
   const flashColour = material('flash', '#ffffff', 0, true);
   flashColour.backFaceCulling = false;
-  const flash = place.mesh('flash', spikes, flashColour, false);
+  flashColour.disableDepthWrite = true;
+  flashColour.alphaMode = Constants.ALPHA_ADD;
+  const flash = place.mesh('flash', sparks, flashColour, false);
+  flash.hasVertexAlpha = true;
   flash.billboardMode = Mesh.BILLBOARDMODE_ALL;
 
   // ---- The batter plays his own strokes; the player's swing says when.
@@ -241,6 +211,8 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     face = new Vector3();
   let clock = 0;
   let lastBall: Vec | null = null;
+  /** The ball he watches leave for six. */
+  let watched: object | null = null;
   const look = new Vector3();
   /** Which side the camera stands on: 1 right-handed .. -1 left-handed. */
   let eye: number | null = null;
@@ -261,7 +233,7 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const m = over.side === 'right' ? 1 : -1;
     if (inMs === null) return batsman.play(name);
     const at = over.ballIn(inMs);
-    const k = playerScale;
+    const k = drawn;
     batsman.play(name, inMs, [(at.x * m - batterX) / k, at.y / k, at.z / k]);
   }
 
@@ -270,34 +242,42 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     side: BodySide,
     toBat: number,
     waitMs: number,
-    frame: object,
     real: BatState | null | undefined,
   ) {
-    // Changing hands: he turns away and comes back the other way round, instead of jumping.
     if (shown === null) shown = side;
-    if (side !== shown && changing <= 0) changing = changeMs;
-    if (changing > 0) {
-      const before = changing;
-      changing -= ms;
-      if (before > changeMs / 2 && changing <= changeMs / 2) shown = side;
+    if (side !== shown && changing <= 0) {
+      changing = changeMs;
+      shown = side;
     }
     const m = shown === 'right' ? 1 : -1;
     follower.update(ms, real, m < 0);
     batsman.hold(follower.direction, follower.weight);
     batsman.advance(ms, toBat, waitMs);
-    const f = figureOf(batsman.pose(), shown);
-    const size = changing > 0 ? Math.max(0.02, Math.abs((2 * changing) / changeMs - 1)) : 1;
-    batterPlace.scaling.set(size, 1, 1);
-    batterPlace.position.set(batterX * m + f.x * playerScale, 0, f.z * playerScale);
-    // `dt` 1: the figure is exactly where the pose says, not on its way there.
-    hitter.update({ ...plain, ...frame, dt: 1, x: 0, player: acted(f.skeleton) });
-    batterPlace.computeWorldMatrix(true);
-    const at = hitter.hands();
-    if (!at) return;
+    const pose = batsman.pose();
+    const figure = (hand: BodySide) => batterFigure(pose, hand, batter.build, batsman.steps());
+    let f = figure(shown);
+    let x = batterX * m;
+    if (changing > 0) {
+      // Changing hands: he turns round to the other side of the wicket instead of jumping there.
+      changing -= ms;
+      const was = figure(shown === 'right' ? 'left' : 'right');
+      const u = soft(1 - changing / changeMs);
+      x *= 2 * u - 1;
+      f = {
+        ...blendPosed(was, f, u),
+        bat: {
+          at: mix(was.bat.at, f.bat.at, u),
+          dir: mix(was.bat.dir, f.bat.dir, u),
+          face: mix(was.bat.face, f.bat.face, u),
+        },
+      };
+    }
+    batter.set(f, { x, z: 0, yaw: 0 });
     // The bat lies in both hands, and its face looks where the stroke goes.
-    bat.position.set(at.both.x, at.both.y, at.both.z);
-    handle.set(-f.bat[0], -f.bat[1], -f.bat[2]);
-    face.set(f.face[0], f.face[1], f.face[2]);
+    const { at, dir } = f.bat;
+    bat.position.set(x + at[0] * drawn, at[1] * drawn, at[2] * drawn);
+    handle.set(-dir[0], -dir[1], -dir[2]);
+    face.set(f.bat.face[0], f.bat.face[1], f.bat.face[2]);
     Vector3.CrossToRef(handle, face, across);
     Vector3.CrossToRef(across, handle, face);
     Quaternion.RotationQuaternionFromAxisToRef(
@@ -306,7 +286,6 @@ export function ground(stage: Stage, model: PlayerModel | null) {
       face.normalize(),
       bat.rotationQuaternion!,
     );
-    bat.scaling.set(playerScale * size, playerScale, playerScale);
   }
 
   function draw(ms: number, v: View) {
@@ -315,51 +294,59 @@ export function ground(stage: Stage, model: PlayerModel | null) {
     const m = v.side === 'right' ? 1 : -1;
     const over = v.over;
     const phase = over?.phase ?? 'wait';
-    const flying = phase === 'flight' || phase === 'shot' || phase === 'past';
     const at = over?.ball ?? null;
     const toBat = over && phase === 'flight' ? over.arrival - over.clock : Infinity;
+    const last = over?.results.at(-1);
 
-    const frame = { dt, clock, ball: at ?? { x: 0, y: 2, z: 14 } };
     // A six in slow motion: the batter follows through as slowly as the ball leaves.
-    const six = phase === 'shot' && over!.results.at(-1)!.runs === 6;
+    const six = phase === 'shot' && last!.runs === 6;
+    if (six && watched !== last) {
+      watched = last!;
+      batsman.watch();
+    }
     const slow = six && over!.shotAge < slowFor * slowPace ? slowPace : 1;
-    drawBatter(ms * slow, v.side, toBat, over?.waits ?? 0, frame, v.bat);
+    drawBatter(ms * slow, v.side, toBat, over?.waits ?? 0, v.bat);
 
-    // The bowler.
-    const run =
-      phase === 'runup'
-        ? over!.age
-        : phase === 'flight'
-          ? runUpMs + over!.clock - over!.arrival + flightMs[over!.pace]
-          : flying
-            ? runUpMs + 2000
-            : 0;
-    const back = phase === 'wait' || phase === 'done' || !over ? 6.5 : runUpAway(run);
-    const follow = Math.min(1, Math.max(0, (run - runUpMs) / 500)) * 0.7;
-    // Right-handed, and facing us: his arm comes over on the left of the picture.
-    const bx = releaseAt.x * m + 0.35;
-    bowlerPlace.position.set(bx, 0, releaseAt.z + 0.2 + back - follow);
-    const big = phase === 'shot' && over!.results.at(-1)!.runs >= 4;
-    const since = big ? over!.shotAge : 99;
-    const woe = big ? Math.min(1, (since - 0.35) * 3) : 0;
-    thrower.update({ ...plain, ...frame, x: 0, player: acted(bowler(run, clock, woe)) });
+    // Everybody else goes by the same clock: the run-up, and what became of the ball.
+    const decided = phase === 'shot' || phase === 'past';
+    const flown = over ? flightMs[over.pace] : 0;
+    const now: BowlerMoment & PlayMoment = {
+      run:
+        phase === 'runup'
+          ? over!.age
+          : phase === 'flight'
+            ? runUpMs + over!.clock - over!.arrival + flown
+            : decided
+              ? runUpMs + flown + over!.age
+              : null,
+      card: decided ? over!.age : null,
+      runs: decided ? last!.runs : 0,
+      clock,
+      shot: phase === 'shot' ? over!.shot : null,
+      ball: at,
+    };
+    const b = bowlerAt(now, v.side, bowler.build);
+    bowler.set(b, b.root);
+    const u = umpireNow(now, v.side, umpire.build);
+    umpire.set(u, u.root);
+    fielders.forEach((man, i) => {
+      const f = fielderAt(i, now, man.build);
+      man.set(f, f.root);
+    });
 
     // The ball: in the bowler's hand until he lets go.
-    bowlerPlace.computeWorldMatrix(true);
-    const held = !at && (phase === 'runup' || phase === 'wait') ? thrower.hands() : null;
-    const spot = at ?? held?.right ?? null;
-    ball.isVisible = ballShade.isVisible = spot !== null;
+    const spot = at ?? (phase === 'runup' || phase === 'wait' ? b.hand : null);
+    ball.setEnabled(spot !== null);
+    ballShade.isVisible = at !== null;
     if (spot) {
       ball.position.set(spot.x, spot.y, spot.z);
       // A hit ball is drawn larger the farther it is, or nobody on the sofa would see it land.
-      ball.scaling.setAll(phase === 'shot' ? 1 + Math.max(0, spot.z - 3) * 0.055 : 1);
-      ballShade.position.set(
-        spot.x - (light.x / light.y) * spot.y,
-        0.02,
-        spot.z - (light.z / light.y) * spot.y,
-      );
-      const s = Math.max(0.5, 1.2 - spot.y * 0.06);
-      ballShade.scaling.setAll(s);
+      const far = phase === 'shot' ? 1 + Math.max(0, spot.z - 3) * 0.055 : 1;
+      ball.scaling.setAll(at ? ballRadius * far : ballInHand);
+      // It spins backwards on its way, and forwards off the bat.
+      if (at) ball.rotation.x += dt * (phase === 'shot' ? 9 : -16);
+      ballShade.position.set(spot.x, 0.02, spot.z);
+      ballShade.scaling.setAll(Math.max(0.5, 1.2 - spot.y * 0.06));
     }
     const jumped = !at || !lastBall || Math.hypot(at.x - lastBall.x, at.z - lastBall.z) > 4;
     if (jumped) trail.clear();
@@ -369,8 +356,8 @@ export function ground(stage: Stage, model: PlayerModel | null) {
       trail.draw(dt, at, {
         color: trailColour,
         life: phase === 'shot' ? 0.75 : 0.32,
-        width: phase === 'shot' ? 0.24 + Math.max(0, at.z) * 0.012 : 0.2,
-        strength: phase === 'shot' ? 0.95 : 0.7,
+        width: phase === 'shot' ? 0.17 + Math.max(0, at.z) * 0.012 : 0.13,
+        strength: phase === 'shot' ? 0.75 : 0.5,
       });
     }
     lastBall = at;
@@ -389,19 +376,19 @@ export function ground(stage: Stage, model: PlayerModel | null) {
       insideColour.alpha = seen * (now ? 0.4 : 0.16);
     }
 
-    // A hit: one burst of spikes that grows and is gone.
+    // The puff and the sparks of a hit grow and are gone.
     const age = phase === 'shot' ? over!.shotAge : 9;
-    flash.isVisible = age < 0.4 && !!over?.shot;
+    flash.isVisible = age < 0.26 && !!over?.shot;
     if (flash.isVisible) {
       const from = over!.shot!.from;
       flash.position.set(from.x, from.y, from.z - 0.2);
-      flash.scaling.setAll(0.3 + 0.55 * Math.min(1, age / 0.14));
+      flash.scaling.setAll(0.3 + 0.5 * (1 - (1 - age / 0.26) ** 3));
       flashColour.emissiveColor = Color3.FromHexString(colours[over!.results.at(-1)!.verdict]);
-      flashColour.alpha = Math.min(1, (0.4 - age) / 0.2);
+      flashColour.alpha = Math.min(1, (0.26 - age) / 0.2);
     }
     moveCamera(dt, v, m);
     place.showScreen(!v.preview);
-    place.draw(ms, phase === 'shot' ? over!.shotAge : 99, over?.results.at(-1)?.runs ?? 0, m);
+    place.draw(ms, phase === 'shot' ? over!.shotAge : 99, last?.runs ?? 0);
   }
 
   function moveCamera(dt: number, v: View, m: number) {

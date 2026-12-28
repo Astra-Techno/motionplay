@@ -3,16 +3,16 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { kmh } from '../../apps/web/src/games/cricket/flight';
 import { ground } from '../../apps/web/src/games/cricket/ground';
-import { batterKit, bowlerKit, dress } from '../../apps/web/src/games/cricket/kit';
+import { bones } from '../../apps/web/src/games/cricket/body';
+import { figuresIn } from '../../apps/web/src/games/cricket/figures';
 import { motiLines, motiSays, shouts } from '../../apps/web/src/games/cricket/moti';
 import { flightMs, Over } from '../../apps/web/src/games/cricket/over';
 import { Sculpt } from '../../apps/web/src/games/cricket/sculpt';
-import { parseModel } from '../../apps/web/src/games/wall-volley/model';
+import { lamps } from '../../apps/web/src/games/cricket/stadium';
+import { fromDisk } from './helpers/cricketers';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
-const file = readFileSync('apps/web/src/games/wall-volley/art/player.bin');
-const model = () =>
-  parseModel(file.buffer.slice(file.byteOffset, file.byteOffset + file.length) as ArrayBuffer);
+const art = 'apps/web/src/games/cricket/art/';
 
 /** Share of the triangles wound the same way as their normals. */
 function wound(p: {
@@ -42,25 +42,27 @@ function wound(p: {
 describe('the look of the cricket game', () => {
   beforeAll(noCanvas);
 
-  it('dresses the player without more pieces, and leaves the model itself alone', () => {
-    const plain = model();
-    const before = plain.pieces.map((p) => p.colors.slice());
-    for (const kit of [batterKit, bowlerKit]) {
-      const dressed = dress(plain, kit);
-      expect(dressed.pieces.map((p) => p.part + p.mat)).toEqual(
-        plain.pieces.map((p) => p.part + p.mat),
-      );
-      for (const p of dressed.pieces) {
-        const points = p.positions.length / 3;
-        expect(p.normals).toHaveLength(points * 3);
-        expect(p.colors).toHaveLength(points * 4);
-        expect(Math.max(...p.indices)).toBeLessThan(points);
-        // Everything added faces outwards, like the sculpted player.
-        expect(wound(p)).toBeLessThan(0.1);
-      }
-      expect(dressed.triangles).toBeLessThan(30000);
+  it('packs all people small, on the same bones, without pictures inside', () => {
+    const size = (name: string) => readFileSync(art + name).length;
+    let all = 0;
+    for (const [name, meshes] of [
+      ['batter', ['Batter solid', 'Batter cutout', 'Batter shade']],
+      ['team', ['Bowler solid', 'Bowler cutout', 'Bowler shade', 'Fielder solid', 'Fielder shade']],
+      ['umpire', ['Umpire solid', 'Umpire cutout', 'Umpire shade']],
+    ] as const) {
+      const file = readFileSync(art + name + '.glb');
+      const glb = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12))) as {
+        nodes: { name: string; mesh?: number }[];
+        skins: { joints: number[] }[];
+        images?: unknown;
+      };
+      expect(glb.skins[0]!.joints.map((j) => glb.nodes[j]!.name)).toEqual([...bones]);
+      expect(glb.nodes.filter((n) => n.mesh !== undefined).map((n) => n.name)).toEqual([...meshes]);
+      expect(glb.images).toBeUndefined();
+      all += file.length + size(name + '.webp');
     }
-    plain.pieces.forEach((p, i) => expect(p.colors).toEqual(before[i]));
+    all += size('stands.webp') + size('field.webp') + size('gear.glb') + size('gear.webp');
+    expect(all).toBeLessThan(4_000_000);
   });
 
   it('builds round shapes that face outwards', () => {
@@ -85,61 +87,68 @@ describe('the look of the cricket game', () => {
       expect(motiSays(0, why)).toBeNull();
   });
 
-  it('stays light enough for a TV, and the crowd puts its arms up only for a four or a six', () => {
+  it('stays light enough for a TV, and the umpire lifts his arms only for a six', async () => {
     const stage = fakeStage(true);
-    const view = ground(stage, model());
+    const view = await ground(stage, fromDisk);
     const over = new Over({ pace: 'slow', delay: 0 });
     const show = () => view.draw(16, { over, side: 'right', preview: false });
-    const arms = () => stage.scene.meshes.filter((m) => m.name.startsWith('cr cheer'));
+    /** How high the umpire's hands are, for a man 1.45 times life size. */
+    const hands = () => {
+      const top = stage.scene.transformNodes.find((n) => n.name === 'cr umpire')!;
+      return top
+        .getChildTransformNodes()
+        .filter((n) => /^hand[LR]$/.test(n.name))
+        .map((n) => n.computeWorldMatrix(true).getTranslation().y);
+    };
     while (over.phase !== 'flight') over.advance(16);
     show();
-    expect(arms().some((m) => m.isVisible)).toBe(false);
-    const drawn = stage.scene.meshes.filter((m) => m.isVisible && m.getTotalVertices() > 0);
+    expect(Math.max(...hands())).toBeLessThan(2);
+    const drawn = stage.scene.meshes.filter(
+      (m) => m.isVisible && m.isEnabled() && m.getTotalVertices() > 0,
+    );
     // Wall Volley draws about 80 meshes and Skybound about 125,000 triangles; both ran well on
     // the owner's TV (2026-12-24).
-    expect(drawn.length).toBeLessThan(83);
+    expect(drawn.length).toBeLessThan(65);
     expect(drawn.reduce((n, m) => n + m.getTotalIndices() / 3, 0)).toBeLessThan(125000);
     over.swing({ at: over.arrival, side: 'right', path: '', power: () => 0.9 });
     for (let i = 0; i < 300 && !over.shot; i++) over.advance(16);
     show();
-    expect(arms().every((m) => m.isVisible)).toBe(true);
     // The umpire lifts both arms a moment later, and the fireworks open and go.
     const seen = (name: RegExp) =>
       stage.scene.meshes.filter((m) => name.test(m.name) && m.isVisible).map((m) => m.name);
-    expect(seen(/^cr umpire/)).toEqual(['cr umpire still']);
     for (let i = 0; i < 90; i++) over.advance(16);
     show();
-    expect(seen(/^cr umpire/)).toEqual(['cr umpire six']);
+    expect(Math.min(...hands())).toBeGreaterThan(2.6);
     expect(seen(/^cr burst/).length).toBeGreaterThan(0);
     while ((over.phase as string) === 'shot') over.advance(16);
     show();
     expect(seen(/^cr burst/)).toEqual([]);
-    expect(seen(/^cr umpire/)).toEqual(['cr umpire still']);
+    expect(Math.max(...hands())).toBeLessThan(2.2);
     view.dispose();
   });
 
-  it('never moves the picture during a ball, a six or a wrong guess of the stance', () => {
+  it('never moves the picture during a ball, a six or a wrong guess of the stance', async () => {
     const stage = fakeStage(true);
     const over: Over = new Over(
       { pace: 'slow', delay: 0 },
       { swing: (o, i) => view.swing(over, o, i) },
     );
-    const view = ground(stage, model());
+    const view = await ground(stage, fromDisk);
     const eye = () => {
       const p = stage.camera.position;
       return [p.x, p.y, p.z, ...stage.camera.getViewMatrix(true).asArray()];
     };
     view.draw(16, { over, side: 'right', preview: false });
     const still = eye();
-    const crowd = () =>
-      stage.scene.meshes.filter((m) => /^cr crowd/.test(m.name)).map((m) => m.position.y);
+    const crowd = stage.scene.meshes.filter((m) => /^cr (crowd|field)/.test(m.name));
+    expect(crowd).toHaveLength(2);
     for (let i = 0; i < 900; i++) {
       over.advance(16);
       if (over.phase === 'flight' && over.clock > over.arrival + 100)
         over.swing({ at: over.arrival, side: 'right', path: '', power: () => 0.9 });
       view.draw(16, { over, side: 'right', preview: false });
       expect(eye()).toEqual(still);
-      expect(crowd().every((y) => y === 0)).toBe(true);
+      expect(crowd.every((m) => m.position.y === 0)).toBe(true);
     }
     expect(over.results.some((r) => r.runs === 6)).toBe(true);
     // Changing hands slides across instead of jumping.
@@ -151,5 +160,52 @@ describe('the look of the cricket game', () => {
     }
     expect(last).toBeCloseTo(-0.55, 1);
     view.dispose();
+  });
+
+  it('gives everybody a pale shadow for each floodlight, on the grass and under their feet', async () => {
+    const stage = fakeStage(false);
+    const view = await ground(stage, fromDisk);
+    for (let i = 0; i < 4; i++) view.draw(16, { over: null, side: 'right', preview: false });
+    const shades = stage.scene.meshes.filter((m) => m.name.startsWith('cr shadow'));
+    expect(shades.filter((m) => /Batter/.test(m.name))).toHaveLength(lamps.length);
+    expect(shades.filter((m) => /Fielder/.test(m.name))).toHaveLength(5 * lamps.length);
+    expect(lamps.reduce((n, l) => n + l.share, 0)).toBeLessThan(0.9);
+    for (const m of shades) {
+      expect(m.material!.alpha).toBeLessThan(0.3);
+      // Pressed flat: nothing of a man's height is left.
+      expect(Math.abs(m.getWorldMatrix().m[5]!)).toBeLessThan(1e-6);
+      // Both sides keep to "darken a point once": WebGPU asks each side for itself.
+      const { stencil } = m.material!;
+      expect(stencil.backFunc).toBe(stencil.func);
+      expect(stencil.backOpStencilDepthPass).toBe(stencil.opStencilDepthPass);
+    }
+    view.dispose();
+  });
+
+  it('turns the batter round when the hands change, without a jump', async () => {
+    const stage = fakeStage(true);
+    const view = await ground(stage, fromDisk);
+    const man = () => stage.scene.transformNodes.find((n) => n.name === 'cr batter')!.position;
+    view.draw(16, { over: null, side: 'right', preview: true });
+    expect(man().x).toBeCloseTo(-0.6, 5);
+    let last = man().x;
+    for (let i = 0; i < 60; i++) {
+      view.draw(16, { over: null, side: 'left', preview: true });
+      expect(Math.abs(man().x - last)).toBeLessThan(0.06);
+      last = man().x;
+    }
+    expect(last).toBeCloseTo(0.6, 5);
+    view.dispose();
+  });
+
+  it('dresses five fielders in one picture, and each moves by himself', async () => {
+    const stage = fakeStage(true);
+    const cast = await figuresIn(stage, fromDisk);
+    expect(cast.fielders).toHaveLength(5);
+    const looks = new Set(cast.fielders.map((f) => f.root.getChildMeshes()[0]!.material));
+    expect(looks.size).toBe(1);
+    const skeletons = new Set(cast.fielders.map((f) => f.shade.skeleton));
+    expect(skeletons.size).toBe(5);
+    cast.dispose();
   });
 });

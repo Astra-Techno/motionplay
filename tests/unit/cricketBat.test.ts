@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BatState } from '@mp/game-kit';
 import { BatFollower, heldAs } from '../../apps/web/src/games/cricket/follow';
-import { Batsman, figureOf, type P } from '../../apps/web/src/games/cricket/strokes';
+import bodies from '../../apps/web/src/games/cricket/art/bodies.json';
+import type { Build } from '../../apps/web/src/games/cricket/body';
+import { Batsman, batterFigure, type P } from '../../apps/web/src/games/cricket/strokes';
 import { Over } from '../../apps/web/src/games/cricket/over';
 
+const build = bodies.batter as unknown as Build;
 const far = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const seen = (deg: number, t = 0): BatState => ({
   look: 'seen',
@@ -27,7 +30,7 @@ describe("the batter holds his bat as the player's", () => {
   it('stands still under a trembling reading and moves softly under few of them', () => {
     const b = new Batsman();
     const f = new BatFollower();
-    let before: ReturnType<typeof figureOf> | null = null;
+    let before: ReturnType<typeof batterFigure> | null = null;
     let most = 0;
     // Seven readings a second, each some degrees off, now and then none; then a slow lift.
     for (let ms = 0; ms < 8000; ms += 16) {
@@ -36,9 +39,9 @@ describe("the batter holds his bat as the player's", () => {
       f.update(16, n % 11 === 5 ? { look: 'seen', readings: [] } : seen(deg, n), false);
       b.hold(f.direction, f.weight);
       b.advance(16);
-      const now = figureOf(b.pose(), 'right');
+      const now = batterFigure(b.pose(), 'right', build);
       if (before && ms > 1500) {
-        const step = far(now.bat, before.bat);
+        const step = far(now.bat.dir, before.bat.dir);
         if (ms < 5000) expect(step).toBeLessThan(0.02);
         most = Math.max(most, step);
       }
@@ -46,7 +49,7 @@ describe("the batter holds his bat as the player's", () => {
     }
     // Never a jump: under 6 degrees a picture.
     expect(most).toBeLessThan(0.105);
-    expect(before!.bat[1]).toBeGreaterThan(0.5);
+    expect(before!.bat.dir[1]).toBeGreaterThan(0.5);
   });
 
   it('is the mirror image for a left-hander, and leaves without a bat', () => {
