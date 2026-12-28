@@ -1,7 +1,7 @@
 """Rendered films of an invented player alone, for what the tracker sees and for Dance Twin's studio.
 
     python player.py tracking OUT [a] [b]     moves of the games, seen from the front, slightly turned
-    python player.py swing    OUT [a] [b]     the cricket shot of the first screen, seen by the camera above the screen
+    python player.py hit      OUT [a] [b]     down and up for a low ball, as in the Wall Volley film from picture 474
     python player.py dance    OUT [a] [b]     a dance, seen by a camera that stands on a shelf
 Writes OUT/<nnnn>.png. track.mjs then finds the body in them with the games' own tracker."""
 
@@ -86,7 +86,7 @@ def make(name, out, a, b, seconds):
     from people import cast
 
     fresh()
-    (dance_place if name == 'dance' else tracking_place)()
+    dance_place() if name == 'dance' else tracking_place()
     sc = bpy.context.scene
     cam = sc.camera
     bg = out / 'place.exr'
@@ -96,13 +96,12 @@ def make(name, out, a, b, seconds):
         p = cast('navy_man', top='#d5dbe4', legs='#222b3a', hair='short04', tone=0.5, fine=2)
         turn, place = 0, 0.0
         move = lambda t: at(t, TRACK, high=0.27)
-    elif name == 'swing':
-        from configs import bat_in_hands, bat_object
-        from moves import cricket_move
+    elif name == 'hit':
+        from moves import dig_move
 
-        p = cast('navy_man', top='#e6ebf2', legs='#1a2130', hair='short04', fine=2)
-        turn, place, bat = 56, 0.0, bat_object()
-        move = cricket_move
+        p = cast('navy_man', top='#a84a16', legs='#222b3a', hair='short04', fine=2)
+        turn, place = 0, 0.0
+        move = lambda t: dig_move(t)[:3]
     else:
         p = cast('teal_woman', top='#2b6f86', legs='#1d2533', hair='ponytail01', fine=2)
         turn = 0
@@ -110,8 +109,9 @@ def make(name, out, a, b, seconds):
         place = 0.75  # the twin stands on the other side
     if name == 'tracking':
         p.hold_shirt()
-    if name == 'swing':
-        p.hold_shirt(0.3)
+    if name == 'hit':
+        p.hold_shirt(0.25)
+        p.calm_shirt(6)
     lead = 12
     sc.render.fps = FPS
     sc.frame_start, sc.frame_end = 1, lead + b
@@ -119,15 +119,9 @@ def make(name, out, a, b, seconds):
     c.frame_start, c.frame_end = 1, lead + b
     qs = []
     for f in range(1, lead + b + 1):
-        pose, up, step, *d = move(max(0, (f - lead) / FPS))
-        if name == 'swing':
-            pose = p.both_feet(pose)
+        pose, up, step = move(max(0, (f - lead) / FPS))
         p.set(pose, f, at=(place + step, 0, 0), turn=turn, up=up)
         pts = [V(v) for v in p.where.values()]
-        if name == 'swing':
-            pts.append(bat_in_hands(bat, p, d[0], turn))
-            bat.keyframe_insert('location', frame=f)
-            bat.keyframe_insert('rotation_quaternion', frame=f)
         q = [world_to_camera_view(sc, cam, v) for v in pts]
         qs.append((min(v.x for v in q), 1 - max(v.y for v in q), max(v.x for v in q), 1 - min(v.y for v in q)))
     setup(W, H, 40, exposure=0.35)
@@ -167,7 +161,7 @@ if __name__ == '__main__':
     name, out = sys.argv[1], Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     # shown at 24 pictures a second, a little slower than life; the dance is the same again after 4 s
-    seconds = {'tracking': 9.8, 'swing': 2.8, 'dance': 4}[name]
+    seconds = {'tracking': 9.8, 'hit': 3.1, 'dance': 4}[name]
     a = int(sys.argv[3]) if len(sys.argv) > 3 else 0
     b = int(sys.argv[4]) if len(sys.argv) > 4 else round(seconds * FPS)
     make(name, out, a, b, seconds)

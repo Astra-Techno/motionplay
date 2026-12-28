@@ -6,6 +6,7 @@ points the games' own tracker found, and only the points with the way the hand w
     python steps.py draw OUT      step-camera.png, step-points.png, step-gesture.png"""
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -35,9 +36,11 @@ def film():
     area((-3.0, 1.7, 2.5), (0, 0, 1.1), 90, (0.3, 2.4), '#dbe8ff', spread=90)
     camera((0.9, -5.6, 1.35), (0.02, 0, 1.09), 80)
     p = cast('navy_man', top='#d5dbe4', legs='#222b3a', hair='short04', tone=0.5, fine=2)
+    p.hold_shirt(0.6)  # or it tears at the raised arm
+    p.calm_shirt()
     low = idle(0, 6)
     low.update(chest=deg(-1, 6))
-    high = dict(low, armL=deg(-22, 0, 142), foreL=deg(-24), clavicleL=deg(0, 0, 14), chest=deg(-3, 4, -4), spine=deg(1, 0, -3), head=deg(-5, 0, 3))
+    high = dict(low, armL=deg(-24, 0, 128), foreL=deg(-18, 0, 20), clavicleL=deg(0, 0, 14), chest=deg(-3, 4, -4), spine=deg(1, 0, -3), head=deg(-5, 0, 3))
     side = dict(low, armL=deg(-30, 0, 72), foreL=deg(-18), clavicleL=deg(0, 0, 4))
     sc = bpy.context.scene
     sc.frame_start, sc.frame_end = 1, 12 + N
@@ -48,9 +51,12 @@ def film():
         t = max(0, min(1, (f - 13) / (N - 6)))
         pose = mixed(low, side, ease(t * 2)) if t < 0.5 else mixed(side, high, ease(t * 2 - 1))
         p.set(p.both_feet(pose), f, at=(0, 0, 0), turn=0)
+    trying = 'TRY' in os.environ  # only the last pose, small
     for f in range(1, 13 + N):
         sc.frame_set(f)
-        if f >= 13:
+        if trying and f == 12 + N:
+            return kit.shot(OUT / 'try.png', 640, 800, 20, exposure=0.35, bloom=0)
+        if f >= 13 and not trying:
             kit.shot(OUT / 'one.png', 400, 500, 14, exposure=0.35, bloom=0)
             (OUT / 'one.png').rename(OUT / f'{f - 13:04d}.png')
     kit.shot(OUT / 'step.png', W, H, 220, exposure=0.35, bloom=0.08)

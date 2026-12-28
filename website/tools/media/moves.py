@@ -71,6 +71,19 @@ def sport_move(t):
     return p, float(u[0]), 0.0, None
 
 
+def dig_move(t):
+    """Down for a low ball, up with both arms: as the game's player does from picture 474 of the Wall Volley film."""
+    i = idle(t, 12)
+    low = dict(pelvis=deg(34), spine=deg(8), chest=deg(4), neck=deg(-14), head=deg(-24))
+    low.update(sides(lambda k: dict(thigh=deg(-92, 0, k * 24), shin=deg(104), foot=deg(-46, 0, -k * 18), arm=deg(-40, 0, k * 4), fore=deg(-22, 0, -k * 14))))
+    hit = dict(low, chest=deg(-2), head=deg(-34))
+    hit.update(sides(lambda k: dict(arm=deg(-112, 0, k * 2), fore=deg(-30, 0, -k * 10))))
+    after = dict(i)
+    after.update(sides(lambda k: dict(arm=deg(-96, 0, k * 6), fore=deg(-34, 0, -k * 8))), head=deg(-16))
+    keys = [(0.0, i, (0,)), (0.24, i, (0,)), (0.62, low, (0,)), (1.10, low, (0,)), (1.34, hit, (0,)), (1.50, hit, (0,)), (1.84, after, (0,)), (2.35, i, (0,)), (3.0, i, (0,))]
+    return keyed(keys, t)[0], 0.0, 0.0, None
+
+
 def school_move(t):
     """A step to the answer, then the hand goes up."""
     from people import point  # noqa: F401

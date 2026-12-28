@@ -5,6 +5,7 @@
     python cut.py reel   <folder> [<folder> ...]                      hero.mp4 and hero-tall.mp4 out of several scenes
     python cut.py first  <picture>                                    hero.webp and hero-tall.webp
     python cut.py still  <name> <picture>                             name.webp and name-800.webp
+    python cut.py answer <name> <folder> [poster]                 a film in its own size, two pictures side by side
     python cut.py share  <name> <picture> [x y]                       1200x630, x y: middle of the cut
 Films loop: the last pictures melt into the first ones."""
 
@@ -151,6 +152,14 @@ def hero(folder, melt=30, poster=None):
 TALL = (880, 140, 1900, 1500)
 
 
+def answer(name, folder, poster=0, melt=9):
+    """In the size it was drawn in; it begins with the poster."""
+    frames = looped(pictures(folder), melt, lambda im: im.convert('RGB'))
+    frames = frames[poster:] + frames[:poster]
+    encode(frames, MEDIA / f'{name}.mp4', *frames[0].size, 1.6e6)
+    still(name, frames[0])
+
+
 def share(name, im, cx=0.5, cy=0.5):
     p = MEDIA / f'{name}.jpg'
     a = fit(Image.open(im), 1200, 630, cx, cy)
@@ -176,5 +185,7 @@ if __name__ == '__main__':
         first(a[0])
     elif what == 'still':
         still(a[0], a[1], (1600, 1200) if a[0].startswith('config') else (2000, 1250) if a[0].startswith(('scene', 'business')) else None)
+    elif what == 'answer':
+        answer(a[0], a[1], *(int(q) for q in a[2:3]))
     elif what == 'share':
         share(a[0], a[1], *(float(q) for q in a[2:4]))
