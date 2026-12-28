@@ -793,7 +793,7 @@ h2 {
   position: relative;
 }
 .partners .lead {
-  color: #e4ecfd;
+  color: #fff;
 }
 .partners li a {
   display: grid;
@@ -810,7 +810,7 @@ h2 {
   font: 500 clamp(21px, 1.75vw, 28px) / 1.3 var(--head);
 }
 .partners li span {
-  color: #e4ecfd;
+  color: #fff;
   font-size: 16px;
 }
 .partners :focus-visible {
