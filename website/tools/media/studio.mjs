@@ -12,7 +12,7 @@ mkdirSync(to, { recursive: true });
 const { fps, frames } = JSON.parse(readFileSync(path.join(from, 'pose.json')));
 const jpg = path.join(from, 'jpg');
 mkdirSync(jpg, { recursive: true });
-execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-start_number', '0', '-i', path.join(from, '%04d.png'), '-q:v', '2', '-start_number', '0', path.join(jpg, '%04d.jpg')]);
+execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-start_number', '0', '-i', path.join(from, '%04d.png'), '-vf', "format=rgb24,lutrgb=r='255*pow(val/255,1.9)':g='255*pow(val/255,1.9)':b='255*pow(val/255,1.9)'", '-q:v', '2', '-start_number', '0', path.join(jpg, '%04d.jpg')]);
 const picture = (i) => 'data:image/jpeg;base64,' + readFileSync(path.join(jpg, String(i).padStart(4, '0') + '.jpg')).toString('base64');
 
 const browser = await chromium.launch({

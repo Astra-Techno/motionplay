@@ -11,7 +11,7 @@ MEDIA = Path(__file__).resolve().parents[2] / 'media'
 FONT = '/usr/share/fonts/opentype/inter/Inter-{}.otf'
 W, PAD, GAP = 2400, 70, 28
 parts = [
-    ('The games', 'Recorded from the real games, films of 12 to 15 seconds', 3, (16, 9), [
+    ('The games', 'Recorded from the real games, films of 10 to 13 seconds', 3, (16, 9), [
         ('skybound', 'Skybound'), ('cricket', 'Cricket'), ('wall-volley', 'Wall Volley'),
         ('brain-jump', 'Brain Jump'), ('dance-twin', 'Dance Twin'), ('dance-studio', 'Dance Twin, Studio')]),
     ('The three set-ups', 'Concept pictures, not real installations', 3, (4, 3), [
