@@ -40,6 +40,9 @@ Films load when they come near the screen: about 0.4 MB on the home page, 1 MB o
 
 ## Found and fixed while testing
 
+- The film of Dance Twin's Studio flickered: 117 of its 360 pictures were black. Every picture of all nine films has
+  been measured since: none is black. The repaired film was also played on five pages, in phone and computer size, and
+  the tool that cuts the films refuses black pictures now.
 - After a lost answer an enquiry could be stored twice after a reload, or a correction was dropped. Now it keeps
   its key, and the server takes the correction and notes what stood there before.
 - A reload could make a person look like a robot (too fast) and put the enquiry into Spam.

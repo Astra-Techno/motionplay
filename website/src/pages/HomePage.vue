@@ -451,7 +451,7 @@ h2 {
   gap: clamp(18px, 1.9vw, 30px);
 }
 .hero h1 {
-  font-size: clamp(38px, 5.1vw, 88px);
+  font-size: clamp(min(38px, 9.6vw), 5.1vw, 88px);
 }
 .hero h1 span {
   display: block;
