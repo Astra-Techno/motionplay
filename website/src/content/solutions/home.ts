@@ -51,7 +51,10 @@ export const homeSolution: Local<HomeText> = {
     start: {
       title: 'Three steps to the first round',
       steps: [
-        ['Put the app on the TV', 'An Android TV, or any TV with an Android TV device on its HDMI socket.'],
+        [
+          'Put the app on the TV',
+          'An Android TV, or any TV with an Android TV device on its HDMI socket.',
+        ],
         ['And on a phone', 'Android 8 or newer. It stands sideways near the TV, at chest height.'],
         ['Scan, step back, play', 'The phone reads a code on the TV. Stand about 2.5 metres away.'],
       ],
@@ -63,7 +66,10 @@ export const homeSolution: Local<HomeText> = {
         ['Floor', 'Socks slip on tiles: play barefoot or in shoes'],
         ['Light', 'A lamp in front of the player, the curtain closed behind'],
         ['Children', 'An adult is in the room. Pets and toddlers stay outside the picture'],
-        ['Breaks', 'Stop when somebody is tired or dizzy. Anyone with an injury or a doctor’s advice against exercise watches'],
+        [
+          'Breaks',
+          'Stop when somebody is tired or dizzy. Anyone with an injury or a doctor’s advice against exercise watches',
+        ],
       ],
     },
     private: {
@@ -74,9 +80,15 @@ export const homeSolution: Local<HomeText> = {
     offers: {
       title: 'Three ways to have it at home',
       rows: [
-        ['App preview', 'The Android app for your TV and phone, without payment, installed by hand. It is not in an app store yet.'],
+        [
+          'App preview',
+          'The Android app for your TV and phone, without payment, installed by hand. It is not in an app store yet.',
+        ],
         ['Complete set', 'Android TV device, camera and stand, with help to set them up.'],
-        ['Day hire for a family party', 'A larger screen and an operator for a birthday or a reunion.'],
+        [
+          'Day hire for a family party',
+          'A larger screen and an operator for a birthday or a reunion.',
+        ],
       ],
     },
     faq: {
@@ -139,9 +151,18 @@ export const homeSolution: Local<HomeText> = {
     start: {
       title: 'முதல் சுற்றுக்கு மூன்று படிகள்',
       steps: [
-        ['டிவியில் செயலியை நிறுவுங்கள்', 'Android TV, அல்லது HDMI-இல் Android TV சாதனம் இணைத்த எந்த டிவியும்.'],
-        ['ஒரு ஃபோனிலும்', 'Android 8 அல்லது புதியது. டிவியின் அருகில், மார்பளவு உயரத்தில், பக்கவாட்டில் நிறுத்துங்கள்.'],
-        ['ஸ்கேன் செய்து, பின்னால் நகர்ந்து, விளையாடுங்கள்', 'டிவியில் உள்ள குறியீட்டை ஃபோன் படிக்கும். சுமார் 2.5 மீட்டர் தள்ளி நில்லுங்கள்.'],
+        [
+          'டிவியில் செயலியை நிறுவுங்கள்',
+          'Android TV, அல்லது HDMI-இல் Android TV சாதனம் இணைத்த எந்த டிவியும்.',
+        ],
+        [
+          'ஒரு ஃபோனிலும்',
+          'Android 8 அல்லது புதியது. டிவியின் அருகில், மார்பளவு உயரத்தில், பக்கவாட்டில் நிறுத்துங்கள்.',
+        ],
+        [
+          'ஸ்கேன் செய்து, பின்னால் நகர்ந்து, விளையாடுங்கள்',
+          'டிவியில் உள்ள குறியீட்டை ஃபோன் படிக்கும். சுமார் 2.5 மீட்டர் தள்ளி நில்லுங்கள்.',
+        ],
       ],
       go: 'பதிவிறக்கப் பக்கத்திற்கு',
     },
@@ -150,8 +171,14 @@ export const homeSolution: Local<HomeText> = {
       rows: [
         ['தரை', 'டைல்ஸ் தரையில் காலுறை வழுக்கும்; வெறுங்காலுடன் அல்லது காலணியுடன் விளையாடுங்கள்'],
         ['வெளிச்சம்', 'விளையாடுபவரின் முன்னால் ஒரு விளக்கு; பின்னால் திரைச்சீலை மூடியபடி'],
-        ['குழந்தைகள்', 'அறையில் பெரியவர் ஒருவர் இருக்கட்டும். செல்லப்பிராணிகளும் சிறு குழந்தைகளும் கேமராவின் பார்வைக்கு வெளியே'],
-        ['இடைவேளை', 'யாராவது களைப்பாக அல்லது மயக்கமாக உணர்ந்தால் நிறுத்துங்கள். காயமுள்ளவர்களும், உடற்பயிற்சி வேண்டாமென மருத்துவர் சொன்னவர்களும் பார்வையாளர்களாக இருக்கட்டும்'],
+        [
+          'குழந்தைகள்',
+          'அறையில் பெரியவர் ஒருவர் இருக்கட்டும். செல்லப்பிராணிகளும் சிறு குழந்தைகளும் கேமராவின் பார்வைக்கு வெளியே',
+        ],
+        [
+          'இடைவேளை',
+          'யாராவது களைப்பாக அல்லது மயக்கமாக உணர்ந்தால் நிறுத்துங்கள். காயமுள்ளவர்களும், உடற்பயிற்சி வேண்டாமென மருத்துவர் சொன்னவர்களும் பார்வையாளர்களாக இருக்கட்டும்',
+        ],
       ],
     },
     private: {
@@ -162,7 +189,10 @@ export const homeSolution: Local<HomeText> = {
     offers: {
       title: 'வீட்டில் பயன்படுத்த மூன்று வழிகள்',
       rows: [
-        ['செயலியின் முன்னோட்டம்', 'உங்கள் டிவிக்கும் ஃபோனுக்குமான Android செயலி; கட்டணம் இல்லை, நீங்களே நிறுவ வேண்டும். செயலிக் கடைகளில் இன்னும் இல்லை.'],
+        [
+          'செயலியின் முன்னோட்டம்',
+          'உங்கள் டிவிக்கும் ஃபோனுக்குமான Android செயலி; கட்டணம் இல்லை, நீங்களே நிறுவ வேண்டும். செயலிக் கடைகளில் இன்னும் இல்லை.',
+        ],
         ['முழுத் தொகுப்பு', 'Android TV சாதனம், கேமரா, தாங்கி; அமைக்க உதவியுடன்.'],
         ['குடும்ப விழாவிற்கு நாள் வாடகை', 'பிறந்தநாளுக்கோ குடும்பச் சந்திப்பிற்கோ பெரிய திரையும் ஆபரேட்டரும்.'],
       ],

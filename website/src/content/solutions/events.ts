@@ -115,14 +115,21 @@ export const events: Local<EventsText> = {
       text: 'In Dance Twin Studio a guest dances to a song of the evening while a character copies every move.',
       alt: 'Dance Twin Studio: a dancer and the character that copies the movement',
       points: [
-        ['15, 30 or 60 seconds', 'Recorded only when the guest asks, on sets that support recording. We confirm this for your set beforehand.'],
-        ['Your own song', 'A song file of yours can be added. The rights to it are the organiser’s responsibility.'],
+        [
+          '15, 30 or 60 seconds',
+          'Recorded only when the guest asks, on sets that support recording. We confirm this for your set beforehand.',
+        ],
+        [
+          'Your own song',
+          'A song file of yours can be added. The rights to it are the organiser’s responsibility.',
+        ],
         ['With consent', 'Everybody in the picture agrees first, and a parent for every child.'],
       ],
     },
     contest: {
       title: 'And something to win',
-      cricket: 'Six balls for each guest. The best score of the evening is the target for the next one.',
+      cricket:
+        'Six balls for each guest. The best score of the evening is the target for the next one.',
       run: 'For younger guests with energy to spare, away from the dining tables.',
     },
     offers: {
@@ -243,9 +250,15 @@ export const events: Local<EventsText> = {
       text: 'Dance Twin Studio-வில் விருந்தினர் அன்றைய பாடலுக்கு ஆட, ஓர் அனிமேஷன் கதாபாத்திரம் ஒவ்வோர் அசைவையும் பின்பற்றுகிறது.',
       alt: 'Dance Twin Studio: ஆடுபவரும் அவரது அசைவைப் பின்பற்றும் கதாபாத்திரமும்',
       points: [
-        ['15, 30 அல்லது 60 விநாடிகள்', 'பதிவு வசதி உள்ள தொகுப்புகளில், விருந்தினர் கேட்டால் மட்டுமே பதிவாகும். உங்கள் தொகுப்பில் அது இயங்குமா என்பதை முன்கூட்டியே உறுதி செய்கிறோம்.'],
+        [
+          '15, 30 அல்லது 60 விநாடிகள்',
+          'பதிவு வசதி உள்ள தொகுப்புகளில், விருந்தினர் கேட்டால் மட்டுமே பதிவாகும். உங்கள் தொகுப்பில் அது இயங்குமா என்பதை முன்கூட்டியே உறுதி செய்கிறோம்.',
+        ],
         ['உங்கள் பாடல்', 'உங்கள் பாடல் கோப்பைச் சேர்க்கலாம். அதற்கான உரிமை நிகழ்ச்சி நடத்துபவரின் பொறுப்பு.'],
-        ['ஒப்புதலுடன்', 'படத்தில் உள்ள எல்லோரும் முதலில் ஒப்புக்கொள்ள வேண்டும்; குழந்தைக்குப் பெற்றோர் ஒப்புதல் தர வேண்டும்.'],
+        [
+          'ஒப்புதலுடன்',
+          'படத்தில் உள்ள எல்லோரும் முதலில் ஒப்புக்கொள்ள வேண்டும்; குழந்தைக்குப் பெற்றோர் ஒப்புதல் தர வேண்டும்.',
+        ],
       ],
     },
     contest: {
@@ -267,10 +280,16 @@ export const events: Local<EventsText> = {
       rows: [
         ['திரை', '100 முதல் 150 அங்குலப் புரொஜெக்டர் திரை, அல்லது 65 அங்குலம் வரை டிவி'],
         ['தரை', 'புரொஜெக்டருக்குச் சுமார் 5 x 6 மீட்டர், டிவிக்குச் சுமார் 3 x 3 மீட்டர்'],
-        ['வெளிச்சம்', 'திரைச்சீலைகள் மூடப்பட்டு, மேடை விளக்கு திரையில் படாமல். பகல் வெளிச்சத்தில் டிவியே சிறந்தது'],
+        [
+          'வெளிச்சம்',
+          'திரைச்சீலைகள் மூடப்பட்டு, மேடை விளக்கு திரையில் படாமல். பகல் வெளிச்சத்தில் டிவியே சிறந்தது',
+        ],
         ['மின்சாரம்', 'ஒரே சர்க்யூட்டில் இரண்டு இணைப்புகள்; ஜெனரேட்டர் உள்ள மண்டபங்களில் பேட்டரி காப்பு'],
         ['உடை', 'விழா உடைகளுக்கு நடனமே மிகவும் பொருந்தும். உயரமான காலணிகளை விளையாடும் முன் கழற்ற வேண்டும்'],
-        ['திறந்த வெளி', 'பகல் வெளிச்சம், காற்று, மழையில் முடியாது. இருட்டிய பிறகு கூரையுள்ள இடத்தில் சாத்தியமாகலாம்'],
+        [
+          'திறந்த வெளி',
+          'பகல் வெளிச்சம், காற்று, மழையில் முடியாது. இருட்டிய பிறகு கூரையுள்ள இடத்தில் சாத்தியமாகலாம்',
+        ],
       ],
     },
     faq: {

@@ -123,9 +123,15 @@ export const schools: Local<SchoolsText> = {
       title: 'Four ways to begin',
       rows: [
         ['Demonstration', 'A visit with equipment, for one class and its teachers.'],
-        ['Activity day', 'Equipment and an operator for several classes, at a science day or summer camp.'],
+        [
+          'Activity day',
+          'Equipment and an operator for several classes, at a science day or summer camp.',
+        ],
         ['Institutional licence', 'The software for an agreed number of rooms, per school year.'],
-        ['Complete installation', 'Equipment, set-up and an introduction for your teachers, with the licence.'],
+        [
+          'Complete installation',
+          'Equipment, set-up and an introduction for your teachers, with the licence.',
+        ],
       ],
     },
     room: {
@@ -136,7 +142,10 @@ export const schools: Local<SchoolsText> = {
         ['Floor', 'About 3 x 3 metres without bags and desks. The class stays behind a line'],
         ['Light', 'From the front, with no bright window behind the student'],
         ['Network', 'One Wi-Fi for both devices. The ready questions need no internet'],
-        ['Supervision', 'A teacher is present. The set can stay, or move between rooms on a trolley'],
+        [
+          'Supervision',
+          'A teacher is present. The set can stay, or move between rooms on a trolley',
+        ],
       ],
     },
     faq: {
@@ -227,7 +236,10 @@ export const schools: Local<SchoolsText> = {
       title: 'தொடங்க நான்கு வழிகள்',
       rows: [
         ['டெமோ', 'உபகரணங்களுடன் ஒரு வருகை; ஒரு வகுப்பிற்கும் அதன் ஆசிரியர்களுக்கும்.'],
-        ['செயல்பாட்டு நாள்', 'பல வகுப்புகளுக்கு உபகரணங்களும் ஆபரேட்டரும்; அறிவியல் நாளில் அல்லது கோடை முகாமில்.'],
+        [
+          'செயல்பாட்டு நாள்',
+          'பல வகுப்புகளுக்கு உபகரணங்களும் ஆபரேட்டரும்; அறிவியல் நாளில் அல்லது கோடை முகாமில்.',
+        ],
         ['நிறுவன உரிமம்', 'ஒப்புக்கொண்ட எண்ணிக்கையிலான அறைகளுக்கு, கல்வியாண்டு அடிப்படையில் மென்பொருள்.'],
         ['முழுமையான நிறுவல்', 'உபகரணங்கள், அமைத்தல், ஆசிரியர்களுக்கான அறிமுகம்; உரிமத்துடன்.'],
       ],

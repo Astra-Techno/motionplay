@@ -106,8 +106,14 @@ export const playAreas: Local<PlayAreasText> = {
       title: 'It works for you between the guests',
       list: [
         ['Invites the next one', 'With nobody in front, the station shows its games in turn.'],
-        ['Keeps a daily contest going', 'The five best scores of the day stand on the screen, without names.'],
-        ['Tells you how the day was', 'Groups, rounds and minutes played, to compare with the till.'],
+        [
+          'Keeps a daily contest going',
+          'The five best scores of the day stand on the screen, without names.',
+        ],
+        [
+          'Tells you how the day was',
+          'Groups, rounds and minutes played, to compare with the till.',
+        ],
       ],
     },
     offers: {
@@ -211,7 +217,10 @@ export const playAreas: Local<PlayAreasText> = {
       list: [
         ['அடுத்தவரை அழைக்கிறது', 'முன்னால் யாரும் இல்லாதபோது விளையாட்டுகளை ஒவ்வொன்றாகக் காட்டுகிறது.'],
         ['தினசரிப் போட்டியை நடத்துகிறது', 'அன்றைய ஐந்து சிறந்த புள்ளிகள், பெயர்கள் இல்லாமல், திரையில்.'],
-        ['நாள் எப்படி இருந்தது என்று சொல்கிறது', 'விளையாடிய குழுக்கள், சுற்றுகள், நிமிடங்கள்; வசூலுடன் ஒப்பிடலாம்.'],
+        [
+          'நாள் எப்படி இருந்தது என்று சொல்கிறது',
+          'விளையாடிய குழுக்கள், சுற்றுகள், நிமிடங்கள்; வசூலுடன் ஒப்பிடலாம்.',
+        ],
       ],
     },
     offers: {

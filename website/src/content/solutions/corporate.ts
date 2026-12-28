@@ -66,17 +66,32 @@ export const corporate: Local<CorporateText> = {
         {
           name: 'Lunch-break cup',
           text: 'Cricket rounds over several lunch breaks, with the final at the annual day.',
-          facts: ['Four breaks of 40 minutes', 'Teams of departments', 'A corner of 3 x 3 m', 'A table of all departments'],
+          facts: [
+            'Four breaks of 40 minutes',
+            'Teams of departments',
+            'A corner of 3 x 3 m',
+            'A table of all departments',
+          ],
         },
         {
           name: 'Team evening',
           text: 'A contest first, dancing later. An operator runs the set, your host calls the teams.',
-          facts: ['Half a day', '20 to 60 taking part', 'A canteen of 5 x 6 m that can be darkened', 'A shared story'],
+          facts: [
+            'Half a day',
+            '20 to 60 taking part',
+            'A canteen of 5 x 6 m that can be darkened',
+            'A shared story',
+          ],
         },
         {
           name: 'Exhibition booth',
           text: 'A visitor plays under your logo while your colleague talks with the person who came along.',
-          facts: ['All days of the fair', 'One visitor at a time', '3 x 3 m with a large TV', 'Rounds counted, no names kept'],
+          facts: [
+            'All days of the fair',
+            'One visitor at a time',
+            '3 x 3 m with a large TV',
+            'Rounds counted, no names kept',
+          ],
         },
       ],
     },
@@ -114,15 +129,27 @@ export const corporate: Local<CorporateText> = {
       title: 'For purchasing, IT and safety',
       rows: [
         ['Offer', 'In writing, with everything your purchasing department needs'],
-        ['IT and data', 'The set brings its own router. No accounts, no company computers, no camera picture stored'],
-        ['Room', 'High enough to jump with raised arms, and away from meetings: cheering cannot be turned down'],
-        ['Taking part', 'Voluntary, in flat shoes. Anyone unwell, injured or advised against exercise keeps the score'],
+        [
+          'IT and data',
+          'The set brings its own router. No accounts, no company computers, no camera picture stored',
+        ],
+        [
+          'Room',
+          'High enough to jump with raised arms, and away from meetings: cheering cannot be turned down',
+        ],
+        [
+          'Taking part',
+          'Voluntary, in flat shoes. Anyone unwell, injured or advised against exercise keeps the score',
+        ],
       ],
     },
     offers: {
       title: 'For one afternoon or for the whole year',
       rows: [
-        ['Team event', 'A set and an operator for half a day or a day, with a timetable for the teams.'],
+        [
+          'Team event',
+          'A set and an operator for half a day or a day, with a timetable for the teams.',
+        ],
         ['Competition series', 'Several dates at one office or at several, with the same rules.'],
         ['Booth attraction', 'A set for the days of the fair, under your name.'],
         ['Recreation room', 'A TV station that stays, with a licence for your own staff.'],
@@ -169,17 +196,32 @@ export const corporate: Local<CorporateText> = {
         {
           name: 'மதிய இடைவேளைக் கோப்பை',
           text: 'பல மதிய இடைவேளைகளில் கிரிக்கெட் சுற்றுகள், ஆண்டு விழாவில் இறுதிப் போட்டி.',
-          facts: ['40 நிமிடங்கள் வீதம் நான்கு இடைவேளைகள்', 'துறைகளின் அணிகள்', '3 x 3 மீ மூலை', 'எல்லாத் துறைகளின் புள்ளிப் பட்டியல்'],
+          facts: [
+            '40 நிமிடங்கள் வீதம் நான்கு இடைவேளைகள்',
+            'துறைகளின் அணிகள்',
+            '3 x 3 மீ மூலை',
+            'எல்லாத் துறைகளின் புள்ளிப் பட்டியல்',
+          ],
         },
         {
           name: 'குழு மாலை',
           text: 'முதலில் போட்டி, பிறகு நடனம். ஆபரேட்டர் தொகுப்பை இயக்க, உங்கள் தொகுப்பாளர் அணிகளை அழைப்பார்.',
-          facts: ['அரை நாள்', '20 முதல் 60 பேர்', 'வெளிச்சத்தைக் குறைக்கக்கூடிய 5 x 6 மீ உணவகம்', 'எல்லோரும் பகிரும் ஒரு நினைவு'],
+          facts: [
+            'அரை நாள்',
+            '20 முதல் 60 பேர்',
+            'வெளிச்சத்தைக் குறைக்கக்கூடிய 5 x 6 மீ உணவகம்',
+            'எல்லோரும் பகிரும் ஒரு நினைவு',
+          ],
         },
         {
           name: 'கண்காட்சி அரங்கு',
           text: 'உங்கள் சின்னத்தின் கீழ் ஒருவர் விளையாடும்போது, உடன் வந்தவருடன் உங்கள் ஊழியர் பேச முடியும்.',
-          facts: ['கண்காட்சி நாட்கள் முழுவதும்', 'ஒரு நேரத்தில் ஒருவர்', 'பெரிய டிவியுடன் 3 x 3 மீ', 'சுற்றுகளின் எண்ணிக்கை; பெயர்கள் இல்லை'],
+          facts: [
+            'கண்காட்சி நாட்கள் முழுவதும்',
+            'ஒரு நேரத்தில் ஒருவர்',
+            'பெரிய டிவியுடன் 3 x 3 மீ',
+            'சுற்றுகளின் எண்ணிக்கை; பெயர்கள் இல்லை',
+          ],
         },
       ],
     },
@@ -217,9 +259,18 @@ export const corporate: Local<CorporateText> = {
       title: 'கொள்முதல், தகவல் தொழில்நுட்பம், பாதுகாப்புத் துறைகளுக்கு',
       rows: [
         ['விலைப்புள்ளி', 'எழுத்து வடிவில்; உங்கள் கொள்முதல் துறைக்குத் தேவையான அனைத்துடன்'],
-        ['தகவல் பாதுகாப்பு', 'தொகுப்பு தன் சொந்த ரூட்டரைக் கொண்டு வரும். கணக்குகள் இல்லை, நிறுவனக் கணினிகள் இல்லை, கேமராப் படம் சேமிக்கப்படுவதில்லை'],
-        ['அறை', 'கைகளை உயர்த்திக் குதிக்கப் போதுமான உயரம்; கூட்ட அறைகளிலிருந்து தள்ளி: ஆரவாரத்தைக் குறைக்க முடியாது'],
-        ['பங்கேற்பு', 'விருப்பமுள்ளவர்கள், தட்டையான காலணியுடன். உடல்நலம் சரியில்லாதவர்களும் காயமுள்ளவர்களும் புள்ளிகளைக் குறிக்கலாம்'],
+        [
+          'தகவல் பாதுகாப்பு',
+          'தொகுப்பு தன் சொந்த ரூட்டரைக் கொண்டு வரும். கணக்குகள் இல்லை, நிறுவனக் கணினிகள் இல்லை, கேமராப் படம் சேமிக்கப்படுவதில்லை',
+        ],
+        [
+          'அறை',
+          'கைகளை உயர்த்திக் குதிக்கப் போதுமான உயரம்; கூட்ட அறைகளிலிருந்து தள்ளி: ஆரவாரத்தைக் குறைக்க முடியாது',
+        ],
+        [
+          'பங்கேற்பு',
+          'விருப்பமுள்ளவர்கள், தட்டையான காலணியுடன். உடல்நலம் சரியில்லாதவர்களும் காயமுள்ளவர்களும் புள்ளிகளைக் குறிக்கலாம்',
+        ],
       ],
     },
     offers: {

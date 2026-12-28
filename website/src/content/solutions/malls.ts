@@ -127,11 +127,17 @@ export const malls: Local<MallsText> = {
     building: {
       title: 'What we settle with your building team',
       rows: [
-        ['Ways and exits', 'Escape routes, lift lobbies and shop fronts are drawn on the plan first'],
+        [
+          'Ways and exits',
+          'Escape routes, lift lobbies and shop fronts are drawn on the plan first',
+        ],
         ['Structure', 'Load, fixing, power and fire rules are cleared with your engineers'],
         ['Daylight', 'Checked at different hours, for the screen and for the camera'],
         ['Safety line', 'One visitor plays behind a barrier, on a level floor that does not slip'],
-        ['Staff and sound', 'One attendant, two on tournament days. The volume is agreed with the shops nearby'],
+        [
+          'Staff and sound',
+          'One attendant, two on tournament days. The volume is agreed with the shops nearby',
+        ],
         ['Camera', 'A sign says that a camera is used and that its picture is not stored'],
       ],
     },
@@ -186,7 +192,10 @@ export const malls: Local<MallsText> = {
       title: 'மைதானம் இல்லாமல் ஒரு கிரிக்கெட் போட்டி',
       alt: 'Six Ball Challenge, மென்பொருளிலேயே பதிவு செய்யப்பட்டது: நிறைந்த அரங்கில் ஒரு சிக்ஸர்',
       steps: [
-        ['தகுதிச் சுற்றுகள்', 'வார இறுதி முழுவதும் ஒவ்வொருவருக்கும் ஆறு பந்துகள். பெயர்ப் பதிவை உங்கள் குழு கவனிக்கும்.'],
+        [
+          'தகுதிச் சுற்றுகள்',
+          'வார இறுதி முழுவதும் ஒவ்வொருவருக்கும் ஆறு பந்துகள். பெயர்ப் பதிவை உங்கள் குழு கவனிக்கும்.',
+        ],
         ['முறியடிக்க வேண்டிய இலக்கு', 'மேல் தளங்களிலிருந்தும் படிக்கக்கூடிய பெரிய எண்களில் ரன்கள்.'],
         ['இறுதிப் போட்டி', 'வார இறுதியின் சிறந்தவர்கள் ஞாயிறு மாலை மேடையில் சந்திக்கிறார்கள்.'],
       ],
@@ -252,11 +261,20 @@ export const malls: Local<MallsText> = {
       title: 'உங்கள் கட்டடக் குழுவுடன் முடிவு செய்பவை',
       rows: [
         ['வழிகள்', 'அவசர வழிகள், லிஃப்ட் முகப்புகள், கடை வாசல்கள் முதலில் வரைபடத்தில் குறிக்கப்படும்'],
-        ['கட்டமைப்பு', 'எடை, பொருத்துதல், மின்சாரம், தீ பாதுகாப்பு விதிகள் உங்கள் பொறியாளர்களுடன் உறுதி செய்யப்படும்'],
+        [
+          'கட்டமைப்பு',
+          'எடை, பொருத்துதல், மின்சாரம், தீ பாதுகாப்பு விதிகள் உங்கள் பொறியாளர்களுடன் உறுதி செய்யப்படும்',
+        ],
         ['பகல் வெளிச்சம்', 'பல நேரங்களில் சரிபார்க்கப்படும்; திரைக்காகவும் கேமராவுக்காகவும்'],
         ['பாதுகாப்புக் கோடு', 'ஒருவர் தடுப்பிற்கு உள்ளே விளையாடுவார்; தளம் சமமாக, வழுக்காமல் இருக்கும்'],
-        ['பணியாளரும் ஒலியும்', 'ஒரு பணியாளர், போட்டி நாட்களில் இருவர். ஒலியளவு அருகிலுள்ள கடைகளுடன் பேசி முடிவாகும்'],
-        ['கேமரா', 'கேமரா பயன்படுத்தப்படுவதையும் படம் சேமிக்கப்படுவதில்லை என்பதையும் ஓர் அறிவிப்புப் பலகை சொல்லும்'],
+        [
+          'பணியாளரும் ஒலியும்',
+          'ஒரு பணியாளர், போட்டி நாட்களில் இருவர். ஒலியளவு அருகிலுள்ள கடைகளுடன் பேசி முடிவாகும்',
+        ],
+        [
+          'கேமரா',
+          'கேமரா பயன்படுத்தப்படுவதையும் படம் சேமிக்கப்படுவதில்லை என்பதையும் ஓர் அறிவிப்புப் பலகை சொல்லும்',
+        ],
       ],
     },
     offers: {

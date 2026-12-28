@@ -62,10 +62,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
           <h2 v-reveal class="c7">{{ t.evening.title }}</h2>
           <p class="end5 quiet">{{ t.evening.text }}</p>
         </div>
-        <div
-          class="evening"
-          :style="{ '--half': (t.evening.till - t.evening.from) * 2 }"
-        >
+        <div class="evening" :style="{ '--half': (t.evening.till - t.evening.from) * 2 }">
           <ol class="hours" aria-hidden="true">
             <li v-for="h in hours.slice(0, -1)" :key="h">{{ clock(h) }}</li>
           </ol>
@@ -78,8 +75,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
                 :class="how"
                 :style="{ '--from': at(from), '--till': at(till) }"
               >
-                <span>{{ clock(from) }}</span
-                >{{ name }}
+                <span>{{ clock(from) }}</span>{{ name }}
               </li>
             </ul>
           </div>
