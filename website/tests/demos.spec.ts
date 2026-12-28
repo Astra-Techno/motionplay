@@ -60,3 +60,23 @@ test('results: whoever gets the link sees them', async ({ page, context }) => {
   await expect(other.getByTestId('party')).toContainText('Annual day');
   await expect(other.getByTestId('party')).toContainText('Asha');
 });
+
+test('camera: refused, or none there, is said plainly and leaves a way on', async ({ browser }) => {
+  const answers = [
+    ['NotAllowedError', 'denied'],
+    ['NotFoundError', 'none'],
+  ] as const;
+  for (const [name, trouble] of answers) {
+    const page = await browser.newPage();
+    await page.addInitScript((error) => {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', error));
+    }, name);
+    await page.goto('/demos/gestures/');
+    await page.getByTestId('moves-start').click();
+    const help = page.getByTestId('camera-help');
+    await expect(help).toHaveAttribute('data-trouble', trouble);
+    await help.getByTestId('without').click();
+    await expect(page.getByTestId('move-mode')).toContainText('1 / 6');
+    await page.close();
+  }
+});

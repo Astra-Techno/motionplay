@@ -1,8 +1,10 @@
 # Design system
 
 The site of a technology company that sells to businesses: cinematic pictures, large confident
-type, a lot of space, exact words. Everything is in `src/style.css` (values, places, type, buttons,
-forms) and the parts below. No CSS framework, no icon set, no pictures of text.
+type, close-set sections, exact words. Everything is in `src/style.css` (values, places, type, buttons,
+forms) and the parts below. No CSS framework, no icon set, no pictures of text. Helpers: `.tiles` (panels),
+`.rail` (a row moved with the finger on a phone), `.go` (a way on with the line arrow), `.btn.light`
+(main button on blue or on a picture).
 
 ## Colour
 
@@ -21,8 +23,8 @@ comes from the pictures. No gradients, except the shade under words that stand o
 
 ## Type
 
-Space Grotesk 600 for headings, Inter for the rest, Anek Tamil for Tamil; all served from the site.
-`h1` 42 to 104 px, `h2` 33 to 68, `h3` 22 to 30, text 17, `.lead` 18 to 23, `.small` 15. Tamil
+Space Grotesk for headings (500 for `h1` and `h2`: the larger the lighter; 600 below), Inter for the
+rest, Anek Tamil for Tamil; all served from the site. `h1` 40 to 96 px, `h2` 32 to 64, `h3` 22 to 30, text 17, `.lead` 18 to 23, `.small` 15. Tamil
 headings are smaller with taller lines by `:lang(ta)`: a component that sets its own heading size
 needs its own `:lang(ta)` rule too. Sentence case. No words in capitals, no small label above a
 heading, no single word of a heading in another colour.
@@ -38,6 +40,18 @@ heading, no single word of a heading in another colour.
   shadows, no rounded cards (radius 4 px on buttons and fields only), no icons above short texts.
 - Two pages of the same kind differ in their content; two sections in a row differ in their shape.
 
+## Pictures
+
+- They carry the pages: full width, or in `.tiles` as `PhotoPanel`. Never small beside an icon.
+- Words on a picture stand at its foot on `--shade-foot`, or at its left on `--shade-side`. No other
+  overlay, no colour over a picture, no rounded corners, no border.
+- Shapes: 4 / 5 for panels, 16 / 9 for films, 21 / 9 for the first picture of an inner page, 4 / 3 on
+  a phone.
+- Rooms, people and setups are renders of one kind: dark or evening light, one screen as the source of
+  light, the play area as a thin light outline on the floor. The outline is the sign of the brand
+  (`FloorLine`), whatever its name will be: it stands in the partner section of the home page, nowhere else.
+- "Concept picture, not a real installation" stands once with every picture or group of pictures.
+
 ## Motion
 
 Films play while they are on the screen. Headings may come in once with `v-reveal` (26 px, 0.7 s).
@@ -50,6 +64,9 @@ Nothing else moves by itself. With reduced motion films stay pictures and nothin
 | `PageHero`                      | first section of an inner page: `title`, `lead`, picture by name or film, buttons in the slot                                                                |
 | `PicView`                       | picture by name from `media/`; `concept` writes "Concept picture, not a real installation" beside it; `instead` is the cover shown while the file is missing |
 | `FilmView`                      | silent film with poster, loads when near, always stoppable. Contains a button: never put it inside a link                                                    |
+| `PhotoPanel`                    | a picture that is a link, with name, one sentence and way on; three to six in `.tiles` (three, two, one beside each other)                                   |
+| `CompactCalculator`             | six figures and three results, with the way to the full calculator                                                                                           |
+| `QuickEnquiry`                  | the short form that ends a page; the detailed one is `EnquirySection`                                                                                        |
 | `SpecList`                      | rows of name and text; `narrow` for a slim column                                                                                                            |
 | `FaqList`                       | questions and answers on the light ground                                                                                                                    |
 | `EnquirySection`, `EnquiryForm` | the form, with `kind`, `category`, `solution`, `message`, `calculator` preset. `#enquiry` leads to it                                                        |

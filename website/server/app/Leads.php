@@ -62,11 +62,16 @@ final class Leads
             $where[] = 'e.stage = ?';
             $values[] = $stage;
         }
-        foreach (['category', 'solution', 'country'] as $k) {
+        foreach (['category', 'solution', 'setup', 'country'] as $k) {
             if ($text($k) !== '') {
                 $where[] = "e.$k = ?";
                 $values[] = $text($k);
             }
+        }
+        if (($form = $text('form')) === 'quick') {
+            $where[] = "e.form IN ('quick', 'added')";
+        } elseif ($form === 'full') {
+            $where[] = "e.form = 'full'";
         }
         if (($owner = $text('owner')) === 'none') {
             $where[] = 'e.owner_id IS NULL';

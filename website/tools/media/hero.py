@@ -142,12 +142,13 @@ def basis(out):
     show_places()
     for l in [o for o in bpy.data.objects if o.type == 'LIGHT']:
         l.data['own'] = l.data.energy
-    raw(out / 'places.exr', W, H, 48)
+    if not (out / 'places.exr').exists():
+        raw(out / 'places.exr', W, H, 24)
     # everything but the screen
     black = Path('/tmp/mp-black.png')
     Image.new('RGB', (8, 8)).save(black)
     set_picture(black)
-    raw(out / 'base.exr', W, H, 150)
+    raw(out / 'base.exr', W, H, 80)
     for l in [o for o in bpy.data.objects if o.type == 'LIGHT']:
         l.data.energy = 0
     for m in bpy.data.materials:
@@ -160,7 +161,7 @@ def basis(out):
     for i in range(NX):
         for k in range(NZ):
             set_picture(tent(i, k))
-            raw(out / f'part-{i}-{k}.exr', W * 3 // 5, H * 3 // 5, 90)  # light alone is soft
+            raw(out / f'part-{i}-{k}.exr', W * 3 // 5, H * 3 // 5, 44)  # light alone is soft
             print('part', i, k, flush=True)
 
 
@@ -183,7 +184,12 @@ def player(out, a, b):
     pics = pictures()
     cam = hall(pics[0])
     show_places()
-    p = cast('navy_man', top='#cfd6df', legs='#1a2130', hair='short02', tone=0.55, fine=2)
+    p = cast('navy_man', top='#cfd6df', legs='#1a2130', hair='short04', tone=0.55, fine=2)
+    p.hold_shirt()
+    for m in bpy.data.materials:  # the lamps behind must not make a white cap of the hair
+        if m.name.startswith('hair'):
+            knobs = m.node_tree.nodes['Principled BSDF'].inputs
+            knobs['Roughness'].default_value, knobs['Specular IOR Level'].default_value = 0.8, 0.12
     moves = beats()
     sc = bpy.context.scene
     lead = 12
@@ -214,7 +220,7 @@ def player(out, a, b):
     for i in range(a, b):
         sc.frame_set(lead + i)
         set_picture(pics[i])
-        raw(out / f'player-{i:04d}.exr', round(W * PART), round(H * PART), int(os.environ.get('SAMPLES', 40)), [v * PART for v in border])
+        raw(out / f'player-{i:04d}.exr', round(W * PART), round(H * PART), int(os.environ.get('SAMPLES', 28)), [v * PART for v in border])
         if i % 20 == 0:
             print('player', i, flush=True)
 
@@ -269,6 +275,9 @@ def join(out):
     m = np.zeros((H, W), np.float32)
     m[y0 + 14 : y1 - 14, x0 + 14 : x1 - 14] = 1
     m = gaussian_filter(m, 5)[..., None]
+    # the shadow is longer than the place that was traced: it fades out sideways
+    k = np.clip(np.minimum(np.arange(W) - x0 - 8, x1 - 8 - np.arange(W)) / 74, 0, 1)
+    m = m * (k * k * (3 - 2 * k))[None, :, None].astype(np.float32)
     done = out / 'done'
     done.mkdir(exist_ok=True)
     for i, pic in enumerate(pictures()):

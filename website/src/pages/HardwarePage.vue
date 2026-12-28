@@ -1,58 +1,52 @@
 <script setup lang="ts">
 /**
- * The three configurations in one comparison: floor plan (and picture) at the head of each column,
- * every fact once beneath. On a phone one column shows at a time, chosen above it.
+ * The three configurations: their floors to one scale, then each with its picture and the facts that
+ * decide, then plans and parts side by side for the person who installs. Prices only on request.
  */
 import { computed, ref } from 'vue';
-import { configIds, hardware, partKeys, plans, type ConfigId } from '../content/hardware';
+import { configIds, hardware, plans, type ConfigId } from '../content/hardware';
 import { home } from '../content/home';
-import { hasPicture } from '../media';
-import EnquirySection from '../parts/EnquirySection.vue';
 import FloorPlan from '../parts/FloorPlan.vue';
-import PageHero from '../parts/PageHero.vue';
+import FloorScale from '../parts/pages/FloorScale.vue';
+import PageEnquiry from '../parts/pages/PageEnquiry.vue';
 import PicView from '../parts/PicView.vue';
 import SpecList from '../parts/SpecList.vue';
 import { named, settings } from '../settings';
 import { useSite } from '../site';
 
-const { words, ui } = useSite();
+const { words } = useSite();
 const t = words(hardware);
 const h = words(home);
-const shown = ref<ConfigId>('station');
-const pictures = configIds.some((id) => hasPicture(`config-${id}`));
+const asked = ref<ConfigId>();
 
 /** Measures stay on one line. */
 const whole = (s: string) => s.replace(/(\d) x (\d+) (?=\S)/g, '$1\u00a0x\u00a0$2\u00a0');
 const short = (id: ConfigId) => id[0]!.toUpperCase() + id.slice(1);
-const alt = (id: ConfigId) => h.value.hardware.of.find((c) => c.id === id)!.alt;
 /** Space, display, power and setup come from the home page, or from what the settings put there. */
-const rows = computed(() => {
-  const given = (key: 'space' | 'screen' | 'power' | 'setup') => ({
-    name: h.value.hardware.rows[key],
-    of: h.value.hardware.of.map((c) => {
-      const text = settings.packages[c.id]?.[key] || c[key];
-      return whole(key === 'setup' ? `${text}. ${t.value.of[c.id].installs}` : text);
-    }),
-  });
-  const own = Object.fromEntries(
-    partKeys.map((key) => [
-      key,
-      { name: t.value.rows[key], of: configIds.map((id) => t.value.of[id][key]) },
-    ]),
-  ) as Record<(typeof partKeys)[number], { name: string; of: string[] }>;
-  return [
-    own.suited,
-    given('space'),
-    given('screen'),
-    own.camera,
-    own.processing,
-    own.sound,
-    own.light,
-    given('power'),
-    given('setup'),
-    own.transport,
-  ];
-});
+const shown = computed(() =>
+  h.value.hardware.of.map((c) => {
+    const own = t.value.of[c.id];
+    const given = (key: 'space' | 'screen' | 'power' | 'setup') =>
+      whole(settings.packages[c.id]?.[key] || c[key]);
+    return {
+      id: c.id,
+      alt: c.alt,
+      status: c.status,
+      tried: c.id === 'station',
+      title: own.title,
+      suited: own.suited,
+      facts: [
+        [h.value.hardware.rows.space, given('space')],
+        [h.value.hardware.rows.screen, given('screen')],
+        [h.value.hardware.rows.setup, given('setup')],
+        [h.value.hardware.rows.power, given('power')],
+        [t.value.rows.transport, own.transport],
+      ] as const,
+    };
+  }),
+);
+/** What only the person who installs has to know. */
+const inside = ['camera', 'processing', 'sound', 'light', 'installs'] as const;
 const legend = computed(() => {
   const p = t.value.plan;
   return [p.screen, p.camera, p.player, p.floor, p.line, p.projector];
@@ -62,61 +56,84 @@ const print = () => window.print();
 
 <template>
   <div class="page">
-    <PageHero :title="t.hero.title" :lead="t.hero.lead">
-      <a class="btn" href="#enquiry">{{ t.hero.go }}</a>
-    </PageHero>
-
-    <section class="sec on-white compare" :class="`is-${shown}`">
-      <div class="wrap">
-        <div class="choose" role="group" :aria-label="t.choose">
-          <button
-            v-for="id in configIds"
-            :key="id"
-            type="button"
-            :aria-pressed="shown === id"
-            @click="shown = id"
-          >
-            {{ short(id) }}
-          </button>
+    <section class="sec first hero">
+      <div class="wrap cols">
+        <div class="c5 stack">
+          <h1>{{ t.hero.title }}</h1>
+          <p class="lead">{{ t.hero.lead }}</p>
+          <a class="btn" href="#enquiry">{{ t.hero.go }}</a>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <td>
-                <h2>{{ t.plan.title }}</h2>
-                <ol>
-                  <li v-for="(l, i) in legend" :key="l" :class="{ projector: i === 5 }">
-                    {{ l }}
-                  </li>
-                </ol>
-                <p v-if="pictures" class="small">{{ ui.concept }}</p>
-              </td>
-              <th v-for="id in configIds" :key="id" scope="col" :class="id">
-                <span class="name">{{ named(`{brand} ${short(id)}`) }}</span>
-                <span class="quiet title">{{ t.of[id].title }}</span>
-                <PicView
-                  class="picture"
-                  :name="`config-${id}`"
-                  :alt="alt(id)"
-                  :wide="1600"
-                  sizes="(min-width: 900px) 27vw, 100vw"
-                  shape="4 / 3"
-                />
-                <FloorPlan
-                  :plan="plans[id]"
-                  :metre="t.plan.metre"
-                  :label="`${t.plan.title}: ${short(id)}`"
-                />
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="r in rows" :key="r.name">
-              <th scope="row">{{ r.name }}</th>
-              <td v-for="(text, i) in r.of" :key="i" :class="configIds[i]">{{ text }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="end6 floors">
+          <a v-for="id in configIds" :key="id" :href="`#${id}`" :style="{ flex: plans[id].wide }">
+            <FloorScale
+              :id="id"
+              fit
+              :label="`${short(id)}: ${plans[id].wide} x ${plans[id].deep}`"
+            />
+            <b>{{ short(id) }}</b>
+            <span
+              >{{ plans[id].wide }}&nbsp;x&nbsp;{{ plans[id].deep }}&nbsp;{{ t.plan.metre }}</span
+            >
+          </a>
+          <p class="small">{{ t.hero.scale }}</p>
+        </div>
+      </div>
+    </section>
+
+    <section v-for="c in shown" :id="c.id" :key="c.id" class="one" :class="c.id">
+      <PicView
+        class="pic"
+        :name="`config-${c.id}`"
+        :alt="c.alt"
+        :wide="1600"
+        concept
+        :sizes="c.id === 'arena' ? '(min-width: 1101px) 58vw, 100vw' : '100vw'"
+        shape="4 / 3"
+      />
+      <div class="wrap says">
+        <div class="stack top">
+          <p class="name">{{ named(`{brand} ${short(c.id)}`) }}</p>
+          <h2 v-reveal>{{ c.title }}</h2>
+          <p class="quiet">{{ c.suited }}.</p>
+        </div>
+        <dl>
+          <div v-for="[name, text] in c.facts" :key="name">
+            <dt>{{ name }}</dt>
+            <dd>{{ text }}</dd>
+          </div>
+        </dl>
+        <div class="stack foot">
+          <p class="status" :class="{ tried: c.tried }">{{ c.status }}</p>
+          <a class="go" href="#enquiry" @click="asked = c.id">{{ h.hardware.quote }}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec on-white inside">
+      <div class="wrap">
+        <div class="cols">
+          <h2 v-reveal class="c7">{{ t.inside.title }}</h2>
+          <p class="end4 quiet low">{{ t.inside.lead }}</p>
+        </div>
+        <ol class="legend">
+          <li v-for="l in legend" :key="l">{{ l }}</li>
+        </ol>
+        <div class="plans rail">
+          <article v-for="id in configIds" :key="id">
+            <h3>{{ short(id) }}</h3>
+            <FloorPlan
+              :plan="plans[id]"
+              :metre="t.plan.metre"
+              :label="`${t.plan.title}: ${short(id)}`"
+            />
+            <dl>
+              <div v-for="key in inside" :key="key">
+                <dt>{{ t.rows[key] }}</dt>
+                <dd>{{ t.of[id][key] }}</dd>
+              </div>
+            </dl>
+          </article>
+        </div>
         <p class="small">{{ t.note }}</p>
       </div>
     </section>
@@ -146,81 +163,359 @@ const print = () => window.print();
       </div>
     </section>
 
-    <EnquirySection :title="t.form.title" :lead="t.form.lead" kind="quote" />
+    <PageEnquiry :title="t.form.title" :lead="t.form.lead" kind="quote" :setup="asked" />
   </div>
 </template>
 
 <style scoped>
-.choose {
-  display: none;
+/* The floors stand on one line at the back, as wide as they really are to each other. */
+.hero .cols {
+  align-items: end;
 }
-table {
+.hero h1 {
+  font-size: clamp(38px, 4.3vw, 74px);
+}
+:lang(ta) .hero h1 {
+  font-size: clamp(30px, 3.1vw, 50px);
+}
+.floors {
   width: 100%;
-  margin-bottom: 24px;
-  border-collapse: collapse;
-  text-align: left;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px clamp(14px, 1.8vw, 32px);
+  align-items: end;
 }
-:is(th, td) {
-  width: 26%;
-  padding: 18px clamp(16px, 2.4vw, 40px) 18px 0;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
+.floors a {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
 }
-:is(th, td):first-child {
-  width: 22%;
+.floors b {
+  margin-top: 14px;
+  font: 500 clamp(18px, 1.7vw, 28px) / 1.2 var(--head);
 }
-thead :is(th, td) {
-  padding-block: 0 28px;
-  border-bottom: 2px solid var(--text);
-  font-weight: 400;
+.floors a:hover b {
+  text-decoration: underline;
+  text-decoration-color: var(--blue);
+  text-underline-offset: 6px;
 }
-thead td {
-  vertical-align: bottom;
+.floors span {
+  color: var(--mute);
+  font-size: 16px;
 }
-/* All drawings are as tall as the tallest one, so the screens stand on one line. */
-@media (min-width: 1101px) {
-  thead th :deep(svg) {
-    aspect-ratio: 460 / 572;
-  }
+.floors .small {
+  flex: 1 0 100%;
+  max-width: none;
 }
-thead h2 {
-  font-size: 19px;
-  line-height: 1.3;
-  letter-spacing: 0;
+
+/* Each configuration on a screen of its own; the pictures are lit on one side and dark on the other. */
+.one {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+}
+.one > * {
+  grid-area: 1 / 1;
+}
+.one .says {
+  position: relative;
+  z-index: 1;
 }
 .name {
-  display: block;
-  font: 600 clamp(22px, 2.1vw, 34px) / 1.15 var(--head);
-  letter-spacing: -0.02em;
+  color: var(--sky);
+  font: 500 19px/1.3 var(--head);
 }
-.title {
-  display: block;
-  margin-block: 6px 20px;
+.one h2 {
+  font-size: clamp(34px, 4.4vw, 76px);
 }
-.picture {
-  margin-bottom: 20px;
+:lang(ta) .one h2 {
+  font-size: clamp(27px, 3vw, 48px);
 }
-thead ol {
+.top {
+  gap: 14px;
+}
+.one dl div {
   display: grid;
-  gap: 8px;
-  margin-top: 14px;
+  gap: 2px;
+  align-content: start;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+.one dt {
   color: var(--mute);
   font-size: 15px;
+  line-height: 1.4;
+}
+.one dd {
+  font: 500 clamp(17px, 1.25vw, 20px) / 1.4 var(--head);
+}
+.foot {
+  gap: 20px;
+}
+/* Tried: a full mark. Proposed: an open one. */
+.status {
+  position: relative;
+  padding-left: 26px;
+  color: var(--mute);
+  font-size: 16px;
+}
+.status::before {
+  position: absolute;
+  top: 0.42em;
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--sky);
+  content: '';
+}
+.tried::before {
+  background: var(--sky);
+}
+.pic :deep(figcaption) {
+  position: absolute;
+  bottom: 18px;
+  left: var(--gap);
+  z-index: 1;
+  padding: 0;
+  color: #e2e8f0;
+  text-shadow: 0 0 8px var(--ink);
+}
+@media (min-width: 1101px) {
+  .station .pic :deep(img),
+  .mega .pic :deep(img) {
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto !important;
+    object-position: 0 45%;
+  }
+  .station {
+    min-height: min(56vw, 960px);
+    background: #0a101c;
+  }
+  .station .pic,
+  .mega .pic {
+    position: absolute;
+    inset: 0;
+  }
+  /* The set moves to the left, clear of the words. */
+  .station .pic {
+    right: 20vw;
+  }
+  .station .says {
+    display: grid;
+    gap: 26px;
+    align-content: center;
+    padding-block: var(--space);
+    padding-left: 56vw;
+  }
+  .station .pic::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(270deg, #0a101c 4%, rgb(10 16 28 / 70%) 20%, transparent 42%);
+    content: '';
+  }
+
+  .arena {
+    grid-template-columns: minmax(0, 1fr) 57vw;
+    background: var(--paper);
+    color: var(--text);
+    --line: var(--line-light);
+    --mute: var(--mute-light);
+  }
+  .arena .pic {
+    position: relative;
+    grid-column: 2;
+  }
+  .arena .pic :deep(img) {
+    height: 100%;
+    aspect-ratio: auto !important;
+    object-position: 45% 50%;
+  }
+  .arena .says {
+    display: grid;
+    grid-column: 1;
+    gap: 26px;
+    align-content: center;
+    width: auto;
+    margin: 0;
+    padding: var(--space) clamp(28px, 3.4vw, 64px) var(--space)
+      max(var(--gap), calc((100vw - var(--wide)) / 2));
+  }
+  .arena .name {
+    color: var(--blue);
+  }
+  .arena .status::before {
+    border-color: var(--blue);
+  }
+  .arena .pic :deep(figcaption) {
+    left: 24px;
+    color: #cbd5e1;
+  }
+
+  .mega {
+    background: #0a101c;
+  }
+  .mega .pic {
+    bottom: auto;
+    height: min(62vw, 1000px);
+  }
+  .mega .pic :deep(img) {
+    object-position: 50% 30%;
+  }
+  .mega .pic::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, #0a101c 2%, rgb(9 13 23 / 72%) 16%, transparent 40%);
+    content: '';
+  }
+  .mega .says {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 40px 48px;
+    align-items: end;
+    padding-block: min(50vw, 800px) clamp(48px, 5vw, 88px);
+  }
+  .mega dl {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-row: 2;
+    grid-column: 1 / -1;
+    gap: 0 clamp(16px, 2vw, 36px);
+  }
+  .mega .foot {
+    max-width: 24em;
+  }
+  .mega .pic :deep(figcaption) {
+    top: 24px;
+    bottom: auto;
+    color: #cbd5e1;
+  }
+}
+@media (max-width: 1100px) {
+  .one {
+    background: #0a101c;
+  }
+  .one > .says {
+    display: grid;
+    grid-row: 2;
+    gap: 22px;
+    padding-block: 28px 56px;
+  }
+  .pic {
+    position: relative;
+  }
+  .pic :deep(figcaption) {
+    top: 14px;
+    bottom: auto;
+    color: #cbd5e1;
+  }
+  .arena {
+    background: var(--deep);
+  }
+}
+@media (min-width: 620px) and (max-width: 1100px) {
+  .one dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 28px;
+  }
+  .pic :deep(img) {
+    aspect-ratio: 16 / 9 !important;
+  }
+}
+@media (max-width: 619px) {
+  .one dl div {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: 14px;
+    align-items: baseline;
+    padding-block: 11px;
+  }
+  .one dd {
+    font-size: 16px;
+  }
+}
+
+.low {
+  align-self: end;
+}
+.legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px clamp(20px, 3vw, 56px);
+  margin-block: clamp(28px, 3vw, 48px);
+  color: var(--mute);
+  font-size: 16px;
   line-height: 1.45;
   counter-reset: part;
 }
-thead li {
+.legend li {
   display: grid;
   grid-template-columns: 1.4em minmax(0, 1fr);
   counter-increment: part;
 }
-thead li::before {
+.legend li::before {
   color: var(--text);
   font-weight: 600;
   content: counter(part);
 }
-thead .small {
-  margin-top: 16px;
+/* Every row of the three stands on one line: the plans too, whatever their depth. */
+.plans {
+  margin-bottom: 24px;
+}
+.plans article {
+  display: grid;
+  align-content: start;
+}
+.plans h3 {
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--text);
+}
+.plans :deep(svg) {
+  width: 100%;
+  margin-block: 24px;
+  aspect-ratio: 460 / 572;
+}
+.plans dl div {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+.plans dt {
+  font: 600 16px/1.4 var(--head);
+}
+.plans dd {
+  color: var(--mute);
+  font-size: 16px;
+  line-height: 1.5;
+}
+@media (min-width: 761px) {
+  .plans {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 clamp(24px, 3.4vw, 64px);
+  }
+  .plans article,
+  .plans dl {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 7;
+  }
+  .plans dl {
+    grid-row: span 5;
+  }
+}
+@media (max-width: 760px) {
+  .legend {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .plans {
+    grid-template-columns: none;
+  }
 }
 
 /* A narrow column: long words have to fit. */
@@ -230,7 +525,6 @@ thead .small {
 :lang(ta) .slim {
   font-size: clamp(25px, 2.3vw, 36px);
 }
-
 .groups {
   display: grid;
   gap: 28px;
@@ -249,96 +543,6 @@ legend {
   font-weight: 400;
   line-height: 1.4;
   cursor: pointer;
-}
-
-/* One configuration at a time; the names above the table change it. */
-@media (max-width: 1100px) {
-  .choose {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-bottom: 28px;
-  }
-  .choose button {
-    min-height: 52px;
-    padding: 8px 4px;
-    border: 0;
-    border-bottom: 1px solid #9aa7b8;
-    background: none;
-    color: var(--mute);
-    font: 600 19px/1.2 var(--head);
-    cursor: pointer;
-  }
-  .choose [aria-pressed='true'] {
-    border-bottom-color: var(--blue);
-    box-shadow: inset 0 -2px var(--blue);
-    color: var(--text);
-  }
-  .is-station :is(.arena, .mega),
-  .is-arena :is(.station, .mega),
-  .is-mega :is(.station, .arena),
-  .compare:not(.is-arena) .projector {
-    display: none !important;
-  }
-  table,
-  thead,
-  tbody {
-    display: block;
-  }
-  tr {
-    display: grid;
-    grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
-    gap: 14px;
-    padding-block: 13px;
-    border-bottom: 1px solid var(--line);
-  }
-  :is(th, td),
-  :is(th, td):first-child,
-  thead :is(th, td) {
-    display: block;
-    width: auto;
-    padding: 0;
-    border: 0;
-  }
-  tbody th {
-    font-size: 16px;
-    overflow-wrap: anywhere;
-  }
-  tbody td {
-    line-height: 1.45;
-  }
-  thead tr {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-    padding-block: 0 24px;
-    border-bottom: 2px solid var(--text);
-  }
-  thead td {
-    order: 1;
-  }
-  thead h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  thead ol {
-    margin: 0;
-  }
-  :lang(ta) tbody tr {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
-  }
-  :lang(ta) tbody th {
-    font-size: 15px;
-  }
-}
-/* A tablet has room for the numbers beside the plan. */
-@media (min-width: 700px) and (max-width: 1100px) {
-  thead tr {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 48px;
-    align-items: end;
-  }
 }
 /* Only the list goes on paper. */
 @media print {

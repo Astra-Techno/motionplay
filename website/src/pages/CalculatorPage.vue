@@ -29,8 +29,9 @@ import {
   type Model,
   type Result,
 } from '../lib/calculator';
-import EnquirySection from '../parts/EnquirySection.vue';
+import { keepDraft, keptDraft, type Typed } from '../lib/calculatorDraft';
 import PageHero from '../parts/PageHero.vue';
+import QuickEnquiry from '../parts/QuickEnquiry.vue';
 import SpecList from '../parts/SpecList.vue';
 import { currencies, settings, type Currency } from '../settings';
 import { secret, useSite } from '../site';
@@ -47,7 +48,7 @@ const m = computed(() => t.value.models.of[model.value]);
  * Only what the visitor typed, for each model and currency: everything else is the example, so new
  * settings from the server show, and coming back to a model finds the figures as they were left.
  */
-const typed = reactive<Record<string, Partial<Record<InputKey, string>>>>({});
+const typed = reactive<Typed>({});
 const sheet = computed(() => `${currency.value}/${model.value}`);
 const given = computed(() => example(currency.value, model.value, settings.calculator));
 const write = (n: number) => number(n, currency.value, lang.value, 2);
@@ -173,42 +174,18 @@ watch(
   { immediate: true },
 );
 /** Going to another page and back, or a reload, leaves the figures as they were in this visit. */
-const draft = 'site.calculator';
 const ready = ref(false);
 onMounted(() => {
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(draft) ?? 'null') as {
-      model: Model;
-      currency: Currency | null;
-      level: Level;
-      typed: typeof typed;
-    } | null;
-    if (kept && !unpack(secret.value) && models.includes(kept.model)) {
-      model.value = kept.model;
-      chosen.value = currencies.find((c) => c === kept.currency) ?? null;
-      level.value = levels.find((l) => l === kept.level) ?? 'expected';
-      Object.assign(typed, kept.typed);
-    }
-  } catch {
-    /* No storage: the figures live on this page only. */
+  const kept = keptDraft();
+  if (kept && !unpack(secret.value)) {
+    model.value = kept.model;
+    chosen.value = kept.currency;
+    level.value = kept.level;
+    Object.assign(typed, kept.typed);
   }
   watch(
     [model, chosen, level, typed],
-    () => {
-      try {
-        sessionStorage.setItem(
-          draft,
-          JSON.stringify({
-            model: model.value,
-            currency: chosen.value,
-            level: level.value,
-            typed,
-          }),
-        );
-      } catch {
-        /* As above. */
-      }
-    },
+    () => keepDraft({ model: model.value, currency: chosen.value, level: level.value, typed }),
     { deep: true },
   );
   ready.value = true;
@@ -261,7 +238,7 @@ const solution: Readonly<Record<Model, string>> = {
         </fieldset>
 
         <div class="cols">
-          <form class="c6" novalidate @submit.prevent>
+          <form class="c5" novalidate @submit.prevent>
             <div class="start">
               <p class="small">{{ changed ? t.changed : t.example }}</p>
               <button
@@ -321,7 +298,7 @@ const solution: Readonly<Record<Model, string>> = {
             </fieldset>
           </form>
 
-          <div class="end5 side">
+          <div class="end6 side">
             <div class="result" data-testid="result">
               <h2>{{ t.result.title }}</h2>
               <table>
@@ -405,7 +382,7 @@ const solution: Readonly<Record<Model, string>> = {
       </div>
     </section>
 
-    <EnquirySection
+    <QuickEnquiry
       class="no-print"
       :title="t.form.title"
       :lead="t.form.lead"
@@ -413,7 +390,6 @@ const solution: Readonly<Record<Model, string>> = {
       category="entrepreneur"
       :solution="solution[model]"
       :calculator="calculation"
-      :calculated="sentence"
     />
   </div>
 </template>
@@ -490,7 +466,7 @@ form legend {
 /* A name on the left, its figure on the right, like a page of accounts. */
 .figure {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(130px, 220px);
+  grid-template-columns: minmax(0, 1fr) clamp(132px, 14vw, 220px);
   gap: 6px 24px;
   align-items: center;
   padding-block: 9px;
@@ -624,7 +600,7 @@ i {
   background: #7c8a9c;
 }
 .strong td {
-  font: 500 clamp(19px, 1.6vw, 25px) / 1.25 var(--head);
+  font: 500 clamp(18px, 1.5vw, 25px) / 1.25 var(--head);
 }
 .strong .on {
   font-weight: 700;
@@ -660,21 +636,50 @@ i {
   font-size: clamp(25px, 2.3vw, 36px);
 }
 
+/* On the screen the result stands out as the dark panel, as on the home page; on paper it is plain. */
+@media screen {
+  .result {
+    --line: rgb(148 163 184 / 26%);
+    --mute: #a9b6c8;
+    --text: #fff;
+    --bad: #ffb4a8;
+
+    padding: clamp(20px, 2vw, 34px);
+    background: var(--ink);
+    color: var(--white);
+  }
+  .result i:first-child,
+  .take th::before {
+    background: var(--sky);
+  }
+  .result thead .on {
+    box-shadow: inset 0 -3px var(--sky);
+  }
+  .result thead .on label {
+    color: var(--sky);
+  }
+  .result :focus-visible,
+  .result label:has(:focus-visible) {
+    outline-color: var(--sky);
+  }
+}
 @media (max-width: 1100px) {
   .models {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 899px) {
+  .work {
+    padding-bottom: 0;
+  }
   .result {
     position: static;
-    margin-top: 12px;
-    padding-top: 28px;
-    border-top: 2px solid var(--text);
+    margin: 12px calc(-1 * var(--gap)) 0;
+    padding: 28px var(--gap);
   }
 }
 /* No room beside the names: they stand above, the three levels stay side by side. */
-@container (max-width: 500px) {
+@container (max-width: 560px) {
   table,
   thead,
   tbody {

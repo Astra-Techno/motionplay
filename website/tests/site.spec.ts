@@ -1,7 +1,10 @@
 /** What visitors do: menus, languages, the enquiry, the calculator. */
 import { expect, test, type Page } from '@playwright/test';
 
+/** Opens the detailed form where a page shows the short one, and fills it in. */
 async function fill(page: Page) {
+  const more = page.getByRole('button', { name: 'Use the detailed form' });
+  if (await more.count()) await more.click();
   await page.getByTestId('enquiry').locator('[autocomplete=name]').fill('Anitha R');
   await page.locator('#enquiry-category').selectOption('mall');
   await page.locator('#enquiry-email').fill('anitha@example.com');
@@ -59,8 +62,8 @@ test('an enquiry: faults first, then the reference', async ({ page }) => {
   });
   await page.goto('/solutions/malls/');
   await page.getByTestId('send').click();
-  await expect(page.locator('#enquiry-name')).toBeFocused();
-  await expect(page.locator('#enquiry-name')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#quick-name')).toBeFocused();
+  await expect(page.locator('#quick-name')).toHaveAttribute('aria-invalid', 'true');
   expect(sent).toEqual({});
   await fill(page);
   await page.getByTestId('send').click();
@@ -83,7 +86,7 @@ test('a failed enquiry says so and loses nothing, also after a reload', async ({
   await page.route('**/api/enquiries', (r) =>
     r.fulfill({ status: 503, json: { ok: false, error: 'unavailable' } }),
   );
-  await page.goto('/contact/?kind=partnership&solution=operator');
+  await page.goto('/contact/?kind=partnership&solution=operator&form=full');
   await expect(page.locator('input[value=partnership]')).toBeChecked();
   await expect(page.locator('#enquiry-solution')).toHaveValue('operator');
   await fill(page);
@@ -149,7 +152,7 @@ test('a lost answer: the same enquiry goes again, also after a reload', async ({
     if (sent.length < 3) return route.abort();
     await route.fulfill({ status: 200, json: { ok: true, reference: 'ENQ-2612-ABCDE' } });
   });
-  await page.goto('/contact/');
+  await page.goto('/contact/?form=full');
   await complete(page, 'wrong@example.com');
   await page.getByText('Ask for a quotation').click();
   await page.getByTestId('send').click();
@@ -179,7 +182,7 @@ test('whoever goes on reading while it is sent still gets the reference', async 
     await new Promise((r) => setTimeout(r, 1500));
     await route.fulfill({ status: 201, json: { ok: true, reference: 'ENQ-2612-LATER' } });
   });
-  await page.goto('/contact/');
+  await page.goto('/contact/?form=full');
   await complete(page, 'asha@example.com');
   await page.getByTestId('send').click();
   await page.locator('footer').getByRole('link', { name: 'Shopping malls' }).click();
@@ -198,7 +201,7 @@ test('the form works with storage switched off', async ({ page }) => {
   );
   const faults: string[] = [];
   page.on('pageerror', (e) => faults.push(e.message));
-  await page.goto('/contact/');
+  await page.goto('/contact/?form=full');
   await complete(page, 'asha@example.com');
   await page.getByTestId('send').click();
   await expect(page.getByTestId('enquiry-done')).toBeFocused();
@@ -224,7 +227,7 @@ test('the small menu lets go: turned tablet, same page, keyboard', async ({ page
   await burger.click();
   for (let i = 0; i < 16; i++) await page.keyboard.press('Tab');
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest('main')))).toBe(false);
-  await page.setViewportSize({ width: 1194, height: 834 });
+  await page.setViewportSize({ width: 1366, height: 1024 });
   await expect(menu).toHaveCount(0);
   await page.setViewportSize({ width: 834, height: 1194 });
   await burger.click();
@@ -245,4 +248,33 @@ test('a part of the site that does not load: the page comes whole', async ({ pag
   await page.locator('footer').getByRole('link', { name: 'About' }).click();
   await expect(page).toHaveURL(/\/about\/$/);
   await expect(page.locator('h1')).toBeVisible();
+});
+
+test('the short calculator on the home page counts like the full one and hands over', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // The example of the plan: 50 a round, 40 rounds, 26 days, 15000 of costs.
+  await page.getByTestId('short-price').fill('50');
+  await page.getByTestId('short-sessionsPerDay').fill('40');
+  await page.getByTestId('short-daysPerMonth').fill('26');
+  await page.getByTestId('short-costs').fill('15000');
+  await page.getByTestId('short-investment').fill('185000');
+  await expect(page.getByTestId('short-revenue')).toHaveText('₹52,000');
+  await expect(page.getByTestId('short-surplus')).toHaveText('₹37,000');
+  await expect(page.getByTestId('short-payback')).toHaveText('5 months');
+  // Costs above the takings are called a shortfall, not a surplus.
+  await page.getByTestId('short-costs').fill('60000');
+  await expect(page.locator('.result .main')).toContainText('shortfall');
+  await page.getByTestId('short-costs').fill('15000');
+  await page.getByRole('link', { name: 'Open the complete calculator' }).click();
+  await expect(page).toHaveURL(/business\/calculator/);
+  await expect(page.getByTestId('price')).toHaveValue('50');
+  await expect(page.getByTestId('result')).toContainText('37,000');
+  await page.goBack();
+  await expect(page.getByTestId('short-surplus')).toHaveText('₹37,000');
+  // Another model has its own figures; events are counted by the month.
+  await page.getByText('Event rental', { exact: true }).click();
+  await expect(page.getByTestId('short-eventsPerMonth')).toBeVisible();
+  await expect(page.getByTestId('short-daysPerMonth')).toHaveCount(0);
 });

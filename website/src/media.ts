@@ -31,3 +31,6 @@ export function picture(name: string, wide = 2000): Picture | undefined {
 export const hasPicture = (name: string): boolean => picture(name) !== undefined;
 export const shareImage = (id?: string): string | undefined =>
   (id && pictures[`../media/share-${id}.jpg`]) || pictures['../media/share.jpg'];
+
+/** Where a wide picture would lose its sides. */
+export const uprightScreen = '(max-width: 760px), (max-width: 900px) and (orientation: portrait)';

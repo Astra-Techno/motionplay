@@ -1,8 +1,14 @@
 <script setup lang="ts">
+/**
+ * All experiences in four groups, each with its film and the facts that decide where it fits. The
+ * live demonstrations stand at the end: the way through the page leads to an enquiry.
+ */
+import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { experiences } from '../content/experiences';
 import { experiencesPage } from '../content/experiences-page';
-import { experienceIds, experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
+import { home } from '../content/home';
+import { experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
 import { demoPath, type DemoId } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FilmView from '../parts/FilmView.vue';
@@ -11,21 +17,41 @@ import { useSite } from '../site';
 const { ui, to, words } = useSite();
 const t = words(experiencesPage);
 const e = words(experiences);
-/** How each one stands on the page: across the screen, beside its words, or half the width. */
-const shapes: Readonly<Record<ExperienceId, 'whole' | 'left' | 'right' | 'half' | 'plain'>> = {
-  skybound: 'whole',
-  'wall-volley': 'left',
-  cricket: 'right',
-  'brain-jump': 'half',
-  'dance-twin': 'half',
-  'dance-studio': 'plain',
-};
-const sizes = {
+const h = words(home);
+
+/** `whole`: across the screen, words on its foot. `wide`: words above, film beneath. */
+type Shape = 'whole' | 'beside' | 'wide' | 'page' | 'pair';
+const groups: readonly {
+  id: 'sports' | 'adventure' | 'learning' | 'entertainment';
+  of: readonly (readonly [ExperienceId, Shape])[];
+}[] = [
+  {
+    id: 'sports',
+    of: [
+      ['cricket', 'whole'],
+      ['wall-volley', 'beside'],
+    ],
+  },
+  { id: 'adventure', of: [['skybound', 'wide']] },
+  { id: 'learning', of: [['brain-jump', 'page']] },
+  {
+    id: 'entertainment',
+    of: [
+      ['dance-studio', 'pair'],
+      ['dance-twin', 'pair'],
+    ],
+  },
+];
+const sizes: Readonly<Record<Shape, string>> = {
   whole: '100vw',
-  left: '(min-width: 1000px) 62vw, 100vw',
-  right: '(min-width: 1000px) 62vw, 100vw',
-  half: '(min-width: 700px) 50vw, 100vw',
-} as const;
+  beside: '(min-width: 1000px) 60vw, 100vw',
+  wide: '100vw',
+  page: '(min-width: 1000px) 50vw, 100vw',
+  pair: '(min-width: 800px) 50vw, 100vw',
+};
+const names = computed(() => h.value.experiences.groups);
+const facts = (id: ExperienceId) =>
+  t.value.table.heads.map((name, i) => [name, t.value.table.rows[id][i]!] as const);
 /** Those with the camera first. */
 const demos: readonly DemoId[] = [
   'dance',
@@ -42,62 +68,51 @@ const demos: readonly DemoId[] = [
   <div>
     <section class="sec first head">
       <div class="wrap cols">
-        <h1 class="c8">{{ t.hero.title }}</h1>
+        <h1 class="c7">{{ t.hero.title }}</h1>
         <p class="lead end4 low">{{ t.hero.lead }}</p>
+        <nav class="ways" :aria-label="ui.menu.experiences">
+          <a v-for="g in groups" :key="g.id" :href="`#${g.id}`">{{ names[g.id] }}</a>
+        </nav>
       </div>
     </section>
 
-    <div class="six">
-      <article v-for="id in experienceIds" :key="id" class="one" :class="shapes[id]">
-        <FilmView
-          v-if="shapes[id] !== 'plain'"
-          :src="filmOf(id)"
-          :poster="posterOf(id)"
-          :alt="ui.experience[id].name"
-          :shape="id === 'skybound' ? '21 / 9' : '16 / 9'"
-          :sizes="sizes[shapes[id] as keyof typeof sizes]"
-          :first="id === 'skybound'"
-        />
+    <section v-for="g in groups" :id="g.id" :key="g.id" class="group" :class="g.id">
+      <article v-for="[id, shape] in g.of" :key="id" class="one" :class="shape">
+        <div class="film-of">
+          <FilmView
+            :src="filmOf(id)"
+            :poster="posterOf(id)"
+            :alt="ui.experience[id].name"
+            :shape="shape === 'wide' ? '21 / 9' : '16 / 9'"
+            :sizes="sizes[shape]"
+            :first="id === 'cricket'"
+          />
+        </div>
         <div class="says">
-          <div class="stack name">
+          <div class="title">
+            <p v-if="id === g.of[0]![0]" class="kind">{{ names[g.id] }}</p>
             <h2>
               <RouterLink :to="to(experiencePath(id))">{{ ui.experience[id].name }}</RouterLink>
             </h2>
-            <p class="quiet">{{ e[id].category }}</p>
           </div>
-          <div class="stack">
-            <p class="about">{{ e[id].about }}</p>
-            <RouterLink class="link" :to="to(experiencePath(id))"
+          <div class="stack words">
+            <p class="about">{{ id === 'cricket' ? t.cricket : e[id].about }}</p>
+            <p class="quiet">{{ t.table.rows[id][3] }}.</p>
+            <RouterLink class="go" :to="to(experiencePath(id))"
               >{{ t.more }}<span class="hide">: {{ ui.experience[id].name }}</span></RouterLink
             >
           </div>
+          <dl>
+            <div v-for="[name, text] in facts(id)" :key="name">
+              <dt>{{ name }}</dt>
+              <dd>{{ text }}</dd>
+            </div>
+          </dl>
         </div>
       </article>
-    </div>
-
-    <section class="sec on-light">
-      <div class="wrap">
-        <h2 v-reveal>{{ t.table.title }}</h2>
-        <table>
-          <thead>
-            <tr>
-              <th v-for="h in t.table.heads" :key="h" scope="col">{{ h }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="id in experienceIds" :key="id">
-              <th scope="row">{{ ui.experience[id].name }}</th>
-              <td v-for="(c, i) in t.table.rows[id]" :key="i" :data-head="t.table.heads[i + 1]">
-                {{ c }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="small after">{{ t.table.note }}</p>
-      </div>
     </section>
 
-    <section class="sec on-deep">
+    <section class="sec on-white">
       <div class="wrap cols">
         <h2 v-reveal class="c6">{{ t.show.title }}</h2>
         <div class="end5 stack">
@@ -105,11 +120,12 @@ const demos: readonly DemoId[] = [
           <RouterLink class="link" :to="{ path: to('/technology/'), hash: '#exhibition' }">{{
             t.show.go
           }}</RouterLink>
+          <p class="small">{{ t.table.note }}</p>
         </div>
       </div>
     </section>
 
-    <section id="demos" class="sec on-white">
+    <section id="demos" class="sec">
       <div class="wrap cols">
         <div class="c4 stack">
           <h2 v-reveal>{{ t.demos.title }}</h2>
@@ -135,23 +151,35 @@ const demos: readonly DemoId[] = [
 
 <style scoped>
 .head {
-  padding-bottom: clamp(44px, 5vw, 84px);
+  padding-bottom: clamp(32px, 3.4vw, 56px);
 }
 .low {
   align-self: end;
 }
-
-/* The six: across the whole screen with the words beneath, or two thirds with the words beside. */
-.says {
+.ways {
   display: grid;
-  gap: 26px clamp(20px, 3vw, 56px);
-  align-content: center;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 clamp(16px, 2.4vw, 40px);
+  margin-top: clamp(8px, 2vw, 36px);
 }
-.name {
-  gap: 8px;
+.ways a {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font: 500 clamp(18px, 1.7vw, 28px) / 1.3 var(--head);
+  text-decoration: none;
+}
+.ways a:hover {
+  border-top-color: var(--sky);
+}
+
+/* What all six have in common: the name, the words, three facts. */
+.kind {
+  margin-bottom: 14px;
+  color: var(--sky);
+  font: 500 clamp(18px, 1.4vw, 23px) / 1.3 var(--head);
 }
 .one h2 {
-  font-size: clamp(36px, 4.6vw, 76px);
+  font-size: clamp(38px, 5.2vw, 92px);
 }
 .one h2 a {
   text-decoration: none;
@@ -166,105 +194,169 @@ const demos: readonly DemoId[] = [
   font-size: clamp(18px, 1.45vw, 22px);
   line-height: 1.5;
 }
+.words {
+  gap: 16px;
+}
+.words .go {
+  margin-top: 6px;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(16px, 2.4vw, 40px);
+}
+dl div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+dt {
+  color: var(--mute);
+  font-size: 15px;
+  line-height: 1.4;
+}
+dd {
+  font: 500 clamp(16px, 1.2vw, 19px) / 1.4 var(--head);
+}
+
+/* Cricket: the stadium across the whole screen. */
+.whole {
+  display: grid;
+  background: var(--ink);
+}
+.whole .film-of {
+  position: relative;
+  grid-row: 1;
+  grid-column: 1;
+}
 .whole .says {
-  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-row: 2;
+  grid-column: 1;
+  gap: clamp(24px, 2.6vw, 44px) clamp(32px, 5vw, 96px);
+  align-items: end;
+  align-self: end;
   width: min(100% - 2 * var(--gap), var(--wide));
   margin-inline: auto;
-  padding-block: clamp(26px, 3.2vw, 56px) clamp(44px, 5vw, 88px);
+  padding-bottom: clamp(36px, 4vw, 72px);
 }
-:is(.left, .right) {
+.whole dl {
+  grid-column: 1 / -1;
+}
+.whole h2 {
+  font-size: clamp(56px, 6.6vw, 124px);
+  line-height: 1;
+}
+
+/* Wall Volley: the film to the edge of the screen, the words beside it. */
+.beside {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
   background: var(--deep);
 }
-.right {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+.beside .says {
+  display: grid;
+  gap: 26px;
+  align-content: center;
+  padding: clamp(32px, 3.6vw, 68px);
+  padding-right: max(var(--gap), calc((100vw - var(--wide)) / 2));
 }
-/* In line with the words above and below it. */
-.right .says {
-  padding-left: max(var(--gap), (100vw - var(--wide)) / 2);
+:is(.beside, .page, .pair) h2 {
+  font-size: clamp(34px, 3.8vw, 64px);
 }
-.right .film {
+:is(.beside, .page) dl {
+  grid-template-columns: minmax(0, 1fr);
+}
+:is(.beside, .page) dl div {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: 16px;
+  align-items: baseline;
+  padding-block: 11px;
+}
+
+/* Skybound: the words above, the bridge beneath them from edge to edge. */
+.wide {
+  display: grid;
+  padding-top: var(--space);
+}
+.wide .film-of {
   order: 2;
 }
-/* On a wide screen the film is as tall as the words, whatever their length. */
-@media (min-width: 1001px) {
-  :is(.left, .right) .film {
-    aspect-ratio: auto !important;
-    min-height: 36vw;
-  }
+.wide .says {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: clamp(28px, 3vw, 52px) clamp(32px, 5vw, 96px);
+  align-items: end;
+  width: min(100% - 2 * var(--gap), var(--wide));
+  margin: 0 auto clamp(32px, 3.4vw, 56px);
 }
-:is(.left, .right) .says {
-  padding: clamp(32px, 3.6vw, 68px);
+.wide dl {
+  grid-column: 1 / -1;
 }
-:is(.left, .right) h2 {
-  font-size: clamp(32px, 3.3vw, 56px);
+
+/* Brain Jump: a page of a book rather than a stage. */
+.learning {
+  background: var(--paper);
+  color: var(--text);
+  --line: var(--line-light);
+  --mute: var(--mute-light);
 }
-.right {
-  background: var(--ink);
+.learning .kind {
+  color: var(--blue);
 }
-.whole + .left {
-  border-top: 1px solid var(--line);
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(28px, 5vw, 96px);
+  align-items: center;
+  width: min(100% - 2 * var(--gap), var(--wide));
+  margin-inline: auto;
+  padding-block: var(--space);
 }
-/* The two that are drawn for families and schools stand side by side. */
-.six {
+.page .film-of {
+  order: 2;
+}
+.page .says {
+  display: grid;
+  gap: 26px;
+}
+
+/* The two dances side by side, the one with a clip to take home first. */
+.entertainment {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.one {
-  grid-column: 1 / -1;
+.pair {
+  display: grid;
+  grid-template-rows: auto 1fr;
 }
-.half {
-  grid-column: auto;
-  background: var(--deep);
+.pair .says {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 22px;
+  padding: clamp(26px, 2.8vw, 52px) clamp(24px, 3vw, 56px) clamp(48px, 5vw, 88px) var(--gap);
 }
-.half .says {
-  gap: 18px;
-  padding: clamp(26px, 2.8vw, 52px) clamp(24px, 3.6vw, 68px) clamp(36px, 4vw, 72px) var(--gap);
+.pair + .pair .says {
+  padding-inline: clamp(24px, 3vw, 56px) var(--gap);
 }
-.half h2 {
-  font-size: clamp(32px, 3.3vw, 56px);
+.pair .title {
+  display: grid;
+  align-content: end;
 }
-/* The same stage as the one before, so it needs no second film. */
-.plain .says {
-  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-  width: min(100% - 2 * var(--gap), var(--wide));
-  margin-inline: auto;
-  padding-block: clamp(44px, 5vw, 88px);
-}
-.plain h2 {
-  font-size: clamp(32px, 3.3vw, 56px);
-}
-
-table {
-  width: 100%;
-  margin-top: clamp(36px, 4vw, 64px);
-  border-collapse: collapse;
-  text-align: left;
-}
-:is(th, td) {
-  width: 20%;
-  padding: 20px clamp(12px, 1.6vw, 28px) 20px 0;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-}
-thead th {
-  padding-block: 12px;
-  border-bottom: 2px solid var(--text);
-  font-size: 15px;
-  font-weight: 600;
-}
-tbody th {
-  font: 600 clamp(18px, 1.4vw, 22px) / 1.3 var(--head);
-}
-td {
-  color: var(--mute);
-  font-size: 16px;
-  line-height: 1.5;
-}
-.after {
-  max-width: 86ch;
-  margin-top: 24px;
+/* Both begin and end on the same lines. */
+@media (min-width: 800px) {
+  .pair {
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+  }
+  .pair .says {
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+  }
 }
 
 .demos li:last-child {
@@ -295,7 +387,7 @@ td {
 .demos .need {
   grid-row: 1 / span 2;
   grid-column: 2;
-  color: var(--text);
+  color: #cbd5e1;
   font-size: 16px;
   line-height: 1.45;
 }
@@ -303,7 +395,7 @@ td {
   grid-row: 1 / span 2;
   grid-column: 3;
   fill: none;
-  stroke: var(--blue);
+  stroke: var(--sky);
   stroke-width: 2.2;
   transition: transform 0.2s;
 }
@@ -311,66 +403,85 @@ td {
   transform: translateX(5px);
 }
 
-@media (max-width: 1000px) {
-  thead {
-    display: none;
+@media (min-width: 1001px) {
+  /* The batter plays above the words, never behind them. */
+  .whole .says {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+    margin-top: -5vw;
   }
-  tr {
+  /* The button stays clear of the words. */
+  .whole .film-of :deep(button) {
+    top: 24px;
+    right: 24px;
+    bottom: auto;
+  }
+  .whole .film-of::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, var(--ink) 0%, rgb(9 13 23 / 62%) 12%, transparent 30%);
+    content: '';
+  }
+  /* As tall as the words, whatever their length. */
+  .beside .film-of {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 20px;
-    padding-block: 20px;
-    border-top: 1px solid var(--line);
   }
-  tbody tr:last-child {
-    border-bottom: 1px solid var(--line);
+  .beside .film {
+    aspect-ratio: auto !important;
+    min-height: 40vw;
   }
-  :is(th, td) {
-    width: auto;
-    padding: 0;
-    border: 0;
+}
+@media (min-width: 1001px) and (max-width: 1240px) {
+  .whole .says {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   }
-  tbody th {
-    grid-column: 1 / -1;
+}
+@media (max-width: 1000px) {
+  .whole .says {
+    padding-top: 26px;
   }
-  td::before {
-    display: block;
-    color: var(--text);
-    font-size: 15px;
-    font-weight: 600;
-    content: attr(data-head);
+  .whole h2 {
+    font-size: clamp(50px, 9vw, 90px);
   }
-  :is(.left, .right) {
+  :is(.beside, .page) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .right .film {
+  .page .film-of {
     order: 0;
   }
-  :is(.left, .right) .says {
-    padding: 26px var(--gap) 44px;
+  .beside .says {
+    padding: 28px var(--gap) 48px;
+  }
+}
+@media (max-width: 799px) {
+  .entertainment {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pair .says,
+  .pair + .pair .says {
+    padding-inline: var(--gap);
   }
 }
 @media (max-width: 700px) {
-  .whole .film {
+  .ways {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .whole .film,
+  .wide .film {
     aspect-ratio: 4 / 3 !important;
   }
-  :is(.whole, .plain) .says {
+  :is(.whole, .wide) .says {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .one dl {
     grid-template-columns: minmax(0, 1fr);
   }
-  .says {
+  .one dl div {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
     gap: 14px;
-  }
-  .stack {
-    gap: 14px;
-  }
-  .name {
-    gap: 4px;
-  }
-  .half {
-    grid-column: 1 / -1;
-  }
-  .half .says {
-    padding-inline: var(--gap);
+    align-items: baseline;
+    padding-block: 10px;
   }
   .demos a {
     grid-template-columns: minmax(0, 1fr) 24px;

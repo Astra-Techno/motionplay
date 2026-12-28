@@ -1,76 +1,150 @@
 import type { Local } from '../../i18n';
-import type { SolutionText } from '../solution';
+import type { PageFrame } from '../solution';
 
-export const schools: Local<SolutionText> = {
+interface Named {
+  readonly name: string;
+  readonly text: string;
+}
+interface SchoolsText extends PageFrame {
+  /** Three real questions of the activity, one for each age group, to answer on the page. */
+  readonly boards: {
+    readonly title: string;
+    readonly text: string;
+    readonly choose: string;
+    readonly ages: readonly [string, string, string];
+    readonly right: string;
+    readonly wrong: string;
+    readonly hint: string;
+    readonly how: readonly Named[];
+  };
+  readonly teacher: {
+    readonly title: string;
+    readonly text: string;
+    readonly go: string;
+    readonly film: string;
+    readonly points: readonly string[];
+  };
+  readonly visit: {
+    readonly title: string;
+    readonly text: string;
+    readonly steps: readonly (readonly [string, string, string])[];
+    readonly note: string;
+  };
+  readonly more: { readonly title: string; readonly volley: string; readonly dance: string };
+  readonly room: { readonly title: string; readonly rows: readonly (readonly [string, string])[] };
+}
+
+/** As in the software (apps/web/src/games/brain-jump/questions). `right`: which board. */
+export const boardQuestions: readonly {
+  readonly ask: Local<string>;
+  readonly answers: readonly string[];
+  readonly right: number;
+  /** What a screen reader says for a board that shows a shape. */
+  readonly names?: Local<readonly string[]>;
+}[] = [
+  {
+    ask: { en: 'Find the circle!', ta: 'வட்டம் எங்கே?' },
+    answers: ['▲', '●', '■'],
+    right: 1,
+    names: { en: ['Triangle', 'Circle', 'Square'], ta: ['முக்கோணம்', 'வட்டம்', 'சதுரம்'] },
+  },
+  {
+    ask: { en: 'What comes after 8?', ta: '8-க்குப் பிறகு என்ன?' },
+    answers: ['9', '4', '2'],
+    right: 0,
+  },
+  { ask: { en: '15 − 7 = ?', ta: '15 − 7 = ?' }, answers: ['10', '5', '8'], right: 2 },
+];
+
+export const schools: Local<SchoolsText> = {
   en: {
     hero: {
       title: 'Learning that gets the whole class on its feet',
-      lead: 'Maths and language practice in front of an ordinary TV. Questions appear in Tamil or English. Students answer by walking to the right board and raising a hand.',
+      lead: 'Maths and language practice in front of an ordinary TV, answered by walking to the right board and raising a hand.',
       alt: 'A classroom with a learning activity on a large screen',
+      facts: [
+        ['217 questions', 'ready to use, in Tamil and English'],
+        ['3 age groups', 'from three to ten years'],
+        ['3 x 3 metres', 'of free floor in a classroom'],
+        ['No accounts', 'and no pictures of students kept'],
+      ],
     },
-    problem: {
-      title: 'Practice needs repetition. Sitting still does not make it easier.',
-      text: 'Worksheets repeat the same small steps quietly, and attention drifts. Tablets hold attention, but they put every child behind a screen of their own.',
-      answer: 'Here one student moves in front of the screen, and the class calls out its ideas.',
+    boards: {
+      title: 'One question, three boards. Try it.',
+      text: 'On the page you tap a board. In the classroom a student walks to it, while the others call out what they think.',
+      choose: 'Age group',
+      ages: ['3 to 5', '5 to 7', '7 to 10'],
+      right: 'That is the one. In class: a star, and the next question.',
+      wrong: 'Not this one. In class a hint appears, and the student tries again.',
+      hint: 'Choose a board',
+      how: [
+        {
+          name: 'Practice with movement',
+          text: 'Numbers, letters, first words and shapes, repeated standing up instead of on another worksheet.',
+        },
+        {
+          name: 'Everybody takes part',
+          text: 'One student moves, the class thinks along. A round is five questions, so many get a turn in one lesson.',
+        },
+        {
+          name: 'Nobody loses',
+          text: 'There is no clock and no ranking. Seated play is possible too.',
+        },
+      ],
+    },
+    teacher: {
+      title: 'Today’s lesson, in five questions of your own',
+      text: 'Teachers type their questions on this website and open the round in a browser. No program to learn, and nothing to install for it.',
+      go: 'Write a round now',
+      film: 'The learning activity Brain Jump, recorded in the software',
       points: [
-        {
-          name: 'Ready questions',
-          text: '217 on numbers, letters, first words and shapes, in three age groups for kindergarten and primary classes.',
-        },
-        {
-          name: 'Questions from the teacher',
-          text: 'Five of your own, typed on this website in a few minutes, for today’s lesson or for older students.',
-        },
-        {
-          name: 'No loss, no ranking',
-          text: 'A wrong answer brings a hint and another try. Seated play is possible too.',
-        },
-        {
-          name: 'No student accounts',
-          text: 'The camera picture is read on the device and not stored. Neither are names or results.',
-        },
+        'For any subject, also for older students',
+        'In Tamil, in English or both',
+        'The round is a link that you keep and use again',
       ],
     },
-    experiences: {
-      title: 'For the classroom, the hall and annual day',
-      why: [
-        'The core of the package. A round is five questions, so a lesson has room for several students.',
-        'Two-minute rounds for the activity hall, understood after watching once.',
-        'For the stage, and for students who prefer dancing to sport.',
+    visit: {
+      title: 'A demonstration morning at your school',
+      text: 'We bring the equipment. You choose the class and the room.',
+      steps: [
+        ['30 min', 'Set-up', 'Screen, camera and floor line in one classroom.'],
+        ['20 min', 'Teachers first', 'They play a round and look through the questions.'],
+        ['40 min', 'One class', 'A real lesson with your teacher in charge.'],
+        ['30 min', 'Your decision', 'Rooms, timetable, costs, and what you would change.'],
       ],
+      note: 'An example. We fit it to your timetable.',
     },
-    setup: {
-      title: 'A set that fits a classroom',
-      text: 'We propose the {brand} Station. It can stay in one room or move between rooms on a trolley.',
-      alt: 'A television on a stand with a camera beneath it',
+    more: {
+      title: 'The same set serves the sports hall and annual day',
+      volley: 'Two-minute rounds for the activity hall, understood after watching once.',
+      dance: 'For the stage, and for students who prefer dancing to sport.',
+    },
+    offers: {
+      title: 'Four ways to begin',
       rows: [
-        ['Display', 'TV of 43 to 65 inches with an Android TV device'],
-        ['Camera', 'An Android phone on a stand, at chest height'],
-        ['Free floor', 'About 3 by 3 metres without bags and desks; the class stays behind a line'],
-        ['Light', 'From the front, with no bright window behind the student'],
-        [
-          'Network',
-          'Both devices on the same Wi-Fi. The 217 ready questions need no internet; your own five open in a browser',
-        ],
-        ['Supervision', 'A teacher is present and starts the activity with the remote control'],
-      ],
-    },
-    model: {
-      title: 'Ways to begin',
-      lead: 'Proposed models, quoted by the number of rooms and agreed with each school. The licence is in preparation.',
-      rows: [
-        ['School demonstration', 'A visit with equipment, for one class and its teachers'],
+        ['Demonstration', 'A visit with equipment, for one class and its teachers.'],
         [
           'Activity day',
-          'Equipment and an operator for one day and several classes, for example at a science day or summer camp',
+          'Equipment and an operator for several classes, at a science day or summer camp.',
         ],
-        [
-          'Institutional licence',
-          'The software for an agreed number of rooms per school year. Needs Android TV, or an Android TV device on any TV with HDMI, and an Android phone; both Android 8 or newer',
-        ],
+        ['Institutional licence', 'The software for an agreed number of rooms, per school year.'],
         [
           'Complete installation',
-          'Equipment, setup and an introduction for teachers, with the licence',
+          'Equipment, set-up and an introduction for your teachers, with the licence.',
+        ],
+      ],
+    },
+    room: {
+      title: 'What the classroom needs',
+      rows: [
+        ['Display', 'A TV of 43 to 65 inches with Android TV, or with an Android TV device'],
+        ['Camera', 'An Android phone on a stand at chest height; version 8 or newer'],
+        ['Floor', 'About 3 x 3 metres without bags and desks. The class stays behind a line'],
+        ['Light', 'From the front, with no bright window behind the student'],
+        ['Network', 'One Wi-Fi for both devices. The ready questions need no internet'],
+        [
+          'Supervision',
+          'A teacher is present. The set can stay, or move between rooms on a trolley',
         ],
       ],
     },
@@ -83,86 +157,102 @@ export const schools: Local<SolutionText> = {
         },
         {
           q: 'Does it follow our syllabus?',
-          a: 'The ready questions cover general basics and are not tied to a board’s syllabus. Adapting content to a syllabus is something we discuss with each school. A teacher should look through the questions before the first lesson; a formal review is still to come.',
+          a: 'The ready questions cover general basics and are not tied to a board’s syllabus. Please let a teacher look through them before the first lesson. Adapting content to a syllabus is something we discuss with each school.',
         },
         {
-          q: 'Which version would we use?',
-          a: 'Today’s version is a preview build for demonstrations and agreed trials. You see it in your own classroom before you decide.',
+          q: 'What happens with the camera picture?',
+          a: 'It is read on the device in the room and not stored. Names and results are not kept either. We have a ready text for parents.',
         },
       ],
     },
     form: {
       title: 'Request a school demonstration',
-      lead: 'Tell us about the classes and a day that suits you. We plan the visit around your timetable.',
+      lead: 'Tell us about the classes and a day that suits you.',
     },
   },
   ta: {
     hero: {
       title: 'முழு வகுப்பையும் எழுந்து இயங்க வைக்கும் கற்றல்',
-      lead: 'சாதாரண டிவியின் முன் கணித, மொழிப் பயிற்சி. கேள்விகள் தமிழில் அல்லது ஆங்கிலத்தில் தோன்றும். மாணவர்கள் சரியான பலகைக்கு நடந்து சென்று கையை உயர்த்திப் பதிலளிக்கிறார்கள்.',
+      lead: 'சாதாரண டிவியின் முன் கணித, மொழிப் பயிற்சி. மாணவர்கள் சரியான பலகைக்கு நடந்து சென்று கையை உயர்த்திப் பதிலளிக்கிறார்கள்.',
       alt: 'பெரிய திரையில் கற்றல் செயல்பாடு உள்ள வகுப்பறை',
+      facts: [
+        ['217 கேள்விகள்', 'தமிழிலும் ஆங்கிலத்திலும், ஆயத்தமாக'],
+        ['3 வயதுப் பிரிவுகள்', 'மூன்று முதல் பத்து வயது வரை'],
+        ['3 x 3 மீட்டர்', 'வகுப்பறையில் காலி இடம்'],
+        ['கணக்குகள் இல்லை', 'மாணவர்களின் படங்களும் சேமிக்கப்படுவதில்லை'],
+      ],
     },
-    problem: {
-      title: 'பயிற்சிக்கு மீண்டும் மீண்டும் செய்தல் தேவை. அசையாமல் அமர்வது அதை எளிதாக்குவதில்லை.',
-      text: 'பயிற்சித் தாள்களில் அதே சிறு படிகளை அமைதியாகச் செய்யும்போது கவனம் சிதறுகிறது. டேப்லெட்டுகள் கவனத்தை ஈர்க்கின்றன; ஆனால் ஒவ்வொரு குழந்தையையும் தனித் திரைக்குள் அமர்த்திவிடுகின்றன.',
-      answer: 'இங்கே ஒரு மாணவர் திரையின் முன் இயங்குகிறார்; வகுப்பு யோசனை சொல்கிறது.',
+    boards: {
+      title: 'ஒரு கேள்வி, மூன்று பலகைகள். முயன்று பாருங்கள்.',
+      text: 'இந்தப் பக்கத்தில் ஒரு பலகையைத் தட்டுகிறீர்கள். வகுப்பறையில் ஒரு மாணவர் அதை நோக்கி நடக்கிறார்; மற்றவர்கள் தங்கள் யோசனையைச் சொல்கிறார்கள்.',
+      choose: 'வயதுப் பிரிவு',
+      ages: ['3 முதல் 5', '5 முதல் 7', '7 முதல் 10'],
+      right: 'சரி. வகுப்பில்: ஒரு நட்சத்திரம், பிறகு அடுத்த கேள்வி.',
+      wrong: 'இது இல்லை. வகுப்பில் ஒரு குறிப்பு தோன்றும்; மாணவர் மீண்டும் முயல்வார்.',
+      hint: 'ஒரு பலகையைத் தேர்ந்தெடுங்கள்',
+      how: [
+        {
+          name: 'அசைவுடன் பயிற்சி',
+          text: 'எண்கள், எழுத்துகள், முதல் சொற்கள், வடிவங்கள்: இன்னொரு பயிற்சித் தாளுக்குப் பதிலாக, எழுந்து நின்று.',
+        },
+        {
+          name: 'எல்லோரும் பங்கேற்கலாம்',
+          text: 'ஒரு மாணவர் இயங்க, வகுப்பு சேர்ந்து யோசிக்கிறது. ஒரு சுற்று ஐந்து கேள்விகள்; ஒரே பாடவேளையில் பலருக்கு வாய்ப்பு.',
+        },
+        {
+          name: 'யாரும் தோற்பதில்லை',
+          text: 'நேரக் கட்டுப்பாடும் தரவரிசையும் இல்லை. அமர்ந்தபடியும் விளையாடலாம்.',
+        },
+      ],
+    },
+    teacher: {
+      title: 'இன்றைய பாடம், உங்கள் சொந்த ஐந்து கேள்விகளில்',
+      text: 'ஆசிரியர்கள் இந்த இணையதளத்தில் கேள்விகளைத் தட்டச்சு செய்து, சுற்றை உலாவியில் திறக்கலாம். புதிதாக எதையும் கற்கவோ நிறுவவோ தேவையில்லை.',
+      go: 'இப்போதே ஒரு சுற்றை எழுத',
+      film: 'Brain Jump கற்றல் செயல்பாடு, மென்பொருளிலேயே பதிவு செய்யப்பட்டது',
       points: [
-        {
-          name: 'ஆயத்தக் கேள்விகள்',
-          text: 'எண்கள், எழுத்துகள், முதல் சொற்கள், வடிவங்கள் பற்றி 217; மழலையர், தொடக்க வகுப்புகளுக்கு மூன்று வயதுப் பிரிவுகளில்.',
-        },
-        {
-          name: 'ஆசிரியரின் கேள்விகள்',
-          text: 'இன்றைய பாடத்திற்கோ மேல் வகுப்புகளுக்கோ, இந்த இணையதளத்தில் சில நிமிடங்களில் தட்டச்சு செய்யும் ஐந்து சொந்தக் கேள்விகள்.',
-        },
-        {
-          name: 'தோல்வி இல்லை, தரவரிசை இல்லை',
-          text: 'தவறான பதிலுக்கு ஒரு குறிப்பும் இன்னொரு வாய்ப்பும் கிடைக்கும். அமர்ந்தபடியும் விளையாடலாம்.',
-        },
-        {
-          name: 'மாணவர் கணக்குகள் இல்லை',
-          text: 'கேமராப் படம் சாதனத்திலேயே கணிக்கப்படுகிறது; சேமிக்கப்படுவதில்லை. பெயர்களும் முடிவுகளும் அப்படியே.',
-        },
+        'எந்தப் பாடத்திற்கும்; மேல் வகுப்புகளுக்கும்',
+        'தமிழில், ஆங்கிலத்தில், அல்லது இரண்டிலும்',
+        'சுற்று ஓர் இணைப்பாகக் கிடைக்கும்; வைத்திருந்து மீண்டும் பயன்படுத்தலாம்',
       ],
     },
-    experiences: {
-      title: 'வகுப்பறை, அரங்கம், ஆண்டு விழாவிற்கு',
-      why: [
-        'தொகுப்பின் மையம். ஒரு சுற்று ஐந்து கேள்விகள்; ஒரு பாடவேளையில் பல மாணவர்கள் பங்கேற்கலாம்.',
-        'செயல்பாட்டு அரங்கிற்கு இரண்டு நிமிடச் சுற்றுகள்; ஒருமுறை பார்த்தாலே புரிந்துவிடும்.',
-        'மேடைக்கும், விளையாட்டைவிட நடனத்தை விரும்பும் மாணவர்களுக்கும்.',
+    visit: {
+      title: 'உங்கள் பள்ளியில் ஒரு டெமோ காலை',
+      text: 'உபகரணங்களை நாங்கள் கொண்டு வருகிறோம். வகுப்பையும் அறையையும் நீங்கள் தேர்ந்தெடுக்கிறீர்கள்.',
+      steps: [
+        ['30 நிமிடம்', 'அமைத்தல்', 'ஒரு வகுப்பறையில் திரை, கேமரா, தரைக் கோடு.'],
+        ['20 நிமிடம்', 'முதலில் ஆசிரியர்கள்', 'ஒரு சுற்று விளையாடி, கேள்விகளைப் பார்வையிடுகிறார்கள்.'],
+        ['40 நிமிடம்', 'ஒரு வகுப்பு', 'உங்கள் ஆசிரியரின் பொறுப்பில் ஓர் உண்மையான பாடவேளை.'],
+        ['30 நிமிடம்', 'உங்கள் முடிவு', 'அறைகள், கால அட்டவணை, செலவு, நீங்கள் மாற்ற விரும்புபவை.'],
       ],
+      note: 'இது ஓர் எடுத்துக்காட்டு. உங்கள் கால அட்டவணைக்கு ஏற்ப மாற்றுகிறோம்.',
     },
-    setup: {
-      title: 'வகுப்பறைக்குப் பொருந்தும் தொகுப்பு',
-      text: '{brand} Station அமைப்பை முன்மொழிகிறோம். ஒரே அறையில் வைக்கலாம்; தள்ளுவண்டியில் அறைக்கு அறை நகர்த்தலாம்.',
-      alt: 'தாங்கியில் ஒரு டிவியும் அதன் கீழ் கேமராவும்',
+    more: {
+      title: 'அதே தொகுப்பு விளையாட்டு அரங்கிற்கும் ஆண்டு விழாவிற்கும்',
+      volley: 'செயல்பாட்டு அரங்கிற்கு இரண்டு நிமிடச் சுற்றுகள்; ஒருமுறை பார்த்தாலே புரிந்துவிடும்.',
+      dance: 'மேடைக்கும், விளையாட்டைவிட நடனத்தை விரும்பும் மாணவர்களுக்கும்.',
+    },
+    offers: {
+      title: 'தொடங்க நான்கு வழிகள்',
       rows: [
-        ['திரை', 'Android TV சாதனத்துடன் 43 முதல் 65 அங்குல டிவி'],
-        ['கேமரா', 'தாங்கியில் ஓர் Android ஃபோன், மார்பளவு உயரத்தில்'],
-        ['காலி இடம்', 'பைகளும் மேசைகளும் இல்லாமல் சுமார் 3 x 3 மீட்டர்; வகுப்பு ஒரு கோட்டிற்குப் பின்னால் நிற்கும்'],
-        ['வெளிச்சம்', 'முன்பக்கமிருந்து; மாணவருக்குப் பின்னால் பிரகாசமான சன்னல் இல்லாமல்'],
-        [
-          'நெட்வொர்க்',
-          'இரு சாதனங்களும் ஒரே Wi-Fi-இல். 217 ஆயத்தக் கேள்விகளுக்கு இணையம் தேவையில்லை; உங்கள் சொந்த ஐந்து கேள்விகள் உலாவியில் திறக்கும்',
-        ],
-        ['மேற்பார்வை', 'ஆசிரியர் உடனிருந்து, ரிமோட் மூலம் செயல்பாட்டைத் தொடங்குவார்'],
-      ],
-    },
-    model: {
-      title: 'தொடங்கும் வழிகள்',
-      lead: 'முன்மொழியப்படும் மாதிரிகள்; அறைகளின் எண்ணிக்கைக்கு ஏற்ப ஒவ்வொரு பள்ளியுடனும் பேசி முடிவு செய்யப்படும். உரிமம் தயாரிப்பில் உள்ளது.',
-      rows: [
-        ['பள்ளி டெமோ', 'உபகரணங்களுடன் ஒரு வருகை; ஒரு வகுப்பிற்கும் அதன் ஆசிரியர்களுக்கும்'],
+        ['டெமோ', 'உபகரணங்களுடன் ஒரு வருகை; ஒரு வகுப்பிற்கும் அதன் ஆசிரியர்களுக்கும்.'],
         [
           'செயல்பாட்டு நாள்',
-          'ஒரு நாளுக்கு உபகரணங்களும் ஆபரேட்டரும், பல வகுப்புகளுக்கு; உதாரணமாக அறிவியல் நாளில் அல்லது கோடை முகாமில்',
+          'பல வகுப்புகளுக்கு உபகரணங்களும் ஆபரேட்டரும்; அறிவியல் நாளில் அல்லது கோடை முகாமில்.',
         ],
-        [
-          'நிறுவன உரிமம்',
-          'ஒப்புக்கொண்ட அறைகளுக்கு, கல்வியாண்டு அடிப்படையில் மென்பொருள். தேவையானவை: Android TV, அல்லது HDMI உள்ள எந்த டிவியிலும் ஓர் Android TV சாதனம்; ஓர் Android ஃபோன்; இரண்டிலும் Android 8 அல்லது புதியது',
-        ],
-        ['முழுமையான நிறுவல்', 'உபகரணங்கள், அமைத்தல், ஆசிரியர்களுக்கான அறிமுகம்; உரிமத்துடன்'],
+        ['நிறுவன உரிமம்', 'ஒப்புக்கொண்ட எண்ணிக்கையிலான அறைகளுக்கு, கல்வியாண்டு அடிப்படையில் மென்பொருள்.'],
+        ['முழுமையான நிறுவல்', 'உபகரணங்கள், அமைத்தல், ஆசிரியர்களுக்கான அறிமுகம்; உரிமத்துடன்.'],
+      ],
+    },
+    room: {
+      title: 'வகுப்பறையில் தேவையானவை',
+      rows: [
+        ['திரை', '43 முதல் 65 அங்குல Android TV, அல்லது Android TV சாதனம் இணைத்த டிவி'],
+        ['கேமரா', 'தாங்கியில் மார்பளவு உயரத்தில் ஓர் Android ஃபோன்; பதிப்பு 8 அல்லது புதியது'],
+        ['தரை', 'பைகளும் மேசைகளும் இல்லாமல் சுமார் 3 x 3 மீட்டர். வகுப்பு ஒரு கோட்டிற்குப் பின்னால்'],
+        ['வெளிச்சம்', 'முன்பக்கமிருந்து; மாணவருக்குப் பின்னால் பிரகாசமான சன்னல் இல்லாமல்'],
+        ['நெட்வொர்க்', 'இரு சாதனங்களுக்கும் ஒரே Wi-Fi. ஆயத்தக் கேள்விகளுக்கு இணையம் தேவையில்லை'],
+        ['மேற்பார்வை', 'ஆசிரியர் உடனிருப்பார். தொகுப்பை ஒரே அறையில் வைக்கலாம், அல்லது தள்ளுவண்டியில் நகர்த்தலாம்'],
       ],
     },
     faq: {
@@ -174,17 +264,17 @@ export const schools: Local<SolutionText> = {
         },
         {
           q: 'எங்கள் பாடத்திட்டத்தைப் பின்பற்றுகிறதா?',
-          a: 'ஆயத்தக் கேள்விகள் பொதுவான அடிப்படைகளைப் பற்றியவை; எந்த வாரியத்தின் பாடத்திட்டத்துடனும் இணைக்கப்படவில்லை. பாடத்திட்டத்திற்கு ஏற்ப மாற்றுவது பற்றி ஒவ்வொரு பள்ளியுடனும் பேசலாம். முதல் பாடவேளைக்கு முன் ஓர் ஆசிரியர் கேள்விகளைப் பார்வையிட வேண்டும்; முறையான சரிபார்ப்பு இனிமேல்தான் நடைபெறும்.',
+          a: 'ஆயத்தக் கேள்விகள் பொதுவான அடிப்படைகளைப் பற்றியவை; எந்த வாரியத்தின் பாடத்திட்டத்துடனும் இணைக்கப்படவில்லை. முதல் பாடவேளைக்கு முன் ஓர் ஆசிரியர் அவற்றைப் பார்வையிட வேண்டும். பாடத்திட்டத்திற்கு ஏற்ப மாற்றுவது பற்றி ஒவ்வொரு பள்ளியுடனும் பேசலாம்.',
         },
         {
-          q: 'எந்தப் பதிப்பைப் பயன்படுத்துவோம்?',
-          a: 'இன்றைய பதிப்பு டெமோக்களுக்கும் ஒப்புக்கொண்ட சோதனைகளுக்குமான முன்னோட்டப் பதிப்பு. முடிவு செய்யும் முன் உங்கள் வகுப்பறையிலேயே அதைப் பார்க்கலாம்.',
+          q: 'கேமராப் படம் என்ன ஆகிறது?',
+          a: 'அறையில் உள்ள சாதனத்திலேயே கணிக்கப்படுகிறது; சேமிக்கப்படுவதில்லை. பெயர்களும் முடிவுகளும் சேமிக்கப்படுவதில்லை. பெற்றோருக்கான ஆயத்த அறிவிப்பு எங்களிடம் உள்ளது.',
         },
       ],
     },
     form: {
       title: 'பள்ளி டெமோ கேளுங்கள்',
-      lead: 'வகுப்புகள், வசதியான நாள் பற்றிச் சொல்லுங்கள். உங்கள் கால அட்டவணைக்கு ஏற்ப வருகையைத் திட்டமிடுகிறோம்.',
+      lead: 'வகுப்புகள், வசதியான நாள் பற்றிச் சொல்லுங்கள்.',
     },
   },
 };

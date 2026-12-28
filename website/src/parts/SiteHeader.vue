@@ -5,7 +5,14 @@ import { RouterLink, useRoute } from 'vue-router';
 import { experienceIds, experiencePath, posterOf } from '../experiences';
 import { langs, languages } from '../i18n';
 import { picture } from '../media';
-import { contactPath, partnerIds, partnerPath, solutionIds, solutionPath } from '../nav';
+import {
+  contactPath,
+  partnerIds,
+  partnerPath,
+  solutionIds,
+  solutionPath,
+  type PartnerId,
+} from '../nav';
 import { settings } from '../settings';
 import { useSite } from '../site';
 import BrandMark from './BrandMark.vue';
@@ -14,11 +21,20 @@ const { ui, to, as, lang } = useSite();
 const route = useRoute();
 type Panel = 'solutions' | 'experiences' | 'business';
 const open = ref<Panel | null>(null);
-const small = ref(false);
+const folded = ref(false);
 const solid = ref(false);
 const bar = ref<HTMLElement | null>(null);
 const shown = ref<string>('');
 
+const small = (name: string) => picture(name)?.small ?? picture(name)?.src;
+/** Beside the entry that is pointed at. Pages may show other ones. */
+const partnerImage: Readonly<Record<PartnerId, string>> = {
+  'event-partner': 'scene-events',
+  operator: 'scene-play-areas',
+  distributor: 'config-arena',
+  installation: 'config-mega',
+  international: 'hero',
+};
 const panels = computed(() => ({
   solutions: {
     path: '/solutions/',
@@ -29,12 +45,9 @@ const panels = computed(() => ({
         id,
         path: solutionPath(id),
         ...ui.value.solution[id],
-        image: picture(`scene-${id}`)?.set?.split(' ')[0],
+        image: small(`scene-${id}`),
       })),
-    more: [
-      { path: '/solutions/', name: ui.value.menu.allSolutions },
-      { path: '/hardware/', name: ui.value.menu.hardware },
-    ],
+    more: [{ path: '/solutions/', name: ui.value.menu.allSolutions }],
   },
   experiences: {
     path: '/experiences/',
@@ -45,27 +58,26 @@ const panels = computed(() => ({
       ...ui.value.experience[id],
       image: posterOf(id).set?.split(' ')[0] ?? posterOf(id).src,
     })),
-    more: [
-      { path: '/experiences/', name: ui.value.menu.allExperiences },
-      { path: '/experiences/#demos', name: ui.value.foot.demos },
-    ],
+    more: [{ path: '/experiences/', name: ui.value.menu.allExperiences }],
   },
   business: {
     path: '/business/',
     title: ui.value.menu.business,
     items: [
-      { id: 'start', path: '/business/', ...ui.value.menu.start, image: undefined },
+      { id: 'start', path: '/business/', ...ui.value.menu.start, image: small('business') },
       ...partnerIds.map((id) => ({
         id,
         path: partnerPath(id),
         ...ui.value.partner[id],
-        image: undefined,
+        image: small(partnerImage[id]),
       })),
     ],
     more: [{ path: '/business/calculator/', name: ui.value.menu.calculator.name }],
   },
 }));
 const order: readonly Panel[] = ['solutions', 'experiences', 'business'];
+/** Entries without a panel. */
+const plain = ['technology', 'hardware', 'about'] as const;
 const now = computed(() => (open.value ? panels.value[open.value] : null));
 const image = computed(
   () => now.value?.items.find((i) => i.id === shown.value)?.image ?? now.value?.items[0]?.image,
@@ -75,34 +87,41 @@ function toggle(p: Panel) {
   open.value = open.value === p ? null : p;
   shown.value = '';
 }
+/** Arrow down goes into the panel. */
+async function enter(p: Panel) {
+  open.value = p;
+  shown.value = '';
+  await nextTick();
+  bar.value?.querySelector<HTMLElement>('.panel a')?.focus();
+}
 function closeAll() {
   open.value = null;
-  small.value = false;
+  folded.value = false;
 }
 async function escape() {
   const from = open.value;
-  if (from && !small.value) {
+  if (from && !folded.value) {
     open.value = null;
     await nextTick();
     bar.value?.querySelector<HTMLElement>(`[data-panel="${from}"]`)?.focus();
-  } else if (small.value) {
+  } else if (folded.value) {
     closeAll();
     await nextTick();
     bar.value?.querySelector<HTMLElement>('.burger')?.focus();
   }
 }
 const outside = (e: Event) => {
-  if (!bar.value?.contains(e.target as Node) && !small.value) open.value = null;
+  if (!bar.value?.contains(e.target as Node) && !folded.value) open.value = null;
 };
 /** Safari leaves the focus where it was when a button is clicked: so the whole page listens. */
 const keys = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && (open.value || small.value)) void escape();
+  if (e.key === 'Escape' && (open.value || folded.value)) void escape();
 };
 /** On a tablet that is turned the wide menu comes back, and the small one has nothing to close it. */
 let burger: ResizeObserver | undefined;
 const scrolled = () => (solid.value = scrollY > 24);
 watch(() => route.fullPath, closeAll);
-watch(small, (on) => {
+watch(folded, (on) => {
   document.documentElement.style.overflow = on ? 'hidden' : '';
   // The page behind it cannot be reached by keyboard meanwhile.
   for (const part of document.querySelectorAll<HTMLElement>('#app > main, #app > footer'))
@@ -114,7 +133,7 @@ onMounted(() => {
   document.addEventListener('pointerdown', outside);
   document.addEventListener('keydown', keys);
   const button = bar.value!.querySelector<HTMLElement>('.burger')!;
-  burger = new ResizeObserver(() => small.value && !button.offsetWidth && closeAll());
+  burger = new ResizeObserver(() => folded.value && !button.offsetWidth && closeAll());
   burger.observe(button);
 });
 onBeforeUnmount(() => {
@@ -128,9 +147,11 @@ onBeforeUnmount(() => {
 <template>
   <header
     ref="bar"
-    :class="{ solid: solid || open || small }"
+    :class="{ solid: solid || open || folded }"
     @click="($event.target as Element).closest('a') && closeAll()"
-    @focusout="!small && $event.relatedTarget && outside({ target: $event.relatedTarget } as never)"
+    @focusout="
+      !folded && $event.relatedTarget && outside({ target: $event.relatedTarget } as never)
+    "
   >
     <div class="wrap bar">
       <RouterLink class="brand" :to="to('/')" :aria-label="settings.brand.name">
@@ -139,29 +160,20 @@ onBeforeUnmount(() => {
 
       <nav class="wide" :aria-label="ui.menu.label">
         <button
-          v-for="p in order.slice(0, 2)"
+          v-for="p in order"
           :key="p"
           type="button"
           :data-panel="p"
           :aria-expanded="open === p"
           :class="{ here: route.path.includes(panels[p].path) }"
           @click="toggle(p)"
+          @keydown.down.prevent="enter(p)"
         >
           {{ panels[p].title }}
         </button>
-        <RouterLink :to="to('/technology/')" active-class="here">{{
-          ui.menu.technology
+        <RouterLink v-for="p in plain" :key="p" :to="to(`/${p}/`)" active-class="here">{{
+          ui.menu[p]
         }}</RouterLink>
-        <button
-          type="button"
-          data-panel="business"
-          :aria-expanded="open === 'business'"
-          :class="{ here: route.path.includes('/business/') }"
-          @click="toggle('business')"
-        >
-          {{ ui.menu.business }}
-        </button>
-        <RouterLink :to="to('/about/')" active-class="here">{{ ui.menu.about }}</RouterLink>
       </nav>
 
       <div class="right">
@@ -181,20 +193,20 @@ onBeforeUnmount(() => {
         <button
           class="burger"
           type="button"
-          :aria-expanded="small"
-          :aria-label="small ? ui.menu.close : ui.menu.open"
-          @click="small = !small"
+          :aria-expanded="folded"
+          :aria-label="folded ? ui.menu.close : ui.menu.open"
+          @click="folded = !folded"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path :d="small ? 'M5 5l14 14M19 5L5 19' : 'M2 8h20M2 16h20'" />
+            <path :d="folded ? 'M5 5l14 14M19 5L5 19' : 'M2 8h20M2 16h20'" />
           </svg>
         </button>
       </div>
     </div>
 
     <!-- Computer: the panel beneath the bar. -->
-    <div v-if="now && !small" class="panel">
-      <div class="wrap inside" :class="{ words: !image }">
+    <div v-if="now && !folded" class="panel">
+      <div class="wrap inside">
         <ul>
           <li v-for="i in now.items" :key="i.id">
             <RouterLink :to="to(i.path)" @pointerenter="shown = i.id" @focus="shown = i.id">
@@ -205,7 +217,7 @@ onBeforeUnmount(() => {
         </ul>
         <div class="side">
           <img v-if="image" :src="image" alt="" />
-          <RouterLink v-for="m in now.more" :key="m.path" class="link" :to="to(m.path)">{{
+          <RouterLink v-for="m in now.more" :key="m.path" class="go" :to="to(m.path)">{{
             m.name
           }}</RouterLink>
         </div>
@@ -213,7 +225,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Phone: everything one below the other. -->
-    <nav v-if="small" class="small-menu" :aria-label="ui.menu.label">
+    <nav v-if="folded" class="small-menu" :aria-label="ui.menu.label">
       <template v-for="p in order" :key="p">
         <button type="button" :aria-expanded="open === p" @click="toggle(p)">
           {{ panels[p].title }}
@@ -225,10 +237,8 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </template>
-      <RouterLink :to="to('/technology/')">{{ ui.menu.technology }}</RouterLink>
-      <RouterLink :to="to('/about/')">{{ ui.menu.about }}</RouterLink>
+      <RouterLink v-for="p in plain" :key="p" :to="to(`/${p}/`)">{{ ui.menu[p] }}</RouterLink>
       <div class="foot">
-        <RouterLink class="btn" :to="to(contactPath('demo'))">{{ ui.menu.demo }}</RouterLink>
         <RouterLink class="btn line" :to="to('/download/')">{{ ui.menu.download }}</RouterLink>
         <p class="tongues">
           <RouterLink
@@ -274,7 +284,7 @@ header {
 .wide {
   display: flex;
   align-items: center;
-  gap: clamp(16px, 1.9vw, 34px);
+  gap: clamp(14px, 1.6vw, 32px);
 }
 .wide :is(a, button) {
   position: relative;
@@ -349,29 +359,40 @@ svg {
 }
 .inside {
   display: grid;
-  grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
-  gap: clamp(28px, 4vw, 72px);
-  padding-block: 40px 52px;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: clamp(28px, 5vw, 96px);
+  padding-block: 32px 44px;
 }
 .panel ul {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: clamp(28px, 4vw, 72px);
+  column-gap: clamp(28px, 3vw, 56px);
   align-content: start;
+}
+.panel li:nth-child(-n + 2) a {
+  border-top-color: transparent;
 }
 .panel li a {
   display: grid;
   gap: 4px;
   height: 100%;
-  padding-block: 18px;
+  padding-block: 20px;
   border-top: 1px solid var(--line);
   text-decoration: none;
 }
-.panel li a:hover {
-  border-color: var(--sky);
-}
 .panel b {
-  font: 600 20px/1.25 var(--head);
+  font: 500 22px/1.25 var(--head);
+  letter-spacing: -0.015em;
+  text-decoration: underline 2px transparent;
+  text-underline-offset: 6px;
+  transition: text-decoration-color 0.18s;
+}
+.panel li a:is(:hover, :focus-visible, [aria-current='page']) b {
+  text-decoration-color: var(--sky);
+}
+:lang(ta) .panel b {
+  font-size: 19px;
+  letter-spacing: 0;
 }
 .panel li span {
   color: var(--mute);
@@ -386,9 +407,9 @@ svg {
 }
 .side img {
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   object-fit: cover;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .small-menu {
   display: grid;
@@ -448,7 +469,7 @@ svg {
   gap: 12px;
   padding-top: 28px;
 }
-@media (max-width: 1360px) {
+@media (max-width: 1420px) {
   .download {
     display: none;
   }
@@ -457,7 +478,7 @@ svg {
   font-size: 15px;
 }
 /* Tamil words are longer. */
-@media (max-width: 1680px) {
+@media (max-width: 1760px) {
   :lang(ta) .download {
     display: none;
   }
@@ -468,7 +489,7 @@ svg {
     font-size: 13px;
   }
 }
-@media (max-width: 1180px) {
+@media (max-width: 1230px) {
   .wide,
   .panel {
     display: none;
@@ -481,7 +502,7 @@ svg {
     display: block;
   }
 }
-@media (max-width: 1270px) {
+@media (max-width: 1430px) {
   :lang(ta) :is(.wide, .panel) {
     display: none;
   }

@@ -82,11 +82,14 @@ plus the headers written in `public/.htaccess`. This has not been tried.
 3. Sign in as an owner. If the tables need a step, the dashboard shows only that, with a button
    (or `php bin/tables.php`). The website goes on taking enquiries meanwhile.
 
+   Step 003 (quick enquiries) adds two columns to the enquiries and changes nothing that is there.
+
 ## 4. Back to the version before
 
 1. Put back the folders you copied.
-2. If the tables had a step: `php bin/tables.php back` takes the newest one back. It **deletes the
-   tables of that step** and asks before. Safer: import the database copy in phpMyAdmin. Enquiries that
+2. If the tables had a step: `php bin/tables.php back` takes the newest one back. It **deletes what
+   that step added, with all it holds**, and asks before. (Step 003 back: the enquiries stay, only the marks
+   "Quick" and the installation go.) Safer: import the database copy in phpMyAdmin. Enquiries that
    came after the copy are then missing, so export them first (Enquiries, Export).
 
 ## 5. Who may do what

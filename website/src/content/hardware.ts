@@ -36,8 +36,8 @@ export const partKeys = ['camera', 'processing', 'sound', 'light', 'transport', 
 type PartKey = (typeof partKeys)[number];
 
 interface HardwareText {
-  readonly hero: { title: string; lead: string; go: string };
-  readonly choose: string;
+  readonly hero: { title: string; lead: string; go: string; scale: string };
+  readonly inside: { title: string; lead: string };
   readonly plan: {
     readonly title: string;
     readonly metre: string;
@@ -51,7 +51,7 @@ interface HardwareText {
     readonly plain: string;
   };
   /** Space, display, power and setup are named in content/home.ts and in the settings. */
-  readonly rows: Readonly<Record<PartKey, string>>;
+  readonly rows: Readonly<Record<PartKey | 'installs', string>>;
   /** `installs` goes on from the setup of content/home.ts. */
   readonly of: Readonly<Record<ConfigId, Record<PartKey | 'title' | 'installs', string>>>;
   readonly note: string;
@@ -71,8 +71,12 @@ export const hardware: Local<HardwareText> = {
       title: 'Three configurations, planned around your floor',
       lead: 'Screen, camera, processing device and free space: the same four parts in a classroom and in a mall, only larger. One person plays at a time in all three.',
       go: 'Ask for a quotation',
+      scale: 'All three to the same scale. The blue line is the screen, the dot the player.',
     },
-    choose: 'Choose a configuration',
+    inside: {
+      title: 'What stands where, and what is inside',
+      lead: 'Example floor plans seen from above, and the parts that belong to them.',
+    },
     plan: {
       title: 'Example floor plan, seen from above',
       metre: 'm',
@@ -91,6 +95,7 @@ export const hardware: Local<HardwareText> = {
       sound: 'Sound',
       light: 'Light',
       transport: 'Transport',
+      installs: 'Set up by',
     },
     of: {
       station: {
@@ -173,7 +178,7 @@ export const hardware: Local<HardwareText> = {
     },
     form: {
       title: 'Ask for a quotation',
-      lead: 'Tell us the size of the space, how it is lit and what you plan to do there.',
+      lead: 'The price depends on the display, on what you already own and on the place. Tell us its size, how it is lit and what you plan to do there.',
     },
   },
   ta: {
@@ -181,8 +186,12 @@ export const hardware: Local<HardwareText> = {
       title: 'உங்கள் தளத்திற்கு ஏற்பத் திட்டமிடப்படும் மூன்று அமைப்புகள்',
       lead: 'திரை, கேமரா, கணிப்புச் சாதனம், காலி இடம்: வகுப்பறையிலும் வணிக வளாகத்திலும் இந்த நான்கும் ஒன்றே; அளவு மட்டுமே மாறும். மூன்றிலும் ஒரு நேரத்தில் ஒருவர் விளையாடலாம்.',
       go: 'விலைப்புள்ளி கேட்க',
+      scale: 'மூன்றும் ஒரே அளவுகோலில். நீலக் கோடு திரை, புள்ளி விளையாடுபவர்.',
     },
-    choose: 'ஓர் அமைப்பைத் தேர்ந்தெடுங்கள்',
+    inside: {
+      title: 'எது எங்கே நிற்கும், உள்ளே என்ன இருக்கும்',
+      lead: 'மேலிருந்து பார்த்த மாதிரித் தள வரைபடங்களும், அவற்றிற்கான பாகங்களும்.',
+    },
     plan: {
       title: 'மாதிரித் தள வரைபடம், மேலிருந்து',
       metre: 'மீ',
@@ -201,6 +210,7 @@ export const hardware: Local<HardwareText> = {
       sound: 'ஒலி',
       light: 'வெளிச்சம்',
       transport: 'எடுத்துச் செல்ல',
+      installs: 'நிறுவுபவர்',
     },
     of: {
       station: {
@@ -286,7 +296,7 @@ export const hardware: Local<HardwareText> = {
     },
     form: {
       title: 'விலைப்புள்ளி கேளுங்கள்',
-      lead: 'இடத்தின் அளவு, வெளிச்சம், அங்கு நீங்கள் செய்ய நினைப்பது பற்றிச் சொல்லுங்கள்.',
+      lead: 'திரை, உங்களிடம் ஏற்கனவே உள்ளவை, இடம் ஆகியவற்றைப் பொறுத்து விலை அமையும். இடத்தின் அளவு, வெளிச்சம், அங்கு நீங்கள் செய்ய நினைப்பது பற்றிச் சொல்லுங்கள்.',
     },
   },
 };
