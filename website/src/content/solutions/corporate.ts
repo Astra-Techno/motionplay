@@ -1,88 +1,131 @@
 import type { Local } from '../../i18n';
-import type { SolutionText } from '../solution';
+import type { PageFrame } from '../solution';
 
-export const corporate: Local<SolutionText> = {
+interface CorporateText extends PageFrame {
+  /** Three ways to play it at work, compared line by line. */
+  readonly formats: {
+    readonly title: string;
+    readonly lines: readonly [string, string, string, string];
+    readonly of: readonly {
+      readonly name: string;
+      readonly text: string;
+      readonly facts: readonly [string, string, string, string];
+    }[];
+  };
+  readonly battle: {
+    readonly title: string;
+    readonly text: string;
+    readonly teams: readonly [string, string];
+    readonly round: string;
+    readonly total: string;
+    readonly note: string;
+    readonly alt: string;
+  };
+  readonly booth: {
+    readonly title: string;
+    readonly text: string;
+    readonly steps: readonly (readonly [string, string])[];
+    readonly go: string;
+  };
+  readonly more: {
+    readonly title: string;
+    readonly cricket: string;
+    readonly dance: string;
+    readonly quiz: { readonly name: string; readonly text: string; readonly go: string };
+  };
+  readonly desk: {
+    readonly title: string;
+    readonly rows: readonly (readonly [string, string])[];
+  };
+}
+
+/** Points of six rounds, three for each team: made up, and said so beneath. */
+export const battleRounds: readonly (readonly [number, number])[] = [
+  [18, 12],
+  [9, 21],
+  [23, 16],
+];
+
+export const corporate: Local<CorporateText> = {
   en: {
     hero: {
       title: 'A company tournament, held in the canteen',
       lead: 'Colleagues bat, rally and dance in front of a screen while their teams cheer. For team days, office events and exhibition booths.',
       alt: 'An office lounge with colleagues around an interactive game',
+      facts: [
+        ['One hour', 'for twenty colleagues, one turn each'],
+        ['No kit', 'nobody changes clothes or prepares'],
+        ['Its own network', 'and no software on company computers'],
+        ['Nothing stored', 'of the camera picture'],
+      ],
     },
-    problem: {
-      title: 'The same people sign up for the sports day every year.',
-      text: 'A match needs a ground, a free day and colleagues who already like sport. Everybody else watches from the edge, or stays at the desk.',
-      answer:
-        'Here nobody changes clothes or prepares. A turn is over in a minute or two, and accounts can beat engineering.',
-      points: [
+    formats: {
+      title: 'Choose the format, we bring the set',
+      lines: ['Time', 'People', 'Space', 'You take home'],
+      of: [
         {
-          name: 'Team building',
-          text: 'In Wall Volley two teams send a different player each time, and their points are added up.',
-        },
-        {
-          name: 'Corporate competitions',
+          name: 'Lunch-break cup',
           text: 'Cricket rounds over several lunch breaks, with the final at the annual day.',
+          facts: ['Four breaks of 40 minutes', 'Teams of departments', 'A corner of 3 x 3 m', 'A table of all departments'],
         },
         {
-          name: 'Exhibition booths',
+          name: 'Team evening',
+          text: 'A contest first, dancing later. An operator runs the set, your host calls the teams.',
+          facts: ['Half a day', '20 to 60 taking part', 'A canteen of 5 x 6 m that can be darkened', 'A shared story'],
+        },
+        {
+          name: 'Exhibition booth',
           text: 'A visitor plays under your logo while your colleague talks with the person who came along.',
-        },
-        {
-          name: 'A quiz of your own',
-          text: 'Five questions written on this website, answered by walking to the right board.',
+          facts: ['All days of the fair', 'One visitor at a time', '3 x 3 m with a large TV', 'Rounds counted, no names kept'],
         },
       ],
     },
-    experiences: {
-      title: 'Cricket, volleyball and dance for the whole team',
-      why: [
-        'The contest that needs the least explanation. A sheet at the end shows how each of the six balls was timed.',
-        'A quiet beginner’s points count as much as those of the office champion.',
-        'For the later part of the evening. The audience looks at the character, which makes the first step easier.',
-      ],
+    battle: {
+      title: 'Accounts can beat engineering',
+      text: 'In Wall Volley two teams send a different player each round and their points are added up. A quiet beginner’s points count as much as those of the office champion.',
+      teams: ['Accounts', 'Engineering'],
+      round: 'Round',
+      total: 'Total',
+      note: 'Example of a result after three rounds for each team.',
+      alt: 'Wall Volley, recorded in the software: a player returns a ball against a wall of light',
     },
-    setup: {
-      title: 'In the canteen, the lobby or on the stand',
-      text: 'We propose the {brand} Arena for a canteen or an auditorium that can be darkened, confirmed after a check of your room. A bright booth or a lobby calls for a large TV.',
-      alt: 'A free-standing projection screen with a projector and a camera',
+    booth: {
+      title: 'On the booth, it runs without a host at the controls',
+      text: 'Your event name and logo stay on the screen all day. One person watches the floor and talks.',
+      steps: [
+        ['It plays by itself', 'The experiences you choose are shown in turn.'],
+        ['A visitor steps in', 'The game notices and explains itself.'],
+        ['One round', 'A minute or two, with friends filming.'],
+        ['The next one', 'The best scores of the day stay on the screen.'],
+      ],
+      go: 'How exhibition mode works',
+    },
+    more: {
+      title: 'For the ones who never sign up for sports day',
+      cricket: 'Six balls. A sheet at the end shows how each one was timed.',
+      dance: 'The audience looks at the character, which makes the first step easier.',
+      quiz: {
+        name: 'A quiz about your own company',
+        text: 'Write five questions on this website. Colleagues answer by walking to the right board.',
+        go: 'Write the questions',
+      },
+    },
+    desk: {
+      title: 'For purchasing, IT and safety',
       rows: [
-        ['Display', 'Projection of 100 to 150 inches, or a TV of up to 65 inches'],
-        [
-          'Room',
-          'About 5 by 6 metres for projection, 3 by 3 for a TV, high enough to jump with raised arms',
-        ],
-        ['Time', 'About an hour for twenty colleagues with one turn each'],
-        [
-          'Noise',
-          'The loudspeakers can be kept low, cheering cannot. Choose a room away from meetings',
-        ],
-        [
-          'IT and data',
-          'Its own router, no software on company computers, no camera picture stored',
-        ],
-        ['People', 'An operator runs the set. One person from your side calls the teams'],
-        [
-          'Taking part',
-          'Voluntary, in flat shoes. Anyone who is unwell, injured or advised against exercise keeps the score',
-        ],
+        ['Offer', 'In writing, with everything your purchasing department needs'],
+        ['IT and data', 'The set brings its own router. No accounts, no company computers, no camera picture stored'],
+        ['Room', 'High enough to jump with raised arms, and away from meetings: cheering cannot be turned down'],
+        ['Taking part', 'Voluntary, in flat shoes. Anyone unwell, injured or advised against exercise keeps the score'],
       ],
     },
-    model: {
+    offers: {
       title: 'For one afternoon or for the whole year',
-      lead: 'Proposed models, with a written offer that your purchasing department can use. The licence for permanent use is in preparation.',
       rows: [
-        [
-          'Team event',
-          'A set and an operator for half a day or a day, with a timetable for the teams',
-        ],
-        [
-          'Competition series',
-          'Several dates at one office or at several, with the same games and rules',
-        ],
-        [
-          'Booth attraction',
-          'A set for the days of the fair, with a loop that changes games by itself',
-        ],
-        ['Recreation room', 'A TV station that stays, with a licence for use by your own staff'],
+        ['Team event', 'A set and an operator for half a day or a day, with a timetable for the teams.'],
+        ['Competition series', 'Several dates at one office or at several, with the same rules.'],
+        ['Booth attraction', 'A set for the days of the fair, under your name.'],
+        ['Recreation room', 'A TV station that stays, with a licence for your own staff.'],
       ],
     },
     faq: {
@@ -100,15 +143,11 @@ export const corporate: Local<SolutionText> = {
           q: 'Can we give a valuable prize to the best score?',
           a: 'We advise against tying a large prize to one score. Light, position and camera affect how well a movement is read. For a serious final, give everybody the same place and more than one attempt.',
         },
-        {
-          q: 'Which version would we use?',
-          a: 'Today’s version is a preview build for demonstrations and agreed trials. You see it in the room of your event, or in one like it, before you announce anything.',
-        },
       ],
     },
     form: {
       title: 'Plan a team event',
-      lead: 'Tell us the occasion, the number of colleagues, the room and some possible dates. We suggest games, a timetable and the right size of screen.',
+      lead: 'Tell us the occasion, the number of colleagues, the room and some possible dates.',
     },
   },
   ta: {
@@ -116,76 +155,80 @@ export const corporate: Local<SolutionText> = {
       title: 'அலுவலக உணவகத்திலேயே ஒரு நிறுவனப் போட்டி',
       lead: 'சக ஊழியர்கள் திரையின் முன் கிரிக்கெட், வாலிபால், நடனம் ஆட, அவரவர் குழு உற்சாகப்படுத்துகிறது. குழு நாட்கள், அலுவலக விழாக்கள், கண்காட்சி அரங்குகளுக்கு.',
       alt: 'ஊடாடும் விளையாட்டைச் சுற்றி நிற்கும் அலுவலக ஊழியர்கள்',
+      facts: [
+        ['ஒரு மணி நேரம்', 'இருபது பேருக்கு, ஆளுக்கு ஒரு சுற்று'],
+        ['தனி உடை வேண்டாம்', 'தயாரிப்பும் தேவையில்லை'],
+        ['தனி நெட்வொர்க்', 'நிறுவனக் கணினிகளில் மென்பொருள் இல்லை'],
+        ['எதுவும் சேமிக்கப்படுவதில்லை', 'கேமராப் படத்திலிருந்து'],
+      ],
     },
-    problem: {
-      title: 'ஒவ்வோர் ஆண்டும் விளையாட்டு நாளுக்குப் பெயர் கொடுப்பவர்கள் அதே சிலர்தான்.',
-      text: 'ஓர் ஆட்டத்திற்கு மைதானம், ஒரு முழு நாள், ஏற்கனவே விளையாட்டில் ஆர்வமுள்ளவர்கள் தேவை. மற்றவர்கள் ஓரத்தில் நின்று பார்க்கிறார்கள், அல்லது தங்கள் மேசையிலேயே இருந்துவிடுகிறார்கள்.',
-      answer:
-        'இங்கே உடை மாற்றவோ தயாராகவோ தேவையில்லை. ஒருவரின் சுற்று ஓரிரு நிமிடங்களில் முடியும்; கணக்குத் துறை பொறியியல் துறையை வெல்லலாம்.',
-      points: [
+    formats: {
+      title: 'வடிவத்தைத் தேர்ந்தெடுங்கள்; தொகுப்பை நாங்கள் கொண்டு வருகிறோம்',
+      lines: ['நேரம்', 'பங்கேற்பவர்கள்', 'இடம்', 'உங்களுக்குக் கிடைப்பது'],
+      of: [
         {
-          name: 'குழு ஒற்றுமை',
-          text: 'Wall Volley-இல் இரண்டு அணிகள் ஒவ்வொரு முறையும் வேறொருவரை அனுப்புகின்றன; புள்ளிகள் கூட்டப்படுகின்றன.',
-        },
-        {
-          name: 'நிறுவனப் போட்டிகள்',
+          name: 'மதிய இடைவேளைக் கோப்பை',
           text: 'பல மதிய இடைவேளைகளில் கிரிக்கெட் சுற்றுகள், ஆண்டு விழாவில் இறுதிப் போட்டி.',
+          facts: ['40 நிமிடங்கள் வீதம் நான்கு இடைவேளைகள்', 'துறைகளின் அணிகள்', '3 x 3 மீ மூலை', 'எல்லாத் துறைகளின் புள்ளிப் பட்டியல்'],
         },
         {
-          name: 'கண்காட்சி அரங்குகள்',
+          name: 'குழு மாலை',
+          text: 'முதலில் போட்டி, பிறகு நடனம். ஆபரேட்டர் தொகுப்பை இயக்க, உங்கள் தொகுப்பாளர் அணிகளை அழைப்பார்.',
+          facts: ['அரை நாள்', '20 முதல் 60 பேர்', 'வெளிச்சத்தைக் குறைக்கக்கூடிய 5 x 6 மீ உணவகம்', 'எல்லோரும் பகிரும் ஒரு நினைவு'],
+        },
+        {
+          name: 'கண்காட்சி அரங்கு',
           text: 'உங்கள் சின்னத்தின் கீழ் ஒருவர் விளையாடும்போது, உடன் வந்தவருடன் உங்கள் ஊழியர் பேச முடியும்.',
-        },
-        {
-          name: 'உங்கள் சொந்தக் கேள்விச் சுற்று',
-          text: 'இந்த இணையதளத்தில் எழுதும் ஐந்து கேள்விகள்; சரியான பலகைக்கு நடந்து சென்று பதிலளிக்க வேண்டும்.',
+          facts: ['கண்காட்சி நாட்கள் முழுவதும்', 'ஒரு நேரத்தில் ஒருவர்', 'பெரிய டிவியுடன் 3 x 3 மீ', 'சுற்றுகளின் எண்ணிக்கை; பெயர்கள் இல்லை'],
         },
       ],
     },
-    experiences: {
-      title: 'குழு முழுவதற்கும் கிரிக்கெட், வாலிபால், நடனம்',
-      why: [
-        'மிகக் குறைந்த விளக்கம் தேவைப்படும் போட்டி. ஆறு பந்துகளும் எந்த நேரத்தில் அடிக்கப்பட்டன என்பதை முடிவுத் தாள் காட்டும்.',
-        'புதிதாக ஆடுபவரின் புள்ளிகளும் அலுவலக வீரரின் புள்ளிகளும் சம மதிப்புள்ளவை.',
-        'மாலையின் பிற்பகுதிக்கு. பார்வையாளர்கள் திரையில் உள்ள அனிமேஷன் கதாபாத்திரத்தைப் பார்ப்பதால் ஆடுபவரின் தயக்கம் குறையும்.',
-      ],
+    battle: {
+      title: 'கணக்குத் துறை பொறியியல் துறையை வெல்லலாம்',
+      text: 'Wall Volley-இல் இரண்டு அணிகள் ஒவ்வொரு சுற்றுக்கும் வேறொருவரை அனுப்புகின்றன; புள்ளிகள் கூட்டப்படுகின்றன. புதிதாக ஆடுபவரின் புள்ளிகளும் அலுவலக வீரரின் புள்ளிகளும் சம மதிப்புள்ளவை.',
+      teams: ['கணக்கு', 'பொறியியல்'],
+      round: 'சுற்று',
+      total: 'மொத்தம்',
+      note: 'ஒவ்வோர் அணிக்கும் மூன்று சுற்றுகளுக்குப் பிறகு ஓர் எடுத்துக்காட்டு முடிவு.',
+      alt: 'Wall Volley, மென்பொருளிலேயே பதிவு செய்யப்பட்டது: ஒளிச் சுவரில் பந்தைத் திருப்பி அடிக்கும் வீரர்',
     },
-    setup: {
-      title: 'உணவகம், வரவேற்பறை அல்லது கண்காட்சி அரங்கு',
-      text: 'வெளிச்சத்தைக் குறைக்கக்கூடிய உணவகத்திற்கும் கூட்ட அரங்கிற்கும் {brand} Arena அமைப்பை முன்மொழிகிறோம்; உங்கள் அறையைச் சரிபார்த்த பிறகு அது உறுதி செய்யப்படும். வெளிச்சமான அரங்கிற்கும் வரவேற்புப் பகுதிக்கும் பெரிய டிவி பொருந்தும்.',
-      alt: 'புரொஜெக்டரும் கேமராவும் கொண்ட தனித்து நிற்கும் திரை',
+    booth: {
+      title: 'கண்காட்சி அரங்கில் யாரும் இயக்கத் தேவையில்லை',
+      text: 'உங்கள் நிகழ்ச்சியின் பெயரும் சின்னமும் நாள் முழுவதும் திரையில். ஒருவர் தளத்தைக் கவனித்தபடி வருபவர்களுடன் பேசலாம்.',
+      steps: [
+        ['தானாகவே காட்டும்', 'நீங்கள் தேர்ந்தெடுத்த அனுபவங்கள் ஒவ்வொன்றாக.'],
+        ['ஒருவர் உள்ளே வருகிறார்', 'விளையாட்டு அதை உணர்ந்து தன்னை விளக்குகிறது.'],
+        ['ஒரு சுற்று', 'ஓரிரு நிமிடங்கள்; நண்பர்கள் படம்பிடிக்கிறார்கள்.'],
+        ['அடுத்தவர்', 'அன்றைய சிறந்த புள்ளிகள் திரையிலேயே இருக்கும்.'],
+      ],
+      go: 'கண்காட்சி முறை இயங்கும் விதம்',
+    },
+    more: {
+      title: 'விளையாட்டு நாளுக்குப் பெயர் கொடுக்காதவர்களுக்கும்',
+      cricket: 'ஆறு பந்துகள். ஒவ்வொன்றும் எந்த நேரத்தில் அடிக்கப்பட்டது என்பதை முடிவுத் தாள் காட்டும்.',
+      dance: 'பார்வையாளர்கள் திரையில் உள்ள கதாபாத்திரத்தைப் பார்ப்பதால் ஆடுபவரின் தயக்கம் குறையும்.',
+      quiz: {
+        name: 'உங்கள் நிறுவனம் பற்றிய ஒரு கேள்விச் சுற்று',
+        text: 'இந்த இணையதளத்தில் ஐந்து கேள்விகளை எழுதுங்கள். சரியான பலகைக்கு நடந்து சென்று பதிலளிக்க வேண்டும்.',
+        go: 'கேள்விகளை எழுத',
+      },
+    },
+    desk: {
+      title: 'கொள்முதல், தகவல் தொழில்நுட்பம், பாதுகாப்புத் துறைகளுக்கு',
       rows: [
-        ['திரை', '100 முதல் 150 அங்குலப் புரொஜெக்டர் திரை, அல்லது 65 அங்குலம் வரை டிவி'],
-        [
-          'அறை',
-          'புரொஜெக்டருக்குச் சுமார் 5 x 6 மீட்டர், டிவிக்கு 3 x 3 மீட்டர்; கைகளை உயர்த்திக் குதிக்கப் போதுமான உயரம்',
-        ],
-        ['நேரம்', 'இருபது பேருக்கு ஆளுக்கு ஒரு சுற்று என்றால் சுமார் ஒரு மணி நேரம்'],
-        [
-          'ஒலி',
-          'ஒலிபெருக்கியின் ஒலியைக் குறைக்கலாம், ஆரவாரத்தைக் குறைக்க முடியாது. கூட்ட அறைகளிலிருந்து தள்ளியுள்ள இடம் நல்லது',
-        ],
-        [
-          'தகவல் தொழில்நுட்பம்',
-          'தனி ரூட்டர்; நிறுவனக் கணினிகளில் மென்பொருள் இல்லை; கேமராப் படம் சேமிக்கப்படுவதில்லை',
-        ],
-        ['பொறுப்பாளர்கள்', 'ஆபரேட்டர் தொகுப்பை இயக்குவார். உங்கள் தரப்பில் ஒருவர் அணிகளை அழைப்பார்'],
-        [
-          'பங்கேற்பு',
-          'விருப்பமுள்ளவர்கள், தட்டையான காலணியுடன். உடல்நலம் சரியில்லாதவர்கள், காயமுள்ளவர்கள், உடற்பயிற்சி வேண்டாமென அறிவுறுத்தப்பட்டவர்கள் புள்ளிகளைக் குறிக்கலாம்',
-        ],
+        ['விலைப்புள்ளி', 'எழுத்து வடிவில்; உங்கள் கொள்முதல் துறைக்குத் தேவையான அனைத்துடன்'],
+        ['தகவல் பாதுகாப்பு', 'தொகுப்பு தன் சொந்த ரூட்டரைக் கொண்டு வரும். கணக்குகள் இல்லை, நிறுவனக் கணினிகள் இல்லை, கேமராப் படம் சேமிக்கப்படுவதில்லை'],
+        ['அறை', 'கைகளை உயர்த்திக் குதிக்கப் போதுமான உயரம்; கூட்ட அறைகளிலிருந்து தள்ளி: ஆரவாரத்தைக் குறைக்க முடியாது'],
+        ['பங்கேற்பு', 'விருப்பமுள்ளவர்கள், தட்டையான காலணியுடன். உடல்நலம் சரியில்லாதவர்களும் காயமுள்ளவர்களும் புள்ளிகளைக் குறிக்கலாம்'],
       ],
     },
-    model: {
+    offers: {
       title: 'ஒரு பிற்பகலுக்கு, அல்லது ஆண்டு முழுவதற்கும்',
-      lead: 'முன்மொழியப்படும் மாதிரிகள்; உங்கள் கொள்முதல் துறை பயன்படுத்தக்கூடிய எழுத்துப்பூர்வ விலைப்புள்ளியுடன். நிரந்தரப் பயன்பாட்டிற்கான உரிமம் தயாரிப்பில் உள்ளது.',
       rows: [
-        ['குழு நிகழ்வு', 'அரை நாள் அல்லது ஒரு நாளுக்கு ஒரு தொகுப்பும் ஆபரேட்டரும்; அணிகளுக்கான கால அட்டவணை'],
-        ['தொடர் போட்டி', 'ஓர் அலுவலகத்தில் அல்லது பல அலுவலகங்களில் பல நாட்கள்; ஒரே விளையாட்டுகள், ஒரே விதிகள்'],
-        [
-          'அரங்கப் பொழுதுபோக்கு',
-          'கண்காட்சி நாட்களுக்கு ஒரு தொகுப்பு; விளையாட்டுகளைத் தானாகவே மாற்றும் சுழற்சியுடன்',
-        ],
-        ['ஓய்வறை நிலையம்', 'நிரந்தர டிவி நிலையம்; உங்கள் ஊழியர்களின் பயன்பாட்டிற்கான உரிமத்துடன்'],
+        ['குழு நிகழ்வு', 'அரை நாள் அல்லது ஒரு நாளுக்கு ஒரு தொகுப்பும் ஆபரேட்டரும்; அணிகளுக்கான கால அட்டவணை.'],
+        ['தொடர் போட்டி', 'ஓர் அலுவலகத்தில் அல்லது பல அலுவலகங்களில் பல நாட்கள்; ஒரே விதிகள்.'],
+        ['அரங்கப் பொழுதுபோக்கு', 'கண்காட்சி நாட்களுக்கு ஒரு தொகுப்பு, உங்கள் பெயரில்.'],
+        ['ஓய்வறை நிலையம்', 'நிரந்தர டிவி நிலையம்; உங்கள் ஊழியர்களின் பயன்பாட்டிற்கான உரிமத்துடன்.'],
       ],
     },
     faq: {
@@ -203,15 +246,11 @@ export const corporate: Local<SolutionText> = {
           q: 'அதிகப் புள்ளி பெறுபவருக்கு விலையுயர்ந்த பரிசு தரலாமா?',
           a: 'பெரிய பரிசை ஒரே புள்ளியுடன் இணைப்பதை நாங்கள் பரிந்துரைப்பதில்லை. வெளிச்சம், நிற்கும் இடம், கேமரா ஆகியவை அசைவு கணிக்கப்படுவதைப் பாதிக்கும். முக்கியமான இறுதிப் போட்டியில் எல்லோருக்கும் ஒரே இடத்தையும் ஒன்றுக்கு மேற்பட்ட வாய்ப்புகளையும் தாருங்கள்.',
         },
-        {
-          q: 'எந்தப் பதிப்பைப் பயன்படுத்துவோம்?',
-          a: 'இன்றைய பதிப்பு டெமோக்களுக்கும் ஒப்புக்கொண்ட சோதனைகளுக்குமான முன்னோட்டப் பதிப்பு. நீங்கள் நிகழ்ச்சியை அறிவிக்கும் முன், அது நடக்கவிருக்கும் அறையில் அல்லது அதைப் போன்ற ஓர் அறையில் பார்க்கலாம்.',
-        },
       ],
     },
     form: {
       title: 'குழு நிகழ்வைத் திட்டமிடுங்கள்',
-      lead: 'நிகழ்ச்சி, ஊழியர்களின் எண்ணிக்கை, அறை, சாத்தியமான தேதிகள் பற்றிச் சொல்லுங்கள். விளையாட்டுகள், கால அட்டவணை, பொருத்தமான திரை அளவு ஆகியவற்றைப் பரிந்துரைக்கிறோம்.',
+      lead: 'நிகழ்ச்சி, ஊழியர்களின் எண்ணிக்கை, அறை, சாத்தியமான தேதிகள் பற்றிச் சொல்லுங்கள்.',
     },
   },
 };

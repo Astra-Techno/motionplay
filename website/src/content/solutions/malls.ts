@@ -1,82 +1,147 @@
 import type { Local } from '../../i18n';
-import type { SolutionText } from '../solution';
+import type { ConfigId } from '../hardware';
+import type { PageFrame } from '../solution';
 
-export const malls: Local<SolutionText> = {
+interface MallsText extends PageFrame {
+  readonly tournament: {
+    readonly title: string;
+    readonly alt: string;
+    readonly steps: readonly (readonly [string, string])[];
+  };
+  /** An example year: first and last month (1 to 12), name, what stands in the atrium. */
+  readonly year: {
+    readonly title: string;
+    readonly text: string;
+    readonly months: readonly string[];
+    readonly plan: readonly (readonly [number, number, string, string])[];
+    readonly note: string;
+  };
+  readonly sponsor: {
+    readonly title: string;
+    readonly text: string;
+    /** What a sponsor's screen could show; clearly nobody's name. */
+    readonly screen: { readonly event: string; readonly logo: string; readonly line: string };
+    readonly now: string;
+    readonly nowList: readonly string[];
+    readonly extra: string;
+    readonly extraList: readonly string[];
+  };
+  readonly grow: {
+    readonly title: string;
+    readonly text: string;
+    readonly scale: string;
+    readonly of: readonly {
+      readonly id: ConfigId;
+      readonly name: string;
+      readonly time: string;
+      readonly text: string;
+      readonly size: string;
+    }[];
+  };
+  readonly evening: { readonly title: string; readonly dance: string; readonly run: string };
+  readonly building: {
+    readonly title: string;
+    readonly rows: readonly (readonly [string, string])[];
+  };
+}
+
+export const malls: Local<MallsText> = {
   en: {
     hero: {
       title: 'An attraction the whole atrium can watch',
       lead: 'A visitor steps onto the marked floor and bats, dances or runs on a large screen, while the levels above look on.',
       alt: 'A mall atrium with a large interactive cricket attraction',
+      facts: [
+        ['LED wall', 'or a large TV for a first weekend'],
+        ['From 6 x 8 metres', 'for a permanent place'],
+        ['6 balls a turn', 'so that many visitors get one'],
+        ['Your event name', 'and one logo on the screen'],
+      ],
     },
-    problem: {
-      title: 'Full at Diwali. And on a Tuesday?',
-      text: 'On festival days, stages, singers and decorations carry the atrium. On the days between, the best floor in the building is mostly a passage.',
-      answer:
-        'Here one installation carries a cricket weekend in April, a dance floor for the festival and a sponsor’s contest in between.',
-      points: [
+    tournament: {
+      title: 'A cricket tournament without a ground',
+      alt: 'Six Ball Challenge, recorded in the software: a batsman hits a six in a full stadium',
+      steps: [
+        ['Heats', 'Six balls for each entrant, all weekend. Your team registers the names.'],
+        ['The mark to beat', 'Runs stand in figures that are read from the upper floors.'],
+        ['The final', 'The best of the weekend meet on stage on Sunday evening.'],
+      ],
+    },
+    year: {
+      title: 'One installation, a programme for twelve months',
+      text: 'The equipment stays. The title, the experience and the decoration change with the season.',
+      months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+      plan: [
+        [1, 1, 'Pongal', 'Dance floor'],
+        [2, 3, 'Sponsor’s contest', 'Under a brand’s logo'],
+        [4, 5, 'Summer cricket', 'Weekly tournament'],
+        [6, 7, 'Back to school', 'Learning rounds'],
+        [8, 9, 'Shop anniversary', 'Prizes from tenants'],
+        [10, 11, 'Festival of lights', 'Dance and adventure'],
+        [12, 12, 'Year end', 'Final of the best'],
+      ],
+      note: 'An example. Festivals move with the calendar, and each mall sets its own programme.',
+    },
+    sponsor: {
+      title: 'Space that a sponsor can pay for',
+      text: 'A visitor plays under the brand’s name while friends film it. Permits, prizes and contest rules remain with the sponsor.',
+      screen: { event: 'Weekend Cup', logo: 'Sponsor’s logo', line: 'Best score today' },
+      now: 'Set in minutes',
+      nowList: ['The name of the event', 'One logo', 'Which experiences run, and for how long'],
+      extra: 'Developed on request',
+      extraList: ['A stadium or kit in the brand’s colours', 'A game made for a campaign'],
+    },
+    grow: {
+      title: 'Begin with a weekend, stay if it works',
+      text: 'Each step uses what the one before has shown: how many played, how long they stayed, what the shops nearby noticed.',
+      scale: 'Floors drawn to the same scale',
+      of: [
         {
-          name: 'Cricket tournaments',
-          text: 'Six balls for each entrant, heats through the weekend, a final on stage. Your team registers the names.',
+          id: 'station',
+          name: 'Weekend',
+          time: 'Two or three days',
+          text: 'A large TV and an operator. The quickest way to an answer.',
+          size: '3 x 3 m',
         },
         {
-          name: 'Seasonal events',
-          text: 'Pongal, summer holidays, Diwali: the title, the games and the decoration change. The equipment stays.',
+          id: 'arena',
+          name: 'Season',
+          time: 'Several weeks',
+          text: 'Projection in a shaded place, with a changing programme.',
+          size: '5 x 6 m',
         },
         {
-          name: 'Sponsors and brands',
-          text: 'A sponsor’s logo can stand on the screen, with a contest around it. Permits, prizes and rules remain with the sponsor.',
-        },
-        {
-          name: 'Between visitors',
-          text: 'The screen plays by itself and invites the next one. Rounds and playing time are counted; nobody is recognised.',
+          id: 'mega',
+          name: 'Permanent',
+          time: 'After a site survey',
+          text: 'An LED wall, sized by the distance from which it is watched.',
+          size: 'From 6 x 8 m',
         },
       ],
     },
-    experiences: {
-      title: 'Cricket for the tournament, dance for the evening',
-      why: [
-        'Runs appear in figures that can be read from far away, and the crowd in the stadium answers a six.',
-        'Forty seconds of dancing, for visitors who would never enter a contest.',
-        'Fast scenery that catches the eye from the escalator. A run is over quickly.',
-      ],
+    evening: {
+      title: 'And for visitors who would never enter a contest',
+      dance: 'Forty seconds of dancing, with a character that copies every move.',
+      run: 'Fast scenery that catches the eye from the escalator.',
     },
-    setup: {
-      title: 'From a weekend stand to an LED wall',
-      text: 'For a permanent place we propose {brand} Mega, confirmed after a site survey. A weekend with a large TV is the quickest way to begin.',
-      alt: 'A large modular LED wall with a marked play area in front',
+    building: {
+      title: 'What we settle with your building team',
       rows: [
-        ['Display', 'Modular LED wall, sized by the distance from which it is watched'],
-        [
-          'Area',
-          'From about 6 by 8 metres. Escape routes, lift lobbies and shop fronts are drawn on the plan first',
-        ],
-        [
-          'Safety line',
-          'One visitor plays at a time, behind a barrier, on a level floor that does not slip',
-        ],
-        ['Light', 'Daylight is checked at different hours, for the screen and the camera'],
-        ['Building', 'Load, fixing, power and fire rules are cleared with your engineers first'],
-        [
-          'Operation',
-          'One attendant, two on tournament days. The sound level is agreed with the shops nearby',
-        ],
+        ['Ways and exits', 'Escape routes, lift lobbies and shop fronts are drawn on the plan first'],
+        ['Structure', 'Load, fixing, power and fire rules are cleared with your engineers'],
+        ['Daylight', 'Checked at different hours, for the screen and for the camera'],
+        ['Safety line', 'One visitor plays behind a barrier, on a level floor that does not slip'],
+        ['Staff and sound', 'One attendant, two on tournament days. The volume is agreed with the shops nearby'],
         ['Camera', 'A sign says that a camera is used and that its picture is not stored'],
       ],
     },
-    model: {
+    offers: {
       title: 'Temporary, seasonal or permanent',
-      lead: 'Proposed forms, each quoted after we have seen the place. Rent and revenue shares are agreed case by case.',
       rows: [
-        ['Tournament weekend', 'Equipment, an operator and a timetable for two or three days'],
-        [
-          'Seasonal installation',
-          'Several weeks of holidays or festival, with a changing choice of games',
-        ],
-        [
-          'Sponsored activation',
-          'The attraction as part of a sponsor’s campaign, in a place the mall provides',
-        ],
-        ['Permanent attraction', 'Site survey, installation, licence and agreed support'],
+        ['Tournament weekend', 'Equipment, an operator and a timetable.'],
+        ['Seasonal installation', 'Several weeks, with a changing choice of experiences.'],
+        ['Sponsored activation', 'The attraction as part of a sponsor’s campaign, in your space.'],
+        ['Permanent attraction', 'Site survey, installation, licence and agreed support.'],
       ],
     },
     faq: {
@@ -84,15 +149,15 @@ export const malls: Local<SolutionText> = {
       list: [
         {
           q: 'Will it bring more visitors?',
-          a: 'A trial weekend answers that for your mall: rounds played, time spent, and what the shops nearby noticed.',
+          a: 'A trial weekend answers that for your mall. The software counts rounds and playing time; nobody is recognised.',
+        },
+        {
+          q: 'Who pays whom?',
+          a: 'That is agreed case by case: a fee from the mall, rent from an operator, a share of the takings, or a sponsor who carries the cost.',
         },
         {
           q: 'Who is liable if somebody falls?',
           a: 'That has to be settled in writing between the mall, the operator and their insurers before the first day. We supply the safety rules for the playing floor, but no insurance or legal advice.',
-        },
-        {
-          q: 'Can a sponsor have its own stadium or kit?',
-          a: 'That is development work with its own quotation and schedule. The event name and one logo can be set today.',
         },
         {
           q: 'How long does it take to open?',
@@ -110,73 +175,97 @@ export const malls: Local<SolutionText> = {
       title: 'மைய அரங்கம் முழுவதும் பார்க்கும் ஒரு பொழுதுபோக்கு',
       lead: 'வருபவர் ஒருவர் குறிக்கப்பட்ட தளத்தில் நின்று, பெரிய திரையில் கிரிக்கெட் ஆடுகிறார், நடனமாடுகிறார் அல்லது ஓடுகிறார்; மேல் தளங்களில் உள்ளவர்கள் பார்க்கிறார்கள்.',
       alt: 'பெரிய ஊடாடும் கிரிக்கெட் திரை உள்ள வணிக வளாகம்',
+      facts: [
+        ['LED சுவர்', 'அல்லது முதல் வார இறுதிக்கு ஒரு பெரிய டிவி'],
+        ['6 x 8 மீட்டர் முதல்', 'நிரந்தர இடத்திற்கு'],
+        ['ஒருவருக்கு 6 பந்துகள்', 'எனவே பலருக்கும் வாய்ப்பு'],
+        ['உங்கள் நிகழ்ச்சியின் பெயர்', 'ஒரு சின்னத்துடன் திரையில்'],
+      ],
     },
-    problem: {
-      title: 'தீபாவளிக்கு நிறைகிறது. ஒரு செவ்வாய்க்கிழமை?',
-      text: 'பண்டிகை நாட்களில் மேடையும் பாடகர்களும் அலங்காரமும் மைய அரங்கை நிரப்புகின்றன. இடைப்பட்ட நாட்களில் கட்டடத்தின் மிகச் சிறந்த இடம் பெரும்பாலும் ஒரு நடைபாதையாகவே இருக்கிறது.',
-      answer:
-        'இங்கே ஏப்ரலில் கிரிக்கெட் வார இறுதி, பண்டிகைக்கு நடன மேடை, இடையில் ஒரு விளம்பரதாரரின் போட்டி: எல்லாவற்றிற்கும் ஒரே நிறுவல்.',
-      points: [
+    tournament: {
+      title: 'மைதானம் இல்லாமல் ஒரு கிரிக்கெட் போட்டி',
+      alt: 'Six Ball Challenge, மென்பொருளிலேயே பதிவு செய்யப்பட்டது: நிறைந்த அரங்கில் ஒரு சிக்ஸர்',
+      steps: [
+        ['தகுதிச் சுற்றுகள்', 'வார இறுதி முழுவதும் ஒவ்வொருவருக்கும் ஆறு பந்துகள். பெயர்ப் பதிவை உங்கள் குழு கவனிக்கும்.'],
+        ['முறியடிக்க வேண்டிய இலக்கு', 'மேல் தளங்களிலிருந்தும் படிக்கக்கூடிய பெரிய எண்களில் ரன்கள்.'],
+        ['இறுதிப் போட்டி', 'வார இறுதியின் சிறந்தவர்கள் ஞாயிறு மாலை மேடையில் சந்திக்கிறார்கள்.'],
+      ],
+    },
+    year: {
+      title: 'ஒரே நிறுவல், பன்னிரண்டு மாதங்களுக்கு நிகழ்ச்சிகள்',
+      text: 'உபகரணங்கள் மாறாது. தலைப்பும் அனுபவமும் அலங்காரமும் பருவத்திற்கு ஏற்ப மாறும்.',
+      months: ['ஜன', 'பிப்', 'மார்', 'ஏப்', 'மே', 'ஜூன்', 'ஜூலை', 'ஆக', 'செப்', 'அக்', 'நவ', 'டிச'],
+      plan: [
+        [1, 1, 'பொங்கல்', 'நடன மேடை'],
+        [2, 3, 'விளம்பரதாரர் போட்டி', 'ஒரு பிராண்டின் சின்னத்துடன்'],
+        [4, 5, 'கோடை கிரிக்கெட்', 'வாராந்திரப் போட்டி'],
+        [6, 7, 'பள்ளித் திறப்பு', 'கற்றல் சுற்றுகள்'],
+        [8, 9, 'ஆண்டு விழா', 'கடைகள் தரும் பரிசுகள்'],
+        [10, 11, 'தீபாவளிக் காலம்', 'நடனமும் சாகசமும்'],
+        [12, 12, 'ஆண்டு இறுதி', 'சிறந்தவர்களின் இறுதிப் போட்டி'],
+      ],
+      note: 'இது ஓர் எடுத்துக்காட்டு. பண்டிகைத் தேதிகள் ஆண்டுதோறும் மாறும்; ஒவ்வொரு வளாகமும் தன் நிகழ்ச்சிகளை முடிவு செய்யும்.',
+    },
+    sponsor: {
+      title: 'விளம்பரதாரர் கட்டணம் செலுத்தக்கூடிய இடம்',
+      text: 'பிராண்டின் பெயரின் கீழ் ஒருவர் விளையாட, நண்பர்கள் அதைப் படம்பிடிக்கிறார்கள். அனுமதிகள், பரிசுகள், போட்டி விதிகள் விளம்பரதாரரின் பொறுப்பு.',
+      screen: { event: 'வார இறுதிக் கோப்பை', logo: 'விளம்பரதாரர் சின்னம்', line: 'இன்றைய சிறந்த புள்ளி' },
+      now: 'சில நிமிடங்களில் அமைக்கலாம்',
+      nowList: ['நிகழ்ச்சியின் பெயர்', 'ஒரு சின்னம்', 'எந்த அனுபவங்கள், எவ்வளவு நேரம்'],
+      extra: 'கேட்டால் உருவாக்கப்படும்',
+      extraList: ['பிராண்டின் வண்ணங்களில் அரங்கம் அல்லது சீருடை', 'ஒரு பிரசாரத்திற்கென ஒரு விளையாட்டு'],
+    },
+    grow: {
+      title: 'ஒரு வார இறுதியில் தொடங்குங்கள்; பலனளித்தால் தொடருங்கள்',
+      text: 'ஒவ்வொரு படியும் முந்தைய படி காட்டியதைப் பயன்படுத்துகிறது: எத்தனை பேர் விளையாடினார்கள், எவ்வளவு நேரம் நின்றார்கள், அருகிலுள்ள கடைகள் என்ன கவனித்தன.',
+      scale: 'தளங்கள் ஒரே அளவுகோலில் வரையப்பட்டுள்ளன',
+      of: [
         {
-          name: 'கிரிக்கெட் போட்டிகள்',
-          text: 'ஒவ்வொருவருக்கும் ஆறு பந்துகள், வார இறுதி முழுவதும் தகுதிச் சுற்றுகள், மேடையில் இறுதிப் போட்டி. பெயர்ப் பதிவை உங்கள் குழு கவனிக்கும்.',
+          id: 'station',
+          name: 'வார இறுதி',
+          time: 'இரண்டு மூன்று நாட்கள்',
+          text: 'ஒரு பெரிய டிவியும் ஓர் ஆபரேட்டரும். விடை அறிய விரைவான வழி.',
+          size: '3 x 3 மீ',
         },
         {
-          name: 'பருவகால நிகழ்ச்சிகள்',
-          text: 'பொங்கல், கோடை விடுமுறை, தீபாவளி: தலைப்பும் விளையாட்டுகளும் அலங்காரமும் மாறும். உபகரணங்கள் மாறாது.',
+          id: 'arena',
+          name: 'பருவம்',
+          time: 'பல வாரங்கள்',
+          text: 'நிழலான இடத்தில் புரொஜெக்டர் திரை, மாறும் நிகழ்ச்சிகளுடன்.',
+          size: '5 x 6 மீ',
         },
         {
-          name: 'விளம்பரதாரர்களும் பிராண்டுகளும்',
-          text: 'திரையில் விளம்பரதாரரின் சின்னம், அதைச் சுற்றி ஒரு போட்டி. அனுமதிகள், பரிசுகள், விதிகள் விளம்பரதாரரின் பொறுப்பு.',
-        },
-        {
-          name: 'யாரும் இல்லாதபோது',
-          text: 'திரை தானாகவே விளையாடிக் காட்டி அடுத்தவரை அழைக்கும். சுற்றுகளும் நேரமும் கணக்கிடப்படும்; யாரும் அடையாளம் காணப்படுவதில்லை.',
+          id: 'mega',
+          name: 'நிரந்தரம்',
+          time: 'இட ஆய்வுக்குப் பிறகு',
+          text: 'LED சுவர்; பார்க்கும் தொலைவைப் பொறுத்து அளவு.',
+          size: '6 x 8 மீ முதல்',
         },
       ],
     },
-    experiences: {
-      title: 'போட்டிக்குக் கிரிக்கெட், மாலைக்கு நடனம்',
-      why: [
-        'தொலைவிலிருந்தும் படிக்கக்கூடிய பெரிய எண்களில் ரன்கள்; சிக்ஸர் அடித்தால் அரங்கில் உள்ள கூட்டம் ஆர்ப்பரிக்கும்.',
-        'போட்டிகளில் கலந்துகொள்ளத் தயங்குபவர்களுக்கு நாற்பது விநாடி நடனம்.',
-        'எஸ்கலேட்டரில் செல்பவர்களின் கவனத்தையும் ஈர்க்கும் வேகமான காட்சிகள். ஓட்டம் விரைவில் முடியும்.',
-      ],
+    evening: {
+      title: 'போட்டிகளில் கலந்துகொள்ளத் தயங்குபவர்களுக்கு',
+      dance: 'நாற்பது விநாடி நடனம்; ஒவ்வோர் அசைவையும் பின்பற்றும் ஒரு கதாபாத்திரம்.',
+      run: 'எஸ்கலேட்டரில் செல்பவர்களின் கவனத்தையும் ஈர்க்கும் வேகமான காட்சிகள்.',
     },
-    setup: {
-      title: 'வார இறுதி அரங்கிலிருந்து LED சுவர் வரை',
-      text: 'நிரந்தர இடத்திற்கு {brand} Mega அமைப்பை முன்மொழிகிறோம்; இட ஆய்வுக்குப் பிறகு உறுதி செய்யப்படும். ஒரு பெரிய டிவியுடன் ஒரு வார இறுதி: தொடங்க அதுவே விரைவான வழி.',
-      alt: 'முன்னால் விளையாடும் பகுதி குறிக்கப்பட்ட பெரிய LED சுவர்',
+    building: {
+      title: 'உங்கள் கட்டடக் குழுவுடன் முடிவு செய்பவை',
       rows: [
-        ['திரை', 'LED சுவர்; பார்க்கும் தொலைவைப் பொறுத்து அளவு'],
-        [
-          'பரப்பு',
-          'சுமார் 6 x 8 மீட்டர் முதல். அவசர வழிகள், லிஃப்ட் முகப்புகள், கடை வாசல்கள் முதலில் வரைபடத்தில் குறிக்கப்படும்',
-        ],
-        ['பாதுகாப்புக் கோடு', 'ஒரு நேரத்தில் ஒருவர், தடுப்பிற்கு உள்ளே; தளம் சமமாக, வழுக்காமல் இருக்கும்'],
-        ['வெளிச்சம்', 'பகல் வெளிச்சம் பல நேரங்களில் சரிபார்க்கப்படும்; திரைக்காகவும் கேமராவுக்காகவும்'],
-        [
-          'கட்டடம்',
-          'எடை, பொருத்துதல், மின்சாரம், தீ பாதுகாப்பு விதிகள் முதலில் உங்கள் பொறியாளர்களுடன் உறுதி செய்யப்படும்',
-        ],
-        [
-          'இயக்கம்',
-          'ஒரு பணியாளர்; போட்டி நாட்களில் இருவர். ஒலியளவு அருகிலுள்ள கடைகளுடன் பேசி முடிவு செய்யப்படும்',
-        ],
-        [
-          'கேமரா',
-          'கேமரா பயன்படுத்தப்படுவதையும் படம் சேமிக்கப்படுவதில்லை என்பதையும் ஓர் அறிவிப்புப் பலகை சொல்லும்',
-        ],
+        ['வழிகள்', 'அவசர வழிகள், லிஃப்ட் முகப்புகள், கடை வாசல்கள் முதலில் வரைபடத்தில் குறிக்கப்படும்'],
+        ['கட்டமைப்பு', 'எடை, பொருத்துதல், மின்சாரம், தீ பாதுகாப்பு விதிகள் உங்கள் பொறியாளர்களுடன் உறுதி செய்யப்படும்'],
+        ['பகல் வெளிச்சம்', 'பல நேரங்களில் சரிபார்க்கப்படும்; திரைக்காகவும் கேமராவுக்காகவும்'],
+        ['பாதுகாப்புக் கோடு', 'ஒருவர் தடுப்பிற்கு உள்ளே விளையாடுவார்; தளம் சமமாக, வழுக்காமல் இருக்கும்'],
+        ['பணியாளரும் ஒலியும்', 'ஒரு பணியாளர், போட்டி நாட்களில் இருவர். ஒலியளவு அருகிலுள்ள கடைகளுடன் பேசி முடிவாகும்'],
+        ['கேமரா', 'கேமரா பயன்படுத்தப்படுவதையும் படம் சேமிக்கப்படுவதில்லை என்பதையும் ஓர் அறிவிப்புப் பலகை சொல்லும்'],
       ],
     },
-    model: {
+    offers: {
       title: 'தற்காலிகம், பருவகாலம் அல்லது நிரந்தரம்',
-      lead: 'முன்மொழியப்படும் முறைகள்; இடத்தைப் பார்த்த பிறகு விலைப்புள்ளி தரப்படும். வாடகையும் வருவாய்ப் பகிர்வும் ஒவ்வொன்றுக்கும் தனியாக முடிவு செய்யப்படும்.',
       rows: [
-        ['போட்டி வார இறுதி', 'இரண்டு மூன்று நாட்களுக்கு உபகரணங்கள், ஆபரேட்டர், கால அட்டவணை'],
-        ['பருவகால நிறுவல்', 'விடுமுறையில் அல்லது பண்டிகையில் பல வாரங்கள்; மாறும் விளையாட்டுகளுடன்'],
-        ['விளம்பரதாரர் நிகழ்வு', 'வளாகம் தரும் இடத்தில், விளம்பரதாரரின் பிரசாரத்தின் பகுதியாக'],
-        ['நிரந்தரப் பொழுதுபோக்கு அம்சம்', 'இட ஆய்வு, நிறுவல், உரிமம், ஒப்புக்கொண்ட ஆதரவு'],
+        ['போட்டி வார இறுதி', 'உபகரணங்கள், ஆபரேட்டர், கால அட்டவணை.'],
+        ['பருவகால நிறுவல்', 'பல வாரங்கள்; மாறும் அனுபவங்களுடன்.'],
+        ['விளம்பரதாரர் நிகழ்வு', 'உங்கள் இடத்தில், விளம்பரதாரரின் பிரசாரத்தின் பகுதியாக.'],
+        ['நிரந்தர அம்சம்', 'இட ஆய்வு, நிறுவல், உரிமம், ஒப்புக்கொண்ட ஆதரவு.'],
       ],
     },
     faq: {
@@ -184,15 +273,15 @@ export const malls: Local<SolutionText> = {
       list: [
         {
           q: 'இதனால் வருகை அதிகரிக்குமா?',
-          a: 'உங்கள் வளாகத்திற்கான பதிலை ஒரு சோதனை வார இறுதி தரும்: விளையாடப்பட்ட சுற்றுகள், மக்கள் செலவிட்ட நேரம், அருகிலுள்ள கடைகள் கவனித்தவை.',
+          a: 'உங்கள் வளாகத்திற்கான பதிலை ஒரு சோதனை வார இறுதி தரும். மென்பொருள் சுற்றுகளையும் விளையாடிய நேரத்தையும் எண்ணும்; யாரும் அடையாளம் காணப்படுவதில்லை.',
+        },
+        {
+          q: 'யார் யாருக்குக் கட்டணம் செலுத்துவார்கள்?',
+          a: 'அது ஒவ்வொன்றுக்கும் தனியாக முடிவாகும்: வளாகம் தரும் கட்டணம், இயக்குபவர் தரும் வாடகை, வசூலில் பங்கு, அல்லது செலவை ஏற்கும் விளம்பரதாரர்.',
         },
         {
           q: 'யாராவது விழுந்தால் யார் பொறுப்பு?',
           a: 'முதல் நாளுக்கு முன்பே வளாகம், இயக்குபவர், காப்பீட்டு நிறுவனங்கள் ஆகியோர் எழுத்து வடிவில் முடிவு செய்ய வேண்டும். விளையாட்டுத் தளத்திற்கான பாதுகாப்பு விதிகளை நாங்கள் தருகிறோம்; காப்பீடு அல்லது சட்ட ஆலோசனை தருவதில்லை.',
-        },
-        {
-          q: 'விளம்பரதாரருக்கென தனி அரங்கமோ சீருடையோ கிடைக்குமா?',
-          a: 'அவை தனி விலைப்புள்ளியும் கால அட்டவணையும் கொண்ட உருவாக்கப் பணிகள். நிகழ்ச்சியின் பெயரையும் ஒரு சின்னத்தையும் இன்றே அமைக்கலாம்.',
         },
         {
           q: 'திறக்க எவ்வளவு காலம் ஆகும்?',
