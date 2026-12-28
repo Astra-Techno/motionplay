@@ -22,6 +22,8 @@ export interface SiteSettings {
   download: { url: string; version: string; preview: boolean };
   hiddenCategories: string[];
   calculator: Money;
+  /** The front page in search results; empty: the website's own words. `google` proves the owner. */
+  seo: { title: Local<string>; about: Local<string>; google: string };
   packages: Partial<Record<'station' | 'arena' | 'mega', Record<string, string>>>;
   clips: { file: string; poster: string; words: Local<string> }[];
 }

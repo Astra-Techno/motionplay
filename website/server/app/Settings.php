@@ -12,7 +12,7 @@ final class Settings
     /** Parts that everybody may see. */
     private const PUBLIC = [
         'brand', 'company', 'contact', 'social', 'currency', 'download', 'hiddenCategories',
-        'calculator', 'packages',
+        'calculator', 'packages', 'seo',
     ];
 
     /** @var array<string,mixed>|null */
@@ -34,6 +34,7 @@ final class Settings
             'hiddenCategories' => [],
             'calculator' => [],
             'packages' => [],
+            'seo' => ['title' => ['en' => '', 'ta' => ''], 'about' => ['en' => '', 'ta' => ''], 'google' => ''],
             'mail' => [
                 'to' => [],
                 'customer' => true,

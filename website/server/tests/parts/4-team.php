@@ -216,6 +216,8 @@ same(422, $set('contact', ['contact-whatsapp' => '12'] + $contact), 'a WhatsApp 
 same(422, $set('contact', ['social-x' => 'javascript:alert(1)'] + $contact), 'a script as an address');
 same(422, $set('brand', ['brand-name' => 'X', 'brand-logo' => '//evil.test/a.svg']), 'a logo from elsewhere');
 same(303, $set('calculator', ['currency' => 'INR', 'gaming-centre-investment' => '3,50,000', 'first' => '1']), 'the calculator');
+same(303, $set('seo', ['seo-title-en' => 'Our own title', 'seo-about-en' => '', 'seo-title-ta' => '', 'seo-about-ta' => '', 'seo-google' => 'abc_DEF-123']), 'search engines');
+same(422, $set('seo', ['seo-title-en' => '', 'seo-about-en' => '', 'seo-title-ta' => '', 'seo-about-ta' => '', 'seo-google' => '"><script>']), 'only a code');
 same(303, $set('packages', ['station-screen' => '55 to 75 inch television']), 'hardware');
 same(303, $set('enquiries', ['leads-prefix' => 'mw', 'leads-timezone' => 'Asia/Kolkata', 'leads-keepMonths' => '24', 'leads-keepSpamDays' => '30', 'hiddenCategories' => ['home', 'nonsense']]), 'enquiries');
 $open = $new()->get('/api/settings')->answer();
