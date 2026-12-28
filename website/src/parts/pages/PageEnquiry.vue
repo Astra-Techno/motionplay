@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The end of an industry, business or hardware page. One place to change the form of all of them. */
-import type { Kind } from '../../lib/enquiry';
+import type { Calculation, Kind } from '../../lib/enquiry';
 import EnquirySection from '../EnquirySection.vue';
 
 defineProps<{
@@ -10,6 +10,7 @@ defineProps<{
   category?: string;
   solution?: string;
   message?: string;
+  calculator?: Calculation;
 }>();
 </script>
 
@@ -21,5 +22,6 @@ defineProps<{
     :category="category"
     :solution="solution"
     :message="message"
+    :calculator="calculator"
   />
 </template>

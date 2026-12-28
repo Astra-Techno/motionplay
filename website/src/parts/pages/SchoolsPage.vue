@@ -92,23 +92,23 @@ function turn(to: number) {
           <RouterLink class="btn line" :to="to(demoPath('class'))">{{ t.teacher.go }}</RouterLink>
         </div>
         <FilmView
-          class="end7"
+          class="end6"
           :src="filmOf('brain-jump')"
           :poster="posterOf('brain-jump')"
           :alt="t.teacher.film"
-          sizes="(min-width: 900px) 56vw, 100vw"
+          sizes="(min-width: 900px) 48vw, 100vw"
         />
       </div>
     </section>
 
     <section class="sec">
       <div class="wrap cols">
-        <div class="c4 stack">
+        <div class="c5 stack">
           <h2 v-reveal>{{ t.visit.title }}</h2>
           <p class="quiet">{{ t.visit.text }}</p>
           <a class="go" href="#enquiry">{{ t.form.title }}</a>
         </div>
-        <div class="end7">
+        <div class="end6">
           <ol class="visit">
             <li v-for="[time, name, text] in t.visit.steps" :key="name">
               <span>{{ time }}</span>
@@ -253,7 +253,7 @@ function turn(to: number) {
 }
 .visit li {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(0, 6fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 6fr);
   gap: 4px clamp(16px, 2vw, 32px);
   align-items: baseline;
   padding-block: 24px;

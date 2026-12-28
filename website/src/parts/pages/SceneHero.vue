@@ -84,13 +84,13 @@ img {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgb(9 13 23 / 72%), transparent 150px),
+    linear-gradient(180deg, rgb(9 13 23 / 62%), rgb(9 13 23 / 30%) 80px, transparent 170px),
     linear-gradient(
       0deg,
       var(--ink) 0%,
-      rgb(9 13 23 / 86%) 22%,
-      rgb(9 13 23 / 42%) 48%,
-      transparent 74%
+      rgb(9 13 23 / 84%) 20%,
+      rgb(9 13 23 / 36%) 42%,
+      transparent 64%
     );
   content: '';
 }
@@ -136,6 +136,7 @@ dl div {
   border-top: 1px solid var(--line);
 }
 dt {
+  overflow-wrap: anywhere;
   font: 500 clamp(22px, 2vw, 32px) / 1.15 var(--head);
   letter-spacing: -0.02em;
 }

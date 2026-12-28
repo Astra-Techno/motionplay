@@ -42,6 +42,7 @@ li {
   border-top: 2px solid currentcolor;
 }
 .small {
+  max-width: none;
   margin-top: 8px;
 }
 @media (max-width: 620px) {
