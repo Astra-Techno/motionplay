@@ -20,6 +20,7 @@ Sizes and names: `../CONTRACTS.md`, part 5. The tools that made them: `../tools/
 | `scene-schools`, `scene-play-areas`, `scene-malls`, `scene-events`, `scene-corporate`, `scene-home` | render | ideas for six kinds of places |
 | `config-station`, `config-arena`, `config-mega` | render | the three set-ups in one view and one light, each with a rendered player and the camera on top; the screens show the real games |
 | `business` | render | a gaming corner with someone who runs it |
+| `live` | render | a grown-up moving in front of an ordinary laptop, the real Dance Twin on its screen in the same pose; for the live demonstration |
 | `share`, `share-…` | render | cuts of the pictures above, for link previews |
 | `logo-mark.svg`, `logo-mark-dark.svg`, `favicon.svg`, `favicon-32.png`, `icon-180.png`, `icon-512.png` | drawn | a sign without a name: a leaping player |
 
