@@ -224,11 +224,11 @@ watch(model, () => (typing.value = null));
   cursor: pointer;
 }
 .models label:hover {
-  color: var(--text);
+  color: inherit;
 }
 .models .on {
   border-color: var(--blue);
-  color: var(--text);
+  color: inherit;
 }
 .models label:has(:focus-visible) {
   outline: 3px solid var(--blue);
