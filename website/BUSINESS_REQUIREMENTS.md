@@ -69,16 +69,16 @@ online payment, remote management, analytics, a distributor portal, more than on
 
 ## Pages
 
-| Address | Page | Content file |
-| --- | --- | --- |
-| `/` | Home, ten sections | `content/home.ts` |
-| `/solutions/schools/` `play-areas/` `malls/` `events/` `corporate/` `home/` | Industry pages | `content/solutions/*.ts` |
-| `/experiences/` | All six, and the live demonstrations | `content/experiences.ts` |
-| `/experiences/<skybound, cricket, wall-volley, brain-jump, dance-twin, dance-studio>/` | One experience | same |
-| `/demos/dance/` `gestures/` `challenge/` `room/` `planner/` `class/` `party-page/` | Live demonstrations and tools | `demos/words/` |
-| `/technology/` | Technology | `content/technology.ts` |
-| `/business/` | Start a business: models compared | `content/business.ts` |
-| `/business/event-partner/` `operator/` `distributor/` `installation/` `international/` | Partner pages | same |
-| `/business/calculator/` | Revenue calculator | `content/calculator.ts` |
-| `/hardware/` | The three configurations in detail | `content/hardware.ts` |
-| `/about/` `/contact/` `/download/` `/privacy/` `/camera-privacy/` `/terms/` `/safety/` | Trust | `content/about.ts`, `contact.ts`, `legal.ts` |
+| Address                                                                                | Page                                 | Content file                                 |
+| -------------------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------- |
+| `/`                                                                                    | Home, ten sections                   | `content/home.ts`                            |
+| `/solutions/schools/` `play-areas/` `malls/` `events/` `corporate/` `home/`            | Industry pages                       | `content/solutions/*.ts`                     |
+| `/experiences/`                                                                        | All six, and the live demonstrations | `content/experiences.ts`                     |
+| `/experiences/<skybound, cricket, wall-volley, brain-jump, dance-twin, dance-studio>/` | One experience                       | same                                         |
+| `/demos/dance/` `gestures/` `challenge/` `room/` `planner/` `class/` `party-page/`     | Live demonstrations and tools        | `demos/words/`                               |
+| `/technology/`                                                                         | Technology                           | `content/technology.ts`                      |
+| `/business/`                                                                           | Start a business: models compared    | `content/business.ts`                        |
+| `/business/event-partner/` `operator/` `distributor/` `installation/` `international/` | Partner pages                        | same                                         |
+| `/business/calculator/`                                                                | Revenue calculator                   | `content/calculator.ts`                      |
+| `/hardware/`                                                                           | The three configurations in detail   | `content/hardware.ts`                        |
+| `/about/` `/contact/` `/download/` `/privacy/` `/camera-privacy/` `/terms/` `/safety/` | Trust                                | `content/about.ts`, `contact.ts`, `legal.ts` |
