@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The company: what exists, what is next, what is not claimed, and who is looked for. */
+/** The company: what exists, what is next, and who is looked for. */
 import { RouterLink } from 'vue-router';
 import { about, aboutFilm } from '../content/about';
 import { told } from '../content/company';
@@ -65,18 +65,6 @@ const say = (text: string) => told(text, lang.value);
             <p v-if="i" class="small">{{ t.state.note }}</p>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section class="sec">
-      <div class="wrap">
-        <h2 v-reveal>{{ t.claims.title }}</h2>
-        <dl class="claims">
-          <div v-for="c in t.claims.list" :key="c.name">
-            <dt>{{ c.name }}</dt>
-            <dd class="quiet">{{ say(c.text) }}</dd>
-          </div>
-        </dl>
       </div>
     </section>
 
@@ -166,31 +154,6 @@ dt {
   color: var(--mute);
 }
 
-.claims {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(24px, 4vw, 72px);
-  margin-top: clamp(28px, 3.6vw, 56px);
-}
-.claims div {
-  display: grid;
-  grid-template-rows: subgrid;
-  grid-row: span 2;
-  gap: 10px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-}
-.claims dt {
-  font-size: clamp(21px, 1.7vw, 27px);
-  line-height: 1.24;
-  letter-spacing: -0.015em;
-}
-:lang(ta) .claims dt {
-  font-size: clamp(20px, 1.5vw, 24px);
-  line-height: 1.35;
-  letter-spacing: 0;
-}
-
 .looking li {
   display: grid;
   gap: 5px;
@@ -206,17 +169,9 @@ dt {
 }
 
 @media (max-width: 900px) {
-  .state,
-  .claims {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .state {
+    grid-template-columns: minmax(0, 1fr);
     gap: 32px;
-  }
-  .claims div {
-    grid-template-rows: none;
-    gap: 6px;
-    padding-block: 18px;
   }
 }
 </style>

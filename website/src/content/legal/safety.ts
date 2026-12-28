@@ -7,10 +7,10 @@ export const safety: Local<LegalText> = {
     lead: 'People jump, step and swing their arms in front of a screen. These guidelines are for everybody who sets up or runs a station, at home, in a school or in a public place.',
     short: [
       'About 3 by 3 metres of dry, level, empty floor, with free height for raised arms and jumps.',
-      'One player at a time. Everybody else waits behind a line.',
+      'One player at a time. Everybody else waits outside the marked floor, behind a line.',
       'An adult is present whenever children play.',
       'Whoever feels pain, dizziness or shortness of breath stops at once.',
-      'Projection, LED walls and their power supply are work for professionals.',
+      'LED walls, hanging loads and fixed power connections are work for professionals.',
     ],
     parts: [
       {
@@ -54,7 +54,7 @@ export const safety: Local<LegalText> = {
         text: [
           {
             list: [
-              'One player stands in the area. A second person can be hit by an arm and can confuse the tracking.',
+              'One player stands in the area. Nobody else is inside it, not even behind the player: a second person can be hit by an arm and can confuse the tracking.',
               'Wear closed shoes with a good sole, or go barefoot on a clean, dry floor. Do not play in socks, sandals or high heels.',
               'Empty your pockets and take off loose jewellery. Tuck in a dupatta, a scarf or the loose end of a sari.',
               'Children play only while an adult watches. With small children the adult stands beside the area.',
@@ -117,7 +117,8 @@ export const safety: Local<LegalText> = {
         id: 'large-screens',
         title: 'Projection and LED walls',
         text: [
-          'Large screens are heavy, hang high or carry strong currents. A professional company plans and installs them, with an electrician and, where a load hangs or stands high, somebody who can calculate it.',
+          'LED walls and permanently mounted projection are heavy, hang high or carry strong currents. A professional company plans and installs them, with an electrician and, where a load hangs or stands high, somebody who can calculate it.',
+          'A portable projection set is set up by trained operators, following the maker’s instructions.',
           {
             list: [
               'Place the projector so that nobody can look into its beam or walk into its cables.',
@@ -219,10 +220,10 @@ export const safety: Local<LegalText> = {
     lead: 'மக்கள் திரையின் முன் குதிக்கிறார்கள், நகர்கிறார்கள், கைகளை வீசுகிறார்கள். வீட்டிலோ பள்ளியிலோ பொது இடத்திலோ ஒரு நிலையத்தை அமைப்பவர்களுக்கும் நடத்துபவர்களுக்குமான வழிகாட்டுதல்கள் இவை.',
     short: [
       'சுமார் 3 x 3 மீட்டர் உலர்ந்த, சமமான, காலியான தளம்; உயர்த்திய கைகளுக்கும் குதிப்பதற்கும் மேலே போதிய இடம்.',
-      'ஒரு நேரத்தில் ஒருவர். மற்ற அனைவரும் ஒரு கோட்டிற்குப் பின்னால்.',
+      'ஒரு நேரத்தில் ஒருவர். மற்ற அனைவரும் குறிக்கப்பட்ட தளத்திற்கு வெளியே, ஒரு கோட்டிற்குப் பின்னால்.',
       'குழந்தைகள் விளையாடும்போது பெரியவர் ஒருவர் எப்போதும் உடனிருக்க வேண்டும்.',
       'வலி, தலைச்சுற்றல், மூச்சுத் திணறல் ஏற்பட்டால் உடனே நிறுத்துங்கள்.',
-      'புரொஜெக்டர், LED சுவர், அவற்றின் மின்சார இணைப்பு ஆகியவை தொழில்முறையாளர்களின் வேலை.',
+      'LED சுவர்கள், உயரத்தில் தொங்கும் எடைகள், நிலையான மின் இணைப்புகள் ஆகியவை தொழில்முறையாளர்களின் வேலை.',
     ],
     parts: [
       {
@@ -266,7 +267,7 @@ export const safety: Local<LegalText> = {
         text: [
           {
             list: [
-              'பகுதிக்குள் ஒருவர் மட்டும். இரண்டாவது நபர் மீது கை படலாம்; கண்காணிப்பும் குழம்பலாம்.',
+              'பகுதிக்குள் ஒருவர் மட்டும். வேறு யாரும், விளையாடுபவரின் பின்னாலும்கூட, அதற்குள் நிற்கக் கூடாது: இரண்டாவது நபர் மீது கை படலாம்; கண்காணிப்பும் குழம்பலாம்.',
               'நல்ல அடிப்பாகம் கொண்ட மூடிய காலணி, அல்லது சுத்தமான உலர்ந்த தரையில் வெறுங்கால். காலுறை, செருப்பு, உயர் குதிகால் காலணியுடன் விளையாட வேண்டாம்.',
               'பைகளில் உள்ளவற்றை எடுத்துவிடுங்கள்; தளர்வான நகைகளைக் கழற்றுங்கள். துப்பட்டாவையும் புடவை முந்தானையையும் இறுக்கமாகச் செருகிக்கொள்ளுங்கள்.',
               'பெரியவர் கவனிக்கும்போது மட்டுமே குழந்தைகள் விளையாட வேண்டும். சிறு குழந்தைகளுடன், பெரியவர் பகுதியின் அருகிலேயே நிற்க வேண்டும்.',
@@ -329,7 +330,8 @@ export const safety: Local<LegalText> = {
         id: 'large-screens',
         title: 'புரொஜெக்டரும் LED சுவரும்',
         text: [
-          'பெரிய திரைகள் கனமானவை, உயரத்தில் தொங்குபவை அல்லது அதிக மின்சாரம் எடுப்பவை. தொழில்முறை நிறுவனம் ஒன்று, மின் பொறியாளருடன் சேர்ந்து அவற்றைத் திட்டமிட்டு நிறுவ வேண்டும். எடை உயரத்தில் தொங்கினாலோ நின்றாலோ, அதைக் கணக்கிடக்கூடியவர் ஒருவரும் தேவை.',
+          'LED சுவர்களும் நிரந்தரமாகப் பொருத்தப்படும் புரொஜெக்டர்களும் கனமானவை, உயரத்தில் தொங்குபவை அல்லது அதிக மின்சாரம் எடுப்பவை. தொழில்முறை நிறுவனம் ஒன்று, எலக்ட்ரீஷியனுடன் சேர்ந்து அவற்றைத் திட்டமிட்டு நிறுவ வேண்டும். எடை உயரத்தில் தொங்கினாலோ நின்றாலோ, அதைக் கணக்கிடக்கூடியவர் ஒருவரும் தேவை.',
+          'எடுத்துச் செல்லக்கூடிய புரொஜெக்டர் தொகுப்பை, தயாரிப்பாளரின் அறிவுறுத்தல்படி, பயிற்சி பெற்ற ஆபரேட்டர்கள் அமைக்கலாம்.',
           {
             list: [
               'புரொஜெக்டரின் ஒளிக்கற்றைக்குள் யாரும் பார்க்க முடியாதபடியும் அதன் கேபிள்களில் யாரும் இடறாதபடியும் வையுங்கள்.',
@@ -350,7 +352,7 @@ export const safety: Local<LegalText> = {
               'மழை, இடி, பலத்த காற்று நெருங்கினால் நிறுத்தி, மின்சாரத்தை அணைத்து, உபகரணங்களை மூடுங்கள்.',
               'ஈரமான தரையில் விளையாட வேண்டாம். முதலில் உலர்த்துங்கள்.',
               'நேரடி வெயிலில் திரை தெளிவாகத் தெரியாது; கேமரா பாதிக்கப்படும்; ஃபோன் சூடாகும்.',
-              'ஜெனரேட்டரையும் தற்காலிக மின் இணைப்பையும் மின் பொறியாளரே இணைக்க வேண்டும். ஜெனரேட்டர் மக்களிடமிருந்து விலகி வெளியே இருக்க வேண்டும்.',
+              'ஜெனரேட்டரையும் தற்காலிக மின் இணைப்பையும் எலக்ட்ரீஷியனே இணைக்க வேண்டும். ஜெனரேட்டர் மக்களிடமிருந்து விலகி வெளியே இருக்க வேண்டும்.',
             ],
           },
         ],
@@ -398,7 +400,7 @@ export const safety: Local<LegalText> = {
         text: [
           {
             check: [
-              'விருந்து முறை பயன்படுத்தப்பட்டிருந்தால் பெயர்களையும் படங்களையும் அழித்தல்',
+              'பார்ட்டி முறை பயன்படுத்தப்பட்டிருந்தால் பெயர்களையும் படங்களையும் அழித்தல்',
               'செயலியை மூடி, சாதனங்களை அணைத்தல்',
               'நகர்த்தும் முன் புரொஜெக்டரைக் குளிர விடுதல்',
               'கட்டடத்தின் விதி கேட்டால் பிளக்குகளை எடுத்தல்',

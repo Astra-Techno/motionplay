@@ -69,7 +69,7 @@ export const download: Local<DownloadText> = {
       list: [
         'One person plays at a time.',
         'A slow phone or a dark room makes quick movements harder to read.',
-        'We have not tried many combinations of TV and phone yet, and no projector, LED wall or other camera.',
+        'Only some combinations of TV and phone have been tried so far, so please test yours.',
         'Many TVs have no Tamil voice. Tamil lines are then only shown.',
         'The Tamil texts and the learning questions have not yet been reviewed by a teacher.',
       ],

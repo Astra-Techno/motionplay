@@ -463,19 +463,22 @@ const seen = computed(() => picture('tracking', 1600));
 }
 .states {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px clamp(20px, 3vw, 56px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 40px clamp(20px, 2.4vw, 44px);
   margin-top: clamp(36px, 4vw, 64px);
 }
 .states div {
   padding-top: 20px;
   border-top: 6px solid var(--blue);
 }
-/* What does not exist yet has a broken line, a limit a quiet one. */
+/* What is proposed has a broken line in blue, what is planned one in grey, a limit a quiet one. */
 .states div:nth-child(2) {
-  border-top: 6px dashed #55637a;
+  border-top-style: dashed;
 }
 .states div:nth-child(3) {
+  border-top: 6px dashed #55637a;
+}
+.states div:nth-child(4) {
   border-top-color: #55637a;
 }
 .states h3 {
@@ -488,6 +491,11 @@ const seen = computed(() => picture('tracking', 1600));
   color: var(--mute);
 }
 
+@media (max-width: 1200px) {
+  .states {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 1000px) {
   .sets {
     grid-template-columns: minmax(0, 1fr);

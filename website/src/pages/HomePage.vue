@@ -513,11 +513,28 @@ dd {
 .operator {
   width: 100%;
 }
+/* Three roles, set large: the last one ends level with the picture beside them. */
 .models {
-  align-self: start;
+  align-self: end;
 }
 .models > * {
-  padding-block: 14px;
+  display: grid;
+  gap: 8px;
+  padding-block: clamp(22px, 2.4vw, 40px);
+}
+.models > :last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.models dt {
+  font-size: clamp(26px, 2.5vw, 44px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+:lang(ta) .models dt {
+  font-size: clamp(23px, 2vw, 34px);
+  line-height: 1.3;
+  letter-spacing: 0;
 }
 .adds {
   display: grid;

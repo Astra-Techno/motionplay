@@ -33,7 +33,7 @@ export const corporate: Local<SolutionText> = {
       ],
     },
     experiences: {
-      title: 'A match, a rally and something for everybody else',
+      title: 'Cricket, volleyball and dance for the whole team',
       why: [
         'The contest that needs the least explanation. A sheet at the end shows how each of the six balls was timed.',
         'A quiet beginner’s points count as much as those of the office champion.',
@@ -42,7 +42,7 @@ export const corporate: Local<SolutionText> = {
     },
     setup: {
       title: 'In the canteen, the lobby or on the stand',
-      text: 'We propose the {brand} Arena for a canteen or an auditorium that can be darkened, and check the projection in your room first. A bright booth or a lobby calls for a large TV, the set we have tried ourselves.',
+      text: 'We propose the {brand} Arena for a canteen or an auditorium that can be darkened, confirmed after a check of your room. A bright booth or a lobby calls for a large TV.',
       alt: 'A free-standing projection screen with a projector and a camera',
       rows: [
         ['Display', 'Projection of 100 to 150 inches, or a TV of up to 65 inches'],
@@ -78,7 +78,10 @@ export const corporate: Local<SolutionText> = {
           'Competition series',
           'Several dates at one office or at several, with the same games and rules',
         ],
-        ['Booth attraction', 'A set for the days of the fair, with a loop that runs unattended'],
+        [
+          'Booth attraction',
+          'A set for the days of the fair, with a loop that changes games by itself',
+        ],
         ['Recreation room', 'A TV station that stays, with a licence for use by your own staff'],
       ],
     },
@@ -98,8 +101,8 @@ export const corporate: Local<SolutionText> = {
           a: 'We advise against tying a large prize to one score. Light, position and camera affect how well a movement is read. For a serious final, give everybody the same place and more than one attempt.',
         },
         {
-          q: 'How finished is it?',
-          a: 'The app is a preview build. Before you announce an event we show it to you in the room where it will take place, or in one like it.',
+          q: 'Which version would we use?',
+          a: 'Today’s version is a preview build for demonstrations and agreed trials. You see it in the room of your event, or in one like it, before you announce anything.',
         },
       ],
     },
@@ -139,16 +142,16 @@ export const corporate: Local<SolutionText> = {
       ],
     },
     experiences: {
-      title: 'ஓர் ஆட்டம், ஒரு ரேலி, மற்ற எல்லோருக்கும் ஒன்று',
+      title: 'குழு முழுவதற்கும் கிரிக்கெட், வாலிபால், நடனம்',
       why: [
         'மிகக் குறைந்த விளக்கம் தேவைப்படும் போட்டி. ஆறு பந்துகளும் எந்த நேரத்தில் அடிக்கப்பட்டன என்பதை முடிவுத் தாள் காட்டும்.',
         'புதிதாக ஆடுபவரின் புள்ளிகளும் அலுவலக வீரரின் புள்ளிகளும் சம மதிப்புள்ளவை.',
-        'மாலையின் பிற்பகுதிக்கு. பார்வையாளர்கள் பாத்திரத்தைப் பார்ப்பதால் ஆடுபவரின் தயக்கம் குறையும்.',
+        'மாலையின் பிற்பகுதிக்கு. பார்வையாளர்கள் திரையில் உள்ள அனிமேஷன் கதாபாத்திரத்தைப் பார்ப்பதால் ஆடுபவரின் தயக்கம் குறையும்.',
       ],
     },
     setup: {
       title: 'உணவகம், வரவேற்பறை அல்லது கண்காட்சி அரங்கு',
-      text: 'வெளிச்சத்தைக் குறைக்கக்கூடிய உணவகத்திற்கும் கூட்ட அரங்கிற்கும் {brand} Arena அமைப்பை முன்மொழிகிறோம்; புரொஜெக்டரை முதலில் உங்கள் அறையில் சரிபார்ப்போம். வெளிச்சமான அரங்கிற்கும் வரவேற்புப் பகுதிக்கும் பெரிய டிவி பொருந்தும்; அதை நாங்கள் பயன்படுத்திப் பார்த்துள்ளோம்.',
+      text: 'வெளிச்சத்தைக் குறைக்கக்கூடிய உணவகத்திற்கும் கூட்ட அரங்கிற்கும் {brand} Arena அமைப்பை முன்மொழிகிறோம்; உங்கள் அறையைச் சரிபார்த்த பிறகு அது உறுதி செய்யப்படும். வெளிச்சமான அரங்கிற்கும் வரவேற்புப் பகுதிக்கும் பெரிய டிவி பொருந்தும்.',
       alt: 'புரொஜெக்டரும் கேமராவும் கொண்ட தனித்து நிற்கும் திரை',
       rows: [
         ['திரை', '100 முதல் 150 அங்குலப் புரொஜெக்டர் திரை, அல்லது 65 அங்குலம் வரை டிவி'],
@@ -165,7 +168,7 @@ export const corporate: Local<SolutionText> = {
           'தகவல் தொழில்நுட்பம்',
           'தனி ரூட்டர்; நிறுவனக் கணினிகளில் மென்பொருள் இல்லை; கேமராப் படம் சேமிக்கப்படுவதில்லை',
         ],
-        ['பொறுப்பாளர்கள்', 'இயக்குநர் தொகுப்பை இயக்குவார். உங்கள் தரப்பில் ஒருவர் அணிகளை அழைப்பார்'],
+        ['பொறுப்பாளர்கள்', 'ஆபரேட்டர் தொகுப்பை இயக்குவார். உங்கள் தரப்பில் ஒருவர் அணிகளை அழைப்பார்'],
         [
           'பங்கேற்பு',
           'விருப்பமுள்ளவர்கள், தட்டையான காலணியுடன். உடல்நலம் சரியில்லாதவர்கள், காயமுள்ளவர்கள், உடற்பயிற்சி வேண்டாமென அறிவுறுத்தப்பட்டவர்கள் புள்ளிகளைக் குறிக்கலாம்',
@@ -176,9 +179,12 @@ export const corporate: Local<SolutionText> = {
       title: 'ஒரு பிற்பகலுக்கு, அல்லது ஆண்டு முழுவதற்கும்',
       lead: 'முன்மொழியப்படும் மாதிரிகள்; உங்கள் கொள்முதல் துறை பயன்படுத்தக்கூடிய எழுத்துப்பூர்வ விலைப்புள்ளியுடன். நிரந்தரப் பயன்பாட்டிற்கான உரிமம் தயாரிப்பில் உள்ளது.',
       rows: [
-        ['குழு நிகழ்வு', 'அரை நாள் அல்லது ஒரு நாளுக்கு ஒரு தொகுப்பும் இயக்குநரும்; அணிகளுக்கான கால அட்டவணை'],
+        ['குழு நிகழ்வு', 'அரை நாள் அல்லது ஒரு நாளுக்கு ஒரு தொகுப்பும் ஆபரேட்டரும்; அணிகளுக்கான கால அட்டவணை'],
         ['தொடர் போட்டி', 'ஓர் அலுவலகத்தில் அல்லது பல அலுவலகங்களில் பல நாட்கள்; ஒரே விளையாட்டுகள், ஒரே விதிகள்'],
-        ['அரங்க ஈர்ப்பு', 'கண்காட்சி நாட்களுக்கு ஒரு தொகுப்பு; தானாக இயங்கும் சுழற்சியுடன்'],
+        [
+          'அரங்கப் பொழுதுபோக்கு',
+          'கண்காட்சி நாட்களுக்கு ஒரு தொகுப்பு; விளையாட்டுகளைத் தானாகவே மாற்றும் சுழற்சியுடன்',
+        ],
         ['ஓய்வறை நிலையம்', 'நிரந்தர டிவி நிலையம்; உங்கள் ஊழியர்களின் பயன்பாட்டிற்கான உரிமத்துடன்'],
       ],
     },
@@ -198,8 +204,8 @@ export const corporate: Local<SolutionText> = {
           a: 'பெரிய பரிசை ஒரே புள்ளியுடன் இணைப்பதை நாங்கள் பரிந்துரைப்பதில்லை. வெளிச்சம், நிற்கும் இடம், கேமரா ஆகியவை அசைவு கணிக்கப்படுவதைப் பாதிக்கும். முக்கியமான இறுதிப் போட்டியில் எல்லோருக்கும் ஒரே இடத்தையும் ஒன்றுக்கு மேற்பட்ட வாய்ப்புகளையும் தாருங்கள்.',
         },
         {
-          q: 'இது எந்த அளவுக்கு முழுமையானது?',
-          a: 'செயலி முன்னோட்டப் பதிப்பாக உள்ளது. நீங்கள் நிகழ்ச்சியை அறிவிக்கும் முன், அது நடக்கவிருக்கும் அறையில் அல்லது அதைப் போன்ற ஓர் அறையில் காட்டுகிறோம்.',
+          q: 'எந்தப் பதிப்பைப் பயன்படுத்துவோம்?',
+          a: 'இன்றைய பதிப்பு டெமோக்களுக்கும் ஒப்புக்கொண்ட சோதனைகளுக்குமான முன்னோட்டப் பதிப்பு. நீங்கள் நிகழ்ச்சியை அறிவிக்கும் முன், அது நடக்கவிருக்கும் அறையில் அல்லது அதைப் போன்ற ஓர் அறையில் பார்க்கலாம்.',
         },
       ],
     },

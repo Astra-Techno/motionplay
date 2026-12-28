@@ -52,8 +52,8 @@ interface TechnologyText {
   })[];
   readonly state: {
     readonly title: string;
-    /** Now, planned, and what one camera cannot do. */
-    readonly parts: readonly [Part, Part, Part];
+    /** Now, proposed, planned, and what one camera cannot do. */
+    readonly parts: readonly [Part, Part, Part, Part];
   };
   readonly end: { readonly title: string; readonly lead: string };
 }
@@ -91,7 +91,7 @@ export const technology: Local<TechnologyText> = {
       go: 'Camera privacy in detail',
     },
     body: {
-      title: 'What the points tell, and what is read from them',
+      title: 'What the software recognises',
       tracking: 'Body tracking',
       groups: [
         { name: 'Head', text: 'Where it is and which way it turns. No expression, no identity.' },
@@ -113,7 +113,7 @@ export const technology: Local<TechnologyText> = {
       ],
     },
     camera: {
-      title: 'Camera control for rooms that are not a studio',
+      title: 'Built for real rooms',
       lead: 'The software watches the conditions and tells the player or the operator in one sentence what to do.',
       rows: [
         ['The player leaves', 'The round pauses until the player is back'],
@@ -138,14 +138,14 @@ export const technology: Local<TechnologyText> = {
         {
           id: 'computer',
           name: 'Computer and webcam',
-          text: 'One computer does all the work in its browser and feeds a monitor, a TV or a projector planned for the site.',
+          text: 'One computer does all the work in its browser and feeds a monitor, a TV or a projector planned for the site. Set up by us on request.',
         },
       ],
       note: 'An Android phone or tablet can also play alone, with its own camera and screen.',
     },
     picture: {
       title: '3D worlds, drawn on the spot',
-      text: 'Stadium, valley, hall and stage are real-time 3D scenes. Much of their light and shade is worked out in advance, so a TV device shows nearly the same scene as a strong computer. Nothing is streamed.',
+      text: 'Stadium, valley, hall and stage are real-time 3D scenes. Much of their light and shade is worked out in advance, and the quality adapts to the device. Nothing is streamed.',
       alt: 'A jungle valley with a wooden bridge, drawn by the software',
     },
     engine: {
@@ -165,7 +165,7 @@ export const technology: Local<TechnologyText> = {
       {
         id: 'education',
         name: 'Educational engine',
-        text: 'Questions, pictures and hints are content, separate from the software. The engine sets three answers in the room, waits for a decision and helps after a mistake. It holds 217 questions in Tamil and English, and rounds that teachers write themselves. No records of students are kept.',
+        text: 'Questions, pictures and hints are content, separate from the software. The engine sets three answers in the room, waits for a decision and helps after a mistake. It holds 217 questions in Tamil and English. Teachers can write rounds of five questions on this website. No records of students are kept.',
         go: 'See Brain Jump',
       },
       {
@@ -194,9 +194,16 @@ export const technology: Local<TechnologyText> = {
           ],
         },
         {
+          name: 'Proposed, confirmed for each site',
+          points: [
+            'Projection, for halls that can be darkened',
+            'LED walls, for large and bright places',
+            'Other cameras, where a phone does not suit the site',
+          ],
+        },
+        {
           name: 'Planned',
           points: [
-            'Projectors, LED walls and other cameras: designed for, checked at each site',
             'More than one player at a time',
             'Accounts, licences, device activation and online payment',
             'Remote management, analytics and a portal for distributors',
@@ -214,7 +221,7 @@ export const technology: Local<TechnologyText> = {
       ],
     },
     end: {
-      title: 'Ask us the difficult questions',
+      title: 'See the technology on real equipment',
       lead: 'Investors, AV companies and technical partners can see the software on real equipment.',
     },
   },
@@ -249,7 +256,7 @@ export const technology: Local<TechnologyText> = {
       go: 'கேமரா தனியுரிமை பற்றி விரிவாக',
     },
     body: {
-      title: 'புள்ளிகள் சொல்பவையும், அவற்றிலிருந்து அறியப்படுபவையும்',
+      title: 'மென்பொருள் எவற்றை அறிகிறது',
       tracking: 'உடல் கண்காணிப்பு',
       groups: [
         {
@@ -274,8 +281,8 @@ export const technology: Local<TechnologyText> = {
       ],
     },
     camera: {
-      title: 'ஸ்டுடியோ அல்லாத இடங்களுக்கான கேமராக் கட்டுப்பாடு',
-      lead: 'சூழ்நிலையை மென்பொருள் கவனித்து, செய்ய வேண்டியதை விளையாடுபவரிடமோ இயக்குநரிடமோ ஒரே வாக்கியத்தில் சொல்கிறது.',
+      title: 'உண்மையான அறைகளுக்காக வடிவமைக்கப்பட்டது',
+      lead: 'சூழ்நிலையை மென்பொருள் கவனித்து, செய்ய வேண்டியதை விளையாடுபவரிடமோ ஆபரேட்டரிடமோ ஒரே வாக்கியத்தில் சொல்கிறது.',
       rows: [
         ['விளையாடுபவர் விலகினால்', 'அவர் திரும்பும் வரை சுற்று காத்திருக்கும்'],
         ['யாராவது குறுக்கே நடந்தால்', 'தொடங்கியவரையே மென்பொருள் பின்தொடரும்'],
@@ -296,14 +303,14 @@ export const technology: Local<TechnologyText> = {
         {
           id: 'computer',
           name: 'கணினியும் வெப்கேமும்',
-          text: 'எல்லா வேலையையும் ஒரே கணினி தன் உலாவியில் செய்து, ஒரு மானிட்டரில், டிவியில் அல்லது அந்த இடத்திற்குத் திட்டமிட்ட புரொஜெக்டரில் காட்டும்.',
+          text: 'எல்லா வேலையையும் ஒரே கணினி தன் உலாவியில் செய்து, ஒரு மானிட்டரில், டிவியில் அல்லது அந்த இடத்திற்குத் திட்டமிட்ட புரொஜெக்டரில் காட்டும். கேட்டுக்கொண்டால் நாங்களே அமைத்துத் தருகிறோம்.',
         },
       ],
       note: 'Android ஃபோனோ டேப்லெட்டோ தன் சொந்தக் கேமராவுடனும் திரையுடனும் தனியாகவும் இயங்கும்.',
     },
     picture: {
       title: 'அங்கேயே வரையப்படும் 3D உலகங்கள்',
-      text: 'அரங்கம், பள்ளத்தாக்கு, கூடம், மேடை எல்லாம் நிகழ்நேர 3D காட்சிகள். வெளிச்சத்திலும் நிழலிலும் பெரும்பகுதி முன்கூட்டியே கணக்கிடப்படுவதால், டிவி சாதனத்திலும் வலுவான கணினியிலும் ஏறக்குறைய ஒரே காட்சி தெரியும். எதுவும் இணையத்திலிருந்து ஒளிபரப்பப்படுவதில்லை.',
+      text: 'அரங்கம், பள்ளத்தாக்கு, கூடம், மேடை எல்லாம் நிகழ்நேர 3D காட்சிகள். வெளிச்சத்திலும் நிழலிலும் பெரும்பகுதி முன்கூட்டியே கணக்கிடப்படுகிறது; காட்சியின் தரம் சாதனத்திற்கு ஏற்ப மாறும். எதுவும் இணையத்திலிருந்து ஒளிபரப்பப்படுவதில்லை.',
       alt: 'மென்பொருள் வரைந்த காட்டுப் பள்ளத்தாக்கும் மரப்பாலமும்',
     },
     engine: {
@@ -323,19 +330,19 @@ export const technology: Local<TechnologyText> = {
       {
         id: 'education',
         name: 'கல்விக்கான இயங்குதளம்',
-        text: 'கேள்விகள், படங்கள், குறிப்புகள் ஆகியவை உள்ளடக்கம்; மென்பொருளிலிருந்து தனியானவை. மூன்று விடைகளை அறையில் அமைத்து, முடிவுக்காகக் காத்திருந்து, தவறினால் உதவுகிறது. தமிழிலும் ஆங்கிலத்திலும் 217 கேள்விகளும், ஆசிரியர்களே எழுதும் சுற்றுகளும் உள்ளன. மாணவர் பதிவுகள் வைக்கப்படுவதில்லை.',
+        text: 'கேள்விகள், படங்கள், குறிப்புகள் ஆகியவை உள்ளடக்கம்; மென்பொருளிலிருந்து தனியானவை. மூன்று விடைகளை அறையில் அமைத்து, முடிவுக்காகக் காத்திருந்து, தவறினால் உதவுகிறது. தமிழிலும் ஆங்கிலத்திலும் 217 கேள்விகள் உள்ளன. ஆசிரியர்கள் ஐந்து கேள்விகள் கொண்ட சுற்றுகளை இந்த இணையதளத்தில் எழுதலாம். மாணவர் பதிவுகள் வைக்கப்படுவதில்லை.',
         go: 'Brain Jump பார்க்க',
       },
       {
         id: 'exhibition',
         name: 'கண்காட்சி முறை',
-        text: 'அனுபவங்களையும், ஒவ்வொரு குழுவுக்கும் இரண்டு முதல் பத்து நிமிட நேரத்தையும் இயக்குநர் ஒருமுறை அமைத்தால் போதும். பிறகு நிறுவல் தானே அழைத்து, இயங்கிக் காட்டி, விளையாட வைத்து, அனுபவத்தை மாற்றும்; நிகழ்ச்சியின் பெயர், சின்னம், அன்றைய சிறந்த புள்ளிகள், சுற்றுகளின் எண்ணிக்கையுடன். ஆடுகளத்தைக் கவனிக்க ஒருவர் தேவை.',
+        text: 'அனுபவங்களையும், ஒவ்வொரு குழுவுக்கும் இரண்டு முதல் பத்து நிமிட நேரத்தையும் ஆபரேட்டர் ஒருமுறை அமைத்தால் போதும். பிறகு நிறுவல் தானே அழைத்து, இயங்கிக் காட்டி, விளையாட வைத்து, அனுபவத்தை மாற்றும்; நிகழ்ச்சியின் பெயர், சின்னம், அன்றைய சிறந்த புள்ளிகள், சுற்றுகளின் எண்ணிக்கையுடன். ஆடுகளத்தைக் கவனிக்க ஒருவர் தேவை.',
         go: 'நிகழ்ச்சிகளுக்கான தீர்வுகள்',
       },
       {
         id: 'twin',
         name: 'Dance Twin',
-        text: 'முற்றிலும் வேறுபட்ட அளவுகள் கொண்ட பாத்திரத்தின் மூட்டுகளை ஆடுபவரின் புள்ளிகள் இயக்குகின்றன. ஆடுபவரின் கைகால்கள் காட்டும் திசையையே அதன் கைகால்களும் காட்டும்; பாதங்கள் மேடையில் நிற்கும்; கைகள் உடலை ஊடுருவாது. முகம் தானாக அசையும். பாத்திரம் மேடையிலிருந்து தனியானது; வேறு பயன்பாடுகளையும் உருவாக்கலாம்.',
+        text: 'முற்றிலும் வேறுபட்ட அளவுகள் கொண்ட அனிமேஷன் கதாபாத்திரத்தின் மூட்டுகளை ஆடுபவரின் புள்ளிகள் இயக்குகின்றன. ஆடுபவரின் கைகால்கள் காட்டும் திசையையே அதன் கைகால்களும் காட்டும்; பாதங்கள் மேடையில் நிற்கும்; கைகள் உடலை ஊடுருவாது. முகம் தானாக அசையும். கதாபாத்திரம் மேடையிலிருந்து தனியானது; வேறு பயன்பாடுகளையும் உருவாக்கலாம்.',
         go: 'உங்கள் கேமராவுடன் முயன்று பார்க்க',
       },
     ],
@@ -352,9 +359,16 @@ export const technology: Local<TechnologyText> = {
           ],
         },
         {
+          name: 'முன்மொழிவுகள், ஒவ்வோர் இடத்திற்கும் உறுதி செய்யப்படும்',
+          points: [
+            'புரொஜெக்டர்: இருளாக்கக்கூடிய மண்டபங்களுக்கு',
+            'LED சுவர்: பெரிய, வெளிச்சமான இடங்களுக்கு',
+            'பிற கேமராக்கள்: ஃபோன் பொருந்தாத இடங்களுக்கு',
+          ],
+        },
+        {
           name: 'திட்டத்தில் உள்ளவை',
           points: [
-            'புரொஜெக்டர், LED சுவர், பிற கேமராக்கள்: வடிவமைப்பில் உள்ளன, ஒவ்வோர் இடத்திலும் சரிபார்க்கப்படும்',
             'ஒரே நேரத்தில் ஒருவருக்கு மேற்பட்டோர் விளையாடுதல்',
             'கணக்குகள், உரிமங்கள், சாதனங்களைச் செயல்படுத்துதல், இணையவழிக் கட்டணம்',
             'தொலைநிலை நிர்வாகம், பகுப்பாய்வு, விநியோகஸ்தர்களுக்கான தளம்',
@@ -372,7 +386,7 @@ export const technology: Local<TechnologyText> = {
       ],
     },
     end: {
-      title: 'கடினமான கேள்விகளை எங்களிடம் கேளுங்கள்',
+      title: 'உண்மையான உபகரணங்களில் தொழில்நுட்பத்தைப் பாருங்கள்',
       lead: 'முதலீட்டாளர்கள், AV நிறுவனங்கள், தொழில்நுட்பக் கூட்டாளர்கள் உண்மையான சாதனங்களில் மென்பொருளைப் பார்க்கலாம்.',
     },
   },

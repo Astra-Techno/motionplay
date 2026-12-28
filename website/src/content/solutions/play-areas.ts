@@ -48,7 +48,7 @@ export const playAreas: Local<SolutionText> = {
         ['Camera', 'An Android phone in a fixed holder at chest height, and a charged spare'],
         [
           'Playing floor',
-          'About 3 by 3 metres, level, dry and slip-resistant. The queue stands beside it, outside the camera picture',
+          'About 3 by 3 metres, level, dry, slip-resistant and marked with a line. The queue waits behind the line, outside the camera picture',
         ],
         ['Light', 'Even light from the front; no coloured spotlights on the player'],
         ['Power and network', 'One ordinary socket, and a small router for the station alone'],
@@ -62,7 +62,7 @@ export const playAreas: Local<SolutionText> = {
         ['Trial weekend', 'One station and an introduction for your staff, for two or three days'],
         [
           'Commercial licence',
-          'The software for paid use on an agreed number of stations, if you own TVs and phones',
+          'The software for paid use on an agreed number of stations. Needs Android TV, or an Android TV device on any TV with HDMI, and an Android phone; both Android 8 or newer',
         ],
         ['Complete station', 'Display, camera, stand and setup, together with the licence'],
         ['Birthday add-on', 'A choice of games and a running order for the host, on your station'],
@@ -73,15 +73,15 @@ export const playAreas: Local<SolutionText> = {
       list: [
         {
           q: 'What will a station earn?',
-          a: 'We do not know, and we do not publish example earnings. The revenue calculator on this website works with your own numbers, and a trial weekend gives you better ones.',
+          a: 'That depends on your visitors, your price and your opening hours, so we publish no earnings figures. Work it out with your own numbers in the revenue calculator, then check them in a trial weekend.',
         },
         {
           q: 'How many guests can play in an hour?',
           a: 'Plan two to three minutes for each turn with the change of players. An hour without any gap then holds 20 to 30 turns. A real day has gaps, so calculate with fewer.',
         },
         {
-          q: 'Is the software ready for daily operation?',
-          a: 'It is a preview build. We have tried it on a TV with a phone as the camera, but a full opening day in a public centre is still to be proven. This is why we propose a trial before any licence.',
+          q: 'Which version would we use?',
+          a: 'Today’s version is a preview build for demonstrations and agreed trials. You see it on your own floor before you decide. Continuous daily operation is what the trial is for.',
         },
         {
           q: 'From what age can children play?',
@@ -100,14 +100,14 @@ export const playAreas: Local<SolutionText> = {
   },
   ta: {
     hero: {
-      title: 'ஒன்பது சதுர மீட்டரில் ஒரு கட்டண ஈர்ப்பு',
+      title: 'ஒன்பது சதுர மீட்டரில் ஒரு புதிய கட்டணப் பொழுதுபோக்கு',
       lead: 'சாகசம், வாலிபால், கிரிக்கெட்: ஒரே திரையில், கேமராவின் முன் உடலசைவால் விளையாடப்படுபவை. ஒரு சுற்றுக்கு, ஒரு மணி நேரத்திற்கு, அல்லது பிறந்தநாள் தொகுப்பின் பகுதியாக நீங்கள் வழங்கலாம்.',
       alt: 'அசைவு விளையாட்டு நிலையம் உள்ள உள்ளரங்க விளையாட்டு மையம்',
     },
     problem: {
       title: 'வழக்கமாக வருபவர்களுக்கு எல்லா இயந்திரங்களும் பழகிவிட்டன.',
       text: 'புதிதாக ஒன்று வேண்டுமென்றால் பெரும்பாலும் இன்னோர் இயந்திரம்: அதைக் கொண்டுவர வேண்டும், நிரந்தர இடம் வேண்டும், பாகங்கள் தேயும், விளையாட்டோ என்றும் ஒன்றேதான்.',
-      answer: 'இங்கே ஒரே மூலையில் ஆறு ஈர்ப்புகள்; ரிமோட் மூலம் மாற்றலாம்.',
+      answer: 'இங்கே ஒரே மூலையில் ஆறு அனுபவங்கள்; ரிமோட் மூலம் மாற்றலாம்.',
       points: [
         {
           name: 'சுற்றுக்குக் கட்டணம்',
@@ -122,7 +122,7 @@ export const playAreas: Local<SolutionText> = {
           text: 'திரையில் விழாவின் பெயர், முன்பே தேர்ந்தெடுத்த விளையாட்டுகள், ஒவ்வொரு குழுவுக்கும் குறிப்பிட்ட நேரம்.',
         },
         {
-          name: 'அமைதியான நேரம்',
+          name: 'கூட்டம் குறைந்த நேரம்',
           text: 'நிலையம் விளையாட்டுகளை ஒவ்வொன்றாகக் காட்டி அடுத்தவரை அழைக்கும். விளையாடிய குழுக்கள், சுற்றுகள், நிமிடங்களை மாலையில் சொல்லும்.',
         },
       ],
@@ -130,8 +130,8 @@ export const playAreas: Local<SolutionText> = {
     experiences: {
       title: 'முதலில் சாகசம், பிறகு இரண்டு விளையாட்டுகள்',
       why: [
-        'முதன்மை ஈர்ப்பு. ஒரு நேரத்தில் ஒரே தடை வரும் எளிய பாதையில் குதித்து, குனிந்து, நகர்ந்து ஓடுதல்.',
-        'இரண்டு நிமிடங்கள், மூன்று வாய்ப்புகள், முறியடிக்க ஒரு புள்ளி. இளைஞர்களுக்கும் உடன் வந்த பெற்றோருக்கும்.',
+        'முதன்மை அனுபவம். ஒரு நேரத்தில் ஒரே தடை வரும் எளிய பாதையில் குதித்து, குனிந்து, நகர்ந்து ஓடுதல்.',
+        'இரண்டு நிமிடங்கள், மூன்று வாய்ப்புகள், முறியடிக்க ஒரு சாதனைப் புள்ளி. இளைஞர்களுக்கும் உடன் வந்த பெற்றோருக்கும்.',
         'ஓர் ஓவர் சுமார் ஒரு நிமிடம்; வார இறுதிப் போட்டிக்குப் பொருத்தம்.',
       ],
     },
@@ -144,7 +144,7 @@ export const playAreas: Local<SolutionText> = {
         ['கேமரா', 'மார்பளவு உயரத்தில் பொருத்திய Android ஃபோன்; சார்ஜ் செய்த இன்னொன்று மாற்றாக'],
         [
           'விளையாடும் தளம்',
-          'சமமான, உலர்ந்த, வழுக்காத சுமார் 3 x 3 மீட்டர். வரிசை அதன் பக்கத்தில், கேமராவின் பார்வைக்கு வெளியே',
+          'சமமான, உலர்ந்த, வழுக்காத, கோட்டால் குறிக்கப்பட்ட சுமார் 3 x 3 மீட்டர். வரிசை கோட்டிற்குப் பின்னால், கேமராவின் பார்வைக்கு வெளியே',
         ],
         ['வெளிச்சம்', 'முன்பக்கமிருந்து சீரான வெளிச்சம்; வண்ண விளக்குகள் வேண்டாம்'],
         ['மின்சாரம், நெட்வொர்க்', 'ஒரு சாதாரண மின் இணைப்பும், நிலையத்திற்கென ஒரு சிறிய Wi-Fi ரூட்டரும்'],
@@ -158,7 +158,7 @@ export const playAreas: Local<SolutionText> = {
         ['சோதனை வார இறுதி', 'இரண்டு மூன்று நாட்களுக்கு ஒரு நிலையம்; பணியாளர்களுக்கான அறிமுகம்'],
         [
           'வணிக உரிமம்',
-          'ஒப்புக்கொண்ட எண்ணிக்கையிலான நிலையங்களில் கட்டணப் பயன்பாட்டிற்கான மென்பொருள்; சொந்த டிவியும் ஃபோனும் உள்ள மையங்களுக்கு',
+          'ஒப்புக்கொண்ட எண்ணிக்கையிலான நிலையங்களில் கட்டணப் பயன்பாட்டிற்கான மென்பொருள். தேவையானவை: Android TV, அல்லது HDMI உள்ள எந்த டிவியிலும் ஓர் Android TV சாதனம்; ஓர் Android ஃபோன்; இரண்டிலும் Android 8 அல்லது புதியது',
         ],
         ['முழுமையான நிலையம்', 'திரை, கேமரா, தாங்கி, அமைத்தல்; உரிமத்துடன்'],
         ['பிறந்தநாள் சேர்க்கை', 'உங்கள் நிலையத்திலேயே, விளையாட்டுகளின் தேர்வும் நடத்துபவருக்கான வரிசையும்'],
@@ -169,15 +169,15 @@ export const playAreas: Local<SolutionText> = {
       list: [
         {
           q: 'ஒரு நிலையம் எவ்வளவு சம்பாதிக்கும்?',
-          a: 'எங்களுக்குத் தெரியாது; உதாரண வருமானங்களை வெளியிடுவதும் இல்லை. இந்த இணையதளத்தின் வருவாய்க் கணிப்பானில் உங்கள் எண்களைக் கொண்டு கணக்கிடலாம்; சோதனை வார இறுதி இன்னும் நம்பகமான எண்களைத் தரும்.',
+          a: 'அது உங்களிடம் வருபவர்கள், உங்கள் கட்டணம், திறந்திருக்கும் நேரம் ஆகியவற்றைப் பொறுத்தது; எனவே வருமானத் தொகைகளை நாங்கள் வெளியிடுவதில்லை. வருவாய்க் கணிப்பானில் உங்கள் சொந்த எண்களைக் கொண்டு கணக்கிட்டு, ஒரு சோதனை வார இறுதியில் அவற்றைச் சரிபாருங்கள்.',
         },
         {
           q: 'ஒரு மணி நேரத்தில் எத்தனை பேர் விளையாடலாம்?',
           a: 'ஆள் மாறும் நேரத்தையும் சேர்த்து ஒருவருக்கு இரண்டு முதல் மூன்று நிமிடங்கள் வைத்துக்கொள்ளுங்கள். இடைவெளியே இல்லாத ஒரு மணி நேரத்தில் 20 முதல் 30 பேர். உண்மையில் இடைவெளிகள் இருக்கும்; குறைவாகவே கணக்கிடுங்கள்.',
         },
         {
-          q: 'தினசரிப் பயன்பாட்டிற்கு மென்பொருள் தயாரா?',
-          a: 'இது முன்னோட்டப் பதிப்பு. ஃபோனைக் கேமராவாகக் கொண்ட டிவியில் பயன்படுத்திப் பார்த்துள்ளோம்; பொது மையத்தில் ஒரு முழு நாள் இயங்குவது இனிமேல்தான் நிரூபிக்கப்பட வேண்டும். அதனால்தான் உரிமத்திற்கு முன் ஒரு சோதனையை முன்மொழிகிறோம்.',
+          q: 'எந்தப் பதிப்பைப் பயன்படுத்துவோம்?',
+          a: 'இன்றைய பதிப்பு டெமோக்களுக்கும் ஒப்புக்கொண்ட சோதனைகளுக்குமான முன்னோட்டப் பதிப்பு. முடிவு செய்யும் முன் உங்கள் மையத்திலேயே அதைப் பார்க்கலாம். நாள் முழுவதும் தொடர்ந்து இயக்குவதைச் சரிபார்க்கவே சோதனைக் காலம்.',
         },
         {
           q: 'எந்த வயதிலிருந்து குழந்தைகள் விளையாடலாம்?',
@@ -191,7 +191,7 @@ export const playAreas: Local<SolutionText> = {
     },
     form: {
       title: 'உங்கள் மையத்தில் டெமோ கேளுங்கள்',
-      lead: 'உங்கள் தளம், தற்போதைய ஈர்ப்புகள் பற்றிச் சொல்லுங்கள். நிலையத்திற்கான இடத்தையும் முயன்று பார்க்கும் வழியையும் முன்மொழிகிறோம்.',
+      lead: 'உங்கள் தளம், இப்போதுள்ள பொழுதுபோக்குகள் பற்றிச் சொல்லுங்கள். நிலையத்திற்கான இடத்தையும் முயன்று பார்க்கும் வழியையும் முன்மொழிகிறோம்.',
     },
   },
 };

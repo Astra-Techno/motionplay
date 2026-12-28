@@ -69,7 +69,7 @@ export const hardware: Local<HardwareText> = {
   en: {
     hero: {
       title: 'Three configurations, planned around your floor',
-      lead: 'Screen, camera, processing device and free space: the same four parts in a classroom and in a mall, only larger.',
+      lead: 'Screen, camera, processing device and free space: the same four parts in a classroom and in a mall, only larger. One person plays at a time in all three.',
       go: 'Ask for a quotation',
     },
     choose: 'Choose a configuration',
@@ -80,7 +80,7 @@ export const hardware: Local<HardwareText> = {
       camera: 'Camera, at chest height',
       player: 'Player, about 2.5\u00a0m from the camera',
       floor: 'Free floor for moving and jumping',
-      line: 'Line for those watching. Nobody stands behind the player',
+      line: 'Line for those watching. Only the player stands inside it',
       projector: 'Projector with a short throw, above the player’s head or close to the screen',
       plain: 'Seen from above: the thick line is the screen, the dot is the player.',
     },
@@ -126,7 +126,7 @@ export const hardware: Local<HardwareText> = {
     },
     note: 'Proposed configurations with approximate measures. Figures become firm once we know your site, from a visit or from your photos.',
     tested: {
-      title: 'What we have tried, and what we have not',
+      title: 'Verification status',
       list: [
         [
           'Tried by us on real devices',
@@ -140,7 +140,7 @@ export const hardware: Local<HardwareText> = {
     },
     check: {
       title: 'Before we come',
-      lead: 'Tick what is clear. The open points are what we talk about.',
+      lead: 'Tick what is already clear. We settle the rest together.',
       print: 'Print the list',
       groups: [
         {
@@ -179,7 +179,7 @@ export const hardware: Local<HardwareText> = {
   ta: {
     hero: {
       title: 'உங்கள் தளத்திற்கு ஏற்பத் திட்டமிடப்படும் மூன்று அமைப்புகள்',
-      lead: 'திரை, கேமரா, கணிப்புச் சாதனம், காலி இடம்: வகுப்பறையிலும் வணிக வளாகத்திலும் இந்த நான்கும் ஒன்றே; அளவு மட்டுமே மாறும்.',
+      lead: 'திரை, கேமரா, கணிப்புச் சாதனம், காலி இடம்: வகுப்பறையிலும் வணிக வளாகத்திலும் இந்த நான்கும் ஒன்றே; அளவு மட்டுமே மாறும். மூன்றிலும் ஒரு நேரத்தில் ஒருவர் விளையாடலாம்.',
       go: 'விலைப்புள்ளி கேட்க',
     },
     choose: 'ஓர் அமைப்பைத் தேர்ந்தெடுங்கள்',
@@ -190,7 +190,7 @@ export const hardware: Local<HardwareText> = {
       camera: 'கேமரா, மார்பளவு உயரத்தில்',
       player: 'விளையாடுபவர், கேமராவிலிருந்து சுமார் 2.5\u00a0மீ',
       floor: 'நகரவும் குதிக்கவும் காலி இடம்',
-      line: 'பார்ப்பவர்களுக்கான கோடு. விளையாடுபவரின் பின்னால் யாரும் நிற்கக் கூடாது',
+      line: 'பார்ப்பவர்களுக்கான கோடு. அதற்கு உள்ளே விளையாடுபவர் மட்டுமே',
       projector: 'குறுகிய தொலைவுப் புரொஜெக்டர், தலைக்கு மேல் அல்லது திரைக்கு அருகில்',
       plain: 'மேலிருந்து: தடித்த கோடு திரை, புள்ளி விளையாடுபவர்.',
     },
@@ -231,12 +231,12 @@ export const hardware: Local<HardwareText> = {
         sound: 'குறிப்பிட்ட திசையில் ஒலிக்கும் ஒலிபெருக்கிகள்; இடத்தின் ஒலி வரம்புக்குள்',
         light: 'வெளிச்சமான அரங்கிலும் தெளிவாகத் தெரியும்; கேமராவுக்கு விளையாடுபவர் மீது சீரான வெளிச்சம் தேவை',
         transport: 'LED பகுதிகள், சட்டகம், எடைகள், தடுப்புகள், கேபிள்கள்; LED நிறுவனத்துடன் திட்டமிடப்படும்',
-        installs: 'AV நிறுவனமும் மின் பணியாளரும், இடம் கேட்கும் கட்டமைப்புச் சோதனைகளுடன்',
+        installs: 'AV நிறுவனமும் எலக்ட்ரீஷியனும், இடம் கேட்கும் கட்டமைப்புச் சோதனைகளுடன்',
       },
     },
     note: 'தோராயமான அளவுகளுடன் முன்மொழியப்படும் அமைப்புகள். நேரில் பார்த்தோ உங்கள் படங்களிலிருந்தோ இடத்தை அறிந்த பிறகே அளவுகள் உறுதியாகும்.',
     tested: {
-      title: 'நாங்கள் முயன்று பார்த்தவை, இன்னும் பார்க்காதவை',
+      title: 'சரிபார்ப்பின் நிலை',
       list: [
         [
           'உண்மையான சாதனங்களில் முயன்று பார்த்தவை',
@@ -250,7 +250,7 @@ export const hardware: Local<HardwareText> = {
     },
     check: {
       title: 'நாங்கள் வருவதற்கு முன்',
-      lead: 'தெளிவானவற்றைக் குறியிடுங்கள். மீதியைப் பற்றிப் பேசுவோம்.',
+      lead: 'ஏற்கனவே தெளிவானவற்றைக் குறியிடுங்கள். மீதியைச் சேர்ந்து முடிவு செய்வோம்.',
       print: 'பட்டியலை அச்சிட',
       groups: [
         {

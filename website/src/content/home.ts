@@ -128,7 +128,7 @@ export const home: Local<HomeText> = {
     },
     experiences: {
       title: 'Six experiences, one installation',
-      lead: 'Recorded in the software, as players see it. Footage of real players follows when they have agreed.',
+      lead: 'Recorded in the software, as players see it. One person plays at a time while the others watch and cheer.',
       choose: 'Choose an experience',
       how: 'Played by',
       places: 'Suited to',
@@ -141,28 +141,9 @@ export const home: Local<HomeText> = {
       title: 'Build your next business around interactive entertainment.',
       lead: 'From a single portable set to a region of your own. Terms are agreed case by case.',
       list: [
-        {
-          name: 'Pay-per-play gaming stations',
-          text: 'Paid rounds in a venue with regular visitors.',
-        },
-        {
-          name: 'Entertainment centre installations',
-          text: 'A permanent attraction inside an existing play or sports centre.',
-        },
-        { name: 'Portable event rental', text: 'One set of equipment, booked by the day.' },
-        { name: 'School activity packages', text: 'Activity days, or an installation that stays.' },
-        {
-          name: 'Shopping mall attractions',
-          text: 'Atrium installations, tournaments and seasons.',
-        },
-        {
-          name: 'Sponsored brand activations',
-          text: 'An experience that carries the sponsor’s name through a campaign.',
-        },
-        {
-          name: 'Regional distribution',
-          text: 'Sales, installation and first support in your region.',
-        },
+        { name: 'Operate', text: 'Run paid stations in your own venue or a rented space.' },
+        { name: 'Rent out', text: 'Take one portable set to events, schools and companies.' },
+        { name: 'Distribute and install', text: 'Sell, set up and support in your region.' },
       ],
       go: 'Discover business opportunities',
       alt: 'An operator welcoming visitors at an interactive gaming station',
@@ -182,8 +163,8 @@ export const home: Local<HomeText> = {
             text: 'Its name, its logo and the day’s best scores on the screen.',
           },
           {
-            name: 'A growing catalogue',
-            text: 'Further experiences arrive as software updates.',
+            name: 'Six experiences in one app',
+            text: 'Change from sport to learning to dance without changing the equipment.',
           },
         ],
       },
@@ -194,7 +175,7 @@ export const home: Local<HomeText> = {
       rows: {
         space: 'Space',
         screen: 'Display',
-        setup: 'Setup',
+        setup: 'Setup, planning value',
         power: 'Power',
         needs: 'Indicative equipment',
       },
@@ -233,7 +214,7 @@ export const home: Local<HomeText> = {
           needs: 'LED wall, processing computer, camera, sound, barriers',
         },
       ],
-      note: 'Proposed configurations. A TV with a phone as the camera has been tried by us; projector and LED configurations are checked for each site before anything is promised.',
+      note: 'Proposed configurations. Projection and LED are confirmed after a site check.',
       go: 'Compare the configurations',
     },
     steps: {
@@ -300,7 +281,7 @@ export const home: Local<HomeText> = {
           alt: 'பெரிய திரையில் கற்றல் செயல்பாடு உள்ள வகுப்பறை',
         },
         'play-areas': {
-          title: 'புதிய இயந்திரங்கள் இல்லாமல் ஒரு புதிய ஈர்ப்பு',
+          title: 'புதிய இயந்திரங்கள் இல்லாமல் ஒரு புதிய பொழுதுபோக்கு',
           text: 'குறுகிய கட்டணச் சுற்றுகளால் வரிசை நகர்ந்துகொண்டே இருக்கும்; தளத்தின் ஒரு மூலை போதும்.',
           alt: 'அசைவு விளையாட்டு நிலையம் உள்ள உள்ளரங்க விளையாட்டு மையம்',
         },
@@ -328,7 +309,7 @@ export const home: Local<HomeText> = {
     },
     experiences: {
       title: 'ஆறு அனுபவங்கள், ஒரே நிறுவல்',
-      lead: 'விளையாடுபவர் பார்ப்பதைப் போலவே, மென்பொருளில் பதிவு செய்யப்பட்டவை. உண்மையான விளையாடுபவர்களின் காணொளிகள் அவர்களின் ஒப்புதலுக்குப் பிறகு சேர்க்கப்படும்.',
+      lead: 'விளையாடுபவர் பார்ப்பதைப் போலவே, மென்பொருளில் பதிவு செய்யப்பட்டவை. ஒரு நேரத்தில் ஒருவர் விளையாட, மற்றவர்கள் பார்த்து உற்சாகப்படுத்தலாம்.',
       choose: 'ஓர் அனுபவத்தைத் தேர்ந்தெடுக்க',
       how: 'விளையாடும் முறை',
       places: 'பொருத்தமான இடங்கள்',
@@ -342,24 +323,20 @@ export const home: Local<HomeText> = {
       lead: 'எடுத்துச் செல்லக்கூடிய ஒரு தொகுப்பு முதல் ஒரு பகுதி முழுவதற்குமான விநியோகம் வரை. விதிமுறைகள் ஒவ்வொன்றுக்கும் தனியாகப் பேசி முடிவு செய்யப்படும்.',
       list: [
         {
-          name: 'கட்டண விளையாட்டு நிலையங்கள்',
-          text: 'தொடர்ந்து மக்கள் வரும் இடத்தில் கட்டணச் சுற்றுகள்.',
+          name: 'நிலையம் நடத்துதல்',
+          text: 'உங்கள் சொந்த இடத்தில் அல்லது வாடகை இடத்தில் கட்டண நிலையங்களை நடத்துங்கள்.',
         },
         {
-          name: 'பொழுதுபோக்கு மைய நிறுவல்கள்',
-          text: 'ஏற்கனவே உள்ள மையத்திற்குள் ஒரு நிரந்தர ஈர்ப்பு.',
+          name: 'வாடகைக்கு விடுதல்',
+          text: 'எடுத்துச் செல்லக்கூடிய ஒரே தொகுப்பை நிகழ்ச்சிகள், பள்ளிகள், நிறுவனங்களுக்குக் கொண்டு செல்லுங்கள்.',
         },
-        { name: 'நிகழ்ச்சி வாடகை', text: 'ஒரே உபகரணத் தொகுப்பு, நாள் வாடகைக்கு.' },
-        { name: 'பள்ளிச் செயல்பாட்டுத் தொகுப்புகள்', text: 'செயல்பாட்டு நாட்கள் அல்லது நிரந்தர நிறுவல்.' },
-        { name: 'வணிக வளாக ஈர்ப்புகள்', text: 'மைய அரங்க நிறுவல்கள், போட்டிகள், பண்டிகைக் காலங்கள்.' },
         {
-          name: 'விளம்பரதாரர் நிகழ்வுகள்',
-          text: 'ஒரு பிரசாரம் முழுவதும் விளம்பரதாரரின் பெயரைத் தாங்கும் அனுபவம்.',
+          name: 'விநியோகமும் நிறுவலும்',
+          text: 'உங்கள் பகுதியில் விற்பனை செய்து, நிறுவி, ஆதரவளியுங்கள்.',
         },
-        { name: 'பிராந்திய விநியோகம்', text: 'உங்கள் பகுதியில் விற்பனை, நிறுவல், முதல்நிலை ஆதரவு.' },
       ],
       go: 'வணிக வாய்ப்புகளைப் பார்க்க',
-      alt: 'ஊடாடும் விளையாட்டு நிலையத்தில் வருபவர்களை வரவேற்கும் இயக்குநர்',
+      alt: 'ஊடாடும் விளையாட்டு நிலையத்தில் வருபவர்களை வரவேற்கும் ஆபரேட்டர்',
       adds: {
         title: 'உபகரணங்கள் தொடர்ந்து பயன்பட உதவுபவை',
         list: [
@@ -376,8 +353,8 @@ export const home: Local<HomeText> = {
             text: 'அதன் பெயர், சின்னம், அன்றைய சிறந்த புள்ளிகள் திரையில்.',
           },
           {
-            name: 'வளரும் தொகுப்பு',
-            text: 'மேலும் அனுபவங்கள் மென்பொருள் புதுப்பிப்புகளாகச் சேரும்.',
+            name: 'ஒரே செயலியில் ஆறு அனுபவங்கள்',
+            text: 'உபகரணங்களை மாற்றாமல் விளையாட்டிலிருந்து கற்றலுக்கும் நடனத்திற்கும் மாறலாம்.',
           },
         ],
       },
@@ -388,7 +365,7 @@ export const home: Local<HomeText> = {
       rows: {
         space: 'இடம்',
         screen: 'திரை',
-        setup: 'அமைக்கும் நேரம்',
+        setup: 'அமைக்கும் நேரம், திட்டமிடலுக்கான மதிப்பு',
         power: 'மின்சாரம்',
         needs: 'உத்தேச உபகரணங்கள்',
       },
@@ -423,11 +400,11 @@ export const home: Local<HomeText> = {
           space: 'இடத்தைப் பார்த்துத் திட்டமிடப்படும், சுமார் 6 x 8 மீ முதல்',
           screen: 'LED சுவர்',
           setup: 'தொழில்முறை நிறுவல்',
-          power: 'மின் பொறியாளரால் திட்டமிடப்படும்',
+          power: 'எலக்ட்ரீஷியன் திட்டமிடுவார்',
           needs: 'LED சுவர், கணினி, கேமரா, ஒலி அமைப்பு, தடுப்புகள்',
         },
       ],
-      note: 'இவை முன்மொழியப்படும் அமைப்புகள். ஃபோனைக் கேமராவாகக் கொண்ட டிவி அமைப்பை நாங்கள் பயன்படுத்திப் பார்த்துள்ளோம்; புரொஜெக்டர், LED அமைப்புகள் ஒவ்வொரு இடத்திலும் சரிபார்த்த பிறகே உறுதி செய்யப்படும்.',
+      note: 'இவை முன்மொழியப்படும் அமைப்புகள். புரொஜெக்டர், LED அமைப்புகள் இடத்தைச் சரிபார்த்த பிறகு உறுதி செய்யப்படும்.',
       go: 'அமைப்புகளை ஒப்பிட',
     },
     steps: {

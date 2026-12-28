@@ -48,7 +48,7 @@ export const experiences: Local<Record<ExperienceId, ExperienceShort>> = {
     'dance-studio': {
       category: 'Dance and video',
       about:
-        'Free dance to your own music, and a short clip of the performance saved on the device.',
+        'Free dance to your own music, and a short clip saved on devices that support recording.',
       how: 'Dance freely; the clip is recorded only on request',
       places: 'Events, home',
     },
@@ -83,13 +83,15 @@ export const experiences: Local<Record<ExperienceId, ExperienceShort>> = {
     },
     'dance-twin': {
       category: 'நடனம்',
-      about: 'ஆடுபவரின் அசைவுகளை மேடையில் உள்ள பாத்திரம் அப்படியே பின்பற்றுகிறது. கற்க வேண்டிய அடவுகள் இல்லை.',
+      about:
+        'ஆடுபவரின் அசைவுகளை மேடையில் ஆடும் அனிமேஷன் கதாபாத்திரம் அப்படியே பின்பற்றுகிறது. கற்க வேண்டிய நடன அசைவுகள் இல்லை.',
       how: 'முழு உடலாலும் சுதந்திரமாக ஆடி',
       places: 'நிகழ்ச்சிகள், வணிக வளாகங்கள், வீடு',
     },
     'dance-studio': {
       category: 'நடனமும் வீடியோவும்',
-      about: 'உங்கள் சொந்த இசைக்குச் சுதந்திரமாக ஆடலாம்; அதன் சிறு காணொளி சாதனத்திலேயே சேமிக்கப்படும்.',
+      about:
+        'உங்கள் சொந்த இசைக்குச் சுதந்திரமாக ஆடலாம்; பதிவு வசதி உள்ள சாதனங்களில் ஒரு சிறு காணொளியையும் சேமிக்கலாம்.',
       how: 'சுதந்திரமாக ஆடி; நீங்கள் கேட்டால் மட்டுமே பதிவாகும்',
       places: 'நிகழ்ச்சிகள், வீடு',
     },
