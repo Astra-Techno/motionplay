@@ -51,7 +51,22 @@
   --gap: clamp(20px, 5vw, 80px);
   --wide: 1520px;
   --bar: 72px;
-  --space: clamp(72px, 9.5vw, 160px);
+  --space: clamp(64px, 7.4vw, 128px);
+  /* Under words that stand on a picture: from below, and from the side. */
+  --shade-foot: linear-gradient(
+    0deg,
+    rgb(9 13 23 / 92%) 0%,
+    rgb(9 13 23 / 68%) 32%,
+    rgb(9 13 23 / 14%) 66%,
+    transparent
+  );
+  --shade-side: linear-gradient(
+    90deg,
+    rgb(9 13 23 / 94%) 0%,
+    rgb(9 13 23 / 78%) 34%,
+    rgb(9 13 23 / 20%) 68%,
+    transparent
+  );
   --round: 4px;
 }
 * {
@@ -78,15 +93,20 @@ h4 {
   font-weight: 600;
   text-wrap: balance;
 }
+/* The larger the lighter: set large, the medium weight is the finer one. */
+h1,
+h2 {
+  font-weight: 500;
+}
 h1 {
-  font-size: clamp(42px, 6.3vw, 104px);
+  font-size: clamp(40px, 5.6vw, 96px);
   line-height: 1;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.04em;
 }
 h2 {
-  font-size: clamp(33px, 4.3vw, 68px);
+  font-size: clamp(32px, 4vw, 64px);
   line-height: 1.04;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.034em;
 }
 h3 {
   font-size: clamp(22px, 1.9vw, 30px);
@@ -175,6 +195,43 @@ fieldset {
   align-items: center;
 }
 
+/* Panels side by side: three, two on a tablet, one on a phone. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.1vw, 18px);
+}
+/* On a phone a row that is moved with the finger, instead of a long column. */
+@media (max-width: 760px) {
+  .rail {
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(82%, 340px);
+    gap: 12px;
+    margin-inline: calc(-1 * var(--gap));
+    padding-inline: var(--gap);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--gap);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .rail > * {
+    scroll-snap-align: start;
+  }
+}
+@media (max-width: 1100px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .tiles:not(.rail) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Grounds. Dark is the page itself. */
 .on-deep {
   background: var(--deep);
@@ -253,6 +310,14 @@ fieldset {
   border-color: var(--text);
   background: rgb(17 24 39 / 5%);
 }
+/* The main button on a blue ground or a picture. */
+.btn.light {
+  background: #fff;
+  color: var(--ink);
+}
+.btn.light:hover {
+  background: #dfe8f7;
+}
 .btn[disabled] {
   opacity: 0.5;
   cursor: default;
@@ -273,6 +338,28 @@ fieldset {
 }
 .link:hover {
   text-underline-offset: 9px;
+}
+/* A way on, with the line arrow. Inside a panel that is a link itself, on a span. */
+.go {
+  display: inline-flex;
+  gap: 12px;
+  align-items: center;
+  color: inherit;
+  font: 600 16px/1.35 var(--body);
+  text-decoration: none;
+}
+.go::after {
+  flex: none;
+  width: 22px;
+  height: 14px;
+  background: currentcolor;
+  content: '';
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 14' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Cpath d='M0 7h20M14 1l6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform 0.2s;
+}
+:is(a:hover > .go, a:hover .go, .go:hover)::after {
+  transform: translateX(6px);
 }
 :focus-visible {
   outline: 3px solid var(--sky);

@@ -1,12 +1,26 @@
 # What the parts of the website agree on
 
-Three parts are built side by side on `feature/premium-business-website`:
+The refinement of December 28, 2026 is built side by side on branches that are joined into
+`feature/premium-website-refinement`:
 
-| Part               | Folders it may change                                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Front end          | `website/src`, `website/tools`, `website/public`, `website/contracts`, `website/site.config.ts`, documents in `website/`, `tests/` |
-| Server and admin   | `website/server` only                                                                                                              |
-| Films and pictures | `website/media` only (and its own tools in `website/tools/media/`)                                                                 |
+| Part                      | Files it may change                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lead: look, home, joining | everything not named below: `src/style.css`, `src/words/ui.ts`, `src/parts` (shared), `HomePage`, `TechnologyPage`, `CalculatorPage`, `src/content/home.ts`, `content/meta`, settings, tools, tests, documents                                                                                                                                                                           |
+| Industry, business pages  | `SolutionPage`, `SolutionsPage`, `BusinessPage`, `PartnerPage`, `HardwarePage`, `ExperiencesPage`, `ExperiencePage`, `AboutPage` with their texts in `src/content` (`solutions/*`, `solution.ts`, `solutions-overview.ts`, `business.ts`, `partners.ts`, `hardware.ts`, `experience*.ts`, `about.ts`) and their entries in `content/meta`. New parts of its own go to `src/parts/pages/` |
+| Quick enquiry             | `website/server`, `contracts/`, `src/lib/enquiry.ts`, `src/parts/EnquiryForm.vue`, `src/parts/EnquirySection.vue`, `src/parts/QuickEnquiry.vue` (new), the `form` words in `src/words/ui.ts`, `ContactPage`, server tests                                                                                                                                                                |
+| Films and pictures        | `website/media`, `website/tools/media`                                                                                                                                                                                                                                                                                                                                                   |
+
+Names that all of them build on (details in DESIGN_SYSTEM.md):
+
+- `<PhotoPanel image alt title text to go shape keep>` in `.tiles`: a picture that is a link.
+- `<CompactCalculator :model="'event-rental'">`: the six figures and three results on any page; it
+  uses `lib/calculator.ts` and hands its figures over to the full calculator. On a dark ground.
+- `<QuickEnquiry :title :lead :category :solution :message :calculator>`: the short form as a section of
+  its own (`id="enquiry"`), with a way to the detailed one. It stands at the end of the home page, the
+  industry, business and hardware pages. What it was opened from goes along by itself.
+- `contactPath(kind, solution)`: any other button that leads to a form.
+- Pictures: `hero`, `hero-tall`, `scene-<industry>`, `config-<station|arena|mega>`, `business`,
+  `tracking`, the covers by the name of the game. A page never shows the same picture twice.
 
 To change something written here, say so first: the others build on it.
 
