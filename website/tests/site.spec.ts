@@ -83,7 +83,7 @@ test('a failed enquiry says so and loses nothing, also after a reload', async ({
   await page.route('**/api/enquiries', (r) =>
     r.fulfill({ status: 503, json: { ok: false, error: 'unavailable' } }),
   );
-  await page.goto('/contact/?kind=partnership&solution=operator');
+  await page.goto('/contact/?kind=partnership&solution=operator&form=full');
   await expect(page.locator('input[value=partnership]')).toBeChecked();
   await expect(page.locator('#enquiry-solution')).toHaveValue('operator');
   await fill(page);
@@ -149,7 +149,7 @@ test('a lost answer: the same enquiry goes again, also after a reload', async ({
     if (sent.length < 3) return route.abort();
     await route.fulfill({ status: 200, json: { ok: true, reference: 'ENQ-2612-ABCDE' } });
   });
-  await page.goto('/contact/');
+  await page.goto('/contact/?form=full');
   await complete(page, 'wrong@example.com');
   await page.getByText('Ask for a quotation').click();
   await page.getByTestId('send').click();
@@ -179,7 +179,7 @@ test('whoever goes on reading while it is sent still gets the reference', async 
     await new Promise((r) => setTimeout(r, 1500));
     await route.fulfill({ status: 201, json: { ok: true, reference: 'ENQ-2612-LATER' } });
   });
-  await page.goto('/contact/');
+  await page.goto('/contact/?form=full');
   await complete(page, 'asha@example.com');
   await page.getByTestId('send').click();
   await page.locator('footer').getByRole('link', { name: 'Shopping malls' }).click();
@@ -198,7 +198,7 @@ test('the form works with storage switched off', async ({ page }) => {
   );
   const faults: string[] = [];
   page.on('pageerror', (e) => faults.push(e.message));
-  await page.goto('/contact/');
+  await page.goto('/contact/?form=full');
   await complete(page, 'asha@example.com');
   await page.getByTestId('send').click();
   await expect(page.getByTestId('enquiry-done')).toBeFocused();

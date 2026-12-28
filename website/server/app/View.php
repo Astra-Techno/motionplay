@@ -88,6 +88,12 @@ final class View
         return '<span class="stage stage-' . self::h($stage) . '">' . self::h(Labels::stage($stage)) . '</span>';
     }
 
+    /** The mark of a quick enquiry. */
+    public static function quick(string $form): string
+    {
+        return $form === 'full' ? '' : '<em class="tag">' . ($form === 'added' ? 'Quick, details added' : 'Quick') . '</em>';
+    }
+
     public static function day(?string $day): string
     {
         return $day ? date('j M Y', strtotime($day)) : '';

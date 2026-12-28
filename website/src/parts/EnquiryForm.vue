@@ -1,92 +1,36 @@
-<script lang="ts">
-import { ref as shared } from 'vue';
-import type { Faults as Found } from '../lib/enquiry';
-/**
- * How the last sending went, for the form of whichever page is open when the answer comes: whoever
- * goes on reading meanwhile still learns it.
- */
-const state = shared<'write' | 'sending' | 'limited' | 'failed' | 'unsure' | 'offline'>('write');
-const reference = shared('');
-const faults = shared<Found>({});
-</script>
-
 <script setup lang="ts">
-/* global __PRIVATE__ */
 /**
- * The enquiry form of every page. What was typed stays until it has been kept: a failed answer, a
- * reload or another page of the site do not lose it.
+ * The detailed enquiry form. What was typed stays until it has been kept: a failed answer, a reload
+ * or another page of the site do not lose it. After a quick enquiry it takes the details to it.
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import { languages } from '../i18n';
-import {
-  body,
-  check,
-  countries,
-  empty,
-  handed,
-  kinds,
-  rules,
-  send,
-  sourceOf,
-  type Answers,
-  type Calculation,
-  type Faults,
-  type Kind,
-} from '../lib/enquiry';
-import { whatsappLink } from '../lib/whatsapp';
+import { countries, kinds, rules, type Answers, type Calculation, type Kind } from '../lib/enquiry';
+import { faults, reference, state, useEnquiry } from '../lib/useEnquiry';
 import { partnerIds, solutionIds } from '../nav';
-import { named, settings } from '../settings';
+import { named } from '../settings';
 import { useSite } from '../site';
+import EnquiryDone from './EnquiryDone.vue';
+import EnquiryProblem from './EnquiryProblem.vue';
 
 const props = defineProps<{
   kind?: Kind;
   category?: string;
   solution?: string;
+  setup?: string;
   message?: string;
   calculator?: Calculation;
   /** The calculation in words, shown above the button. */
   calculated?: string;
 }>();
 const { ui, to, lang } = useSite();
-const route = useRoute();
 const f = computed(() => ui.value.form);
-const a = reactive<Answers>(empty());
+const { a, ready, sent, choose, submit, again } = useEnquiry('full', props, lang);
 const more = ref(false);
-/** Until the script runs nothing can be typed that it would not know of. */
-const ready = ref(false);
 const form = ref<HTMLFormElement | null>(null);
-const done = ref<HTMLElement | null>(null);
 /** India first; the others come when the page runs (browsers name countries differently). */
 const names = ref<{ id: string; name: string }[]>([{ id: 'IN', name: '' }]);
-const draft = 'site.enquiry';
-/** The same enquiry keeps its key through failures, reloads and other pages. */
-let key = '';
-let opened = 0;
-/** What the visitor chose here goes before what the page suggests. */
-let chosen = new Set<string>();
-let at = '';
-interface Kept {
-  a?: Partial<Answers>;
-  key?: string;
-  opened?: number;
-  chosen?: string[];
-  at?: string;
-}
-function keep() {
-  const { website: _, consent: __, ...rest } = a;
-  const all: Kept = { a: rest, key, opened, chosen: [...chosen], at };
-  try {
-    sessionStorage.setItem(draft, JSON.stringify(all));
-  } catch {
-    /* No storage: what is typed lives on this page only. */
-  }
-}
-function choose(e: Event) {
-  const field = e.target as HTMLInputElement;
-  chosen.add(field.name === 'kind' ? 'kind' : field.id.replace('enquiry-', ''));
-  keep();
-}
 
 const solutionNames = computed(() => [
   ...solutionIds.map((id) => [id, ui.value.solution[id].name] as const),
@@ -95,24 +39,6 @@ const solutionNames = computed(() => [
   ['other', f.value.solutions.other] as const,
 ]);
 
-function preset() {
-  if (props.kind && !chosen.has('kind')) a.kind = props.kind;
-  if (props.category) a.category ||= props.category;
-  if (props.solution && !chosen.has('solution')) a.solution = props.solution;
-  if (props.message) a.message ||= props.message;
-}
-preset();
-/** Another address asks for something else: the earlier choice was not about it. */
-function arrive() {
-  if (at !== route.fullPath) {
-    chosen.delete('kind');
-    chosen.delete('solution');
-    at = route.fullPath;
-  }
-  preset();
-}
-watch(() => [props.kind, props.category, props.solution, props.message], arrive);
-
 function nameCountries() {
   const say = new Intl.DisplayNames([languages[lang.value].locale], { type: 'region' });
   names.value = countries
@@ -120,102 +46,34 @@ function nameCountries() {
     .sort((x, y) => x.name.localeCompare(y.name, lang.value));
 }
 onMounted(() => {
-  opened = Date.now();
-  key = crypto.randomUUID();
-  at = route.fullPath;
   nameCountries();
   watch(lang, nameCountries);
-  try {
-    if (sessionStorage.getItem('site.source') === null)
-      sessionStorage.setItem(
-        'site.source',
-        sourceOf(location.search, document.referrer, location.host),
-      );
-    const kept = JSON.parse(sessionStorage.getItem(draft) ?? 'null') as Kept | null;
-    if (kept?.a && kept.key) {
-      for (const k of Object.keys(a) as (keyof Answers)[])
-        if (typeof kept.a[k] === typeof a[k] && k !== 'website' && k !== 'consent')
-          Object.assign(a, { [k]: kept.a[k] });
-      key = kept.key;
-      opened = Math.min(opened, kept.opened ?? opened);
-      chosen = new Set(kept.chosen);
-      at = kept.at ?? '';
-      arrive();
-    }
-  } catch {
-    /* No storage: what is typed lives on this page only. */
-  }
-  if (handed.message) {
-    // Their own words stay; an earlier plan makes room for the new one.
-    a.message = chosen.has('message') ? `${a.message}\n\n${handed.message}` : handed.message;
-    handed.message = '';
-  }
-  watch(a, keep);
-  ready.value = true;
-});
-onBeforeUnmount(() => {
-  if (state.value === 'sending') return;
-  state.value = 'write';
-  reference.value = '';
-  faults.value = {};
-});
-watch(reference, async (r) => {
-  if (!r) return;
-  // The next enquiry of this visit is another one.
-  key = crypto.randomUUID();
-  await nextTick();
-  done.value?.focus();
+  // Whoever adds to a quick enquiry came for these.
+  watch(
+    () => Boolean(sent.value || a.setup),
+    (open) => (more.value ||= open),
+    { immediate: true },
+  );
 });
 
-async function showFaults(found: Faults) {
-  faults.value = found;
-  if (['existing', 'space', 'budget', 'timeline', 'region'].some((k) => k in found))
+function picked(e: Event) {
+  const field = e.target as HTMLInputElement;
+  choose(field.name === 'kind' ? 'kind' : field.id.replace('enquiry-', ''));
+}
+async function go() {
+  if (await submit()) return;
+  if (['existing', 'space', 'budget', 'timeline', 'region', 'setup'].some((k) => k in faults.value))
     more.value = true;
   await nextTick();
   form.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
 }
-async function submit() {
-  if (state.value === 'sending') return;
-  const found = check(a);
-  if (Object.keys(found).length) return showFaults(found);
-  faults.value = {};
-  if (__PRIVATE__) return void (state.value = 'offline');
-  state.value = 'sending';
-  keep();
-  let source = '';
-  try {
-    source = sessionStorage.getItem('site.source') ?? '';
-  } catch {
-    /* As above. */
-  }
-  const answer = await send(
-    body(a, {
-      key,
-      lang: lang.value,
-      page: route.path,
-      source,
-      // Not only since a reload; and a clock that was set back does not make anybody a robot.
-      seconds: Math.max(Date.now() - opened, performance.now()) / 1000,
-      calculator: props.calculator,
-    }),
-  );
-  if (answer.kind === 'kept') {
-    state.value = 'write';
-    reference.value = answer.reference;
-    try {
-      sessionStorage.removeItem(draft);
-    } catch {
-      /* As above. */
-    }
-  } else if (answer.kind === 'faults') {
-    state.value = 'write';
-    await showFaults(answer.faults);
-  } else state.value = answer.kind;
-}
-function again() {
-  reference.value = '';
-  a.message = '';
-}
+/** From the short form: the first field that is still empty, or the message. */
+defineExpose({
+  begin: () =>
+    [...(form.value?.querySelectorAll<HTMLInputElement>('input, select, textarea') ?? [])]
+      .find((x) => !x.value && !x.closest('.hide') && x.type !== 'radio')
+      ?.focus(),
+});
 const wrong = (k: keyof Answers) => {
   const fault = faults.value[k];
   if (!fault) return '';
@@ -229,32 +87,16 @@ const on = (k: keyof Answers) => ({
   'aria-invalid': Boolean(faults.value[k]),
   'aria-describedby': faults.value[k] ? id(k) + '-fault' : undefined,
 });
-const chat = computed(() =>
-  reference.value ? whatsappLink(`${f.value.whatsappText} ${reference.value}.`) : '',
-);
 </script>
 
 <template>
-  <div v-if="reference" ref="done" class="done stack" tabindex="-1" data-testid="enquiry-done">
-    <h3>{{ f.done }}</h3>
-    <p>
-      {{ f.reference }}<b data-testid="reference">{{ reference }}</b>
-    </p>
-    <p class="quiet">{{ f.next }}</p>
-    <div class="row">
-      <a v-if="chat" class="btn" :href="chat" target="_blank" rel="noopener">{{ f.whatsapp }}</a>
-      <button class="link" type="button" @click="again">{{ f.again }}</button>
-    </div>
-  </div>
-  <form
-    v-else
-    ref="form"
-    novalidate
-    data-testid="enquiry"
-    @submit.prevent="submit"
-    @change="choose"
-  >
+  <EnquiryDone v-if="reference" @again="again" @more="reference = ''" />
+  <form v-else ref="form" novalidate data-testid="enquiry" @submit.prevent="go" @change="picked">
     <fieldset class="fields" :disabled="!ready">
+      <div v-if="sent" class="all note" data-testid="adding">
+        {{ f.adding }} <b>{{ sent }}</b>.
+        <button class="link" type="button" @click="again">{{ f.other }}</button>
+      </div>
       <fieldset class="kinds all">
         <legend>{{ f.kind.label }}</legend>
         <label v-for="k in kinds" :key="k" :class="{ on: a.kind === k }">
@@ -324,8 +166,12 @@ const chat = computed(() =>
       <label>
         {{ f.country }}
         <select v-model="a.country" v-bind="on('country')" autocomplete="country" required>
+          <option v-if="!a.country" value="" disabled>{{ f.choose }}</option>
           <option v-for="c in names" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
+        <span v-if="wrong('country')" :id="id('country-fault')" class="fault">{{
+          wrong('country')
+        }}</span>
       </label>
       <label>
         {{ f.city }}
@@ -354,6 +200,15 @@ const chat = computed(() =>
             autocomplete="address-level1"
             maxlength="80"
           />
+        </label>
+        <label>
+          {{ f.setup }}
+          <select v-model="a.setup" v-bind="on('setup')">
+            <option value="">{{ f.choose }}</option>
+            <option v-for="s in rules.setups" :key="s" :value="s">
+              {{ f.setups[s as keyof typeof f.setups] }}
+            </option>
+          </select>
         </label>
         <label>
           {{ f.space }}
@@ -425,22 +280,9 @@ const chat = computed(() =>
       </div>
       <div class="all stack last">
         <button class="btn" type="submit" :disabled="state === 'sending'" data-testid="send">
-          {{ state === 'sending' ? f.sending : f.send }}
+          {{ state === 'sending' ? f.sending : sent ? f.sendMore : f.send }}
         </button>
-        <div aria-live="polite">
-          <p v-if="Object.keys(faults).length" class="fault">{{ f.check }}</p>
-          <div
-            v-else-if="state !== 'write' && state !== 'sending'"
-            class="note"
-            data-testid="enquiry-failed"
-          >
-            {{ f[state === 'failed' ? 'unavailable' : state] }}
-            <template v-if="settings.contact.email || settings.contact.phone">
-              {{ f.instead }}
-              {{ [settings.contact.email, settings.contact.phone].filter(Boolean).join(', ') }}
-            </template>
-          </div>
-        </div>
+        <EnquiryProblem :added-to="sent" />
       </div>
     </fieldset>
   </form>
@@ -502,15 +344,6 @@ legend {
 }
 .last {
   gap: 14px;
-}
-.done {
-  outline: 0;
-}
-.done b {
-  display: block;
-  margin-top: 4px;
-  font: 600 clamp(28px, 3vw, 42px) / 1.2 var(--head);
-  user-select: all;
 }
 @media (max-width: 620px) {
   .fields,

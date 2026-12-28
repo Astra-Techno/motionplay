@@ -364,6 +364,27 @@ main > .tabs {
   border-color: #94a3b8;
 }
 
+.tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid var(--blue);
+  border-radius: 4px;
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 12.5px;
+  font-style: normal;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.who a:has(+ .tag) {
+  margin-right: 8px;
+}
+p.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+}
 main > section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -517,6 +538,10 @@ details[open] > summary {
 }
 .filter .line > label {
   flex: 1 1 160px;
+}
+.filter details .line {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
 .search {
   position: relative;

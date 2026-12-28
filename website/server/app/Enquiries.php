@@ -56,11 +56,13 @@ final class Enquiries
                 $reference = self::reference();
                 Db::together(static function () use ($row, $key, $reference, $write, $trap): void {
                     $now = Db::now();
-                    $id = Db::insert('enquiries', $row + [
+                    $id = Db::insert('enquiries', Db::fitting('enquiries', $row + [
                         'reference' => $reference, 'request_key' => $key, 'consent_at' => $now,
                         'created_at' => $now, 'updated_at' => $now, 'spam' => (int) ($trap !== null),
-                    ]);
-                    Leads::note($id, null, 'created', 'Sent on the website, page ' . $row['page']);
+                    ]));
+                    Leads::note($id, null, 'created', ($row['form'] === 'quick' ? 'Quick enquiry' : 'Sent')
+                        . ' on the website, page ' . $row['page']
+                        . ($row['setup'] !== '' ? ', about the ' . Labels::setup($row['setup']) : ''));
                     if ($trap === null) {
                         Mails::aboutEnquiry($id, $reference, $row, $write);
                     } else {
@@ -81,43 +83,114 @@ final class Enquiries
     }
 
     /**
-     * The first answer was lost on its way, and before sending again they changed something: the
-     * enquiry gets the new words, and what stood there before is kept as a note.
+     * The same form again with something new in it: they corrected it because the first answer was lost
+     * on its way, or they add details to a quick enquiry. What stood there before is kept as a note.
      *
      * @param array<string,mixed> $in
      */
     private static function correct(string $key, array $in, string $from): void
     {
-        $old = Db::row('SELECT * FROM enquiries WHERE request_key = ?', [$key]);
         $row = self::check($in);
-        // Where it was sent from is not what they wrote. The calculation is compared as it is read.
-        unset($row['page'], $row['source'], $row['lang'], $row['consent_version']);
-        $read = static fn(mixed $v, string $k): mixed => $k === 'calculator' && $v !== null ? json_decode((string) $v, true) : $v;
-        $new = array_filter($row, static fn($v, $k) => $read($v, $k) != $read($old[$k], $k), ARRAY_FILTER_USE_BOTH);
-        if ($old === null || $new === []) {
-            return;
-        }
-        // Later than that it is no second try, and somebody may be at work on it.
-        if (strtotime($old['created_at'] . ' UTC') < time() - DAY) {
+        $read = static fn(): array => Db::row('SELECT * FROM enquiries WHERE request_key = ? FOR UPDATE', [$key])
+            ?? throw new NotReady('the enquiry went away while it was corrected');
+        if (self::news(Db::row('SELECT * FROM enquiries WHERE request_key = ?', [$key]) ?? [], $row) === []) {
             return;
         }
         Limit::hit('enquiry', $from, 12, 600);
-        $before = [];
-        foreach (array_keys($new) as $k) {
-            if ($k !== 'calculator' && (string) $old[$k] !== '') {
-                $before[] = "$k: " . mb_substr((string) $old[$k], 0, 300);
+        $confirm = $row['email'] !== '' && Settings::get('mail.customer')
+            && $row['email'] !== Db::value('SELECT email FROM enquiries WHERE request_key = ?', [$key])
+            && Limit::count('enquiry-mail', mb_strtolower($row['email']), DAY) <= 3;
+
+        Db::together(static function () use ($read, $row, $confirm): void {
+            // Two of these at once: the second one sees what the first one wrote.
+            $old = $read();
+            $new = self::news($old, $row);
+            if ($new === []) {
+                return;
             }
-        }
-        $write = !$old['spam'] && ($new['email'] ?? '') !== '' && Settings::get('mail.customer')
-            && Limit::count('enquiry-mail', mb_strtolower($new['email']), DAY) <= 3;
-        Db::together(static function () use ($old, $new, $row, $before, $write): void {
-            $set = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($new)));
-            Db::run("UPDATE enquiries SET $set WHERE id = ?", [...array_values($new), $old['id']]);
-            Leads::note($old['id'], null, 'changed', trim("They corrected it while sending. Before that:\n" . implode("\n", $before)));
-            if ($write) {
-                Mails::confirm($old['id'], $old['reference'], $row + ['lang' => $old['lang']]);
+            $adds = ($old['form'] ?? 'full') === 'quick' && $row['form'] === 'full';
+            $late = strtotime($old['created_at'] . ' UTC') < time() - DAY;
+            $words = [];
+            if ($late) {
+                // Somebody may be at work on it: what is there stays, and the new words go below it.
+                foreach ($new as $k => $v) {
+                    if ((string) $old[$k] !== '') {
+                        unset($new[$k]);
+                        $words[] = Labels::field($k) . ': ' . self::brief($k, $v);
+                    }
+                }
+            } else {
+                foreach (array_keys($new) as $k) {
+                    if ((string) $old[$k] !== '' && $k !== 'calculator') {
+                        $words[] = Labels::field($k) . ': ' . self::brief($k, $old[$k]);
+                    }
+                }
+            }
+            $filled = implode(', ', array_map(Labels::field(...), array_keys(array_filter($new, static fn($v, $k) => $late || $adds && (string) $old[$k] === '', ARRAY_FILTER_USE_BOTH))));
+            $say = match (true) {
+                $late => 'They wrote again.' . ($filled !== '' ? " New: $filled." : '') . ($words ? "\nNot changed above, but now they say:" : ''),
+                $adds => 'They added details' . ($filled !== '' ? ": $filled." : '.') . ($words ? "\nChanged, before that:" : ''),
+                default => 'They corrected it while sending. Before that:',
+            };
+            $say = trim($say . "\n" . implode("\n", $words));
+            if ($late && Db::value('SELECT COUNT(*) FROM enquiry_events WHERE enquiry_id = ? AND words = ?', [$old['id'], $say]) > 0) {
+                return;
+            }
+            $set = $new + ($adds ? ['form' => 'added'] : []);
+            if ($set !== []) {
+                Db::update('enquiries', (int) $old['id'], $set);
+            }
+            Leads::note((int) $old['id'], null, $adds || $late ? 'added' : 'changed', $say);
+            if ($old['spam']) {
+                return;
+            }
+            if ($adds || $late) {
+                Mails::added((int) $old['id'], $old['reference'], $old['name']);
+            }
+            if ($confirm && isset($new['email'])) {
+                Mails::confirm((int) $old['id'], $old['reference'], $row + ['lang' => $old['lang']]);
             }
         });
+    }
+
+    /**
+     * What the second sending says that the first did not.
+     * @param array<string,mixed> $old @param array<string,mixed> $row
+     * @return array<string,mixed>
+     */
+    private static function news(array $old, array $row): array
+    {
+        $quick = $row['form'] === 'quick';
+        $first = $old['form'] ?? 'full';
+        // An empty answer takes nothing away where the other form never asked the question.
+        $adds = $quick ? $first !== 'quick' : $first !== 'full';
+        // Where it was sent from is not what they wrote.
+        unset($row['page'], $row['source'], $row['lang'], $row['consent_version'], $row['form']);
+        $out = [];
+        foreach ($row as $k => $v) {
+            if (!array_key_exists($k, $old) || ($v === '' && ($adds || $k === 'setup' || ($quick && $k === 'solution'))) || $v === null) {
+                continue;
+            }
+            // The page chose these for the quick form; the visitor chose them in the detailed one.
+            if ($quick && $first !== 'quick' && in_array($k, ['kind', 'solution', 'setup'], true) && $old[$k] !== '') {
+                continue;
+            }
+            // The calculation is compared as it is read.
+            $same = $k === 'calculator' ? $old[$k] !== null && json_decode((string) $v, true) == json_decode((string) $old[$k], true) : $v === $old[$k];
+            if (!$same) {
+                $out[$k] = $v;
+            }
+        }
+        return $out;
+    }
+
+    private static function brief(string $field, mixed $v): string
+    {
+        if ($field === 'calculator') {
+            $c = json_decode((string) $v, true);
+            return Labels::model($c['model']) . ', ' . number_format((float) $c['results']['monthlyRevenue']) . ' ' . $c['currency'] . ' a month';
+        }
+        return mb_substr(Labels::value($field, (string) $v), 0, $field === 'message' ? 2000 : 300);
     }
 
     private static function known(string $key): ?string
@@ -167,7 +240,11 @@ final class Enquiries
             return $v;
         };
 
+        // The quick form asks for a name, one way to answer, who they are, a place and the consent.
+        $form = $one('form', 'forms') ?: 'full';
+        $quick = $form === 'quick';
         $row = [
+            'form' => $form,
             'kind' => $one('kind', 'kinds', true),
             'name' => $text('name', true),
             'company' => $text('company'),
@@ -181,9 +258,10 @@ final class Enquiries
             'space' => $one('space', 'spaces'),
             'budget' => $one('budget', 'budgets'),
             'solution' => $one('solution', 'solutions'),
+            'setup' => $one('setup', 'setups'),
             'timeline' => $one('timeline', 'timelines'),
             'message' => $text('message', lines: true),
-            'contact_by' => $one('contactBy', 'contactBy', true),
+            'contact_by' => $one('contactBy', 'contactBy', !$quick),
             'consent_version' => Text::line($in['consentVersion'] ?? ''),
             'lang' => Text::line($in['lang'] ?? ''),
             'page' => (string) preg_replace('/[?#].*$/s', '', $text('page', true)),
@@ -206,7 +284,12 @@ final class Enquiries
         } elseif (in_array($row['contact_by'], ['phone', 'whatsapp'], true) && $row['phone'] === '') {
             $wrong['phone'] ??= 'required';
         }
-        if (!preg_match('/^[A-Z]{2}$/', $row['country'])) {
+        if ($quick && $row['country'] === '') {
+            // "City or country": a city alone does not say which country, and nothing is guessed.
+            if ($row['city'] === '') {
+                $wrong['city'] ??= 'required';
+            }
+        } elseif (!preg_match('/^[A-Z]{2}$/', $row['country'])) {
             $wrong['country'] = $row['country'] === '' ? 'required' : 'invalid';
         }
         if (!preg_match('/^[a-z]{2}$/', $row['lang'])) {

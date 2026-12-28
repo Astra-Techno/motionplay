@@ -1,5 +1,7 @@
 {
   "kinds": ["demo", "partnership", "contact", "quote"],
+  "forms": ["full", "quick"],
+  "setups": ["station", "arena", "mega"],
   "categories": [
     "school",
     "play_area",

@@ -32,6 +32,12 @@ final class Labels
         'distributor' => 'Distributor', 'installation' => 'Installation partner', 'international' => 'International partnership',
         'other' => 'Other',
     ];
+    public const FORMS = ['quick' => 'Quick enquiry', 'added' => 'Quick enquiry, details added', 'full' => 'Detailed form'];
+    private const SETUPS = ['station' => 'Station', 'arena' => 'Arena', 'mega' => 'Mega'];
+    private const FIELDS = [
+        'kind' => 'about', 'solution' => 'interested in', 'setup' => 'installation', 'category' => 'they are', 'region' => 'state',
+        'existing' => 'present business', 'timeline' => 'when', 'contact_by' => 'how to answer', 'calculator' => 'calculation',
+    ];
     private const SPACES = [
         'under_10' => 'Under 10 m²', '10_25' => '10 to 25 m²', '25_60' => '25 to 60 m²', 'over_60' => 'Over 60 m²',
         'unsure' => 'Not sure',
@@ -73,17 +79,37 @@ final class Labels
     {
         $list = match ($what) {
             'stage' => self::STAGES, 'role' => self::ROLES, 'kind' => self::KINDS, 'category' => self::CATEGORIES,
-            'solution' => self::SOLUTIONS, 'space' => self::SPACES, 'budget' => self::BUDGETS,
+            'solution' => self::SOLUTIONS, 'form' => self::FORMS, 'setup' => self::SETUPS, 'field' => self::FIELDS, 'space' => self::SPACES, 'budget' => self::BUDGETS,
             'timeline' => self::TIMELINES, 'contactBy' => self::CONTACT, 'model' => self::MODELS,
             'demoHow' => self::DEMO_HOW, 'demoState' => self::DEMO_STATES, 'quoteState' => self::QUOTE_STATES,
             'itemKind' => self::ITEM_KINDS,
         };
         // A name that was added to the contract later still shows, if not nicely.
-        return $list[$args[0]] ?? ($args[0] === '' ? '' : ucfirst(strtr((string) $args[0], '_-', '  ')));
+        return $list[$args[0]] ?? ($args[0] === '' ? '' : ($what === 'field' ? strtr((string) $args[0], '_', ' ') : ucfirst(strtr((string) $args[0], '_-', '  '))));
+    }
+
+    /** What was chosen from a list, in words; anything else as it stands. */
+    public static function value(string $field, string $v): string
+    {
+        return match ($field) {
+            'kind', 'solution', 'setup', 'category', 'space', 'budget', 'timeline' => self::__callStatic($field, [$v]),
+            'contact_by' => self::__callStatic('contactBy', [$v]),
+            'country' => self::country($v),
+            default => $v,
+        };
+    }
+
+    /** A quick enquiry does not ask what it is about. @param array<string,mixed> $lead */
+    public static function about(array $lead): string
+    {
+        return ($lead['form'] ?? 'full') === 'quick' && $lead['kind'] === 'contact' ? 'Quick enquiry, no more said yet' : self::__callStatic('kind', [$lead['kind']]);
     }
 
     public static function country(string $code): string
     {
+        if ($code === '') {
+            return '';
+        }
         $name = class_exists(\Locale::class) ? \Locale::getDisplayRegion('-' . $code, 'en') : '';
         return $name !== '' ? $name : $code;
     }

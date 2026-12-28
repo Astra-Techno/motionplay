@@ -1,0 +1,1 @@
+ALTER TABLE enquiries DROP COLUMN form, DROP COLUMN setup;

@@ -13,26 +13,42 @@ final class Mails
     public static function aboutEnquiry(int $id, string $reference, array $row, bool $customer): void
     {
         $brand = Settings::brand();
-        $domain = Settings::get('brand.domain');
         $where = implode(', ', array_filter([$row['city'], $row['region'], $row['country']]));
+        $quick = ($row['form'] ?? 'full') === 'quick';
         // Enough to know that it matters. Phone, mail and message stay in the dashboard.
         $words = implode("\n", [
-            "A new enquiry was sent on the $brand website.",
+            ($quick ? 'A quick enquiry' : 'A new enquiry') . " was sent on the $brand website.",
             '',
             "Reference: $reference",
-            'About: ' . Labels::kind($row['kind']) . ($row['solution'] !== '' ? ', ' . Labels::solution($row['solution']) : ''),
+            'About: ' . implode(', ', array_filter([Labels::about($row), Labels::solution($row['solution']), Labels::setup($row['setup'] ?? '')])),
             'From: ' . $row['name'] . ($row['company'] !== '' ? ', ' . $row['company'] : ''),
             'They are: ' . Labels::category($row['category']),
             "Place: $where",
             '',
-            $domain !== '' ? "Open it: https://$domain/admin/?p=lead&id=$id" : 'Open it in the dashboard.',
+            self::open($id),
         ]);
         foreach (Settings::get('mail.to') as $to) {
-            self::add($id, 'team', $to, "New enquiry $reference", $words);
+            self::add($id, 'team', $to, ($quick ? 'Quick enquiry' : 'New enquiry') . " $reference", $words);
         }
         if ($customer) {
             self::confirm($id, $reference, $row);
         }
+    }
+
+    /** Somebody may have read it already: the team hears that there is more. */
+    public static function added(int $id, string $reference, string $name): void
+    {
+        foreach (Settings::get('mail.to') as $to) {
+            self::add($id, 'team', $to, "More about enquiry $reference", implode("\n", [
+                "$name added something to the enquiry $reference.", '', self::open($id),
+            ]));
+        }
+    }
+
+    private static function open(int $id): string
+    {
+        $domain = Settings::get('brand.domain');
+        return $domain !== '' ? "Open it: https://$domain/admin/?p=lead&id=$id" : 'Open it in the dashboard.';
     }
 
     /** @param array<string,mixed> $row the enquiry; needs email and lang */
