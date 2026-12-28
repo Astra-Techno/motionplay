@@ -129,7 +129,7 @@ const seen = computed(() => picture('tracking', 1600));
                 <DeviceDrawing :what="w">
                   <image
                     v-if="w === 'tv'"
-                    :href="posterOf(d.id === 'tv' ? 'wall-volley' : 'cricket').src"
+                    :href="posterOf(d.id === 'tv' ? 'wall-volley' : 'cricket').small"
                     x="8"
                     y="8"
                     width="234"

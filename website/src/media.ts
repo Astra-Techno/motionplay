@@ -18,13 +18,15 @@ export interface Picture {
   readonly src: string;
   /** With the smaller one, for `srcset`. */
   readonly set?: string;
+  /** The smaller one, where there is no `srcset`. */
+  readonly small?: string;
 }
 /** `wide`: the width of the large one in pixels, as in the list. */
 export function picture(name: string, wide = 2000): Picture | undefined {
   const src = pictures[`../media/${name}.webp`] ?? pictures[`../media/${name}.jpg`];
   if (!src) return undefined;
   const small = pictures[`../media/${name}-800.webp`];
-  return small ? { src, set: `${small} 800w, ${src} ${wide}w` } : { src };
+  return small ? { src, small, set: `${small} 800w, ${src} ${wide}w` } : { src };
 }
 export const hasPicture = (name: string): boolean => picture(name) !== undefined;
 export const shareImage = (id?: string): string | undefined =>
