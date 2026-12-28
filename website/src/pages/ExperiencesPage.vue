@@ -430,6 +430,11 @@ dd {
     min-height: 40vw;
   }
 }
+@media (min-width: 1001px) and (max-width: 1240px) {
+  .whole .says {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+}
 @media (max-width: 1000px) {
   .whole .says {
     padding-top: 26px;

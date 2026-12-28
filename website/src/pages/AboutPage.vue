@@ -120,7 +120,7 @@ const photo = hasPicture('founder');
   padding-bottom: clamp(56px, 7vw, 120px);
 }
 .hero h1 {
-  font-size: clamp(44px, 9vw, 168px);
+  font-size: clamp(44px, 9vw, 152px);
   line-height: 0.95;
 }
 :lang(ta) .hero h1 {
@@ -157,7 +157,7 @@ const photo = hasPicture('founder');
   grid-column: 1 / -1;
 }
 .founder h2 {
-  font-size: clamp(54px, 12vw, 220px);
+  font-size: clamp(54px, 12vw, 192px);
   line-height: 0.86;
   letter-spacing: -0.055em;
   overflow-wrap: anywhere;

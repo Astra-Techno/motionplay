@@ -87,7 +87,7 @@ const print = () => window.print();
         :alt="c.alt"
         :wide="1600"
         concept
-        :sizes="c.id === 'arena' ? '(min-width: 1000px) 58vw, 100vw' : '100vw'"
+        :sizes="c.id === 'arena' ? '(min-width: 1101px) 58vw, 100vw' : '100vw'"
         shape="4 / 3"
       />
       <div class="wrap says">
@@ -282,7 +282,7 @@ const print = () => window.print();
   color: #e2e8f0;
   text-shadow: 0 0 8px var(--ink);
 }
-@media (min-width: 1001px) {
+@media (min-width: 1101px) {
   .station .pic :deep(img),
   .mega .pic :deep(img) {
     height: 100%;
@@ -393,7 +393,7 @@ const print = () => window.print();
     color: #cbd5e1;
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   .one {
     background: #0a101c;
   }
@@ -415,7 +415,7 @@ const print = () => window.print();
     background: var(--deep);
   }
 }
-@media (min-width: 620px) and (max-width: 1000px) {
+@media (min-width: 620px) and (max-width: 1100px) {
   .one dl {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
