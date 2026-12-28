@@ -340,7 +340,8 @@ const o = words(offerWords);
     font-size: clamp(28px, 2.9vw, 46px);
   }
 }
-@media (max-width: 900px) {
+/* A month is too narrow for its words: a list then. */
+@media (max-width: 1240px) {
   .months {
     display: none;
   }
@@ -372,18 +373,6 @@ const o = words(offerWords);
   .plan p {
     color: var(--mute);
   }
-  .grow {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 34px;
-  }
-  .grow li {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: 4px 20px;
-  }
-  .grow :deep(svg) {
-    grid-row: span 4;
-    margin: 0;
-  }
   /* The film above, the words beneath it. */
   .cup {
     display: block;
@@ -397,6 +386,20 @@ const o = words(offerWords);
   }
   .says {
     padding-block: 32px var(--space);
+  }
+}
+@media (max-width: 900px) {
+  .grow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+  }
+  .grow li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 4px 20px;
+  }
+  .grow :deep(svg) {
+    grid-row: span 4;
+    margin: 0;
   }
   .says ol {
     grid-template-columns: minmax(0, 1fr);
