@@ -100,6 +100,8 @@ def make(name, out, a, b, seconds):
         turn = 0
         move = steps
         place = 0.75  # the twin stands on the other side
+    if name == 'tracking':
+        p.hold_shirt()
     lead = 12
     sc.render.fps = FPS
     sc.frame_start, sc.frame_end = 1, lead + b

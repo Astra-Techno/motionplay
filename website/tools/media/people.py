@@ -349,6 +349,13 @@ class Person:
             b.collision.cloth_friction = 8
         self.cloth = o
 
+    def hold_shirt(self, w=0.42):
+        """In a film with jumps the shirt stays nearer to the body, so that it doesn't fly up."""
+        g = self.cloth.vertex_groups['pin']
+        for v in self.cloth.data.vertices:
+            if g.weight(v.index) < w:
+                g.add([v.index], w, 'REPLACE')
+
     # ---- movement ----------------------------------------------------------------------------------
     def bones(self, pose, at=(0, 0, 0), turn=0.0, up=None, hips=None):
         """World matrix of every bone for turns from standing straight. `turn`: degrees round the
