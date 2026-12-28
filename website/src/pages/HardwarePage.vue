@@ -240,7 +240,6 @@ const print = () => window.print();
   display: grid;
   align-content: start;
   gap: 2px;
-  align-content: start;
   padding-block: 14px;
   border-top: 1px solid var(--line);
 }
@@ -309,7 +308,7 @@ const print = () => window.print();
     gap: 26px;
     align-content: center;
     padding-block: var(--space);
-    padding-left: 62vw;
+    padding-left: max(54vw, 520px);
   }
   .station .pic::after {
     position: absolute;
@@ -482,7 +481,6 @@ const print = () => window.print();
   display: grid;
   align-content: start;
   gap: 3px;
-  align-content: start;
   padding-block: 14px;
   border-top: 1px solid var(--line);
 }
