@@ -15,7 +15,7 @@ from kit import *  # noqa: E402,F403
 from kit import setup  # noqa: E402
 
 W, H, FPS = 1280, 720, 30
-PART, SAMPLES = 0.75, 40  # the player is traced a little smaller, then enlarged
+PART, SAMPLES = 0.75, 26  # the player is traced a little smaller, then enlarged
 
 
 def tracking_place():
