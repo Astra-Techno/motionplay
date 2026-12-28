@@ -185,6 +185,7 @@ def player(out, a, b):
     cam = hall(pics[0])
     show_places()
     p = cast('navy_man', top='#cfd6df', legs='#1a2130', hair='short04', tone=0.55, fine=2)
+    p.hold_shirt()
     for m in bpy.data.materials:  # the lamps behind must not make a white cap of the hair
         if m.name.startswith('hair'):
             knobs = m.node_tree.nodes['Principled BSDF'].inputs
