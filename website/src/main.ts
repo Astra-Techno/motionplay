@@ -22,6 +22,14 @@ router.afterEach((to) => {
 });
 if (__PRIVATE__) {
   void router.push(nameToPath(location.hash.slice(1)));
+  // A place on the page: there the # belongs to the page's name.
+  addEventListener('click', (e) => {
+    const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    const place = link && document.querySelector(link.hash || '#app');
+    if (!place || e.defaultPrevented) return;
+    e.preventDefault();
+    place.scrollIntoView({ behavior: 'smooth' });
+  });
   addEventListener('hashchange', () => void router.push(nameToPath(location.hash.slice(1))));
 }
 void router.isReady().then(() => {

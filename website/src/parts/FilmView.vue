@@ -89,7 +89,7 @@ onBeforeUnmount(() => watcher?.disconnect());
       tabindex="-1"
       @play="playing = true"
       @pause="playing = false"
-      @timeupdate="moving = true"
+      @timeupdate="moving ||= video!.currentTime > 0.2"
     ></video>
     <button
       v-if="src"

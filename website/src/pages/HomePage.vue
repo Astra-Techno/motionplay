@@ -33,12 +33,12 @@ const instead: Readonly<Record<SolutionId, ExperienceId>> = {
   malls: 'cricket',
   events: 'dance-twin',
   corporate: 'wall-volley',
-  home: 'dance-studio',
+  home: 'skybound',
 };
 const industries = computed(() =>
   solutionIds.filter((id) => !settings.hiddenCategories.includes(id)),
 );
-const shown = ref<ExperienceId>('dance-twin');
+const shown = ref<ExperienceId>('cricket');
 const configInstead = { station: 'wall-volley', arena: 'cricket', mega: 'skybound' } as const;
 </script>
 
@@ -67,8 +67,8 @@ const configInstead = { station: 'wall-volley', arena: 'cricket', mega: 'skyboun
           <h2 v-reveal>{{ t.tracking.title }}</h2>
           <FilmView
             class="track"
-            :src="film('tracking') ?? filmOf('dance-twin')"
-            :poster="picture('tracking', 1600) ?? posterOf('dance-twin')"
+            :src="film('tracking') ?? filmOf('wall-volley')"
+            :poster="picture('tracking', 1600) ?? posterOf('wall-volley')"
             :alt="t.tracking.alt"
             sizes="(min-width: 900px) 58vw, 100vw"
           />

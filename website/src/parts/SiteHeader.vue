@@ -439,6 +439,18 @@ svg {
 :lang(ta) .wide :is(a, button) {
   font-size: 15px;
 }
+/* Tamil words are longer. */
+@media (max-width: 1680px) {
+  :lang(ta) .download {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  :lang(ta) .demo {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+}
 @media (max-width: 1180px) {
   .wide,
   .panel {
@@ -450,6 +462,15 @@ svg {
   }
   .download {
     display: block;
+  }
+}
+@media (max-width: 1270px) {
+  :lang(ta) :is(.wide, .panel) {
+    display: none;
+  }
+  :lang(ta) .burger {
+    display: block;
+    margin-right: -9px;
   }
 }
 @media (max-width: 760px) {
@@ -464,8 +485,11 @@ svg {
   }
 }
 @media (max-width: 420px) {
-  .right {
+  .bar {
     gap: 8px;
+  }
+  .right {
+    gap: 6px;
   }
   .brand {
     gap: 7px;
