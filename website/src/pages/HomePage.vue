@@ -240,6 +240,7 @@ const config = ref<'station' | 'arena' | 'mega'>('station');
               :alt="c.alt"
               sizes="(min-width: 900px) 32vw, 100vw"
               shape="4 / 3"
+              unmarked
             />
             <h3>{{ named(c.name) }}</h3>
             <p class="quiet">{{ c.text }}</p>
@@ -256,7 +257,10 @@ const config = ref<'station' | 'arena' | 'mega'>('station');
           </article>
         </div>
         <div class="under">
-          <p class="small">{{ named(t.hardware.note) }}</p>
+          <p class="small">
+            <template v-if="hasPicture('config-station')">{{ ui.concept }}. </template
+            >{{ named(t.hardware.note) }}
+          </p>
           <RouterLink class="btn line" :to="to('/hardware/')">{{ t.hardware.go }}</RouterLink>
         </div>
       </div>
@@ -293,8 +297,10 @@ const config = ref<'station' | 'arena' | 'mega'>('station');
 .shade {
   position: absolute;
   inset: 0;
+  --top: linear-gradient(rgb(9 13 23 / 72%), transparent 150px);
+
   background:
-    linear-gradient(90deg, rgb(9 13 23 / 86%), rgb(9 13 23 / 45%) 48%, transparent 76%),
+    var(--top), linear-gradient(90deg, rgb(9 13 23 / 86%), rgb(9 13 23 / 45%) 48%, transparent 76%),
     linear-gradient(0deg, rgb(9 13 23 / 70%), transparent 45%);
   pointer-events: none;
 }
@@ -721,12 +727,9 @@ dd {
     min-height: 100svh;
   }
   .shade {
-    background: linear-gradient(
-      0deg,
-      rgb(9 13 23 / 94%) 22%,
-      rgb(9 13 23 / 66%) 56%,
-      rgb(9 13 23 / 12%) 84%
-    );
+    background:
+      var(--top),
+      linear-gradient(0deg, rgb(9 13 23 / 94%) 22%, rgb(9 13 23 / 66%) 56%, rgb(9 13 23 / 12%) 84%);
   }
   .hero :deep(button) {
     top: calc(var(--bar) + 8px);

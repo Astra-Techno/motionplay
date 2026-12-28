@@ -11,13 +11,13 @@
 
 All CC0 1.0, downloaded 2026-12-17 from OpenGameArt; each page or licence file states CC0.
 
-| File | Made from |
-| --- | --- |
-| `sounds/go.ogg`, `good.ogg`, `win.ogg` | "Short jingles" by Kenney, <https://opengameart.org/content/85-short-music-jingles> |
-| `sounds/hit.ogg` | "Sci-fi Sounds" by Kenney, <https://opengameart.org/content/sci-fi-sounds> |
-| `sounds/tick.ogg`, `go.ogg`, `warn.ogg` | "50 CC0 Sci-Fi SFX", <https://opengameart.org/content/50-cc0-sci-fi-sfx> |
-| `sounds/smash.ogg` | "100 CC0 SFX", <https://opengameart.org/content/100-cc0-sfx> |
-| `sounds/hit.ogg`, `smash.ogg` | "100 CC0 SFX #2", <https://opengameart.org/content/100-cc0-sfx-2> |
+| File                                    | Made from                                                                           |
+| --------------------------------------- | ----------------------------------------------------------------------------------- |
+| `sounds/go.ogg`, `good.ogg`, `win.ogg`  | "Short jingles" by Kenney, <https://opengameart.org/content/85-short-music-jingles> |
+| `sounds/hit.ogg`                        | "Sci-fi Sounds" by Kenney, <https://opengameart.org/content/sci-fi-sounds>          |
+| `sounds/tick.ogg`, `go.ogg`, `warn.ogg` | "50 CC0 Sci-Fi SFX", <https://opengameart.org/content/50-cc0-sci-fi-sfx>            |
+| `sounds/smash.ogg`                      | "100 CC0 SFX", <https://opengameart.org/content/100-cc0-sfx>                        |
+| `sounds/hit.ogg`, `smash.ogg`           | "100 CC0 SFX #2", <https://opengameart.org/content/100-cc0-sfx-2>                   |
 
 The sounds were cut, mixed and levelled for this project. Files are in `packages/game-kit/assets/sounds/`.
 
@@ -36,10 +36,10 @@ Anek Tamil by Ek Type, the same three unchanged cuts and licence as in Six Ball 
 
 Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google Fonts repository (<https://github.com/google/fonts>), unchanged. Each licence file sits next to its font in `apps/web/src/games/skybound/art/fonts/`. Approved by the owner on 2026-12-23 ("Add a festive font").
 
-| File | Font | Licence file |
-| --- | --- | --- |
-| `LilitaOne-Regular.ttf` | Lilita One by Juan Montoreano, from `ofl/lilitaone` | `OFL-LilitaOne.txt` |
-| `Baloo2.ttf` | Baloo 2 (variable weight) by Ek Type, from `ofl/baloo2/Baloo2[wght].ttf` | `OFL-Baloo2.txt` |
+| File                    | Font                                                                     | Licence file        |
+| ----------------------- | ------------------------------------------------------------------------ | ------------------- |
+| `LilitaOne-Regular.ttf` | Lilita One by Juan Montoreano, from `ofl/lilitaone`                      | `OFL-LilitaOne.txt` |
+| `Baloo2.ttf`            | Baloo 2 (variable weight) by Ek Type, from `ofl/baloo2/Baloo2[wght].ttf` | `OFL-Baloo2.txt`    |
 
 ## Wall Volley
 
@@ -69,5 +69,7 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 ## Website
 
 - Fonts, unchanged Google Fonts web cuts downloaded 2026-12-28, all under the SIL Open Font License 1.1: Space Grotesk by Florian Karsten (Latin), Inter by Rasmus Andersson (Latin) and Anek Tamil by Ek Type (Tamil). Files and licences are in `website/src/assets/fonts/`. Space Grotesk and Inter are the fonts of the owner's website plan.
-- The films in `website/media/` are recorded from the games themselves by `website/tools/capture.mjs`; the drawn player, rooms and small pictures are our own, made in code.
+- The films in `website/media/` are recorded from the games themselves by `website/tools/media/`. The logo mark, rooms, furniture and screens in the pictures are our own, made in code, with Blender as the tool. No photographs are used.
+- The people in the pictures of rooms are invented, made by `website/tools/media/` from MakeHuman's core assets (body, skins, clothes, shoes, hair), CC0 1.0, npm package `ara3d-data` 1.4.0, as for Skybound's runner. Badges on clothes were left out.
+- The light around those rooms comes from Poly Haven pictures, CC0 1.0, npm package `@pmndrs/assets` 1.7.0.
 - The body tracker is the same MediaPipe build and model that the games use.

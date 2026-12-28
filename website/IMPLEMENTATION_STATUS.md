@@ -5,25 +5,25 @@ what nobody has tried is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 
 ## For the presentation on January 8 (P0)
 
-| Part                                                                             | State                                                                                              |
-| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Design system: colours, type, layout, movement, parts                            | Done, [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md)                                                       |
-| Home page, menu, small menu, footer                                              | Done                                                                                               |
-| Six industry pages and their overview                                            | Done                                                                                               |
-| Experiences: overview and a page for each of the six                             | Done                                                                                               |
-| Technology, installation configurations, about, download                         | Done                                                                                               |
-| Business opportunities: overview and five partner pages                          | Done                                                                                               |
-| Revenue calculator, five currencies, example figures marked                      | Done                                                                                               |
-| Contact, enquiry form on the pages, reference number                             | Done                                                                                               |
-| Enquiries kept in the database before any mail goes out                          | Done                                                                                               |
-| Dashboard: sign-in, roles, leads, notes, follow-ups, export                      | Done                                                                                               |
-| Privacy, terms, camera privacy, safety                                           | Written; a lawyer has to read them                                                                 |
-| English and Tamil on every page                                                  | Done; a native reader has to read the Tamil                                                        |
-| Seven live demonstrations from the first version                                 | Moved in                                                                                           |
-| Titles, link previews, site map, data for search engines                         | Done; addresses appear once a domain is set                                                        |
-| Films of the experiences                                                         | Three new ones in; Skybound and Brain Jump are still the first version, Dance Twin Studio has none |
-| Concept pictures: schools, play areas, homes                                     | In                                                                                                 |
-| Concept pictures: malls, events, companies, three configurations, home page film | Being made                                                                                         |
+| Part                                                                                         | State                                        |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Design system: colours, type, layout, movement, parts                                        | Done, [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) |
+| Home page, menu, small menu, footer                                                          | Done                                         |
+| Six industry pages and their overview                                                        | Done                                         |
+| Experiences: overview and a page for each of the six                                         | Done                                         |
+| Technology, installation configurations, about, download                                     | Done                                         |
+| Business opportunities: overview and five partner pages                                      | Done                                         |
+| Revenue calculator, five currencies, example figures marked                                  | Done                                         |
+| Contact, enquiry form on the pages, reference number                                         | Done                                         |
+| Enquiries kept in the database before any mail goes out                                      | Done                                         |
+| Dashboard: sign-in, roles, leads, notes, follow-ups, export                                  | Done                                         |
+| Privacy, terms, camera privacy, safety                                                       | Written; a lawyer has to read them           |
+| English and Tamil on every page                                                              | Done; a native reader has to read the Tamil  |
+| Seven live demonstrations from the first version                                             | Moved in                                     |
+| Titles, link previews, site map, data for search engines                                     | Done; addresses appear once a domain is set  |
+| Films of the experiences                                                                     | Five in; Dance Twin Studio follows           |
+| Concept pictures: schools, play areas, homes, three configurations, link preview             | In                                           |
+| Concept pictures: malls, events, companies, running a station; home page film; tracking film | Being made                                   |
 
 ## After it (P1)
 
