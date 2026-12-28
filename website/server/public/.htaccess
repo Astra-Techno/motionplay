@@ -1,0 +1,76 @@
+# Rules for Apache and LiteSpeed, which nearly all shared hostings use. For nginx see README.md.
+
+Options -Indexes
+AddDefaultCharset utf-8
+ErrorDocument 404 /404.html
+
+AddType image/webp .webp
+AddType image/avif .avif
+AddType font/woff2 .woff2
+AddType application/wasm .wasm
+AddType video/mp4 .mp4
+AddType text/javascript .js .mjs
+AddType application/vnd.android.package-archive .apk
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # One address for each page: always with https. Off while trying it on localhost.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.)
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+  RewriteCond %{HTTPS} =on [OR]
+  RewriteCond %{HTTP:X-Forwarded-Proto} =https
+  RewriteRule ^ - [E=secure:1]
+
+  # No hidden files (.git, .env), and none of the server's own parts by name.
+  RewriteRule (^|/)\.(?!well-known) - [F]
+  RewriteRule ^(find|site-private-is-here)\.php$ - [F]
+
+  # /api/enquiries and the others are one program.
+  RewriteRule ^api/index\.php - [L]
+  RewriteRule ^api(/.*)?$ api/index.php [L]
+</IfModule>
+
+# If a private folder is ever put inside the public one by mistake, it stays shut.
+<IfModule mod_alias.c>
+  RedirectMatch 404 (?i)/site-private(/|$)
+</IfModule>
+<FilesMatch "(?i)(^|\.)(sql|sample\.php|md|log|lock|bak|old|zip|env)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+</FilesMatch>
+
+# Written without <If>, which some LiteSpeed servers do not know.
+<IfModule mod_setenvif.c>
+  SetEnvIf Request_URI "^/(admin|api)(/|$)" own_headers
+  SetEnvIf Request_URI "^/assets/" for_ever
+</IfModule>
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always unset X-Powered-By
+  Header always set Strict-Transport-Security "max-age=15552000" env=secure
+
+  # The website's own pages. The dashboard and /api set stricter ones themselves.
+  Header always set Referrer-Policy "strict-origin-when-cross-origin" env=!own_headers
+  Header always set X-Frame-Options "SAMEORIGIN" env=!own_headers
+  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()" env=!own_headers
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" env=!own_headers
+
+  # Pages are asked for again, pictures and films kept for a week, files with a code in their name for good.
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(webp|avif|jpg|png|svg|mp4|woff2|wasm|task|ico|css|js)$">
+    Header set Cache-Control "public, max-age=604800" env=!for_ever
+    Header set Cache-Control "public, max-age=31536000, immutable" env=for_ever
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml application/xml text/plain application/wasm
+</IfModule>

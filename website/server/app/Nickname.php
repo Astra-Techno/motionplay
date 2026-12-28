@@ -1,0 +1,62 @@
+<?php
+declare(strict_types=1);
+
+namespace Site;
+
+/** Names on the public top 10: short, no numbers to call, no addresses, no bad words. */
+final class Nickname
+{
+    /**
+     * Roots of words that no name may hold, in English and in Tamil written both ways. Coded, so
+     * that the list can be read past. The owner adds more in the dashboard.
+     */
+    private const ROOTS = 'ZnVjayxiaXRjaCxjdW50LGRpY2toZWFkLHB1c3N5LHNsdXQsd2hvcmUsbmlnZ2VyLG5pZ2dhLGZhZ2dvdCxyYXBpc3QscGVuaXMsdmFnaW5hLGhpdGxlcixiYXN0YXJkLGFzc2hvbGUsd2Fua2VyLGJ1bGxzaGl0LHRoZXZkaXlhLHRoZXZpZGl5YSxvb21idSx0aGF5b2xpLGt1dGhpeWEsYmhlbmNob2QsbWFkYXJjaG9kLGNodXRpeWE=';
+    /**
+     * Refused only as a word of their own, because good names hold them: Akshit, Shital, Pornima,
+     * Pundarik, Nazia.
+     */
+    private const ALONE = [
+        'shit', 'shitty', 'porn', 'porno', 'nazi', 'boobs', 'punda', 'pundai', 'ass', 'sex', 'cum', 'tits',
+        'fck', 'fuk', 'rape', 'ootha', 'otha', 'baadu', 'dick', 'cock', 'poop', 'sunni', 'gaand', 'randi',
+    ];
+    private const TAMIL = ['தேவ்டியா', 'தேவிடியா', 'புண்ட', 'ஓத்தா', 'ஒத்தா', 'சுன்னி', 'கூதி', 'தாயோளி', 'ஊம்ப'];
+
+    /** The name as it may stand on the list, or null. */
+    public static function read(mixed $raw): ?string
+    {
+        $name = Text::line($raw);
+        if ($name === '' || mb_strlen($name) > 12) {
+            return null;
+        }
+        // Letters of any script, numbers, and what stands between the parts of a name.
+        if (!preg_match("/^[\p{L}\p{M}\p{N}\x{200C}\x{200D} _.'-]+$/u", $name) || !preg_match('/\p{L}/u', $name)) {
+            return null;
+        }
+        if (preg_match('/\d{5,}/', (string) preg_replace('/\D+/', '', $name))
+            || preg_match('/(www\.|\.(com|in|net|org|app|io|co|me)\b)/i', $name)) {
+            return null;
+        }
+        return self::isBad($name) ? null : $name;
+    }
+
+    private static function isBad(string $name): bool
+    {
+        $small = mb_strtolower($name);
+        // f.u-c_k, FUUUCK and sh1t are the same words.
+        $plain = strtr($small, ['0' => 'o', '1' => 'i', '3' => 'e', '4' => 'a', '5' => 's', '7' => 't', '8' => 'b', '9' => 'g']);
+        $joined = (string) preg_replace('/[^\p{L}\p{M}]+/u', '', $plain);
+        $once = (string) preg_replace('/(.)\1+/u', '$1', $joined);
+        $words = preg_split('/[^\p{L}\p{M}]+/u', $plain) ?: [];
+        if (array_intersect($words, self::ALONE) !== []) {
+            return true;
+        }
+        $roots = [...explode(',', base64_decode(self::ROOTS)), ...self::TAMIL, ...array_map('mb_strtolower', Settings::get('top10.blocked'))];
+        foreach ($roots as $root) {
+            if ($root !== '' && (str_contains($small, $root) || str_contains($joined, $root)
+                || str_contains($once, (string) preg_replace('/(.)\1+/u', '$1', $root)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
