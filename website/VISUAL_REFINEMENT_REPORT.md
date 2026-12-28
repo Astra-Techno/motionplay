@@ -1,7 +1,7 @@
 # Visual refinement, December 28, 2026
 
-Branch `feature/premium-website-refinement`, starting from `f9ea7d7` (pull requests 42 and 43). Not merged, not
-online. Before and after, page by page and at six sizes: [`docs/refinement`](docs/refinement).
+Branch `feature/premium-website-refinement`, starting from `f9ea7d7` (pull requests 42 and 43). Merged with pull
+requests 44, 45 and the one that brings this line. Not online. Before and after, page by page and at six sizes: [`docs/refinement`](docs/refinement).
 
 ## What was wrong
 
@@ -87,6 +87,18 @@ after the parts were joined, and again after the corrections. Found and correcte
 - The comparison of models was cramped on phones; two Tamil pages were wider than a phone or a tablet.
 - "With your camera" was dark on dark; menu entries lost themselves on a lit ceiling.
 - The outline on the floor ran through a list on small screens.
+
+A third round on December 29, 27 pages at the six sizes, one by one:
+
+- Films began on two pictures at once, because their end melts into their beginning: a second runner like a ghost, two
+  questions on top of each other. They begin after that place now; the opening film begins at its own poster.
+- Skybound's film went pale and clear again in one step wherever the camera ran through mist, up to six times in ten
+  seconds. The mist is taken out of those pictures (`tools/media/mist.py`); the largest step in brightness fell from 19 to 8 of 255.
+- In the school and the company picture two people moved, but the games follow one player. Drawn again: one plays, the
+  others wait, watch and cheer.
+- In the table of business models, names on two lines pushed the rest of their row down on tablets.
+- "Concept picture" ran into the frame of the Mega wall on tablets; long choices in the enquiry form were cut in the
+  middle of a word.
 
 ## Pictures before and after
 

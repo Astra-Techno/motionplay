@@ -2,6 +2,10 @@
 
 Sizes and names: `../CONTRACTS.md`, part 5. The tools that made them: `../tools/media/`.
 
+The end of a film melts into its first 0.6 seconds, so that it goes round without a jump. The pages begin after that
+place (`FilmView.vue`, `begin`); only `hero` begins at its first picture, which is its poster.
+`skybound.mp4` went through `mist.py` after `cut.py`: do that again when it is filmed again.
+
 **What each one is** (the page has to say so where it is not the real thing):
 
 - `game`: recorded from the real game, picture by picture at full detail. A program pressed the keys. The
@@ -11,17 +15,17 @@ Sizes and names: `../CONTRACTS.md`, part 5. The tools that made them: `../tools/
   a customer, not a photo. The screens in it show pictures of the real games.
 - `mixed`: a rendered player together with something real, as said beside it.
 
-| File | What | Shows |
-| --- | --- | --- |
-| `skybound`, `cricket`, `wall-volley`, `brain-jump`, `dance-twin` | game | the five games being played |
-| `dance-studio` | mixed | Dance Twin's Studio, a mode inside Dance Twin: the real game screen; the dancer in front of its camera is rendered |
-| `tracking` | mixed | a rendered player; the points and lines are what the games' own tracker found in these pictures |
-| `hero`, `hero-tall` | mixed | rendered rooms with rendered people (concept pictures, no such places exist); the screens in them show the real games. The film has four of five scenes so far (cricket, wall sport, school, dance), the gaming centre follows under the same name. It begins at the very picture that is its poster |
-| `scene-schools`, `scene-play-areas`, `scene-malls`, `scene-events`, `scene-corporate`, `scene-home` | render | ideas for six kinds of places |
-| `config-station`, `config-arena`, `config-mega` | render | the three set-ups in one view and one light, each with a rendered player and the camera on top; the screens show the real games |
-| `business` | render | a gaming corner with someone who runs it |
-| `share`, `share-…` | render | cuts of the pictures above, for link previews |
-| `logo-mark.svg`, `logo-mark-dark.svg`, `favicon.svg`, `favicon-32.png`, `icon-180.png`, `icon-512.png` | drawn | a sign without a name: a leaping player |
+| File                                                                                                   | What   | Shows                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `skybound`, `cricket`, `wall-volley`, `brain-jump`, `dance-twin`                                       | game   | the five games being played                                                                                                                                                                                                                                                                          |
+| `dance-studio`                                                                                         | mixed  | Dance Twin's Studio, a mode inside Dance Twin: the real game screen; the dancer in front of its camera is rendered                                                                                                                                                                                   |
+| `tracking`                                                                                             | mixed  | a rendered player; the points and lines are what the games' own tracker found in these pictures                                                                                                                                                                                                      |
+| `hero`, `hero-tall`                                                                                    | mixed  | rendered rooms with rendered people (concept pictures, no such places exist); the screens in them show the real games. The film has four of five scenes so far (cricket, wall sport, school, dance), the gaming centre follows under the same name. It begins at the very picture that is its poster |
+| `scene-schools`, `scene-play-areas`, `scene-malls`, `scene-events`, `scene-corporate`, `scene-home`    | render | ideas for six kinds of places                                                                                                                                                                                                                                                                        |
+| `config-station`, `config-arena`, `config-mega`                                                        | render | the three set-ups in one view and one light, each with a rendered player and the camera on top; the screens show the real games                                                                                                                                                                      |
+| `business`                                                                                             | render | a gaming corner with someone who runs it                                                                                                                                                                                                                                                             |
+| `share`, `share-…`                                                                                     | render | cuts of the pictures above, for link previews                                                                                                                                                                                                                                                        |
+| `logo-mark.svg`, `logo-mark-dark.svg`, `favicon.svg`, `favicon-32.png`, `icon-180.png`, `icon-512.png` | drawn  | a sign without a name: a leaping player                                                                                                                                                                                                                                                              |
 
 ## To replace one
 

@@ -1,6 +1,6 @@
 # Where the website stands
 
-December 28, 2026. Not online. "Done" means built and passing the tests in [`TEST_REPORT.md`](TEST_REPORT.md);
+December 29, 2026. In main, not online. "Done" means built and passing the tests in [`TEST_REPORT.md`](TEST_REPORT.md);
 what nobody has tried is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 
 ## For the presentation on January 8 (P0)
