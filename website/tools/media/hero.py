@@ -27,7 +27,7 @@ PART = float(os.environ.get('PART', 0.75))  # the player is traced at this part 
 W, H = 1920, 1500  # the wide film is the upper 1080 rows; the tall one is cut from the right
 NX, NZ = 6, 3
 SW, SH = 5.6, 3.15
-PLAYER = (0.55, -3.0)
+PLAYER = (-0.45, -4.1)
 GLOW = 2.6
 
 
@@ -57,9 +57,10 @@ def hall(picture):
     world('night', 0.05, 40)
     for x in (-11, -7, -3.4):
         spot((x, -1.2, 6.2), (x, 0.7, 1.2), 420, 58, 1.0, '#2b62e0', 0.3)
-    area((-4.8, -1.0, 4.6), (0.4, -3.0, 1.2), 120, (0.5, 2.4), '#7fb4ff', spread=90)
-    area((4.6, -1.8, 4.2), (0.5, -3.0, 1.2), 90, (0.4, 2.2), '#cfe1ff', spread=90)
-    o = camera((-3.45, -9.4, 1.55), (-1.62, 0, 1.22), 33)
+    area((-5.2, -2.0, 4.6), (-0.45, -4.1, 1.2), 230, (0.5, 2.4), '#7fb4ff', spread=90)
+    area((4.0, -2.8, 4.2), (-0.45, -4.1, 1.2), 200, (0.4, 2.2), '#cfe1ff', spread=90)
+    area((-4.0, -8.4, 3.6), (-0.45, -4.1, 1.2), 60, (1.2, 1.2), '#ffe9d2', spread=50)  # a little light on the player's back
+    o = camera((-3.45, -9.4, 1.55), (-1.62, 0, 1.22), 30.5, shift=(-0.062, 0))
     # the picture grows downwards only
     o.data.sensor_fit = 'HORIZONTAL'
     o.data.shift_y = -(H - 1080) / 2 / W
