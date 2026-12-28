@@ -85,7 +85,7 @@ def mall_extra():
     hide(lambda o, a, b: a.y > -5.2 and b.y < -4.0 and b.z < 1.3 and b.x - a.x < 3.2 and not o.name.startswith('person'))
     hide(lambda o, a, b: a.z < 0.95 and b.z < 1.05 and -4.8 < a.y and b.y < -1.4 and 3.3 < abs((a.x + b.x) / 2) < 3.9 and a.z >= -0.01)
     for o in bpy.data.objects:
-        if o.type == 'LIGHT' and o.matrix_world.translation.x < -5.2 and o.data.energy < 900:
+        if o.type == 'LIGHT' and abs(o.matrix_world.translation.x) > 5.2 and o.data.energy < 900:
             o.data.energy *= 0.3
     plane(30, 30, (0, -6, 0.003), stone('#39414e', 0.06, 0.16, (1.2, 1.2), '#232933', 1.0, 0.6))
     eye((0, -0.10, 4.05))
@@ -97,7 +97,7 @@ def mall_extra():
 
 def corporate_extra():
     hide(lambda o, a, b: -3.6 < a.x and b.x < -2.6 and a.y > -5.8 and b.y < -4.8 and b.z < 0.6)  # the small table
-    eye((0, -0.16, 3.19))
+    eye((0, -0.24, 3.17))
     lamps((0.35, -2.7, 1.3), (-3.4, -6.4, 3.0), 60, (3.4, -0.9, 3.1), 90)
 
 
@@ -150,17 +150,17 @@ SCENES = {
 COVERS = {
     'cricket': ('cricket', 41, dict(eye=(-1.75, -6.5, 1.25), to=(0.42, 0, 1.98), lens=25, keep=(5,))),
     'wall-volley': ('sport', 36, dict(eye=(-1.55, -6.3, 1.25), to=(0.3, 0, 1.78), lens=28, keep=())),
-    'brain-jump': ('school', 48, dict(eye=(-1.2, -5.3, 1.3), to=(0.42, -0.75, 1.5), lens=33, keep=())),
+    'brain-jump': ('school', 48, dict(eye=(-1.35, -5.9, 1.3), to=(0.42, -0.75, 1.22), lens=32, keep=())),
     'dance-studio': ('dance', 20, dict(eye=(-1.7, -6.5, 1.25), to=(0.2, 0, 1.72), lens=28, keep=())),
-    'skybound': ('centre', 34, dict(eye=(-3.6, -6.2, 1.35), to=(-1.55, -0.8, 1.5), lens=30, keep=())),
+    'skybound': ('centre', 34, dict(eye=(-3.15, -5.7, 1.3), to=(-1.62, -0.8, 1.38), lens=33, keep=())),
     'dance-twin': ('party', 20, dict()),
 }
 if MODE == 'cover':
     W, H = 1600, 1000
     NAME, moment, change = COVERS[NAME]
     SCENES['party'] = dict(
-        room=scenes.events, who=lambda: cast('dress_woman', fine=2), move=dance_move, where=dict(at=(0.55, -4.5, 0.008), turn=182), keep=(),
-        extra=lambda: lamps((0.55, -4.5, 1.2), (-2.4, -8.0, 3.2), 70, (3.2, -2.6, 3.4), 110), eye=(-1.5, -8.6, 1.4), to=(0.25, -1.0, 2.0), lens=29, exposure=0.1,
+        room=scenes.events, who=lambda: cast('wine_woman', fine=2), move=dance_move, where=dict(at=(0.55, -4.5, 0.008), turn=182), keep=(),
+        extra=lambda: eye((0, -1.14, 0.75 + 4.8 * 9 / 16 + 0.36)) or lamps((0.55, -4.5, 1.2), (-2.4, -8.0, 3.2), 70, (3.2, -2.6, 3.4), 110), eye=(-1.5, -8.6, 1.4), to=(0.25, -1.0, 1.78), lens=28, exposure=0.1,
         game=[('dance-twin', 60)],
     )
     SCENES[NAME].update(shift=0, up=(H - 1080) / 2 / W, **change)
@@ -192,6 +192,7 @@ class Built(Exception):
 def build(player=True, others=True):
     """Builds the room with the film's camera; gives the player back."""
     fresh()
+    kit.setup(W, H, 8, exposure=S['exposure'])
     kept = {}
 
     def take(out):
@@ -273,6 +274,8 @@ def who(b):
     boxes = []
     for f in range(1, LEAD + b + 1):
         pose, up, step, d = S['move'](max(0, (f - LEAD) / FPS))
+        if NAME == 'cricket':
+            pose = p.both_feet(pose)
         place = np.array(S['where']['at'], float) + left * step
         p.set(pose, f, at=tuple(place), turn=turn, up=up)
         pts = [V(v) for v in p.where.values()]
@@ -362,7 +365,7 @@ if __name__ == '__main__':
             shoot(OUT / (f'play-{sys_name}.png' if MODE == 'cover' else f'{NAME}-{k:04d}.png'), W, H, 200, exposure=S['exposure'], bloom=0.09)
     elif MODE == 'room':
         build(player=False)
-        raw(OUT / 'room.exr', W, H, int(os.environ.get('SAMPLES', 96)))
+        raw(OUT / 'room.exr', W, H, int(os.environ.get('SAMPLES', 72)))
     elif MODE == 'play':
         p = build()
         (OUT / 'border.json').write_text(json.dumps(p.border))
@@ -371,7 +374,7 @@ if __name__ == '__main__':
         to_frame(a)
         for i in range(a, b):
             bpy.context.scene.frame_set(LEAD + i)
-            raw(OUT / f'player-{i:04d}.exr', round(W * PART), round(H * PART), int(os.environ.get('SAMPLES', 28)), [v * PART for v in p.border])
+            raw(OUT / f'player-{i:04d}.exr', round(W * PART), round(H * PART), int(os.environ.get('SAMPLES', 20)), [v * PART for v in p.border])
             if i % 10 == 0:
                 print(NAME, i, flush=True)
     elif MODE == 'join':

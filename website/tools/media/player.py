@@ -120,6 +120,8 @@ def make(name, out, a, b, seconds):
     qs = []
     for f in range(1, lead + b + 1):
         pose, up, step, *d = move(max(0, (f - lead) / FPS))
+        if name == 'swing':
+            pose = p.both_feet(pose)
         p.set(pose, f, at=(place + step, 0, 0), turn=turn, up=up)
         pts = [V(v) for v in p.where.values()]
         if name == 'swing':
