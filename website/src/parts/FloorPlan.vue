@@ -1,9 +1,12 @@
 <script setup lang="ts">
-/** A floor plan to scale, seen from above. The numbers are explained beside it, in words. */
+/**
+ * A floor plan to scale, seen from above. The numbers are explained beside it, in words; `plain`
+ * leaves them out and draws the player as a dot.
+ */
 import { computed } from 'vue';
 import type { Plan } from '../content/hardware';
 
-const props = defineProps<{ plan: Plan; metre: string; label: string }>();
+const props = defineProps<{ plan: Plan; metre: string; label: string; plain?: boolean }>();
 /** The drawing is 460 wide; what is left beside the floor holds the measures. */
 const room = 360;
 const left = 74;
@@ -57,7 +60,12 @@ const marks = computed(() => {
 </script>
 
 <template>
-  <svg :viewBox="`0 0 460 ${d.height}`" role="img" :aria-label="label">
+  <svg
+    :viewBox="`0 0 460 ${d.height}`"
+    preserveAspectRatio="xMidYMin"
+    role="img"
+    :aria-label="label"
+  >
     <rect class="room" :x="left" :y="top" :width="room" :height="d.bottom - top" />
     <rect class="floor" v-bind="d.floor" />
     <path class="view" :d="d.view" />
@@ -80,10 +88,13 @@ const marks = computed(() => {
     <text :x="left - 36" :y="top + (d.bottom - top) / 2 + 6" text-anchor="end">
       {{ plan.deep }} {{ metre }}
     </text>
-    <g v-for="m in marks" :key="m.n" class="mark" :class="{ player: m.n === 3 }">
-      <circle :cx="m.x" :cy="m.y" r="15" />
-      <text :x="m.x" :y="m.y + 6" text-anchor="middle">{{ m.n }}</text>
-    </g>
+    <g v-if="plain" class="mark player"><circle :cx="d.mid" :cy="d.player" r="13" /></g>
+    <template v-else>
+      <g v-for="m in marks" :key="m.n" class="mark" :class="{ player: m.n === 3 }">
+        <circle :cx="m.x" :cy="m.y" r="15" />
+        <text :x="m.x" :y="m.y + 6" text-anchor="middle">{{ m.n }}</text>
+      </g>
+    </template>
   </svg>
 </template>
 

@@ -22,13 +22,15 @@ const t = words(hardware);
     :shape="shape ?? '4 / 3'"
   />
   <figure v-else class="drawn">
-    <FloorPlan :plan="plans[id]" :metre="t.plan.metre" :label="`${t.plan.title}: ${alt}`" />
+    <FloorPlan :plan="plans[id]" :metre="t.plan.metre" :label="`${t.plan.title}: ${alt}`" plain />
+    <figcaption class="small">{{ t.plan.plain }}</figcaption>
   </figure>
 </template>
 
 <style scoped>
 .drawn {
   display: grid;
+  gap: 16px;
   place-items: center;
   padding: clamp(16px, 2vw, 32px);
   background: var(--deep);

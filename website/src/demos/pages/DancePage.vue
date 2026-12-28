@@ -6,7 +6,6 @@ import EndCall from '../../parts/EndCall.vue';
 import FilmView from '../../parts/FilmView.vue';
 import PageHero from '../../parts/PageHero.vue';
 import CameraNote from '../parts/CameraNote.vue';
-import DemoNotes from '../parts/DemoNotes.vue';
 import ShareSheet from '../parts/ShareSheet.vue';
 import { useSite } from '../site';
 const TwinTry = defineAsyncComponent(() => import('../parts/TwinTry.vue'));
@@ -54,7 +53,6 @@ async function save(lit: number) {
         </button>
       </div>
     </section>
-    <DemoNotes :around="t.dance" camera />
     <EndCall :title="t.dance.end.title" :lead="t.dance.end.lead" solution="events" />
     <TwinTry v-if="playing" :moves="playing.moves" @leave="playing = null" @save="save" />
     <ShareSheet ref="sheet" />

@@ -27,50 +27,30 @@ interface CalculatorText {
   readonly example: string;
   readonly changed: string;
   readonly reset: string;
-  readonly groups: { sales: string; costs: string; investment: string; costsHint: string };
+  readonly groups: { sales: string; costs: string; investment: string };
   readonly fields: Readonly<Record<InputKey, Field>>;
   readonly faults: { number: string; minus: string; most: string; whole: string };
   readonly level: { label: string; note: string; of: Readonly<Record<Level, string>> };
+  /** The three levels side by side, and what holds for all of them. */
   readonly result: {
     title: string;
-    none: string;
-    short: string;
-    perMonth: string;
+    surplus: string;
     revenue: string;
     costs: string;
-    breakEven: string;
-    breakEvenNone: string;
-    breakEvenZero: string;
+    annualRevenue: string;
+    annualSurplus: string;
     payback: string;
     paybackNone: string;
     paybackZero: string;
     paybackLong: string;
     months: string;
-    fixed: string;
+    breakEven: string;
+    breakEvenNone: string;
+    breakEvenZero: string;
+    year: string;
   };
-  readonly three: {
-    title: string;
-    lead: string;
-    share: string;
-    rows: {
-      revenue: string;
-      costs: string;
-      surplus: string;
-      annualRevenue: string;
-      annualSurplus: string;
-      payback: string;
-    };
-    never: string;
-    none: string;
-    honest: string;
-  };
-  readonly keep: { print: string; copy: string; copied: string; failed: string; note: string };
-  readonly how: {
-    title: string;
-    lead: string;
-    list: readonly { name: string; text: string }[];
-    missing: { title: string; list: readonly { name: string; text: string }[] };
-  };
+  readonly keep: { print: string; copy: string; copied: string; failed: string };
+  readonly how: { title: string; list: readonly (readonly [string, string])[] };
   readonly form: { title: string; lead: string };
   /** {model} {level} {revenue} {costs} {surplus} and the two parts after it. */
   readonly sentence: { surplus: string; short: string };
@@ -80,14 +60,14 @@ export const calculatorText: Local<CalculatorText> = {
   en: {
     hero: {
       title: 'Work out the business before you buy anything',
-      lead: 'Enter your own prices, visitors and costs. The page shows what is left each month, how much business covers the costs and how long the equipment takes to pay for itself.',
+      lead: 'Enter your own prices, visitors and costs. They stay in your browser until you send an enquiry.',
     },
     models: {
       label: 'Which business do you have in mind?',
       of: {
         'gaming-centre': {
           name: 'Gaming station',
-          line: 'Paid rounds in a venue of your own or in a rented corner',
+          line: 'Paid rounds in your venue or a rented corner',
           fields: {},
           sales: 'paid rounds',
         },
@@ -118,7 +98,7 @@ export const calculatorText: Local<CalculatorText> = {
         },
         'mall-attraction': {
           name: 'Mall attraction',
-          line: 'Paid rounds on rented floor space with many people passing',
+          line: 'Paid rounds on rented floor space',
           fields: {
             venue: { name: 'Rent or revenue share to the mall' },
             staff: { name: 'Operators, all shifts' },
@@ -129,20 +109,19 @@ export const calculatorText: Local<CalculatorText> = {
     },
     currency: 'Currency',
     example:
-      'The fields start with example figures. We made them up to show how the calculation works. They are not market data, not our prices and not a forecast.',
+      'Example figures, made up to show how it works. They are not market data, not our prices and not a forecast.',
     changed: 'These are your own figures.',
     reset: 'Back to the example figures',
     groups: {
       sales: 'What comes in',
       costs: 'What it costs each month',
       investment: 'What you pay once',
-      costsHint: 'Costs that arise whether many people come or few.',
     },
     fields: {
       price: { name: 'Price per round' },
       sessionsPerDay: { name: 'Paid rounds per station and day' },
       eventsPerMonth: { name: 'Events per month' },
-      daysPerMonth: { name: 'Open days per month', hint: '0 to 31' },
+      daysPerMonth: { name: 'Open days per month' },
       stations: { name: 'Number of stations' },
       staff: { name: 'Staff' },
       venue: { name: 'Rent and electricity' },
@@ -164,89 +143,51 @@ export const calculatorText: Local<CalculatorText> = {
     },
     level: {
       label: 'Demand',
-      note: 'Low counts 60\u00a0% of the {sales} you entered, high counts 130\u00a0%. The costs stay the same.',
+      note: 'Low counts 60\u00a0% of the {sales} you entered, high counts 130\u00a0%. Rent and wages stay the same, so plan with the low one.',
       of: { low: 'Low', expected: 'Expected', high: 'High' },
     },
     result: {
-      title: 'Left over each month',
-      none: 'Income and costs are equal. Nothing is left over.',
-      short: 'Missing each month',
-      perMonth: 'a month',
+      title: 'What is left each month',
+      surplus: 'Operating surplus',
       revenue: 'Revenue',
       costs: 'Costs',
+      annualRevenue: 'Revenue in a year',
+      annualSurplus: 'Surplus in a year',
+      payback: 'Equipment paid for after',
+      paybackNone: 'Never at this level',
+      paybackZero: 'No cost entered',
+      paybackLong: 'More than ten years',
+      months: '{n} months',
       breakEven: 'Needed to cover the costs',
-      breakEvenNone: 'These figures bring in nothing, so no number of visitors covers the costs.',
+      breakEvenNone: 'These figures bring in no money, so no number of visitors covers the costs.',
       breakEvenZero: 'No monthly costs entered.',
-      payback: 'Equipment paid for',
-      paybackNone: 'Never at this level of demand. No surplus is left to pay for it.',
-      paybackZero: 'No equipment cost entered.',
-      paybackLong: 'After more than ten years',
-      months: 'After {n} months',
-      fixed: 'if every month is like this one',
-    },
-    three: {
-      title: 'The same business in a weak, a normal and a strong month',
-      lead: 'Plan with the weak month. Rent and wages are due in that month too.',
-      share: '{n} of your figure',
-      rows: {
-        revenue: 'Revenue',
-        costs: 'Costs',
-        surplus: 'Operating surplus',
-        annualRevenue: 'Revenue in a year',
-        annualSurplus: 'Operating surplus in a year',
-        payback: 'Equipment paid for',
-      },
-      never: 'Not at this level',
-      none: 'No cost entered',
-      honest: 'A year is counted as twelve months like the one above. Real years have seasons.',
+      year: 'A year is counted as twelve such months. Real years have seasons.',
     },
     keep: {
       print: 'Print or save as PDF',
       copy: 'Copy a link to this calculation',
       copied: 'The link is copied. It holds your figures; they are not stored with us.',
       failed: 'Copying did not work. Here is the link:',
-      note: 'Your figures stay in your browser until you send an enquiry.',
     },
     how: {
       title: 'How it is calculated',
-      lead: 'Four simple steps that you can check with a pocket calculator.',
       list: [
-        {
-          name: 'Revenue',
-          text: 'Price x paid rounds per station and day x open days x stations. For event rental: price x events in the month.',
-        },
-        {
-          name: 'Operating surplus',
-          text: 'Revenue minus all monthly costs. Below zero, money is missing each month.',
-        },
-        {
-          name: 'Break-even',
-          text: 'Monthly costs divided by what one daily round, or one event, brings in over a month. Rounded up to a whole number.',
-        },
-        {
-          name: 'Equipment payback',
-          text: 'Equipment and setup divided by the monthly surplus. Without a surplus there is no payback.',
-        },
-      ],
-      missing: {
-        title: 'What is not included',
-        list: [
-          { name: 'Taxes', text: 'GST, VAT, sales tax and income tax are not deducted.' },
-          { name: 'Financing', text: 'Interest and instalments of a loan come on top.' },
-          {
-            name: 'Depreciation',
-            text: 'Screens and devices lose value and are replaced one day.',
-          },
-          {
-            name: 'Your own time',
-            text: 'If you run the station yourself, enter what you would pay someone else under staff.',
-          },
+        ['Revenue', 'Price x rounds a day x open days x stations, or price x events in the month.'],
+        ['Operating surplus', 'Revenue minus all monthly costs.'],
+        [
+          'Break-even',
+          'Monthly costs divided by what one daily round, or one event, brings in over a month.',
         ],
-      },
+        ['Equipment payback', 'Equipment and setup divided by the monthly surplus.'],
+        [
+          'Not included',
+          'Taxes, loan costs and the wear of the equipment. If you run it yourself, enter your own pay under staff.',
+        ],
+      ],
     },
     form: {
       title: 'Go through these figures with us',
-      lead: 'Your calculation goes with the enquiry, so the conversation starts with your numbers. We tell you openly what we can confirm and what has to be tried first.',
+      lead: 'Your calculation goes with the enquiry, and we tell you openly what we can confirm and what has to be tried first.',
     },
     sentence: {
       surplus:
@@ -258,7 +199,7 @@ export const calculatorText: Local<CalculatorText> = {
   ta: {
     hero: {
       title: 'எதையும் வாங்கும் முன் தொழிலைக் கணக்கிட்டுப் பாருங்கள்',
-      lead: 'உங்கள் விலை, வருகை, செலவுகளை உள்ளிடுங்கள். மாதந்தோறும் எவ்வளவு மிஞ்சும், செலவை ஈடுகட்ட எவ்வளவு வணிகம் தேவை, உபகரணச் செலவு எவ்வளவு காலத்தில் திரும்பும் என்பதை இந்தப் பக்கம் காட்டும்.',
+      lead: 'உங்கள் விலை, வருகை, செலவுகளை உள்ளிடுங்கள். கேள்வியை அனுப்பும் வரை அவை உங்கள் உலாவியிலேயே இருக்கும்.',
     },
     models: {
       label: 'எந்தத் தொழிலைப் பற்றி யோசிக்கிறீர்கள்?',
@@ -296,7 +237,7 @@ export const calculatorText: Local<CalculatorText> = {
         },
         'mall-attraction': {
           name: 'வணிக வளாக ஈர்ப்பு',
-          line: 'பலர் கடந்து செல்லும் வாடகை இடத்தில் கட்டணச் சுற்றுகள்',
+          line: 'வளாகத்தின் வாடகை இடத்தில் கட்டணச் சுற்றுகள்',
           fields: {
             venue: { name: 'வளாகத்திற்கான வாடகை அல்லது வருவாய்ப் பங்கு' },
             staff: { name: 'இயக்குநர்கள், எல்லா நேரப் பணிகளுக்கும்' },
@@ -307,20 +248,19 @@ export const calculatorText: Local<CalculatorText> = {
     },
     currency: 'நாணயம்',
     example:
-      'தொடக்கத்தில் மாதிரி எண்கள் உள்ளன. கணக்கிடும் முறையைக் காட்ட நாங்களே எழுதியவை அவை. சந்தைத் தரவுகளோ, எங்கள் விலைகளோ, முன்கணிப்போ அல்ல.',
+      'கணக்கிடும் முறையைக் காட்ட நாங்களே எழுதிய மாதிரி எண்கள். சந்தைத் தரவுகளோ, எங்கள் விலைகளோ, முன்கணிப்போ அல்ல.',
     changed: 'இவை உங்கள் சொந்த எண்கள்.',
     reset: 'மாதிரி எண்களுக்குத் திரும்ப',
     groups: {
       sales: 'வரவு',
       costs: 'மாதாந்திரச் செலவுகள்',
       investment: 'ஒருமுறை செலவு',
-      costsHint: 'பலர் வந்தாலும் சிலர் வந்தாலும் ஏற்படும் செலவுகள்.',
     },
     fields: {
       price: { name: 'ஒரு சுற்றுக்கான கட்டணம்' },
       sessionsPerDay: { name: 'ஒரு நிலையத்தில் நாளொன்றுக்குக் கட்டணச் சுற்றுகள்' },
       eventsPerMonth: { name: 'மாதத்திற்கு நிகழ்ச்சிகள்' },
-      daysPerMonth: { name: 'மாதத்தில் திறந்திருக்கும் நாட்கள்', hint: '0 முதல் 31' },
+      daysPerMonth: { name: 'மாதத்தில் திறந்திருக்கும் நாட்கள்' },
       stations: { name: 'நிலையங்களின் எண்ணிக்கை' },
       staff: { name: 'ஊழியர்கள்' },
       venue: { name: 'இட வாடகை, மின்சாரம்' },
@@ -345,90 +285,54 @@ export const calculatorText: Local<CalculatorText> = {
     },
     level: {
       label: 'தேவை அளவு',
-      note: 'குறைவு என்பது நீங்கள் உள்ளிட்ட {sales} 60\u00a0%, அதிகம் என்பது 130\u00a0%. செலவுகள் மாறுவதில்லை.',
+      note: 'குறைவு என்பது நீங்கள் உள்ளிட்ட {sales} 60\u00a0%, அதிகம் என்பது 130\u00a0%. வாடகையும் சம்பளமும் மாறுவதில்லை; எனவே குறைந்த அளவைக் கொண்டு திட்டமிடுங்கள்.',
       of: { low: 'குறைவு', expected: 'எதிர்பார்ப்பு', high: 'அதிகம்' },
     },
     result: {
       title: 'மாதந்தோறும் மிஞ்சுவது',
-      none: 'வரவும் செலவும் சமம். எதுவும் மிஞ்சாது.',
-      short: 'மாதந்தோறும் பற்றாக்குறை',
-      perMonth: 'மாதத்திற்கு',
+      surplus: 'செயல்பாட்டு உபரி',
       revenue: 'வருவாய்',
       costs: 'செலவுகள்',
+      annualRevenue: 'ஓர் ஆண்டு வருவாய்',
+      annualSurplus: 'ஓர் ஆண்டு உபரி',
+      payback: 'உபகரணச் செலவு திரும்பும் காலம்',
+      paybackNone: 'இந்த அளவில் திரும்பாது',
+      paybackZero: 'செலவு உள்ளிடப்படவில்லை',
+      paybackLong: 'பத்து ஆண்டுகளுக்கு மேல்',
+      months: '{n} மாதங்கள்',
       breakEven: 'செலவை ஈடுகட்டத் தேவை',
       breakEvenNone: 'இந்த எண்களில் வருவாய் எதுவும் இல்லை. எத்தனை பேர் வந்தாலும் செலவை ஈடுகட்ட முடியாது.',
       breakEvenZero: 'மாதாந்திரச் செலவு எதுவும் உள்ளிடப்படவில்லை.',
-      payback: 'உபகரணச் செலவு திரும்பும் காலம்',
-      paybackNone: 'இந்தத் தேவை அளவில் திரும்பாது. அதற்கான உபரி எதுவும் இல்லை.',
-      paybackZero: 'உபகரணச் செலவு உள்ளிடப்படவில்லை.',
-      paybackLong: 'பத்து ஆண்டுகளுக்கு மேல்',
-      months: '{n} மாதங்கள்',
-      fixed: 'ஒவ்வொரு மாதமும் இதே போல் இருந்தால்',
-    },
-    three: {
-      title: 'ஒரே தொழில்: மந்தமான, வழக்கமான, நல்ல மாதங்களில்',
-      lead: 'மந்தமான மாதத்தைக் கொண்டு திட்டமிடுங்கள். அந்த மாதத்திலும் வாடகையும் சம்பளமும் தர வேண்டியிருக்கும்.',
-      share: 'உங்கள் எண்ணில் {n}',
-      rows: {
-        revenue: 'வருவாய்',
-        costs: 'செலவுகள்',
-        surplus: 'செயல்பாட்டு உபரி',
-        annualRevenue: 'ஓர் ஆண்டு வருவாய்',
-        annualSurplus: 'ஓர் ஆண்டு செயல்பாட்டு உபரி',
-        payback: 'உபகரணச் செலவு திரும்பும் காலம்',
-      },
-      never: 'இந்த அளவில் திரும்பாது',
-      none: 'செலவு உள்ளிடப்படவில்லை',
-      honest:
-        'மேலே உள்ளதைப் போன்ற பன்னிரண்டு மாதங்கள் ஓர் ஆண்டாகக் கணக்கிடப்படுகின்றன. உண்மையான ஆண்டில் பருவ மாற்றங்கள் இருக்கும்.',
+      year: 'இதைப் போன்ற பன்னிரண்டு மாதங்கள் ஓர் ஆண்டாகக் கணக்கிடப்படுகின்றன. உண்மையான ஆண்டில் பருவ மாற்றங்கள் இருக்கும்.',
     },
     keep: {
       print: 'அச்சிட அல்லது PDF ஆகச் சேமிக்க',
       copy: 'இந்தக் கணக்கீட்டின் இணைப்பை நகலெடுக்க',
       copied: 'இணைப்பு நகலெடுக்கப்பட்டது. உங்கள் எண்கள் அதில் உள்ளன; எங்களிடம் சேமிக்கப்படுவதில்லை.',
       failed: 'நகலெடுக்க முடியவில்லை. இணைப்பு இதோ:',
-      note: 'நீங்கள் கேள்வியை அனுப்பும் வரை உங்கள் எண்கள் உங்கள் உலாவியிலேயே இருக்கும்.',
     },
     how: {
       title: 'எப்படிக் கணக்கிடப்படுகிறது',
-      lead: 'சாதாரணக் கால்குலேட்டரில் நீங்களே சரிபார்க்கக்கூடிய நான்கு எளிய படிகள்.',
       list: [
-        {
-          name: 'வருவாய்',
-          text: 'கட்டணம் x ஒரு நிலையத்தில் நாளொன்றுக்குச் சுற்றுகள் x திறந்திருக்கும் நாட்கள் x நிலையங்கள். நிகழ்ச்சி வாடகைக்கு: கட்டணம் x அந்த மாத நிகழ்ச்சிகள்.',
-        },
-        {
-          name: 'செயல்பாட்டு உபரி',
-          text: 'வருவாயிலிருந்து எல்லா மாதாந்திரச் செலவுகளையும் கழித்தால் கிடைப்பது. பூஜ்ஜியத்திற்குக் கீழ் சென்றால் மாதந்தோறும் பற்றாக்குறை.',
-        },
-        {
-          name: 'செலவை ஈடுகட்டும் அளவு',
-          text: 'மாதாந்திரச் செலவுகளை, தினமும் ஒரு சுற்று அல்லது ஒரு நிகழ்ச்சி மாதத்தில் தரும் தொகையால் வகுத்தால் கிடைப்பது. அடுத்த முழு எண்ணுக்கு உயர்த்தப்படுகிறது.',
-        },
-        {
-          name: 'உபகரணச் செலவு திரும்பும் காலம்',
-          text: 'உபகரண, நிறுவல் செலவை மாத உபரியால் வகுத்தால் கிடைப்பது. உபரி இல்லையென்றால் செலவு திரும்பாது.',
-        },
-      ],
-      missing: {
-        title: 'கணக்கில் சேர்க்கப்படாதவை',
-        list: [
-          { name: 'வரிகள்', text: 'GST, VAT, விற்பனை வரி, வருமான வரி கழிக்கப்படவில்லை.' },
-          { name: 'கடன் செலவு', text: 'கடனுக்கான வட்டியும் தவணைகளும் தனி.' },
-          {
-            name: 'தேய்மானம்',
-            text: 'திரைகளும் சாதனங்களும் மதிப்பிழக்கும்; ஒரு நாள் மாற்ற வேண்டியிருக்கும்.',
-          },
-          {
-            name: 'உங்கள் சொந்த உழைப்பு',
-            text: 'நிலையத்தை நீங்களே நடத்தினால், வேறொருவருக்குத் தரக்கூடிய சம்பளத்தை ஊழியர்கள் பகுதியில் சேருங்கள்.',
-          },
+        [
+          'வருவாய்',
+          'கட்டணம் x ஒரு நாளின் சுற்றுகள் x திறந்திருக்கும் நாட்கள் x நிலையங்கள்; அல்லது கட்டணம் x மாத நிகழ்ச்சிகள்.',
         ],
-      },
+        ['செயல்பாட்டு உபரி', 'வருவாயிலிருந்து எல்லா மாதாந்திரச் செலவுகளையும் கழித்தால் கிடைப்பது.'],
+        [
+          'செலவை ஈடுகட்டும் அளவு',
+          'மாதாந்திரச் செலவுகளை, தினமும் ஒரு சுற்று அல்லது ஒரு நிகழ்ச்சி மாதத்தில் தரும் தொகையால் வகுத்தால் கிடைப்பது.',
+        ],
+        ['உபகரணச் செலவு திரும்பும் காலம்', 'உபகரண, நிறுவல் செலவை மாத உபரியால் வகுத்தால் கிடைப்பது.'],
+        [
+          'சேர்க்கப்படாதவை',
+          'வரிகள், கடன் செலவு, உபகரணங்களின் தேய்மானம். நீங்களே நடத்தினால், உங்கள் சொந்தச் சம்பளத்தை ஊழியர்கள் பகுதியில் சேருங்கள்.',
+        ],
+      ],
     },
     form: {
       title: 'இந்த எண்களை எங்களுடன் சேர்ந்து பாருங்கள்',
-      lead: 'உங்கள் கணக்கீடு கேள்வியுடன் சேர்ந்து வரும்; எனவே உரையாடல் உங்கள் எண்களிலிருந்தே தொடங்கும். எதை உறுதியாகச் சொல்ல முடியும், எதை முதலில் முயன்று பார்க்க வேண்டும் என்பதை வெளிப்படையாகச் சொல்வோம்.',
+      lead: 'உங்கள் கணக்கீடு கேள்வியுடன் சேர்ந்து வரும். எதை உறுதியாகச் சொல்ல முடியும், எதை முதலில் முயன்று பார்க்க வேண்டும் என்பதை வெளிப்படையாகச் சொல்வோம்.',
     },
     sentence: {
       surplus:

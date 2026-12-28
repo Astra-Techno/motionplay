@@ -1,15 +1,18 @@
 <script setup lang="ts">
-/** One kind of partner: for whom, who does what, what is needed and how both sides decide. */
+/**
+ * One kind of partner: for whom, who does what, and what only this kind needs. Which parts a page
+ * has is decided by its texts, so nothing is said in two of them.
+ */
 import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { partnerLooks, partners, partnerWords } from '../content/partners';
-import { partnerIds, partnerPath, type PartnerId } from '../nav';
+import { hasPicture } from '../media';
+import type { PartnerId } from '../nav';
 import EnquirySection from '../parts/EnquirySection.vue';
 import FaqList from '../parts/FaqList.vue';
 import PageHero from '../parts/PageHero.vue';
-import ConfigView from '../parts/ConfigView.vue';
+import PicView from '../parts/PicView.vue';
 import SpecList from '../parts/SpecList.vue';
-import { named } from '../settings';
 import { useSite } from '../site';
 
 const { ui, to, words } = useSite();
@@ -19,7 +22,6 @@ const look = partnerLooks[id];
 const all = words(partners);
 const t = computed(() => all.value[id]);
 const w = words(partnerWords);
-const others = partnerIds.filter((p) => p !== id);
 </script>
 
 <template>
@@ -30,15 +32,14 @@ const others = partnerIds.filter((p) => p !== id);
 
     <section class="sec on-white">
       <div class="wrap cols">
-        <h2 v-reveal class="c6">{{ t.fit.title }}</h2>
-        <p class="end5 says">{{ named(t.fit.text) }}</p>
+        <h2 v-reveal class="c8">{{ t.fit.title }}</h2>
         <div class="c6 fits">
           <h3>{{ w.yes }}</h3>
           <ul class="rules">
             <li v-for="f in t.fit.yes" :key="f">{{ f }}</li>
           </ul>
         </div>
-        <div class="end5 fits not">
+        <div class="end6 fits not">
           <h3>{{ w.no }}</h3>
           <ul class="rules">
             <li v-for="f in t.fit.no" :key="f">{{ f }}</li>
@@ -50,10 +51,10 @@ const others = partnerIds.filter((p) => p !== id);
     <section class="sec">
       <div class="wrap">
         <div class="cols">
-          <h2 v-reveal class="c8">{{ t.roles.title }}</h2>
+          <h2 v-reveal class="c8">{{ w.roles }}</h2>
           <p class="lead end4">{{ t.roles.lead }}</p>
         </div>
-        <table class="roles">
+        <table>
           <thead>
             <tr>
               <th scope="col">{{ w.phase }}</th>
@@ -72,13 +73,13 @@ const others = partnerIds.filter((p) => p !== id);
       </div>
     </section>
 
-    <section class="sec on-light">
+    <section v-if="t.own" class="sec" :class="t.decide ? 'on-light' : 'on-deep'">
       <div class="wrap">
         <div class="cols">
           <h2 v-reveal class="c8">{{ t.own.title }}</h2>
           <p class="lead end4">{{ t.own.lead }}</p>
         </div>
-        <table v-if="look.own === 'table'" class="roles">
+        <table v-if="look.own === 'table'" class="long">
           <thead>
             <tr>
               <th v-for="h in t.own.heads" :key="h" scope="col">{{ h }}</th>
@@ -92,44 +93,61 @@ const others = partnerIds.filter((p) => p !== id);
             </tr>
           </tbody>
         </table>
-        <ol v-else :class="look.own">
+        <ol v-else class="phases">
           <li v-for="r in t.own.rows" :key="r[0]">
             <h3>{{ r[0] }}</h3>
             <p class="quiet">{{ r[1] }}</p>
           </li>
         </ol>
-        <RouterLink v-if="look.link" class="btn line go" :to="to(look.link)">{{
-          look.link === '/hardware/' ? ui.menu.hardware : ui.menu.calculator.name
+        <RouterLink v-if="look.link === '/hardware/'" class="btn line go" :to="to(look.link)">{{
+          ui.menu.hardware
         }}</RouterLink>
       </div>
     </section>
 
-    <section class="sec on-deep">
-      <div class="wrap cols">
-        <div class="c6">
-          <ConfigView :id="look.config" :alt="t.need.alt" sizes="(min-width: 900px) 48vw, 100vw" />
-        </div>
-        <div class="end5 stack">
-          <h2 v-reveal>{{ t.need.title }}</h2>
+    <section v-if="t.need" class="sec on-deep">
+      <!-- The floor plans have their place on the hardware page: without a picture only words. -->
+      <div v-if="look.config && hasPicture(`config-${look.config}`)" class="wrap cols">
+        <div class="end6 stack needs">
+          <h2 v-reveal>{{ w.need }}</h2>
           <SpecList class="full" :rows="t.need.rows" />
         </div>
+        <PicView
+          class="c5 seen"
+          :name="`config-${look.config}`"
+          :alt="t.need.alt"
+          :wide="1600"
+          concept
+          sizes="(min-width: 900px) 40vw, 100vw"
+          shape="4 / 3"
+        />
+      </div>
+      <div v-else class="wrap cols">
+        <h2 v-reveal class="c4 slim">{{ w.need }}</h2>
+        <SpecList class="end7" :rows="t.need.rows" />
       </div>
     </section>
 
-    <section class="sec on-white">
+    <section v-if="t.decide" class="sec on-white">
       <div class="wrap">
-        <h2 v-reveal>{{ t.decide.title }}</h2>
+        <h2 v-reveal>{{ w.decide }}</h2>
         <ol class="decide">
-          <li v-for="(d, i) in t.decide.list" :key="d.name">
+          <li v-for="(d, i) in t.decide" :key="d.name">
             <span aria-hidden="true">{{ i + 1 }}</span>
             <h3>{{ d.name }}</h3>
             <p class="quiet">{{ d.text }}</p>
           </li>
         </ol>
+        <RouterLink
+          v-if="look.link === '/business/calculator/'"
+          class="btn line go"
+          :to="to(look.link)"
+          >{{ ui.menu.calculator.name }}</RouterLink
+        >
       </div>
     </section>
 
-    <FaqList :title="t.faq.title" :list="t.faq.list" />
+    <FaqList :title="w.faq" :list="t.faq" />
     <EnquirySection
       :title="t.form.title"
       :lead="t.form.lead"
@@ -137,28 +155,15 @@ const others = partnerIds.filter((p) => p !== id);
       :category="look.category"
       :solution="id"
     />
-    <nav class="others" :aria-label="ui.foot.business">
-      <ul class="wrap">
-        <li v-for="p in others" :key="p">
-          <RouterLink :to="to(partnerPath(p))">{{ ui.partner[p].name }}</RouterLink>
-        </li>
-        <li>
-          <RouterLink :to="to('/business/')">{{ ui.menu.start.name }}</RouterLink>
-        </li>
-      </ul>
-    </nav>
   </div>
 </template>
 
 <style scoped>
-.says {
-  font-size: clamp(18px, 1.4vw, 21px);
-}
-.fits {
-  margin-top: clamp(12px, 2vw, 36px);
-}
 .fits .rules {
   margin-top: 16px;
+}
+.fits li {
+  padding-block: 14px;
 }
 .not :is(li, h3) {
   color: var(--mute);
@@ -170,35 +175,35 @@ const others = partnerIds.filter((p) => p !== id);
   border-top-color: #9aa7b8;
 }
 
-.roles {
+table {
   width: 100%;
-  margin-top: clamp(40px, 5vw, 80px);
+  margin-top: clamp(32px, 4vw, 64px);
   border-collapse: collapse;
   text-align: left;
 }
-.roles :is(th, td) {
+:is(th, td) {
   width: 38%;
   padding: 24px clamp(16px, 3vw, 56px) 24px 0;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
-.roles :is(th, td):first-child {
+:is(th, td):first-child {
   width: 24%;
 }
-.roles thead th {
+thead th {
   padding-block: 12px;
   border-bottom-color: var(--mute);
   font: 600 clamp(19px, 1.5vw, 23px) / 1.3 var(--head);
 }
-.roles thead th:first-child {
+thead th:first-child {
   color: var(--mute);
   font: 500 15px/1.6 var(--body);
   vertical-align: bottom;
 }
-.roles tbody th {
+tbody th {
   font: 600 clamp(19px, 1.5vw, 23px) / 1.3 var(--head);
 }
-.roles td:last-child {
+td:last-child {
   color: var(--mute);
 }
 .go {
@@ -229,34 +234,31 @@ const others = partnerIds.filter((p) => p !== id);
   background: var(--blue);
   content: '';
 }
-.points {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 clamp(24px, 5vw, 96px);
-  margin-top: clamp(40px, 5vw, 80px);
-}
-.points li {
-  display: grid;
-  gap: 8px;
-  align-content: start;
-  padding-block: 28px 40px;
-  border-top: 1px solid var(--line);
-}
-.points h3 {
-  font-size: clamp(24px, 2.3vw, 36px);
-}
-:lang(ta) .points h3 {
-  font-size: clamp(21px, 1.8vw, 28px);
+/* The words come first on a phone, the picture stands at the left on a wide screen. */
+@media (min-width: 900px) {
+  .needs {
+    grid-row: 1;
+  }
+  .seen {
+    grid-row: 1;
+    align-self: start;
+  }
 }
 .full {
   width: 100%;
-  margin-top: 12px;
+}
+/* A narrow column: long words have to fit. */
+.slim {
+  font-size: clamp(30px, 3.3vw, 52px);
+}
+:lang(ta) .slim {
+  font-size: clamp(25px, 2.3vw, 36px);
 }
 .decide {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 40px clamp(24px, 4vw, 72px);
-  margin-top: clamp(40px, 5vw, 80px);
+  margin-top: clamp(32px, 4vw, 64px);
 }
 .decide li {
   display: grid;
@@ -266,28 +268,6 @@ const others = partnerIds.filter((p) => p !== id);
 .decide span {
   color: var(--blue);
   font: 500 clamp(44px, 4.4vw, 76px) / 1 var(--head);
-}
-
-.others {
-  padding-block: 40px;
-  border-top: 1px solid var(--line);
-}
-.others ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 40px;
-}
-.others a {
-  display: inline-block;
-  padding-block: 8px;
-  color: var(--mute);
-  font-weight: 600;
-  text-decoration: none;
-}
-.others a:hover {
-  color: var(--white);
-  text-decoration: underline;
-  text-underline-offset: 6px;
 }
 
 /* Half of a narrow screen is too little for a name beside its text. */
@@ -316,39 +296,67 @@ const others = partnerIds.filter((p) => p !== id);
 @media (max-width: 899px) {
   .decide {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .decide li {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 4px 0;
+    padding-block: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .decide li:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .decide span {
+    grid-row: 1 / span 2;
+    font-size: 32px;
   }
 }
 @media (max-width: 760px) {
-  .points {
-    grid-template-columns: minmax(0, 1fr);
+  .phases li {
+    padding-bottom: 24px;
   }
-  .points li {
-    padding-block: 22px 26px;
-  }
-  .roles thead {
+  thead {
     display: none;
   }
-  .roles tr {
+  tr {
     display: grid;
-    gap: 12px;
-    padding-block: 24px;
+    gap: 8px;
+    padding-block: 18px;
     border-top: 1px solid var(--line);
   }
-  .roles :is(th, td),
-  .roles :is(th, td):first-child {
+  :is(th, td),
+  :is(th, td):first-child {
     width: auto;
     padding: 0;
     border: 0;
   }
-  .roles tbody th {
-    font-size: 22px;
+  tbody th {
+    font-size: 20px;
   }
-  .roles td::before {
-    display: block;
+  td {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 14px;
+    line-height: 1.45;
+  }
+  :lang(ta) td {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+  td::before {
     color: var(--mute);
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 15px;
+    line-height: 1.65;
     content: attr(data-head);
+  }
+  /* Longer heads than "You" and "We": they stand above. */
+  .long td,
+  :lang(ta) .long td {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .long td:nth-of-type(1)::before {
+    content: none;
   }
 }
 </style>

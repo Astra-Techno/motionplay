@@ -1,20 +1,17 @@
 <script setup lang="ts">
 /** The company: what exists, what is next, what is not claimed, and who is looked for. */
-import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { about, aboutFilm } from '../content/about';
 import { told } from '../content/company';
-import { experienceIds, experiencePath, filmOf, posterOf } from '../experiences';
+import { filmOf, posterOf } from '../experiences';
 import EndCall from '../parts/EndCall.vue';
 import PageHero from '../parts/PageHero.vue';
-import SpecList from '../parts/SpecList.vue';
 import { settings } from '../settings';
 import { useSite } from '../site';
 
-const { ui, to, words, lang } = useSite();
+const { to, words, lang } = useSite();
 const t = words(about);
 const say = (text: string) => told(text, lang.value);
-const rows = computed(() => t.value.facts.rows.map(([name, text]) => [name, say(text)] as const));
 </script>
 
 <template>
@@ -29,9 +26,9 @@ const rows = computed(() => t.value.facts.rows.map(([name, text]) => [name, say(
     />
 
     <section class="sec on-white">
-      <div class="wrap">
-        <h2 v-reveal class="idea">{{ t.idea.title }}</h2>
-        <div class="three">
+      <div class="wrap cols">
+        <h2 v-reveal class="c6">{{ t.idea.title }}</h2>
+        <div class="end6 stack">
           <p v-for="p in t.idea.text" :key="p">{{ say(p) }}</p>
         </div>
       </div>
@@ -56,47 +53,18 @@ const rows = computed(() => t.value.facts.rows.map(([name, text]) => [name, say(
       </div>
     </section>
 
-    <section class="sec engine">
-      <div class="wrap cols">
-        <h2 v-reveal class="c7">{{ t.engine.title }}</h2>
-        <p class="lead end4">{{ t.engine.lead }}</p>
-      </div>
-      <!-- Edge to edge without gaps in between: six modules of one thing. -->
-      <ul>
-        <li v-for="id in experienceIds" :key="id">
-          <RouterLink :to="to(experiencePath(id))">
-            <img
-              :src="posterOf(id).src"
-              :srcset="posterOf(id).set"
-              sizes="(min-width: 900px) 40vw, 80vw"
-              alt=""
-              loading="lazy"
-              decoding="async"
-            />
-            <span>
-              <b>{{ ui.experience[id].name }}</b>
-              {{ ui.experience[id].line }}
-            </span>
-          </RouterLink>
-        </li>
-      </ul>
-    </section>
-
     <section class="sec on-light">
       <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c8">{{ t.state.title }}</h2>
-          <p class="lead end4 asof">{{ t.state.lead }}</p>
-        </div>
+        <h2 v-reveal class="where">{{ t.state.title }}</h2>
         <div class="state">
           <div v-for="(part, i) in [t.state.now, t.state.next]" :key="part.title">
             <h3>{{ part.title }}</h3>
             <ul class="rules" :class="{ plan: i }">
               <li v-for="l in part.list" :key="l">{{ say(l) }}</li>
             </ul>
+            <p v-if="i" class="small">{{ t.state.note }}</p>
           </div>
         </div>
-        <p class="small">{{ t.state.note }}</p>
       </div>
     </section>
 
@@ -129,13 +97,6 @@ const rows = computed(() => t.value.facts.rows.map(([name, text]) => [name, say(
       </div>
     </section>
 
-    <section class="sec">
-      <div class="wrap cols">
-        <h2 class="c5">{{ t.facts.title }}</h2>
-        <SpecList class="end6" :rows="rows" />
-      </div>
-    </section>
-
     <EndCall :title="t.end.title" :lead="t.end.lead" />
   </div>
 </template>
@@ -148,23 +109,9 @@ const rows = computed(() => t.value.facts.rows.map(([name, text]) => [name, say(
   font-size: clamp(31px, 4vw, 66px);
 }
 
-.idea {
-  max-width: 13em;
-  font-size: clamp(38px, 6vw, 100px);
-  line-height: 1;
+.where {
+  max-width: 16em;
 }
-:lang(ta) .idea {
-  max-width: 17em;
-  font-size: clamp(30px, 4.3vw, 70px);
-  line-height: 1.24;
-}
-.three {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px clamp(20px, 3.4vw, 64px);
-  margin-top: clamp(40px, 5vw, 84px);
-}
-
 .who h2 {
   font-size: clamp(44px, 6vw, 100px);
 }
@@ -177,75 +124,34 @@ const rows = computed(() => t.value.facts.rows.map(([name, text]) => [name, say(
 .built div {
   display: grid;
   gap: 6px;
-  padding-block: 22px;
+  padding-block: 16px;
   border-top: 1px solid var(--line);
 }
 dt {
   font: 600 19px/1.35 var(--head);
 }
 
-.engine {
-  padding-bottom: 0;
-}
-.engine ul {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: clamp(40px, 5vw, 80px);
-}
-.engine li {
-  overflow: hidden;
-}
-.engine a {
-  display: block;
-  text-decoration: none;
-}
-.engine a:focus-visible {
-  outline-offset: -3px;
-}
-.engine img {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-}
-.engine span {
-  display: block;
-  padding: 20px 16px 40px var(--gap);
-  color: var(--mute);
-  font-size: 15px;
-  line-height: 1.45;
-}
-.engine b {
-  display: block;
-  color: var(--white);
-  font: 600 clamp(17px, 1.3vw, 21px) / 1.3 var(--head);
-}
-.engine a:hover b {
-  text-decoration: underline;
-  text-decoration-color: var(--blue);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
-}
-
-.asof {
-  align-self: end;
-}
 .state {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 48px clamp(28px, 6vw, 112px);
-  margin-block: clamp(40px, 5vw, 80px) 36px;
+  margin-top: clamp(32px, 4vw, 64px);
 }
 .state h3 {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
+}
+.state .small {
+  margin-top: 18px;
 }
 .state li {
   position: relative;
+  padding-block: 14px;
   padding-left: 34px;
 }
 /* Done: a full mark. Planned: an open one. */
 .state li::before {
   position: absolute;
-  top: 26px;
+  top: 22px;
   left: 2px;
   width: 11px;
   height: 11px;
@@ -261,35 +167,34 @@ dt {
 }
 
 .claims {
-  margin-top: clamp(36px, 4.5vw, 72px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(24px, 4vw, 72px);
+  margin-top: clamp(28px, 3.6vw, 56px);
 }
 .claims div {
   display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: 10px clamp(24px, 5vw, 96px);
-  align-items: baseline;
-  padding-block: clamp(22px, 2.2vw, 36px);
+  grid-template-rows: subgrid;
+  grid-row: span 2;
+  gap: 10px;
+  padding-top: 20px;
   border-top: 1px solid var(--line);
 }
-.claims div:last-child {
-  border-bottom: 1px solid var(--line);
-}
 .claims dt {
-  font-size: clamp(22px, 2.5vw, 40px);
-  line-height: 1.16;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
+  font-size: clamp(21px, 1.7vw, 27px);
+  line-height: 1.24;
+  letter-spacing: -0.015em;
 }
 :lang(ta) .claims dt {
-  font-size: clamp(20px, 1.8vw, 29px);
+  font-size: clamp(20px, 1.5vw, 24px);
   line-height: 1.35;
   letter-spacing: 0;
 }
 
 .looking li {
   display: grid;
-  gap: 8px;
-  padding-block: 26px;
+  gap: 5px;
+  padding-block: 18px;
 }
 .looking a {
   text-decoration: none;
@@ -301,22 +206,17 @@ dt {
 }
 
 @media (max-width: 900px) {
-  .three,
   .state,
-  .claims div {
+  .claims {
     grid-template-columns: minmax(0, 1fr);
   }
-  .engine ul {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .state {
+    gap: 32px;
   }
-  .engine li:nth-child(even) span {
-    padding-left: 14px;
-  }
-  .engine span {
-    padding-bottom: 30px;
-  }
-  .who {
-    margin-bottom: 20px;
+  .claims div {
+    grid-template-rows: none;
+    gap: 6px;
+    padding-block: 18px;
   }
 }
 </style>

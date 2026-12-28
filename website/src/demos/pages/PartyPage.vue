@@ -13,7 +13,6 @@ import {
 import { demoPath } from '../../nav';
 import EndCall from '../../parts/EndCall.vue';
 import PageHero from '../../parts/PageHero.vue';
-import DemoNotes from '../parts/DemoNotes.vue';
 import LinkBox from '../parts/LinkBox.vue';
 import PartyView from '../parts/PartyView.vue';
 import { named, secret, useSite } from '../site';
@@ -110,6 +109,7 @@ const mine = computed(() => checkResults(form));
               :label="t.shared.copy"
             />
             <p v-else class="wide">{{ t.party.need }}</p>
+            <p class="wide small">{{ t.party.who }}</p>
           </form>
           <div class="end6 look">
             <p class="small">{{ mine ? t.party.preview : t.party.sample }}</p>
@@ -117,7 +117,6 @@ const mine = computed(() => checkResults(form));
           </div>
         </div>
       </section>
-      <DemoNotes :around="t.party" />
     </template>
     <EndCall :title="named(t.party.end.title)" :lead="t.party.end.lead" solution="events" />
   </div>

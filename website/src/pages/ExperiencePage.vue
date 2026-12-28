@@ -9,7 +9,6 @@ import { demoPath, solutionPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FilmView from '../parts/FilmView.vue';
 import MovePlate from '../parts/MovePlate.vue';
-import SpecList from '../parts/SpecList.vue';
 import { named } from '../settings';
 import { useSite } from '../site';
 
@@ -47,23 +46,22 @@ const around = [
             <dd>{{ f }}</dd>
           </div>
         </dl>
-        <p class="small">{{ short[id].category }}. {{ ui.recorded }}.</p>
-      </div>
-    </section>
-
-    <section class="sec on-white">
-      <div class="wrap cols">
-        <h2 v-reveal class="c8">{{ t.scene.title }}</h2>
-        <div class="end7 told">
-          <p v-for="s in t.scene.text" :key="s">{{ named(s) }}</p>
+        <div class="row">
+          <RouterLink v-if="look.demo" class="btn line" :to="to(demoPath(look.demo))">{{
+            p.demo
+          }}</RouterLink>
+          <p class="small">{{ short[id].category }}. {{ ui.recorded }}.</p>
         </div>
       </div>
     </section>
 
-    <section class="sec">
+    <section class="sec on-deep">
       <div class="wrap">
-        <h2 v-reveal class="short">{{ t.play.title }}</h2>
-        <MovePlate class="moves" :steps="t.play.steps" :poses="look.poses" />
+        <div class="cols">
+          <h2 v-reveal class="c6">{{ t.scene.title }}</h2>
+          <p class="end6">{{ named(t.scene.text) }}</p>
+        </div>
+        <MovePlate class="moves" :steps="t.steps" :poses="look.poses" />
       </div>
     </section>
 
@@ -71,7 +69,7 @@ const around = [
       <div class="wrap">
         <div class="cols">
           <h2 v-reveal class="c7">{{ t.own.title }}</h2>
-          <p class="lead end4">{{ named(t.own.lead) }}</p>
+          <p v-if="t.own.lead" class="quiet end4">{{ named(t.own.lead) }}</p>
         </div>
         <table v-if="t.own.kind === 'table'">
           <thead>
@@ -107,20 +105,15 @@ const around = [
       </div>
     </section>
 
-    <section class="sec on-deep">
+    <section class="sec">
       <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c7">{{ t.flow.title }}</h2>
-          <p class="lead end4">{{ named(t.flow.lead) }}</p>
-        </div>
+        <h2 v-reveal class="short">{{ t.flow.title }}</h2>
         <ol
           class="flow"
-          :style="{ '--row': t.flow.moments.map((m) => (m.time ? '1.7fr' : '1fr')).join(' ') }"
+          :style="{ '--row': t.flow.moments.map((m) => (m.main ? '1.5fr' : '1fr')).join(' ') }"
         >
-          <li v-for="m in t.flow.moments" :key="m.name" :class="{ timed: m.time }">
-            <h3>
-              {{ m.name }}<span v-if="m.time">{{ m.time }}</span>
-            </h3>
+          <li v-for="m in t.flow.moments" :key="m.name" :class="{ main: m.main }">
+            <h3>{{ m.name }}</h3>
             <p class="quiet">{{ named(m.text) }}</p>
           </li>
         </ol>
@@ -132,7 +125,12 @@ const around = [
         <div class="c6 stack">
           <h2 v-reveal>{{ p.operator.title }}</h2>
           <p class="quiet">{{ p.operator.lead }}</p>
-          <SpecList class="full" :rows="t.operator" />
+          <dl class="settings">
+            <div v-for="[name, text] in t.operator" :key="name">
+              <dt>{{ name }}</dt>
+              <dd class="quiet">{{ text }}</dd>
+            </div>
+          </dl>
         </div>
         <div class="end5 stack second">
           <h2 v-reveal>{{ p.limits }}</h2>
@@ -145,19 +143,13 @@ const around = [
 
     <section class="sec">
       <div class="wrap cols">
-        <div class="c4 stack big">
-          <h2 v-reveal>{{ t.suits.title }}</h2>
-          <div v-if="look.demo" class="stack try">
-            <p class="quiet">{{ ui.demo[look.demo].line }}</p>
-            <RouterLink class="btn line" :to="to(demoPath(look.demo))">{{ p.demo }}</RouterLink>
-          </div>
-        </div>
+        <h2 v-reveal class="c4">{{ p.suits }}</h2>
         <ul class="end7 rules">
           <li v-for="(s, i) in look.solutions" :key="s" class="place">
             <h3>
               <RouterLink :to="to(solutionPath(s))">{{ ui.solution[s].name }}</RouterLink>
             </h3>
-            <p class="quiet">{{ named(t.suits.why[i]!) }}</p>
+            <p class="quiet">{{ named(t.suits[i]!) }}</p>
           </li>
         </ul>
       </div>
@@ -165,14 +157,6 @@ const around = [
 
     <nav class="around" :aria-label="ui.menu.experiences">
       <RouterLink v-for="(o, i) in around" :key="o" :to="to(experiencePath(o))">
-        <img
-          :src="posterOf(o).src"
-          :srcset="posterOf(o).set"
-          sizes="(min-width: 700px) 50vw, 100vw"
-          alt=""
-          loading="lazy"
-          decoding="async"
-        />
         <span>{{ i ? p.next : p.previous }}</span>
         <b>{{ ui.experience[o].name }}</b>
       </RouterLink>
@@ -216,9 +200,9 @@ const around = [
 }
 .facts {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 24px clamp(20px, 3vw, 56px);
-  margin-bottom: 28px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px clamp(20px, 3vw, 56px);
+  margin-bottom: 24px;
 }
 .facts dt {
   margin-bottom: 6px;
@@ -229,11 +213,6 @@ const around = [
   font: 600 clamp(18px, 1.5vw, 23px) / 1.32 var(--head);
 }
 
-.told {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px clamp(20px, 3vw, 56px);
-}
 .short {
   max-width: 16em;
 }
@@ -313,7 +292,7 @@ td {
   color: var(--mute);
 }
 
-/* The round as a line: the part that is played is the thick one. */
+/* The turn as a line: the part that is played is the thick one. */
 .flow {
   display: grid;
   grid-template-columns: var(--row);
@@ -332,40 +311,44 @@ td {
   height: 14px;
   border: 2px solid #55637a;
   border-radius: 50%;
-  background: var(--deep);
+  background: var(--ink);
   content: '';
 }
-.flow .timed {
+.flow .main {
   margin-top: -3px;
   padding-top: 27px;
   border-top: 8px solid var(--sky);
 }
-.flow .timed::before {
+.flow .main::before {
   top: -11px;
   border-color: var(--sky);
 }
 .flow h3 {
   margin-bottom: 8px;
 }
-.flow h3 span {
-  display: block;
-  color: var(--sky);
-  font-size: clamp(27px, 2.6vw, 42px);
-  line-height: 1.15;
-}
-:lang(ta) .flow h3 span {
-  font-size: clamp(22px, 2vw, 32px);
-}
-
-.full {
+.settings {
   width: 100%;
-  margin-top: 14px;
+  margin-top: 8px;
+}
+.settings div {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 4px clamp(14px, 2vw, 32px);
+  align-items: baseline;
+  padding-block: 15px;
+  border-top: 1px solid var(--line);
+}
+.settings div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.settings dt {
+  font: 600 17px/1.4 var(--head);
 }
 .limits {
-  margin-top: 14px;
+  margin-top: 8px;
 }
 .limits li {
-  padding-block: 18px;
+  padding-block: 15px;
   border-top: 1px solid var(--line);
 }
 .limits li:last-child {
@@ -386,49 +369,34 @@ td {
 .place a:hover {
   text-underline-offset: 9px;
 }
-.try {
-  gap: 14px;
-}
-
+/* Words only: the pictures of the others stand on the overview. */
 .around {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
+  border-top: 1px solid var(--line);
 }
 .around a {
-  position: relative;
   display: grid;
-  align-content: end;
-  min-height: clamp(240px, 27vw, 480px);
-  padding: clamp(20px, 2.6vw, 44px) var(--gap);
-  overflow: hidden;
-  isolation: isolate;
+  gap: 4px;
+  align-content: start;
+  padding: clamp(22px, 2.8vw, 48px) var(--gap);
   text-decoration: none;
 }
-.around img {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.around a + a {
+  border-left: 1px solid var(--line);
 }
-.around a::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(0deg, rgb(9 13 23 / 88%), rgb(9 13 23 / 30%) 60%);
-  content: '';
-  transition: opacity 0.2s;
-}
-.around a:hover::after {
-  opacity: 0.8;
+.around a:hover {
+  background: var(--deep);
 }
 .around a:focus-visible {
   outline-offset: -6px;
 }
+.around span {
+  color: var(--mute);
+  font-size: 15px;
+}
 .around b {
-  font: 600 clamp(26px, 2.8vw, 46px) / 1.15 var(--head);
+  font: 600 clamp(20px, 2.4vw, 38px) / 1.2 var(--head);
   letter-spacing: -0.025em;
 }
 .around a:hover b {
@@ -438,20 +406,17 @@ td {
   text-underline-offset: 8px;
 }
 @media (max-width: 1000px) {
-  .facts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .flow {
     grid-template-columns: minmax(0, 1fr);
   }
   .flow li,
-  .flow .timed {
+  .flow .main {
     margin: 0;
-    padding: 0 0 34px 30px;
+    padding: 0 0 26px 30px;
     border-top: 0;
     border-left: 2px solid #55637a;
   }
-  .flow .timed {
+  .flow .main {
     margin-left: -3px;
     border-left: 8px solid var(--sky);
     padding-left: 27px;
@@ -460,7 +425,7 @@ td {
     top: 4px;
     left: -8px;
   }
-  .flow .timed::before {
+  .flow .main::before {
     left: -11px;
   }
   .flow li:last-child {
@@ -487,11 +452,38 @@ td {
   }
 }
 @media (max-width: 760px) {
+  .moves :deep(li) {
+    grid-template-columns: 88px minmax(0, 1fr);
+    padding-block: 14px;
+  }
+  .limits li,
+  .settings div,
+  .place {
+    padding-block: 12px;
+  }
+  .sides .rules > * {
+    padding-block: 11px;
+  }
+  .counts div {
+    padding-block: 11px;
+  }
+  .counts dd {
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .facts div:last-child {
+    grid-column: 1 / -1;
+  }
+  .facts dt {
+    margin-bottom: 2px;
+  }
   .second {
-    margin-top: 40px;
+    margin-top: 28px;
   }
   .says,
-  .told,
   .counts,
   .sides,
   .place {
@@ -505,8 +497,8 @@ td {
   }
   tr {
     display: grid;
-    gap: 8px;
-    padding-block: 20px;
+    gap: 4px;
+    padding-block: 16px;
     border-top: 1px solid var(--line);
   }
   tbody tr:last-child {
@@ -518,17 +510,14 @@ td {
     padding: 0;
     border: 0;
   }
-  td::before {
-    display: block;
+  /* The first line says what happens, so only the second one needs its name. */
+  td:last-child {
     color: var(--text);
-    font-size: 14px;
-    font-weight: 600;
-    content: attr(data-head);
+    font-size: 16px;
   }
-}
-@media (max-width: 560px) {
-  .around {
-    grid-template-columns: minmax(0, 1fr);
+  td:last-child::before {
+    font-weight: 600;
+    content: attr(data-head) ': ';
   }
 }
 </style>

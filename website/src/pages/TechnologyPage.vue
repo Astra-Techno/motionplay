@@ -8,10 +8,8 @@ import { demoPath, solutionPath } from '../nav';
 import DeviceDrawing from '../parts/DeviceDrawing.vue';
 import EndCall from '../parts/EndCall.vue';
 import FilmView from '../parts/FilmView.vue';
-import MovePlate from '../parts/MovePlate.vue';
 import PageHero from '../parts/PageHero.vue';
 import PoseFigure from '../parts/PoseFigure.vue';
-import SpecList from '../parts/SpecList.vue';
 import { named } from '../settings';
 import { useSite } from '../site';
 
@@ -27,9 +25,10 @@ const sets = {
   tv: ['phone', 'points', 'tv'],
   computer: ['webcam', 'cable', 'computer', 'lower', 'tv'],
 } as const;
-const states = computed(() => [t.value.state.now, t.value.state.planned]);
 const counts = [11, 12, 10] as const;
 const screen = posterOf('brain-jump');
+/** The real tracking, filmed; while there is none the page begins with its words. */
+const seen = computed(() => picture('tracking', 1600));
 </script>
 
 <template>
@@ -37,17 +36,14 @@ const screen = posterOf('brain-jump');
     <PageHero
       :title="t.hero.title"
       :lead="named(t.hero.lead)"
-      :film="film('tracking') ?? filmOf('dance-twin')"
-      :poster="picture('tracking', 1600) ?? posterOf('dance-twin')"
+      :film="seen && film('tracking')"
+      :poster="seen"
       :alt="t.hero.alt"
     />
 
     <section class="sec on-white">
       <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c7">{{ t.path.title }}</h2>
-          <p class="lead end4">{{ t.path.lead }}</p>
-        </div>
+        <h2 v-reveal class="wide">{{ t.path.title }}</h2>
         <div class="path">
           <ol>
             <li v-for="(s, i) in t.path.steps" :key="s.name">
@@ -71,38 +67,39 @@ const screen = posterOf('brain-jump');
           <p class="span first">{{ t.path.picture }}</p>
           <p class="span rest">{{ t.path.points }}</p>
         </div>
+        <div id="privacy" class="private">
+          <p>{{ t.privacy.text }}</p>
+          <RouterLink class="link" :to="to('/camera-privacy/')">{{ t.privacy.go }}</RouterLink>
+        </div>
       </div>
     </section>
 
     <section class="sec">
-      <div class="wrap cols">
-        <div class="c5 figure"><PoseFigure pose="stand" full /></div>
-        <div class="end7 stack big">
-          <h2 v-reveal>{{ t.body.title }}</h2>
-          <dl class="groups">
-            <div v-for="(g, i) in t.body.groups" :key="g.name">
-              <dt>
-                <b>{{ counts[i] }}</b>{{ g.name }}
-              </dt>
-              <dd class="quiet">{{ g.text }}</dd>
-            </div>
-          </dl>
-          <p v-for="p in t.body.text" :key="p">{{ p }}</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="sec on-deep">
       <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c7">{{ t.gestures.title }}</h2>
-          <p class="lead end4">{{ t.gestures.lead }}</p>
+        <h2 v-reveal class="wide">{{ t.body.title }}</h2>
+        <div class="reads">
+          <div>
+            <h3>{{ t.body.tracking }}</h3>
+            <dl class="groups">
+              <div v-for="(g, i) in t.body.groups" :key="g.name">
+                <dt>
+                  <b>{{ counts[i] }}</b>{{ g.name }}
+                </dt>
+                <dd class="quiet">{{ g.text }}</dd>
+              </div>
+            </dl>
+            <p>{{ t.body.measure }}</p>
+          </div>
+          <div>
+            <h3>{{ t.body.gestures }}</h3>
+            <dl class="pairs">
+              <div v-for="g in t.body.list" :key="g.name">
+                <dt>{{ g.name }}</dt>
+                <dd class="quiet">{{ g.text }}</dd>
+              </div>
+            </dl>
+          </div>
         </div>
-        <MovePlate
-          class="moves"
-          :steps="t.gestures.list"
-          :poses="['raise', 'step', 'jump', 'squat', 'batSwing']"
-        />
       </div>
     </section>
 
@@ -112,25 +109,27 @@ const screen = posterOf('brain-jump');
           <h2 v-reveal>{{ t.camera.title }}</h2>
           <p class="quiet">{{ t.camera.lead }}</p>
         </div>
-        <div class="end6"><SpecList :rows="t.camera.rows" /></div>
+        <dl class="end6 pairs">
+          <div v-for="[name, text] in t.camera.rows" :key="name">
+            <dt>{{ name }}</dt>
+            <dd class="quiet">{{ text }}</dd>
+          </div>
+        </dl>
       </div>
     </section>
 
     <section class="sec on-white">
       <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c7">{{ t.devices.title }}</h2>
-          <p class="lead end4">{{ t.devices.lead }}</p>
-        </div>
+        <h2 v-reveal class="wide">{{ t.devices.title }}</h2>
         <div class="sets">
           <article v-for="d in t.devices.of" :key="d.id">
             <div class="drawn" :class="d.id">
-              <div class="player"><PoseFigure pose="danceA" /></div>
+              <div class="player"><PoseFigure pose="danceA" plain /></div>
               <div v-for="(w, i) in sets[d.id]" :key="i" :class="w">
                 <DeviceDrawing :what="w">
                   <image
                     v-if="w === 'tv'"
-                    :href="posterOf(d.id === 'tv' ? 'dance-twin' : 'cricket').src"
+                    :href="posterOf(d.id === 'tv' ? 'wall-volley' : 'cricket').src"
                     x="8"
                     y="8"
                     width="234"
@@ -142,10 +141,9 @@ const screen = posterOf('brain-jump');
             </div>
             <h3>{{ d.name }}</h3>
             <p>{{ d.text }}</p>
-            <SpecList :rows="d.parts.map((p) => [p.name, p.text] as const)" />
           </article>
         </div>
-        <p class="small wide">{{ t.devices.note }}</p>
+        <p class="small">{{ t.devices.note }}</p>
       </div>
     </section>
 
@@ -162,96 +160,50 @@ const screen = posterOf('brain-jump');
           <h2 v-reveal>{{ t.picture.title }}</h2>
           <p class="small">{{ ui.recorded }}</p>
         </div>
-        <div class="end6 stack">
-          <p v-for="p in t.picture.text" :key="p">{{ p }}</p>
-        </div>
+        <p class="end6">{{ t.picture.text }}</p>
       </div>
     </section>
 
     <section class="sec on-deep">
-      <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c7">{{ named(t.engine.title) }}</h2>
-          <p class="lead end4">{{ t.engine.lead }}</p>
+      <div class="wrap cols">
+        <div class="c5 stack">
+          <h2 v-reveal>{{ named(t.engine.title) }}</h2>
+          <p class="quiet">{{ t.engine.lead }}</p>
         </div>
-        <div class="engine">
+        <div class="end6 engine">
           <p class="small">{{ t.engine.own }}</p>
           <ul>
             <li v-for="id in experienceIds" :key="id">
               <RouterLink :to="to(experiencePath(id))">{{ ui.experience[id].name }}</RouterLink>
             </li>
           </ul>
-          <dl>
-            <div v-for="l in t.engine.layers" :key="l.name">
-              <dt>{{ l.name }}</dt>
-              <dd>{{ l.text }}</dd>
-            </div>
-          </dl>
+          <ol>
+            <li v-for="l in t.engine.layers" :key="l">{{ l }}</li>
+          </ol>
         </div>
       </div>
     </section>
 
-    <section class="sec on-light built">
-      <div class="wrap">
-        <article v-for="b in t.built" :id="b.id" :key="b.id" class="cols">
-          <h2 class="c5">{{ b.title }}</h2>
-          <div class="end6 stack">
-            <p>{{ b.text }}</p>
-            <ul class="rules">
-              <li v-for="x in b.points" :key="x">{{ x }}</li>
-            </ul>
-            <RouterLink class="link" :to="to(goes[b.id])">{{ b.go }}</RouterLink>
-          </div>
+    <section class="sec on-light">
+      <div class="wrap built">
+        <article v-for="b in t.built" :id="b.id" :key="b.id" class="stack">
+          <h2>{{ b.name }}</h2>
+          <p>{{ b.text }}</p>
+          <RouterLink class="link" :to="to(goes[b.id])">{{ b.go }}</RouterLink>
         </article>
-      </div>
-    </section>
-
-    <section id="privacy" class="sec on-white">
-      <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c7">{{ t.privacy.title }}</h2>
-          <p class="lead end4">{{ t.privacy.lead }}</p>
-        </div>
-        <table>
-          <thead>
-            <tr>
-              <th v-for="h in t.privacy.heads" :key="h" scope="col">{{ h }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="r in t.privacy.rows" :key="r[0]">
-              <th scope="row">{{ r[0] }}</th>
-              <td :data-head="t.privacy.heads[1]">{{ r[1] }}</td>
-              <td :data-head="t.privacy.heads[2]">{{ r[2] }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="more">
-          <p class="small wide">{{ t.privacy.note }}</p>
-          <RouterLink class="btn line" :to="to('/camera-privacy/')">{{ t.privacy.go }}</RouterLink>
-        </div>
       </div>
     </section>
 
     <section class="sec">
       <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c7">{{ t.state.title }}</h2>
-          <p class="lead end4">{{ named(t.state.lead) }}</p>
-        </div>
+        <h2 v-reveal class="wide">{{ t.state.title }}</h2>
         <div class="states">
-          <div v-for="(s, i) in states" :key="s.name" :class="{ later: i }">
+          <div v-for="s in t.state.parts" :key="s.name">
             <h3>{{ s.name }}</h3>
             <ul>
               <li v-for="x in s.points" :key="x">{{ x }}</li>
             </ul>
           </div>
-        </div>
-        <div class="cols cannot">
-          <h3 class="c4">{{ t.state.limits.name }}</h3>
-          <ul class="end7 rules">
-            <li v-for="x in t.state.limits.points" :key="x">{{ x }}.</li>
-          </ul>
         </div>
       </div>
     </section>
@@ -261,6 +213,9 @@ const screen = posterOf('brain-jump');
 </template>
 
 <style scoped>
+.wide {
+  max-width: 18em;
+}
 /* The picture turns into points after the second pane; the bars beneath say where. */
 .path {
   display: grid;
@@ -336,22 +291,15 @@ const screen = posterOf('brain-jump');
   margin-top: 8px;
 }
 
-.figure {
-  align-self: center;
-}
-.figure :deep(svg) {
-  max-width: 560px;
-  margin-inline: auto;
-}
 .groups {
   width: 100%;
 }
 .groups div {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  gap: 4px clamp(16px, 2.4vw, 40px);
+  grid-template-columns: minmax(0, 6fr) minmax(0, 7fr);
+  gap: 4px clamp(16px, 2vw, 32px);
   align-items: baseline;
-  padding-block: 18px;
+  padding-block: 14px;
   border-top: 1px solid var(--line);
 }
 .groups div:last-child {
@@ -368,21 +316,59 @@ const screen = posterOf('brain-jump');
   font-weight: 500;
   font-size: 1.6em;
 }
-.moves {
+.private {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 60px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: clamp(32px, 4vw, 64px);
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.private p {
+  flex: 1 1 420px;
+  max-width: 78ch;
+}
+
+.reads {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px clamp(28px, 5vw, 96px);
   margin-top: clamp(36px, 4vw, 64px);
+}
+.reads h3 {
+  margin-bottom: 18px;
+}
+.reads dl + p {
+  margin-top: 22px;
+}
+.pairs div {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+  gap: 4px clamp(14px, 2vw, 32px);
+  align-items: baseline;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+.pairs div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.pairs dt {
+  font: 600 18px/1.35 var(--head);
 }
 
 .sets {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 64px clamp(28px, 5vw, 96px);
+  gap: 40px clamp(28px, 5vw, 96px);
   margin-top: clamp(40px, 5vw, 80px);
 }
 .sets article {
   display: grid;
   grid-template-rows: subgrid;
-  grid-row: span 4;
-  gap: 14px;
+  grid-row: span 3;
+  gap: 12px;
 }
 .drawn {
   display: grid;
@@ -402,9 +388,6 @@ const screen = posterOf('brain-jump');
 .sets h3 {
   margin-top: 14px;
 }
-.wide {
-  max-width: 92ch;
-}
 .sets + .small {
   margin-top: 36px;
 }
@@ -413,22 +396,19 @@ const screen = posterOf('brain-jump');
   padding-block: clamp(36px, 4vw, 64px) var(--space);
 }
 
-.engine {
-  margin-top: clamp(40px, 5vw, 80px);
-}
 .engine ul {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
   margin-block: 12px 3px;
 }
-.engine li {
+.engine ul li {
   display: grid;
 }
 .engine a {
   display: grid;
   align-items: end;
-  min-height: 118px;
+  min-height: 84px;
   padding: 16px;
   background: var(--white);
   color: var(--text);
@@ -438,136 +418,77 @@ const screen = posterOf('brain-jump');
 .engine a:hover {
   background: #d9e6fb;
 }
-.engine dl {
+.engine ol {
   display: grid;
   gap: 3px;
 }
-.engine dl div {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  gap: 4px clamp(16px, 2.4vw, 40px);
-  align-items: baseline;
-  padding: 19px 16px;
+.engine ol li {
+  padding: 13px 16px;
   background: #2b3950;
+  font: 600 17px/1.35 var(--head);
 }
 /* Darker towards the base. */
-.engine dl div:nth-child(2) {
+.engine ol li:nth-child(2) {
   background: #263349;
 }
-.engine dl div:nth-child(3) {
+.engine ol li:nth-child(3) {
   background: #202c40;
 }
-.engine dl div:nth-child(4) {
+.engine ol li:nth-child(4) {
   background: #1a2537;
 }
-.engine dl div:nth-child(5) {
+.engine ol li:nth-child(5) {
   background: #141d2d;
 }
-.engine dl div:nth-child(6) {
+.engine ol li:nth-child(6) {
   background: var(--ink);
 }
-.engine dt {
-  font: 600 19px/1.3 var(--head);
-}
-.engine dd {
-  color: #cbd5e3;
-}
 
-.built article + article {
-  margin-top: clamp(56px, 6vw, 104px);
-  padding-top: clamp(56px, 6vw, 104px);
-  border-top: 1px solid var(--line);
+.built {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(24px, 4vw, 72px);
+}
+.built article {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  gap: 16px;
 }
 .built h2 {
-  font-size: clamp(29px, 3.1vw, 50px);
-}
-:lang(ta) .built h2 {
-  font-size: clamp(24px, 2.4vw, 38px);
-}
-.built .rules {
-  width: 100%;
-}
-.built .rules > * {
-  padding-block: 13px;
-}
-
-table {
-  width: 100%;
-  margin-block: clamp(36px, 4vw, 64px) 28px;
-  border-collapse: collapse;
-  text-align: left;
-}
-:is(th, td) {
-  width: 40%;
-  padding: 22px clamp(16px, 2.4vw, 40px) 22px 0;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-}
-:is(th, td):first-child,
-:is(th, td):last-child {
-  width: 30%;
-}
-thead th {
-  padding-block: 12px;
-  border-bottom: 2px solid var(--text);
-  font-size: 15px;
-  font-weight: 600;
-}
-tbody th {
-  font: 600 clamp(18px, 1.4vw, 22px) / 1.3 var(--head);
-}
-td {
-  color: var(--mute);
-}
-.more {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px 60px;
-  align-items: center;
-  justify-content: space-between;
-}
-.more p {
-  flex: 1 1 420px;
-}
-
-.states {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 48px clamp(16px, 2.4vw, 40px);
-  margin-top: clamp(40px, 5vw, 80px);
-}
-.states div {
-  padding-top: 22px;
-  border-top: 6px solid var(--blue);
-}
-/* What does not exist yet has a broken line. */
-.states .later {
-  border-top: 6px dashed #55637a;
-}
-:is(.states, .cannot) h3 {
-  margin-bottom: 12px;
   font-size: clamp(26px, 2.4vw, 38px);
 }
-:lang(ta) :is(.states, .cannot) h3 {
-  font-size: clamp(22px, 2vw, 30px);
+:lang(ta) .built h2 {
+  font-size: clamp(23px, 2vw, 32px);
+}
+.states {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px clamp(20px, 3vw, 56px);
+  margin-top: clamp(36px, 4vw, 64px);
+}
+.states div {
+  padding-top: 20px;
+  border-top: 6px solid var(--blue);
+}
+/* What does not exist yet has a broken line, a limit a quiet one. */
+.states div:nth-child(2) {
+  border-top: 6px dashed #55637a;
+}
+.states div:nth-child(3) {
+  border-top-color: #55637a;
+}
+.states h3 {
+  margin-bottom: 10px;
 }
 .states li {
-  padding-block: 11px;
+  padding-block: 9px;
 }
-.states .later li {
+.states div + div li {
   color: var(--mute);
-}
-.cannot {
-  margin-top: clamp(56px, 6vw, 96px);
 }
 
 @media (max-width: 1000px) {
-  .engine ul {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .engine a {
-    min-height: 84px;
-  }
   .sets {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -576,8 +497,20 @@ td {
     grid-template-rows: none;
     grid-row: auto;
   }
-  .figure :deep(svg) {
-    max-width: 320px;
+  .reads,
+  .built {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .built article {
+    display: grid;
+    grid-template-rows: none;
+    grid-row: auto;
+    gap: 12px;
+  }
+  .built article + article {
+    margin-top: 32px;
+    padding-top: 32px;
+    border-top: 1px solid var(--line);
   }
 }
 @media (max-width: 760px) {
@@ -591,13 +524,13 @@ td {
     display: grid;
     grid-template-rows: none;
     grid-template-columns: minmax(0, 1fr);
-    gap: 26px;
+    gap: 20px;
   }
   .path li {
     display: grid;
     grid-row: auto;
     grid-template-rows: auto 1fr;
-    grid-template-columns: 116px minmax(0, 1fr);
+    grid-template-columns: 92px minmax(0, 1fr);
     gap: 0 20px;
   }
   .pane {
@@ -612,7 +545,7 @@ td {
     margin-top: 6px;
   }
   .span {
-    margin-top: 28px;
+    margin-top: 22px;
   }
   .groups div,
   .states {
@@ -624,38 +557,19 @@ td {
   .broad {
     aspect-ratio: 4 / 3 !important;
   }
-  .engine dl div {
-    grid-template-columns: minmax(0, 1fr);
+  .pairs div {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
-  thead {
-    display: none;
-  }
-  tr {
-    display: grid;
-    gap: 8px;
-    padding-block: 20px;
-    border-top: 1px solid var(--line);
-  }
-  tbody tr:last-child {
-    border-bottom: 1px solid var(--line);
-  }
-  :is(th, td),
-  :is(th, td):is(:first-child, :last-child) {
-    width: auto;
-    padding: 0;
-    border: 0;
-  }
-  td::before {
-    display: block;
-    color: var(--text);
-    font-size: 14px;
-    font-weight: 600;
-    content: attr(data-head);
+  .pairs dt {
+    font-size: 17px;
   }
 }
 @media (max-width: 420px) {
   .engine ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .engine a {
+    min-height: 60px;
   }
 }
 </style>

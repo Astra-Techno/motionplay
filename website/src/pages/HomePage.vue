@@ -4,11 +4,13 @@ import { RouterLink } from 'vue-router';
 import { experiences } from '../content/experiences';
 import { home } from '../content/home';
 import { experienceIds, experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
-import { film, picture } from '../media';
-import { solutionIds, solutionPath, type SolutionId } from '../nav';
+import { film, hasPicture, picture } from '../media';
+import { solutionIds, solutionPath } from '../nav';
+import ConfigView from '../parts/ConfigView.vue';
 import EndCall from '../parts/EndCall.vue';
 import FilmView from '../parts/FilmView.vue';
 import PicView from '../parts/PicView.vue';
+import PoseFigure from '../parts/PoseFigure.vue';
 import SpecList from '../parts/SpecList.vue';
 import { inWords, named, settings } from '../settings';
 import { useSite } from '../site';
@@ -27,20 +29,16 @@ const heroPoster = computed(
   () => (tall.value && picture('hero-tall', 900)) || picture('hero', 1920) || posterOf('skybound'),
 );
 
-const instead: Readonly<Record<SolutionId, ExperienceId>> = {
-  // The realistic ones: at this size they carry the page until the scenes are there.
-  schools: 'wall-volley',
-  'play-areas': 'skybound',
-  malls: 'cricket',
-  events: 'wall-volley',
-  corporate: 'cricket',
-  home: 'skybound',
-};
 const industries = computed(() =>
   solutionIds.filter((id) => !settings.hiddenCategories.includes(id)),
 );
+/** With a scene for each, the industries are pictures; until then they are a list in large type. */
+const scenes = computed(() => industries.value.every((id) => hasPicture(`scene-${id}`)));
+
+// Not the one that the first screen may be showing.
 const shown = ref<ExperienceId>('cricket');
-const configInstead = { station: 'wall-volley', arena: 'cricket', mega: 'skybound' } as const;
+/** On a phone the configurations are looked at one by one. */
+const config = ref<'station' | 'arena' | 'mega'>('station');
 </script>
 
 <template>
@@ -63,20 +61,24 @@ const configInstead = { station: 'wall-volley', arena: 'cricket', mega: 'skyboun
 
     <!-- 2 -->
     <section class="sec on-white">
-      <div class="wrap cols">
-        <div class="c7 stack big">
-          <h2 v-reveal>{{ t.tracking.title }}</h2>
+      <div class="wrap cols tracking">
+        <div class="c7 track">
           <FilmView
-            class="track"
-            :src="film('tracking') ?? filmOf('wall-volley')"
-            :poster="picture('tracking', 1600) ?? posterOf('wall-volley')"
+            v-if="film('tracking')"
+            :src="film('tracking')"
+            :poster="picture('tracking', 1600)"
             :alt="t.tracking.alt"
             sizes="(min-width: 900px) 58vw, 100vw"
           />
+          <div v-else class="figures" role="img" :aria-label="t.tracking.alt">
+            <PoseFigure pose="raise" plain />
+            <PoseFigure pose="raise" full />
+          </div>
         </div>
         <div class="end4 points">
-          <p class="lead">{{ t.tracking.lead }}</p>
-          <dl>
+          <h2 v-reveal>{{ t.tracking.title }}</h2>
+          <p>{{ t.tracking.lead }}</p>
+          <dl class="rules">
             <div v-for="p in t.tracking.points" :key="p.name">
               <dt>{{ p.name }}</dt>
               <dd>{{ p.text }}</dd>
@@ -87,89 +89,129 @@ const configInstead = { station: 'wall-volley', arena: 'cricket', mega: 'skyboun
     </section>
 
     <!-- 3 -->
-    <section class="sec industries">
+    <section class="sec industries" :class="{ scenes }">
       <div class="wrap cols head">
         <h2 v-reveal class="c8">{{ t.industries.title }}</h2>
         <p class="lead end4">{{ t.industries.lead }}</p>
       </div>
-      <article v-for="(id, i) in industries" :key="id" :class="{ turned: i % 2 }">
-        <PicView
-          :name="`scene-${id}`"
-          :instead="instead[id]"
-          :alt="t.industries.of[id].alt"
-          concept
-          sizes="(min-width: 900px) 64vw, 100vw"
-          shape="16 / 10"
-        />
-        <div class="says stack">
-          <p class="who">{{ ui.solution[id].name }}</p>
-          <h3>{{ t.industries.of[id].title }}</h3>
-          <p class="quiet">{{ t.industries.of[id].text }}</p>
-          <RouterLink class="link" :to="to(solutionPath(id))"
-            >{{ t.industries.see
-            }}<span class="hide">: {{ ui.solution[id].name }}</span></RouterLink
-          >
-        </div>
-      </article>
-    </section>
-
-    <!-- 4 -->
-    <section class="sec on-deep">
-      <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c8">{{ t.experiences.title }}</h2>
-          <p class="lead end4">{{ t.experiences.lead }}</p>
-        </div>
-        <ul class="covers">
-          <li v-for="id in experienceIds" :key="id">
-            <FilmView
-              :src="filmOf(id)"
-              :poster="posterOf(id)"
-              :alt="ui.experience[id].name"
-              sizes="(min-width: 900px) 55vw, 100vw"
-            />
+      <div :class="{ wrap: !scenes }">
+        <article v-for="(id, i) in industries" :key="id" :class="{ turned: i % 2 }">
+          <PicView
+            v-if="scenes"
+            :name="`scene-${id}`"
+            :alt="t.industries.of[id].alt"
+            concept
+            sizes="(min-width: 900px) 64vw, 100vw"
+            shape="16 / 10"
+          />
+          <div class="says">
+            <p class="who">{{ ui.solution[id].name }}</p>
             <h3>
-              <RouterLink :to="to(experiencePath(id))">{{ ui.experience[id].name }}</RouterLink>
+              <RouterLink :to="to(solutionPath(id))">{{ t.industries.of[id].title }}</RouterLink>
             </h3>
-            <p class="small">{{ e[id].category }}</p>
-            <p>{{ e[id].about }}</p>
-            <dl class="small">
-              <div>
-                <dt>{{ t.experiences.how }}</dt>
-                <dd>{{ e[id].how }}</dd>
-              </div>
-              <div>
-                <dt>{{ t.experiences.places }}</dt>
-                <dd>{{ e[id].places }}</dd>
-              </div>
-            </dl>
-          </li>
-        </ul>
-        <RouterLink class="btn line" :to="to('/experiences/')">{{ t.experiences.all }}</RouterLink>
+            <p class="quiet">{{ t.industries.of[id].text }}</p>
+          </div>
+        </article>
+        <p v-if="scenes" class="wrap small once">{{ ui.concept }}</p>
       </div>
     </section>
 
-    <!-- 5 -->
-    <section class="sec on-light">
-      <div class="wrap cols">
-        <h2 v-reveal class="c8">{{ t.business.title }}</h2>
-        <div class="c5 stack big">
-          <p class="lead">{{ t.business.lead }}</p>
-          <RouterLink class="btn" :to="to('/business/')">{{ t.business.go }}</RouterLink>
-          <PicView
-            name="business"
-            :alt="t.business.alt"
-            concept
-            sizes="(min-width: 900px) 40vw, 100vw"
-            shape="4 / 3"
-          />
+    <!-- 4 and 9: the experiences and their recordings are one place. -->
+    <section id="demonstrations" class="sec on-deep">
+      <div class="wrap">
+        <div class="cols">
+          <h2 v-reveal class="c7">{{ t.experiences.title }}</h2>
+          <p class="end4 quiet">{{ t.experiences.lead }}</p>
         </div>
-        <ol class="end6 rules ways">
-          <li v-for="b in t.business.list" :key="b.name">
-            <h3>{{ b.name }}</h3>
-            <p class="quiet">{{ b.text }}</p>
+        <div class="stage">
+          <FilmView
+            :key="shown"
+            class="screen"
+            :src="filmOf(shown)"
+            :poster="posterOf(shown)"
+            :alt="ui.experience[shown].name"
+            sizes="(min-width: 900px) 66vw, 100vw"
+          />
+          <div class="choose" role="group" :aria-label="t.experiences.choose">
+            <button
+              v-for="id in experienceIds"
+              :key="id"
+              type="button"
+              :aria-pressed="shown === id"
+              @click="shown = id"
+            >
+              {{ ui.experience[id].name }}
+              <span>{{ e[id].category }}</span>
+            </button>
+          </div>
+          <div class="about" aria-live="polite">
+            <p>{{ e[shown].about }}</p>
+            <dl class="small">
+              <div>
+                <dt>{{ t.experiences.how }}</dt>
+                <dd>{{ e[shown].how }}</dd>
+              </div>
+              <div>
+                <dt>{{ t.experiences.places }}</dt>
+                <dd>{{ e[shown].places }}</dd>
+              </div>
+            </dl>
+            <p class="ways">
+              <RouterLink class="link" :to="to(experiencePath(shown))">{{
+                t.experiences.see
+              }}</RouterLink>
+              <RouterLink class="link" :to="to('/experiences/')">{{
+                t.experiences.all
+              }}</RouterLink>
+            </p>
+          </div>
+          <div class="live">
+            <RouterLink class="btn" :to="to('/demos/dance/')">{{ t.experiences.live }}</RouterLink>
+            <p class="small">{{ t.experiences.liveText }}</p>
+          </div>
+        </div>
+        <ul v-if="settings.clips.length" class="clips">
+          <li v-for="c in settings.clips" :key="c.file">
+            <video :src="c.file" :poster="c.poster" controls playsinline preload="none"></video>
+            <p class="small">{{ inWords(c.words, lang) }}</p>
           </li>
-        </ol>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 5 and 8 -->
+    <section class="sec on-light">
+      <div class="wrap">
+        <div class="cols">
+          <div class="c6 stack big">
+            <h2 v-reveal>{{ t.business.title }}</h2>
+            <p class="lead">{{ t.business.lead }}</p>
+            <RouterLink class="btn" :to="to('/business/')">{{ t.business.go }}</RouterLink>
+            <PicView
+              class="operator"
+              name="business"
+              :alt="t.business.alt"
+              concept
+              sizes="(min-width: 900px) 48vw, 100vw"
+              shape="16 / 9"
+            />
+          </div>
+          <dl class="end5 rules models">
+            <div v-for="b in t.business.list" :key="b.name">
+              <dt>{{ b.name }}</dt>
+              <dd>{{ b.text }}</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="adds">
+          <h3>{{ t.business.adds.title }}</h3>
+          <dl>
+            <div v-for="b in t.business.adds.list" :key="b.name">
+              <dt>{{ b.name }}</dt>
+              <dd>{{ b.text }}</dd>
+            </div>
+          </dl>
+        </div>
       </div>
     </section>
 
@@ -180,14 +222,22 @@ const configInstead = { station: 'wall-volley', arena: 'cricket', mega: 'skyboun
           <h2 v-reveal class="c8">{{ t.hardware.title }}</h2>
           <p class="lead end4">{{ t.hardware.lead }}</p>
         </div>
+        <div class="tabs" role="group" :aria-label="ui.menu.hardware">
+          <button
+            v-for="c in t.hardware.of"
+            :key="c.id"
+            type="button"
+            :aria-pressed="config === c.id"
+            @click="config = c.id"
+          >
+            {{ c.name.replace('{brand} ', '') }}
+          </button>
+        </div>
         <div class="configs">
-          <article v-for="c in t.hardware.of" :key="c.id">
-            <PicView
-              :name="`config-${c.id}`"
-              :instead="configInstead[c.id]"
+          <article v-for="c in t.hardware.of" :key="c.id" :class="{ off: config !== c.id }">
+            <ConfigView
+              :id="c.id"
               :alt="c.alt"
-              :wide="1600"
-              concept
               sizes="(min-width: 900px) 32vw, 100vw"
               shape="4 / 3"
             />
@@ -223,63 +273,6 @@ const configInstead = { station: 'wall-volley', arena: 'cricket', mega: 'skyboun
             <p class="quiet">{{ s.text }}</p>
           </li>
         </ol>
-        <p class="small">{{ t.steps.note }}</p>
-      </div>
-    </section>
-
-    <!-- 8 -->
-    <section class="sec on-deep">
-      <div class="wrap cols">
-        <h2 v-reveal class="c5">{{ t.benefits.title }}</h2>
-        <dl class="end6 benefits">
-          <div v-for="b in t.benefits.list" :key="b.name">
-            <dt>{{ b.name }}</dt>
-            <dd class="quiet">{{ b.text }}</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <!-- 9 -->
-    <section id="demonstrations" class="sec">
-      <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c8">{{ t.proof.title }}</h2>
-          <p class="lead end4">{{ t.proof.lead }}</p>
-        </div>
-        <div class="stage">
-          <FilmView
-            :key="shown"
-            :src="filmOf(shown)"
-            :poster="posterOf(shown)"
-            :alt="ui.experience[shown].name"
-            sizes="(min-width: 900px) 72vw, 100vw"
-          />
-          <div class="choose" role="group" :aria-label="t.proof.choose">
-            <button
-              v-for="id in experienceIds"
-              :key="id"
-              type="button"
-              :aria-pressed="shown === id"
-              @click="shown = id"
-            >
-              {{ ui.experience[id].name }}
-            </button>
-          </div>
-        </div>
-        <ul v-if="settings.clips.length" class="clips">
-          <li v-for="c in settings.clips" :key="c.file">
-            <video :src="c.file" :poster="c.poster" controls playsinline preload="none"></video>
-            <p class="small">{{ inWords(c.words, lang) }}</p>
-          </li>
-        </ul>
-        <div class="under">
-          <p class="small">{{ t.proof.honest }}</p>
-          <div class="stack live">
-            <RouterLink class="btn" :to="to('/demos/dance/')">{{ t.proof.live }}</RouterLink>
-            <p class="small">{{ t.proof.liveText }}</p>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -318,148 +311,234 @@ const configInstead = { station: 'wall-volley', arena: 'cricket', mega: 'skyboun
   color: #dbe3ee;
 }
 
-.track {
-  width: 100%;
-}
-.points {
-  display: grid;
-  gap: 32px;
-  align-content: end;
-}
-.points .lead {
-  color: var(--text);
-}
 dt {
   font: 600 18px/1.35 var(--head);
 }
-.points dl div {
-  padding-block: 15px;
-  border-top: 1px solid var(--line);
-}
-.points dd {
+dd {
   color: var(--mute);
   font-size: 16px;
   line-height: 1.5;
 }
 
-.industries {
-  padding-bottom: 0;
+.tracking {
+  align-items: center;
 }
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--ink);
+  color: var(--white);
+}
+.figures > :deep(svg) {
+  box-sizing: border-box;
+  height: clamp(280px, 40vw, 620px);
+  padding: 9% 6%;
+}
+/* On the left what the camera sees, on the right what the software keeps of it. */
+.figures > :deep(svg:first-child) {
+  background: #55647b;
+  color: var(--ink);
+}
+.figures > :deep(svg:last-child) {
+  --dot: var(--sky);
+}
+.points {
+  display: grid;
+  gap: clamp(18px, 1.8vw, 28px);
+}
+.points h2 {
+  font-size: clamp(33px, 3.5vw, 58px);
+}
+:lang(ta) .points h2 {
+  font-size: clamp(27px, 2.5vw, 40px);
+}
+.points .rules > * {
+  padding-block: 13px;
+}
+
 .industries .head {
-  padding-bottom: clamp(44px, 5vw, 88px);
-}
-article.turned :deep(figure) {
-  order: 2;
+  padding-bottom: clamp(28px, 4vw, 64px);
 }
 .industries article {
-  display: grid;
-  grid-template-columns: minmax(0, 16fr) minmax(0, 9fr);
-  align-items: stretch;
   border-top: 1px solid var(--line);
 }
-.industries article.turned {
-  grid-template-columns: minmax(0, 9fr) minmax(0, 16fr);
-}
-.industries :deep(figure) {
-  position: relative;
-}
-.industries :deep(img) {
-  height: 100%;
-}
-.industries :deep(figcaption),
-.configs :deep(figcaption) {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: 26px 14px 10px;
-  background: linear-gradient(0deg, rgb(9 13 23 / 82%), transparent);
-  color: #dbe3ee;
+.industries article:last-child {
+  border-bottom: 1px solid var(--line);
 }
 .industries .says {
-  align-content: center;
-  gap: 18px;
-  padding: clamp(32px, 4.5vw, 84px);
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr) minmax(0, 4fr);
+  gap: 10px clamp(16px, 2.4vw, 40px);
+  align-items: baseline;
+  padding-block: clamp(20px, 2.2vw, 34px);
 }
-.industries .says h3 {
-  font-size: clamp(27px, 2.7vw, 44px);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
+.industries h3 {
+  font-size: clamp(23px, 2.5vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
 }
-:lang(ta) .industries .says h3 {
-  font-size: clamp(23px, 2vw, 33px);
-  line-height: 1.3;
+:lang(ta) .industries h3 {
+  font-size: clamp(20px, 1.9vw, 30px);
+  line-height: 1.32;
   letter-spacing: 0;
+}
+.industries a {
+  text-decoration: none;
+}
+.industries a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--blue);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 7px;
 }
 .who {
   color: var(--sky);
   font-weight: 600;
 }
 
-.covers {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: clamp(48px, 5.5vw, 96px) clamp(16px, 2.4vw, 40px);
-  margin-block: clamp(44px, 5vw, 88px);
+/* With the scenes: pictures to the edge of the screen, turn by turn on the left and the right. */
+.scenes {
+  padding-bottom: 0;
 }
-.covers li {
+.scenes article {
+  display: grid;
+  grid-template-columns: minmax(0, 16fr) minmax(0, 9fr);
+}
+.scenes article.turned {
+  grid-template-columns: minmax(0, 9fr) minmax(0, 16fr);
+}
+.scenes article.turned :deep(figure) {
+  order: 2;
+}
+.scenes :deep(figure) {
+  position: relative;
+}
+.scenes :deep(img) {
+  height: 100%;
+}
+.scenes :deep(figcaption) {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 26px 14px 10px;
+  background: linear-gradient(0deg, rgb(9 13 23 / 82%), transparent);
+  color: #dbe3ee;
+}
+.scenes .says {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-content: center;
+  padding: clamp(32px, 4.5vw, 84px);
+}
+.once {
+  display: none;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 17fr) minmax(0, 7fr);
+  gap: clamp(20px, 2.2vw, 36px) clamp(16px, 2.4vw, 40px);
+  margin-top: clamp(32px, 4vw, 64px);
+}
+.choose {
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+.choose button {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--mute);
+  font: 600 clamp(17px, 1.6vw, 25px) / 1.25 var(--head);
+  text-align: left;
+  cursor: pointer;
+}
+.choose span {
+  font: 400 15px/1.35 var(--body);
+}
+.choose button:hover {
+  color: var(--white);
+}
+.choose [aria-pressed='true'] {
+  border-top: 2px solid var(--sky);
+  color: var(--white);
+}
+.about {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px clamp(16px, 2.4vw, 40px);
+  align-content: start;
+}
+.about dl {
   display: grid;
   gap: 8px;
   align-content: start;
-  grid-column: 1 / -1;
 }
-.covers a {
-  text-decoration: none;
+.about dt {
+  color: var(--white);
+  font: 600 15px/1.4 var(--body);
 }
-.covers h3 {
-  margin-top: 20px;
-  font-size: clamp(26px, 2.4vw, 38px);
+.about dd {
+  font-size: 15px;
 }
-.covers a:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--blue);
-  text-decoration-thickness: 3px;
-  text-underline-offset: 7px;
-}
-.covers dl {
-  display: grid;
-  gap: 4px;
-  margin-top: 6px;
-}
-.covers dl div {
+.ways {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 8px;
+  grid-column: 1 / -1;
+  gap: 8px 32px;
+  max-width: none;
 }
-.covers dt {
-  color: var(--white);
-  font: 600 15px/1.5 var(--body);
+.live {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  justify-items: start;
 }
-@media (min-width: 900px) {
-  .covers li:nth-child(4n + 1),
-  .covers li:nth-child(4n) {
-    grid-column: span 7;
-  }
-  .covers li:nth-child(4n + 2),
-  .covers li:nth-child(4n + 3) {
-    grid-column: span 5;
-    align-self: end;
-  }
+.clips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 24px;
+  margin-top: 48px;
 }
 
-.ways {
+.operator {
+  width: 100%;
+}
+.models {
   align-self: start;
 }
-.ways li {
+.models > * {
+  padding-block: 14px;
+}
+.adds {
   display: grid;
-  gap: 4px;
+  gap: 24px;
+  margin-top: clamp(44px, 5vw, 88px);
+}
+.adds dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 clamp(16px, 2.4vw, 40px);
+}
+.adds dl div {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding-top: 16px;
+  border-top: 2px solid var(--blue);
 }
 
+.tabs {
+  display: none;
+}
 .configs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 48px clamp(16px, 2.4vw, 40px);
-  margin-top: clamp(44px, 5vw, 88px);
+  margin-top: clamp(28px, 4vw, 64px);
 }
 .configs article {
   display: grid;
@@ -468,8 +547,12 @@ article.turned :deep(figure) {
   gap: 14px;
 }
 .configs :deep(figure) {
-  position: relative;
   margin-bottom: 10px;
+}
+/* The numbers are explained on the page of the configurations; here the plan speaks for itself. */
+.configs :deep(.mark:not(.player)),
+.configs :deep(.mark text) {
+  display: none;
 }
 .configs :deep(dl div) {
   padding-block: 12px;
@@ -484,10 +567,10 @@ article.turned :deep(figure) {
 .under {
   display: flex;
   flex-wrap: wrap;
-  gap: 28px 60px;
+  gap: 24px 60px;
   align-items: start;
   justify-content: space-between;
-  margin-top: clamp(32px, 3.5vw, 56px);
+  margin-top: clamp(28px, 3vw, 48px);
 }
 .under > .small {
   max-width: 70ch;
@@ -499,8 +582,8 @@ article.turned :deep(figure) {
 .steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 40px clamp(16px, 2.4vw, 40px);
-  margin-block: clamp(44px, 5vw, 80px) 32px;
+  gap: 28px clamp(16px, 2.4vw, 40px);
+  margin-top: clamp(32px, 4vw, 64px);
 }
 .steps li {
   display: grid;
@@ -511,84 +594,126 @@ article.turned :deep(figure) {
 }
 .steps span {
   color: var(--blue);
-  font: 500 clamp(56px, 6vw, 104px) / 1 var(--head);
+  font: 500 clamp(44px, 6vw, 104px) / 1 var(--head);
   letter-spacing: -0.04em;
 }
 
-.benefits {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 clamp(20px, 3vw, 56px);
-}
-.benefits div {
-  display: grid;
-  gap: 6px;
-  align-content: start;
-  padding-block: 22px;
-  border-top: 1px solid var(--line);
-}
-
-.stage {
-  display: grid;
-  grid-template-columns: minmax(0, 9fr) minmax(0, 3fr);
-  gap: clamp(16px, 2.4vw, 40px);
-  margin-top: clamp(44px, 5vw, 88px);
-}
-.choose {
-  display: grid;
-  align-content: end;
-}
-.choose button {
-  padding: 15px 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  background: none;
-  color: var(--mute);
-  font: 600 clamp(18px, 1.4vw, 22px) / 1.3 var(--head);
-  text-align: left;
-  cursor: pointer;
-}
-.choose button:hover {
-  color: var(--white);
-}
-.choose [aria-pressed='true'] {
-  border-top: 2px solid var(--sky);
-  color: var(--white);
-}
-.live {
-  gap: 10px;
-}
-.clips {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: 24px;
-  margin-top: 40px;
-}
-
-@media (max-width: 900px) {
-  .industries article,
-  .industries article.turned {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 1100px) {
+  .adds dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 24px;
   }
-  article.turned :deep(figure) {
-    order: 0;
+}
+@media (max-width: 899px) {
+  .sec {
+    padding-block: clamp(56px, 8vw, 88px);
+  }
+  .industries.scenes {
+    padding-bottom: 32px;
   }
   .industries .says {
-    padding: 30px var(--gap) 56px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
   }
-  .configs,
-  .steps,
   .stage {
     grid-template-columns: minmax(0, 1fr);
   }
-  .configs article {
+  .choose {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+  .choose button {
+    align-content: start;
+  }
+  .tabs {
     display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 28px;
+  }
+  .tabs button {
+    min-height: 48px;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 2px solid var(--line);
+    background: none;
+    color: var(--mute);
+    font: 600 19px/1.3 var(--head);
+    text-align: left;
+    cursor: pointer;
+  }
+  .tabs [aria-pressed='true'] {
+    border-color: var(--sky);
+    color: var(--white);
+  }
+  .configs {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 20px;
+  }
+  .configs article {
     grid-template-rows: none;
     grid-row: auto;
+    gap: 8px;
   }
-  .choose {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 20px;
+  .configs .off {
+    display: none;
+  }
+  .configs :deep(svg) {
+    max-height: 300px;
+  }
+  .configs :deep(dl div) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+    padding-block: 9px;
+  }
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .steps li {
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 4px 12px;
+    padding-top: 16px;
+  }
+  .steps span {
+    grid-row: span 2;
+  }
+}
+@media (max-width: 899px) {
+  /* The first scene large, the others small beside their words: short, and still pictures. */
+  .scenes article,
+  .scenes article.turned {
+    grid-template-columns: 38vw minmax(0, 1fr);
+    width: min(100% - 2 * var(--gap), var(--wide));
+    margin-inline: auto;
+  }
+  .scenes article:first-child {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    border-top: 0;
+  }
+  .scenes article.turned :deep(figure) {
+    order: 0;
+  }
+  .scenes article:not(:first-child) {
+    padding-block: 18px;
+  }
+  .scenes :deep(figcaption) {
+    display: none;
+  }
+  .scenes article:not(:first-child) :deep(img) {
+    height: auto;
+    aspect-ratio: 1 !important;
+  }
+  .scenes .says {
+    gap: 6px;
+    padding: 0 0 0 18px;
+  }
+  .scenes article:first-child .says {
+    padding: 20px var(--gap);
+  }
+  .once {
+    display: block;
+    max-width: none;
+    margin-top: 16px;
   }
 }
 @media (max-width: 760px) {
@@ -607,8 +732,22 @@ article.turned :deep(figure) {
     top: calc(var(--bar) + 8px);
     bottom: auto;
   }
-  .benefits {
+  .choose {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .about {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .live {
+    justify-items: stretch;
+  }
+  .adds dl {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 14px;
+  }
+  .adds dl div {
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
   }
 }
 </style>

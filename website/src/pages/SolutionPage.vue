@@ -5,6 +5,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import { solutions, type SolutionText } from '../content/solution';
 import { experiencePath, filmOf, posterOf } from '../experiences';
 import type { Local } from '../i18n';
+import { hasPicture } from '../media';
 import type { SolutionId } from '../nav';
 import EnquirySection from '../parts/EnquirySection.vue';
 import FaqList from '../parts/FaqList.vue';
@@ -22,6 +23,8 @@ const id = route.params.id as SolutionId;
 const look = solutions[id];
 const t = words(route.meta.text as Local<SolutionText>);
 const kind = computed(() => (id === 'home' ? 'contact' : 'demo'));
+/** Only a game that looks real may be the largest thing on the page. */
+const even = ['brain-jump', 'dance-twin', 'dance-studio'].includes(look.experiences[0]!);
 </script>
 
 <template>
@@ -39,22 +42,14 @@ const kind = computed(() => (id === 'home' ? 'contact' : 'demo'));
     </PageHero>
 
     <section class="sec on-white">
-      <div class="wrap cols">
-        <h2 v-reveal class="c7">{{ t.problem.title }}</h2>
-        <div class="end5 stack">
-          <p v-for="p in t.problem.text" :key="p">{{ named(p) }}</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="sec">
       <div class="wrap">
         <div class="cols">
-          <h2 v-reveal class="c8">{{ t.answer.title }}</h2>
-          <p class="lead end4">{{ named(t.answer.lead) }}</p>
+          <h2 v-reveal class="c7">{{ t.problem.title }}</h2>
+          <p class="end5">{{ t.problem.text }}</p>
         </div>
+        <p class="answer">{{ named(t.problem.answer) }}</p>
         <dl class="points">
-          <div v-for="p in t.answer.points" :key="p.name">
+          <div v-for="p in t.problem.points" :key="p.name">
             <dt>{{ p.name }}</dt>
             <dd class="quiet">{{ named(p.text) }}</dd>
           </div>
@@ -64,22 +59,23 @@ const kind = computed(() => (id === 'home' ? 'contact' : 'demo'));
 
     <section class="sec on-deep">
       <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c8">{{ t.experiences.title }}</h2>
-          <p class="lead end4">{{ t.experiences.lead }}</p>
-        </div>
-        <div class="played">
+        <h2 v-reveal class="title">{{ t.experiences.title }}</h2>
+        <div class="played" :class="{ even }">
           <article v-for="(e, i) in look.experiences" :key="e">
             <FilmView
               :src="filmOf(e)"
               :poster="posterOf(e)"
               :alt="ui.experience[e].name"
-              :sizes="i ? '(min-width: 900px) 34vw, 100vw' : '(min-width: 900px) 62vw, 100vw'"
+              :sizes="
+                i || even ? '(min-width: 900px) 34vw, 45vw' : '(min-width: 900px) 62vw, 100vw'
+              "
             />
-            <h3>
-              <RouterLink :to="to(experiencePath(e))">{{ ui.experience[e].name }}</RouterLink>
-            </h3>
-            <p class="quiet">{{ t.experiences.why[i] }}</p>
+            <div>
+              <h3>
+                <RouterLink :to="to(experiencePath(e))">{{ ui.experience[e].name }}</RouterLink>
+              </h3>
+              <p class="quiet">{{ t.experiences.why[i] }}</p>
+            </div>
           </article>
         </div>
       </div>
@@ -87,27 +83,17 @@ const kind = computed(() => (id === 'home' ? 'contact' : 'demo'));
 
     <section class="sec">
       <div class="wrap cols">
-        <div class="c6 stays">
-          <ConfigView :id="look.config" :alt="t.setup.alt" sizes="(min-width: 900px) 48vw, 100vw" />
-        </div>
-        <div class="end5 stack">
+        <div class="end6 stack words">
           <h2 v-reveal>{{ t.setup.title }}</h2>
           <p class="lead">{{ named(t.setup.text) }}</p>
+        </div>
+        <div class="c5 plan" :class="{ drawn: !hasPicture(`config-${look.config}`) }">
+          <ConfigView :id="look.config" :alt="t.setup.alt" sizes="(min-width: 900px) 40vw, 100vw" />
+        </div>
+        <div class="end6 stack">
           <SpecList class="full" :rows="t.setup.rows" />
           <RouterLink class="link" :to="to('/hardware/')">{{ ui.menu.hardware }}</RouterLink>
         </div>
-      </div>
-    </section>
-
-    <section class="sec on-light">
-      <div class="wrap cols">
-        <h2 v-reveal class="c5">{{ t.running.title }}</h2>
-        <dl class="end6 rules">
-          <div v-for="p in t.running.points" :key="p.name" class="line">
-            <dt>{{ p.name }}</dt>
-            <dd class="quiet">{{ named(p.text) }}</dd>
-          </div>
-        </dl>
       </div>
     </section>
 
@@ -115,23 +101,14 @@ const kind = computed(() => (id === 'home' ? 'contact' : 'demo'));
       <div class="wrap">
         <div class="cols">
           <h2 v-reveal class="c7">{{ t.model.title }}</h2>
-          <p class="lead end4">{{ t.model.lead }}</p>
+          <p class="end5 quiet">{{ t.model.lead }}</p>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th v-for="h in t.model.heads" :key="h" scope="col">{{ h }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="r in t.model.rows" :key="r[0]">
-              <th scope="row">{{ r[0] }}</th>
-              <td :data-head="t.model.heads[1]">{{ r[1] }}</td>
-              <td :data-head="t.model.heads[2]">{{ r[2] }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="small">{{ named(t.model.note) }}</p>
+        <dl class="ways">
+          <div v-for="[name, text] in t.model.rows" :key="name">
+            <dt>{{ name }}</dt>
+            <dd class="quiet">{{ named(text) }}</dd>
+          </div>
+        </dl>
       </div>
     </section>
 
@@ -147,39 +124,54 @@ const kind = computed(() => (id === 'home' ? 'contact' : 'demo'));
 </template>
 
 <style scoped>
+.answer {
+  max-width: 34ch;
+  margin-top: clamp(32px, 4vw, 64px);
+  font: 600 clamp(22px, 2.3vw, 36px) / 1.25 var(--head);
+  text-wrap: balance;
+}
+:lang(ta) .answer {
+  max-width: 44ch;
+  font-size: clamp(20px, 1.8vw, 28px);
+  line-height: 1.4;
+}
 .points {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(20px, 3vw, 56px);
-  margin-top: clamp(40px, 5vw, 80px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 clamp(20px, 2.4vw, 44px);
+  margin-top: clamp(28px, 3.4vw, 56px);
 }
 .points div {
   display: grid;
   gap: 8px;
   align-content: start;
-  padding-block: 24px 32px;
+  padding-top: 20px;
   border-top: 1px solid var(--line);
 }
 dt {
   font: 600 20px/1.3 var(--head);
 }
+.title {
+  max-width: 18em;
+}
 .played {
   display: grid;
   grid-template-columns: minmax(0, 13fr) minmax(0, 7fr);
-  gap: clamp(36px, 4vw, 64px) clamp(16px, 2.4vw, 40px);
-  margin-top: clamp(40px, 5vw, 80px);
+  gap: clamp(28px, 3vw, 48px) clamp(16px, 2.4vw, 40px);
+  margin-top: clamp(28px, 4vw, 64px);
 }
-.played article {
+article,
+article > div:last-child {
   display: grid;
   gap: 10px;
   align-content: start;
 }
-/* The first one is what this page is about: it stands large beside the two others. */
-.played article:first-child {
-  grid-row: span 2;
+article {
+  gap: 20px;
 }
-.played h3 {
-  margin-top: 12px;
+/* The first one is what this page is about: it stands large beside the two others. */
+article:first-child {
+  grid-row: span 2;
 }
 .played a {
   text-decoration: none;
@@ -189,84 +181,100 @@ dt {
   text-decoration-color: var(--blue);
   text-underline-offset: 6px;
 }
-.played article:first-child h3 {
-  font-size: clamp(27px, 2.7vw, 44px);
+.even {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.even article:first-child {
+  grid-row: auto;
 }
 .full {
   width: 100%;
 }
-.line {
+.ways {
+  margin-top: clamp(28px, 3.4vw, 56px);
+}
+.ways div {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 6px clamp(16px, 2.4vw, 40px);
+  align-items: baseline;
+  padding-block: 22px;
+  border-top: 1px solid var(--line);
 }
-table {
-  width: 100%;
-  margin-block: clamp(36px, 4vw, 64px) 24px;
-  border-collapse: collapse;
-  text-align: left;
+.ways div:last-child {
+  padding-bottom: 0;
 }
-:is(th, td) {
-  width: 36%;
-  padding: 22px clamp(16px, 2.4vw, 40px) 22px 0;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
+.ways dt {
+  font-size: clamp(20px, 1.9vw, 30px);
 }
-:is(th, td):first-child {
-  width: 28%;
+:lang(ta) .ways dt {
+  font-size: clamp(20px, 1.6vw, 25px);
 }
-thead th {
-  padding-block: 12px;
-  border-bottom: 2px solid var(--text);
-  font-size: 15px;
-  font-weight: 600;
+/* The numbers of the drawing are explained on the hardware page only. */
+.drawn :deep(:is(.mark:not(.player), .player text)) {
+  display: none;
 }
-tbody th {
-  font: 600 clamp(19px, 1.5vw, 23px) / 1.3 var(--head);
-}
-td {
-  color: var(--mute);
-}
-/* The picture stays beside the longer list of facts. */
+/* The picture stays beside the words and the longer list of facts. */
 @media (min-width: 900px) {
-  .stays {
+  .plan {
     position: sticky;
     top: calc(var(--bar) + 32px);
+    grid-row: 1 / span 2;
+    grid-column: 1 / span 5;
     align-self: start;
+  }
+  .words {
+    grid-row: 1;
+  }
+}
+@media (max-width: 1100px) {
+  .points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 28px;
   }
 }
 @media (max-width: 900px) {
-  .points {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .played {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* The large one across the screen, the others small beside their words. */
+  article:not(:first-child),
+  .even article {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 16px;
   }
 }
 @media (max-width: 700px) {
   .points {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
   }
-  thead {
+  .points div {
+    gap: 4px;
+    padding-block: 16px;
+  }
+  .points div:last-child {
+    padding-bottom: 0;
+  }
+  article {
+    gap: 14px;
+  }
+  article > div:last-child {
+    gap: 6px;
+  }
+  article:not(:first-child) .film,
+  .even .film {
+    align-self: start;
+    aspect-ratio: 1 !important;
+  }
+  /* The drawing would only repeat the measures of the list beneath it. */
+  .drawn {
     display: none;
   }
-  tr {
-    display: grid;
-    gap: 6px;
-    padding-block: 20px;
-    border-top: 1px solid var(--line);
-  }
-  :is(th, td),
-  :is(th, td):first-child {
-    width: auto;
-    padding: 0;
-    border: 0;
-  }
-  td::before {
-    display: block;
-    color: var(--text);
-    font-size: 14px;
-    font-weight: 600;
-    content: attr(data-head);
+  .ways div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding-block: 16px;
   }
 }
 </style>

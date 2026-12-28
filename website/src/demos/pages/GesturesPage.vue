@@ -6,7 +6,6 @@ import EndCall from '../../parts/EndCall.vue';
 import FilmView from '../../parts/FilmView.vue';
 import PageHero from '../../parts/PageHero.vue';
 import CameraNote from '../parts/CameraNote.vue';
-import DemoNotes from '../parts/DemoNotes.vue';
 import { useSite } from '../site';
 const MoveMode = defineAsyncComponent(() => import('../parts/MoveMode.vue'));
 
@@ -55,7 +54,6 @@ const playing = ref<{ moves: boolean } | null>(null);
         <CameraNote class="end4" :mb="21" />
       </div>
     </section>
-    <DemoNotes :around="t.gestures" camera />
     <EndCall :title="t.gestures.end.title" :lead="t.gestures.end.lead" solution="malls" />
     <MoveMode v-if="playing" :moves="playing.moves" @leave="playing = null" />
   </div>

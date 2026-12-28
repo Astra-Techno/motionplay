@@ -5,39 +5,32 @@ import type { SolutionId } from '../nav';
 
 export interface SolutionText {
   readonly hero: { readonly title: string; readonly lead: string; readonly alt: string };
-  /** The visitor's situation today, in their words. */
-  readonly problem: { readonly title: string; readonly text: readonly string[] };
-  readonly answer: {
+  /** What stands in the way today, in the visitor's words, and what we put there instead. */
+  readonly problem: {
     readonly title: string;
-    readonly lead: string;
+    readonly text: string;
+    readonly answer: string;
     readonly points: readonly { readonly name: string; readonly text: string }[];
   };
   readonly experiences: {
     readonly title: string;
-    readonly lead: string;
     /** Why this one fits here, in the order of `solutions[id].experiences`. */
     readonly why: readonly string[];
   };
-  /** The proposed installation. */
+  /** The proposed installation: equipment, space and running it day by day in one list. */
   readonly setup: {
     readonly title: string;
     readonly text: string;
     readonly alt: string;
     readonly rows: readonly (readonly [string, string])[];
   };
-  /** Space and running it day by day. */
-  readonly running: {
-    readonly title: string;
-    readonly points: readonly { readonly name: string; readonly text: string }[];
-  };
   readonly model: {
     readonly title: string;
+    /** That these are proposals, and what the price depends on. Said here only. */
     readonly lead: string;
-    /** Heads of the three columns. */
-    readonly heads: readonly [string, string, string];
-    readonly rows: readonly (readonly [string, string, string])[];
-    readonly note: string;
+    readonly rows: readonly (readonly [string, string])[];
   };
+  /** Only what the page has not answered already. */
   readonly faq: { readonly title: string; readonly list: readonly { q: string; a: string }[] };
   readonly form: { readonly title: string; readonly lead: string };
 }
@@ -45,6 +38,7 @@ export interface SolutionText {
 export interface Solution {
   /** Who they are in the enquiry form. */
   readonly category: string;
+  /** The first one stands large, unless it is a cartoon: then all three have the same size. */
   readonly experiences: readonly ExperienceId[];
   readonly config: 'station' | 'arena' | 'mega';
 }
@@ -62,7 +56,7 @@ export const solutions: Readonly<Record<SolutionId, Solution>> = {
   malls: { category: 'mall', experiences: ['cricket', 'dance-twin', 'skybound'], config: 'mega' },
   events: {
     category: 'event_planner',
-    experiences: ['dance-studio', 'cricket', 'skybound'],
+    experiences: ['cricket', 'dance-studio', 'skybound'],
     config: 'arena',
   },
   corporate: {

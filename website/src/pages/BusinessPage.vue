@@ -1,60 +1,44 @@
 <script setup lang="ts">
-/** Starting a business: the models compared and in depth, the sum, who does what, how it begins. */
-import { computed, ref } from 'vue';
+/**
+ * Starting a business. The table holds what is compared between the six models; a row opens and
+ * shows what is not in it: the working day and the support.
+ */
+import { ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { business, businessIds, businessLinks, type BusinessId } from '../content/business';
-import { calculate, example, money, number } from '../lib/calculator';
-import { partnerIds, partnerPath } from '../nav';
+import { partnerPath } from '../nav';
 import EnquirySection from '../parts/EnquirySection.vue';
 import FaqList from '../parts/FaqList.vue';
 import PageHero from '../parts/PageHero.vue';
+import SpecList from '../parts/SpecList.vue';
 import { named, settings } from '../settings';
 import { useSite } from '../site';
 
-const { ui, to, words, lang } = useSite();
+const { ui, to, words } = useSite();
 const t = words(business);
-const shown = ref<BusinessId>('rental');
-const facts = ['equipment', 'customers', 'income', 'support'] as const;
-
-// The same examples as in the calculator, so the two pages can never disagree.
-const sums = computed(() => {
-  const cur = settings.currency;
-  const inputs = example(cur, 'gaming-centre', settings.calculator);
-  const say = (n: number, cents = false) => money(n, cur, lang.value, cents);
-  return (['expected', 'low'] as const).map((level) => {
-    const r = calculate('gaming-centre', inputs, level);
-    return {
-      level,
-      name: level === 'low' ? t.value.sum.weak : t.value.sum.normal,
-      rounds: t.value.sum.rounds
-        .replace('{n}', number(r.sales, cur, lang.value))
-        .replace('{price}', say(inputs.price, true)),
-      days: t.value.sum.days.replace('{n}', String(inputs.daysPerMonth)),
-      revenue: say(r.monthlyRevenue),
-      costs: say(r.monthlyCosts),
-      minus: r.monthlySurplus < 0,
-      left: say(Math.abs(r.monthlySurplus)),
-    };
-  });
-});
+const open = ref<BusinessId | null>(null);
 </script>
 
 <template>
   <div>
     <PageHero :title="t.hero.title" :lead="named(t.hero.lead)" image="business" :alt="t.hero.alt">
-      <div class="row">
-        <a class="btn" href="#enquiry">{{ t.hero.go }}</a>
-        <RouterLink class="btn line" :to="to('/business/calculator/')">{{
-          t.hero.calculate
-        }}</RouterLink>
-      </div>
+      <a class="btn" href="#enquiry">{{ t.hero.go }}</a>
     </PageHero>
 
     <section class="sec on-white">
       <div class="wrap cols">
-        <h2 v-reveal class="c6">{{ t.what.title }}</h2>
-        <div class="end5 stack">
-          <p v-for="p in t.what.text" :key="p">{{ p }}</p>
+        <div class="c6 stack">
+          <h2 v-reveal>{{ t.what.title }}</h2>
+          <p>{{ t.what.text }}</p>
+        </div>
+        <div class="end5 stack ask">
+          <h3>{{ t.what.ask }}</h3>
+          <ul class="rules">
+            <li v-for="q in t.what.questions" :key="q">{{ q }}</li>
+          </ul>
+          <RouterLink class="btn line" :to="to('/business/calculator/')">{{
+            t.what.go
+          }}</RouterLink>
         </div>
       </div>
     </section>
@@ -65,166 +49,67 @@ const sums = computed(() => {
           <h2 v-reveal class="c8">{{ t.compare.title }}</h2>
           <p class="lead end4">{{ t.compare.lead }}</p>
         </div>
-        <table class="compare">
+        <table>
           <thead>
             <tr>
               <th v-for="h in t.compare.heads" :key="h" scope="col">{{ h }}</th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="id in businessIds" :key="id">
+          <tbody v-for="id in businessIds" :key="id" :class="{ open: open === id }">
+            <!-- A click on the button reaches the row too, so the row alone listens. -->
+            <tr class="row-of" @click="open = open === id ? null : id">
               <th scope="row">
-                <a href="#models" @click="shown = id">{{ t.of[id].name }}</a>
+                <button type="button" :aria-expanded="open === id" :aria-controls="`model-${id}`">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
+                  {{ t.of[id].name }}
+                </button>
               </th>
-              <td v-for="(s, i) in t.of[id].short" :key="i" :data-head="t.compare.heads[i + 1]">
+              <td v-for="(s, i) in t.of[id].row" :key="i" :data-head="t.compare.heads[i + 1]">
                 {{ s }}
+              </td>
+            </tr>
+            <!-- All of them are in the finished page, so that a search engine reads them too. -->
+            <tr v-show="open === id" :id="`model-${id}`" class="more">
+              <td colspan="5">
+                <p class="lead">{{ t.of[id].lead }}</p>
+                <ol :aria-label="t.compare.process">
+                  <li v-for="(p, i) in t.of[id].process" :key="p.name">
+                    <span aria-hidden="true">{{ i + 1 }}</span>
+                    <h3>{{ p.name }}</h3>
+                    <p class="quiet">{{ p.text }}</p>
+                  </li>
+                </ol>
+                <p class="support">
+                  <b>{{ t.compare.support }}</b> {{ t.of[id].support }}
+                </p>
+                <div class="row on">
+                  <RouterLink class="link" :to="to(partnerPath(businessLinks[id].page))">{{
+                    t.compare.page
+                  }}</RouterLink>
+                  <RouterLink
+                    v-if="businessLinks[id].model"
+                    class="link"
+                    :to="{
+                      path: to('/business/calculator/'),
+                      hash: `#model=${businessLinks[id].model}&currency=${settings.currency}`,
+                    }"
+                    >{{ t.compare.calculate }}</RouterLink
+                  >
+                </div>
               </td>
             </tr>
           </tbody>
         </table>
-      </div>
-    </section>
-
-    <section id="models" class="sec on-deep">
-      <div class="wrap">
-        <h2 v-reveal>{{ t.depth.title }}</h2>
-        <div class="depth">
-          <div class="choose" role="group" :aria-label="t.depth.choose">
-            <button
-              v-for="id in businessIds"
-              :key="id"
-              type="button"
-              :aria-pressed="shown === id"
-              @click="shown = id"
-            >
-              {{ t.of[id].name }}
-            </button>
-          </div>
-          <label class="pick">
-            {{ t.depth.choose }}
-            <select v-model="shown">
-              <option v-for="id in businessIds" :key="id" :value="id">{{ t.of[id].name }}</option>
-            </select>
-          </label>
-          <!-- All of them are in the finished page, so that a search engine reads them too. -->
-          <article v-for="id in businessIds" v-show="shown === id" :key="id">
-            <h3>{{ t.of[id].name }}</h3>
-            <p class="lead">{{ t.of[id].lead }}</p>
-            <ol :aria-label="t.depth.process">
-              <li v-for="(p, i) in t.of[id].process" :key="p.name">
-                <span aria-hidden="true">{{ i + 1 }}</span>
-                <h4>{{ p.name }}</h4>
-                <p class="quiet">{{ p.text }}</p>
-              </li>
-            </ol>
-            <dl>
-              <div v-for="f in facts" :key="f">
-                <dt>{{ t.depth[f] }}</dt>
-                <dd>{{ t.of[id][f] }}</dd>
-              </div>
-            </dl>
-            <p class="small">{{ t.depth.note }}</p>
-            <div class="row more">
-              <RouterLink class="link" :to="to(partnerPath(businessLinks[id].page))">{{
-                t.depth.page
-              }}</RouterLink>
-              <RouterLink
-                v-if="businessLinks[id].model"
-                class="link"
-                :to="{
-                  path: to('/business/calculator/'),
-                  hash: `#model=${businessLinks[id].model}&currency=${settings.currency}`,
-                }"
-                >{{ t.depth.calculate }}</RouterLink
-              >
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="sec on-light">
-      <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c8">{{ t.sum.title }}</h2>
-          <p class="lead end4">{{ t.sum.lead }}</p>
-        </div>
-        <div class="sums">
-          <div v-for="s in sums" :key="s.level" class="sum">
-            <h3>{{ s.name }}</h3>
-            <dl>
-              <div>
-                <dt>
-                  {{ s.rounds }}<br />{{ s.days }}
-                  <span class="hide">{{ t.sum.revenue }}</span>
-                </dt>
-                <dd>{{ s.revenue }}</dd>
-              </div>
-              <div>
-                <dt>{{ t.sum.costs }}</dt>
-                <dd>{{ s.costs }}</dd>
-              </div>
-              <div class="end" :class="{ minus: s.minus }">
-                <dt>{{ s.minus ? t.sum.short : t.sum.left }}</dt>
-                <dd>{{ s.left }}</dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-        <p class="small">{{ t.sum.note }}</p>
-        <div class="cols ask">
-          <div class="c4 stack">
-            <h3>{{ t.sum.ask }}</h3>
-            <RouterLink class="btn" :to="to('/business/calculator/')">{{ t.sum.go }}</RouterLink>
-          </div>
-          <ul class="end7 rules">
-            <li v-for="q in t.sum.questions" :key="q">{{ q }}</li>
-          </ul>
-        </div>
+        <p class="abroad quiet">
+          {{ t.compare.abroad }}{{ ' ' }}
+          <RouterLink class="link" :to="to(partnerPath('international'))">{{
+            ui.partner.international.name
+          }}</RouterLink>
+        </p>
       </div>
     </section>
 
     <section class="sec on-white">
-      <div class="wrap">
-        <h2 v-reveal>{{ t.both.title }}</h2>
-        <div class="both">
-          <div v-for="side in [t.both.we, t.both.you]" :key="side.name">
-            <h3>{{ named(side.name) }}</h3>
-            <dl>
-              <div v-for="i in side.list" :key="i.name">
-                <dt>{{ i.name }}</dt>
-                <dd class="quiet">{{ i.text }}</dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="sec">
-      <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c8">{{ t.status.title }}</h2>
-          <p class="lead end4">{{ named(t.status.lead) }}</p>
-        </div>
-        <div class="states">
-          <div v-for="(s, i) in t.status.list" :key="s.state" class="cols" :class="{ now: !i }">
-            <div class="c4">
-              <h3>{{ s.state }}</h3>
-              <p class="small">{{ s.about }}</p>
-            </div>
-            <ul class="end7">
-              <li v-for="item in s.items" :key="item.name">
-                <b>{{ item.name }}</b>
-                <span class="quiet">{{ item.text }}</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="sec on-light">
       <div class="wrap">
         <div class="cols">
           <h2 v-reveal class="c8">{{ t.steps.title }}</h2>
@@ -232,12 +117,9 @@ const sums = computed(() => {
         </div>
         <ol class="steps">
           <li v-for="(s, i) in t.steps.list" :key="s.name">
-            <span class="count" aria-hidden="true">{{ i + 1 }}</span>
+            <span aria-hidden="true">{{ i + 1 }}</span>
             <h3>{{ s.name }}</h3>
             <p class="quiet">{{ s.text }}</p>
-            <p class="result">
-              <span class="small">{{ t.steps.after }}</span> {{ s.result }}
-            </p>
           </li>
         </ol>
       </div>
@@ -245,19 +127,8 @@ const sums = computed(() => {
 
     <section class="sec on-deep">
       <div class="wrap cols">
-        <div class="c4 stack">
-          <h2 v-reveal>{{ t.already.title }}</h2>
-          <p class="quiet">{{ t.already.lead }}</p>
-        </div>
-        <ul class="end7 rules already">
-          <li v-for="id in partnerIds" :key="id">
-            <RouterLink :to="to(partnerPath(id))">
-              <b>{{ ui.partner[id].name }}</b>
-              <span>{{ ui.partner[id].line }}</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7" /></svg>
-            </RouterLink>
-          </li>
-        </ul>
+        <h2 v-reveal class="c4 state">{{ t.status.title }}</h2>
+        <SpecList class="end7" :rows="t.status.list" />
       </div>
     </section>
 
@@ -273,357 +144,243 @@ const sums = computed(() => {
 </template>
 
 <style scoped>
-.compare {
+.ask {
+  gap: 16px;
+}
+.ask .rules {
   width: 100%;
-  margin-top: clamp(40px, 5vw, 80px);
+}
+.ask .rules > * {
+  padding-block: 14px;
+}
+.ask .btn {
+  margin-top: 12px;
+}
+
+table {
+  width: 100%;
+  margin-top: clamp(32px, 4vw, 64px);
   border-collapse: collapse;
   text-align: left;
 }
-.compare :is(th, td) {
+:is(th, td) {
   width: 19%;
-  padding: 24px clamp(14px, 2vw, 32px) 24px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 22px clamp(14px, 2vw, 32px) 22px 0;
   vertical-align: top;
 }
-.compare :is(th, td):first-child {
-  width: 24%;
+:is(th, td):first-child {
+  width: 26%;
 }
-.compare thead th {
+thead th {
   padding-block: 12px;
-  border-bottom-color: var(--mute);
   color: var(--mute);
   font-size: 15px;
   font-weight: 500;
 }
-.compare tbody th {
-  font: 600 clamp(19px, 1.5vw, 23px) / 1.25 var(--head);
+thead th:first-child {
+  padding-left: 40px;
 }
-.compare a {
-  text-decoration: underline;
-  text-decoration-color: rgb(148 163 184 / 45%);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
+.row-of {
+  border-top: 1px solid var(--line);
+  cursor: pointer;
 }
-.compare a:hover {
-  text-decoration-color: var(--blue);
-  text-decoration-thickness: 2px;
+tbody:last-child {
+  border-bottom: 1px solid var(--line);
 }
-.compare td {
+.row-of td {
   color: #cbd5e1;
   font-size: 16px;
   line-height: 1.45;
 }
-
-.depth {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  gap: clamp(32px, 5vw, 96px);
+button {
+  display: flex;
+  gap: 16px;
   align-items: start;
-  margin-top: clamp(40px, 5vw, 80px);
-}
-.choose {
-  position: sticky;
-  top: calc(var(--bar) + 28px);
-  display: grid;
-}
-.choose button {
-  padding: 17px 0;
+  padding: 0;
   border: 0;
-  border-top: 1px solid var(--line);
   background: none;
-  color: var(--mute);
-  font: 600 clamp(17px, 1.35vw, 21px) / 1.3 var(--head);
+  color: inherit;
+  font: 600 clamp(19px, 1.5vw, 23px) / 1.25 var(--head);
   text-align: left;
   cursor: pointer;
 }
-.choose button:hover {
-  color: var(--white);
+button svg {
+  flex: none;
+  width: 24px;
+  margin-top: 2px;
+  fill: none;
+  stroke: var(--sky);
+  stroke-width: 2.2;
+  transition: transform 0.2s;
 }
-.choose [aria-pressed='true'] {
-  border-top: 2px solid var(--sky);
-  color: var(--white);
+.open svg {
+  transform: rotate(45deg);
 }
-.pick {
-  display: none;
+.row-of:hover button {
+  text-decoration: underline;
+  text-decoration-color: var(--blue);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
-article h3 {
-  max-width: 16em;
-  font-size: clamp(27px, 2.7vw, 44px);
-  line-height: 1.1;
+.more td {
+  padding: 8px 0 clamp(36px, 4vw, 56px) 40px;
 }
-:lang(ta) article h3 {
-  font-size: clamp(23px, 2vw, 33px);
-  line-height: 1.3;
-}
-article .lead {
-  margin-top: 18px;
-}
-article ol {
+.more ol {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px clamp(20px, 3vw, 56px);
-  margin-block: clamp(36px, 3.5vw, 56px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px clamp(20px, 2.4vw, 40px);
+  margin-block: clamp(28px, 2.6vw, 40px);
 }
-article li {
+.more li {
   display: grid;
-  grid-template-columns: 1.6em minmax(0, 1fr);
-  gap: 4px 12px;
+  gap: 6px;
   align-content: start;
-  align-items: baseline;
 }
-article li span {
+.more li span {
   color: var(--sky);
   font: 500 26px/1 var(--head);
 }
-article li p {
-  grid-column: 2;
+.more h3 {
+  font-size: 19px;
+  line-height: 1.3;
+}
+.more li p {
   font-size: 16px;
   line-height: 1.5;
 }
-article dl div {
-  display: grid;
-  grid-template-columns: minmax(190px, 2fr) minmax(0, 5fr);
-  gap: 4px 24px;
-  padding-block: 16px;
-  border-top: 1px solid var(--line);
+.support {
+  max-width: 80ch;
 }
-article dt {
-  font-weight: 600;
+.support b {
+  margin-right: 0.4em;
 }
-article dd {
-  color: #cbd5e1;
+.on {
+  gap: 10px 36px;
+  margin-top: 22px;
 }
-article .small {
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
+.abroad {
+  margin-top: 28px;
 }
-.more {
-  gap: 14px 36px;
-  margin-top: 26px;
-}
-
-/* A page of accounts, twice: the second one is the month to plan with. */
-.sums {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 48px clamp(32px, 6vw, 112px);
-  margin-block: clamp(40px, 5vw, 80px) 28px;
-}
-.sum div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 24px;
-  align-items: end;
-  padding-block: 18px;
-  border-top: 1px solid var(--line);
-}
-.sum dl {
-  margin-top: 18px;
-}
-.sum dt {
-  color: var(--mute);
-}
-.sum dd {
-  font: 500 clamp(22px, 2vw, 30px) / 1.2 var(--head);
-  font-variant-numeric: tabular-nums;
-}
-.sum .end {
-  grid-column: auto;
-  border-top: 2px solid var(--text);
-}
-.end dt {
-  align-self: center;
-  color: var(--text);
-  font-weight: 600;
-}
-.end dd {
-  font-size: clamp(38px, 4.6vw, 76px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1;
-}
-.minus dd {
-  color: var(--bad);
-}
-.ask {
-  margin-top: clamp(48px, 5vw, 88px);
-}
-.ask .stack {
-  gap: 28px;
-}
-.ask li {
-  font-size: clamp(18px, 1.4vw, 21px);
-  line-height: 1.4;
-}
-
-.both {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: clamp(40px, 5vw, 80px);
-}
-.both > div:first-child {
-  padding-right: clamp(24px, 4vw, 80px);
-}
-.both > div:last-child {
-  padding-left: clamp(24px, 4vw, 80px);
-  border-left: 1px solid var(--line);
-}
-.both h3 {
-  font-size: clamp(27px, 2.7vw, 44px);
-}
-.both dl {
-  display: grid;
-  gap: 26px;
-  margin-top: 32px;
-}
-.both dt {
-  margin-bottom: 4px;
-  font: 600 19px/1.35 var(--head);
-}
-
-.states {
-  margin-top: clamp(40px, 5vw, 80px);
-}
-.states > div {
-  padding-block: clamp(28px, 3vw, 48px);
-  border-top: 1px solid var(--line);
-}
-.states > .now {
-  border-top: 2px solid var(--sky);
-}
-.states h3 {
-  margin-bottom: 8px;
-  font-size: clamp(24px, 2.3vw, 36px);
-}
-:lang(ta) .states h3 {
-  font-size: clamp(21px, 1.8vw, 28px);
-}
-.states ul {
-  display: grid;
-  align-content: start;
-  gap: 22px;
-}
-.states li {
-  display: grid;
-  gap: 2px;
+.abroad .link {
+  color: var(--white);
 }
 
 .steps {
-  margin-top: clamp(40px, 5vw, 80px);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 32px clamp(18px, 2.4vw, 40px);
+  margin-top: clamp(36px, 4.5vw, 72px);
 }
 .steps li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 4fr) minmax(0, 4fr) minmax(0, 3fr);
-  gap: 12px clamp(16px, 2.4vw, 40px);
-  align-items: start;
-  padding-block: clamp(24px, 2.4vw, 38px);
+  gap: 10px;
+  align-content: start;
+  padding-top: 20px;
   border-top: 1px solid var(--line);
 }
-.steps li:last-child {
-  border-bottom: 1px solid var(--line);
-}
-.count {
+.steps span {
   color: var(--blue);
-  font: 500 clamp(38px, 3.4vw, 56px) / 0.9 var(--head);
+  font: 500 clamp(34px, 3vw, 48px) / 1 var(--head);
 }
-.result .small {
-  display: block;
-}
-
-.already a {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 26px;
-  gap: 2px 24px;
-  align-items: center;
-  text-decoration: none;
-}
-.already b {
-  font: 600 clamp(20px, 1.7vw, 27px) / 1.3 var(--head);
-}
-.already span {
-  grid-row: 2;
-  color: var(--mute);
-}
-.already svg {
-  grid-row: 1 / span 2;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  transition: transform 0.2s;
-}
-.already a:hover svg {
-  transform: translateX(6px);
+.steps h3 {
+  font-size: clamp(20px, 1.5vw, 23px);
 }
 
-@media (max-width: 900px) {
-  .depth,
-  .sums,
-  .both {
+/* A narrow column: long words have to fit. */
+.state {
+  font-size: clamp(30px, 3.3vw, 52px);
+}
+:lang(ta) .state {
+  font-size: clamp(25px, 2.3vw, 36px);
+}
+
+@media (max-width: 1100px) {
+  .steps {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .choose {
-    display: none;
-  }
-  .pick {
-    display: grid;
-  }
-  .both > div:first-child {
-    padding: 0 0 48px;
-  }
-  .both > div:last-child {
-    padding: 40px 0 0;
-    border-top: 1px solid var(--line);
-    border-left: 0;
+    gap: 0;
   }
   .steps li {
-    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 4px 0;
+    padding-block: 16px;
   }
-  .steps li > * {
-    grid-column: 2;
+  .steps span {
+    grid-row: 1 / span 2;
+    font-size: 32px;
   }
-  .steps .count {
-    grid-row: 1 / span 3;
-    grid-column: 1;
+  .more ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* No room for columns: a closed row shows name, customers and income, an open one everything. */
 @media (max-width: 980px) {
-  .compare thead {
+  thead {
     display: none;
   }
-  .compare tr {
+  .row-of {
     display: grid;
-    gap: 10px;
-    padding-block: 24px;
-    border-top: 1px solid var(--line);
+    gap: 6px;
+    padding-block: 18px;
   }
-  .compare :is(th, td),
-  .compare :is(th, td):first-child {
+  :is(th, td),
+  :is(th, td):first-child {
     width: auto;
     padding: 0;
-    border: 0;
   }
-  .compare tbody th {
-    margin-bottom: 4px;
-    font-size: 22px;
+  button {
+    justify-content: space-between;
+    width: 100%;
   }
-  .compare td {
+  button svg {
+    order: 1;
+  }
+  .row-of td {
+    display: none;
+  }
+  .row-of td:nth-of-type(-n + 2) {
+    display: block;
+    padding-right: 40px;
+  }
+  .row-of td:nth-of-type(2) {
+    color: var(--mute);
+  }
+  .open .row-of {
+    gap: 12px;
+  }
+  .open .row-of td:nth-of-type(n) {
     display: grid;
-    grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 13fr);
     gap: 14px;
+    padding-right: 0;
+    color: #cbd5e1;
   }
-  .compare td::before {
+  :lang(ta) .open .row-of td:nth-of-type(n) {
+    grid-template-columns: 146px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .open .row-of td::before {
     color: var(--mute);
     font-size: 15px;
+    overflow-wrap: anywhere;
     content: attr(data-head);
+  }
+  .more td {
+    display: block;
+    padding: 6px 0 32px;
   }
 }
 @media (max-width: 760px) {
-  article ol {
+  .more ol {
     grid-template-columns: minmax(0, 1fr);
-    gap: 22px;
+    gap: 16px;
   }
-  article dl div {
-    grid-template-columns: minmax(0, 1fr);
+  .more li {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 2px 0;
+  }
+  .more li span {
+    grid-row: 1 / span 2;
+    font-size: 22px;
   }
 }
 </style>

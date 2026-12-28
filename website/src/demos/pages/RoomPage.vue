@@ -258,7 +258,7 @@ const isOwn = computed(() => own.value !== null);
         </div>
       </form>
     </section>
-    <DemoNotes :around="t.room" />
+    <DemoNotes :title="t.room.shows.title" :list="t.room.shows.list" />
     <EndCall :title="t.room.end.title" :lead="t.room.end.lead" />
   </div>
 </template>

@@ -1,31 +1,19 @@
 /** What the live demonstrations say, in English. `ta.ts` says the same in Tamil. */
 import type { PlaceId } from '../../games';
 
-interface Named {
-  readonly name: string;
-  readonly text: string;
-}
-/** What every demonstration page tells around its tool. */
+/** What every demonstration page tells around its tool; the rest stands in the tool itself. */
 export interface Around {
   readonly title: string;
   readonly lead: string;
   readonly start: string;
-  /** What it shows. */
-  readonly shows: { readonly title: string; readonly list: readonly Named[] };
-  /** What stays on the device. */
-  readonly stays: { readonly title: string; readonly text: readonly string[] };
   readonly end: { readonly title: string; readonly lead: string };
 }
-const cameraStays = [
-  'The camera starts only when you press the button, and goes off when you leave.',
-  'The picture is read on this device to find the position of the body. It is not stored and not sent.',
-];
-
 export const en = {
   camera: {
     before: 'Before you begin',
     size: (mb: number): string => `About ${mb} MB are loaded the first time you start.`,
-    picture: 'The camera picture stays on this device. It is not stored and not sent.',
+    picture:
+      'The camera picture stays on this device. It is not stored and not sent, and the camera goes off when you leave.',
     place:
       'Stand two to three metres from the camera, with light from the front and free floor around you.',
     hint: {
@@ -74,7 +62,7 @@ export const en = {
   },
   dance: {
     title: 'A character that follows every movement',
-    lead: 'Live body tracking in the browser, with nothing but a camera. It shows event planners, venues and brands what their visitors would experience in front of a screen.',
+    lead: 'Live body tracking in the browser. It shows event planners, venues and brands what their visitors would experience in front of a screen.',
     start: 'Start with my camera',
     without: 'Watch without a camera',
     film: 'A character on a stage copies the movements of a dancer',
@@ -89,32 +77,14 @@ export const en = {
     again: 'Dance again',
     save: 'Save the result as a picture',
     line: 'arches lit in 20 seconds of dance',
-    shows: {
-      title: 'What this demonstrates',
-      list: [
-        {
-          name: 'No equipment on the visitor',
-          text: 'Nothing to wear, hold or hand back. Whoever steps into the picture can begin.',
-        },
-        {
-          name: 'The whole body',
-          text: 'Arms, legs, turns and jumps are followed together, not one hand alone.',
-        },
-        {
-          name: 'A lighter version of the experience',
-          text: 'In the Android app, Dance Twin runs for about 40 seconds on a full stage, with a phone as the camera.',
-        },
-      ],
-    },
-    stays: { title: 'What stays on your device', text: cameraStays },
     end: {
       title: 'See it on a large screen',
-      lead: 'Request a demonstration of the complete experience. We arrange it with you.',
+      lead: 'In the Android app, Dance Twin runs for about 40 seconds on a full stage, with a phone as the camera.',
     },
   },
   gestures: {
     title: 'Browse a screen without touching it',
-    lead: 'Lean to move on, raise a hand to open. For exhibition stands, showrooms and lobbies, where a large screen is seen by many and touched by nobody.',
+    lead: 'For exhibition stands, showrooms and lobbies, and for projections and LED walls that nobody can touch.',
     start: 'Start with my camera',
     without: 'Use keyboard or touch',
     film: 'One of the experiences, as it appears in the gesture navigation',
@@ -134,32 +104,14 @@ export const en = {
     page: 'Read more about it',
     play: 'Played by',
     places: 'Suited to',
-    shows: {
-      title: 'Where a screen without touch helps',
-      list: [
-        {
-          name: 'Large displays',
-          text: 'A projection or an LED wall cannot be touched. The body answers it from a few metres away.',
-        },
-        {
-          name: 'Busy places',
-          text: 'Nobody has to clean a surface or replace a worn controller between two visitors.',
-        },
-        {
-          name: 'Your own content',
-          text: 'Products, floor plans or stories can take the place of these six films. We plan that with you as a project.',
-        },
-      ],
-    },
-    stays: { title: 'What stays on your device', text: cameraStays },
     end: {
       title: 'Plan a screen that answers to gestures',
-      lead: 'Tell us what your visitors should find on it, and where it will stand.',
+      lead: 'Products, floor plans or stories can take the place of these six films. Tell us what your visitors should find.',
     },
   },
   week: {
     title: 'Thirty seconds, the same for every player',
-    lead: 'A short contest with a new rule every Monday. It shows malls, offices and event planners how a fair ranking keeps people coming back to a screen.',
+    lead: 'A short contest for a mall, an office or an event, with a new rule and an empty list every Monday. The server counts the points itself, so the ranking is fair.',
     start: 'Play with my camera',
     without: 'Play by tapping or with the keyboard',
     this: 'This week',
@@ -190,7 +142,8 @@ export const en = {
     result: 'Your round',
     none: 'No target was reached this time.',
     name: 'Nickname for the list',
-    nameHint: 'Up to 12 letters. Everybody who opens this page can read it.',
+    nameHint:
+      'Up to 12 letters. Everybody who opens this page can read it. With it, only the targets you reached and their times are sent.',
     enter: 'Add to the list',
     entered: 'Your round is on the list.',
     top: 'The ten best of the week',
@@ -205,30 +158,6 @@ export const en = {
     },
     again: 'Play again',
     save: 'Save the result as a picture',
-    shows: {
-      title: 'How a contest like this works in a venue',
-      list: [
-        {
-          name: 'Fair by design',
-          text: 'Everybody gets the same targets at the same moments. The server counts the points itself.',
-        },
-        {
-          name: 'Short enough for a queue',
-          text: 'Half a minute of play. Whoever waits understands the rule by watching.',
-        },
-        {
-          name: 'A reason to return',
-          text: 'The list starts from zero every Monday, with one of three rules.',
-        },
-      ],
-    },
-    stays: {
-      title: 'What stays on your device, and what does not',
-      text: [
-        ...cameraStays,
-        'If you add your round to the list, the nickname, the targets you reached and their times are sent. Nothing else.',
-      ],
-    },
     end: {
       title: 'A contest for your visitors',
       lead: 'Daily, for a weekend or for a season, with your name on the screen.',
@@ -236,7 +165,7 @@ export const en = {
   },
   room: {
     title: 'See a screen in your own space',
-    lead: 'Take a photo of the hall, shop or classroom and place a screen in it. It helps owners and planners to judge size and position before anybody comes to measure.',
+    lead: 'Place a screen in a photo of your hall, shop or classroom, and judge size and position before anybody comes to measure.',
     start: 'Choose a photo',
     another: 'Choose another photo',
     sample: 'This room is a drawing. Your photo takes its place.',
@@ -272,21 +201,14 @@ export const en = {
         },
       ],
     },
-    stays: {
-      title: 'What stays on your device',
-      text: [
-        'The photo is opened and drawn by your own browser. No part of it reaches our server.',
-        'The picture gives an impression. It is no measurement and no technical plan.',
-      ],
-    },
     end: {
       title: 'Plan the installation with us',
-      lead: 'Dimensions, light and power are checked for each site before anything is promised.',
+      lead: 'The picture gives an impression. Dimensions, light and power are checked for each site before anything is promised.',
     },
   },
   plan: {
     title: 'An order of games for your event',
-    lead: 'Enter who is coming and how long you have. Event planners, companies and schools get a schedule and see at once whether everybody will have a turn.',
+    lead: 'Enter who is coming and how long you have. You get a schedule and see at once whether everybody will have a turn.',
     start: 'Plan an event',
     what: 'Kind of event',
     place: {
@@ -313,7 +235,7 @@ export const en = {
       `Not every player has a turn in this time. About ${h} hours would be enough.`,
     crowd: 'This is more than one screen can serve. Ask us about a second one.',
     estimate:
-      'An estimate: one player at a time, with an average length for each turn and the change between players.',
+      'An estimate, worked out on your device: one player at a time, games that suit the ages, and a new game about every half hour.',
     why: {
       open: 'Understood after watching once, so it opens the event',
       mid: 'A change of pace, and new faces in front of the screen',
@@ -321,29 +243,6 @@ export const en = {
     },
     send: 'Send this plan with an enquiry',
     message: (what: string): string => `Plan for: ${what}`,
-    shows: {
-      title: 'What the plan takes into account',
-      list: [
-        {
-          name: 'Ages',
-          text: 'Each game suits some ages better than others. The mix of your players decides the choice.',
-        },
-        {
-          name: 'Turns',
-          text: 'One person plays while others watch. The plan counts how many turns fit into the time.',
-        },
-        {
-          name: 'Variety',
-          text: 'A new game about every half hour keeps those who wait interested.',
-        },
-      ],
-    },
-    stays: {
-      title: 'What stays on your device',
-      text: [
-        'The plan is worked out by your browser. It reaches us only if you send it with an enquiry.',
-      ],
-    },
     end: {
       title: 'Have it brought to your event',
       lead: 'Equipment, setup and an operator for the day are agreed for each event.',
@@ -351,7 +250,7 @@ export const en = {
   },
   class: {
     title: 'Five questions become a class activity',
-    lead: 'A teacher types five questions, and students answer by walking to a board and raising a hand. For lessons, revision and activity days.',
+    lead: 'Students answer by walking to a board and raising a hand; a wrong answer brings another try. For any subject with short answers, in Tamil, in English or both.',
     start: 'Write the questions',
     given:
       'An activity prepared by your teacher. Walk to the right board and raise a hand, or tap it.',
@@ -374,7 +273,7 @@ export const en = {
     view: 'As the class sees it',
     share: 'For the class',
     copy: 'Copy the link for the class',
-    warn: 'The questions stand in the link itself. Whoever has the link can open them, so leave out names of students.',
+    warn: 'The questions stand in the link itself and are never sent to our server. Whoever has the link can open them, so leave out names of students. Results are not kept.',
     // Read by the children themselves, while they play.
     game: {
       loading: 'Getting the yard ready',
@@ -389,38 +288,14 @@ export const en = {
       again: 'Once more',
       noStage: 'This device cannot show the 3D scene. A newer browser or another device may.',
     },
-    shows: {
-      title: 'What it brings to a lesson',
-      list: [
-        {
-          name: 'Today’s topic',
-          text: 'Any subject with short answers: vocabulary, tables, capitals, dates. In Tamil, in English or both.',
-        },
-        {
-          name: 'Hints instead of losses',
-          text: 'A wrong answer brings another try. After that, the right board is shown.',
-        },
-        {
-          name: 'More in the app',
-          text: 'The Brain Jump experience adds 217 ready questions in two languages and three age groups.',
-        },
-      ],
-    },
-    stays: {
-      title: 'What stays on your device',
-      text: [
-        'The questions are part of the link and are never sent to our server. Answers and results are not kept.',
-        cameraStays[1]!,
-      ],
-    },
     end: {
       title: 'Try it with one of your classes',
-      lead: 'We plan a demonstration around your timetable.',
+      lead: 'The app adds 217 ready questions for three age groups. We plan a demonstration around your timetable.',
     },
   },
   party: {
     title: 'The results of an event in one link',
-    lead: 'Scores and a word of thanks on a page of their own, sent to the guests the same evening. For event planners, companies and schools.',
+    lead: 'Scores and a word of thanks for the guests, on a page that opens on every phone without an app or an account.',
     start: 'Make a results page',
     form: 'Your event',
     name: 'Name of the event',
@@ -433,37 +308,13 @@ export const en = {
     add: 'Add a player',
     remove: 'Remove line',
     thanks: 'A word to the guests',
-    names:
-      'Use first names or nicknames only. Everybody who has the link can read them. For children, ask a parent first.',
+    names: 'Use first names or nicknames only. For children, ask a parent first.',
+    who: 'Whoever is given the link can read the page and pass it on, and a link that was sent cannot be taken back. What you type stands in the link itself: we never receive it, and search engines do not list it.',
     need: 'Give the event a name, and the link is ready.',
     preview: 'Preview',
     sample: 'Example with invented names',
     ranking: 'Ranking',
     played: 'Played:',
-    shows: {
-      title: 'What guests take home',
-      list: [
-        {
-          name: 'A page of their own',
-          text: 'It opens on every phone, without an app or an account.',
-        },
-        {
-          name: 'The ranking of the day',
-          text: 'Up to ten players with their points, in the right order.',
-        },
-        {
-          name: 'Your thanks',
-          text: 'A company, a school or a family can close the event with its own words.',
-        },
-      ],
-    },
-    stays: {
-      title: 'Who can see the page',
-      text: [
-        'Everything you type stands in the link itself, in the part that browsers do not send to servers. We never receive it.',
-        'The page is not listed in search engines. Whoever is given the link can read it and pass it on, and a link that was sent cannot be taken back.',
-      ],
-    },
     end: {
       title: 'Plan an event with {brand}',
       lead: 'Tell us the occasion, the place and the number of guests.',

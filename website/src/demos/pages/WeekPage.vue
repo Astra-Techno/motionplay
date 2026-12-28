@@ -15,7 +15,6 @@ import { twistOf, weekEnds, weekOf } from '../../lib/week';
 import EndCall from '../../parts/EndCall.vue';
 import PageHero from '../../parts/PageHero.vue';
 import CameraNote from '../parts/CameraNote.vue';
-import DemoNotes from '../parts/DemoNotes.vue';
 import ShareSheet from '../parts/ShareSheet.vue';
 import WeekMap from '../parts/WeekMap.vue';
 import { useSite } from '../site';
@@ -186,7 +185,6 @@ onMounted(() => {
       </div>
     </section>
 
-    <DemoNotes :around="t.week" camera />
     <EndCall :title="t.week.end.title" :lead="t.week.end.lead" solution="malls" />
     <ShareSheet ref="sheet" />
     <WeekGame

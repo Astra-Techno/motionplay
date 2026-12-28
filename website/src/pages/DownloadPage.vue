@@ -6,12 +6,10 @@ import { download } from '../content/download';
 import { contactPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FaqList from '../parts/FaqList.vue';
-import ConfigView from '../parts/ConfigView.vue';
-import SpecList from '../parts/SpecList.vue';
 import { address, named, settings } from '../settings';
 import { useSite } from '../site';
 
-const { ui, to, words } = useSite();
+const { to, words } = useSite();
 const t = words(download);
 /** Whoever loads a file should see where it comes from. A file of our own site has no other host. */
 const host = computed(
@@ -31,10 +29,12 @@ const facts = computed(() =>
   <div>
     <section class="sec first">
       <div class="wrap cols">
-        <div class="c6 stack big">
+        <div class="c7 stack">
           <h1>{{ t.hero.title }}</h1>
           <p class="lead">{{ t.hero.lead }}</p>
-          <div v-if="settings.download.url" class="stack get">
+        </div>
+        <div class="end4 stack get">
+          <template v-if="settings.download.url">
             <a class="btn" :href="settings.download.url" rel="noopener" data-testid="download">{{
               t.get.button
             }}</a>
@@ -47,34 +47,46 @@ const facts = computed(() =>
                 <dd>{{ text }}</dd>
               </div>
             </dl>
-          </div>
-          <div v-else class="stack get">
+          </template>
+          <template v-else>
             <p>{{ t.get.askText }}</p>
             <RouterLink class="btn" :to="to(contactPath('contact'))">{{ t.get.ask }}</RouterLink>
-          </div>
+          </template>
         </div>
-        <ConfigView
-          id="station"
-          class="end6 seen"
-          :alt="t.hero.alt"
-          sizes="(min-width: 900px) 48vw, 100vw"
-        />
       </div>
     </section>
 
     <section v-if="settings.download.preview" class="sec on-white">
       <div class="wrap cols">
-        <h2 v-reveal class="c6">{{ t.status.title }}</h2>
-        <div class="end5 stack">
+        <div class="c6 stack">
+          <h2 v-reveal>{{ t.status.title }}</h2>
           <p v-for="p in t.status.text" :key="p">{{ named(p) }}</p>
+        </div>
+        <div class="end5 open">
+          <h3>{{ t.status.open }}</h3>
+          <ul class="rules">
+            <li v-for="l in t.status.list" :key="l">{{ l }}</li>
+          </ul>
         </div>
       </div>
     </section>
 
     <section class="sec on-deep">
       <div class="wrap cols">
-        <h2 v-reveal class="c5">{{ t.needs.title }}</h2>
-        <SpecList class="end7" :rows="t.needs.rows" />
+        <h2 v-reveal class="c4">{{ t.needs.title }}</h2>
+        <dl class="end7 needs">
+          <div v-for="[name, text] in t.needs.rows" :key="name">
+            <dt>{{ name }}</dt>
+            <dd class="quiet">{{ text }}</dd>
+          </div>
+        </dl>
+        <div class="c4 stack safe">
+          <h3>{{ t.safety.title }}</h3>
+          <p class="quiet">{{ t.safety.text }}</p>
+          <RouterLink class="link" :to="to('/safety/')">{{ t.safety.go }}</RouterLink>
+          <RouterLink class="link" :to="to('/camera-privacy/')">{{ t.safety.privacy }}</RouterLink>
+          <RouterLink class="link" :to="to('/terms/')">{{ t.safety.terms }}</RouterLink>
+        </div>
       </div>
     </section>
 
@@ -82,7 +94,7 @@ const facts = computed(() =>
       <div class="wrap">
         <div class="cols">
           <h2 v-reveal class="c8">{{ t.install.title }}</h2>
-          <p class="lead end4">{{ t.install.lead }}</p>
+          <p class="quiet end4">{{ t.install.lead }}</p>
         </div>
         <div class="both">
           <div v-for="d in [t.install.phone, t.install.tv]" :key="d.title">
@@ -96,7 +108,7 @@ const facts = computed(() =>
       </div>
     </section>
 
-    <section class="sec on-light">
+    <section class="sec on-white">
       <div class="wrap cols">
         <div class="c6">
           <h2 v-reveal>{{ t.camera.title }}</h2>
@@ -118,42 +130,7 @@ const facts = computed(() =>
       </div>
     </section>
 
-    <section v-if="settings.download.preview" class="sec on-white">
-      <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c8">{{ t.open.title }}</h2>
-          <p class="lead end4">{{ t.open.lead }}</p>
-        </div>
-        <ul class="open">
-          <li v-for="l in t.open.list" :key="l">{{ l }}</li>
-        </ul>
-      </div>
-    </section>
-
     <FaqList :title="t.help.title" :list="t.help.list" />
-
-    <section class="sec">
-      <div class="wrap cols">
-        <div class="c7 stack">
-          <h2 v-reveal>{{ t.safety.title }}</h2>
-          <p class="lead">{{ t.safety.text }}</p>
-        </div>
-        <ul class="end4 rules read">
-          <li>
-            <RouterLink :to="to('/safety/')">{{ t.safety.go }}</RouterLink>
-          </li>
-          <li>
-            <RouterLink :to="to('/camera-privacy/')">{{ t.safety.privacy }}</RouterLink>
-          </li>
-          <li>
-            <RouterLink :to="to('/terms/')">{{ t.safety.terms }}</RouterLink>
-          </li>
-          <li>
-            <RouterLink :to="to('/experiences/#demos')">{{ ui.foot.demos }}</RouterLink>
-          </li>
-        </ul>
-      </div>
-    </section>
 
     <EndCall :title="t.end.title" :lead="t.end.lead" />
   </div>
@@ -168,7 +145,7 @@ h1 {
 }
 .get {
   gap: 14px;
-  width: 100%;
+  align-self: end;
 }
 .get dl {
   width: 100%;
@@ -186,24 +163,20 @@ h1 {
   color: var(--white);
   overflow-wrap: anywhere;
 }
-.seen {
-  align-self: center;
-}
-
 .both {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 48px clamp(28px, 6vw, 112px);
-  margin-block: clamp(40px, 5vw, 80px) 36px;
+  margin-block: clamp(28px, 4vw, 64px) 28px;
 }
 .steps {
-  margin-top: 22px;
+  margin-top: 16px;
   counter-reset: step;
 }
 .steps li {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  padding-block: 18px;
+  grid-template-columns: 38px minmax(0, 1fr);
+  padding-block: 14px;
   border-top: 1px solid var(--line);
   counter-increment: step;
 }
@@ -216,7 +189,7 @@ h1 {
   content: counter(step);
 }
 .connect {
-  margin-top: clamp(32px, 3.5vw, 56px);
+  margin-top: clamp(24px, 3vw, 48px);
 }
 .connect li::before {
   color: var(--blue);
@@ -224,7 +197,7 @@ h1 {
 
 .signs {
   display: grid;
-  gap: 24px;
+  gap: 18px;
   align-content: end;
 }
 .signs dl {
@@ -233,8 +206,8 @@ h1 {
 }
 .signs dl div {
   display: grid;
-  gap: 6px;
-  padding: 18px 22px 20px;
+  gap: 3px;
+  padding: 13px 18px 15px;
   color: #fff;
 }
 .signs dt {
@@ -245,55 +218,54 @@ h1 {
   line-height: 1.5;
 }
 .s0 {
-  background: #2f5bd0;
-}
-.s1 {
   background: #137a33;
 }
-.s2 {
+.s1 {
   background: #ffcf3f;
 }
-.signs .s2 {
+.signs .s1 {
   color: #1c1600;
 }
-.s3 {
+.s2 {
   background: #c62828;
 }
 
-.open {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 clamp(28px, 6vw, 112px);
-  margin-top: clamp(36px, 4.5vw, 72px);
+.open h3 {
+  margin-bottom: 16px;
 }
 .open li {
-  padding-block: 22px;
+  padding-block: 13px;
+}
+.needs div {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
+  gap: 4px clamp(14px, 2vw, 32px);
+  align-items: baseline;
+  padding-block: 15px;
   border-top: 1px solid var(--line);
-  font-size: clamp(17px, 1.3vw, 20px);
-  line-height: 1.5;
+}
+.needs div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.needs dt {
+  font: 600 17px/1.4 var(--head);
 }
 
-.read {
-  align-self: end;
+.safe {
+  gap: 12px;
 }
-.read li {
-  padding: 0;
-}
-.read a {
-  display: block;
-  padding-block: 18px;
-  font: 600 18px/1.35 var(--head);
-  text-decoration: none;
-}
-.read a:hover {
-  text-decoration: underline;
-  text-decoration-color: var(--blue);
-  text-underline-offset: 6px;
+@media (min-width: 900px) {
+  .needs {
+    grid-row: 1 / span 2;
+  }
+  .safe {
+    align-self: end;
+  }
 }
 @media (max-width: 900px) {
-  .both,
-  .open {
+  .both {
     grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
   }
 }
 </style>

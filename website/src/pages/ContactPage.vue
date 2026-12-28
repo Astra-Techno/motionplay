@@ -5,10 +5,10 @@ import { contact } from '../content/contact';
 import { kinds, type Kind } from '../lib/enquiry';
 import { whatsappLink } from '../lib/whatsapp';
 import EnquiryForm from '../parts/EnquiryForm.vue';
-import { inWords, settings } from '../settings';
+import { settings } from '../settings';
 import { useSite } from '../site';
 
-const { words, lang } = useSite();
+const { words } = useSite();
 const t = words(contact);
 const route = useRoute();
 // What the visitor pressed comes in the address; the finished page does not know it.
@@ -28,7 +28,7 @@ onMounted(() => {
 <template>
   <section class="sec first">
     <div class="wrap cols">
-      <div class="c5 stack big">
+      <div class="c5 stack about">
         <h1>{{ t.title }}</h1>
         <p class="lead">{{ t.lead }}</p>
         <ol class="next">
@@ -55,7 +55,6 @@ onMounted(() => {
             >WhatsApp</a
           >
         </p>
-        <p class="small">{{ inWords(settings.company.place, lang) }}</p>
       </div>
       <div class="end7 paper on-white">
         <EnquiryForm :kind="kind" :solution="solution || undefined" />
@@ -71,6 +70,9 @@ h1 {
 :lang(ta) h1 {
   font-size: clamp(30px, 3.4vw, 52px);
 }
+.about {
+  gap: 24px;
+}
 .paper {
   padding: clamp(24px, 4vw, 64px);
 }
@@ -82,7 +84,7 @@ h1 {
 .next li {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
-  padding-block: 15px;
+  padding-block: 11px;
   border-top: 1px solid var(--line);
   counter-increment: step;
 }

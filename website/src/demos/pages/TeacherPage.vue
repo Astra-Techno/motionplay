@@ -15,7 +15,6 @@ import { demoPath } from '../../nav';
 import EndCall from '../../parts/EndCall.vue';
 import PageHero from '../../parts/PageHero.vue';
 import CameraNote from '../parts/CameraNote.vue';
-import DemoNotes from '../parts/DemoNotes.vue';
 import LinkBox from '../parts/LinkBox.vue';
 import { secret, useSite } from '../site';
 const ClassGame = defineAsyncComponent(() => import('../parts/ClassGame.vue'));
@@ -157,7 +156,6 @@ const play = (quiz: Quiz | null, moves: boolean) => quiz && (playing.value = { q
         </form>
       </section>
     </template>
-    <DemoNotes :around="t.class" camera />
     <EndCall :title="t.class.end.title" :lead="t.class.end.lead" solution="schools" />
     <ClassGame v-if="playing" :quiz="playing.quiz" :moves="playing.moves" @leave="playing = null" />
   </div>

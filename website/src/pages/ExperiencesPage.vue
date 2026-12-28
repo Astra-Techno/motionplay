@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { experiences } from '../content/experiences';
 import { experiencesPage } from '../content/experiences-page';
@@ -12,15 +11,21 @@ import { useSite } from '../site';
 const { ui, to, words } = useSite();
 const t = words(experiencesPage);
 const e = words(experiences);
-/** How each one stands on the page: across the screen, or beside its words. */
-const shapes: Readonly<Record<ExperienceId, 'whole' | 'left' | 'right' | 'plain'>> = {
+/** How each one stands on the page: across the screen, beside its words, or half the width. */
+const shapes: Readonly<Record<ExperienceId, 'whole' | 'left' | 'right' | 'half' | 'plain'>> = {
   skybound: 'whole',
   'wall-volley': 'left',
   cricket: 'right',
-  'brain-jump': 'whole',
-  'dance-twin': 'left',
+  'brain-jump': 'half',
+  'dance-twin': 'half',
   'dance-studio': 'plain',
 };
+const sizes = {
+  whole: '100vw',
+  left: '(min-width: 1000px) 62vw, 100vw',
+  right: '(min-width: 1000px) 62vw, 100vw',
+  half: '(min-width: 700px) 50vw, 100vw',
+} as const;
 /** Those with the camera first. */
 const demos: readonly DemoId[] = [
   'dance',
@@ -31,18 +36,6 @@ const demos: readonly DemoId[] = [
   'planner',
   'party-page',
 ];
-const facts = computed(() =>
-  Object.fromEntries(
-    experienceIds.map((id) => [
-      id,
-      [
-        [t.value.how, e.value[id].how],
-        [t.value.places, e.value[id].places],
-        [t.value.choose, t.value.when[id]],
-      ],
-    ]),
-  ),
-);
 </script>
 
 <template>
@@ -54,44 +47,37 @@ const facts = computed(() =>
       </div>
     </section>
 
-    <article v-for="id in experienceIds" :key="id" class="one" :class="shapes[id]">
-      <FilmView
-        v-if="shapes[id] !== 'plain'"
-        :src="filmOf(id)"
-        :poster="posterOf(id)"
-        :alt="ui.experience[id].name"
-        :shape="id === 'skybound' ? '21 / 9' : '16 / 9'"
-        :sizes="shapes[id] === 'whole' ? '100vw' : '(min-width: 900px) 62vw, 100vw'"
-        :first="id === 'skybound'"
-      />
-      <div class="says">
-        <div class="stack name">
-          <h2>
-            <RouterLink :to="to(experiencePath(id))">{{ ui.experience[id].name }}</RouterLink>
-          </h2>
-          <p class="quiet">{{ e[id].category }}</p>
-        </div>
-        <div class="stack">
-          <p class="about">{{ e[id].about }}</p>
-          <RouterLink class="link" :to="to(experiencePath(id))"
-            >{{ t.more }}<span class="hide">: {{ ui.experience[id].name }}</span></RouterLink
-          >
-        </div>
-        <dl>
-          <div v-for="[name, text] in facts[id]" :key="name">
-            <dt>{{ name }}</dt>
-            <dd>{{ text }}</dd>
+    <div class="six">
+      <article v-for="id in experienceIds" :key="id" class="one" :class="shapes[id]">
+        <FilmView
+          v-if="shapes[id] !== 'plain'"
+          :src="filmOf(id)"
+          :poster="posterOf(id)"
+          :alt="ui.experience[id].name"
+          :shape="id === 'skybound' ? '21 / 9' : '16 / 9'"
+          :sizes="sizes[shapes[id] as keyof typeof sizes]"
+          :first="id === 'skybound'"
+        />
+        <div class="says">
+          <div class="stack name">
+            <h2>
+              <RouterLink :to="to(experiencePath(id))">{{ ui.experience[id].name }}</RouterLink>
+            </h2>
+            <p class="quiet">{{ e[id].category }}</p>
           </div>
-        </dl>
-      </div>
-    </article>
+          <div class="stack">
+            <p class="about">{{ e[id].about }}</p>
+            <RouterLink class="link" :to="to(experiencePath(id))"
+              >{{ t.more }}<span class="hide">: {{ ui.experience[id].name }}</span></RouterLink
+            >
+          </div>
+        </div>
+      </article>
+    </div>
 
     <section class="sec on-light">
       <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c7">{{ t.table.title }}</h2>
-          <p class="lead end4">{{ t.table.lead }}</p>
-        </div>
+        <h2 v-reveal>{{ t.table.title }}</h2>
         <table>
           <thead>
             <tr>
@@ -100,9 +86,7 @@ const facts = computed(() =>
           </thead>
           <tbody>
             <tr v-for="id in experienceIds" :key="id">
-              <th scope="row">
-                <RouterLink :to="to(experiencePath(id))">{{ ui.experience[id].name }}</RouterLink>
-              </th>
+              <th scope="row">{{ ui.experience[id].name }}</th>
               <td v-for="(c, i) in t.table.rows[id]" :key="i" :data-head="t.table.heads[i + 1]">
                 {{ c }}
               </td>
@@ -117,17 +101,11 @@ const facts = computed(() =>
       <div class="wrap cols">
         <h2 v-reveal class="c6">{{ t.show.title }}</h2>
         <div class="end5 stack">
-          <p v-for="p in t.show.text" :key="p">{{ p }}</p>
+          <p>{{ t.show.text }}</p>
           <RouterLink class="link" :to="{ path: to('/technology/'), hash: '#exhibition' }">{{
             t.show.go
           }}</RouterLink>
         </div>
-        <dl class="show">
-          <div v-for="p in t.show.points" :key="p.name">
-            <dt>{{ p.name }}</dt>
-            <dd class="quiet">{{ p.text }}</dd>
-          </div>
-        </dl>
       </div>
     </section>
 
@@ -136,7 +114,6 @@ const facts = computed(() =>
         <div class="c4 stack">
           <h2 v-reveal>{{ t.demos.title }}</h2>
           <p>{{ t.demos.lead }}</p>
-          <p class="small">{{ t.demos.note }}</p>
           <RouterLink class="link" :to="to('/camera-privacy/')">{{ ui.foot.camera }}</RouterLink>
         </div>
         <ul class="end7 demos">
@@ -189,20 +166,11 @@ const facts = computed(() =>
   font-size: clamp(18px, 1.45vw, 22px);
   line-height: 1.5;
 }
-.one dl div {
-  padding-block: 12px;
-  border-top: 1px solid var(--line);
-}
-.one dt {
-  color: var(--mute);
-  font-size: 15px;
-}
 .whole .says {
-  grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 4fr);
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
   width: min(100% - 2 * var(--gap), var(--wide));
   margin-inline: auto;
-  padding-block: clamp(32px, 3.6vw, 60px) clamp(64px, 7vw, 120px);
-  align-content: start;
+  padding-block: clamp(26px, 3.2vw, 56px) clamp(44px, 5vw, 88px);
 }
 :is(.left, .right) {
   display: grid;
@@ -212,6 +180,10 @@ const facts = computed(() =>
 .right {
   grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
 }
+/* In line with the words above and below it. */
+.right .says {
+  padding-left: max(var(--gap), (100vw - var(--wide)) / 2);
+}
 .right .film {
   order: 2;
 }
@@ -219,7 +191,7 @@ const facts = computed(() =>
 @media (min-width: 1001px) {
   :is(.left, .right) .film {
     aspect-ratio: auto !important;
-    min-height: 40vw;
+    min-height: 36vw;
   }
 }
 :is(.left, .right) .says {
@@ -234,13 +206,34 @@ const facts = computed(() =>
 .whole + .left {
   border-top: 1px solid var(--line);
 }
+/* The two that are drawn for families and schools stand side by side. */
+.six {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.one {
+  grid-column: 1 / -1;
+}
+.half {
+  grid-column: auto;
+  background: var(--deep);
+}
+.half .says {
+  gap: 18px;
+  padding: clamp(26px, 2.8vw, 52px) clamp(24px, 3.6vw, 68px) clamp(36px, 4vw, 72px) var(--gap);
+}
+.half h2 {
+  font-size: clamp(32px, 3.3vw, 56px);
+}
 /* The same stage as the one before, so it needs no second film. */
 .plain .says {
-  grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 4fr);
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
   width: min(100% - 2 * var(--gap), var(--wide));
   margin-inline: auto;
-  padding-block: clamp(56px, 6vw, 104px);
-  align-content: start;
+  padding-block: clamp(44px, 5vw, 88px);
+}
+.plain h2 {
+  font-size: clamp(32px, 3.3vw, 56px);
 }
 
 table {
@@ -250,7 +243,7 @@ table {
   text-align: left;
 }
 :is(th, td) {
-  width: 17%;
+  width: 20%;
   padding: 20px clamp(12px, 1.6vw, 28px) 20px 0;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
@@ -264,11 +257,6 @@ thead th {
 tbody th {
   font: 600 clamp(18px, 1.4vw, 22px) / 1.3 var(--head);
 }
-tbody a {
-  text-decoration-color: var(--blue);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 5px;
-}
 td {
   color: var(--mute);
   font-size: 16px;
@@ -277,21 +265,6 @@ td {
 .after {
   max-width: 86ch;
   margin-top: 24px;
-}
-
-.show {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(20px, 3vw, 56px);
-  margin-top: clamp(16px, 2vw, 36px);
-}
-.show div {
-  padding-block: 22px;
-  border-top: 1px solid var(--line);
-}
-.show dt {
-  margin-bottom: 6px;
-  font: 600 20px/1.3 var(--head);
 }
 
 .demos li:last-child {
@@ -338,14 +311,6 @@ td {
   transform: translateX(5px);
 }
 
-@media (max-width: 1100px) {
-  :is(.whole, .plain) .says {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  :is(.whole, .plain) dl {
-    grid-column: 1 / -1;
-  }
-}
 @media (max-width: 1000px) {
   thead {
     display: none;
@@ -353,8 +318,8 @@ td {
   tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 24px;
-    padding-block: 24px;
+    gap: 10px 20px;
+    padding-block: 20px;
     border-top: 1px solid var(--line);
   }
   tbody tr:last-child {
@@ -371,7 +336,7 @@ td {
   td::before {
     display: block;
     color: var(--text);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     content: attr(data-head);
   }
@@ -382,10 +347,7 @@ td {
     order: 0;
   }
   :is(.left, .right) .says {
-    padding: 32px var(--gap) 60px;
-  }
-  .show {
-    grid-template-columns: minmax(0, 1fr);
+    padding: 26px var(--gap) 44px;
   }
 }
 @media (max-width: 700px) {
@@ -394,6 +356,21 @@ td {
   }
   :is(.whole, .plain) .says {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .says {
+    gap: 14px;
+  }
+  .stack {
+    gap: 14px;
+  }
+  .name {
+    gap: 4px;
+  }
+  .half {
+    grid-column: 1 / -1;
+  }
+  .half .says {
+    padding-inline: var(--gap);
   }
   .demos a {
     grid-template-columns: minmax(0, 1fr) 24px;
