@@ -140,6 +140,17 @@ final class Db
         }
     }
 
+    /** Says so in plain words when this database (a text like "5.6.51" or "10.11.6-MariaDB") is too old. */
+    public static function tooOld(string $version): ?string
+    {
+        // Some MariaDB servers put an old MySQL number in front: "5.5.5-10.6.12-MariaDB".
+        $maria = stripos($version, 'mariadb') !== false;
+        preg_match('/\d+\.\d+(\.\d+)?/', (string) preg_replace('/^5\.5\.5-(?=\d)/', '', $version), $m);
+        [$name, $least] = $maria ? ['MariaDB', '10.3'] : ['MySQL', '5.7'];
+        return version_compare($m[0] ?? '0', $least, '>=') ? null
+            : "Your hosting's database is $name " . ($m[0] ?? '(unknown)') . ", which is too old. The dashboard needs MySQL 5.7 or MariaDB 10.3, or newer. Ask your hosting to move the database to a newer version. Nothing was changed.";
+    }
+
     /** Is this error "such a value is there already"? */
     public static function isTwice(PDOException $e): bool
     {

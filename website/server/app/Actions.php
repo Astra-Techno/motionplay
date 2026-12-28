@@ -303,6 +303,9 @@ final class Actions
         if (!Text::isEmail($email)) {
             throw new Refused(422, 'That is no e-mail address.');
         }
+        if ($old = Db::tooOld((string) Db::value('SELECT VERSION()'))) {
+            throw new Refused(422, $old);
+        }
         Migrations::run();
         if ($why = Auth::weak(self::secret($in, 'new'), $email, $name)) {
             throw new Refused(422, $why);

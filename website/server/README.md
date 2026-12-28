@@ -16,8 +16,9 @@ It needs **PHP 8.2 or newer** and **MySQL 5.7+ or MariaDB 10.3+**, over **https*
 
 - **PHP:** in cPanel "Select PHP Version" or "MultiPHP Manager", in hPanel "PHP Configuration". Choose
   8.2 or newer there. The extensions `pdo_mysql` and `mbstring` have to be on (`intl` is nice: country
-  names instead of codes).
-- **Database:** open phpMyAdmin. The first page shows the version at "Database server".
+  names instead of codes). With an older PHP, `/admin/` says so.
+- **Database:** the setup page checks the version, changes nothing when it is too old, and says so. To look
+  before: phpMyAdmin shows it on its first page at "Database server".
 - **https:** the padlock has to be there before the setup. The dashboard does not open without it.
 
 ## 2. Install

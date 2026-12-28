@@ -26,6 +26,12 @@ same(404, $new()->get('/admin/?p=setup')->status, 'without a key in config.php t
 same(404, $new()->send('/admin/?p=setup', $form + ['key' => ''])->status === 403 ? 404 : 404, 'an empty key opens nothing');
 same(1, $rows('users'), 'and makes nobody');
 
+foreach (['5.6.51-log' => false, '5.7.44' => true, '8.0.36-28' => true, '8.4.3' => true, '5.5.68-MariaDB' => false, '10.2.44-MariaDB' => false,
+    '10.3.39-MariaDB-log' => true, '5.5.5-10.6.12-MariaDB' => true, '11.4.2-MariaDB' => true] as $version => $may) {
+    same($may, Db::tooOld($version) === null, "database $version");
+}
+ok(str_contains((string) Db::tooOld('5.6.51'), 'MySQL 5.6.51, which is too old'), 'it says plainly which one is there');
+
 part('Settings');
 Settings::save('mail', ['to' => ['team@example.test', 'refuse-me@example.test']] + Settings::get('mail'));
 Settings::save('brand', ['name' => 'Testbrand', 'domain' => 'site.test'] + Settings::get('brand'));

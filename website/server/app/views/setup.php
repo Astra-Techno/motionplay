@@ -1,6 +1,8 @@
-<?php use Site\{Actions, Auth, Migrations, View}; $there = Migrations::done() !== [] && Auth::owners() > 0; ?>
+<?php use Site\{Actions, Auth, Db, Migrations, View}; $there = Migrations::done() !== [] && Auth::owners() > 0; ?>
 <h1><?= $there ? 'Get in again' : 'Set up the dashboard' ?></h1>
-<?php if (!Actions::mayRepair()): ?>
+<?php if ($old = Db::tooOld((string) Db::value('SELECT VERSION()'))): ?>
+  <p class="problem" role="alert"><?= View::h($old) ?></p>
+<?php elseif (!Actions::mayRepair()): ?>
   <p>Open <code>config.php</code> in the private folder on your hosting and write a long text of your own at <code>setup_key</code> (16 letters or more). Then load this page again.</p>
 <?php else: ?>
   <p><?= $there

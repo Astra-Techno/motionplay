@@ -7,6 +7,14 @@
  */
 declare(strict_types=1);
 
+if (PHP_VERSION_ID < 80200 || !extension_loaded('pdo_mysql') || !extension_loaded('mbstring')) {
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    exit('This website needs PHP 8.2 or newer with pdo_mysql and mbstring. This hosting runs PHP '
+        . PHP_VERSION . '. Change it in the hosting panel, under PHP version or PHP extensions.');
+}
+
 return (static function (): string {
     $own = __DIR__ . '/site-private-is-here.php';
     $places = [
