@@ -4,7 +4,8 @@ import type { ObjectDirective } from 'vue';
 let watcher: IntersectionObserver | null = null;
 const seen = (entries: IntersectionObserverEntry[]) => {
   for (const e of entries) {
-    if (!e.isIntersecting) continue;
+    // Passed already, by a jump to a place further down: it must not be missing when they come back.
+    if (!e.isIntersecting && e.boundingClientRect.top > 0) continue;
     watcher!.unobserve(e.target);
     e.target.classList.add('come');
     e.target.classList.remove('wait');

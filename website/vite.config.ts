@@ -34,6 +34,16 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
         // half stays apart, since the website draws with WebGL.
         codeSplitting: {
           groups: [
+            // The owner's copy is sent file by file: few files instead of one for each page.
+            ...(mode === 'private'
+              ? [
+                  {
+                    name: 'site',
+                    test: /website\/src\/(?!body|demos\/parts)|node_modules\/(@?vue)/,
+                    priority: 4,
+                  },
+                ]
+              : []),
             { name: 'load', test: /preload-helper/, priority: 3 },
             { name: 'webgpu', test: /@babylonjs.*(webgpu|WebGPU|ShadersWGSL)/, priority: 2 },
             { name: 'engine', test: /@babylonjs/, priority: 1 },
