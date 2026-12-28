@@ -122,8 +122,6 @@ calculator, hardware, technology, experiences, about and contact.
 
 - Real players, real rooms, real installations: only with written consent. The place for clips is ready.
 - A photo of the founder.
-- Three of the five scenes of the first film: school, dance and gaming centre. Cricket and wall sport are in. They are
-  being made, and take their place without a change to the pages.
 
 ## Tests
 
