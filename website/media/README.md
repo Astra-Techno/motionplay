@@ -20,10 +20,14 @@ place (`FilmView.vue`, `begin`); only `hero` begins at its first picture, which 
 | `skybound`, `cricket`, `wall-volley`, `brain-jump`, `dance-twin` | game | the five games being played |
 | `dance-studio` | mixed | Dance Twin's Studio, a mode inside Dance Twin: the real game screen; the dancer in front of its camera is rendered |
 | `tracking` | mixed | a rendered player; the points and lines are what the games' own tracker found in these pictures |
+| `technology` | mixed | player, points and game side by side: a rendered player goes down for a low ball, with the points the games' own tracker found in these pictures, and Wall Volley's player does the same. The game was recorded on its own, played by a program, and laid beside the player at the same moment: say that it is an illustration, not a recording of the tracking driving the game |
+| `step-camera`, `step-points`, `step-gesture` | mixed | the same player in the same pose three times: as the camera sees them, with the points the games' own tracker found, and only the points with the way the hand went |
 | `hero`, `hero-tall` | mixed | rendered rooms with rendered people (concept pictures, no such places exist); the screens in them show the real games. The film has five scenes: cricket in a mall, wall sport in an office, a school, Dance Twin's Studio and a gaming centre. It begins at the very picture that is its poster |
 | `scene-schools`, `scene-play-areas`, `scene-malls`, `scene-events`, `scene-corporate`, `scene-home` | render | ideas for six kinds of places |
 | `config-station`, `config-arena`, `config-mega` | render | the three set-ups in one view and one light, each with a rendered player and the camera on top; the screens show the real games |
 | `business` | render | a gaming corner with someone who runs it |
+| `play-…` (one for each experience) | render | somebody playing, from close behind, in an invented room; the screen shows the real game at that moment; for the experience gallery |
+| `live` | render | a grown-up moving in front of an ordinary laptop, the real Dance Twin on its screen in the same pose; for the live demonstration |
 | `share`, `share-…` | render | cuts of the pictures above, for link previews |
 | `logo-mark.svg`, `logo-mark-dark.svg`, `favicon.svg`, `favicon-32.png`, `icon-180.png`, `icon-512.png` | drawn | a sign without a name: a leaping player |
 

@@ -267,7 +267,7 @@ class Person:
             n = NAMES[int(v.argmax())]
             if n in ('armL', 'armR'):
                 a, b = J(n), J('fore' + n[-1])
-                hidden = (c - a) @ (b - a) / ((b - a) @ (b - a)) < 0.45
+                hidden = (c - a) @ (b - a) / ((b - a) @ (b - a)) < 0.38
             else:
                 hidden = n in ('spine', 'chest', 'clavicleL', 'clavicleR') and c[1] < neck
             if hidden:
@@ -379,6 +379,13 @@ class Person:
         for v in self.cloth.data.vertices:
             if g.weight(v.index) < w:
                 g.add([v.index], w, 'REPLACE')
+
+    def calm_shirt(self, times=10):
+        """Takes the zigzag out of the cloth where a raised arm pushes it together."""
+        m = self.cloth.modifiers.new('calm', 'SMOOTH')
+        m.factor, m.iterations = 0.5, times
+        i = self.cloth.modifiers.find('cloth')
+        self.cloth.modifiers.move(len(self.cloth.modifiers) - 1, i + 1)
 
     # ---- movement ----------------------------------------------------------------------------------
     def turned(self, pose):

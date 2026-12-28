@@ -261,6 +261,9 @@ def who(b):
             k['Roughness'].default_value, k['Specular IOR Level'].default_value = 0.8, 0.12
     if NAME in ('sport', 'centre', 'cricket') and p.cloth:
         p.hold_shirt(0.3)
+    if NAME == 'school' and p.cloth:
+        p.hold_shirt(0.6)  # or it tears at the raised arm
+        p.calm_shirt()
     thing = bat_object() if S.get('bat') else None
     sc = bpy.context.scene
     sc.render.fps = FPS
