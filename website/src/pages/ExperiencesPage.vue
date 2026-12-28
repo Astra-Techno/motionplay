@@ -235,7 +235,7 @@ dd {
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  grid-row: 1;
+  grid-row: 2;
   grid-column: 1;
   gap: clamp(24px, 2.6vw, 44px) clamp(32px, 5vw, 96px);
   align-items: end;
@@ -248,8 +248,8 @@ dd {
   grid-column: 1 / -1;
 }
 .whole h2 {
-  font-size: clamp(56px, 10vw, 180px);
-  line-height: 0.9;
+  font-size: clamp(56px, 6.6vw, 124px);
+  line-height: 1;
 }
 
 /* Wall Volley: the film to the edge of the screen, the words beside it. */
@@ -387,7 +387,7 @@ dd {
 .demos .need {
   grid-row: 1 / span 2;
   grid-column: 2;
-  color: #cbd5e1;
+  color: inherit;
   font-size: 16px;
   line-height: 1.45;
 }
@@ -395,7 +395,7 @@ dd {
   grid-row: 1 / span 2;
   grid-column: 3;
   fill: none;
-  stroke: var(--blue);
+  stroke: var(--sky);
   stroke-width: 2.2;
   transition: transform 0.2s;
 }
@@ -404,9 +404,10 @@ dd {
 }
 
 @media (min-width: 1001px) {
-  .whole .film {
-    aspect-ratio: auto !important;
-    height: clamp(620px, 58vw, 1040px);
+  /* The batter plays above the words, never behind them. */
+  .whole .says {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+    margin-top: -5vw;
   }
   /* The button stays clear of the words. */
   .whole .film-of :deep(button) {
@@ -417,13 +418,7 @@ dd {
   .whole .film-of::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      0deg,
-      var(--ink) 0%,
-      rgb(9 13 23 / 90%) 22%,
-      rgb(9 13 23 / 58%) 40%,
-      transparent 66%
-    );
+    background: linear-gradient(0deg, var(--ink) 0%, rgb(9 13 23 / 62%) 12%, transparent 30%);
     content: '';
   }
   /* As tall as the words, whatever their length. */
@@ -437,7 +432,6 @@ dd {
 }
 @media (max-width: 1000px) {
   .whole .says {
-    grid-row: 2;
     padding-top: 26px;
   }
   .whole h2 {

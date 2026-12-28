@@ -430,7 +430,7 @@ tr:hover button {
   thead {
     display: none;
   }
-  :is(table, tbody, tr, tbody th, td, .fits) {
+  :is(table, tbody, tr, tbody th, td) {
     display: block;
     width: auto;
     padding: 0;
@@ -450,6 +450,9 @@ tr:hover button {
   /* On a phone only what decides: how it is paid, and what one should have. */
   tbody td:not(:nth-child(2), .fits) {
     display: none;
+  }
+  .fits {
+    width: auto;
   }
   .fits::before {
     content: attr(data-head) ': ';

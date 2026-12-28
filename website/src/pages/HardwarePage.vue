@@ -179,6 +179,7 @@ const print = () => window.print();
   font-size: clamp(30px, 3.1vw, 50px);
 }
 .floors {
+  width: 100%;
   display: flex;
   flex-wrap: wrap;
   gap: 20px clamp(14px, 1.8vw, 32px);
@@ -206,6 +207,7 @@ const print = () => window.print();
 }
 .floors .small {
   flex: 1 0 100%;
+  max-width: none;
 }
 
 /* Each configuration on a screen of its own; the pictures are lit on one side and dark on the other. */
@@ -217,7 +219,7 @@ const print = () => window.print();
 .one > * {
   grid-area: 1 / 1;
 }
-.one .says {
+.one > .says {
   position: relative;
   z-index: 1;
 }
@@ -236,6 +238,7 @@ const print = () => window.print();
 }
 .one dl div {
   display: grid;
+  align-content: start;
   gap: 2px;
   align-content: start;
   padding-block: 14px;
@@ -277,6 +280,8 @@ const print = () => window.print();
   left: var(--gap);
   z-index: 1;
   padding: 0;
+  color: #e2e8f0;
+  text-shadow: 0 0 8px var(--ink);
 }
 @media (min-width: 1001px) {
   .station .pic :deep(img),
@@ -295,6 +300,10 @@ const print = () => window.print();
     position: absolute;
     inset: 0;
   }
+  /* The set moves to the left, clear of the words. */
+  .station .pic {
+    right: 20vw;
+  }
   .station .says {
     display: grid;
     gap: 26px;
@@ -305,7 +314,7 @@ const print = () => window.print();
   .station .pic::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(270deg, rgb(9 13 23 / 90%) 24%, transparent 46%);
+    background: linear-gradient(270deg, #0a101c 4%, rgb(10 16 28 / 70%) 20%, transparent 42%);
     content: '';
   }
 
@@ -471,6 +480,7 @@ const print = () => window.print();
 }
 .plans dl div {
   display: grid;
+  align-content: start;
   gap: 3px;
   align-content: start;
   padding-block: 14px;
@@ -504,6 +514,9 @@ const print = () => window.print();
   .legend {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
+  }
+  .plans {
+    grid-template-columns: none;
   }
 }
 
