@@ -192,6 +192,7 @@ class Built(Exception):
 def build(player=True, others=True):
     """Builds the room with the film's camera; gives the player back."""
     fresh()
+    kit.setup(W, H, 8, exposure=S['exposure'])
     kept = {}
 
     def take(out):
@@ -273,6 +274,8 @@ def who(b):
     boxes = []
     for f in range(1, LEAD + b + 1):
         pose, up, step, d = S['move'](max(0, (f - LEAD) / FPS))
+        if NAME == 'cricket':
+            pose = p.both_feet(pose)
         place = np.array(S['where']['at'], float) + left * step
         p.set(pose, f, at=tuple(place), turn=turn, up=up)
         pts = [V(v) for v in p.where.values()]

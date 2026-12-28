@@ -69,8 +69,7 @@ def player(who, pose, at, turn, up=0.0):
 
 
 def station():
-    from motion import at as moved
-    from people import cast
+    from people import cast, jump
 
     studio(4.2, power=230)
     # stand
@@ -88,8 +87,7 @@ def station():
     player_box((0, 0.0, 0.642))
     tube([(0.06, 0.1, 0.66), (0.1, 0.2, 0.8), (0.12, 0.17, 1.2)], 0.005, mat('#07080a', 0.6))
     mark(1.7, 1.3, (0.35, -1.85, 0), glow=4)
-    pose, up, _ = moved(0.95 + 0.62, [(0.95, 'jump')], high=0.30)
-    player(cast('sport_woman', top='#2f6f83', shoes='shoes02', fine=2), pose, (0.45, -1.8), 182, up)
+    player(cast('sport_woman', top='#2f6f83', shoes='shoes02', fine=2), jump(48, 58), (0.45, -1.8), 182, 0.17)
     seen('config-station', 4.3, (0.12, -0.75, 1.02), (0.45, -1.8))
 
 
@@ -180,7 +178,7 @@ def mega():
     made(rack, at=(w / 2 + 1.15, 0.5, 0), turn=-10)
     mark(3.2, 2.0, (0.6, -2.7, 0), glow=4, line=0.02)
     p = cast('navy_man', top='#e6ebf2', legs='#1a2130', hair='short04', fine=2)
-    player(p, bat(), (0.95, -2.7), 236)
+    player(p, p.both_feet(bat()), (0.95, -2.7), 236)
     bat_in_hands(bat_object(), p, (0.30, 0.55, 0.80), 236)
     seen('config-mega', 9.6, (0.35, -0.9, 1.92), (0.95, -2.7))
 
