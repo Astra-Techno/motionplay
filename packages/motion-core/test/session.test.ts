@@ -40,6 +40,24 @@ describe('GameSession', () => {
     expect(new Play().run(3000, 'stand_still', 'right').phase).toBe('ready');
   });
 
+  it('counts a hand that is up while the player is measured, and starts right after', () => {
+    const session = new GameSession({ roundMs: 10_000 });
+    const run = (ms: number, hint: BodyHint, up: boolean): SessionView => {
+      let v = session.getView();
+      const hand = up ? ('right' as const) : null;
+      const body = hint === 'ok' ? { raised: hand } : { raised: null, raising: hand };
+      for (let t = 0; t < ms; t += 20) v = session.update({ hint, ...body }, 20);
+      return v;
+    };
+    expect(run(700, 'stand_still', true)).toMatchObject({ phase: 'ready', hold: 0.7 });
+    expect(run(280, 'ok', true).phase).toBe('ready');
+    expect(run(40, 'ok', true).phase).toBe('countdown');
+    session.reset();
+    run(500, 'stand_still', false);
+    expect(run(3000, 'stand_still', true)).toMatchObject({ phase: 'ready', hold: 1 });
+    expect(run(20, 'ok', true).phase).toBe('countdown');
+  });
+
   it('pauses when the player leaves and continues the same round', () => {
     const p = new Play().start();
     p.run(4000);

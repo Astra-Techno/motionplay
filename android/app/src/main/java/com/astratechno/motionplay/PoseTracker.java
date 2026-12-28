@@ -182,6 +182,9 @@ final class PoseTracker {
     private long lastTimestampMs = -1;
     private long seq;
     private boolean modelReady;
+    /** Any thread. No timing before this; a page that went away cannot hold it up for long. */
+    private volatile long busyUntilMs;
+    private static final long PAGE_BUSY_MOST_MS = 15_000;
 
     PoseTracker(Context context, LifecycleOwner owner, Listener listener) {
         this.context = context.getApplicationContext();
@@ -222,6 +225,22 @@ final class PoseTracker {
                         "The camera could not be opened.", null));
             }
         }, ContextCompat.getMainExecutor(context));
+    }
+
+    /** Any thread. Loads the model with the camera closed, so the first game finds it ready. */
+    void warm() {
+        if (worker.isShutdown()) return;
+        worker.execute(() -> {
+            if (!modelReady) loadModel();
+        });
+    }
+
+    /**
+     * Any thread. The page builds a scene now, which slows the graphics chip and the processor by
+     * turns: timing the model on both would pick the wrong one, and keep it.
+     */
+    void pageBusy(boolean on) {
+        busyUntilMs = on ? SystemClock.elapsedRealtime() + PAGE_BUSY_MOST_MS : 0;
     }
 
     /** Main thread. Closes the camera; the model stays loaded for the next game. */
@@ -741,6 +760,7 @@ final class PoseTracker {
     /** GPU, then CPU, on frames with a body; then keep the faster one. */
     private void benchmark(double ms, int bodiesSeen) {
         if (phase == Phase.DONE || bodiesSeen == 0) return;
+        if (SystemClock.elapsedRealtime() < busyUntilMs) return;
         phaseFrames++;
         switch (phase) {
             case GPU_WARM:

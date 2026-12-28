@@ -31,6 +31,8 @@ vi.mock('../../packages/game-kit/src/stage', async (original) => ({
       },
       engineKind: 'webgl2',
       setLoading() {},
+      setInRound() {},
+      whenDrawn: () => Promise.resolve(),
       onFrame: () => () => {},
       setTrackingHz() {},
       getFps: () => 12,
@@ -187,8 +189,12 @@ describe('the game page inside the app', () => {
     app.provide(APP_INFO, { games: [game] } as never);
     app.mount(el);
     unmount.push(() => app.unmount());
-    await vi.advanceTimersByTimeAsync(50);
+    // The camera does not wait for the game: the page has not even loaded it yet.
+    expect(el.querySelector('[data-testid="status-allow"]')).not.toBeNull();
+    expect(sent.filter((m) => m['t'] === 'busy')).toEqual([{ t: 'busy', on: true }]);
     expect(sent.map((m) => m['t'])).toContain('start');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(sent.filter((m) => m['t'] === 'busy').at(-1)).toEqual({ t: 'busy', on: false });
     let seq = 0;
     const pose = () =>
       receive({

@@ -114,6 +114,15 @@ const slowLostMs = 1200;
 /** A camera that is quick otherwise may be silent this long (a game loads) before it is "slow". */
 const hitchMs = 1500;
 
+/** Standing as they are right now, before the pose is measured. */
+const standingAt = (t: Torso): StandingPose => ({
+  shoulderX: t.shoulders.x,
+  shoulderY: t.shoulders.y,
+  hipX: t.hips.x,
+  hipY: t.hips.y,
+  torso: t.length,
+});
+
 export interface BodyMotionOptions {
   readonly config?: Partial<BodyConfig>;
   /** Flip x so the player's right is screen right (default true; cameras are unmirrored). */
@@ -284,6 +293,8 @@ export class BodyMotion {
     if (!this.standing) {
       this.state = {
         ...this.idle(timestampMs, 'stand_still'),
+        // Nobody has to wait for the measurement: a hand that is up already counts.
+        raising: this.findRaised(detection, standingAt(seen)).first,
         readyProgress: this.still.progress,
         trouble: this.still.trouble(timestampMs, this.paceMs()),
         ...(this.dancing ? { skeleton: this.skeleton.update(detection, timestampMs, true) } : {}),

@@ -237,6 +237,18 @@ describe('BodyMotion', () => {
     expect(s.play(600, () => null).raised).toBeNull();
   });
 
+  it('sees a hand go up while the pose is still measured, and measures on', () => {
+    const s = new Session();
+    expect(s.play(200, () => ({}))).toMatchObject({ hint: 'stand_still', raising: null });
+    const up = s.play(300, () => ({ right: 1, aim: 'up' }));
+    expect(up).toMatchObject({ hint: 'stand_still', raised: null, raising: 'right' });
+    expect(s.play(500, () => ({ right: 1, aim: 'up' }))).toMatchObject({
+      hint: 'ok',
+      raised: 'right',
+    });
+    expect(s.play(300, () => ({})).raised).toBeNull();
+  });
+
   it('gives a small child the same room for a raised hand as a grown-up', () => {
     /** The widest angle from straight up at which a straight arm still counts, in degrees. */
     const widest = (player: Player): number => {

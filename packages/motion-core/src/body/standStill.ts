@@ -1,5 +1,5 @@
 /**
- * "Hold still": measures the player's standing pose from about a second of readings. Pure.
+ * "Hold still": measures the player's standing pose from most of a second of readings. Pure.
  *
  * A phone may give 30 readings a second or two, late and unevenly, and it may shake a little. So:
  * - Only the time between readings that agree counts, and a long gap counts as a short one: slow

@@ -5,6 +5,9 @@ import { describeCamera, quickSource, type CameraFacts } from '../input/cameraSt
 import { getNativeLink, isNativeApp, type PhoneLinkMessage } from '../input/nativeApp';
 import { getActiveConnection } from '../transport/activeConnection';
 
+/** The menu is drawn first. */
+const WARM_AFTER_MS = 600;
+
 export function useCameraState() {
   const inApp = isNativeApp();
   const link = shallowRef<PhoneLinkMessage | null>(null);
@@ -36,6 +39,9 @@ export function useCameraState() {
         }),
       );
       app.send({ t: 'linkState' }); // answers only on a device that waits for a phone
+      // The camera stays closed: only the model is loaded, which takes seconds on a phone.
+      const warm = setTimeout(() => app.send({ t: 'warm' }), WARM_AFTER_MS);
+      stops.push(() => clearTimeout(warm));
       return;
     }
     const phone = getActiveConnection();

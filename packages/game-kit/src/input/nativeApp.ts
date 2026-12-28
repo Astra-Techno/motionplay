@@ -7,6 +7,10 @@
  *   page -> app  {"t":"hello","v":1}            first message; lets the app answer
  *                {"t":"start","task":"body"}    open the camera and track
  *                {"t":"stop"}                   close the camera
+ *                {"t":"warm"}                   load the body model, with the camera closed: a game
+ *                                               is about to be chosen
+ *                {"t":"busy","on"}              the page builds its scene: a bad moment to time the
+ *                                               model on the GPU and the CPU
  *                {"t":"report",...}             game numbers for the app's debug overlay
  *                {"t":"say","id","text","lang"}  speak (text to speech)
  *                {"t":"listen","id","lang","ms"} listen once (speech recognition)

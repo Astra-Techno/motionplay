@@ -135,6 +135,37 @@ body {
   background: #ff9aa6;
 }
 
+/* Buttons that go again as soon as the game is there would only flash; a slow start needs them. */
+.hud.early {
+  animation: hud-late 1ms 4s both;
+}
+@keyframes hud-late {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* The game's picture while its scene is built: the same one as in the menu, so nothing flashes. */
+.game-cover {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  pointer-events: none;
+}
+.game-cover img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.game-cover-leave-active {
+  transition: opacity 0.35s ease;
+}
+.game-cover-leave-to {
+  opacity: 0;
+}
+
 .stage-canvas {
   width: 100%;
   height: 100%;

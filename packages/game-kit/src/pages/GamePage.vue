@@ -88,11 +88,39 @@ let stopLinkWatch: (() => void) | null = null;
 const canvas = ref<HTMLCanvasElement | null>(null);
 /** Hidden-but-rendered home for the camera video so the browser keeps delivering frames. */
 const cameraSink = ref<HTMLElement | null>(null);
-const state = ref<'loading' | 'starting' | 'running' | 'error'>('loading');
+/** The camera starts beside the game's scene, not after it: both take their time on a phone. */
+const cameraState = ref<'starting' | 'running' | 'error'>('starting');
+/** The game's code is here and its scene is built. */
+const built = ref(false);
+/** The 3D view or the game itself failed. */
+const broken = ref(false);
+const state = computed(() =>
+  broken.value ? 'error' : !built.value ? 'loading' : cameraState.value,
+);
 const errorText = ref('');
 /** False when the 3D view or the game itself failed: starting the camera again would not help. */
-const canRetry = ref(false);
+const canRetry = computed(() => built.value && !broken.value);
 const hint = ref<BodyState['hint']>('no_body');
+/**
+ * What the screens say. Measuring takes less than a second and a raised hand counts meanwhile, so
+ * somebody who has just been found is asked to raise it at once. "Hold still" comes only when it
+ * takes longer than that.
+ */
+const shownHint = ref<BodyState['hint']>('no_body');
+const QUIET_MEASURE_MS = 1200;
+let measuringSince: number | null = null;
+function setHint(now: BodyState['hint']): void {
+  hint.value = now;
+  if (now !== 'stand_still') measuringSince = null;
+  else measuringSince ??= performance.now();
+  const quiet =
+    measuringSince !== null &&
+    performance.now() - measuringSince < QUIET_MEASURE_MS &&
+    (round.value.phase === 'ready' || round.value.phase === 'finished');
+  shownHint.value = quiet ? 'ok' : now;
+}
+/** The game's picture stays on top until its scene can be drawn whole. */
+const covered = ref(true);
 const readyProgress = ref(0);
 const scoreLabel = shallowRef<GameDefinition['scoreName']>();
 const cardOnLeft = ref(false);
@@ -121,7 +149,7 @@ const secondsLeft = computed(() =>
 const prompt = computed(() =>
   state.value === 'running' &&
   !phoneDown.value &&
-  hint.value === 'ok' &&
+  shownHint.value === 'ok' &&
   !(autoResume && round.value.phase === 'paused')
     ? describePhase(round.value.phase, keyboard !== null)
     : null,
@@ -143,7 +171,7 @@ const hintText = computed(() => {
       ? 'Paused · Return to your starting spot or choose Find me again.'
       : 'Paused · Let the other person step aside, then return to your spot.';
   if (autoResume && overlay.value && round.value.phase === 'paused') return '';
-  return describeHint(hint.value);
+  return describeHint(shownHint.value);
 });
 
 /** The bar and the reason beside every "hold still". */
@@ -158,7 +186,7 @@ let stopTest: (() => void) | null = null;
 const flat = ref(false);
 function updateHelp(body: BodyState): void {
   const linked = phoneLink.value?.state !== 'lost' && !phoneDown.value; // else that is the reason
-  const on = !keyboard && linked && state.value === 'running' && body.hint !== 'ok';
+  const on = !keyboard && linked && state.value === 'running' && shownHint.value !== 'ok';
   const progress = on && body.hint === 'stand_still' ? body.readyProgress : null;
   const trouble = flat.value ? 'flat' : (body.trouble ?? null);
   // The device knows better why it is slow than the readings do.
@@ -180,7 +208,7 @@ const setupPicture = computed(
     !startHeld.value &&
     state.value === 'running' &&
     (round.value.phase === 'ready' || round.value.phase === 'paused') &&
-    hint.value !== 'ok',
+    shownHint.value !== 'ok',
 );
 let viewOn = false;
 let stopAppWatch: (() => void) | null = null;
@@ -386,7 +414,8 @@ function applyPlayerLock(): void {
 }
 watch(
   () => round.value.phase,
-  () => {
+  (phase) => {
+    stage?.setInRound(['countdown', 'playing', 'paused'].includes(phase));
     applyPlayerLock();
     if (camera) diagLog('player_lock', { ...camera.getPlayerLock(), phase: round.value.phase });
   },
@@ -417,8 +446,8 @@ function errorMessage(err: unknown): string {
 async function startCamera(): Promise<void> {
   if (!source) return;
   if (source === 'keyboard') {
-    hint.value = 'ok';
-    state.value = 'running';
+    setHint('ok');
+    cameraState.value = 'running';
     return;
   }
   camera?.stop();
@@ -440,16 +469,16 @@ async function startCamera(): Promise<void> {
       return;
     }
     errorText.value = errorMessage(err);
-    state.value = 'error';
+    cameraState.value = 'error';
     return;
   }
   phone.watch();
   camera = c;
   c.setBattingSide(battingSide);
   applyPlayerLock();
-  state.value = 'starting';
+  cameraState.value = 'starting';
   c.subscribe((frame) => {
-    hint.value = scripted?.hint ?? frame.state.hint;
+    setHint(scripted?.hint ?? frame.state.hint);
     readyProgress.value = frame.state.readyProgress;
     updateHelp(bodyState());
     test.note(frame);
@@ -460,12 +489,12 @@ async function startCamera(): Promise<void> {
     await c.start();
     if (disposed || camera !== c) return;
     attachVideo(c);
-    state.value = 'running';
+    cameraState.value = 'running';
   } catch (err) {
     if (disposed || camera !== c) return;
     errorText.value = errorMessage(err);
     if (inApp && err instanceof WebcamTrackingError && err.code === 'no_camera') offerPhone();
-    state.value = 'error';
+    cameraState.value = 'error';
   }
 }
 
@@ -483,7 +512,7 @@ function watchPhoneLink(): void {
       m.state === 'connected' &&
       before !== 'connected' &&
       needPhone.value &&
-      state.value === 'error'
+      cameraState.value === 'error'
     )
       void startCamera();
   });
@@ -536,12 +565,12 @@ function updateHud(): void {
   recording.value = isRemoteLogOn();
   const body = bodyState();
   feetHidden.value = body.joints !== null && !feetVisible(body);
-  if (!keyboard) hint.value = body.hint; // also changes when results stop arriving
+  if (!keyboard) setHint(body.hint); // also changes when results stop arriving
   updateHelp(body);
   wantView(
     state.value === 'running' &&
       !['countdown', 'playing'].includes(round.value.phase) &&
-      (hint.value !== 'ok' || previewTarget.value !== null),
+      (shownHint.value !== 'ok' || previewTarget.value !== null),
   );
   if (show.on) runShow(body);
   if (camera) {
@@ -794,6 +823,22 @@ const isControl = (target: EventTarget | null): boolean =>
 const onKeyUp = (e: KeyboardEvent): void => keyboard?.release(e.code);
 const onBlur = (): void => keyboard?.leave(round.value.phase);
 
+/** The scene shows after this long even when something in it is still on its way. */
+const COVER_MOST_MS = 2500;
+/** No game: no camera either. */
+function fail(text: string): void {
+  if (disposed) return;
+  tellBusy(false);
+  camera?.stop();
+  camera = null;
+  errorText.value = text;
+  broken.value = true;
+}
+/** The app compares its two ways to follow a body only once this page has built its scene. */
+function tellBusy(on: boolean): void {
+  if (inApp && source === 'webcam') getNativeLink()?.send({ t: 'busy', on });
+}
+
 onMounted(async () => {
   const el = canvas.value;
   if (!el) return;
@@ -806,6 +851,11 @@ onMounted(async () => {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onHidden);
+  watchPhoneLink();
+  watchApp();
+  stopTest = test.listen(inApp && source === 'webcam' ? getNativeLink() : null);
+  tellBusy(true);
+  void startCamera();
   try {
     const graphics = currentGraphics(route.query['graphics']);
     const s = await createStage(el, {
@@ -823,20 +873,20 @@ onMounted(async () => {
     stage = s;
   } catch (err) {
     console.error('[game] stage failed', err);
-    errorText.value = 'Your browser could not start the 3D view.';
-    state.value = 'error';
+    fail('Your browser could not start the 3D view.');
     return;
   }
   try {
     await startGame(stage);
   } catch (err) {
     console.error(`[game] ${entry.id} failed to start`, err);
-    errorText.value = 'This game could not start. Reload the page to try again.';
-    state.value = 'error';
+    fail('This game could not start. Reload the page to try again.');
     return;
   }
   if (disposed) return;
-  canRetry.value = true;
+  built.value = true;
+  tellBusy(false);
+  void stage.whenDrawn(COVER_MOST_MS).then(() => (covered.value = false));
   timer = setInterval(updateHud, 250);
   if (import.meta.env.DEV && route.query['e2e'] === '1') {
     void import('../dev/gameHook').then(({ installBodyHook }) => {
@@ -866,10 +916,6 @@ onMounted(async () => {
       });
     });
   }
-  watchPhoneLink();
-  watchApp();
-  stopTest = test.listen(inApp && source === 'webcam' ? getNativeLink() : null);
-  await startCamera();
 });
 
 onBeforeUnmount(() => {
@@ -884,6 +930,7 @@ onBeforeUnmount(() => {
   wantView(false);
   stopAppWatch?.();
   stopTest?.();
+  if (!built.value) tellBusy(false);
   phone.stop();
   camera?.stop();
   // The phone stays connected for the next game; "Change camera" ends it.
@@ -912,13 +959,20 @@ onBeforeUnmount(() => {
       data-testid="stage-canvas"
       :aria-label="entry.title"
     ></canvas>
+    <Transition name="game-cover">
+      <div v-if="covered && state !== 'error'" class="game-cover" aria-hidden="true">
+        <!-- The small one is on the menu's shelf already, so there is a picture from the start. -->
+        <img v-if="entry.coverSmall" :src="entry.coverSmall" decoding="sync" alt="" />
+        <img v-if="entry.cover" :src="entry.cover" decoding="sync" alt="" />
+      </div>
+    </Transition>
     <component
       :is="overlay"
       v-if="overlay && state === 'running' && !phoneDown"
       :source="source"
       :phase="round.phase"
       :remaining="round.remainingMs"
-      :hint="hint"
+      :hint="shownHint"
       :progress="readyProgress"
       :feet-hidden="feetHidden"
       :panel="panel"
@@ -953,7 +1007,11 @@ onBeforeUnmount(() => {
         />
       </svg>
     </button>
-    <div ref="hud" class="hud" :class="{ collapsed: compactHud && !controlsOpen }">
+    <div
+      ref="hud"
+      class="hud"
+      :class="{ collapsed: compactHud && !controlsOpen, early: state === 'loading' && !keyboard }"
+    >
       <template v-if="show.on">
         <button
           class="small-button stop"
@@ -1082,7 +1140,7 @@ onBeforeUnmount(() => {
     </div>
     <TrackingTest v-if="!keyboard && trackingTestShown && state === 'running'" :lines="testLines" />
     <p
-      v-if="cameraProblem && hint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
+      v-if="cameraProblem && shownHint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
       class="camera-notice"
       data-testid="camera-notice"
       role="status"
@@ -1219,7 +1277,7 @@ onBeforeUnmount(() => {
       v-else-if="hintText && !(overlay && round.phase === 'ready')"
       class="banner"
       data-testid="body-hint"
-      :data-hint="hint"
+      :data-hint="shownHint"
       role="status"
     >
       {{ hintText }}
