@@ -1,0 +1,47 @@
+<?php
+declare(strict_types=1);
+
+namespace Site;
+
+/** Nothing is kept longer than the privacy page says. Runs by itself, and by bin/tidy.php. */
+final class Retention
+{
+    /** Now and then, after an answer has gone out. */
+    public static function sometimes(): void
+    {
+        if (random_int(1, 50) === 1) {
+            self::run();
+        }
+    }
+
+    /** @return array<string,int> what was deleted */
+    public static function run(): array
+    {
+        $out = [];
+        $months = (int) Settings::get('leads.keepMonths');
+        if ($months > 0) {
+            // Customers stay, and whoever accepted a quotation or has a demo ahead; everybody else goes when nothing has happened for that long.
+            $out['enquiries'] = Db::run(
+                "DELETE FROM enquiries WHERE spam = 0 AND stage <> 'won' AND updated_at < ? AND (follow_up_on IS NULL OR follow_up_on < ?)
+                 AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.enquiry_id = enquiries.id AND q.state = 'accepted')
+                 AND NOT EXISTS (SELECT 1 FROM demos d WHERE d.enquiry_id = enquiries.id AND d.state = 'planned' AND d.starts_at > ?)",
+                [gmdate('Y-m-d H:i:s', strtotime("-$months months")), gmdate('Y-m-d'), Db::now()],
+            )->rowCount();
+        }
+        $out['spam'] = Db::run(
+            'DELETE FROM enquiries WHERE spam = 1 AND updated_at < ?',
+            [Db::now(-DAY * max(1, (int) Settings::get('leads.keepSpamDays')))],
+        )->rowCount();
+        $out['top10'] = Db::run(
+            'DELETE FROM top10 WHERE created_at < ?',
+            [Db::now(-7 * DAY * max(1, (int) Settings::get('top10.keepWeeks')))],
+        )->rowCount();
+        $out['mails'] = Db::run("DELETE FROM mails WHERE state IN ('sent', 'off') AND created_at < ?", [Db::now(-90 * DAY)])->rowCount();
+        $out['audit'] = Db::run('DELETE FROM audit WHERE created_at < ?', [gmdate('Y-m-d H:i:s', strtotime('-24 months'))])->rowCount();
+        Db::run('DELETE FROM limits WHERE ends_at < ?', [time()]);
+        Db::run('DELETE FROM top10_used WHERE ends_at < ?', [time() - HOUR]);
+        Db::run('DELETE FROM sessions WHERE ends_at < ?', [Db::now()]);
+        Db::run('DELETE FROM user_links WHERE ends_at < ?', [Db::now()]);
+        return $out;
+    }
+}

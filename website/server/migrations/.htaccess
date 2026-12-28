@@ -1,0 +1,7 @@
+# This folder is private. It belongs OUTSIDE the public folder; this is only a second lock.
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Deny from all
+</IfModule>
