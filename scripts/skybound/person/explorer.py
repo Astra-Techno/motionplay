@@ -11,12 +11,12 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+import locks
 import man
 from human import B, faces
 from kitbag import carry, dots, noise, rgb, smooth
 from man import MIX as PLAIN
 from man import NAMES, build, joined
-from paint import hair
 
 MIX = {
     **PLAIN,
@@ -573,8 +573,11 @@ BOOTS = (0.95, 0.78, 0.6)
 BONE = 'pack'  # the bag has a bone of its own, so that it can swing a little
 
 
-def mane(n):
-    return hair(n, (0.12, 0.078, 0.05))
+HAIR = (0.168, 0.113, 0.072)
+
+
+def mane(_):
+    return locks.picture(HAIR)
 
 
 def placed(uv, k):
@@ -620,6 +623,11 @@ def finish(out, name, run, parts, J, toe, kn, cloth, sleeve):
         J = np.concatenate([J, [[0, 1.47, -0.12]]])
         for q in parts.values():
             q['w'] = np.pad(q['w'], ((0, 0), (0, 1)))
+        parts['hair'], scalp = locks.grow(parts['skin']['p'], at(J, 'head'))
+        crown = locks.cap(scalp, parts['skin']['p'])
+        for q in (parts['hair'], crown):
+            q['w'] = np.zeros((len(q['p']), len(man.NAMES)))
+            q['w'][:, NAMES.index('head')] = 1
         coat = dyed([(S, green), (T, khaki)], 1024)
         cuff = dyed([(C, green)], 1024)
         wear = {}
@@ -634,7 +642,7 @@ def finish(out, name, run, parts, J, toe, kn, cloth, sleeve):
         weigh(bag, bag_w)
         wear['gear'] = bag
         order = ['shoes', 'skin', 'face', 'eyes', 'hair', 'brows', 'lashes']
-        share = {'skin': 0.35, 'face': 0.42, 'shoes': 0.4, 'hair': 0.8, 'lashes': 0.5}
+        share = {'skin': 0.35, 'face': 0.36, 'shoes': 0.4, 'lashes': 0.5}
         worn = lambda i: [
             copy(o, min(1, FACES[k][i] / triangles(o)), k) for k, o in wear.items()
         ]  # noqa: E731
@@ -646,20 +654,26 @@ def finish(out, name, run, parts, J, toe, kn, cloth, sleeve):
         m['ao'] = np.where(
             kit, np.maximum(m['ao'], 0.05) ** 0.35, np.where(soft, np.maximum(m['ao'], 0.42), m['ao'])
         )
+        under = np.isin(m['tag'], ['skin', 'face'])
+        m['ao'] = np.where(under, np.maximum(m['ao'], 0.4), m['ao'])
+        # Hair is lit as one soft shape, darker at the roots.
+        tuft = np.nonzero(m['tag'] == 'hair')[0]
+        i = cKDTree(parts['hair']['p']).query(m['p'][tuft])[1]
+        m['n'][tuft], m['ao'][tuft] = parts['hair']['n'][i], parts['hair']['ao'][i]
         m['flap'] = np.zeros(len(m['p']))
         i = np.nonzero(kit)[0]
         points = np.array([v.co[:] for v in bag.data.vertices])
         m['flap'][i] = loose[cKDTree(points).query(m['p'][i])[1]]
-        thin = {'shoes': 0.08, 'skin': 0.06, 'face': 0.12, 'hair': 0.12}
-        low = man.extract(worn(1) + joined(parts, ['shoes', 'skin', 'face', 'hair'], thin))
+        thin = {'shoes': 0.08, 'skin': 0.06, 'face': 0.12, 'hair': 0.2}
+        low = man.extract(worn(1) + joined({**parts, 'hair': crown}, ['shoes', 'skin', 'face', 'hair'], thin))
         man.glb(m, J, f'{out}/{name}.glb', low)
-        save(out, name, parts, coat, cuff, bag_picture)
+        save(out, name, parts, scalp, coat, cuff, bag_picture)
     finally:
         man.PLACE = before[0]
         man.BONES[:], man.NAMES[:] = before[1], before[2]
 
 
-def save(out, name, parts, coat, cuff, bag_picture, size=2048):
+def save(out, name, parts, scalp, coat, cuff, bag_picture, size=2048):
     a = man.atlas(
         size, parts, coat=lambda: coat.astype(np.float32), hairdo=FIGURE['hairdo'], locks=mane, boots=BOOTS
     )
@@ -668,6 +682,9 @@ def save(out, name, parts, coat, cuff, bag_picture, size=2048):
         b = Image.fromarray((np.clip(b, 0, 1) * 255 + 0.5).astype('u1')).resize((w, h), Image.LANCZOS)
         a[y : y + h, x : x + w, :3] = np.asarray(b) / 255
         a[y : y + h, x : x + w, 3] = 1
+    for k in ('face', 'skin'):
+        x, y, w, h = (int(round(q * size)) for q in PLACE[k])
+        a[y : y + h, x : x + w] = locks.shaved(a[y : y + h, x : x + w], parts[k], scalp, HAIR)
     hi = Image.fromarray((a * 255 + 0.5).astype('u1'))
     hi.save(f'{out}/{name}.webp', quality=86, method=6, exact=True)
     hi.resize((size // 2,) * 2, Image.BOX).save(f'{out}/{name}-small.webp', quality=84, method=6, exact=True)
