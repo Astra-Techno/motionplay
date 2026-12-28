@@ -86,8 +86,8 @@ def film(name, folder, first, count, poster=None, cx=0.5, cy=0.5, melt=18):
 def still(name, im, size=None, cx=0.5, cy=0.5):
     im = im if isinstance(im, Image.Image) else Image.open(im)
     w, h = size or im.size
-    webp(fit(im, w, h, cx, cy), MEDIA / f'{name}.webp', 82, 420_000)
-    webp(fit(im, 800, round(800 * h / w), cx, cy), MEDIA / f'{name}-800.webp', 80, 120_000)
+    webp(fit(im, w, h, cx, cy), MEDIA / f'{name}.webp', 88, 330_000)
+    webp(fit(im, 800, round(800 * h / w), cx, cy), MEDIA / f'{name}-800.webp', 84, 90_000)
 
 
 def hero(folder, melt=30, poster=None):
