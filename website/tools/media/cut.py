@@ -113,8 +113,9 @@ def calm(cut, w):
     return lambda im: Image.fromarray((np.asarray(cut(im)).astype(np.float32) * k + 0.5).astype('u1'))
 
 
-def reel(folders, melt=9):
-    """The scenes one after another; each melts into the next, and the last one into the first."""
+def reel(folders, melt=9, start=41):
+    """The scenes one after another; each melts into the next, and the last one into the first. The film begins at
+    the picture that `first` made the poster of (the six), so that nothing jumps when it starts."""
     scenes = [pictures(f) for f in folders]
     for name, cut, w, h, most in (('hero', WIDE, 1920, 1080, 4.8e6), ('hero-tall', HIGH, 900, 1200, 2.4e6)):
         out = []
@@ -127,7 +128,7 @@ def reel(folders, melt=9):
                     t = (k + 1) / (melt + 1)
                     im = Image.blend(cuts[i - 1](Image.open(before[len(before) - melt + k])), im, t * t * (3 - 2 * t))
                 out.append(im)
-        encode(out, MEDIA / f'{name}.mp4', w, h, most)
+        encode(out[start:] + out[:start], MEDIA / f'{name}.mp4', w, h, most)
 
 
 def first(picture):
