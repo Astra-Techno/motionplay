@@ -8,6 +8,9 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      'website/dist-private/**',
+      'website/.prerender/**',
+      'website/public/tracking/**',
       'android/app/src/main/assets/**',
       'android/**/build/**',
       'apps/web/public/wasm/**',

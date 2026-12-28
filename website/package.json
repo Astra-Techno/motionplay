@@ -1,0 +1,13 @@
+{
+  "name": "@mp/website",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The public website. Uses the packages of the repo root; it is no npm workspace, so the Android app's lockfile and build stay as they are.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && node tools/build.mjs",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
+  }
+}

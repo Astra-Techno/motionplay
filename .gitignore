@@ -21,3 +21,8 @@ logs/
 .claude-flow/
 .swarm/
 __pycache__/
+
+# Website: built files, and the tracker's files copied from apps/web/public
+website/dist*/
+website/.prerender/
+website/public/tracking/

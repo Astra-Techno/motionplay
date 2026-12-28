@@ -11,3 +11,6 @@ android/.gradle
 apps/web/src/games/skybound/art/run.json
 scripts/skybound/person/run-recording.json
 apps/web/src/games/skybound/art/run-woman.json
+website/dist-private
+website/.prerender
+website/public/tracking

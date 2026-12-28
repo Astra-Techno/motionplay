@@ -65,3 +65,9 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 
 - Fonts: Lilita One and two cuts of Anek Tamil Bold (Latin and Tamil letters), the same unchanged files as above, copied with their licence files into `apps/web/src/games/brain-jump/art/fonts/`.
 - Moti is Dance Twin's own character in other colours, and two of Dance Twin's synthesized instruments play the chimes (above). The school yard is built in code (`stage.ts`), the slates and kolams are painted in code (`paint.ts`), and the small pictures are drawn by us (`ThingPicture.vue`, `drawings.ts`). The menu covers are pictures of the game's own scene. There are no voice recordings yet.
+
+## Website
+
+- Fonts, unchanged Google Fonts web cuts downloaded 2026-12-28, all under the SIL Open Font License 1.1: Space Grotesk by Florian Karsten (Latin), Inter by Rasmus Andersson (Latin) and Anek Tamil by Ek Type (Tamil). Files and licences are in `website/src/assets/fonts/`. Space Grotesk and Inter are the fonts of the owner's website plan.
+- The films in `website/media/` are recorded from the games themselves by `website/tools/capture.mjs`; the drawn player, rooms and small pictures are our own, made in code.
+- The body tracker is the same MediaPipe build and model that the games use.
