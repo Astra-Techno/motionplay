@@ -1,0 +1,108 @@
+/** The brand, contact and other settings: baked in by the build, then freshened by the server. */
+import { reactive } from 'vue';
+import { site } from '../site.config';
+import type { Lang, Local } from './i18n';
+
+export const currencies = ['INR', 'USD', 'GBP', 'EUR', 'AUD'] as const;
+export type Currency = (typeof currencies)[number];
+export type Money = Partial<Record<Currency, Record<string, Record<string, number>>>>;
+
+export interface SiteSettings {
+  brand: {
+    name: string;
+    logo: string | null;
+    domain: string;
+    tagline: Local<string>;
+    colours: { accent: string; accent2: string };
+  };
+  company: { name: string; founder: string; place: Local<string> };
+  contact: { email: string; phone: string; whatsapp: string };
+  social: Record<'linkedin' | 'youtube' | 'instagram' | 'facebook' | 'x', string>;
+  currency: Currency;
+  download: { url: string; version: string; preview: boolean };
+  hiddenCategories: string[];
+  calculator: Money;
+  packages: Partial<Record<'station' | 'arena' | 'mega', Record<string, string>>>;
+  clips: { file: string; poster: string; words: Local<string> }[];
+}
+
+type Plain = Record<string, unknown>;
+const plain = (v: unknown): v is Plain => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * Lays an answer over the settings. Only parts that exist and are of the same kind count, and an
+ * empty text means "not set"; so a strange answer can never break a page. Pure.
+ */
+export function layOver<T>(base: T, over: unknown, open = false): T {
+  if (!plain(base) || !plain(over)) return base;
+  const out: Plain = { ...base };
+  for (const [key, value] of Object.entries(over)) {
+    if (key === '__proto__' || value === '' || value === undefined) continue;
+    const now = out[key];
+    if (now === undefined) {
+      if (open && ['string', 'number', 'object'].includes(typeof value)) out[key] = value;
+    } else if (now === null || value === null) {
+      if (key === 'logo' && (value === null || typeof value === 'string')) out[key] = value;
+    } else if (plain(now))
+      out[key] = layOver(now, value, open || key === 'calculator' || key === 'packages');
+    else if (Array.isArray(now) ? Array.isArray(value) : typeof now === typeof value)
+      out[key] = value;
+  }
+  return out as T;
+}
+
+const colour = (c: string, other: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : other);
+const own = (address: string) => /^\/(?!\/)[\w./-]+$/.test(address);
+const link = (address: string) => address === '' || /^https:\/\//.test(address) || own(address);
+
+/** What came from outside is only used where it cannot do harm. Pure. */
+export function safe(s: SiteSettings): SiteSettings {
+  const social = Object.fromEntries(
+    Object.entries(s.social).map(([k, v]) => [k, /^https:\/\//.test(v) ? v : '']),
+  ) as SiteSettings['social'];
+  return {
+    ...s,
+    brand: {
+      ...s.brand,
+      logo: s.brand.logo && own(s.brand.logo) ? s.brand.logo : null,
+      domain: s.brand.domain.replace(/^https?:\/\/|\/+$/g, ''),
+      colours: {
+        accent: colour(s.brand.colours.accent, site.brand.colours.accent),
+        accent2: colour(s.brand.colours.accent2, site.brand.colours.accent2),
+      },
+    },
+    contact: { ...s.contact, whatsapp: s.contact.whatsapp.replace(/\D/g, '') },
+    social,
+    currency: currencies.includes(s.currency) ? s.currency : 'INR',
+    download: { ...s.download, url: link(s.download.url) ? s.download.url : '' },
+  };
+}
+
+export const settings: SiteSettings = reactive(safe(structuredClone(site)));
+
+/** Asks the server once. Without an answer the baked values stay, silently. */
+export async function freshen(): Promise<void> {
+  if (__PRIVATE__) return;
+  try {
+    const answer = await fetch('/api/settings', { headers: { Accept: 'application/json' } });
+    if (!answer.ok || !answer.headers.get('content-type')?.includes('json')) return;
+    Object.assign(settings, safe(layOver(structuredClone(site), await answer.json())));
+    paint();
+  } catch {
+    /* No server, or offline. */
+  }
+}
+/** Brand colours from the settings, over those in style.css. */
+export function paint(): void {
+  const { accent, accent2 } = settings.brand.colours;
+  document.documentElement.style.setProperty('--blue', accent);
+  document.documentElement.style.setProperty('--sky', accent2);
+}
+
+/** The site's own address, or '' while there is none. */
+export const address = (): string => (settings.brand.domain ? `https://${settings.brand.domain}` : '');
+export const companyName = (): string => settings.company.name || settings.brand.name;
+/** `{brand}` and `{company}` in the words become the names of today. */
+export const named = (text: string): string =>
+  text.replaceAll('{brand}', settings.brand.name).replaceAll('{company}', companyName());
+export const inWords = (text: Local<string>, lang: Lang): string => text[lang] || text.en;

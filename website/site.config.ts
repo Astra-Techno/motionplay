@@ -1,48 +1,52 @@
+import type { SiteSettings } from './src/settings';
+
 /**
- * Everything about the website that is not settled yet, in one place. Change a line, build again,
- * and it changes on every page, in the messages and on the pictures people share.
+ * Everything about the company and the brand that can change, in one place. Change a line, build
+ * again, and it changes on every page, in messages and on pictures people share. The admin's
+ * settings lie over these values (see CONTRACTS.md, 2).
  */
-export const site = {
-  /** The name of the games. Not final: a new one is being chosen. */
-  name: 'MotionPlay',
-
+export const site: SiteSettings = {
+  brand: {
+    /** Working name. The final one is being chosen. */
+    name: 'MotionPlay',
+    /** A picture in `public/`, for example '/logo.svg'. null: the drawn mark. */
+    logo: null,
+    /** Without https:// and slash, for example 'example.com'. Empty until there is one. */
+    domain: '',
+    tagline: {
+      en: 'Interactive experiences, played by moving',
+      ta: 'உடல் அசைவால் இயங்கும் ஊடாடும் அனுபவங்கள்',
+    },
+    colours: { accent: '#2563EB', accent2: '#38BDF8' },
+  },
+  company: {
+    /** Legal name for the terms and the foot of the page. Empty: the brand's name stands there. */
+    name: '',
+    founder: 'Mathavan',
+    place: { en: 'Sivakasi, Tamil Nadu, India', ta: 'சிவகாசி, தமிழ்நாடு, இந்தியா' },
+  },
+  contact: {
+    email: '',
+    phone: '',
+    /** With the country code, digits only, for example '919876543210'. Empty: no WhatsApp button. */
+    whatsapp: '',
+  },
+  social: { linkedin: '', youtube: '', instagram: '', facebook: '', x: '' },
+  currency: 'INR',
+  download: {
+    /** The Android app for the TV and the phone. */
+    url: 'https://github.com/astra-techno/motionplay/releases/download/android-latest/motionplay-debug.apk',
+    version: '',
+    /** Not signed for a store yet: the page says that it is a preview. */
+    preview: true,
+  },
+  hiddenCategories: [],
+  /** Over the calculator's own examples, by currency and model (src/lib/calculator.ts). */
+  calculator: {},
+  packages: {},
   /**
-   * The website's own address, without a slash at the end, for example 'https://example.com'.
-   * Empty until there is one: links that people share then say so instead of leading nowhere.
+   * Clips of real players: files in `public/clips/`. Only people who agreed to be on the website;
+   * for a child, a parent. Empty: recordings of the games themselves.
    */
-  address: '',
-
-  /**
-   * The WhatsApp number for bookings with the country code, digits only, for example '919876543210'.
-   * Empty: the site is in test mode. The button still opens WhatsApp with the message ready, but the
-   * person picks the chat, and a yellow note says that no number is set.
-   */
-  whatsapp: '',
-
-  /** For people who do not use WhatsApp. Empty: not shown. */
-  email: '',
-
-  /** Where the people behind the games are, shown at the bottom. */
-  home: 'Sivakasi, Tamil Nadu',
-  homeTamil: 'சிவகாசி, தமிழ்நாடு',
-
-  /** The Android app for the TV and the phone. Empty: the button is not shown. */
-  app: 'https://github.com/astra-techno/motionplay/releases/download/android-latest/motionplay-debug.apk',
-
-  /**
-   * Where the weekly top 10 is kept (server/api/top10.php), for example '/api/top10.php'.
-   * Empty: each visitor sees only the scores made on their own device, and the page says so.
-   */
-  top10: '',
-
-  /**
-   * Clips of real players on the first screen, the newest first: files in `public/clips/`, for
-   * example { file: 'party-1.mp4', poster: 'party-1.jpg', words: 'Cricket at a birthday' }.
-   * Only people who agreed to be on the website; for a child, a parent. Empty: the games themselves.
-   */
-  clips: [] as readonly {
-    readonly file: string;
-    readonly poster: string;
-    readonly words: string;
-  }[],
-} as const;
+  clips: [],
+};
