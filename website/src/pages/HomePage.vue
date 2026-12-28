@@ -28,11 +28,12 @@ const heroPoster = computed(
 );
 
 const instead: Readonly<Record<SolutionId, ExperienceId>> = {
-  schools: 'brain-jump',
+  // The realistic ones: at this size they carry the page until the scenes are there.
+  schools: 'wall-volley',
   'play-areas': 'skybound',
   malls: 'cricket',
-  events: 'dance-twin',
-  corporate: 'wall-volley',
+  events: 'wall-volley',
+  corporate: 'cricket',
   home: 'skybound',
 };
 const industries = computed(() =>

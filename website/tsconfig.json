@@ -10,5 +10,12 @@
       "@games/*": ["../apps/web/src/games/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "site.config.ts", "vite.config.ts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "site.config.ts",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "tests/**/*.ts"
+  ]
 }

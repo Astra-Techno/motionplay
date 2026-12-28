@@ -1,0 +1,133 @@
+/** What visitors do: menus, languages, the enquiry, the calculator. */
+import { expect, test, type Page } from '@playwright/test';
+
+async function fill(page: Page) {
+  await page.getByTestId('enquiry').locator('[autocomplete=name]').fill('Anitha R');
+  await page.locator('#enquiry-category').selectOption('mall');
+  await page.locator('#enquiry-email').fill('anitha@example.com');
+  await page.locator('#enquiry-contactBy').selectOption('email');
+  await page.locator('#enquiry-consent').check();
+}
+
+test('the large menu opens, closes with Escape and leads on', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const button = page.locator('[data-panel=solutions]');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect(button).toBeFocused();
+  await button.press('Enter');
+  await page.locator('.panel').getByText('Shopping malls').click();
+  await expect(page).toHaveURL('/solutions/malls/');
+  await expect(page.locator('.panel')).toHaveCount(0);
+});
+
+test('from one industry to the next, also with the back button', async ({ page }) => {
+  await page.goto('/solutions/schools/');
+  const first = await page.locator('h1').innerText();
+  await page.locator('footer').getByText('Shopping malls').click();
+  await expect(page.locator('h1')).not.toHaveText(first);
+  await page.goBack();
+  await expect(page.locator('h1')).toHaveText(first);
+});
+
+test('the small menu leads on and lets the page scroll again', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.locator('.burger').click();
+  await page.locator('.small-menu').getByRole('button', { name: 'Business' }).click();
+  await page.locator('.small-menu').getByText('Revenue calculator').click();
+  await expect(page).toHaveURL('/business/calculator/');
+  expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('');
+});
+
+test('the other language is the same page', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/hardware/');
+  await page.locator('header').getByText('தமிழ்').click();
+  await expect(page).toHaveURL('/ta/hardware/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ta');
+});
+
+test('an enquiry: faults first, then the reference', async ({ page }) => {
+  let sent: Record<string, unknown> = {};
+  await page.route('**/api/enquiries', async (route) => {
+    sent = route.request().postDataJSON() as Record<string, unknown>;
+    await route.fulfill({ status: 201, json: { ok: true, reference: 'ENQ-2701-7K4QX' } });
+  });
+  await page.goto('/solutions/malls/');
+  await page.getByTestId('send').click();
+  await expect(page.locator('#enquiry-name')).toBeFocused();
+  await expect(page.locator('#enquiry-name')).toHaveAttribute('aria-invalid', 'true');
+  expect(sent).toEqual({});
+  await fill(page);
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('reference')).toHaveText('ENQ-2701-7K4QX');
+  expect(sent).toMatchObject({
+    kind: 'demo',
+    name: 'Anitha R',
+    category: 'mall',
+    solution: 'malls',
+    country: 'IN',
+    lang: 'en',
+    page: '/solutions/malls/',
+    consent: true,
+    website: '',
+  });
+  expect(sent.key).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test('a failed enquiry says so and loses nothing, also after a reload', async ({ page }) => {
+  await page.route('**/api/enquiries', (r) =>
+    r.fulfill({ status: 503, json: { ok: false, error: 'unavailable' } }),
+  );
+  await page.goto('/contact/?kind=partnership&solution=operator');
+  await expect(page.locator('input[value=partnership]')).toBeChecked();
+  await expect(page.locator('#enquiry-solution')).toHaveValue('operator');
+  await fill(page);
+  await page.locator('#enquiry-message').fill('Two stations in Madurai');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('enquiry-failed')).toContainText('could not be saved');
+  await page.reload();
+  await expect(page.locator('#enquiry-message')).toHaveValue('Two stations in Madurai');
+  await expect(page.locator('#enquiry-email')).toHaveValue('anitha@example.com');
+  await expect(page.locator('#enquiry-consent')).not.toBeChecked();
+});
+
+test('the calculation goes with the enquiry', async ({ page }) => {
+  let sent: { calculator?: Record<string, Record<string, number>> } = {};
+  await page.route('**/api/enquiries', async (route) => {
+    sent = route.request().postDataJSON() as typeof sent;
+    await route.fulfill({ status: 201, json: { ok: true, reference: 'ENQ-2701-ABCDE' } });
+  });
+  await page.goto('/business/calculator/');
+  const costs = ['rental', 'staff', 'venue', 'software', 'maintenance', 'marketing', 'other'];
+  for (const c of costs) await page.getByTestId(c).fill('0');
+  await page.getByTestId('other').fill('15000');
+  await page.getByTestId('price').fill('50');
+  await page.getByTestId('sessionsPerDay').fill('40');
+  await page.getByTestId('daysPerMonth').fill('26');
+  await page.getByTestId('stations').fill('1');
+  await expect(page.getByTestId('result')).toContainText('37,000');
+  await fill(page);
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('reference')).toBeVisible();
+  expect(sent.calculator).toMatchObject({
+    model: 'gaming-centre',
+    currency: 'INR',
+    results: { monthlyRevenue: 52000, monthlySurplus: 37000, annualSurplus: 444000 },
+  });
+});
+
+test('nothing moves by itself for those who asked for that', async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await page.goto('http://localhost:4190/');
+  await page.waitForTimeout(800);
+  expect(
+    await page.evaluate(() => [...document.querySelectorAll('video')].every((v) => v.paused)),
+  ).toBe(true);
+  await context.close();
+});
