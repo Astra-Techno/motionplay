@@ -1,32 +1,12 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router';
-import DrawnPlayer from '../parts/DrawnPlayer.vue';
+import PageHero from '../parts/PageHero.vue';
 import { useSite } from '../site';
-const { t, to } = useSite();
+const { ui, to } = useSite();
 </script>
 
 <template>
-  <div class="wrap page-top missing">
-    <div class="who"><DrawnPlayer act="run" /></div>
-    <div class="stack">
-      <h1>{{ t.missing.title }}</h1>
-      <RouterLink class="button" :to="to('/')">{{ t.missing.back }}</RouterLink>
-    </div>
-  </div>
+  <PageHero :title="ui.missing.title" :lead="ui.missing.text">
+    <RouterLink class="btn" :to="to('/')">{{ ui.missing.back }}</RouterLink>
+  </PageHero>
 </template>
-
-<style scoped>
-.missing {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px 64px;
-  align-items: center;
-  min-height: 82svh;
-}
-.who {
-  flex: 0 1 260px;
-}
-.missing .stack {
-  flex: 1 1 320px;
-}
-</style>

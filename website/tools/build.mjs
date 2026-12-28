@@ -1,6 +1,7 @@
 // Builds the website into website/dist: plain files for any web server, one folder for each page.
 //   node tools/build.mjs            the public website
 //   node tools/build.mjs private    one page for the owner to look at first, into dist-private
+//   ... --settings settings.json    with the settings exported from the admin
 import { build } from 'vite';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -20,31 +21,39 @@ if (!mine) {
     build: { ssr: 'src/entry-server.ts' },
   });
   const server = path.join(root, '.prerender/entry-server.js');
-  const { addresses, inLang, render, site } = await import(pathToFileURL(server).href);
+  const { address, addresses, colours, inLang, langs, render, useSettings } = await import(
+    pathToFileURL(server).href
+  );
+  const given = process.argv.indexOf('--settings');
+  if (given > 0) useSettings(JSON.parse(await readFile(process.argv[given + 1], 'utf8')));
   const dist = path.join(root, 'dist');
   const frame = await readFile(path.join(dist, 'index.html'), 'utf8');
-  const all = addresses.flatMap((a) => [inLang(a, 'en'), inLang(a, 'ta')]);
-  async function write(address, file) {
-    const { page, head, lang } = await render(address);
+  const all = addresses.flatMap((a) => langs.map((l) => inLang(a, l)));
+  async function write(where, file) {
+    const { page, head, lang } = await render(where);
     const html = frame
       .replace('<html lang="en">', `<html lang="${lang}">`)
       .replace('<!--head-->', () => head)
+      .replace('</head>', () => `  ${colours()}\n  </head>`)
       .replace('<!--page-->', () => page);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, html);
   }
   for (const a of all) await write(a, path.join(dist, a, 'index.html'));
   await write('/missing/', path.join(dist, '404.html'));
-  const open = all.filter((a) => !a.includes('/party/'));
+  const open = all.filter((a) => !a.includes('/party-page/'));
   await writeFile(
     path.join(dist, 'robots.txt'),
-    `User-agent: *\nAllow: /\n${site.address ? `Sitemap: ${site.address}/sitemap.xml\n` : ''}`,
+    `User-agent: *\nDisallow: /admin/\nDisallow: /api/\n${address() ? `Sitemap: ${address()}/sitemap.xml\n` : ''}`,
   );
-  if (site.address)
+  if (address())
     await writeFile(
       path.join(dist, 'sitemap.xml'),
-      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${open
-        .map((a) => `  <url><loc>${site.address}${a}</loc></url>`)
+      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${open
+        .map(
+          (a) =>
+            `  <url><loc>${address()}${a}</loc>${langs.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${address()}${inLang(a, l)}"/>`).join('')}</url>`,
+        )
         .join('\n')}\n</urlset>\n`,
     );
   await rm(path.join(root, '.prerender'), { recursive: true, force: true });
@@ -53,7 +62,7 @@ if (!mine) {
   const file = path.join(root, 'dist-private/index.html');
   const html = await readFile(file, 'utf8');
   const about =
-    'A website for camera games played on a TV with body moves, to look at before it goes online. A dark first screen shows films of five games; below are a dance to try with the camera, four places to play, a party planner, a room photo tool, a game of the week, a party page and a teacher page, in English and Tamil.';
+    'A business website for a camera-based motion gaming platform, to look at before it goes online: solutions for schools, play areas, malls, events, companies and homes, business opportunities, hardware, technology and an enquiry form, in English and Tamil.';
   await writeFile(
     file,
     html.replace(

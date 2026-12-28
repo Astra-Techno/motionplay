@@ -42,6 +42,12 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
       },
     },
   },
-  server: { port: 5190, strictPort: true, fs: { allow: [at('..')] } },
+  server: {
+    port: 5190,
+    strictPort: true,
+    fs: { allow: [at('..')] },
+    // The PHP server while working: see CONTRACTS.md, 4.
+    proxy: { '/api': 'http://127.0.0.1:8090', '/admin': 'http://127.0.0.1:8090' },
+  },
   preview: { port: 4190, strictPort: true },
 }));
