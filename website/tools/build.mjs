@@ -3,7 +3,7 @@
 //   node tools/build.mjs private    one page for the owner to look at first, into dist-private
 //   ... --settings settings.json    with the settings exported from the admin
 import { build } from 'vite';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { copyTracking } from './tracking.mjs';
@@ -12,7 +12,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const configFile = path.join(root, 'vite.config.ts');
 const mine = process.argv[2] === 'private';
 await copyTracking();
-await build({ configFile, mode: mine ? 'private' : 'production', logLevel: 'warn' });
+await build({
+  configFile,
+  mode: mine ? 'private' : 'production',
+  logLevel: 'warn',
+  build: { ssrManifest: !mine },
+});
 
 if (!mine) {
   await build({
@@ -29,12 +34,37 @@ if (!mine) {
   const dist = path.join(root, 'dist');
   const frame = await readFile(path.join(dist, 'index.html'), 'utf8');
   const all = addresses.flatMap((a) => langs.map((l) => inLang(a, l)));
+  // The fonts a page is written in come with it: otherwise its lines move when they arrive.
+  const fonts = (await readdir(path.join(dist, 'assets'))).filter((f) => f.endsWith('.woff2'));
+  const early = (lang) =>
+    ['SpaceGrotesk-latin', 'Inter-latin', ...(lang === 'ta' ? ['AnekTamil-tamil'] : [])]
+      .map((name) => fonts.find((f) => new RegExp(`^${name}-.{8}\\.woff2$`).test(f)))
+      .filter(Boolean)
+      .map(
+        (f) => `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin />`,
+      )
+      .join('\n    ');
+  // Each page brings the styles and scripts of its own parts, not only when its script asks for them.
+  const manifest = JSON.parse(await readFile(path.join(dist, '.vite/ssr-manifest.json'), 'utf8'));
+  await rm(path.join(dist, '.vite'), { recursive: true });
+  const own = (parts) =>
+    [...new Set(parts.flatMap((p) => manifest[p] ?? []))]
+      .filter((f) => !frame.includes(f))
+      .map((f) =>
+        f.endsWith('.css')
+          ? `<link rel="stylesheet" crossorigin href="${f}" />`
+          : f.endsWith('.js')
+            ? `<link rel="modulepreload" crossorigin href="${f}" />`
+            : '',
+      )
+      .filter(Boolean)
+      .join('\n    ');
   async function write(where, file) {
-    const { page, head, lang } = await render(where);
+    const { page, head, lang, parts } = await render(where);
     const html = frame
       .replace('<html lang="en">', `<html lang="${lang}">`)
-      .replace('<!--head-->', () => head)
-      .replace('</head>', () => `  ${colours()}\n  </head>`)
+      .replace('<!--head-->', () => `${head}\n    ${early(lang)}`)
+      .replace('</head>', () => `  ${own(parts)}\n    ${colours()}\n  </head>`)
       .replace('<!--page-->', () => page);
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, html);

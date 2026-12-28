@@ -19,5 +19,13 @@ export async function render(path: string) {
   const { app, router } = createSite(true);
   await router.push(path);
   await router.isReady();
-  return { page: await renderToString(app), head: headLines(path), lang: langOf(path) };
+  const context: { modules?: Set<string> } = {};
+  const page = await renderToString(app, context);
+  return {
+    page,
+    head: headLines(path),
+    lang: langOf(path),
+    /** The source files it was made of, to find their styles and scripts. */
+    parts: [...(context.modules ?? [])],
+  };
 }
