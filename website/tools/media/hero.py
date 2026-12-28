@@ -146,7 +146,7 @@ def basis(out):
     black = Path('/tmp/mp-black.png')
     Image.new('RGB', (8, 8)).save(black)
     set_picture(black)
-    raw(out / 'base.exr', W, H, 220)
+    raw(out / 'base.exr', W, H, 150)
     for l in [o for o in bpy.data.objects if o.type == 'LIGHT']:
         l.data.energy = 0
     for m in bpy.data.materials:
@@ -159,7 +159,7 @@ def basis(out):
     for i in range(NX):
         for k in range(NZ):
             set_picture(tent(i, k))
-            raw(out / f'part-{i}-{k}.exr', W, H, 90)
+            raw(out / f'part-{i}-{k}.exr', W * 3 // 5, H * 3 // 5, 90)  # light alone is soft
             print('part', i, k, flush=True)
 
 
@@ -261,7 +261,7 @@ def join(out):
     setup(W, H, 8, exposure=float(os.environ.get('EXPOSURE', 0.5)))
     pl = part(out / 'places.exr')
     base = part(out / 'base.exr')['all']
-    P = np.stack([[part(out / f'part-{i}-{k}.exr')['all'] for k in range(NZ)] for i in range(NX)])
+    P = np.stack([[enlarged(part(out / f'part-{i}-{k}.exr')['all'], W, H) for k in range(NZ)] for i in range(NX)])
     g0 = np.clip(pl['glass'][..., :1], 0, 1)
     uv = np.where(g0 > 0.02, pl['screen'][..., :2] / np.maximum(g0, 0.02), 0)
     x0, y0, x1, y1 = json.loads((out / 'border.json').read_text())

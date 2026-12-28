@@ -498,7 +498,7 @@ def corporate():
         made(plant, 1.7, '#39424f', 'tree', int(q[0] * -4 + 40), 84, at=(*q, 0))
     for k, x in enumerate((2.1, 2.9, 3.7)):
         made(stool, 0.72, at=(x + 0.3, -7.4 + 0.1 * k, 0))
-    world('city', 0.7, 130)
+    world('city', 0.4, 130)
     area((x0 - 1, -5.5, 2.2), (0, -4, 0.8), 330, (9, 2.6), '#cfe0ff')
     out = [
         (cast('shirt_man'), lean(-1, 20), dict(at=(-0.75, -2.7, 0), turn=182)),

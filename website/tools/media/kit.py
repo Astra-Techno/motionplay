@@ -331,7 +331,7 @@ def area(at, to, power, size=(1, 1), colour='#ffffff', seen=False, spread=180):
     d.spread = math.radians(spread)
     o = link(bpy.data.objects.new('area', d))
     aim(o, at, to)
-    o.visible_camera = seen
+    o.visible_camera = o.visible_transmission = seen  # also not through a window
     return o
 
 
