@@ -1,0 +1,129 @@
+"""Cuts the raw pictures into the website's films and pictures (sizes and names: CONTRACTS.md, 5).
+
+    python cut.py film   <name> <folder> <first> <count> [poster]     1280x720 film, poster, small poster
+    python cut.py hero   <folder>                                     hero and hero-tall
+    python cut.py still  <name> <picture>                             name.webp and name-800.webp
+    python cut.py share  <name> <picture> [x y]                       1200x630, x y: middle of the cut
+Films loop: the last pictures melt into the first ones."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+MEDIA = Path(__file__).resolve().parents[2] / 'media'
+FPS = int(os.environ.get('FPS', 30))
+
+
+def fit(im, w, h, cx=0.5, cy=0.5):
+    """The largest cut of that shape round (cx, cy), then sized."""
+    k = min(im.width / w, im.height / h)
+    cw, ch = w * k, h * k
+    x = min(max(im.width * cx - cw / 2, 0), im.width - cw)
+    y = min(max(im.height * cy - ch / 2, 0), im.height - ch)
+    return im.convert('RGB').resize((w, h), Image.LANCZOS, (x, y, x + cw, y + ch))
+
+
+def webp(im, path, quality=82, most=None):
+    while True:
+        im.save(path, quality=quality, method=6)
+        if not most or path.stat().st_size <= most or quality < 50:
+            break
+        quality -= 4
+    print(path.name, im.size, path.stat().st_size // 1024, 'KB, quality', quality)
+
+
+def encode(frames, path, w, h, most, fps=FPS):
+    """Two passes, to a size: the best picture that stays below it."""
+    n = len(frames)
+    rate = min(most * 8 * 0.94 / (n / fps), 6.5e6 if h > 720 else 3.4e6)
+    raw = b''.join(np.asarray(f).tobytes() for f in frames) if n * w * h * 3 < 1.2e9 else None
+    for k in (1, 2):
+        cmd = ['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', '-',
+               '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+               '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-b:v', str(int(rate)), '-maxrate', str(int(rate * 1.8)), '-bufsize', str(int(rate * 3)),
+               '-g', str(fps * 2), '-pass', str(k), '-passlogfile', '/tmp/mp-pass', '-an', '-movflags', '+faststart']
+        p = subprocess.Popen(cmd + (['-f', 'null', '/dev/null'] if k == 1 else [str(path)]), stdin=subprocess.PIPE)
+        if raw is not None:
+            p.stdin.write(raw)
+        else:
+            for f in frames:
+                p.stdin.write(np.asarray(f).tobytes())
+        p.stdin.close()
+        if p.wait():
+            sys.exit('ffmpeg failed')
+    print(path.name, f'{w}x{h}', round(n / fps, 1), 's', path.stat().st_size // 1024, 'KB')
+
+
+def looped(files, melt, prepare):
+    """The film's own end runs under its beginning, so that it can go round for ever."""
+    n = len(files) - melt
+    out = []
+    for i in range(n):
+        im = prepare(Image.open(files[i]))
+        if i < melt:
+            t = (i + 1) / (melt + 1)
+            t = t * t * (3 - 2 * t)
+            im = Image.blend(prepare(Image.open(files[n + i])), im, t)
+        out.append(im)
+    return out
+
+
+def pictures(folder):
+    return sorted(p for p in Path(folder).iterdir() if p.stem.isdigit())
+
+
+def film(name, folder, first, count, poster=None, cx=0.5, cy=0.5, melt=18):
+    files = pictures(folder)
+    encode(looped(files[first : first + count + melt], melt, lambda im: fit(im, 1280, 720, cx, cy)), MEDIA / f'{name}.mp4', 1280, 720, 2.4e6)
+    im = Image.open(files[poster if poster is not None else first + count // 2])
+    still(name, im, (1600, 900), cx, cy)
+
+
+def still(name, im, size=None, cx=0.5, cy=0.5):
+    im = im if isinstance(im, Image.Image) else Image.open(im)
+    w, h = size or im.size
+    webp(fit(im, w, h, cx, cy), MEDIA / f'{name}.webp', 82, 420_000)
+    webp(fit(im, 800, round(800 * h / w), cx, cy), MEDIA / f'{name}-800.webp', 80, 120_000)
+
+
+def hero(folder, melt=30, poster=None):
+    files = pictures(folder)
+    wide = lambda im: im.convert('RGB').crop((0, 0, 1920, 1080))
+    tall = lambda im: im.convert('RGB').crop(TALL).resize((900, 1200), Image.LANCZOS)
+    encode(looped(files, melt, wide), MEDIA / 'hero.mp4', 1920, 1080, 4.8e6)
+    encode(looped(files, melt, tall), MEDIA / 'hero-tall.mp4', 900, 1200, 2.4e6)
+    p = Image.open(files[poster if poster is not None else melt])
+    webp(wide(p), MEDIA / 'hero.webp', 82, 380_000)
+    webp(tall(p), MEDIA / 'hero-tall.webp', 80, 220_000)
+
+
+TALL = (900, 140, 1920, 1500)
+
+
+def share(name, im, cx=0.5, cy=0.5):
+    p = MEDIA / f'{name}.jpg'
+    a = fit(Image.open(im), 1200, 630, cx, cy)
+    q = 88
+    while True:
+        a.save(p, quality=q, optimize=True, progressive=True)
+        if p.stat().st_size < 290_000 or q < 50:
+            break
+        q -= 4
+    print(p.name, p.stat().st_size // 1024, 'KB')
+
+
+if __name__ == '__main__':
+    MEDIA.mkdir(exist_ok=True)
+    what, *a = sys.argv[1:]
+    if what == 'film':
+        film(a[0], a[1], int(a[2]), int(a[3]), int(a[4]) if len(a) > 4 else None, *(float(q) for q in a[5:7]))
+    elif what == 'hero':
+        hero(a[0], poster=int(a[1]) if len(a) > 1 else None)
+    elif what == 'still':
+        still(a[0], a[1])
+    elif what == 'share':
+        share(a[0], a[1], *(float(q) for q in a[2:4]))
