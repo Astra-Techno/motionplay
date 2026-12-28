@@ -10,7 +10,7 @@ import EnquirySection from '../parts/EnquirySection.vue';
 import FaqList from '../parts/FaqList.vue';
 import FilmView from '../parts/FilmView.vue';
 import PageHero from '../parts/PageHero.vue';
-import PicView from '../parts/PicView.vue';
+import ConfigView from '../parts/ConfigView.vue';
 import SpecList from '../parts/SpecList.vue';
 import { named } from '../settings';
 import { useSite } from '../site';
@@ -22,7 +22,6 @@ const id = route.params.id as SolutionId;
 const look = solutions[id];
 const t = words(route.meta.text as Local<SolutionText>);
 const kind = computed(() => (id === 'home' ? 'contact' : 'demo'));
-const instead = { station: 'wall-volley', arena: 'cricket', mega: 'skybound' } as const;
 </script>
 
 <template>
@@ -31,7 +30,6 @@ const instead = { station: 'wall-volley', arena: 'cricket', mega: 'skybound' } a
       :title="named(t.hero.title)"
       :lead="named(t.hero.lead)"
       :image="`scene-${id}`"
-      :instead="look.experiences[0]"
       :alt="t.hero.alt"
     >
       <a class="btn" href="#enquiry">{{ t.form.title }}</a>
@@ -90,15 +88,7 @@ const instead = { station: 'wall-volley', arena: 'cricket', mega: 'skybound' } a
     <section class="sec">
       <div class="wrap cols">
         <div class="c6 stays">
-          <PicView
-            :name="`config-${look.config}`"
-            :instead="instead[look.config]"
-            :alt="t.setup.alt"
-            :wide="1600"
-            concept
-            sizes="(min-width: 900px) 48vw, 100vw"
-            shape="4 / 3"
-          />
+          <ConfigView :id="look.config" :alt="t.setup.alt" sizes="(min-width: 900px) 48vw, 100vw" />
         </div>
         <div class="end5 stack">
           <h2 v-reveal>{{ t.setup.title }}</h2>

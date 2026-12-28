@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The three configurations: footprint, picture, floor plan and parts, compared and checked. */
 import { computed } from 'vue';
-import { configIds, configInstead, hardware, plans, type ConfigId } from '../content/hardware';
+import { configIds, hardware, plans, type ConfigId } from '../content/hardware';
 import { home } from '../content/home';
 import EnquirySection from '../parts/EnquirySection.vue';
 import FloorPlan from '../parts/FloorPlan.vue';
@@ -119,7 +119,6 @@ const print = () => window.print();
           <PicView
             class="picture"
             :name="`config-${id}`"
-            :instead="configInstead[id]"
             :alt="facts[id].alt"
             :wide="1600"
             concept

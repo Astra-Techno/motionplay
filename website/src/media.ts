@@ -26,5 +26,6 @@ export function picture(name: string, wide = 2000): Picture | undefined {
   const small = pictures[`../media/${name}-800.webp`];
   return small ? { src, set: `${small} 800w, ${src} ${wide}w` } : { src };
 }
+export const hasPicture = (name: string): boolean => picture(name) !== undefined;
 export const shareImage = (id?: string): string | undefined =>
   (id && pictures[`../media/share-${id}.jpg`]) || pictures['../media/share.jpg'];

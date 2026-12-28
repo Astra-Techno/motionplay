@@ -6,7 +6,7 @@ import { download } from '../content/download';
 import { contactPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FaqList from '../parts/FaqList.vue';
-import PicView from '../parts/PicView.vue';
+import ConfigView from '../parts/ConfigView.vue';
 import SpecList from '../parts/SpecList.vue';
 import { address, named, settings } from '../settings';
 import { useSite } from '../site';
@@ -53,16 +53,11 @@ const facts = computed(() =>
             <RouterLink class="btn" :to="to(contactPath('contact'))">{{ t.get.ask }}</RouterLink>
           </div>
         </div>
-        <PicView
+        <ConfigView
+          id="station"
           class="end6 seen"
-          name="config-station"
-          instead="wall-volley"
           :alt="t.hero.alt"
-          :wide="1600"
-          concept
-          first
           sizes="(min-width: 900px) 48vw, 100vw"
-          shape="4 / 3"
         />
       </div>
     </section>

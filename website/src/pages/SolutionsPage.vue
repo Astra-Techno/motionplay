@@ -3,7 +3,6 @@
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { overview, type OverviewRow } from '../content/solutions-overview';
-import type { ExperienceId } from '../experiences';
 import { picture } from '../media';
 import { contactPath, solutionIds, solutionPath, type SolutionId } from '../nav';
 import EndCall from '../parts/EndCall.vue';
@@ -14,14 +13,6 @@ import { useSite } from '../site';
 const { ui, to, words } = useSite();
 const t = words(overview);
 
-const instead: Readonly<Record<SolutionId, ExperienceId>> = {
-  schools: 'brain-jump',
-  'play-areas': 'skybound',
-  malls: 'cricket',
-  events: 'dance-twin',
-  corporate: 'wall-volley',
-  home: 'dance-studio',
-};
 const ids = computed(() => solutionIds.filter((id) => !settings.hiddenCategories.includes(id)));
 /** Whose picture stands beside the index: the last one that was pointed at or reached by keyboard. */
 const chosen = ref<SolutionId>();
@@ -60,7 +51,6 @@ const whole = (s: string) => s.replace(/(\d) (x|by) (\d+)/g, '$1\u00a0$2\u00a0$3
             <PicView
               class="small-pic"
               :name="`scene-${id}`"
-              :instead="instead[id]"
               alt=""
               sizes="(min-width: 600px) 240px, 110px"
               shape="auto"
@@ -73,7 +63,6 @@ const whole = (s: string) => s.replace(/(\d) (x|by) (\d+)/g, '$1\u00a0$2\u00a0$3
             :key="id"
             :class="{ on: id === shown }"
             :name="`scene-${id}`"
-            :instead="instead[id]"
             :alt="t.of[id].alt"
             sizes="50vw"
             shape="auto"

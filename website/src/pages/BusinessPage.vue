@@ -41,13 +41,7 @@ const sums = computed(() => {
 
 <template>
   <div>
-    <PageHero
-      :title="t.hero.title"
-      :lead="named(t.hero.lead)"
-      image="business"
-      instead="skybound"
-      :alt="t.hero.alt"
-    >
+    <PageHero :title="t.hero.title" :lead="named(t.hero.lead)" image="business" :alt="t.hero.alt">
       <div class="row">
         <a class="btn" href="#enquiry">{{ t.hero.go }}</a>
         <RouterLink class="btn line" :to="to('/business/calculator/')">{{

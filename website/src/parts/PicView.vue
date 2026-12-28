@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * A picture by its name in media/. While it is missing, the cover of an experience stands there.
+ * A picture by its name in media/. While it is missing nothing stands there, never another picture
+ * that the page shows elsewhere: `hasPicture()` in media.ts lets a page choose another shape.
  * `concept`: says beside it that this is no photo of a real installation.
  */
 import { computed } from 'vue';
-import { posterOf, type ExperienceId } from '../experiences';
 import { picture } from '../media';
 import { useSite } from '../site';
 
@@ -12,7 +12,6 @@ const props = withDefaults(
   defineProps<{
     name: string;
     alt: string;
-    instead?: ExperienceId;
     concept?: boolean;
     /** Width of the large file. */
     wide?: number;
@@ -22,11 +21,10 @@ const props = withDefaults(
     /** On the first screen: loaded at once. */
     first?: boolean;
   }>(),
-  { instead: undefined, wide: 2000, sizes: '100vw', shape: '16 / 10' },
+  { wide: 2000, sizes: '100vw', shape: '16 / 10' },
 );
 const { ui } = useSite();
-const own = computed(() => picture(props.name, props.wide));
-const shown = computed(() => own.value ?? (props.instead ? posterOf(props.instead) : undefined));
+const shown = computed(() => picture(props.name, props.wide));
 </script>
 
 <template>
@@ -41,7 +39,7 @@ const shown = computed(() => own.value ?? (props.instead ? posterOf(props.instea
       decoding="async"
       :style="{ aspectRatio: shape }"
     />
-    <figcaption v-if="concept && own">{{ ui.concept }}</figcaption>
+    <figcaption v-if="concept">{{ ui.concept }}</figcaption>
   </figure>
 </template>
 

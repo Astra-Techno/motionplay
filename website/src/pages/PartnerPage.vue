@@ -3,12 +3,11 @@
 import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { partnerLooks, partners, partnerWords } from '../content/partners';
-import { filmOf, posterOf } from '../experiences';
 import { partnerIds, partnerPath, type PartnerId } from '../nav';
 import EnquirySection from '../parts/EnquirySection.vue';
 import FaqList from '../parts/FaqList.vue';
 import PageHero from '../parts/PageHero.vue';
-import PicView from '../parts/PicView.vue';
+import ConfigView from '../parts/ConfigView.vue';
 import SpecList from '../parts/SpecList.vue';
 import { named } from '../settings';
 import { useSite } from '../site';
@@ -20,21 +19,12 @@ const look = partnerLooks[id];
 const all = words(partners);
 const t = computed(() => all.value[id]);
 const w = words(partnerWords);
-const instead = { station: 'wall-volley', arena: 'cricket', mega: 'skybound' } as const;
 const others = partnerIds.filter((p) => p !== id);
 </script>
 
 <template>
   <div>
-    <PageHero
-      :title="t.hero.title"
-      :lead="t.hero.lead"
-      :image="look.image"
-      :instead="look.instead"
-      :film="look.image ? undefined : filmOf(look.instead)"
-      :poster="look.image ? undefined : posterOf(look.instead)"
-      :alt="t.hero.alt"
-    >
+    <PageHero :title="t.hero.title" :lead="t.hero.lead" :image="look.image" :alt="t.hero.alt">
       <a class="btn" href="#enquiry">{{ t.form.title }}</a>
     </PageHero>
 
@@ -117,15 +107,7 @@ const others = partnerIds.filter((p) => p !== id);
     <section class="sec on-deep">
       <div class="wrap cols">
         <div class="c6">
-          <PicView
-            :name="`config-${look.config}`"
-            :instead="instead[look.config]"
-            :alt="t.need.alt"
-            :wide="1600"
-            concept
-            sizes="(min-width: 900px) 48vw, 100vw"
-            shape="4 / 3"
-          />
+          <ConfigView :id="look.config" :alt="t.need.alt" sizes="(min-width: 900px) 48vw, 100vw" />
         </div>
         <div class="end5 stack">
           <h2 v-reveal>{{ t.need.title }}</h2>

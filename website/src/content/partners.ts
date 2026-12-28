@@ -1,4 +1,3 @@
-import type { ExperienceId } from '../experiences';
 import type { Local } from '../i18n';
 import type { PartnerId } from '../nav';
 
@@ -32,7 +31,6 @@ interface PartnerLook {
   readonly category: string;
   /** Name in media/, and the cover that stands there until it exists. */
   readonly image?: string;
-  readonly instead: ExperienceId;
   readonly config: 'station' | 'arena' | 'mega';
   /** `phases` stand side by side, `points` in two columns, `table` has heads. */
   readonly own: 'phases' | 'points' | 'table';
@@ -42,7 +40,6 @@ export const partnerLooks: Readonly<Record<PartnerId, PartnerLook>> = {
   'event-partner': {
     category: 'event_planner',
     image: 'scene-events',
-    instead: 'dance-studio',
     config: 'arena',
     own: 'phases',
     link: '/business/calculator/',
@@ -50,7 +47,6 @@ export const partnerLooks: Readonly<Record<PartnerId, PartnerLook>> = {
   operator: {
     category: 'play_area',
     image: 'business',
-    instead: 'skybound',
     config: 'station',
     own: 'points',
     link: '/business/calculator/',
@@ -58,14 +54,12 @@ export const partnerLooks: Readonly<Record<PartnerId, PartnerLook>> = {
   distributor: {
     category: 'distributor',
     image: 'scene-play-areas',
-    instead: 'wall-volley',
     config: 'station',
     own: 'phases',
   },
   installation: {
     category: 'installer',
     image: 'scene-malls',
-    instead: 'cricket',
     config: 'mega',
     own: 'table',
     link: '/hardware/',
@@ -73,7 +67,6 @@ export const partnerLooks: Readonly<Record<PartnerId, PartnerLook>> = {
   // A recording instead of a rendered place: it is the same in every country.
   international: {
     category: 'distributor',
-    instead: 'dance-twin',
     config: 'station',
     own: 'table',
   },

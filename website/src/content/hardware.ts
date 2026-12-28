@@ -1,4 +1,3 @@
-import type { ExperienceId } from '../experiences';
 import type { Local } from '../i18n';
 
 export const configIds = ['station', 'arena', 'mega'] as const;
@@ -31,12 +30,6 @@ export const plans: Readonly<Record<ConfigId, Plan>> = {
     floor: [0.8, 1.45, 3.4, 2.75],
   },
   mega: { wide: 6, deep: 8, screen: 4.4, camera: 0.6, player: 3.1, floor: [0.8, 1.6, 4.4, 3.4] },
-};
-/** Which game stands in for a picture that is still missing. */
-export const configInstead: Readonly<Record<ConfigId, ExperienceId>> = {
-  station: 'wall-volley',
-  arena: 'cricket',
-  mega: 'skybound',
 };
 
 interface HardwareText {
