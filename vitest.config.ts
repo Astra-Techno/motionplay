@@ -8,8 +8,11 @@ export default defineConfig({
   resolve: {
     alias: {
       '@mp/motion-core': fileURLToPath(new URL('./packages/motion-core/src', import.meta.url)),
+      // The website shows the real games.
+      '@games': fileURLToPath(new URL('./apps/web/src/games', import.meta.url)),
     },
   },
+  define: { __PRIVATE__: 'false' },
   test: {
     include: [
       'tests/unit/**/*.test.ts',
