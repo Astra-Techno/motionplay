@@ -122,6 +122,20 @@ const en = {
     city: 'City',
     solution: 'Interested in',
     solutions: { 'start-business': 'Starting a business', other: 'Not sure yet' },
+    /** In the quick form: one field for both. */
+    reach: 'Phone or email',
+    reachWrong: 'Please check the number or address.',
+    place: 'City or country',
+    along: 'This enquiry is about:',
+    /** {revenue} {surplus} of a month */
+    figures: 'your calculation, {revenue} a month and {surplus} left after costs',
+    detailed: 'Use the detailed form',
+    setup: 'Installation',
+    setups: {
+      station: 'Station, on a TV',
+      arena: 'Arena, with a projector',
+      mega: 'Mega, LED wall',
+    },
     details: 'Add project details',
     detailsNote: 'Optional. They help us answer with something concrete.',
     existing: 'Your present business',
@@ -171,7 +185,9 @@ const en = {
     unavailable:
       'Your enquiry could not be saved, so we have not received it. What you typed is still here. Please try again.',
     unsure:
-      'No answer came back, so we do not know whether your enquiry has arrived. Please press “Send enquiry” again: it will not arrive twice.',
+      'No answer came back, so we do not know whether your enquiry has arrived. Please send it again: it will not arrive twice.',
+    notAdded:
+      'Your details could not be saved. Your enquiry itself is with us, and what you typed is still here. Please try again.',
     offline: 'This is a preview of the website. Enquiries cannot be sent from it yet.',
     instead: 'You can also reach us directly:',
     done: 'Thank you. Your enquiry has reached us.',
@@ -179,6 +195,14 @@ const en = {
     next: 'Please keep it. We read every enquiry ourselves and answer in the way you chose.',
     whatsapp: 'Continue on WhatsApp',
     whatsappText: 'Hello, my enquiry has the reference number',
+    nextQuick:
+      'Please keep it. We read every enquiry ourselves and answer at the number or address you gave.',
+    addDetails: 'Add project details',
+    adding: 'These details go to your enquiry',
+    other: 'This is about something else',
+    sendMore: 'Send details',
+    added: 'Thank you. Your details have been added.',
+    sentBefore: 'We have your enquiry. Its reference number is',
     again: 'Send another enquiry',
   },
 };
@@ -304,6 +328,18 @@ const ta: Ui = {
     city: 'நகரம்',
     solution: 'ஆர்வமுள்ள துறை',
     solutions: { 'start-business': 'தொழில் தொடங்குதல்', other: 'இன்னும் முடிவு செய்யவில்லை' },
+    reach: 'தொலைபேசி அல்லது மின்னஞ்சல்',
+    reachWrong: 'எண்ணை அல்லது முகவரியைச் சரிபார்க்கவும்.',
+    place: 'நகரம் அல்லது நாடு',
+    along: 'எதைப் பற்றி:',
+    figures: 'உங்கள் கணக்கீடு, மாதம் {revenue} வருவாய், செலவு போக {surplus}',
+    detailed: 'விரிவான படிவத்தைப் பயன்படுத்த',
+    setup: 'நிறுவல் வகை',
+    setups: {
+      station: 'Station, டிவியுடன்',
+      arena: 'Arena, புரொஜெக்டருடன்',
+      mega: 'Mega, LED திரையுடன்',
+    },
     details: 'திட்ட விவரங்களைச் சேர்க்க',
     detailsNote: 'விருப்பமானவை. இவை இருந்தால் தெளிவான பதிலைத் தர முடியும்.',
     existing: 'உங்கள் தற்போதைய தொழில்',
@@ -354,6 +390,8 @@ const ta: Ui = {
       'உங்கள் கோரிக்கையைச் சேமிக்க முடியவில்லை; அது எங்களுக்கு வந்து சேரவில்லை. நீங்கள் எழுதியது இங்கேயே உள்ளது. மீண்டும் முயலவும்.',
     unsure:
       'பதில் வரவில்லை; எனவே உங்கள் கோரிக்கை வந்து சேர்ந்ததா என்று தெரியவில்லை. மீண்டும் அனுப்புங்கள்; அது இரண்டு முறை பதிவாகாது.',
+    notAdded:
+      'உங்கள் விவரங்களைச் சேமிக்க முடியவில்லை. உங்கள் கோரிக்கை எங்களிடம் உள்ளது; நீங்கள் எழுதியதும் இங்கேயே உள்ளது. மீண்டும் முயலவும்.',
     offline: 'இது இணையதளத்தின் முன்னோட்டம். இங்கிருந்து இன்னும் கோரிக்கைகளை அனுப்ப முடியாது.',
     instead: 'எங்களை நேரடியாகவும் தொடர்பு கொள்ளலாம்:',
     done: 'நன்றி. உங்கள் கோரிக்கை எங்களுக்கு வந்து சேர்ந்தது.',
@@ -361,6 +399,14 @@ const ta: Ui = {
     next: 'இதைக் குறித்து வைத்துக்கொள்ளுங்கள். ஒவ்வொரு கோரிக்கையையும் நாங்களே படித்து, நீங்கள் தேர்ந்தெடுத்த வழியில் பதில் தருவோம்.',
     whatsapp: 'WhatsApp-இல் தொடர',
     whatsappText: 'வணக்கம், என் கோரிக்கையின் குறிப்பு எண்',
+    nextQuick:
+      'இதைக் குறித்து வைத்துக்கொள்ளுங்கள். ஒவ்வொரு கோரிக்கையையும் நாங்களே படித்து, நீங்கள் தந்த எண்ணில் அல்லது முகவரியில் பதில் தருவோம்.',
+    addDetails: 'திட்ட விவரங்களைச் சேர்க்க',
+    adding: 'இந்த விவரங்கள் சேரும் கோரிக்கை',
+    other: 'இது வேறு ஒரு கோரிக்கை',
+    sendMore: 'விவரங்களை அனுப்புக',
+    added: 'நன்றி. உங்கள் விவரங்கள் சேர்க்கப்பட்டன.',
+    sentBefore: 'உங்கள் கோரிக்கை எங்களிடம் உள்ளது. அதன் குறிப்பு எண்',
     again: 'இன்னொரு கோரிக்கை அனுப்ப',
   },
 };

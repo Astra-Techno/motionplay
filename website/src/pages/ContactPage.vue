@@ -2,9 +2,9 @@
 import { onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { contact } from '../content/contact';
-import { kinds, type Kind } from '../lib/enquiry';
+import { kinds, rules, type Kind } from '../lib/enquiry';
 import { whatsappLink } from '../lib/whatsapp';
-import EnquiryForm from '../parts/EnquiryForm.vue';
+import QuickForm from '../parts/QuickForm.vue';
 import { settings } from '../settings';
 import { useSite } from '../site';
 
@@ -12,11 +12,16 @@ const { words } = useSite();
 const t = words(contact);
 const route = useRoute();
 // What the visitor pressed comes in the address; the finished page does not know it.
-const kind = ref<Kind>('demo');
+const kind = ref<Kind>();
 const solution = ref('');
+const setup = ref('');
+/** `?form=full` opens the detailed form at once. */
+const detailed = ref(false);
 function read() {
   const k = route.query.kind;
-  kind.value = kinds.find((x) => x === k) ?? 'demo';
+  kind.value = kinds.find((x) => x === k);
+  detailed.value = route.query.form === 'full';
+  setup.value = rules.setups.find((x) => x === route.query.setup) ?? '';
   solution.value = typeof route.query.solution === 'string' ? route.query.solution : '';
 }
 onMounted(() => {
@@ -57,7 +62,12 @@ onMounted(() => {
         </p>
       </div>
       <div class="end7 paper on-white">
-        <EnquiryForm :kind="kind" :solution="solution || undefined" />
+        <QuickForm
+          :kind="kind"
+          :solution="solution || undefined"
+          :setup="setup || undefined"
+          :detailed="detailed"
+        />
       </div>
     </div>
   </section>

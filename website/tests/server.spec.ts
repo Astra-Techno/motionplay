@@ -53,6 +53,50 @@ test('set up, enquire, answer', async ({ page }) => {
   if (process.env.SITE_PICTURE) await page.screenshot({ path: process.env.SITE_PICTURE });
 });
 
+test('a quick enquiry, and its details afterwards, are one enquiry in the dashboard', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto(server + '/contact/?kind=quote&solution=malls&setup=arena');
+  await page.locator('#quick-name').fill('Ravi S');
+  await page.locator('#quick-reach').fill('98765 43211');
+  await page.locator('#quick-category').selectOption('mall');
+  await page.locator('#quick-place').fill('திருச்சி');
+  await page.locator('#quick-consent').check();
+  await page.waitForTimeout(3200);
+  await page.getByTestId('send').click();
+  const reference = await page.getByTestId('reference').innerText();
+
+  await page.goto(server + '/admin/');
+  await page.locator('[name=email]').fill(email);
+  await page.locator('[name=password]').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.goto(server + '/admin/?p=leads&form=quick');
+  await expect(page.locator('table.list')).toContainText('திருச்சி');
+  await expect(page.locator('table.list .tag')).toHaveText('Quick');
+  await page.getByRole('link', { name: 'Ravi S' }).click();
+  await expect(page.locator('main')).toContainText('Still open: company, space, budget');
+  await expect(page.locator('main')).toContainText('Arena');
+  const lead = page.url();
+
+  await page.goto(server + '/contact/');
+  await expect(page.getByTestId('quick-sent')).toContainText(reference);
+  await page.getByTestId('add-details').click();
+  await page.locator('#enquiry-company').fill('Example Mall');
+  await page.locator('#enquiry-country').selectOption('IN');
+  await page.locator('#enquiry-budget').selectOption('5l_15l');
+  await page.locator('#enquiry-contactBy').selectOption('whatsapp');
+  await page.getByTestId('send').click();
+  await expect(page.getByTestId('reference')).toHaveText(reference);
+  await page.goto(lead);
+  await expect(page.locator('.tag')).toHaveText('Quick, details added');
+  await expect(page.locator('main')).toContainText('Example Mall');
+  await expect(page.locator('main')).toContainText(/They added details: .*company.*budget/);
+  await expect(page.locator('main')).toContainText('Price');
+  await page.goto(server + '/admin/?p=leads&find=Ravi');
+  await expect(page.locator('.who')).toHaveCount(1);
+});
+
 test('a new name, colour, number and package reach the pages', async ({ page }) => {
   await page.goto(server + '/admin/');
   await page.locator('[name=email]').fill(email);

@@ -4,20 +4,26 @@ use Site\{Auth, Contract, Db, Labels, Money, Settings, View};
 $h = View::h(...);
 $digits = (string) preg_replace('/\D/', '', $lead['phone']);
 // Ten digits from India: WhatsApp wants the country in front.
-$whatsapp = $lead['country'] === 'IN' && strlen(ltrim($digits, '0')) === 10 ? '91' . ltrim($digits, '0') : $digits;
+$whatsapp = ($lead['country'] === 'IN' || ($lead['country'] === '' && preg_match('/^[6-9]\d{9}$/', $digits))) && strlen(ltrim($digits, '0')) === 10 ? '91' . ltrim($digits, '0') : $digits;
 $open = in_array($lead['stage'], Labels::OPEN, true);
 $id = (int) $lead['id'];
 $facts = [
-    'About' => Labels::kind($lead['kind']),
+    'About' => Labels::about($lead),
     'Interested in' => Labels::solution($lead['solution']),
+    'Installation' => Labels::setup($lead['setup']),
     'They are' => Labels::category($lead['category']),
     'Place' => implode(', ', array_filter([$lead['city'], $lead['region'], Labels::country($lead['country'])])),
     'Space' => Labels::space($lead['space']),
     'Budget' => Labels::budget($lead['budget']),
     'When' => Labels::timeline($lead['timeline']),
-    'Prefers' => Labels::contactBy($lead['contact_by']) . ($lead['lang'] === 'ta' ? ', in Tamil' : ''),
+    'Prefers' => implode(', ', array_filter([Labels::contactBy($lead['contact_by']), $lead['lang'] === 'ta' ? 'in Tamil' : ''])),
     'Came from' => ($lead['source'] !== '' ? $lead['source'] . ', ' : '') . 'page ' . $lead['page'],
 ];
+// What to ask when calling somebody who filled in the short form.
+$unasked = array_keys(array_filter([
+    'company' => $lead['company'], 'space' => $lead['space'], 'budget' => $lead['budget'], 'when' => $lead['timeline'],
+    'what they have in mind' => $lead['message'], 'country' => $lead['country'],
+], static fn($v) => $v === ''));
 $calc = $lead['calculator'] ? json_decode($lead['calculator'], true) : null;
 $money = ['investment', 'price', 'rental', 'staff', 'venue', 'software', 'maintenance', 'marketing', 'other', 'monthlyRevenue', 'annualRevenue', 'monthlySurplus', 'annualSurplus'];
 $number = static fn(string $k, mixed $v) => $v === null ? 'none' : (in_array($k, $money, true)
@@ -32,6 +38,7 @@ $number = static fn(string $k, mixed $v) => $v === null ? 'none' : (in_array($k,
   </div>
   <?= $lead['spam'] ? '<span class="stage stage-lost">Spam</span>' : View::stage($lead['stage']) ?>
 </div>
+<?php if ($lead['form'] !== 'full'): ?><p class="quick"><?= View::quick($lead['form']) ?><?= $lead['form'] === 'quick' ? 'Only the short questions were asked. Still open: ' . $h(implode(', ', $unasked)) . '.' : 'It came in by the short form, and they filled in more afterwards.' ?></p><?php endif ?>
 <?php if ($lead['stage'] === 'lost'): ?><p class="hint">Lost: <?= $h($lead['lost_reason']) ?></p><?php endif ?>
 
 <div class="reach">
@@ -62,7 +69,7 @@ $number = static fn(string $k, mixed $v) => $v === null ? 'none' : (in_array($k,
       </form>
       <ol class="history">
         <?php foreach ($events as $e): ?>
-          <li class="k-<?= $h($e['kind']) ?>"><p><?= nl2br($h($e['words'])) ?></p><small><?= $h($e['person'] ?? ($e['user_id'] === null && !in_array($e['kind'], ['created', 'spam', 'changed'], true) ? 'Somebody who has left' : 'Website')) ?>, <?= View::ago($e['created_at']) ?></small></li>
+          <li class="k-<?= $h($e['kind']) ?>"><p><?= nl2br($h($e['words'])) ?></p><small><?= $h($e['person'] ?? ($e['user_id'] === null && !in_array($e['kind'], ['created', 'spam', 'changed', 'added'], true) ? 'Somebody who has left' : 'Website')) ?>, <?= View::ago($e['created_at']) ?></small></li>
         <?php endforeach ?>
       </ol>
     </section>

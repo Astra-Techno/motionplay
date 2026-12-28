@@ -5,6 +5,8 @@ import type { Lang } from '../i18n';
 export const kinds = ['demo', 'partnership', 'quote', 'contact'] as const;
 export type Kind = (typeof kinds)[number];
 export { rules };
+/** `quick`: the short form. Its enquiry can be completed with the full one, under the same key. */
+export type Form = 'full' | 'quick';
 export const consentVersion = '2026-12';
 
 export interface Answers {
@@ -21,6 +23,8 @@ export interface Answers {
   space: string;
   budget: string;
   solution: string;
+  /** One of the three installations: station, arena or mega. */
+  setup: string;
   timeline: string;
   message: string;
   contactBy: '' | 'email' | 'phone' | 'whatsapp';
@@ -42,6 +46,7 @@ export const empty = (): Answers => ({
   space: '',
   budget: '',
   solution: '',
+  setup: '',
   timeline: '',
   message: '',
   contactBy: '',
@@ -55,18 +60,19 @@ export type Faults = Partial<Record<keyof Answers, Fault>>;
 const mail = /^[^\s@,;<>()"]+@[^\s@,;<>()".]+(\.[^\s@,;<>()".]+)+$/;
 export const digits = (phone: string): string => phone.replace(/\D/g, '');
 
-export function check(a: Answers): Faults {
+const phoneFits = (phone: string): boolean =>
+  /^[+\d\s()-]+$/.test(phone) && digits(phone).length >= 7 && digits(phone).length <= 15;
+
+export function check(a: Answers, form: Form = 'full'): Faults {
   const out: Faults = {};
-  for (const key of ['name', 'category', 'country', 'contactBy'] as const)
+  const needed = form === 'quick' ? [] : (['country', 'contactBy'] as const);
+  for (const key of ['name', 'category', ...needed] as const)
     if (!a[key].trim()) out[key] = 'required';
+  if (form === 'quick' && !a.city.trim() && !a.country) out.city = 'required';
   if (!a.consent) out.consent = 'required';
   const [email, phone] = [a.email.trim(), a.phone.trim()];
   if (email && !mail.test(email)) out.email = 'invalid';
-  if (
-    phone &&
-    (!/^[+\d\s()-]+$/.test(phone) || digits(phone).length < 7 || digits(phone).length > 15)
-  )
-    out.phone = 'invalid';
+  if (phone && !phoneFits(phone)) out.phone = 'invalid';
   if (!email && !phone) out.email = 'required';
   // Whoever wants a call has to say where.
   if (a.contactBy === 'email' && !email) out.email = 'required';
@@ -76,6 +82,60 @@ export function check(a: Answers): Faults {
       out[key as keyof Answers] = 'too_long';
   return out;
 }
+
+/** One field for both: whatever looks like a number is a phone number. */
+export function reachOf(text: string): { email: string; phone: string } {
+  const t = text.trim();
+  return /^[+\d\s().-]+$/.test(t)
+    ? { email: '', phone: t.replace(/\./g, ' ') }
+    : { email: t, phone: '' };
+}
+
+/** What people write that no list of countries has. */
+const alsoCalled: Readonly<Record<string, string>> = {
+  uae: 'AE',
+  dubai: 'AE',
+  uk: 'GB',
+  england: 'GB',
+  usa: 'US',
+  america: 'US',
+  bharat: 'IN',
+};
+/**
+ * "City or country" in one field: "Madurai", "Germany" or "Berlin, Germany". A city alone does not
+ * say which country, and nothing is guessed; only a number that begins with +91 does.
+ */
+export function placeOf(
+  text: string,
+  names: readonly { id: string; name: string }[],
+  phone = '',
+): { city: string; country: string } {
+  const plain = (t: string) => t.trim().replace(/\.$/, '').toLowerCase();
+  const country = (t: string) =>
+    alsoCalled[plain(t).replace(/\./g, '')] ?? names.find((n) => plain(n.name) === plain(t))?.id;
+  const said = text.trim().replace(/[\s,]+$/, '');
+  const known = country(said);
+  if (known) return { city: plain(said) === 'dubai' ? said : '', country: known };
+  const cut = said.lastIndexOf(',');
+  const last = cut > 0 ? country(said.slice(cut + 1)) : undefined;
+  if (last) return { city: said.slice(0, cut).trim(), country: last };
+  return { city: said, country: said && /^\s*\+\s*91/.test(phone) ? 'IN' : '' };
+}
+
+/** A quick enquiry holds what its form shows and what the page adds, nothing typed elsewhere. */
+export const quickOf = (a: Answers, page: Partial<Answers>): Answers => ({
+  ...empty(),
+  kind: 'contact',
+  ...page,
+  name: a.name,
+  category: a.category,
+  email: a.email,
+  phone: a.phone,
+  city: a.city,
+  country: a.country,
+  consent: a.consent,
+  website: a.website,
+});
 
 /** A message that a demonstration wrote (a plan, a room), on its way to the form. */
 export const handed = { message: '' };
@@ -90,6 +150,7 @@ export interface Calculation {
 }
 
 export interface About {
+  readonly form: Form;
   readonly key: string;
   readonly lang: Lang;
   readonly page: string;

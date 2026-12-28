@@ -10,6 +10,7 @@ defineProps<{
   kind?: Kind;
   category?: string;
   solution?: string;
+  setup?: string;
   message?: string;
   calculator?: Calculation;
   calculated?: string;
@@ -34,6 +35,7 @@ defineProps<{
           :kind="kind"
           :category="category"
           :solution="solution"
+          :setup="setup"
           :message="message"
           :calculator="calculator"
           :calculated="calculated"

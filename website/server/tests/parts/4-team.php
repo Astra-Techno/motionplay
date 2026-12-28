@@ -191,6 +191,23 @@ $agent2 = $add('Bala', 'agent');
 same([404, 404, 404], [$agent2->get($qp)->status, $agent2->get($dp)->status, $agent2->get("/admin/?p=quote-print&id={$q['id']}")->status], 'another team member cannot open them');
 same(404, $agent2->send('/admin/?p=account', $fields)->status, 'nor change them');
 
+$quickOne = Db::row("SELECT * FROM enquiries WHERE form = 'quick' AND spam = 0 AND setup = '' ORDER BY id DESC LIMIT 1");
+$addedOne = Db::row("SELECT * FROM enquiries WHERE form = 'added' AND spam = 0 ORDER BY id LIMIT 1");
+$owner->get('/admin/?p=leads&form=quick');
+same([200, min(25, $n1 = $rows('enquiries', "form <> 'full' AND spam = 0"))], [$owner->status, substr_count($owner->body, 'class="who"')], 'the quick ones have a list of their own');
+same(substr_count($owner->body, 'class="who"'), substr_count($owner->body, 'class="tag"'), 'and each carries its mark');
+ok(str_contains($owner->body, "Export $n1 as a table"), 'the export takes the same filter');
+$owner->get('/admin/?p=leads&form=full');
+ok(str_contains($owner->body, 'class="who"') && !str_contains($owner->body, 'class="tag"'), 'the detailed ones do not');
+$owner->get('/admin/?p=leads&setup=arena');
+same($rows('enquiries', "setup = 'arena' AND spam = 0"), substr_count($owner->body, 'class="who"'), 'by installation');
+$owner->get("/admin/?p=lead&id={$quickOne['id']}");
+ok($owner->status === 200 && str_contains($owner->body, 'Still open: company, space, budget'), 'a quick one says what to ask', strip_tags($owner->body));
+$owner->get("/admin/?p=lead&id={$addedOne['id']}");
+ok($owner->status === 200 && str_contains($owner->body, 'Quick, details added') && str_contains($owner->body, 'They added details'), 'one with details added says so');
+ok(str_contains($owner->get('/admin/?days=all')->body, 'By form'), 'the overview counts both forms');
+same(200, $owner->get('/admin/?p=leads&form[]=x&setup=%27')->status, 'nonsense in the new filters does nothing');
+
 part('Export');
 $owner->send('/admin/?p=leads', ['do' => 'export']);
 same('text/csv; charset=utf-8', $owner->head['content-type'], 'a table file');
@@ -202,6 +219,7 @@ while (($l = fgetcsv($f, null, ',', '"', '')) !== false) {
     $csv[] = $l;
 }
 same($rows('enquiries', 'spam = 0') + 1, count($csv), 'every enquiry, whole');
+ok(in_array('Quick enquiry, details added', array_column($csv, array_search('Form', $csv[0], true)), true) && in_array('Arena', array_column($csv, array_search('Installation', $csv[0], true)), true), 'with the form and the installation');
 same(["'=1+1", "'@x", "'-a", '+91 99999', 'Kavi', "' =cmd"], array_map(Export::cell(...), ['=1+1', '@x', '-a', '+91 99999', 'Kavi', ' =cmd']), 'formulas are made harmless');
 $last = Db::row("SELECT * FROM audit WHERE what = 'exported enquiries'");
 ok(str_starts_with($last['who'], 'Olivia Owner') && $last['about'] === count($csv) - 1 . ' rows', 'the export is written down', $last);
@@ -270,7 +288,8 @@ same([1, 1], [$gone['enquiries'], $gone['spam']], 'old ones and spam are deleted
 same([1, 1, 0, 0], array_map(static fn($i) => $rows('enquiries', 'id = ?', [$i]), $ids), 'customers and those with a date ahead stay');
 
 part('Steps back');
-same('002_demos_quotations.sql', Migrations::back(), 'the newest step back');
+same('003_quick_enquiry.sql', Migrations::back(), 'the newest step back');
+same('002_demos_quotations.sql', Migrations::back(), 'and the one before');
 $owner->get('/admin/?p=leads');
 ok(str_contains($owner->body, 'The database needs a step'), 'the dashboard says what is missing');
 same(201, $new()->json('/api/enquiries', enquiry())->status, 'the website goes on taking enquiries');

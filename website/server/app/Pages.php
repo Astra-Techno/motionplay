@@ -64,7 +64,8 @@ final class Pages
             'nextDemos' => Db::rows("SELECT d.*, e.reference, e.name, e.company FROM demos d JOIN enquiries e ON e.id = d.enquiry_id WHERE $mine AND e.spam = 0 AND d.state = 'planned' ORDER BY d.starts_at LIMIT 6", $who),
             'industries' => array_map(static fn($r) => [Labels::category($r['what']), (int) $r['n'], $link(['category' => $r['what']])], $by('e.category', 10)),
             'places' => array_map(static fn($r) => [$r['what'], (int) $r['n']], $by("CASE WHEN e.city <> '' THEN e.city WHEN e.region <> '' THEN e.region ELSE '(not given)' END", 8)),
-            'countries' => array_map(static fn($r) => [Labels::country($r['what']), (int) $r['n'], $link(['country' => $r['what']])], $by('e.country', 8)),
+            'forms' => array_column(Db::rows("SELECT e.form, COUNT(*) AS n FROM enquiries e WHERE $where GROUP BY e.form", $values), 'n', 'form'),
+            'countries' => array_map(static fn($r) => $r['what'] === '' ? ['(not given)', (int) $r['n']] : [Labels::country($r['what']), (int) $r['n'], $link(['country' => $r['what']])], $by('e.country', 8)),
             'sources' => array_map(static fn($r) => [$r['what'] === '' ? 'Came directly' : $r['what'], (int) $r['n']], $by($source, 8)),
             'spam' => Auth::may($user, 'all') ? (int) Db::value('SELECT COUNT(*) FROM enquiries WHERE spam = 1') : 0,
             'mailProblems' => Auth::may($user, 'mails') ? (int) Db::value("SELECT COUNT(*) FROM mails WHERE state = 'failed'") : 0,
@@ -97,7 +98,7 @@ final class Pages
         [$mine, $who] = Leads::mine($user);
         $sort = ($q['due'] ?? '') === '1' ? 'e.follow_up_on, e.id' : 'e.id DESC';
         $clean = array_filter(array_map(Text::line(...), array_intersect_key($q, array_flip(
-            ['find', 'stage', 'category', 'solution', 'country', 'owner', 'from', 'to', 'due', 'show'],
+            ['find', 'stage', 'form', 'category', 'solution', 'setup', 'country', 'owner', 'from', 'to', 'due', 'show'],
         ))));
         return [
             'filter' => $clean,
@@ -109,7 +110,7 @@ final class Pages
                 $values,
             ),
             'people' => self::people(),
-            'countries' => array_column(Db::rows("SELECT DISTINCT e.country FROM enquiries e WHERE $mine ORDER BY e.country", $who), 'country'),
+            'countries' => array_column(Db::rows("SELECT DISTINCT e.country FROM enquiries e WHERE $mine AND e.country <> '' ORDER BY e.country", $who), 'country'),
         ];
     }
 

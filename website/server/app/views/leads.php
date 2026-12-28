@@ -2,8 +2,8 @@
 use Site\{Auth, Contract, Labels, Leads, Settings, View};
 
 $pick = static fn(string $list, string $label, callable $words) => ['' => $label] + array_combine(Contract::list($list), array_map($words, Contract::list($list)));
-$f = $filter + ['find' => '', 'stage' => '', 'category' => '', 'solution' => '', 'country' => '', 'owner' => '', 'from' => '', 'to' => '', 'due' => '', 'show' => ''];
-$more = array_filter(array_intersect_key($filter, array_flip(['solution', 'country', 'owner', 'from', 'to'])));
+$f = $filter + ['find' => '', 'stage' => '', 'form' => '', 'setup' => '', 'category' => '', 'solution' => '', 'country' => '', 'owner' => '', 'from' => '', 'to' => '', 'due' => '', 'show' => ''];
+$more = array_filter(array_intersect_key($filter, array_flip(['solution', 'setup', 'country', 'owner', 'from', 'to'])));
 $spam = $f['show'] === 'spam';
 ?>
 <div class="head">
@@ -17,8 +17,8 @@ $spam = $f['show'] === 'spam';
 </div>
 
 <nav class="tabs" aria-label="Which ones">
-  <?php foreach ([['All', []], ['New', ['stage' => 'new']], ['Open', ['stage' => 'open']], ['Due', ['due' => '1']], ['Won', ['stage' => 'won']], ['Lost', ['stage' => 'lost']], ['Spam', ['show' => 'spam']]] as [$words, $q2]):
-      $on = array_diff_key(array_intersect_key($filter, array_flip(['stage', 'due', 'show'])), []) == $q2; ?>
+  <?php foreach ([['All', []], ['New', ['stage' => 'new']], ['Open', ['stage' => 'open']], ['Due', ['due' => '1']], ['Quick', ['form' => 'quick']], ['Won', ['stage' => 'won']], ['Lost', ['stage' => 'lost']], ['Spam', ['show' => 'spam']]] as [$words, $q2]):
+      $on = array_diff_key(array_intersect_key($filter, array_flip(['stage', 'form', 'due', 'show'])), []) == $q2; ?>
     <a href="<?= View::h(View::link('leads', $q2)) ?>"<?= $on ? ' aria-current="true"' : '' ?>><?= $words ?></a>
   <?php endforeach ?>
 </nav>
@@ -36,6 +36,8 @@ $spam = $f['show'] === 'spam';
     <summary>More filters</summary>
     <div class="line">
       <label>Interested in<select name="solution"><?= View::options($pick('solutions', 'Anything', Labels::solution(...)), $f['solution']) ?></select></label>
+      <label>Installation<select name="setup"><?= View::options($pick('setups', 'Any', Labels::setup(...)), $f['setup']) ?></select></label>
+      <label>Form<select name="form"><?= View::options(['' => 'Either', 'quick' => 'Quick enquiry', 'full' => 'Detailed form'], $f['form']) ?></select></label>
       <label>Country<select name="country"><?= View::options(['' => 'Any'] + array_combine($countries, array_map(Labels::country(...), $countries)), $f['country']) ?></select></label>
       <?php if (Auth::may($user, 'all')): ?><label>Given to<select name="owner"><?= View::options(['' => 'Anybody', 'none' => 'Nobody yet'] + $people, $f['owner']) ?></select></label><?php endif ?>
       <label>From<input type="date" name="from" value="<?= View::h($f['from']) ?>"></label>
@@ -52,7 +54,7 @@ $spam = $f['show'] === 'spam';
     <tbody>
       <?php foreach ($list as $r): $late = $r['follow_up_on'] !== null && $r['follow_up_on'] <= Settings::today(); ?>
         <tr>
-          <td class="who"><a href="?p=lead&amp;id=<?= $r['id'] ?>"><?= View::h($r['name']) ?></a><span><?= View::h($r['company'] !== '' ? $r['company'] : $r['reference']) ?></span></td>
+          <td class="who"><a href="?p=lead&amp;id=<?= $r['id'] ?>"><?= View::h($r['name']) ?></a><?= View::quick($r['form']) ?><span><?= View::h($r['company'] !== '' ? $r['company'] : $r['reference']) ?></span></td>
           <td data-label="They are"><?= View::h(Labels::category($r['category'])) ?></td>
           <td data-label="Place"><?= View::h(implode(', ', array_filter([$r['city'], $r['country'] === 'IN' ? $r['region'] : Labels::country($r['country'])]))) ?></td>
           <td data-label="Stage"><?= View::stage($r['stage']) ?></td>

@@ -108,6 +108,17 @@ final class Db
         return (int) self::pdo()->lastInsertId();
     }
 
+    /**
+     * Only what the table has a column for. Between uploading a new version and running its step of the
+     * tables, the website goes on taking enquiries.
+     * @param array<string,mixed> $values
+     * @return array<string,mixed>
+     */
+    public static function fitting(string $table, array $values): array
+    {
+        return array_intersect_key($values, array_flip(array_column(self::rows("SHOW COLUMNS FROM $table"), 'Field')));
+    }
+
     /** @param array<string,mixed> $values */
     public static function update(string $table, int $id, array $values): void
     {

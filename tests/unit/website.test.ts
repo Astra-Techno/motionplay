@@ -10,6 +10,9 @@ import {
   check,
   consentVersion,
   empty,
+  placeOf,
+  quickOf,
+  reachOf,
   rules,
   sourceOf,
   type Answers,
@@ -218,6 +221,7 @@ describe('an enquiry', () => {
   });
   it('goes out as the contract says', () => {
     const about = {
+      form: 'full',
       key: 'k',
       lang: 'ta',
       page: '/ta/contact/',
@@ -247,6 +251,46 @@ describe('an enquiry', () => {
       results: { paybackMonths: null },
     };
     expect(body(good(), { ...about, calculator }).calculator).toEqual(calculator);
+  });
+  it('is quick with five answers', () => {
+    const quick = quickOf(
+      { ...good(), contactBy: '', country: '', city: 'Salem', budget: 'over_50l', message: 'mine' },
+      { solution: 'malls', setup: 'arena' },
+    );
+    expect(check(quick, 'quick')).toEqual({});
+    expect(quick).toMatchObject({ kind: 'contact', solution: 'malls', setup: 'arena' });
+    // What was typed into the detailed form and is not on show stays there.
+    expect([quick.budget, quick.message]).toEqual(['', '']);
+    expect(check({ ...empty(), country: '' }, 'quick')).toEqual({
+      name: 'required',
+      category: 'required',
+      city: 'required',
+      consent: 'required',
+      email: 'required',
+    });
+    expect(check({ ...quick, city: '', country: 'DE' }, 'quick')).toEqual({});
+  });
+  it('knows a number from an address, and a country from a city', () => {
+    expect(reachOf(' +91 98765.43210 ')).toEqual({ email: '', phone: '+91 98765 43210' });
+    expect(reachOf('a.b1@example.com')).toEqual({ email: 'a.b1@example.com', phone: '' });
+    expect(reachOf('call me')).toEqual({ email: 'call me', phone: '' });
+    const names = [
+      { id: 'IN', name: 'India' },
+      { id: 'DE', name: 'Germany' },
+      { id: 'IN', name: 'இந்தியா' },
+      { id: 'SG', name: 'Singapore' },
+    ];
+    const at = (text: string, phone = '') => Object.values(placeOf(text, names, phone)).join('|');
+    expect(at('Madurai')).toBe('Madurai|');
+    expect(at('Madurai', '+91 98765 43210')).toBe('Madurai|IN');
+    expect(at(' germany ')).toBe('|DE');
+    expect(at('Berlin, Germany.')).toBe('Berlin|DE');
+    expect(at('மதுரை, இந்தியா')).toBe('மதுரை|IN');
+    expect(at('Anna Nagar, Chennai')).toBe('Anna Nagar, Chennai|');
+    expect(at('U.A.E.')).toBe('|AE');
+    expect(at('Dubai')).toBe('Dubai|AE');
+    expect(at('London, UK', '+91 98765 43210')).toBe('London|GB');
+    expect(at('  ', '+91 98765 43210')).toBe('|');
   });
   it('remembers the campaign or the site that led here', () => {
     expect(sourceOf('?utm_source=a&utm_campaign=c', '', 'x.in')).toBe('a/c');
