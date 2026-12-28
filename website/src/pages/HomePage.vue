@@ -12,6 +12,7 @@ import CompactCalculator from '../parts/CompactCalculator.vue';
 import ConfigView from '../parts/ConfigView.vue';
 import EnquirySection from '../parts/EnquirySection.vue';
 import FilmView from '../parts/FilmView.vue';
+import FloorLine from '../parts/FloorLine.vue';
 import PhotoPanel from '../parts/PhotoPanel.vue';
 import PicView from '../parts/PicView.vue';
 import SpecList from '../parts/SpecList.vue';
@@ -360,6 +361,7 @@ function worked(calculation: Calculation, model: Model) {
 
     <!-- 9: together -->
     <section class="sec partners">
+      <FloorLine />
       <div class="wrap cols">
         <div class="c6 stack big">
           <h2 v-reveal>{{ t.partners.title }}</h2>
@@ -783,7 +785,12 @@ h2 {
 
 /* 9 */
 .partners {
+  position: relative;
+  overflow: hidden;
   background: var(--blue);
+}
+.partners .wrap {
+  position: relative;
 }
 .partners .lead {
   color: #e4ecfd;

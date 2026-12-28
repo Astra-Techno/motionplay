@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { technology } from '../content/technology';
 import { experienceIds, experiencePath, filmOf, posterOf } from '../experiences';
-import { film, picture } from '../media';
+import { film, hasPicture, picture } from '../media';
 import { demoPath, solutionPath } from '../nav';
 import DeviceDrawing from '../parts/DeviceDrawing.vue';
 import EndCall from '../parts/EndCall.vue';
@@ -27,6 +27,11 @@ const sets = {
 } as const;
 const counts = [11, 12, 10] as const;
 const screen = posterOf('brain-jump');
+/** The same player as the camera sees them, with the points, and the points alone; until all three
+ * are there the steps are drawn. */
+const stills = ['step-camera', 'step-points', 'step-gesture'].every(hasPicture)
+  ? ['step-camera', 'step-points', 'step-gesture'].map((name) => picture(name, 1000))
+  : [];
 /** The real tracking, filmed; while there is none the page begins with its words. */
 const seen = computed(() => picture('tracking', 1600));
 </script>
@@ -48,7 +53,15 @@ const seen = computed(() => picture('tracking', 1600));
           <ol>
             <li v-for="(s, i) in t.path.steps" :key="s.name">
               <div class="pane" :class="['seen', 'found', 'read', 'shown'][i]">
-                <PoseFigure v-if="i === 0" pose="raise" plain />
+                <img
+                  v-if="stills[i]"
+                  :src="stills[i]!.src"
+                  :srcset="stills[i]!.set"
+                  sizes="(min-width: 760px) 24vw, 46vw"
+                  alt=""
+                  loading="lazy"
+                />
+                <PoseFigure v-else-if="i === 0" pose="raise" plain />
                 <PoseFigure v-else-if="i === 1" pose="raise" full />
                 <PoseFigure v-else-if="i === 2" pose="raise" bare />
                 <img
@@ -124,7 +137,6 @@ const seen = computed(() => picture('tracking', 1600));
         <div class="sets">
           <article v-for="d in t.devices.of" :key="d.id">
             <div class="drawn" :class="d.id">
-              <div class="player"><PoseFigure pose="danceA" plain /></div>
               <div v-for="(w, i) in sets[d.id]" :key="i" :class="w">
                 <DeviceDrawing :what="w">
                   <image
@@ -258,10 +270,12 @@ const seen = computed(() => picture('tracking', 1600));
 .seen :deep(.plain) {
   opacity: 0.9;
 }
-.shown img {
+.pane > img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.shown img {
   object-position: 66% 50%;
 }
 .span {
@@ -377,13 +391,10 @@ const seen = computed(() => picture('tracking', 1600));
   border-bottom: 2px solid var(--text);
 }
 .drawn.tv {
-  grid-template-columns: 26fr 13fr 14fr 47fr;
+  grid-template-columns: 17fr 21fr 62fr;
 }
 .drawn.computer {
-  grid-template-columns: 25fr 12fr 3fr 20fr 3fr 37fr;
-}
-.drawn .player {
-  padding-right: 12%;
+  grid-template-columns: 16fr 5fr 24fr 5fr 50fr;
 }
 .sets h3 {
   margin-top: 14px;
