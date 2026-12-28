@@ -3,7 +3,14 @@ import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { experiences } from '../content/experiences';
 import { home } from '../content/home';
-import { experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
+import {
+  coverOf,
+  experiencePath,
+  filmOf,
+  played,
+  posterOf,
+  type ExperienceId,
+} from '../experiences';
 import type { Model } from '../lib/calculator';
 import { kinds, type Calculation, type Kind } from '../lib/enquiry';
 import { film, hasPicture, picture, uprightScreen } from '../media';
@@ -198,7 +205,7 @@ function worked(calculation: Calculation, model: Model) {
       <div class="wrap">
         <div class="cols head">
           <h2 v-reveal class="c8">{{ t.experiences.title }}</h2>
-          <p class="lead end4">{{ t.experiences.lead }}</p>
+          <p class="lead end4">{{ played ? t.experiences.leadPlayed : t.experiences.lead }}</p>
         </div>
       </div>
       <div class="large">
@@ -222,8 +229,8 @@ function worked(calculation: Calculation, model: Model) {
           <li v-for="[id, group] in others" :key="id">
             <RouterLink :to="to(experiencePath(id))">
               <img
-                :src="posterOf(id).src"
-                :srcset="posterOf(id).set"
+                :src="coverOf(id).src"
+                :srcset="coverOf(id).set"
                 sizes="(min-width: 760px) 40vw, 82vw"
                 alt=""
                 loading="lazy"

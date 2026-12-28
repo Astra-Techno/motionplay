@@ -38,6 +38,8 @@ interface HomeText {
   readonly experiences: {
     title: string;
     lead: string;
+    /** Instead of `lead`, once there are pictures of players in front of the games. */
+    leadPlayed: string;
     /** Under the large film. */
     large: string;
     see: string;
@@ -206,6 +208,8 @@ export const home: Local<HomeText> = {
     experiences: {
       title: 'More than gaming.\nA new way to interact.',
       lead: 'Six experiences come with every installation. All pictures and films here were recorded in the software.',
+      leadPlayed:
+        'Six experiences come with every installation. The games are recorded in the software; the players in front of them are drawn.',
       large:
         'A wooden bridge above a jungle valley. The player steps aside, jumps and ducks, and the whole room sees it coming.',
       see: 'See the experience',
@@ -442,6 +446,8 @@ export const home: Local<HomeText> = {
     experiences: {
       title: 'விளையாட்டை விட அதிகம்.\nஊடாட ஒரு புதிய வழி.',
       lead: 'ஒவ்வொரு நிறுவலுடனும் ஆறு அனுபவங்கள். இங்குள்ள படங்களும் காணொளிகளும் மென்பொருளில் பதிவு செய்யப்பட்டவை.',
+      leadPlayed:
+        'ஒவ்வொரு நிறுவலுடனும் ஆறு அனுபவங்கள். விளையாட்டுகள் மென்பொருளில் பதிவு செய்யப்பட்டவை; அவற்றின் முன் நிற்பவர்கள் கணினியில் வரையப்பட்டவர்கள்.',
       large:
         'காட்டுப் பள்ளத்தாக்கின் மேல் ஒரு மரப்பாலம். விளையாடுபவர் நகர்ந்து, குதித்து, குனிந்து தப்பிக்கிறார்; அடுத்து வருவதை அறை முழுவதும் பார்க்கிறது.',
       see: 'அனுபவத்தைப் பார்க்க',
