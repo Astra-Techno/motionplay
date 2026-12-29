@@ -14,6 +14,9 @@ await page.evaluate(async () => {
   await c.wait(1500);
   c.take();
   gl.draw = false;
+  // As a strong computer: the most of everything, the deep canvas included.
+  p.stage.getTier = () => 'high';
+  p.stage.hasSparePower = () => true;
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const pick = (list) => list[Math.floor(random() * list.length)];

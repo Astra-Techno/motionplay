@@ -349,7 +349,11 @@ export async function open({
       timeout: 60_000,
       polling: 200,
     });
-  if (!home) await page.waitForSelector('[data-testid=pw-start]', { timeout: 60_000 });
+  if (!home) {
+    // Not waitForSelector: its hold on the button would keep every old screen in memory.
+    const ready = () => document.querySelector('[data-testid=pw-start]') !== null;
+    await page.waitForFunction(ready, null, { timeout: 60_000 });
+  }
   const cdp = await context.newCDPSession(page);
   await cdp.send('Performance.enable');
   await cdp.send('HeapProfiler.enable');

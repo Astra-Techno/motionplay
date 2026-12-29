@@ -383,7 +383,7 @@ async function shoot(browser, name) {
       );
       if (t < (part.quiet ?? 0) || count++ % EVERY) continue;
       const path = join(folder, `${String(shown++).padStart(4, '0')}.jpg`);
-      await page.screenshot({ path, type: 'jpeg', quality: 95 });
+      await page.screenshot({ path, type: 'jpeg', quality: 95, timeout: 240_000 });
     }
   }
   await page.close();
@@ -484,7 +484,7 @@ const posters = {
   'free-paint': ['paint-free', 11.2],
   'living-art': ['paint-living', 12.6],
   galaxy: ['paint-galaxy', 12.2],
-  symmetry: ['paint-symmetry', 12.2],
+  symmetry: ['paint-symmetry', 11.9],
   celebration: ['paint-celebration', 10.6],
 };
 function site() {
