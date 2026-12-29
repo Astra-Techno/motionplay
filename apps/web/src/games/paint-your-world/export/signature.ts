@@ -4,6 +4,16 @@
  */
 const INK = { dark: '255, 255, 255', light: '24, 28, 48' } as const;
 
+const FACE = "600 20px 'MP Text'";
+/** The letters are there before the first mark is painted; without them it uses plain ones. */
+export async function loadSignature(): Promise<void> {
+  try {
+    await document.fonts?.load(FACE);
+  } catch {
+    /* plain letters */
+  }
+}
+
 /** `light`: the ground is white, so the mark is dark. */
 export function paintSignature(
   ctx: CanvasRenderingContext2D,

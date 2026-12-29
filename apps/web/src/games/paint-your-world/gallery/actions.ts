@@ -11,7 +11,7 @@ import { JPEG_QUALITY, largeSize, pictureName, type Strength } from '../export/e
 import { filmFormat, filmSize, planFilm, type FilmLength } from '../export/filmPlan';
 import { takePicture, type PictureSource } from '../export/picture';
 import { Replay, type ReplayHost } from '../export/replay';
-import { paintSignature } from '../export/signature';
+import { loadSignature, paintSignature } from '../export/signature';
 import { modeOf } from '../modes';
 import type { Background } from '../render/background';
 import type { Display } from '../render/display';
@@ -181,6 +181,7 @@ export function createKeeper(o: KeeperHost): Keeper {
     view.saving = true;
     view.saved = '';
     try {
+      if (options.signed) await loadSignature();
       const large = options.large ? largeSize(painting.shown, strength()) : null;
       const taken = await takePicture(source(), { signed: options.signed === true, large });
       if (!taken || gone) return gone ? undefined : o.say(said('notSaved'), 4000);
@@ -298,6 +299,7 @@ export function createKeeper(o: KeeperHost): Keeper {
 
   idleFilm();
   view.replaying = null;
+  void loadSignature();
   void openGallery();
 
   return {
