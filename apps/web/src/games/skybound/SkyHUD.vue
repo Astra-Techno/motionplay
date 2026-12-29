@@ -175,9 +175,9 @@ const charge = computed(() =>
             </div>
           </div>
           <div v-if="title && body" class="keys motion-keys">
-            <div><kbd>↔</kbd><span>Step sideways</span></div>
-            <div><kbd>↑</kbd><span>Jump</span></div>
-            <div><kbd>↓</kbd><span>Squat to slide</span></div>
+            <div><i>↔</i><span>Step sideways</span></div>
+            <div><i>↑</i><span>Jump</span></div>
+            <div><i>↓</i><span>Squat to slide</span></div>
           </div>
           <div v-else-if="title" class="keys">
             <div><kbd>←</kbd><kbd>→</kbd><span>Move</span></div>
@@ -456,6 +456,13 @@ h1 small {
   margin-left: 0.27em;
   font-size: 0.96em;
   font-weight: 650;
+}
+/* With a camera the arrows show a way to move: no box, or they look like keys to press. */
+.motion-keys i {
+  width: 1.4em;
+  color: var(--gold);
+  font: 800 1.35em/1 system-ui;
+  text-align: center;
 }
 kbd {
   font: 800 1em/1 system-ui;

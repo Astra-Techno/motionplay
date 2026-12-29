@@ -475,6 +475,33 @@ body {
   pointer-events: none;
 }
 
+.round button {
+  pointer-events: auto;
+  font-size: clamp(1.3rem, 2.6vw, 2.2rem);
+}
+
+.hud .go-on {
+  color: #06101f;
+  background: #fff5c7;
+}
+
+/* A phone on its side: all of the pause card, its button too. */
+@media (max-height: 480px) {
+  .round:not([data-phase='countdown']) {
+    gap: 0.5rem;
+    padding: 0.8rem 1.6rem;
+  }
+  .round h1 {
+    font-size: 2rem;
+  }
+  .round p {
+    font-size: 1.25rem;
+  }
+  .round .round-ring {
+    width: 5.5rem;
+  }
+}
+
 .round[data-phase='countdown'] {
   background: none;
 }
@@ -675,7 +702,8 @@ body {
 /* Seen from a sofa: white around dark around the button, on any picture. */
 .hud-toggle:focus-visible,
 .hud .small-button:focus-visible,
-.banner .small-button:focus-visible {
+.banner .small-button:focus-visible,
+.round .small-button:focus-visible {
   outline: 4px solid #fff;
   outline-offset: 3px;
   box-shadow: 0 0 0 10px #06101f;

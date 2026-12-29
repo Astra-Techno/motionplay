@@ -100,6 +100,7 @@ The home page has a **Graphics** row: **Auto**, **TV (smooth)** and **Full detai
 - `createStage` keeps the canvas out of the walk, and focus on anything that is no control counts as no focus (`nothingFocused()`).
 - `useRemoteRows` walks the rows of a game's screen. When a pressed button goes away with its screen, the ring moves to the new screen's main button at once. A panel marked `data-remote-only` keeps the remote inside.
 - `GamePage` answers every arrow and OK that nobody took: first the button of a message on the screen ("Try again", "Find me again"), else the menu button.
+- The open menu stops a round in camera play and shows **Go on** first (`menuPaused`); closing it goes on after 3-2-1 once the player is seen. A finger on a phone pauses the same way.
 - `tests/e2e/remote.spec.ts` walks every game with Chrome's `--enable-spatial-navigation`, which behaves like the web view.
 
 `stage/spare.ts` (`SparePower`, read through `stage.hasSparePower()`) is for effects that only a fast device should run. It turns on when the High tier has kept its pictures under 18 ms for a while and the body tracker is not slow, then watches both: when pictures or body readings suffer, it turns off for the rest of the game. Locked High ("Full detail") is always on. Skybound uses it for live shadows, its mirror pool, corner shading and beams.

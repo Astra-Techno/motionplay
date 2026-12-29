@@ -12,7 +12,8 @@ import type { GameEntry } from '../game/types';
 import { vFitScreen } from '../composables/fitScreen';
 import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
-import { gameRoute, setupRoute } from '../input/cameraSource';
+import { gameRoute, keyboardOffered, setupRoute } from '../input/cameraSource';
+import { isNativeApp } from '../input/nativeApp';
 import { exhibition } from '../exhibition/store';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
@@ -21,6 +22,9 @@ const { title, tagline, games } = useAppInfo();
 const shelves = shelvesOf(games);
 const inOrder = shelves.flatMap((s) => s.games);
 const { words: camera, quick } = useCameraState();
+/** The app has one camera and no keyboard: nothing to choose. */
+const otherControls = !isNativeApp();
+const withKeyboard = keyboardOffered();
 
 /** The game looked at last stays chosen when coming back from a game. */
 const LAST_KEY = 'motionplay.menuGame.v1';
@@ -155,12 +159,12 @@ onBeforeUnmount(() => {
           Play
         </RouterLink>
         <RouterLink
-          v-if="quick"
+          v-if="quick && otherControls"
           class="chip other"
           :to="setupRoute(chosen.id, true)"
           data-testid="other-camera"
         >
-          Camera or keyboard
+          {{ withKeyboard ? 'Camera or keyboard' : 'Change camera' }}
         </RouterLink>
         <div v-if="recent.length" class="recents">
           <span class="recent-label" aria-hidden="true">Played last</span>

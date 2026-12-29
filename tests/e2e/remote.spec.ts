@@ -63,7 +63,12 @@ for (const [game, start] of Object.entries(GAMES))
     expect(await focused(page)).toBeNull();
     await press(page, 'ArrowLeft');
     expect(await focused(page)).toBe(MENU);
+    await press(page, 'Enter'); // the open menu stops the round
+    await phase(page, 'paused');
     await press(page, 'ArrowDown');
+    expect(await focused(page)).toBe('menu-go-on');
+    await press(page, 'Enter');
+    await phase(page, 'playing');
 
     // Nobody there: the round waits, and the menu still opens.
     await person(page, 'nobody');

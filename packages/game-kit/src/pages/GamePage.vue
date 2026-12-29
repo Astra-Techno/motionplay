@@ -39,7 +39,7 @@ import {
 } from '../input/nativeApp';
 import PhoneCameraPanel from './PhoneCameraPanel.vue';
 import { PHOTO_KEY, cropToJpeg, headBox } from '../body/photo';
-import { gameRoute, parseSourceQuery, setupRoute } from '../input/cameraSource';
+import { gameRoute, keyboardOffered, setupRoute, sourceHere } from '../input/cameraSource';
 import {
   buildDiagnostics,
   trackerRateForQuality,
@@ -74,7 +74,8 @@ const route = useRoute();
 const router = useRouter();
 const { games } = useAppInfo();
 const entry = games.find((g) => g.id === route.params['id'])!; // checked by the router
-const source = parseSourceQuery(route.query['source']) ?? (entry.titleMenu ? 'keyboard' : null);
+const source =
+  sourceHere(route.query['source']) ?? (entry.titleMenu && keyboardOffered() ? 'keyboard' : null);
 const overlay = shallowRef<GameDefinition['overlay']>();
 /** This game continues by itself when the player is back, and shows its own pause screen. */
 const autoResume = entry.autoResume === true && source !== 'keyboard';
@@ -160,6 +161,7 @@ const prompt = computed(() =>
   state.value === 'running' &&
   !phoneDown.value &&
   shownHint.value === 'ok' &&
+  !menuPaused.value && // the menu says it: "Go on"
   !(autoResume && round.value.phase === 'paused')
     ? describePhase(round.value.phase, keyboard !== null)
     : null,
@@ -313,6 +315,7 @@ const positionGuide = computed(() =>
   !keyboard &&
   state.value === 'running' &&
   !phoneDown.value &&
+  !(prompt.value && round.value.phase === 'paused') && // the pause card lies there
   ['countdown', 'playing', 'paused'].includes(round.value.phase)
     ? entry.positionGuide
     : null,
@@ -337,6 +340,8 @@ function nextInShow(): void {
 }
 /** The next visitor finds the game as if it had just been opened. */
 function freshStart(): void {
+  menuDone();
+  controlsOpen.value = false;
   camera?.recentre();
   if (!runtime) return;
   runtime.reset();
@@ -350,11 +355,39 @@ function quietVoice(): void {
 /** The organiser stops everything at once, and lets it go on. */
 function hold(on: boolean): void {
   held.value = on;
-  sounds.setHeld(on);
+  sounds.setHeld(on || menuPaused.value);
   if (on) quietVoice();
   // A round that was running waits for its player, and counts down before it goes on.
   runtime?.pause();
   if (runtime) showRound(runtime.getView());
+}
+/**
+ * The open menu stops a round in camera play: that is how a hand on the phone, or a remote, pauses
+ * the game. Closing it goes on, after 3-2-1, as soon as the player is seen.
+ */
+const menuPaused = ref(false);
+watch(controlsOpen, (open) => {
+  if (keyboard || !runtime) return;
+  if (!open) {
+    if (menuPaused.value) goOn();
+  } else if (!held.value && ['countdown', 'playing'].includes(runtime.getView().phase)) {
+    menuPaused.value = true;
+    sounds.setHeld(true);
+    quietVoice();
+    runtime.pause();
+    showRound(runtime.getView());
+  }
+});
+function menuDone(): void {
+  if (!menuPaused.value) return;
+  menuPaused.value = false;
+  sounds.setHeld(held.value);
+}
+/** From the menu or the pause card, without a raised hand. */
+function goOn(): void {
+  menuDone();
+  controlsOpen.value = false;
+  runtime?.requestStart();
 }
 function nextVisitor(): void {
   if (held.value) hold(false);
@@ -668,6 +701,8 @@ function findPlayer(event: MouseEvent): void {
 
 function recentre(event: MouseEvent): void {
   letGo(event);
+  menuDone();
+  controlsOpen.value = false;
   camera?.recentre();
   if (!runtime) return;
   runtime.reset();
@@ -758,7 +793,7 @@ async function startGame(s: Stage): Promise<void> {
     keyboard?.update(Math.min(dtMs, 100));
     const body = bodyState();
     if (!keyboard && body.placement !== placement.value) placement.value = body.placement;
-    if (held.value) return;
+    if (held.value || menuPaused.value) return;
     const noStart = show.closed.value || (startHeld.value && r.getView().phase !== 'playing');
     showRound(r.tick(noStart ? { ...body, raised: null } : body, dtMs));
   });
@@ -790,10 +825,12 @@ function showKey(e: KeyboardEvent): boolean {
 const page = ref<HTMLElement | null>(null);
 const hud = ref<HTMLElement | null>(null);
 const hudToggle = ref<HTMLButtonElement | null>(null);
-/** A button in one of this page's own messages ("Try again", "Find me again"). */
+/** A button in one of this page's own messages ("Try again", "Find me again", "Go on"). */
 const offered = (): HTMLElement | undefined =>
   [
-    ...(page.value?.querySelectorAll<HTMLElement>('.banner button, .phone-panel button') ?? []),
+    ...(page.value?.querySelectorAll<HTMLElement>(
+      '.banner button, .phone-panel button, .round button',
+    ) ?? []),
   ].find(onScreen);
 /**
  * A TV remote in camera play. Whenever nothing is chosen and the game's own screen does not take
@@ -841,7 +878,11 @@ function leaveMenu(): void {
 }
 /** A message with a button takes the remote at once: OK is then all it needs. */
 watch(
-  () => [state.value === 'error', missingPlayer.value && people.value?.people === 1],
+  () => [
+    state.value === 'error',
+    missingPlayer.value && people.value?.people === 1,
+    round.value.phase === 'paused' && prompt.value !== null,
+  ],
   () => {
     if (!keyboard && nothingFocused()) offered()?.focus({ preventScroll: true });
   },
@@ -1052,6 +1093,15 @@ onBeforeUnmount(() => {
       class="hud"
       :class="{ collapsed: compactHud && !controlsOpen, early: state === 'loading' && !keyboard }"
     >
+      <button
+        v-if="menuPaused"
+        class="small-button go-on"
+        type="button"
+        data-testid="menu-go-on"
+        @click="goOn"
+      >
+        Go on
+      </button>
       <template v-if="show.on">
         <button
           class="small-button stop"
@@ -1084,9 +1134,11 @@ onBeforeUnmount(() => {
       <RouterLink class="small-button" to="/" data-testid="back-button">Home</RouterLink>
       <RouterLink
         class="small-button"
-        :to="setupRoute(entry.id, true)"
+        :to="inApp ? '/settings#camera' : setupRoute(entry.id, true)"
         data-testid="change-camera"
-        >{{ keyboard ? 'Change controls' : 'Change camera' }}</RouterLink
+        >{{
+          keyboard ? 'Change controls' : inApp && !phoneLink ? 'Settings' : 'Change camera'
+        }}</RouterLink
       >
       <button class="small-button" type="button" data-testid="recentre" @click="recentre">
         Start again
@@ -1235,6 +1287,15 @@ onBeforeUnmount(() => {
           <path class="pose" d="M60 58v22M60 80l-10 18M60 80l10 18M60 60l-15 14M60 60l16-12 3-22" />
         </svg>
         <p>{{ prompt.action }}</p>
+        <button
+          v-if="!keyboard && round.phase === 'paused'"
+          class="small-button"
+          type="button"
+          data-testid="go-on"
+          @click="goOn"
+        >
+          Go on
+        </button>
         <dl v-if="keyboard && round.phase !== 'finished'" class="key-help" data-testid="key-help">
           <div v-for="[keys, what] in KEY_HELP" :key="what">
             <dt>{{ keys }}</dt>

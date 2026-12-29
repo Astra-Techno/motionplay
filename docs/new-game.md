@@ -78,7 +78,7 @@ Meteor Dodge used all of these (removed 2026-12-23; it is in git history at f036
 
 ## Play without a camera
 
-Every game also runs with the keyboard: choose "Use the keyboard", or open `/play/<id>?source=keyboard`. Enter starts, arrows dodge, jump and duck, F punches, K kicks, P pauses. The game code does not notice the difference.
+In a computer's browser every game also runs with the keyboard: choose "Use the keyboard", or open `/play/<id>?source=keyboard`. Enter starts, arrows dodge, jump and duck, F punches, K kicks, P pauses. The game code does not notice the difference. The app and a phone's browser never offer it (`keyboardOffered()`), and no text a player sees with a camera may name a key.
 
 ## Moves
 
