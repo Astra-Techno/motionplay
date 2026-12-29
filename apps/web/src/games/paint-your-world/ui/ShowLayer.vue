@@ -231,7 +231,7 @@ function stop(): void {
   place-items: center;
   width: calc(var(--u) * 2.5);
   height: calc(var(--u) * 2.5);
-  opacity: 0.55;
+  opacity: 0.8;
   transition: opacity 0.8s;
 }
 .ring.soon {
@@ -245,7 +245,7 @@ function stop(): void {
   transform: rotate(-90deg);
 }
 .ring circle {
-  fill: rgb(12 13 18 / 0.4);
+  fill: rgb(12 13 18 / 0.55);
   stroke: rgb(255 255 255 / 0.18);
   stroke-width: 2.4;
 }

@@ -372,7 +372,7 @@ function setup(context: ModeContext): ModeRun {
         draw(freed, front.view);
         // The orb of the tools stands in the upper right corner: the words keep to the middle.
         const upright = room.y > room.x;
-        const half = Math.min(room.x * (upright ? 0.9 : 0.6), room.y * (upright ? 0.8 : 1.12));
+        const half = Math.min(room.x * (upright ? 0.8 : 0.6), room.y * (upright ? 0.8 : 1.12));
         const tall = (half / TITLE_SHAPE) * high;
         const top = room.y * (upright ? 0.8 : theme.id === 'festival' ? 0.8 : 0.9);
         drawWords(title, 0, top - tall, half);

@@ -158,13 +158,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', endLook, true));
         </template>
 
         <template v-else-if="tab === 'eventLook'">
-          <PwChoice
-            :name="t('eventTheme')"
-            :value="event.theme ?? ''"
-            testid="pw-event-theme"
-            :answers="eventThemes.map((id) => [id, nameOf(themeOf(id).name)] as const)"
-            @pick="changeEvent({ theme: $event || null })"
-          />
+          <div class="line">
+            <span>{{ t('eventTheme') }}</span>
+            <div class="themes" role="radiogroup" :aria-label="t('eventTheme')" data-row>
+              <button
+                v-for="id in eventThemes"
+                :key="id"
+                type="button"
+                role="radio"
+                class="pw-btn"
+                data-hand
+                :aria-checked="event.theme === id"
+                :data-row-here="event.theme === id || undefined"
+                :data-testid="`pw-event-theme-${id}`"
+                @click="changeEvent({ theme: id })"
+              >
+                {{ nameOf(themeOf(id).name) }}
+              </button>
+            </div>
+          </div>
           <div class="line">
             <span>{{ t('eventColours') }}</span>
             <div class="colours">
@@ -381,7 +393,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', endLook, true));
   inset: 0;
   background:
     radial-gradient(circle at 84% 24%, rgb(233 196 106 / 0.07), transparent 42%),
-    rgb(9 10 14 / 0.95);
+    rgb(9 10 14 / 0.975);
   pointer-events: auto;
 }
 .looking {
@@ -449,7 +461,7 @@ aside {
 .field,
 .line {
   display: grid;
-  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.5fr) minmax(0, 1fr);
   align-items: center;
   gap: calc(var(--u) * 0.5) calc(var(--u) * 1.2);
   min-height: calc(var(--u) * 4.3);
@@ -487,6 +499,15 @@ aside {
   border-color: var(--gold);
   outline: none;
 }
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 0.36);
+}
+.pw .themes .pw-btn {
+  min-height: calc(var(--u) * 2.3);
+  padding: 0.25em 0.95em;
+}
 .colours {
   display: grid;
   justify-items: start;
@@ -495,12 +516,12 @@ aside {
 .swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(var(--u) * 0.42);
+  gap: calc(var(--u) * 0.34);
 }
 .pw .swatch {
   position: relative;
-  width: calc(var(--u) * 2.3);
-  height: calc(var(--u) * 2.3);
+  width: calc(var(--u) * 1.85);
+  height: calc(var(--u) * 1.85);
   background: var(--c);
   border: calc(var(--u) * 0.2) solid rgb(9 10 14);
   border-radius: 50%;

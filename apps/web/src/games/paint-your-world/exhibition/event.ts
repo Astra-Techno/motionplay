@@ -112,10 +112,10 @@ function needsPlate(g: CanvasRenderingContext2D): boolean {
   let [sum, all] = [0, 0];
   for (let i = 0; i < data.length; i += 4 * 7) {
     const a = data[i + 3]! / 255;
-    sum += a * Math.max(data[i]!, data[i + 1]!, data[i + 2]!);
+    sum += a * (0.3 * data[i]! + 0.59 * data[i + 1]! + 0.11 * data[i + 2]!);
     all += a;
   }
-  return all > 0 && sum / all < 118;
+  return all > 0 && sum / all < 96;
 }
 /** Painted once more at a sensible size: whatever else the file carried is gone. */
 async function readPicture(file: File, what: 'logo' | 'background'): Promise<Kept | FileProblem> {

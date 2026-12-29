@@ -55,7 +55,7 @@ const space = (g: Ctx, px: number): void => {
 
 /** Draws into the whole canvas, words in the middle; returns how high they stand (0..1). */
 export function paintTitle(g: Ctx, w: TitleWords): number {
-  const { width: W, height: H } = g.canvas;
+  let { width: W, height: H } = g.canvas;
   g.clearRect(0, 0, W, H);
   const u = H / 100;
   const room = W * 0.94;
@@ -78,7 +78,16 @@ export function paintTitle(g: Ctx, w: TitleWords): number {
   const gap = (tamil ? 1.24 : 1.02) * size;
   const over = w.line ? small * 1.15 : 0;
   const under = w.below ? small * 2.5 : 0;
-  const block = logo * (logo ? 1.14 : 0) + over + lines.length * gap + under;
+  // A plate is larger than its logo.
+  const logoRoom = logo * (w.logoPlate ? 1.42 : 1.16);
+  const block = logoRoom + over + lines.length * gap + under;
+  // Tall letters under a logo: everything a little smaller, so nothing is cut off.
+  const all = H;
+  const fit = Math.min(1, (H * 0.95) / block);
+  g.save();
+  g.scale(fit, fit);
+  W /= fit;
+  H /= fit;
   let y = Math.max(2 * u, (H - block) / 2);
   const top = y;
 
@@ -103,7 +112,7 @@ export function paintTitle(g: Ctx, w: TitleWords): number {
     let [lw, lh] = [logo * w.logoShape, logo];
     if (lw > room * 0.6) [lw, lh] = [room * 0.6, (room * 0.6) / w.logoShape];
     const x = (W - lw) / 2;
-    const ly = y + (logo - lh) / 2;
+    const ly = y + (logo - lh) / 2 + (w.logoPlate ? lh * 0.16 : 0);
     shade(8 * u, 0.55);
     if (w.logoPlate) {
       const pad = lh * 0.16;
@@ -115,7 +124,7 @@ export function paintTitle(g: Ctx, w: TitleWords): number {
     }
     g.drawImage(w.logo, x, ly, lw, lh);
     g.shadowColor = 'transparent';
-    y += logo * 1.14;
+    y += logoRoom;
   }
   if (w.line) {
     const spaced = !isTamil(w.line);
@@ -158,7 +167,8 @@ export function paintTitle(g: Ctx, w: TitleWords): number {
     y += under;
   }
   space(g, 0);
-  return (y - top) / H;
+  g.restore();
+  return ((y - top) * fit) / all;
 }
 /** Makes the letters smaller until the line fits, then lets the rest go. */
 function fitted(g: Ctx, s: string, room: number): string {
