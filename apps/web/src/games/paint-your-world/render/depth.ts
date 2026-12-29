@@ -196,7 +196,9 @@ export class Depths {
   begin(style: StrokeStyle, plane: PlaneId = 'middle'): Line {
     this.forgetUndone();
     const group = this.ticket.group++;
-    const mine = style.erase ? this.sheets : [this.sheet(plane)];
+    const mine = style.erase
+      ? this.sheets.filter((s) => s === this.middle || !s.painting.unused)
+      : [this.sheet(plane)];
     const width = style.erase ? style.width : style.width * setups[plane].width;
     const own: StrokeStyle = { ...style, width };
     return this.lineFrom(
@@ -289,7 +291,8 @@ export class Depths {
   clear(now: number): void {
     this.forgetUndone();
     const group = this.ticket.group++;
-    for (const s of this.sheets) s.painting.clear(now, group);
+    for (const s of this.sheets)
+      if (s === this.middle || !s.painting.unused) s.painting.clear(now, group);
   }
   reset(): void {
     this.undone.length = 0;

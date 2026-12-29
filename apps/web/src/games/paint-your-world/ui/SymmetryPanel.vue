@@ -51,7 +51,7 @@ function trace(id: TemplateId): void {
       </div>
       <template v-if="tools.mode === 'symmetry'">
         <h3>{{ t('trace') }}</h3>
-        <div class="grid kinds" data-row>
+        <div class="grid kinds tight" data-row>
           <button
             v-for="id in templateIds"
             :key="id"
@@ -88,23 +88,23 @@ function trace(id: TemplateId): void {
   border: 1px solid transparent;
 }
 .pw .tight .kind {
-  height: min(calc(var(--u) * 5.2), 17vh);
+  height: min(calc(var(--u) * 4.8), 15.4vh);
 }
 .pw .tight .symmetry {
   width: min(calc(var(--u) * 2.7), 9vh);
   height: min(calc(var(--u) * 2.7), 9vh);
 }
 .pw h3 {
-  margin: calc(var(--u) * 0.9) 0 calc(var(--u) * 0.5);
+  margin: calc(var(--u) * 0.6) 0 calc(var(--u) * 0.4);
   font-size: calc(var(--u) * 1.05);
   font-weight: 600;
 }
 .pw .template {
-  height: min(calc(var(--u) * 6.4), 21vh);
+  height: min(calc(var(--u) * 5.8), 18.4vh);
 }
 .template svg {
-  width: min(calc(var(--u) * 4), 13vh);
-  height: min(calc(var(--u) * 4), 13vh);
+  width: min(calc(var(--u) * 3.6), 11.6vh);
+  height: min(calc(var(--u) * 3.6), 11.6vh);
   fill: none;
   stroke: currentColor;
   stroke-width: 0.1;
@@ -128,6 +128,21 @@ function trace(id: TemplateId): void {
   .pw .kind {
     width: auto;
     height: calc(var(--u) * 5.2);
+  }
+  /* Everything of Magic Symmetry has to fit above the dock. */
+  .pw .panel .grid.tight {
+    grid-template-columns: repeat(5, 1fr) !important;
+  }
+  .pw .tight .kind {
+    height: calc(var(--u) * 5.6);
+    padding: 0;
+  }
+  .pw .template svg {
+    width: calc(var(--u) * 2.9);
+    height: calc(var(--u) * 2.9);
+  }
+  .pw .tight .kind span {
+    font-size: calc(var(--u) * 0.74);
   }
 }
 </style>

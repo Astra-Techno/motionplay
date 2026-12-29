@@ -94,7 +94,7 @@ describe('undo', () => {
     expect(whatGoes(null, null)).toEqual({ stroke: false, own: false });
   });
   it('an eraser and "Clear" bring back strokes and things together', () => {
-    expect(whatGoes(stroke(6, 4), { at: 4.5, took: true })).toEqual({ stroke: true, own: true });
+    expect(whatGoes(stroke(6, 4), { at: 3.9, took: true })).toEqual({ stroke: true, own: true });
     expect(whatGoes(stroke(6, 4), { at: 3, took: true })).toEqual({ stroke: true, own: false });
     expect(whatGoes(stroke(6), { at: 6, took: true })).toEqual({ stroke: true, own: true });
   });
