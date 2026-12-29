@@ -95,7 +95,7 @@ export function growLiving(context: ModeContext): ModeRun {
   const pen = new Pen(press, context.atlas, context.noise);
   const veil = press.program('pw living veil', veilProgram);
   /** Large enough for a whole meadow of a place, and used for one thing after the other. */
-  const builder = new Sheaf(press, 5200);
+  const builder = new Sheaf(press, 6400);
   const beings = new Sheaf(press, 420);
   const backdrop = new Backdrop(pen, builder);
   const scratch: Scratch = { picture: null, owner: null };

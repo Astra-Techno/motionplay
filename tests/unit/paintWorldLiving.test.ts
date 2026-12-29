@@ -47,7 +47,7 @@ describe('places', () => {
           },
         });
         expect(most).toBeGreaterThan(50);
-        expect(most).toBeLessThan(5200);
+        expect(most).toBeLessThan(6400);
       }
   });
 });

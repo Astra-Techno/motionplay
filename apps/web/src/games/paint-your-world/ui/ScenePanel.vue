@@ -60,7 +60,7 @@ const take = (id: BackgroundId): void => void (tools.background = id);
               :data-testid="`pw-place-${p.id}`"
               @click="settle(p.id)"
             >
-              <img :src="scenePicture(placePictures[p.id] ?? tools.background)" alt="" />
+              <img :src="placePictures[p.id] ?? scenePicture(tools.background)" alt="" />
               <span class="name">{{ nameOf(p.name) }}</span>
             </button></PwRows
           >
