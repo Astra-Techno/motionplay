@@ -1068,6 +1068,7 @@ onBeforeUnmount(() => {
       @start="show.closed.value || startHeld || runtime?.requestStart()"
       @recalibrate="recentre"
       @preview="mountPreview"
+      @leave="router.push('/')"
     />
     <PositionGuide
       v-if="positionGuide"

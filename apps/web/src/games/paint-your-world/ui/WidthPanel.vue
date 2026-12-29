@@ -8,7 +8,9 @@ import { flow } from './flow';
 import { css } from './pictures';
 import { nearestWidth, widthsOf } from './widths';
 
-const list = computed(() => (tools.erase ? [0.5, 0.8, 1.2, 1.8, 2.6] : widthsOf(brushOf(tools.brush))));
+const list = computed(() =>
+  tools.erase ? [0.5, 0.8, 1.2, 1.8, 2.6] : widthsOf(brushOf(tools.brush)),
+);
 const now = computed(() => nearestWidth(list.value, tools.width));
 const stops = computed(() => {
   const p = paletteOf(tools.palette);

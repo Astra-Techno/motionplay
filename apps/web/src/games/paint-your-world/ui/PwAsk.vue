@@ -8,7 +8,13 @@ defineProps<{
 }>();
 </script>
 <template>
-  <div class="pw-ask" role="alertdialog" data-remote-only :aria-label="t(title)" data-testid="pw-ask">
+  <div
+    class="pw-ask"
+    role="alertdialog"
+    data-remote-only
+    :aria-label="t(title)"
+    data-testid="pw-ask"
+  >
     <div class="pw-glass">
       <h2>{{ t(title) }}</h2>
       <p v-if="line">{{ t(line) }}</p>

@@ -33,7 +33,9 @@ onMounted(() => wantCells([1, 2, 63]));
             <strong>{{ t('beauty') }}</strong>
             <span class="pw-small">{{ t('beautyLine') }}</span>
           </span>
-          <span class="pw-switch" :aria-checked="tools.effects && !settings.fewerEffects"><i></i></span>
+          <span class="pw-switch" :aria-checked="tools.effects && !settings.fewerEffects"
+            ><i></i
+          ></span>
         </button>
       </div>
       <template v-if="IMMERSIVE">

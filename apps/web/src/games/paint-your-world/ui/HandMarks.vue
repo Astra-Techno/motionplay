@@ -63,7 +63,12 @@ onBeforeUnmount(() => cancelAnimationFrame(id));
 
 <template>
   <div class="hands" aria-hidden="true">
-    <div v-for="side in ['left', 'right'] as const" :key="side" :ref="(el) => keep(side, el)" class="hand">
+    <div
+      v-for="side in ['left', 'right'] as const"
+      :key="side"
+      :ref="(el) => keep(side, el)"
+      class="hand"
+    >
       <svg viewBox="-32 -32 64 64">
         <circle class="halo" r="22" />
         <circle class="ring" r="17" />

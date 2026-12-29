@@ -22,7 +22,17 @@ import { Press, type Picture } from './render/press';
 import { makePreviews } from './render/previews';
 import { Sparks } from './render/sparks';
 import { createKeeper } from './gallery/actions';
-import { act, freshTools, idleActs, pointers, settings, tools, view, type Screen } from './state';
+import {
+  act,
+  freshTools,
+  idleActs,
+  pointers,
+  settings,
+  stageHalf,
+  tools,
+  view,
+  type Screen,
+} from './state';
 
 /** The hands paint: also in the tutorial, which teaches on the real canvas. */
 const paints = (screen: Screen): boolean => screen === 'create' || screen === 'tutorial';
@@ -147,6 +157,7 @@ export default defineGame({
 
     let now = 0;
     const extent = { x: size.x, y: size.y };
+    Object.assign(stageHalf, extent);
     let run: ModeRun = {};
     const reader = new HandsReader();
     const pens = new PenControl();
@@ -459,6 +470,7 @@ export default defineGame({
         ground.resize(size.width, size.height);
         extent.x = size.x;
         extent.y = size.y;
+        Object.assign(stageHalf, extent);
         for (const l of layers) {
           l.picture.dispose();
           l.picture = press.picture(`pw ${l.where}`, size.width, size.height);

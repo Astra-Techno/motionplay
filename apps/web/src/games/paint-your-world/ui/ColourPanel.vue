@@ -9,9 +9,7 @@ import { css, strip, strokeMask } from './pictures';
 const two = computed(() => settings.both && !settings.single && settings.activation !== 'one-hand');
 const main = ref(true);
 const other = computed(() => (settings.hand === 'left' ? 'right' : 'left'));
-const now = computed(() =>
-  main.value ? tools.palette : (tools.secondPalette ?? null),
-);
+const now = computed(() => (main.value ? tools.palette : (tools.secondPalette ?? null)));
 const mixes = computed<readonly PaletteDefinition[]>(() => [
   ...palettes.filter((p) => p.kind !== 'colour'),
   ...(tools.mode === 'celebration' ? [paletteOf('event')] : []),

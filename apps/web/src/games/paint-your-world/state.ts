@@ -239,6 +239,9 @@ export const view = reactive({
   replaying: null as string | null,
 });
 
+/** Half of what is seen of the stage, in units. */
+export const stageHalf = reactive({ x: 8, y: 4.5 });
+
 /** A hand or a pointer on the screen, in CSS pixels. Read every frame, so it is not reactive. */
 export interface Pointer {
   active: boolean;

@@ -135,7 +135,11 @@ header {
 }
 .words strong {
   display: block;
-  font: 500 calc(var(--u) * 1.22) / 1.2 'PW Head', 'PW Tamil', system-ui, sans-serif;
+  font:
+    500 calc(var(--u) * 1.22) / 1.2 'PW Head',
+    'PW Tamil',
+    system-ui,
+    sans-serif;
   letter-spacing: -0.01em;
   transition: font-size 0.3s;
 }

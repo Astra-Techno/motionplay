@@ -41,7 +41,9 @@ const take = (id: BackgroundId): void => void (tools.background = id);
       <div
         class="grid"
         role="radiogroup"
-        :style="{ gridTemplateColumns: `repeat(${tab === 'places' && places.length < 7 ? 3 : 4}, auto)` }"
+        :style="{
+          gridTemplateColumns: `repeat(${tab === 'places' && places.length < 7 ? 3 : 4}, auto)`,
+        }"
       >
         <template v-if="tab === 'places'">
           <button

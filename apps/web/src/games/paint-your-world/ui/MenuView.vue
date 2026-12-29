@@ -5,8 +5,8 @@ import { brushOf } from '../brushes';
 import { paletteOf } from '../core/palettes';
 import { modeOf } from '../modes';
 import { act, tools, view, type Panel } from '../state';
-import { nameOf, t } from '../words';
-import { flow, visit } from './flow';
+import { t } from '../words';
+import { visit } from './flow';
 import type { IconName } from './icons';
 import { widthsOf } from './widths';
 import { cellPictures, scenePicture, strip, strokeMask, wantCells } from './pictures';
@@ -60,7 +60,6 @@ const rights = computed<Side[]>(() => [
   { id: 'exit', name: 'exit', off: touring.value, run: () => show('exit') },
 ]);
 const rows = computed(() => lefts.value.map((l, i) => [l, rights.value[i]!] as const));
-const back = (): void => void (view.panel = 'tools');
 const docks = ['brush', 'colour', 'width', 'effects', 'background', 'symmetry'] as const;
 const testIds: Partial<Record<Panel, string>> = {};
 const idOf = (d: Panel): string => testIds[d] ?? `pw-tool-${d}`;
@@ -114,7 +113,12 @@ const iconOf = (s: Side): IconName => s.name;
       >
         <span class="live" :class="d">
           <template v-if="d === 'brush'">
-            <img v-if="element && cellPictures[element.cell]" class="thing" :src="cellPictures[element.cell]" alt="" />
+            <img
+              v-if="element && cellPictures[element.cell]"
+              class="thing"
+              :src="cellPictures[element.cell]"
+              alt=""
+            />
             <img v-else-if="view.previews[tools.brush]" :src="view.previews[tools.brush]" alt="" />
             <PwIcon v-else name="brush" />
           </template>
@@ -147,12 +151,13 @@ const iconOf = (s: Side): IconName => s.name;
       :line="view.unsaved ? 'exitLine' : 'exitSaved'"
       :answers="[
         { id: 'stay', label: 'keepPainting', safe: true, run: act.closeMenu },
-        ...(view.unsaved ? [{ id: 'save-first', label: 'save' as const, run: () => show('save') }] : []),
+        ...(view.unsaved
+          ? [{ id: 'save-first', label: 'save' as const, run: () => show('save') }]
+          : []),
         { id: 'other', label: 'otherMode', run: () => act.go('modes') },
         { id: 'leave', label: 'leaveGame', run: () => emit('leave') },
       ]"
     />
-    <span hidden>{{ flow.camera }}{{ nameOf(modeOf(tools.mode).name) }}{{ back.length }}</span>
   </section>
 </template>
 
