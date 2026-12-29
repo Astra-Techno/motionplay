@@ -626,10 +626,13 @@ export function growLiving(context: ModeContext): ModeRun {
     },
     clear() {
       for (const side of sides) letGo(palms[side]);
+      const all = [...trees.plants, ...flowers.plants];
       flowers.clear();
       trees.clear();
       for (const f of flocks) for (const b of f.beings) if (called(b)) b.leaving = 0;
       memory.clear();
+      // Like the strokes, they can still be brought back.
+      memory.erased(all, painting.stats.kept, false);
     },
     undo() {
       for (let deed = memory.last; deed; deed = memory.last) {
