@@ -219,6 +219,8 @@ name. No text, logo or name laid over any of them: the page writes its own words
 | `config-station`, `config-arena`, `config-mega` (`.webp`, `-800.webp`)                                                     | 1600x1200                                                   | the three installations, plain dark studio ground                                                    |
 | `business.webp`, `business-800.webp`                                                                                       | 2000x1250                                                   | business pages: a gaming station with an operator                                                    |
 | `play-<experience id>` (`.webp`, `-800.webp`) | 1600x1000 | home gallery and the page of each experience: somebody playing it |
+| `paint-world`, `paint-free`, `paint-living`, `paint-galaxy`, `paint-symmetry`, `paint-celebration` (`.mp4`, `.webp`, `-800.webp`) | 1280x720, 12 to 25 s, up to 2.5 MB | page of Paint Your World and the overview, made by `scripts/paint_world/film.mjs` |
+| `paint-event`, `paint-tools`, `paint-pond`, `paint-sea`, `paint-rain` (`.webp`, `-800.webp`) | 1280x720 | page of Paint Your World: pictures from the software |
 | `live` (`.webp`, `-800.webp`) | 1600x900 | home: the live demonstration |
 | `step-camera`, `step-points`, `step-gesture` (`.webp`, `-800.webp`) | 1000x1250 | technology page, the steps from camera to game |
 | `technology.mp4`, `technology.webp` | 1920x960, 3 to 10 s | technology page, first screen: player, points and game side by side, called an illustration there |

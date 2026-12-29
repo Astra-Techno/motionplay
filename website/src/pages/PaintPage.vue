@@ -13,6 +13,7 @@ import { useSite } from '../site';
 
 const { ui, to, words } = useSite();
 const t = words(paint);
+const scenes = ['paint-pond', 'paint-sea', 'paint-rain'];
 const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
 </script>
 
@@ -79,18 +80,43 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
           </div>
         </li>
       </ol>
-      <p class="wrap small made">{{ t.simulated }}</p>
+      <div class="wrap">
+        <p class="small made">{{ t.simulated }}</p>
+      </div>
+    </section>
+
+    <section class="scenes" :aria-label="t.scenes.name">
+      <PicView
+        v-for="(alt, i) in t.scenes.alts"
+        :key="alt"
+        :name="scenes[i]!"
+        :alt="alt"
+        :wide="1280"
+        shape="16 / 9"
+        sizes="(min-width: 760px) 33vw, 80vw"
+      />
+      <p class="small">{{ t.scenes.name }}</p>
     </section>
 
     <section class="sec on-white">
-      <div class="wrap">
-        <h2 v-reveal class="short">{{ t.turn.title }}</h2>
-        <ol class="steps">
-          <li v-for="[name, text] in t.turn.steps" :key="name">
-            <h3>{{ name }}</h3>
-            <p class="quiet">{{ text }}</p>
-          </li>
-        </ol>
+      <div class="wrap cols">
+        <div class="c5 stack">
+          <h2 v-reveal>{{ t.turn.title }}</h2>
+          <ol class="steps">
+            <li v-for="[name, text] in t.turn.steps" :key="name">
+              <h3>{{ name }}</h3>
+              <p class="quiet">{{ text }}</p>
+            </li>
+          </ol>
+        </div>
+        <PicView
+          class="end7 tools"
+          name="paint-tools"
+          :alt="t.turn.alt"
+          :wide="1280"
+          shape="16 / 9"
+          sizes="(min-width: 900px) 55vw, 100vw"
+        />
       </div>
     </section>
 
@@ -213,7 +239,7 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   font: 600 clamp(18px, 1.4vw, 22px) / 1.32 var(--head);
 }
 .facts .status dt {
-  color: var(--text);
+  color: #fff;
   font: 600 clamp(18px, 1.4vw, 22px) / 1.32 var(--head);
 }
 .facts .status dd {
@@ -222,9 +248,6 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
 }
 .low {
   align-self: end;
-}
-.short {
-  max-width: 16em;
 }
 
 /* Free Paint large with its words beside it, the other four in pairs. */
@@ -257,11 +280,22 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   margin-top: 28px;
 }
 
-.steps {
+.scenes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(24px, 4vw, 80px);
-  margin-top: clamp(36px, 4vw, 64px);
+}
+.scenes p {
+  grid-column: 1 / -1;
+  padding: 14px var(--gap) clamp(40px, 5vw, 80px);
+}
+.tools {
+  align-self: center;
+}
+.steps {
+  display: grid;
+  gap: 22px;
+  width: 100%;
+  margin-top: 12px;
   counter-reset: step;
 }
 .steps li {
@@ -269,7 +303,7 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   gap: 8px;
   align-content: start;
   padding-top: 20px;
-  border-top: 2px solid var(--text);
+  border-top: 1px solid var(--line);
   counter-increment: step;
 }
 .steps h3::before {
@@ -378,14 +412,24 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .scenes {
+    grid-template-columns: repeat(3, 82%);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+  .scenes figure {
+    scroll-snap-align: center;
+  }
+  .scenes p {
+    position: sticky;
+    left: 0;
+    grid-column: 1;
+    padding-bottom: 44px;
+  }
   .modes ol,
-  .steps,
   .everyone,
   .uses li {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .steps {
-    gap: 26px;
   }
   .everyone {
     gap: 0;

@@ -1,14 +1,14 @@
 // Films of Paint Your World as it is played: the real game, painted by a simulated player.
 //
 //   npm run dev -w @mp/web -- --port 5184 --strictPort
-//   node scripts/paint_world/film.mjs <out folder> [free-paint,living-art,...|trailer]
+//   node scripts/paint_world/film.mjs <out folder> [free-paint,living-art,...|trailer|site]
 //
 // PW_PORT sets another port, FRAMES=<n> takes only every n-th picture (a quick look), KEEP=1 keeps
 // the pictures. The browser here is slow, so it gets a clock of its own: the page sees 1/30 s pass
 // for every picture, however long that picture took. Nothing in the game knows about it. Needs
 // ffmpeg, and a Chromium that playwright-core finds (PLAYWRIGHT_BROWSERS_PATH).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -47,6 +47,9 @@ const heart = (a) => [
   0.42 * sin(a) ** 3,
   0.1 + 0.046 * (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)),
 ];
+
+/** Half of a flame, from its foot to its tip. */
+const flame = (u) => [0.27 * sin(PI * u) ** 1.2 * (1.25 - 0.6 * u), -0.58 + 0.86 * u];
 
 /** A wave around the middle, in the canvas's own units: the mirrors close it into petals. */
 const ring = (radius, wave, angle, shift = 0) => {
@@ -212,29 +215,54 @@ const films = {
     event: { theme: 'festival', name: '', welcome: '', guests: [], company: '' },
     set: { brush: 'neon', palette: 'festival', width: 1.1 },
     parts: [
-      quiet(wait(2)),
+      quiet(wait(2.4)),
       [
-        2.8,
+        3,
         null,
-        mirrored((u) => [
-          0.06 + 0.56 * arm(u),
-          -0.1 + 0.34 * sin(arm(u) * 7.6 + 0.4) * (1 - 0.35 * u),
-        ]),
+        (u) => {
+          const [l, r] = [flame((u - 0.2) / 0.8), flame(u / 0.8)];
+          return [u < 0.2 ? null : [-l[0], l[1]], u > 0.8 ? null : r];
+        },
       ],
       wait(0.3, { brush: 'gold', palette: 'gold', width: 0.9 }),
       [
         2.4,
         null,
         (u, t) => [
-          [-0.52 - 0.13 * cos(t * 2.9), -0.32 + 0.24 * sin(t * 2.9)],
-          [0.52 + 0.13 * cos(t * 2.9), -0.32 + 0.24 * sin(t * 2.9)],
+          [-0.6 - 0.13 * cos(t * 2.9), -0.28 + 0.24 * sin(t * 2.9)],
+          [0.6 + 0.13 * cos(t * 2.9), -0.28 + 0.24 * sin(t * 2.9)],
         ],
       ],
       wait(0.3, { brush: 'flower', palette: 'festival', width: 0.9 }),
-      [1.8, null, mirrored((u) => [0.05 + 0.44 * arm(u), -0.64 + 0.08 * sin(u * 6)])],
-      [0.7, null, mirrored((u) => [0.05 + 0.01 * u, -0.1])],
-      [0.55, null, mirrored((u) => [0.06 + 0.84 * ease(u), -0.1 + 0.3 * ease(u)])],
+      [1.8, null, mirrored((u) => [0.06 + 0.5 * arm(u), -0.72 + 0.1 * arm(u) ** 2])],
+      wait(0.25, { brush: 'confetti', palette: 'festival', width: 1 }),
+      [
+        1.1,
+        null,
+        mirrored((u) => [0.09 + 0.8 * ease(u), -0.2 + 0.5 * ease(u) - 0.16 * sin(ease(u) * PI)]),
+      ],
       wait(2.8),
+    ],
+  },
+  // For its last picture: a stage without anybody's name.
+  wedding: {
+    mode: 'celebration',
+    event: { theme: 'wedding', name: '', welcome: '', guests: [], company: '' },
+    set: { brush: 'gold', palette: 'gold', width: 1 },
+    parts: [
+      quiet(wait(2.4)),
+      quiet([
+        3.2,
+        null,
+        (u) => {
+          const a = 2 * PI * arm(u);
+          return [null, [0.48 * sin(a), -0.2 + 0.32 * sin(2 * a)]];
+        },
+      ]),
+      quiet(wait(0.3, { brush: 'flower', palette: 'pastel', width: 0.9 })),
+      quiet([2, null, mirrored((u) => [0.07 + 0.4 * arm(u), -0.72 + 0.08 * arm(u)])]),
+      quiet(wait(1.5)),
+      wait(0.4),
     ],
   },
 };
@@ -399,6 +427,34 @@ const cuts = [
   ['free-paint', 8.4, 4.4],
 ];
 const MELT = 0.45;
+/** Joins cuts, one melting into the next. */
+function melt(list, more, titled, quality, file) {
+  const input = list.flatMap(([n, from, s]) => {
+    return ['-ss', from, '-t', s, '-i', join(out, `${n}-master.mp4`)];
+  });
+  const graph = list.map((_, i) => `[${i}:v]fps=${FPS},settb=AVTB,setpts=PTS-STARTPTS[c${i}]`);
+  let at = 0;
+  for (let i = 1; i < list.length; i++) {
+    at += list[i - 1][2] - MELT;
+    const before = i === 1 ? '[c0]' : `[m${i - 1}]`;
+    graph.push(`${before}[c${i}]xfade=duration=${MELT}:offset=${at.toFixed(3)}[m${i}]`);
+  }
+  const end = at + list.at(-1)[2];
+  let last = `[m${list.length - 1}]`;
+  if (titled) {
+    graph.push(
+      `[${list.length}:v]format=rgba,fade=in:st=${at + 0.7}:d=0.8:alpha=1[t]`,
+      `${last}[t]overlay=shortest=1[o]`,
+    );
+    last = '[o]';
+  }
+  graph.push(`${last}fade=in:d=0.3,fade=out:st=${end - 0.5}:d=0.5[v]`);
+  ffmpeg(
+    ...[...input, ...more, '-filter_complex', graph.join(';'), '-map', '[v]'],
+    ...['-c:v', 'libx264', ...quality, '-pix_fmt', 'yuv420p', '-an'],
+    ...['-movflags', '+faststart', file],
+  );
+}
 /** The title is a picture of the page's own letters: the game's font, nothing else. */
 async function title(browser, path) {
   const font = readFileSync(
@@ -418,33 +474,37 @@ async function title(browser, path) {
 async function trailer(browser) {
   const card = join('/tmp', 'paint-world-title.png');
   await title(browser, card);
-  const input = cuts.flatMap(([n, from, s]) => {
-    return ['-ss', from, '-t', s, '-i', join(out, `${n}-master.mp4`)];
-  });
-  const graph = cuts.map((_, i) => `[${i}:v]fps=${FPS},settb=AVTB,setpts=PTS-STARTPTS[c${i}]`);
-  let at = 0;
-  for (let i = 1; i < cuts.length; i++) {
-    at += cuts[i - 1][2] - MELT;
-    const before = i === 1 ? '[c0]' : `[m${i - 1}]`;
-    graph.push(`${before}[c${i}]xfade=duration=${MELT}:offset=${at.toFixed(3)}[m${i}]`);
-  }
-  const end = at + cuts.at(-1)[2];
-  graph.push(
-    `[${cuts.length}:v]format=rgba,fade=in:st=${at + 0.7}:d=0.8:alpha=1[t]`,
-    `[m${cuts.length - 1}][t]overlay=shortest=1,fade=in:d=0.3,fade=out:st=${end - 0.5}:d=0.5[v]`,
-  );
   const master = join(out, 'trailer-master.mp4');
-  ffmpeg(
-    ...input,
-    ...['-loop', 1, '-framerate', FPS, '-t', end, '-i', card],
-    ...['-filter_complex', graph.join(';'), '-map', '[v]', '-c:v', 'libx264', '-crf', 12],
-    ...['-pix_fmt', 'yuv420p', '-movflags', '+faststart', master],
-  );
+  melt(cuts, ['-loop', 1, '-framerate', FPS, '-t', 40, '-i', card], 'title', ['-crf', 12], master);
   encode(['-i', master], 'trailer', 4e6);
+}
+/** For the website: the same cuts without the title, the five films, and a poster of each. */
+const media = 'website/media';
+const posters = {
+  'free-paint': ['paint-free', 11.2],
+  'living-art': ['paint-living', 12.6],
+  galaxy: ['paint-galaxy', 12.2],
+  symmetry: ['paint-symmetry', 12.2],
+  celebration: ['paint-celebration', 10.6],
+};
+function site() {
+  for (const [from, [name, at]] of Object.entries(posters)) {
+    copyFileSync(join(out, `${from}.mp4`), join(media, `${name}.mp4`));
+    poster(join(out, `${from}-master.mp4`), at, name);
+  }
+  poster(join(out, 'wedding-master.mp4'), 0.2, 'paint-event');
+  const reel = cuts.slice(0, -1);
+  melt(reel, [], '', ['-crf', 25, '-preset', 'veryslow'], join(media, 'paint-world.mp4'));
+  poster(join(out, 'living-art-master.mp4'), 12.6, 'paint-world');
+}
+function poster(film, at, name) {
+  const picture = ['-ss', at, '-i', film, '-frames:v', 1, '-c:v', 'libwebp', '-quality', 82];
+  ffmpeg(...picture, join(media, `${name}.webp`));
+  ffmpeg(...picture, '-vf', 'scale=800:-2:flags=lanczos', join(media, `${name}-800.webp`));
 }
 
 mkdirSync(out, { recursive: true });
-const names = (wanted || [...Object.keys(films), 'trailer'].join()).split(',');
+const names = (wanted || [...Object.keys(films), 'trailer', 'site'].join()).split(',');
 const shots = names.filter((n) => films[n]);
 {
   const browser = await chromium.launch({
@@ -466,7 +526,8 @@ const shots = names.filter((n) => films[n]);
       encode(['-i', master], name);
       if (!process.env.KEEP) rmSync(folder, { recursive: true, force: true });
     }
-    if (names.includes('trailer') && EVERY === 1) await trailer(browser);
+    if (names.includes('trailer')) await trailer(browser);
+    if (names.includes('site')) site();
   } finally {
     await browser.close();
   }

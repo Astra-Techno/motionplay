@@ -38,7 +38,8 @@ interface PaintText {
   readonly facts: readonly Row[];
   readonly idea: { readonly title: string; readonly text: string };
   readonly modes: { readonly title: string; readonly lead: string; readonly all: readonly Mode[] };
-  readonly turn: { readonly title: string; readonly steps: readonly Row[] };
+  readonly scenes: { readonly name: string; readonly alts: readonly string[] };
+  readonly turn: { readonly title: string; readonly alt: string; readonly steps: readonly Row[] };
   readonly place: { readonly title: string; readonly lead: string; readonly rows: readonly Row[] };
   readonly everyone: {
     readonly title: string;
@@ -115,8 +116,17 @@ export const paint: Local<PaintText> = {
         },
       ],
     },
+    scenes: {
+      name: 'Living Art at the pond, on the sea floor and in the rain. Pictures from the software.',
+      alts: [
+        'Water lilies and koi on a moonlit pond with lanterns',
+        'Corals, anemones and small fish in blue light',
+        'Palms and flowers in the rain with a rainbow',
+      ],
+    },
     turn: {
       title: 'From the first step to the finished picture',
+      alt: 'The canvas with a line of neon and the menus for brush, colour, width, effects, scene and symmetry',
       steps: [
         [
           'Lift your hands',
@@ -265,7 +275,16 @@ export const paint: Local<PaintText> = {
         },
       ],
     },
+    scenes: {
+      name: 'உயிருள்ள ஓவியம்: குளம், கடலடி, மழை. மென்பொருளில் எடுத்த படங்கள்.',
+      alts: [
+        'நிலவொளிக் குளத்தில் அல்லிப் பூக்களும் மீன்களும் விளக்குகளும்',
+        'நீல ஒளியில் பவளங்களும் சிறு மீன்களும்',
+        'மழையில் பனை மரங்களும் பூக்களும் வானவில்லும்',
+      ],
+    },
     turn: {
+      alt: 'நியான் கோடும் தூரிகை, வண்ணம், அகலம், விளைவுகள், காட்சி, சமச்சீர் மெனுக்களும் உள்ள திரை',
       title: 'முதல் அடி முதல் முடிந்த ஓவியம் வரை',
       steps: [
         [
