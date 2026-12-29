@@ -8,8 +8,10 @@ import { RouterLink } from 'vue-router';
 import { experiences } from '../content/experiences';
 import { experiencesPage } from '../content/experiences-page';
 import { home } from '../content/home';
+import { paint } from '../content/paint';
 import { experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
-import { demoPath, type DemoId } from '../nav';
+import { film, picture } from '../media';
+import { demoPath, paintPath, type DemoId } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FilmView from '../parts/FilmView.vue';
 import { useSite } from '../site';
@@ -18,6 +20,7 @@ const { ui, to, words } = useSite();
 const t = words(experiencesPage);
 const e = words(experiences);
 const h = words(home);
+const p = words(paint);
 
 /** `whole`: across the screen, words on its foot. `wide`: words above, film beneath. */
 type Shape = 'whole' | 'beside' | 'wide' | 'page' | 'pair';
@@ -108,6 +111,32 @@ const demos: readonly DemoId[] = [
               <dd>{{ text }}</dd>
             </div>
           </dl>
+        </div>
+      </article>
+    </section>
+
+    <section id="testing" class="group">
+      <article class="one wide">
+        <div class="film-of">
+          <FilmView
+            :src="film('paint-world')"
+            :poster="picture('paint-world', 1280)"
+            :alt="p.alt"
+            :begin="0"
+            shape="21 / 9"
+          />
+        </div>
+        <div class="says">
+          <div class="title">
+            <p class="kind">{{ p.overview.kind }}</p>
+            <h2>
+              <RouterLink :to="to(paintPath)">{{ p.name }}</RouterLink>
+            </h2>
+          </div>
+          <div class="stack words">
+            <p class="about">{{ p.overview.text }}</p>
+            <RouterLink class="go" :to="to(paintPath)">{{ p.overview.go }}</RouterLink>
+          </div>
         </div>
       </article>
     </section>
