@@ -575,7 +575,13 @@ export function growLiving(context: ModeContext): ModeRun {
   }
 
   let rainIn = 0;
+  let swept = false;
   return {
+    did(what) {
+      if (what === 'flowers') return flowers.plants.length > 2;
+      if (what === 'trees') return trees.plants.length > 0;
+      return what === 'wind' && swept;
+    },
     canUndo() {
       return memory.last !== null;
     },
@@ -590,8 +596,10 @@ export function growLiving(context: ModeContext): ModeRun {
       h.away = 0;
       h.path += Math.hypot(hand.x - h.lx, hand.y - h.ly);
       Object.assign(h, { x: hand.x, y: hand.y, lx: hand.x, ly: hand.y });
-      if (wind.hand(hand.side, hand.x, hand.y, hand.vx, hand.vy, dt))
+      if (wind.hand(hand.side, hand.x, hand.y, hand.vx, hand.vy, dt)) {
+        swept = true;
         scatter(hand.x, hand.y, hand.vx, [10, 18, 28, 36][context.detail()]!, 3.4);
+      }
       const lure = lures[hand.side === 'left' ? 0 : 1]!;
       const calls = element === 'butterflies' || element === 'fireflies' || element === 'water';
       Object.assign(lure, { x: hand.x, y: hand.y, pull: hand.painting && calls ? 1 : 0.3 });

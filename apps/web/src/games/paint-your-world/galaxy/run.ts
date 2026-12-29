@@ -158,6 +158,11 @@ export function startGalaxy(context: ModeContext): ModeRun {
       const act = universe.newest;
       return act && { at: act.at, took: act.kind !== 'make' };
     },
+    did(what) {
+      if (what === 'star') return universe.alive('star') > 0 && universe.alive('planet') > 0;
+      if (what === 'nebula') return universe.alive('puff') > 4;
+      return what === 'burst' && universe.alive('burst') > 0;
+    },
     canUndo: () => universe.canUndo,
     empty: () => universe.empty,
     dispose() {

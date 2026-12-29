@@ -365,7 +365,10 @@ export class Painting {
     const at = view.endedAt ?? this.now;
     this.entries.push({ kind: 'stroke', group: view.group, order, at, view });
     if (view.style.erase) this.bakeAll();
-    this.strokes.push({ stroke: stroke.id === view.id ? stroke : { ...stroke, id: view.id }, order });
+    this.strokes.push({
+      stroke: stroke.id === view.id ? stroke : { ...stroke, id: view.id },
+      order,
+    });
     this.pointCount += stroke.points.length / POINT_FLOATS;
     const { points } = this.o.limits();
     while (this.pointCount > points && this.strokes.length > 1) {

@@ -225,6 +225,15 @@ const tour = (): void => void (later.value = !tourAgain());
           :answers="onOff"
           @pick="settings.contrast = $event"
         />
+        <PwChoice
+          v-if="flow.camera"
+          :name="t('outline')"
+          :line="t('outlineLine')"
+          :value="settings.outline"
+          testid="pw-outline"
+          :answers="onOff"
+          @pick="settings.outline = $event"
+        />
       </template>
       <template v-else>
         <PwChoice

@@ -77,7 +77,9 @@ export class Sway {
 }
 
 /** Finished movements of several sheets in the order they were finished. */
-export function inOrder<T extends { readonly order: number }>(lists: readonly (readonly T[])[]): T[] {
+export function inOrder<T extends { readonly order: number }>(
+  lists: readonly (readonly T[])[],
+): T[] {
   return lists.length === 1 ? [...lists[0]!] : lists.flat().sort((a, b) => a.order - b.order);
 }
 

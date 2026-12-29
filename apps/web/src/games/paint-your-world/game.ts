@@ -8,19 +8,24 @@ import atlasSmallUrl from './art/atlas-small.webp';
 import { StudioSound } from './audio/sound';
 import { brushOf, brushes } from './brushes';
 import { Moti } from './moti/moti';
+import { BLOOM_REST, bloomOf } from './core/bloom';
 import { Demo, type DemoStep } from './core/demo';
+import { figureOf } from './core/figure';
 import { HandGlide } from './core/follow';
 import { CircleFinder, Hold, PenControl, Still } from './core/gestures';
-import { HandsReader, ReachFinder, noHands, reachBoxes, sides } from './core/hands';
+import { HINT, HintRun, hints } from './core/hints';
+import { HandsReader, PX, ReachFinder, noHands, reachBoxes, sides } from './core/hands';
 import { colourAt, hueAt, resolvePalette } from './core/palettes';
 import { GROUND_SWAY, REACH, Sway } from './core/planes';
 import type { PaletteId, StrokeStyle } from './core/types';
 import { whatGoes } from './core/undo';
+import type { Circle } from './core/gestures';
 import { changeEvent, event, eventSong, inShow, openEvent } from './exhibition/event';
 import { createShow } from './exhibition/host';
 import { modeOf, type Hand, type ModeLayer, type ModeRun } from './modes';
 import { Background } from './render/background';
 import { Display } from './render/display';
+import { Figure } from './render/figure';
 import { createNoise } from './render/noise';
 import { Depths, type Line } from './render/depth';
 import { flatView, type CanvasSize } from './render/painting';
@@ -67,6 +72,8 @@ interface Emitter {
   vy: number;
   strokes: number;
   sparks: number;
+  /** Its next circle may blossom from here on, seconds. */
+  blooms: number;
 }
 const emitter = (side: BodySide): Emitter => ({
   side,
@@ -77,6 +84,7 @@ const emitter = (side: BodySide): Emitter => ({
   vy: 0,
   strokes: 0,
   sparks: 0,
+  blooms: 0,
 });
 
 export default defineGame({
@@ -186,6 +194,10 @@ export default defineGame({
     let stretch = 1;
     let reveal = 1;
     let noteMs = 0;
+    let telling: HintRun | null = null;
+    let circled = false;
+    /** Only made for somebody who wants to see it. */
+    let figure: Figure | null = null;
 
     const say = (text: string, ms = 2600): void => {
       view.note = text;
@@ -280,11 +292,23 @@ export default defineGame({
       if (!painting.move(e.drawing, x, y, now)) e.drawing = null;
       const round = circles[e.side].add(x, y, now * 1000);
       if (round && !tools.erase) {
-        run.circle?.(round, e.side);
+        circled = true;
+        if (run.circle) run.circle(round, e.side);
+        else if (now >= e.blooms) blossom(e, round);
         sound.moment('circle');
         moti.moment('circle');
       }
       if (e.drawing && !tools.erase) fly(e, dx, dy);
+    }
+    /** A closed circle opens like a flower, in the light of the brush that drew it. */
+    function blossom(e: Emitter, circle: Circle): void {
+      if (!e.drawing) return;
+      const { style, plane } = e.drawing;
+      e.blooms = now + BLOOM_REST;
+      const { ribbon } = brushOf(style.brush);
+      painting.place(plane, circle.x, circle.y, now, (x, y, z, group) =>
+        bloomOf({ ...circle, x, y }, style, { z, group, now }, !!ribbon),
+      );
     }
     function fly(e: Emitter, dx: number, dy: number): void {
       const { style, view: line } = e.drawing!;
@@ -426,6 +450,11 @@ export default defineGame({
         tools.mode = mode;
         setMode();
         painted = 0;
+        circled = false;
+        const told = settings.hinted.includes(mode) || inShow();
+        telling = told
+          ? null
+          : new HintRun(hints[mode].filter((h) => !h.air || (body && !settings.single)));
         view.unsaved = false;
         go('create');
         sound.moment('start');
@@ -461,7 +490,7 @@ export default defineGame({
       undo() {
         liftAll();
         // The newest thing first, whether the brush or the mode made it.
-        for (let gone = false; !gone; ) {
+        for (let gone = false; !gone;) {
           const own = run.canUndo?.() ? (run.last?.() ?? null) : null;
           const goes = whatGoes(painting.last, own);
           if (!goes.own && !goes.stroke) break;
@@ -550,6 +579,23 @@ export default defineGame({
         middle.y /= 2;
       }
       return n && view.screen !== 'finish' ? middle : null;
+    }
+    /** A quiet line about what this mode's gestures do, when nothing else is said. */
+    function tell(hintRun: HintRun, dt: number): void {
+      const quiet = !view.panel && !view.lost && !view.note && view.penOn;
+      const hint = hintRun.update(dt, quiet, (id) =>
+        id === 'circle'
+          ? circled
+          : id === 'paint'
+            ? painted > 4
+            : id === 'template'
+              ? tools.template !== null
+              : run.did?.(id) === true,
+      );
+      if (hint) say(hint[settings.language], HINT.stays * 1000);
+      if (!hintRun.over) return;
+      telling = null;
+      settings.hinted = [...settings.hinted, tools.mode];
     }
     let previewsDue = true;
     game.onAnyFrame((ms, player) => {
@@ -684,6 +730,17 @@ export default defineGame({
         if (Math.floor(painted / 20) > Math.floor(before / 20)) moti.moment('praise');
         if (view.lost) moti.moment('lost');
       }
+      if (telling && view.screen === 'create') tell(telling, dt);
+      if (settings.outline || figure) {
+        figure ??= new Figure(press, scene, noise);
+        const { box, sensitivity: k } = reader;
+        const unit = Math.min(size.x / box.halfWidth, (size.y * 2) / (box.bottom - box.top));
+        const wanted = body && settings.outline && creating;
+        const room = { ...extent, onLight: ground.isLight };
+        figure.frame(now, dt, wanted, room, unit, (out) =>
+          figureOf(player, box, k, extent, PX, out),
+        );
+      }
       sound.frame(now, dt, tools, creating);
       moti.frame(dt, !!(emitters.left.drawing || emitters.right.drawing));
       run.frame?.(now, dt);
@@ -700,7 +757,8 @@ export default defineGame({
       ground.dim = view.screen === 'finish' ? 0.35 + 0.65 * rise : 1;
       keeper.frame();
       ground.frame(now, dt);
-      if (!keeper.hides) painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry, immersive);
+      if (!keeper.hides)
+        painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry, immersive);
       painting.show(now);
       // The wall is the farthest: it goes the other way.
       const [gx, gy] = sway.offset(GROUND_SWAY, size);
@@ -753,6 +811,7 @@ export default defineGame({
       sound.dispose();
       moti.dispose();
       dropLayers();
+      figure?.dispose();
       ground.dispose();
       painting.dispose();
       sparks.dispose();

@@ -399,6 +399,7 @@ function setup(context: ModeContext): ModeRun {
       if (hand.painting) painted += dt;
       return false;
     },
+    did: (what) => (what === 'apart' ? restUntil > 0 : what === 'place' && tools.place !== null),
     circle: (circle) => letFly(circle.x, circle.y, circle.radius),
     clear() {
       painted = 0;

@@ -6,7 +6,7 @@
 import type { BodySide, BodyState } from '@mp/game-kit';
 
 /** The kit's joints are drawn this many pixels to a body unit. */
-const PX = 165;
+export const PX = 165;
 export const sides = ['left', 'right'] as const;
 export const other = (side: BodySide): BodySide => (side === 'left' ? 'right' : 'left');
 

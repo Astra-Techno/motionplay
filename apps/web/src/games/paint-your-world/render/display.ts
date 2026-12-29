@@ -56,8 +56,8 @@ void main() {
   vec3 seen = light / max(1., top);
   seen = mix(seen, vec3(1.), 1. - exp(-over * .55));
   float cover = clamp(c.a, 0., 1.);
-  // What is near stands before what is far: a soft dark edge around it.
-  float near = max(soft.r, max(soft.g, soft.b));
+  // What is near stands before what is far: a soft dark edge around it, and its shadow below.
+  float near = max(soft.r, max(soft.g, soft.b)) + texture2D(spill, uv + vec2(-.0025, .009)).a * .6 * step(.001, plane.y);
   cover += (1. - cover) * plane.y * (1. - onLight) * (1. - exp(-near * 5. - glowing * 2.));
   if (onLight > 0.) {
     // Light on white paper: as much ink as there is light, in its pure colour.
@@ -76,21 +76,23 @@ const uniforms = ['now', 'bloom', 'alive', 'bright', 'onLight', 'aspect', 'fade'
 const small = `precision highp float; varying vec2 vUV; uniform sampler2D from; uniform vec2 texel;
 void main() {
   vec3 c = vec3(0.);
+  float cover = 0.;
   for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) {
     vec4 s = texture2D(from, vUV + (vec2(float(x), float(y)) * 2. - 1.) * texel);
     float top = max(s.r, max(s.g, s.b));
+    cover += clamp(s.a, 0., 1.);
     // Light spills; paint only where it is polished.
     c += min(s.rgb, vec3(3.)) * smoothstep(.45, 1.15, top) * (1. - .86 * clamp(s.a, 0., 1.) * (1. - smoothstep(1., 1.5, top)));
   }
-  gl_FragColor = vec4(c * .25, 1.);
+  gl_FragColor = vec4(c, cover) * .25;
 }`;
 const blur = `precision highp float; varying vec2 vUV; uniform sampler2D from; uniform vec2 texel;
 void main() {
-  vec3 c = texture2D(from, vUV).rgb * .1964;
-  c += (texture2D(from, vUV + texel * 1.41).rgb + texture2D(from, vUV - texel * 1.41).rgb) * .2969;
-  c += (texture2D(from, vUV + texel * 3.29).rgb + texture2D(from, vUV - texel * 3.29).rgb) * .0945;
-  c += (texture2D(from, vUV + texel * 5.18).rgb + texture2D(from, vUV - texel * 5.18).rgb) * .0104;
-  gl_FragColor = vec4(c, 1.);
+  vec4 c = texture2D(from, vUV) * .1964;
+  c += (texture2D(from, vUV + texel * 1.41) + texture2D(from, vUV - texel * 1.41)) * .2969;
+  c += (texture2D(from, vUV + texel * 3.29) + texture2D(from, vUV - texel * 3.29)) * .0945;
+  c += (texture2D(from, vUV + texel * 5.18) + texture2D(from, vUV - texel * 5.18)) * .0104;
+  gl_FragColor = c;
 }`;
 
 /** One of several canvases that stand behind each other (see render/depth.ts). */

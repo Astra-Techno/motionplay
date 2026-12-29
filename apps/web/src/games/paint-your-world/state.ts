@@ -6,6 +6,7 @@ import { reactive, watch } from 'vue';
 import type { BodySide, SongProblem } from '@mp/game-kit';
 import type { Activation } from './core/gestures';
 import type { Range, ReachBox } from './core/hands';
+import type { TemplateId } from './core/templates';
 import type { BackgroundId, BrushId, PaintMode, PaletteId, SymmetryKind } from './core/types';
 
 export type Screen =
@@ -43,6 +44,8 @@ export interface Tools {
   background: BackgroundId;
   symmetry: SymmetryKind;
   guides: boolean;
+  /** A pattern to trace, in Magic Symmetry. */
+  template: TemplateId | null;
   erase: boolean;
   /** One of the mode's own things (a tree, a planet); null paints with the brush. */
   element: string | null;
@@ -61,6 +64,7 @@ export const freshTools = (): Tools => ({
   background: 'blue',
   symmetry: 'none',
   guides: false,
+  template: null,
   erase: false,
   element: null,
   place: null,
@@ -96,6 +100,10 @@ export interface Settings {
   tutorialSeen: boolean;
   /** The reach was found or skipped once: the question does not come back by itself. */
   reachSeen: boolean;
+  /** The player's figure of light behind the strokes. */
+  outline: boolean;
+  /** Modes whose gestures were told already. */
+  hinted: PaintMode[];
 }
 export const defaultSettings: Settings = {
   language: 'en',
@@ -117,8 +125,11 @@ export const defaultSettings: Settings = {
   moti: 'friendly',
   tutorialSeen: false,
   reachSeen: false,
+  outline: false,
+  hinted: [],
 };
 
+const allModes: readonly PaintMode[] = ['free', 'living', 'galaxy', 'symmetry', 'celebration'];
 const KEY = 'paintworld.settings.v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 export const device = (): Store | null => {
@@ -175,6 +186,8 @@ export function readSettings(store: Store | null = device()): Settings {
     moti: oneOf(raw.moti, ['friendly', 'funny', 'calm', 'silent'], d.moti),
     tutorialSeen: flag('tutorialSeen'),
     reachSeen: flag('reachSeen'),
+    outline: flag('outline'),
+    hinted: allModes.filter((m) => Array.isArray(raw.hinted) && raw.hinted.includes(m)),
   };
 }
 export const settings = reactive<Settings>(readSettings());

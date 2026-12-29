@@ -29,9 +29,9 @@ import type { Press } from './press';
 import type { LinePoint, StrokeView } from './strokeView';
 
 const looks: Readonly<Record<PlaneId, PlaneLook>> = {
-  near: { cut: 1 / MARGIN, shade: 0.5, haze: 0, gain: 1.18 },
+  near: { cut: 1 / MARGIN, shade: 0.62, haze: 0, gain: 1.18 },
   middle: flatLook,
-  far: { cut: 1 / MARGIN, shade: 0, haze: 0.34, gain: 0.62 },
+  far: { cut: 1 / MARGIN, shade: 0, haze: 0.42, gain: 0.52 },
 };
 
 export interface Sheet {

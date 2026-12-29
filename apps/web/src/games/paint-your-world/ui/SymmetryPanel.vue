@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { symmetryKinds } from '../core/symmetry';
+import { templateIds, templateOf, type TemplateId } from '../core/templates';
 import { tools } from '../state';
 import { nameOf, t } from '../words';
-import { symmetryNames } from './names';
+import { symmetryNames, templateNames } from './names';
 import PwRows from './PwRows.vue';
 import SymmetryIcon from './SymmetryIcon.vue';
+
+/** With its symmetry, so that one traced petal becomes all of them; once more takes it away. */
+function trace(id: TemplateId): void {
+  tools.template = tools.template === id ? null : id;
+  if (tools.template) tools.symmetry = templateOf(id).symmetry;
+}
 </script>
 
 <template>
@@ -26,7 +33,7 @@ import SymmetryIcon from './SymmetryIcon.vue';
           </button>
         </div>
       </header>
-      <div class="grid kinds" role="radiogroup">
+      <div class="grid kinds" :class="{ tight: tools.mode === 'symmetry' }" role="radiogroup">
         <PwRows v-slot="{ item: k }" :items="symmetryKinds" :columns="5"
           ><button
             type="button"
@@ -42,6 +49,26 @@ import SymmetryIcon from './SymmetryIcon.vue';
           </button></PwRows
         >
       </div>
+      <template v-if="tools.mode === 'symmetry'">
+        <h3>{{ t('trace') }}</h3>
+        <div class="grid kinds" data-row>
+          <button
+            v-for="id in templateIds"
+            :key="id"
+            type="button"
+            class="kind template"
+            data-hand
+            :aria-pressed="tools.template === id"
+            :data-testid="`pw-template-${id}`"
+            @click="trace(id)"
+          >
+            <svg viewBox="-3.8 -3.8 7.6 7.6" aria-hidden="true">
+              <path :d="templateOf(id).path" />
+            </svg>
+            <span>{{ nameOf(templateNames[id]) }}</span>
+          </button>
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -60,6 +87,29 @@ import SymmetryIcon from './SymmetryIcon.vue';
   background: var(--raised);
   border: 1px solid transparent;
 }
+.pw .tight .kind {
+  height: min(calc(var(--u) * 5.2), 17vh);
+}
+.pw .tight .symmetry {
+  width: min(calc(var(--u) * 2.7), 9vh);
+  height: min(calc(var(--u) * 2.7), 9vh);
+}
+h3 {
+  margin: calc(var(--u) * 0.9) 0 calc(var(--u) * 0.5);
+  font-size: calc(var(--u) * 1.05);
+  font-weight: 600;
+}
+.pw .template {
+  height: min(calc(var(--u) * 6.4), 21vh);
+}
+.template svg {
+  width: min(calc(var(--u) * 4), 13vh);
+  height: min(calc(var(--u) * 4), 13vh);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.1;
+}
+.pw .kind[aria-pressed='true'],
 .pw .kind[aria-checked='true'] {
   color: var(--gold);
   background: var(--gold-soft);

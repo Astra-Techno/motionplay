@@ -1,4 +1,5 @@
 /** Names and pictures of what has none of its own. */
+import type { TemplateId } from '../core/templates';
 import type { SymmetryKind } from '../core/types';
 import type { Language } from '../state';
 
@@ -14,6 +15,13 @@ export const symmetryNames: Readonly<Record<SymmetryKind, Name>> = {
   mandala: { en: 'Mandala', ta: 'மண்டலம்' },
   kolam: { en: 'Kolam', ta: 'கோலம்' },
   rangoli: { en: 'Rangoli', ta: 'ரங்கோலி' },
+};
+export const templateNames: Readonly<Record<TemplateId, Name>> = {
+  lotus: { en: 'Lotus', ta: 'தாமரை' },
+  kolam: { en: 'Pulli kolam', ta: 'புள்ளிக் கோலம்' },
+  rangoli: { en: 'Rangoli', ta: 'ரங்கோலி' },
+  peacock: { en: 'Peacock', ta: 'மயில் இறகு' },
+  snowflake: { en: 'Snowflake', ta: 'பனிப்பூ' },
 };
 /** One stroke of the icon; the symmetry's own turns make the rest of it. */
 export const symmetryStroke: Readonly<Record<SymmetryKind, string>> = {

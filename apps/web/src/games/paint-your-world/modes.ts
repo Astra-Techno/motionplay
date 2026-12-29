@@ -83,6 +83,8 @@ export interface ModeRun {
   last?(): OwnDeed | null;
   /** False when the mode has made something: the picture can be saved and cleared. */
   empty?(): boolean;
+  /** The player has done this already (ids of core/hints.ts). */
+  did?(what: string): boolean;
   dispose?(): void;
 }
 
