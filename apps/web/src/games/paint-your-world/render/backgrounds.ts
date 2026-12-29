@@ -81,10 +81,10 @@ export const backgroundLooks: Readonly<Record<BackgroundId, BackgroundLook>> = {
     kind: 1,
     glsl: `// Gas folded into gas, dark dust before it, and stars that gather where the gas is.
       vec2 q = p * .30 + vec2(.17, .43);
-      vec2 w = vec2(fbm(q * 1.1), fbm(q * 1.1 + 4.7)) - .5;
-      vec2 v = vec2(fbm(q * 1.9 + w * 1.5 + 1.3), fbm(q * 1.9 + w * 1.5 + 7.1)) - .5;
-      float gas = fbm(q * 1.5 + v * 1.25);
-      float fine = fbm(q * 5. + v * 2.4 + w);
+      vec2 w = vec2(fbm(q * .55), fbm(q * .55 + 4.7)) - .5;
+      vec2 v = vec2(fbm(q * .8 + w * .35 + 1.3), fbm(q * .8 + w * .35 + 7.1)) - .5;
+      float gas = fbm(q * .75 + v * .30);
+      float fine = fbm(q * 1.9 + v * .45 + w * .3);
       float along = dot(p, normalize(vec2(-.42, .9))) + w.x * 1.1;
       float way = exp(-along * along * 1.7);
       float body = smoothstep(.36, .78, gas * .74 + fine * .30) * (.20 + .95 * way);
@@ -93,7 +93,7 @@ export const backgroundLooks: Readonly<Record<BackgroundId, BackgroundLook>> = {
       hue = mix(hue, vec3(.42, .11, .22), smoothstep(.02, .28, v.y) * .85);
       c += hue * body * (.55 + .9 * fine);
       c += vec3(.46, .27, .20) * pow(max(0., body - .45), 1.6) * way * .95;
-      float dust = smoothstep(.50, .72, fbm(q * 2.7 + w * 2.2 + 2.9));
+      float dust = smoothstep(.50, .74, fbm(q * 1.35 + w * .7 + 2.9));
       c *= 1. - .80 * dust * smoothstep(.0, .8, way + .15);
       float crowd = clamp(way * (1. - dust * .8) * smoothstep(.3, .7, gas) * 1.5, 0., 1.);
       float stars = 0.; vec3 seen = vec3(0.);
