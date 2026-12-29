@@ -16,14 +16,19 @@ export const neon: BrushDefinition = {
     halo: 9,
     taper: 0.5,
     glsl: `float d = abs(r.side) * 9.;
-      float tube = exp(-pow(d / 1.05, 4.));
-      float hot = exp(-d * d * 3.2);
-      float glow = exp(-d * .95) * .62 + exp(-d * .42) * .16 * (1. - abs(r.side));
-      float edge = 1. - smoothstep(.75, 1., abs(r.side));
+      vec3 pure = r.col * r.col * (1.25 / max(.35, max(r.col.r, max(r.col.g, r.col.b))));
+      float glass = exp(-pow(d / 1.02, 6.));
+      float hot = exp(-pow(d / .38, 2.4));
+      float edge = 1. - smoothstep(.7, 1., abs(r.side));
+      float glow_ = (exp(-max(0., d - .7) * 1.15) * .62 + exp(-d * .42) * .2) * edge;
+      // The gas inside is never quite even, and a slow swell runs through it.
       float run = .5 + .5 * sin(r.s * 1.1 - now * 1.6);
-      float live = 1. + beauty * .28 * run * run;
-      vec3 c = r.col * (glow * edge * live + tube * .8) + mix(r.col, vec3(1.), .82) * hot * 1.35;
-      return vec4(c, 0.);`,
+      float live = 1. + beauty * .3 * run * run;
+      float gas = .9 + .2 * noise(vec2(r.run * .012 - now * .01, seed)).r;
+      vec3 c = pure * glow_ * live + r.col * glass * .85 * gas;
+      c += mix(r.col, vec3(1.), .88) * hot * 1.15 * gas;
+      c += mix(r.col, vec3(1.), .5) * exp(-pow((d - .84) * 9., 2.)) * .22;
+      return glow(c);`,
   },
   sparks: {
     rate: 1.6,
