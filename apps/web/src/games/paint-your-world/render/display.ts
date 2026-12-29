@@ -43,10 +43,12 @@ void main() {
   vec3 soft = texture2D(spill, uv).rgb * bloom;
   // Finished light still breathes a little, like embers.
   vec2 p = vec2(uv.x * aspect, uv.y);
-  float n = texture2D(noiseMap, p * .9 + vec2(now * .006, -now * .004)).r;
-  float m = texture2D(noiseMap, p * 2.3 - vec2(now * .011, now * .003)).g;
-  float glowing = max(0., max(c.r, max(c.g, c.b)) - c.a * .75);
-  c.rgb *= 1. + alive * .55 * (n * m * 2.6 - .5) * min(1., glowing * 2.);
+  if (alive > 0.) {
+    float n = texture2D(noiseMap, p * .9 + vec2(now * .006, -now * .004)).r;
+    float m = texture2D(noiseMap, p * 2.3 - vec2(now * .011, now * .003)).g;
+    float glowing = max(0., max(c.r, max(c.g, c.b)) - c.a * .75);
+    c.rgb *= 1. + alive * .55 * (n * m * 2.6 - .5) * min(1., glowing * 2.);
+  }
   vec3 light = (c.rgb + soft) * bright * plane.w;
   // The air between: far light is cooler and paler.
   light = mix(light, vec3(dot(light, vec3(.3, .55, .15))) * vec3(.62, .82, 1.3), plane.z);
@@ -130,6 +132,10 @@ export class Display {
   fade = 1;
   /** How this canvas stands in the depth. */
   plane: PlaneLook = flatLook;
+  /** The picture is empty: nothing to show. */
+  blank = false;
+  /** The light that spills is not that of the picture any more. */
+  private stale = true;
 
   constructor(
     private readonly press: Press,
@@ -194,6 +200,7 @@ export class Display {
   show(art: Shown): void {
     if (art === this.art) return;
     this.art = art;
+    this.stale = true;
     this.material.setTexture('art', art.texture);
     this.material.setFloat('aspect', art.width / art.height);
     const [w, h] = [Math.round(art.width / 4), Math.round(art.height / 4)];
@@ -203,13 +210,14 @@ export class Display {
     this.a = this.press.picture('pw spill a', w, h);
     this.b = this.press.picture('pw spill b', w, h);
     this.material.setTexture('spill', this.a.texture);
-    this.spill();
   }
 
+  /** `moved`: the picture is another one than in the last frame. */
   frame(now: number, moved: boolean): void {
-    this.mesh.isVisible = this.fade > 0.002;
+    this.stale ||= moved;
+    this.mesh.isVisible = this.fade > 0.002 && !this.blank;
     if (!this.mesh.isVisible) return;
-    if (this.bloom > 0 && moved) this.spill();
+    if (this.bloom > 0 && this.stale) this.stale = !this.spill();
     this.material.setFloat('now', now % 3600);
     this.material.setFloat('bloom', this.bloom);
     this.material.setFloat('alive', this.alive);
@@ -220,8 +228,10 @@ export class Display {
     this.material.setVector4('plane', this.look);
   }
 
-  private spill(): void {
+  /** False while a program is still on the way. */
+  private spill(): boolean {
     const { press, art, a, b } = this;
+    let ready = true;
     const pass = (
       name: string,
       text: string,
@@ -235,6 +245,7 @@ export class Display {
         uniforms: ['texel'],
         samplers: ['from'],
       });
+      ready &&= program.wrapper.effect.isReady();
       press.into(to, () =>
         press.fill(program, 'copy', (e) => {
           e.setTexture('from', from.texture);
@@ -247,6 +258,7 @@ export class Display {
       pass('pw blur', blur, a, b, reach / a.width, 0);
       pass('pw blur', blur, b, a, 0, reach / a.height);
     }
+    return ready;
   }
 
   dispose(): void {

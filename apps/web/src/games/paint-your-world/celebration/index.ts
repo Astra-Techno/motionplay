@@ -9,7 +9,7 @@ import type { SparkLook } from '../brushes/types';
 import type { RGB } from '../core/types';
 import { lineBelow, readColour } from '../exhibition/eventConfig';
 import { event, openEvent } from '../exhibition/event';
-import type { ModeContext, ModeDefinition, ModeRun } from '../modes';
+import type { ModeContext, ModeDefinition, ModeLayer, ModeRun } from '../modes';
 import { backgroundLooks } from '../render/backgrounds';
 import { strideOf, type Shape } from '../render/press';
 import { settings } from '../state';
@@ -332,6 +332,9 @@ function setup(context: ModeContext): ModeRun {
   const hands = { left: { x: 0, y: 0, t: -9 }, right: { x: 0, y: 0, t: -9 } };
   let near = -9;
   let restUntil = 0;
+  /** A slow device draws what stands behind and what stands in front in turns. */
+  let even = false;
+  let seen: ModeLayer['picture'] | null = null;
 
   return {
     frame(now, dt) {
@@ -355,7 +358,7 @@ function setup(context: ModeContext): ModeRun {
         showGuest();
       }
 
-      // On a slow device what stands behind is drawn every other frame, and without soft light.
+      // On a slow device each is drawn every other frame, and without soft light.
       behind.bloom = context.detail() === 0 ? 0 : 0.8;
       front.bloom = context.detail() === 0 ? 0 : 0.95;
       const flow = calm ? 0 : now;
@@ -368,8 +371,17 @@ function setup(context: ModeContext): ModeRun {
           e.setFloat('flow', flow);
           e.setFloat('strength', 1);
         });
-      press.clear(behind.picture);
-      press.into(behind.picture, () => draw(things, behind.view));
+      const slow = context.detail() === 0;
+      even = !even;
+      const turned = behind.picture !== seen;
+      seen = behind.picture;
+      behind.moved = !slow || even || turned;
+      if (behind.moved) {
+        press.clear(behind.picture);
+        press.into(behind.picture, () => draw(things, behind.view));
+      }
+      front.moved = !slow || !even || turned;
+      if (!front.moved) return;
       press.clear(front.picture);
       press.into(front.picture, () => {
         draw(freed, front.view);

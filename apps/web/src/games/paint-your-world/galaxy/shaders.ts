@@ -618,7 +618,7 @@ void main() {
   s.rgb *= (1. + (tw - .5) * 1.5 * s.a * look.w) * look.z;
   vec4 m = texture2D(mist, vUV);
   vec2 p = (vUV * 2. - 1.) * half_; vec3 near = vec3(0.);
-  for (int i = 0; i < ${LAMPS}; i++) { vec2 d = p - lamps[i].xy; near += lampCol[i] * lamps[i].z / (1. + dot(d, d) * 1.1); }
+  for (int i = 0; i < ${LAMPS}; i++) { if (lamps[i].z == 0.) continue; vec2 d = p - lamps[i].xy; near += lampCol[i] * lamps[i].z / (1. + dot(d, d) * 1.1); }
   vec3 c = m.rgb * (1. + near * 1.5);
   float top = max(c.r, max(c.g, c.b));
   // Bright clouds keep their colour: they come close to full light and never go beyond it.

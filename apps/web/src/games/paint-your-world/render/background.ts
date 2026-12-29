@@ -47,8 +47,8 @@ uniform float now; uniform float turn; uniform float kind; uniform float beforeK
 vec3 look(sampler2D map, float kind) {
   vec2 p = vec2(vUV.x * aspect, vUV.y);
   vec2 uv = vUV;
-  vec4 n = texture2D(noiseMap, p * .35 + vec2(now * .008, now * .005));
-  if (kind > 1.5 && kind < 2.5) uv += (n.rg - .5) * .012 * calm; // water
+  if (kind > 1.5 && kind < 2.5) // water
+    uv += (texture2D(noiseMap, p * .35 + vec2(now * .008, now * .005)).rg - .5) * .012 * calm;
   vec4 c = texture2D(map, uv);
   float moving = 0.;
   if (kind > .5 && kind < 1.5) { // stars twinkle

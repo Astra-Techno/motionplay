@@ -544,8 +544,11 @@ export function growLiving(context: ModeContext): ModeRun {
     }
     beings.send();
     if (isBare) press.clear(behind.picture);
+    const { fine } = limit();
+    if (!isBare && !fine) backdrop.breathe(scenery, lean, calm);
+    behind.covers = !isBare && shown >= 1 && backdrop.ready(scenery);
     press.into(behind.picture, () => {
-      if (!isBare) backdrop.view(scenery, lean, calm, limit().fine);
+      if (!isBare) backdrop.view(scenery, lean, calm, fine);
       trees.draw();
       pen.quads(beings.shape);
       flowers.draw();

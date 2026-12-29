@@ -116,6 +116,8 @@ export class Drawing implements Keeper {
   /** The sky in the picture, and how much of it is seen. */
   private skyIs = '';
   private skyShare = 0;
+  /** The picture that holds the space around, as it was drawn last. */
+  private painted: Picture | null = null;
   private bakeUntil = -1;
   private last = 0;
   private now = 0;
@@ -301,9 +303,14 @@ export class Drawing implements Keeper {
     this.reallyDrop();
     this.lists.send();
     this.paintSky(placeOf(place).id, share, dt);
-    // On slow devices the clouds move every other picture: they are soft.
-    if (this.c.detail() > 0 || this.skips++ % 2 === 0) this.paintMist();
-    this.paintBehind(now);
+    // Slow devices draw the clouds with one picture and the space around them with the next.
+    const turn = this.c.detail() > 0 ? 2 : this.skips++ % 2;
+    if (turn !== 1) this.paintMist();
+    const { behind, programs } = this;
+    if (turn !== 0 || this.painted !== behind.picture) this.paintBehind(now);
+    else behind.moved = false;
+    this.painted = behind.picture;
+    behind.covers = this.skyShare > 0.999 && programs.sky.wrapper.effect.isReady();
     this.paintFront(now, loose);
     this.last = now;
   }
@@ -516,6 +523,7 @@ export class Drawing implements Keeper {
     const bursts = this.solos.some((t) => t.kind === 'burst');
     const used = bursts || loose.length > 0;
     this.front.bloom = used ? 0.8 : 0;
+    this.front.blank = !used;
     if (!used && !this.frontUsed) return;
     this.frontUsed = used;
     press.clear(this.front.picture);

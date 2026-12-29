@@ -17,6 +17,7 @@ import '@babylonjs/core/Engines/Extensions/engine.alpha';
 import '@babylonjs/core/Engines/Extensions/engine.renderTarget';
 import '@babylonjs/core/Engines/Extensions/engine.dynamicBuffer';
 import '@babylonjs/core/Engines/Extensions/engine.readTexture';
+import '@babylonjs/core/Engines/thinEngine.scissor';
 import '@babylonjs/core/Shaders/postprocess.vertex';
 import '@babylonjs/core/Shaders/pass.fragment';
 
@@ -84,7 +85,8 @@ export class Press {
   private readonly programs = new Map<string, Program>();
   private readonly strip: DataBuffer;
   private readonly quads: DataBuffer;
-  private readonly copyProgram: Program;
+  /** `from` as it is. */
+  readonly copyProgram: Program;
   private readonly refitProgram: Program;
   /** Colours beyond white can be kept: glow adds up without steps. */
   readonly deep: boolean;
@@ -185,6 +187,10 @@ void main(){ vec2 uv = (vUV - .5) * cut + .5; vec2 inside = step(vec2(0.), uv) *
     );
   }
 
+  /** A program that was asked for before: its text need not be put together again every frame. */
+  known(name: string): Program | undefined {
+    return this.programs.get(name);
+  }
   /** The same name gives the same program. */
   program(name: string, text: ProgramText): Program {
     const known = this.programs.get(name);

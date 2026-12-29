@@ -63,6 +63,7 @@ export interface DepthsOptions extends Omit<PaintingOptions, 'ticket'> {
 }
 
 export class Depths {
+  private odd = false;
   /** The sheet in the middle: it is always there. */
   readonly middle: Sheet;
   private sheets: Sheet[];
@@ -315,11 +316,7 @@ export class Depths {
       for (const group of tooOld(this.groups, this.o.limits().undo))
         for (const s of this.sheets) s.painting.settle(group);
     }
-    for (const s of this.sheets) {
-      const before = s.painting.moving;
-      s.painting.frame(now, symmetry);
-      s.moved = before || s.painting.moving;
-    }
+    for (const s of this.sheets) if (s.painting.frame(now, symmetry)) s.moved = true;
   }
   private tidy(keep: boolean): void {
     if (keep || !this.sheets.some((s) => s !== this.middle && s.painting.unused)) return;
@@ -336,8 +333,11 @@ export class Depths {
     this.middle.display.mesh.scaling.set(x * 2, y * 2, 1);
   }
   /** Puts the sheets on the stage; the one in the middle says how bright all of them are. */
-  show(now: number): void {
+  show(now: number, slow = false): void {
     const { display } = this.middle;
+    // A slow device renews the soft light with every other picture: nobody sees it lag.
+    this.odd = !this.odd;
+    const renew = this.odd || !slow;
     for (const s of this.sheets) {
       if (s !== this.middle) {
         const { bloom, alive, bright, onLight, fade } = display;
@@ -351,7 +351,8 @@ export class Depths {
         mesh.position.set(ox * this.zoom, oy * this.zoom, 0);
       }
       s.display.show(s.painting.shown);
-      s.display.frame(now, s.moved || s === this.middle);
+      s.display.frame(now, s.moved && renew);
+      if (renew) s.moved = false;
     }
   }
 

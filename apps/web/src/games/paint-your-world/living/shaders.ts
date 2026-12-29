@@ -22,6 +22,7 @@ const lampsGlsl = `uniform vec4 lamps[${LAMPS}]; uniform vec3 lampCols[${LAMPS}]
 vec3 lampAt(vec2 p) {
   vec3 sum = vec3(0.);
   for (int i = 0; i < ${LAMPS}; i++) {
+    if (lamps[i].z < .002) continue;
     vec2 d = p - lamps[i].xy; float k = 1. / (1. + dot(d, d) * lamps[i].w);
     sum += lampCols[i] * lamps[i].z * k * k;
   }
@@ -31,7 +32,7 @@ vec3 lampAt(vec2 p) {
 const windGlsl = `uniform vec4 gusts[${GUSTS}]; uniform float lively;
 float windAt(vec2 p) {
   float push = 0.;
-  for (int i = 0; i < ${GUSTS}; i++) { vec2 d = p - gusts[i].xy; push += gusts[i].z * exp(-dot(d, d) * gusts[i].w); }
+  for (int i = 0; i < ${GUSTS}; i++) { if (gusts[i].z == 0.) continue; vec2 d = p - gusts[i].xy; push += gusts[i].z * exp(-dot(d, d) * gusts[i].w); }
   return push;
 }`;
 

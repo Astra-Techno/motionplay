@@ -158,6 +158,9 @@ export default defineGame({
         where,
         alive: 0,
         bloom: 1,
+        blank: false,
+        covers: false,
+        moved: true,
       };
       layers.push(layer);
       place();
@@ -546,9 +549,15 @@ export default defineGame({
       go('welcome');
     });
 
+    // Asking the page for a size makes it work out its whole layout: only when it changed.
+    const seenAs = { width: canvas.clientWidth, height: canvas.clientHeight };
+    const watcher = new ResizeObserver(
+      () => void Object.assign(seenAs, { width: canvas.clientWidth, height: canvas.clientHeight }),
+    );
+    watcher.observe(canvas);
     const toCss = (x: number, y: number): [number, number] => [
-      ((x / size.x) * 0.5 + 0.5) * canvas.clientWidth,
-      (0.5 - (y / size.y) * 0.5) * canvas.clientHeight,
+      ((x / size.x) * 0.5 + 0.5) * seenAs.width,
+      (0.5 - (y / size.y) * 0.5) * seenAs.height,
     ];
 
     /** In an event the canvas shows itself in the event's colours, below its name. */
@@ -743,6 +752,7 @@ export default defineGame({
       }
       sound.frame(now, dt, tools, creating);
       moti.frame(dt, !!(emitters.left.drawing || emitters.right.drawing));
+      for (const l of layers) l.moved = true;
       run.frame?.(now, dt);
       if (view.screen === 'finish') reveal = Math.min(1, reveal + dt / REVEAL);
       else reveal = 1;
@@ -759,19 +769,22 @@ export default defineGame({
       ground.frame(now, dt);
       if (!keeper.hides)
         painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry, immersive);
-      painting.show(now);
+      display.blank = !immersive && !keeper.hides && painting.isEmpty && !sparks.alive(now);
+      painting.show(now, detail() === 0);
       // The wall is the farthest: it goes the other way.
       const [gx, gy] = sway.offset(GROUND_SWAY, size);
       const wall = 1 + sway.open * REACH * 1.05;
       ground.mesh.position.set(gx, gy, ground.mesh.position.z);
       ground.mesh.scaling.set(size.x * 2 * wall, size.y * 2 * wall, 1);
+      ground.mesh.isVisible = !layers.some((l) => l.covers && l.display.fade > 0.999);
       for (const l of layers) {
         l.display.bloom = b.bloom * l.bloom;
         l.display.alive = settings.calmMotion ? 0 : l.alive;
         l.display.bright = display.bright;
         l.display.onLight = display.onLight;
+        l.display.blank = l.blank;
         l.display.show(l.picture);
-        l.display.frame(now, true);
+        l.display.frame(now, l.moved);
       }
       view.canUndo = painting.canUndo || !!run.canUndo?.();
       view.canRedo = painting.canRedo;
@@ -789,6 +802,7 @@ export default defineGame({
       Object.assign(window, {
         __paint: {
           ...{ painting, tools, view, act, say, press, settings, pointers, reader, sway },
+          ...{ stage, detail },
           clock: () => now,
           run: () => run,
           ...{ show, event, changeEvent },
@@ -799,6 +813,7 @@ export default defineGame({
 
     return () => {
       gone = true;
+      watcher.disconnect();
       show.dispose();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
