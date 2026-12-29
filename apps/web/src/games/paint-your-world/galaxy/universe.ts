@@ -152,6 +152,8 @@ export interface Rub {
 /** One movement: what it made, or what it took away. */
 export interface Act {
   readonly id: number;
+  /** When it began, seconds. */
+  readonly at: number;
   readonly kind: 'make' | 'rub' | 'clear';
   readonly taken: Thing[];
   /** On the plane of the far picture. */
@@ -198,6 +200,12 @@ export class Universe {
   get canUndo(): boolean {
     return this.acts.some((a) => this.matters(a));
   }
+  /** The movement that `undo` takes back. */
+  get newest(): Act | null {
+    for (let i = this.acts.length - 1; i >= 0; i--)
+      if (this.matters(this.acts[i]!)) return this.acts[i]!;
+    return null;
+  }
   get lastAct(): Act | null {
     return this.acts.at(-1) ?? null;
   }
@@ -212,6 +220,8 @@ export class Universe {
     return this.things.find((t) => t.id === id);
   }
 
+  /** The last moment it was told, seconds. */
+  private time = 0;
   begin(): number {
     return this.open('make').id;
   }
@@ -219,7 +229,7 @@ export class Universe {
     const last = this.lastAct;
     // A movement that made nothing leaves no trace.
     if (last && !this.matters(last)) this.acts.pop();
-    const act: Act = { id: this.nextAct++, kind, taken: [], rubs: [], before: [] };
+    const act: Act = { id: this.nextAct++, at: this.time, kind, taken: [], rubs: [], before: [] };
     this.acts.push(act);
     return act;
   }
@@ -279,6 +289,7 @@ export class Universe {
    * the far picture. False when there was nothing.
    */
   erase(hit: (t: Thing) => boolean, far: Rub, now: number, fresh: boolean): boolean {
+    this.time = now;
     const under = this.things.filter((t) => (t.way === 'here' || t.way === 'leaving') && hit(t));
     if (!under.length && !this.farUsed) return false;
     let act = this.lastAct;
@@ -295,6 +306,7 @@ export class Universe {
 
   clear(now: number): void {
     if (this.empty) return;
+    this.time = now;
     const act = this.open('clear');
     this.take([...this.things], now, act);
     if (this.farUsed) act.rubs.push({ x: 0, y: 0, radius: Infinity });
@@ -341,6 +353,7 @@ export class Universe {
 
   /** Every frame: the oldest go into the far picture, and what is over is forgotten. */
   frame(now: number): void {
+    this.time = now;
     const { alive: most, undo } = this.limits();
     for (const t of this.things) {
       if (t.way === 'here') {

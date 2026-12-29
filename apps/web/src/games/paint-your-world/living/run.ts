@@ -87,7 +87,7 @@ const palm = (): Palm => ({
 const sides = ['left', 'right'] as const;
 
 export function growLiving(context: ModeContext): ModeRun {
-  const { press, painting, sparks, tools, extent, random } = context;
+  const { press, sparks, tools, extent, random } = context;
   const behind = context.layer('behind');
   const front = context.layer('front');
   behind.bloom = 0.75;
@@ -181,7 +181,7 @@ export function growLiving(context: ModeContext): ModeRun {
   function belongs(h: Palm): number {
     if (h.made++ % GROUP === 0) {
       h.group = ++group;
-      memory.made(h.group, painting.stats.kept);
+      memory.made(h.group, pen.now);
     }
     made++;
     return h.group;
@@ -615,7 +615,7 @@ export function growLiving(context: ModeContext): ModeRun {
 
     erase(x, y, radius) {
       const gone = [...flowers.erase(x, y, radius), ...trees.erase(x, y, radius)];
-      memory.erased(gone, painting.stats.kept, pen.now - erasedAt < 0.4);
+      memory.erased(gone, pen.now, pen.now - erasedAt < 0.4);
       if (gone.length || pen.now - erasedAt < 0.4) erasedAt = pen.now;
       for (const p of gone.slice(0, 6)) {
         const [px, py] = p.kind === 'flower' ? headOf(scenery, p) : [x, y];
@@ -632,27 +632,26 @@ export function growLiving(context: ModeContext): ModeRun {
       for (const f of flocks) for (const b of f.beings) if (called(b)) b.leaving = 0;
       memory.clear();
       // Like the strokes, they can still be brought back.
-      memory.erased(all, painting.stats.kept, false);
+      memory.erased(all, pen.now, false);
     },
     undo() {
-      for (let deed = memory.last; deed; deed = memory.last) {
-        const later = painting.canUndo && painting.stats.kept > deed.strokes;
-        const { gone, group: last } = deed;
-        // Brush strokes that came later go first; those of the eraser together with what it took.
-        if (later && !gone) return false;
-        for (const side of sides) letGo(palms[side]);
-        memory.take();
-        if (gone) {
-          trees.bringBack(gone.filter((p) => p.kind === 'tree'));
-          flowers.bringBack(gone.filter((p) => p.kind !== 'tree'));
-          return !later;
-        }
-        const mine = (p: Plant): boolean => p.group === last;
-        let some = flowers.remove(mine).length + trees.remove(mine).length > 0;
-        for (const f of flocks) some = f.dismiss(last) || some;
-        if (some) return true;
+      for (const side of sides) letGo(palms[side]);
+      const deed = memory.take();
+      if (!deed) return false;
+      const { gone, group: last } = deed;
+      if (gone) {
+        trees.bringBack(gone.filter((p) => p.kind === 'tree'));
+        flowers.bringBack(gone.filter((p) => p.kind !== 'tree'));
+        return true;
       }
-      return false;
+      const mine = (p: Plant): boolean => p.group === last;
+      let some = flowers.remove(mine).length + trees.remove(mine).length > 0;
+      for (const f of flocks) some = f.dismiss(last) || some;
+      return some;
+    },
+    last() {
+      const deed = memory.last;
+      return deed && { at: deed.at, took: deed.gone !== null };
     },
 
     frame(now, dt) {

@@ -154,6 +154,10 @@ export function startGalaxy(context: ModeContext): ModeRun {
       rules.reset();
       return universe.undo(context.now());
     },
+    last() {
+      const act = universe.newest;
+      return act && { at: act.at, took: act.kind !== 'make' };
+    },
     canUndo: () => universe.canUndo,
     empty: () => universe.empty,
     dispose() {

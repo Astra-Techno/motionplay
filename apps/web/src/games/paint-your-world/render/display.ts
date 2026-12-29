@@ -5,6 +5,7 @@
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
+import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
@@ -28,23 +29,36 @@ void main() { vUV = uv; gl_Position = worldViewProjection * vec4(position, 1.); 
 const fragment = `precision highp float;
 varying vec2 vUV;
 uniform sampler2D art; uniform sampler2D spill; uniform sampler2D noiseMap;
-uniform float now; uniform float bloom; uniform float alive; uniform float bright; uniform float onLight; uniform float aspect; uniform float fade;
+uniform float now; uniform float bloom; uniform float alive; uniform float bright; uniform float onLight; uniform float aspect; uniform float fade; uniform vec4 plane;
 void main() {
-  vec4 c = texture2D(art, vUV);
-  vec3 soft = texture2D(spill, vUV).rgb * bloom;
+  // A canvas that is larger than the picture shows its middle (only when it is saved).
+  vec2 uv = (vUV - .5) * plane.x + .5;
+  vec4 c = texture2D(art, uv);
+  if (plane.z > 0.) {
+    // Far away: a little out of focus.
+    vec2 o = vec2(1., aspect) * .0011;
+    c = c * .28 + (texture2D(art, uv + o) + texture2D(art, uv - o)
+      + texture2D(art, uv + vec2(o.x, -o.y)) + texture2D(art, uv + vec2(-o.x, o.y))) * .18;
+  }
+  vec3 soft = texture2D(spill, uv).rgb * bloom;
   // Finished light still breathes a little, like embers.
-  vec2 p = vec2(vUV.x * aspect, vUV.y);
+  vec2 p = vec2(uv.x * aspect, uv.y);
   float n = texture2D(noiseMap, p * .9 + vec2(now * .006, -now * .004)).r;
   float m = texture2D(noiseMap, p * 2.3 - vec2(now * .011, now * .003)).g;
   float glowing = max(0., max(c.r, max(c.g, c.b)) - c.a * .75);
   c.rgb *= 1. + alive * .55 * (n * m * 2.6 - .5) * min(1., glowing * 2.);
-  vec3 light = (c.rgb + soft) * bright;
+  vec3 light = (c.rgb + soft) * bright * plane.w;
+  // The air between: far light is cooler and paler.
+  light = mix(light, vec3(dot(light, vec3(.3, .55, .15))) * vec3(.62, .82, 1.3), plane.z);
   float top = max(light.r, max(light.g, light.b));
   // Above full brightness a colour turns towards white instead of being cut off.
   float over = max(0., top - 1.);
   vec3 seen = light / max(1., top);
   seen = mix(seen, vec3(1.), 1. - exp(-over * .55));
   float cover = clamp(c.a, 0., 1.);
+  // What is near stands before what is far: a soft dark edge around it.
+  float near = max(soft.r, max(soft.g, soft.b));
+  cover += (1. - cover) * plane.y * (1. - onLight) * (1. - exp(-near * 5. - glowing * 2.));
   if (onLight > 0.) {
     // Light on white paper: as much ink as there is light, in its pure colour.
     float ink = clamp(top * 1.15 - cover * .15, 0., 1.);
@@ -57,7 +71,7 @@ void main() {
   }
   gl_FragColor = vec4(seen, cover) * fade;
 }`;
-const uniforms = ['now', 'bloom', 'alive', 'bright', 'onLight', 'aspect', 'fade'];
+const uniforms = ['now', 'bloom', 'alive', 'bright', 'onLight', 'aspect', 'fade', 'plane'];
 
 const small = `precision highp float; varying vec2 vUV; uniform sampler2D from; uniform vec2 texel;
 void main() {
@@ -79,6 +93,18 @@ void main() {
   gl_FragColor = vec4(c, 1.);
 }`;
 
+/** One of several canvases that stand behind each other (see render/depth.ts). */
+export interface PlaneLook {
+  /** Share of this canvas that a saved picture shows: it may be larger than the screen. */
+  readonly cut: number;
+  /** Darkness around its light, over what is behind it. */
+  readonly shade: number;
+  /** Air in front of it. */
+  readonly haze: number;
+  readonly gain: number;
+}
+export const flatLook: PlaneLook = { cut: 1, shade: 0, haze: 0, gain: 1 };
+
 /** Anything that can be shown: a painting, or a picture from a file. */
 export type Shown = Pick<Picture, 'texture' | 'width' | 'height'>;
 
@@ -89,6 +115,7 @@ export class Display {
   private readonly composer: Program;
   private a: Picture;
   private b: Picture;
+  private readonly look = new Vector4(1, 0, 0, 1);
   /** Share of light that spills over; 0 leaves the passes out. */
   bloom = 0.8;
   /** Movement of finished light. */
@@ -99,6 +126,8 @@ export class Display {
   onLight = 0;
   /** 1 is there, 0 is not: one picture gives way to another. */
   fade = 1;
+  /** How this canvas stands in the depth. */
+  plane: PlaneLook = flatLook;
 
   constructor(
     private readonly press: Press,
@@ -154,6 +183,8 @@ export class Display {
         e.setFloat('onLight', this.onLight);
         e.setFloat('aspect', art.width / art.height);
         e.setFloat('fade', 1);
+        const { cut, shade, haze, gain } = this.plane;
+        e.setFloat4('plane', cut, shade, haze, gain);
       }),
     );
   }
@@ -183,6 +214,8 @@ export class Display {
     this.material.setFloat('bright', this.bright);
     this.material.setFloat('onLight', this.onLight);
     this.material.setFloat('fade', this.fade);
+    this.look.set(1, this.plane.shade, this.plane.haze, this.plane.gain);
+    this.material.setVector4('plane', this.look);
   }
 
   private spill(): void {

@@ -5,7 +5,8 @@ import type { BodySide } from '@mp/game-kit';
 import type { Circle } from './core/gestures';
 import type { BackgroundId, BrushId, PaintMode, PaletteId, SymmetryKind } from './core/types';
 import type { Stage } from './render/background';
-import type { Painting } from './render/painting';
+import type { OwnDeed } from './core/undo';
+import type { Depths } from './render/depth';
 import type { Picture, Press } from './render/press';
 import type { Sparks } from './render/sparks';
 import type { Tools } from './state';
@@ -50,7 +51,7 @@ export interface ModeContext {
   readonly stage: (stage: Stage | null, picture: string | null) => void;
   readonly scene: Scene;
   readonly press: Press;
-  readonly painting: Painting;
+  readonly painting: Depths;
   readonly sparks: Sparks;
   readonly atlas: BaseTexture;
   readonly noise: BaseTexture;
@@ -74,10 +75,12 @@ export interface ModeRun {
   circle?(circle: Circle, side: BodySide): void;
   erase?(x: number, y: number, radius: number): void;
   clear?(): void;
-  /** The mode's own things, before the brush strokes: true when one was taken back. */
+  /** Takes the newest of the mode's own things back; false when nothing was left of it. */
   undo?(): boolean;
   /** There is something of the mode's own to take back. */
   canUndo?(): boolean;
+  /** The newest thing that `undo` would take back: the newest goes first, strokes included. */
+  last?(): OwnDeed | null;
   /** False when the mode has made something: the picture can be saved and cleared. */
   empty?(): boolean;
   dispose?(): void;

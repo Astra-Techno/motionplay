@@ -31,9 +31,35 @@ export interface Limits {
   readonly simple?: boolean;
 }
 
+interface Common {
+  readonly group: number;
+  /** Counted over all canvases that lie behind each other. */
+  readonly order: number;
+  /** When it was finished, seconds. */
+  readonly at: number;
+}
 type Entry =
-  | { readonly kind: 'stroke'; readonly group: number; readonly view: StrokeView }
-  | { readonly kind: 'clear'; readonly group: number };
+  | (Common & { readonly kind: 'stroke'; readonly view: StrokeView })
+  | (Common & { readonly kind: 'clear' });
+/** The last thing that can be taken back. */
+export interface LastEntry {
+  readonly group: number;
+  readonly order: number;
+  readonly at: number;
+  /** An eraser's: when it came down. */
+  readonly rubbedFrom: number | null;
+}
+/** Numbers that several paintings share, so that all of them know what came first. */
+export class Ticket {
+  id = 1;
+  group = 1;
+  order = 1;
+}
+/** A finished movement and its place among all of them. */
+export interface KeptStroke {
+  readonly stroke: ArtworkStroke;
+  readonly order: number;
+}
 
 /** A line that is being drawn right now. */
 export interface Drawing {
@@ -80,6 +106,7 @@ export interface PaintingOptions {
   readonly noise: BaseTexture;
   readonly limits: () => Limits;
   readonly sparks: Sparks | null;
+  readonly ticket?: Ticket;
 }
 
 export class Painting {
@@ -94,11 +121,10 @@ export class Painting {
   private baked = 0;
   private readonly undone: Entry[][] = [];
   private readonly drawings = new Set<Drawing>();
-  private readonly strokes: ArtworkStroke[] = [];
+  private readonly strokes: KeptStroke[] = [];
   private pointCount = 0;
   private wasCut = false;
-  private nextId = 1;
-  private nextGroup = 1;
+  private readonly ticket: Ticket;
   private matrix: Float32Array;
   size: CanvasSize;
   private readonly turnData = new Float32Array(MOST_COPIES * 4);
@@ -116,6 +142,7 @@ export class Painting {
     private readonly o: PaintingOptions,
   ) {
     this.size = o.size;
+    this.ticket = o.ticket ?? new Ticket();
     const { width, height } = o.size;
     this.shown = press.picture('pw shown', width, height);
     this.still = press.picture('pw still', width, height);
@@ -145,6 +172,22 @@ export class Painting {
     return this.mixed;
   }
 
+  /** Nothing was ever painted here, or nothing of it can come back. */
+  get unused(): boolean {
+    const { entries, undone, drawings, pointCount, wasCut } = this;
+    return !entries.length && !undone.length && !drawings.size && !pointCount && !wasCut;
+  }
+  get last(): LastEntry | null {
+    const e = this.entries.at(-1);
+    if (!e) return null;
+    let rubbedFrom: number | null = null;
+    if (e.kind === 'stroke' && e.view.style.erase) {
+      // A long movement is several pieces.
+      const first = this.entries.find((o) => o.group === e.group);
+      rubbedFrom = (first?.kind === 'stroke' && first.view.points[0]?.t) || e.at;
+    }
+    return { group: e.group, order: e.order, at: e.at, rubbedFrom };
+  }
   get canUndo(): boolean {
     return this.entries.length > 0;
   }
@@ -169,10 +212,9 @@ export class Painting {
 
   // ---- Drawing a line
 
-  begin(style: StrokeStyle): Drawing {
+  begin(style: StrokeStyle, group = this.ticket.group++): Drawing {
     this.forgetUndone();
     if (style.erase) this.bakeAll(); // only what is in the picture can be rubbed out
-    const group = this.nextGroup++;
     return this.open(style, group, new StrokeSampler(), {});
   }
   private open(
@@ -181,7 +223,7 @@ export class Painting {
     sampler: StrokeSampler,
     options: { from?: number; seamStart?: boolean },
   ): Drawing {
-    const view = new StrokeView(this.press, this.nextId++, group, style, options);
+    const view = new StrokeView(this.press, this.ticket.id++, group, style, options);
     const drawing: Drawing = { style, group, sampler, view, widths: [], sparksAt: 0 };
     this.drawings.add(drawing);
     return drawing;
@@ -227,7 +269,7 @@ export class Painting {
     d.view.end(now, true);
     this.keep(d.view);
     d.sampler = next;
-    d.view = new StrokeView(this.press, this.nextId++, d.group, d.style, {
+    d.view = new StrokeView(this.press, this.ticket.id++, d.group, d.style, {
       from: d.view.from + d.view.length,
       seamStart: true,
     });
@@ -255,12 +297,12 @@ export class Painting {
   private viewOf(stroke: ArtworkStroke, now: number, instant: boolean): StrokeView | null {
     const n = Math.min(MOST_POINTS, stroke.points.length / POINT_FLOATS);
     if (n < 2) return null;
-    const view = new StrokeView(this.press, this.nextId++, stroke.group, stroke, {
+    const view = new StrokeView(this.press, this.ticket.id++, stroke.group, stroke, {
       from: stroke.from,
       seamStart: stroke.seams[0],
       points: n,
     });
-    this.nextGroup = Math.max(this.nextGroup, stroke.group + 1);
+    this.ticket.group = Math.max(this.ticket.group, stroke.group + 1);
     // Grown up already, or growing from now on.
     view.follow(lineOf(stroke, n, instant ? now - 60 : now), n);
     view.end(now, stroke.seams[1]);
@@ -271,7 +313,7 @@ export class Painting {
   repeat(stroke: ArtworkStroke): Drawing {
     if (stroke.erase) this.bakeAll();
     const { from, seams } = stroke;
-    this.nextGroup = Math.max(this.nextGroup, stroke.group + 1);
+    this.ticket.group = Math.max(this.ticket.group, stroke.group + 1);
     return this.open(stroke, stroke.group, new StrokeSampler(), { from, seamStart: seams[0] });
   }
   /** It has got as far as these points. */
@@ -319,13 +361,15 @@ export class Painting {
   }
 
   private keep(view: StrokeView, stroke = view.toStroke()): void {
-    this.entries.push({ kind: 'stroke', group: view.group, view });
+    const order = this.ticket.order++;
+    const at = view.endedAt ?? this.now;
+    this.entries.push({ kind: 'stroke', group: view.group, order, at, view });
     if (view.style.erase) this.bakeAll();
-    this.strokes.push(stroke);
+    this.strokes.push({ stroke: stroke.id === view.id ? stroke : { ...stroke, id: view.id }, order });
     this.pointCount += stroke.points.length / POINT_FLOATS;
     const { points } = this.o.limits();
     while (this.pointCount > points && this.strokes.length > 1) {
-      this.pointCount -= this.strokes.shift()!.points.length / POINT_FLOATS;
+      this.pointCount -= this.strokes.shift()!.stroke.points.length / POINT_FLOATS;
       this.wasCut = true; // still in the picture, no longer as a movement
     }
     this.revision++;
@@ -360,10 +404,10 @@ export class Painting {
     return true;
   }
   /** Everything goes, and can still be brought back. */
-  clear(now: number): void {
+  clear(now: number, group = this.ticket.group++): void {
     this.endAll(now);
     this.forgetUndone();
-    this.entries.push({ kind: 'clear', group: this.nextGroup++ });
+    this.entries.push({ kind: 'clear', group, order: this.ticket.order++, at: now });
     this.bakeAll();
     this.changed();
   }
@@ -385,14 +429,15 @@ export class Painting {
     this.revision++;
     this.mixed = true;
   }
-  private forgetUndone(): void {
+  /** What was taken back is gone for good. */
+  forgetUndone(): void {
     for (const list of this.undone)
       for (const e of list) {
         if (e.kind !== 'stroke') continue;
         e.view.dispose();
-        const at = this.strokes.findIndex((s) => s.id === e.view.id);
+        const at = this.strokes.findIndex((s) => s.stroke.id === e.view.id);
         if (at < 0) continue;
-        this.pointCount -= this.strokes[at]!.points.length / POINT_FLOATS;
+        this.pointCount -= this.strokes[at]!.stroke.points.length / POINT_FLOATS;
         this.strokes.splice(at, 1);
       }
     this.undone.length = 0;
@@ -400,12 +445,16 @@ export class Painting {
 
   /** The movements that made what is seen now. */
   document(): { strokes: ArtworkStroke[]; truncated: boolean } {
+    const { strokes, truncated } = this.movements();
+    return { strokes: strokes.map((s) => s.stroke), truncated };
+  }
+  movements(): { strokes: KeptStroke[]; truncated: boolean } {
     const gone = new Set(
       this.undone.flat().flatMap((e) => (e.kind === 'stroke' ? [e.view.id] : [])),
     );
     const clear = this.entries.filter((e) => e.kind === 'clear').at(-1);
     const strokes = this.strokes.filter(
-      (s) => !gone.has(s.id) && (clear === undefined || s.group > clear.group),
+      ({ stroke: s }) => !gone.has(s.id) && (clear === undefined || s.group > clear.group),
     );
     return { strokes, truncated: this.wasCut && clear === undefined };
   }
@@ -449,14 +498,33 @@ export class Painting {
     }
     const groups = new Set(this.entries.map((e) => e.group));
     while (groups.size > undo && this.entries.length) {
-      const first = this.entries[0]!;
-      if (!this.baked) this.bakeNext();
-      this.print(first, this.base);
-      this.entries.shift();
-      this.baked--;
-      if (first.kind === 'stroke') first.view.dispose();
-      if (this.entries[0]?.group !== first.group) groups.delete(first.group);
+      const { group } = this.entries[0]!;
+      this.settleFirst();
+      if (this.entries[0]?.group !== group) groups.delete(group);
     }
+  }
+  /** The groups that can still be taken back, the oldest first. */
+  groups(into: Map<number, number>): void {
+    for (const e of this.entries) if (!into.has(e.group)) into.set(e.group, e.order);
+  }
+  /** This movement can't be taken back any more, nor what came before it. */
+  settle(group: number): void {
+    if (!this.entries.some((e) => e.group === group)) return;
+    while (this.entries.some((e) => e.group === group)) this.settleFirst();
+  }
+  private settleFirst(): void {
+    const first = this.entries[0]!;
+    if (!this.baked) this.bakeNext();
+    this.print(first, this.base);
+    this.entries.shift();
+    this.baked--;
+    if (first.kind === 'stroke') return first.view.dispose();
+    // What was wiped away for good belongs to no replay any more.
+    const left = this.strokes.filter((s) => s.stroke.group > first.group);
+    this.strokes.length = 0;
+    this.strokes.push(...left);
+    this.pointCount = left.reduce((n, s) => n + s.stroke.points.length / POINT_FLOATS, 0);
+    this.wasCut = false;
   }
 
   /** Every frame: draws what is alive into `shown`. Seconds since the session began. */

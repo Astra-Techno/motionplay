@@ -13,14 +13,17 @@ import { HandGlide } from './core/follow';
 import { CircleFinder, Hold, PenControl, Still } from './core/gestures';
 import { HandsReader, ReachFinder, noHands, reachBoxes, sides } from './core/hands';
 import { colourAt, hueAt, resolvePalette } from './core/palettes';
+import { GROUND_SWAY, REACH, Sway } from './core/planes';
 import type { PaletteId, StrokeStyle } from './core/types';
+import { whatGoes } from './core/undo';
 import { changeEvent, event, eventSong, inShow, openEvent } from './exhibition/event';
 import { createShow } from './exhibition/host';
 import { modeOf, type Hand, type ModeLayer, type ModeRun } from './modes';
 import { Background } from './render/background';
 import { Display } from './render/display';
 import { createNoise } from './render/noise';
-import { Painting, flatView, type CanvasSize, type Drawing } from './render/painting';
+import { Depths, type Line } from './render/depth';
+import { flatView, type CanvasSize } from './render/painting';
 import { Press, type Picture } from './render/press';
 import { makePreviews } from './render/previews';
 import { Sparks } from './render/sparks';
@@ -57,7 +60,7 @@ const budgets = [
 /** One brush in the air: a hand, or a finger or mouse on the picture. */
 interface Emitter {
   readonly side: BodySide;
-  drawing: Drawing | null;
+  drawing: Line | null;
   x: number;
   y: number;
   vx: number;
@@ -111,9 +114,12 @@ export default defineGame({
     }
     let size = canvasSize();
     const sparks = new Sparks(press, budget().sparks);
-    const painting = new Painting(press, { size, atlas, noise, limits: budget, sparks });
+    /** The deep canvas moves a little; the flat one lies still. */
+    const sway = new Sway();
+    const parts = { size, atlas, noise, limits: budget, sparks, scene, sway };
+    const painting = new Depths(press, { ...parts, order: 10 });
     const ground = new Background(press, scene, noise, size);
-    const display = new Display(press, scene, painting.shown, noise, 10);
+    const { display } = painting.middle;
     /** The mode's own pictures, behind and in front of the strokes. */
     interface Layer extends ModeLayer {
       picture: Picture;
@@ -123,8 +129,9 @@ export default defineGame({
     }
     const layers: Layer[] = [];
     const place = (): void => {
-      for (const mesh of [ground.mesh, display.mesh, ...layers.map((l) => l.display.mesh)])
+      for (const mesh of [ground.mesh, ...layers.map((l) => l.display.mesh)])
         mesh.scaling.set(size.x * 2, size.y * 2, 1);
+      painting.fit(size.x, size.y);
     };
     place();
     function addLayer(where: 'behind' | 'front'): ModeLayer {
@@ -168,7 +175,7 @@ export default defineGame({
     const circles = { left: new CircleFinder(), right: new CircleFinder() };
     const emitters = { left: emitter('left'), right: emitter('right') };
     let demo = new Demo(game.random);
-    let demoDrawing: Drawing | null = null;
+    let demoDrawing: Line | null = null;
     const sound = new StudioSound(game);
     const moti = new Moti(game);
     /** Seconds painted in this picture, for Moti. */
@@ -200,6 +207,7 @@ export default defineGame({
         painting,
         ground,
         display,
+        sway,
         layers,
         detail,
         say,
@@ -267,8 +275,9 @@ export default defineGame({
         return;
       }
       if (tools.erase) run.erase?.(x, y, 0.5 * tools.width);
-      e.drawing ??= painting.begin(styleFor(e));
-      if (!painting.move(e.drawing, x, y, 0, now)) e.drawing = null;
+      const plane = tools.canvas === 'immersive' ? tools.depth : 'middle';
+      e.drawing ??= painting.begin(styleFor(e), plane);
+      if (!painting.move(e.drawing, x, y, now)) e.drawing = null;
       const round = circles[e.side].add(x, y, now * 1000);
       if (round && !tools.erase) {
         run.circle?.(round, e.side);
@@ -451,7 +460,14 @@ export default defineGame({
       },
       undo() {
         liftAll();
-        if (!run.undo?.()) painting.undo(now);
+        // The newest thing first, whether the brush or the mode made it.
+        for (let gone = false; !gone; ) {
+          const own = run.canUndo?.() ? (run.last?.() ?? null) : null;
+          const goes = whatGoes(painting.last, own);
+          if (!goes.own && !goes.stroke) break;
+          if (goes.own && run.undo?.()) gone = true;
+          if (goes.stroke && painting.undo(now)) gone = true;
+        }
         sound.moment('undo');
       },
       redo() {
@@ -518,6 +534,23 @@ export default defineGame({
         point: point && { x: point.x - middle, y: point.y * 0.72 - size.y * 0.24 },
       };
     }
+    /** Between the hands on the canvas, -1..1. */
+    const middle = { x: 0, y: 0 };
+    function middleOf(): { x: number; y: number } | null {
+      let n = 0;
+      middle.x = middle.y = 0;
+      for (const side of sides) {
+        if (!pointers[side].active && !emitters[side].drawing) continue;
+        middle.x += emitters[side].x / size.x;
+        middle.y += emitters[side].y / size.y;
+        n++;
+      }
+      if (n === 2) {
+        middle.x /= 2;
+        middle.y /= 2;
+      }
+      return n && view.screen !== 'finish' ? middle : null;
+    }
     let previewsDue = true;
     game.onAnyFrame((ms, player) => {
       const dt = Math.min(0.1, ms / 1000);
@@ -542,6 +575,13 @@ export default defineGame({
         }
         place();
       }
+
+      // ---- The depth
+      view.canDeep = detail() > 0;
+      if (!view.canDeep && tools.canvas === 'immersive') tools.canvas = 'flat';
+      const immersive = tools.canvas === 'immersive' && !showsItself(view.screen);
+      sway.wanted = keeper.deep || immersive || (view.screen === 'finish' && painting.deep);
+      sway.update(dt, now, middleOf(), settings.calmMotion);
 
       // ---- Hands
       reader.box = settings.reach ?? reachBoxes[settings.range];
@@ -624,7 +664,7 @@ export default defineGame({
         }
         if (step.point && step.style) {
           demoDrawing ??= painting.begin(step.style);
-          if (!painting.move(demoDrawing, step.point.x, step.point.y, 0, now)) demoDrawing = null;
+          if (!painting.move(demoDrawing, step.point.x, step.point.y, now)) demoDrawing = null;
         } else if (demoDrawing) {
           painting.end(demoDrawing, now);
           demoDrawing = null;
@@ -660,9 +700,13 @@ export default defineGame({
       ground.dim = view.screen === 'finish' ? 0.35 + 0.65 * rise : 1;
       keeper.frame();
       ground.frame(now, dt);
-      if (!keeper.hides) painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry);
-      display.show(painting.shown);
-      display.frame(now, true);
+      if (!keeper.hides) painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry, immersive);
+      painting.show(now);
+      // The wall is the farthest: it goes the other way.
+      const [gx, gy] = sway.offset(GROUND_SWAY, size);
+      const wall = 1 + sway.open * REACH * 1.05;
+      ground.mesh.position.set(gx, gy, ground.mesh.position.z);
+      ground.mesh.scaling.set(size.x * 2 * wall, size.y * 2 * wall, 1);
       for (const l of layers) {
         l.display.bloom = b.bloom * l.bloom;
         l.display.alive = settings.calmMotion ? 0 : l.alive;
@@ -686,7 +730,7 @@ export default defineGame({
     if (import.meta.env.DEV)
       Object.assign(window, {
         __paint: {
-          ...{ painting, tools, view, act, say, press, settings, pointers, reader },
+          ...{ painting, tools, view, act, say, press, settings, pointers, reader, sway },
           clock: () => now,
           run: () => run,
           ...{ show, event, changeEvent },
@@ -709,7 +753,6 @@ export default defineGame({
       sound.dispose();
       moti.dispose();
       dropLayers();
-      display.dispose();
       ground.dispose();
       painting.dispose();
       sparks.dispose();

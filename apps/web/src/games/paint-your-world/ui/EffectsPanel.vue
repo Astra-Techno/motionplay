@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted } from 'vue';
-import { settings, tools } from '../state';
+import { computed, onMounted } from 'vue';
+import { settings, tools, view } from '../state';
 import { t } from '../words';
 import { cellPictures, wantCells } from './pictures';
 
-/** The deep canvas comes later; until then nobody is offered it. */
-const IMMERSIVE: boolean = false;
+/** The places of the other modes are deep already. */
+const flatModes = ['free', 'symmetry', 'celebration'];
+const canDeep = computed(() => view.canDeep && flatModes.includes(tools.mode));
 onMounted(() => wantCells([1, 2, 63]));
 </script>
 
@@ -38,7 +39,7 @@ onMounted(() => wantCells([1, 2, 63]));
           ></span>
         </button>
       </div>
-      <template v-if="IMMERSIVE">
+      <template v-if="canDeep">
         <div class="pw-row" data-row>
           <button
             v-for="c in ['flat', 'immersive'] as const"

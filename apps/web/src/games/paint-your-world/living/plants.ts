@@ -175,8 +175,8 @@ export interface Deed {
   readonly group: number;
   /** ... or the plants the eraser took. */
   readonly gone: Plant[] | null;
-  /** Brush strokes that were there before it: undo goes backwards in time. */
-  readonly strokes: number;
+  /** Seconds: undo goes backwards in time. */
+  readonly at: number;
 }
 /** The last things that can be taken back. */
 export class Memory {
@@ -186,15 +186,15 @@ export class Memory {
     this.deeds.push(deed);
     if (this.deeds.length > this.most) this.deeds.shift();
   }
-  made(group: number, strokes: number): void {
-    this.keep({ group, strokes, gone: null });
+  made(group: number, at: number): void {
+    this.keep({ group, at, gone: null });
   }
   /** `more`: still the same movement of the eraser. */
-  erased(plants: readonly Plant[], strokes: number, more: boolean): void {
+  erased(plants: readonly Plant[], at: number, more: boolean): void {
     if (!plants.length) return;
     const { last } = this;
     if (more && last?.gone) last.gone.push(...plants);
-    else this.keep({ group: 0, strokes, gone: [...plants] });
+    else this.keep({ group: 0, at, gone: [...plants] });
   }
   get last(): Deed | null {
     return this.deeds[this.deeds.length - 1] ?? null;

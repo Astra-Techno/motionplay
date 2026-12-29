@@ -7,9 +7,11 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import { brushOf } from '../brushes';
 import { colourAt, hueAt, resolvePalette } from '../core/palettes';
+import type { Sway } from '../core/planes';
 import type { ArtworkStroke, SymmetryKind } from '../core/types';
 import { Display } from '../render/display';
-import { Painting, lineOf, type CanvasSize, type Drawing, type Limits } from '../render/painting';
+import { Depths, type Line } from '../render/depth';
+import { lineOf, type CanvasSize, type Limits } from '../render/painting';
 import type { Press } from '../render/press';
 import type { Sparks } from '../render/sparks';
 import type { LinePoint } from '../render/strokeView';
@@ -25,6 +27,7 @@ export interface ReplayHost {
   readonly size: () => CanvasSize;
   /** The game's own strokes on the stage: the replay looks the same. */
   readonly display: Display;
+  readonly sway: Sway;
   readonly detail: () => 0 | 1 | 2 | 3;
 }
 export interface ReplayArt {
@@ -46,7 +49,7 @@ const MOST_SPARKS = 36;
 interface Running {
   readonly index: number;
   readonly stroke: ArtworkStroke;
-  readonly drawing: Drawing;
+  readonly drawing: Line;
   readonly line: LinePoint[];
   shown: number;
 }
@@ -54,7 +57,7 @@ interface Running {
 export class Replay {
   /** Seconds of the film so far; below 0 while it gets ready. */
   second = -PATIENCE;
-  private readonly painting: Painting;
+  private readonly painting: Depths;
   private readonly display: Display;
   private readonly finished: Display | null = null;
   private readonly picture: Texture | null = null;
@@ -70,18 +73,16 @@ export class Replay {
     private readonly art: ReplayArt,
     readonly plan: FilmPlan,
   ) {
-    const { press, scene, atlas, noise, sparks } = host;
+    const { press, scene, atlas, noise, sparks, sway } = host;
     const { undo, alive } = host.limits();
     sparks.clear();
-    this.painting = new Painting(press, {
+    this.painting = new Depths(press, {
       size: this.fitted(),
-      atlas,
-      noise,
-      sparks,
+      ...{ atlas, noise, sparks, scene, sway, order: 11 },
       limits: () => ({ undo, alive, points: Infinity }),
     });
     this.painting.prepare(art.strokes);
-    this.display = new Display(press, scene, this.painting.shown, noise, 11);
+    this.display = this.painting.middle.display;
     if (art.picture) {
       this.picture = new Texture(art.picture, scene, true, true);
       this.finished = new Display(
@@ -103,6 +104,10 @@ export class Replay {
   }
   get ended(): boolean {
     return this.second >= this.plan.seconds;
+  }
+  /** It has more than one sheet. */
+  get deep(): boolean {
+    return this.painting.deep;
   }
   /** 0..1 of the whole film. */
   get progress(): number {
@@ -142,15 +147,14 @@ export class Replay {
     if (size.width !== painting.size.width || size.height !== painting.size.height)
       painting.resize(size);
     if (this.second > 0) this.paint();
-    painting.frame(this.clock, this.symmetry);
+    painting.frame(this.clock, this.symmetry, true);
 
     const { x, y } = host.size();
     const { bloom, alive, onLight } = host.display;
     Object.assign(display, { bloom, alive, onLight, bright: 1 });
     display.fade = this.art.givesWay || this.finished ? 1 - this.arrival : 1;
-    display.mesh.scaling.set(x * 2, y * 2, 1);
-    display.show(painting.shown);
-    display.frame(this.clock, true);
+    painting.fit(x, y);
+    painting.show(this.clock);
     if (this.finished) {
       const k = 2 / this.zoom();
       const extent = this.art.extent ?? { x, y };
@@ -213,7 +217,6 @@ export class Replay {
   }
 
   dispose(): void {
-    this.display.dispose();
     this.finished?.dispose();
     this.picture?.dispose();
     this.painting.dispose();

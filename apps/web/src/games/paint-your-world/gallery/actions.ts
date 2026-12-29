@@ -5,6 +5,7 @@
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Clip, Game } from '@mp/game-kit';
+import type { Sway } from '../core/planes';
 import type { BackgroundId } from '../core/types';
 import { canvasToBlob, dropCanvas } from '../export/canvas';
 import { JPEG_QUALITY, largeSize, pictureName, type Strength } from '../export/exportPlan';
@@ -17,7 +18,8 @@ import { loadEventMark, paintEventMark } from '../exhibition/mark';
 import { modeOf } from '../modes';
 import type { Background } from '../render/background';
 import type { Display } from '../render/display';
-import type { CanvasSize, Limits, Painting } from '../render/painting';
+import type { Depths } from '../render/depth';
+import type { CanvasSize, Limits } from '../render/painting';
 import type { Press } from '../render/press';
 import type { Sparks } from '../render/sparks';
 import { settings, tools, view, type Acts, type Screen } from '../state';
@@ -32,9 +34,10 @@ export interface KeeperHost {
   readonly atlas: BaseTexture;
   readonly noise: BaseTexture;
   readonly sparks: Sparks;
-  readonly painting: Painting;
+  readonly painting: Depths;
   readonly ground: Background;
   readonly display: Display;
+  readonly sway: Sway;
   /** The mode's own pictures, as they are now. */
   readonly layers: readonly { readonly where: 'behind' | 'front'; readonly display: Display }[];
   readonly limits: () => Limits;
@@ -53,6 +56,8 @@ export interface Keeper {
   readonly acts: KeeperActs;
   /** Another picture stands where the player's strokes are: they need not be drawn. */
   readonly hides: boolean;
+  /** The picture that paints itself again has sheets behind each other. */
+  readonly deep: boolean;
   /** The ground of the picture that paints itself again. */
   readonly background: BackgroundId | null;
   /** Every frame, before the ground and the strokes are shown. */
@@ -100,7 +105,7 @@ export function createKeeper(o: KeeperHost): Keeper {
     const of = (where: string): Display[] =>
       o.layers.filter((l) => l.where === where).map((l) => l.display);
     const [behind, front] = [of('behind'), of('front')];
-    return { press, painting, ground, strokes: display, behind, front, now: o.now() };
+    return { press, painting, ground, behind, front, now: o.now() };
   };
   const idleFilm = (): void => {
     if (view.film.url) URL.revokeObjectURL(view.film.url);
@@ -325,6 +330,9 @@ export function createKeeper(o: KeeperHost): Keeper {
     get hides() {
       // They are back in time for the end of the film, where they take over.
       return replay !== null && !(filming && replay.arrival > 0);
+    },
+    get deep() {
+      return replay?.deep === true;
     },
     get background() {
       return background;

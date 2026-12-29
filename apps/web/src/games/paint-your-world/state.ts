@@ -198,6 +198,8 @@ export const view = reactive({
   canUndo: false,
   canRedo: false,
   empty: true,
+  /** This device can show the deep canvas. */
+  canDeep: false,
   /** Something was painted since the picture was last saved or kept. */
   unsaved: false,
   /** Gesture Paint and one-hand control: the brush is down. */

@@ -1,7 +1,7 @@
 /** The artwork as a picture. Buttons, hands and the camera are never in it. */
 import type { Background } from '../render/background';
 import type { Display } from '../render/display';
-import type { Painting } from '../render/painting';
+import type { Depths } from '../render/depth';
 import type { Picture, Press } from '../render/press';
 import { bytesToCanvas } from './canvas';
 import type { Size } from './exportPlan';
@@ -10,10 +10,10 @@ import { paintSignature } from './signature';
 
 export interface PictureSource {
   readonly press: Press;
-  readonly painting: Painting;
+  /** The strokes, on one sheet or on several behind each other. */
+  readonly painting: Depths;
   readonly ground: Background;
-  /** The strokes, and the mode's own pictures behind and in front of them. */
-  readonly strokes: Display;
+  /** The mode's own pictures behind and in front of the strokes. */
   readonly behind: readonly Display[];
   readonly front: readonly Display[];
   readonly now: number;
@@ -26,20 +26,25 @@ export interface TakenPicture {
 
 /** All layers into one picture; null when this device could not do it. */
 async function compose(source: PictureSource, size: Size, ink: boolean) {
-  const { press, painting, ground, strokes, now } = source;
+  const { press, painting, ground, now } = source;
   const { width, height } = size;
   const out = press.picture('pw export', width, height, true);
   let own: Picture | null = null;
   try {
     ground.compose(out, now);
     for (const d of source.behind) d.compose(out, now);
-    if (ink) {
+    for (const sheet of painting.all) {
+      if (!ink) {
+        sheet.display.compose(out, now);
+        continue;
+      }
       // The strokes once more, as sharp as this size allows; their soft light needs no more detail.
       own = press.picture('pw export ink', width, height);
-      if (!(await painting.printInto(own, painting.document().strokes, now))) return null;
-      strokes.compose(out, now, own);
+      const { strokes } = sheet.painting.document();
+      if (!(await sheet.painting.printInto(own, strokes, now))) return null;
+      sheet.display.compose(out, now, own);
       own.dispose();
-    } else strokes.compose(out, now);
+    }
     for (const d of source.front) d.compose(out, now);
     const bytes = await press.read(out);
     // The ground covers everything: a hole means that the chip had no room for a picture this size.
