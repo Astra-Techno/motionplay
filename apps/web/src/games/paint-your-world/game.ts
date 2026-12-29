@@ -24,6 +24,10 @@ import { Sparks } from './render/sparks';
 import { savePicture } from './export/picture';
 import { act, freshTools, idleActs, pointers, settings, tools, view, type Screen } from './state';
 
+/** The hands paint: also in the tutorial, which teaches on the real canvas. */
+const paints = (screen: Screen): boolean => screen === 'create' || screen === 'tutorial';
+const showsItself = (screen: Screen): boolean => screen === 'welcome' || screen === 'modes';
+
 /** Logical pixels to a unit, for the kit's glide. */
 const PX = 80;
 /** ms the palms must stay together to open or close the menu. */
@@ -151,7 +155,7 @@ export default defineGame({
     const stills = { left: new Still(), right: new Still() };
     const circles = { left: new CircleFinder(), right: new CircleFinder() };
     const emitters = { left: emitter('left'), right: emitter('right') };
-    const demo = new Demo(game.random);
+    let demo = new Demo(game.random);
     let demoDrawing: Drawing | null = null;
     const sound = new StudioSound(game);
     const moti = new Moti(game);
@@ -260,7 +264,7 @@ export default defineGame({
       ];
     };
     const onDown = (ev: PointerEvent): void => {
-      if (view.screen !== 'create') return;
+      if (!paints(view.screen)) return;
       if (view.panel) return act.closeMenu();
       const taken = [...fingers.values()].some((f) => f.down && f.side === settings.hand);
       const side = taken ? (settings.hand === 'left' ? 'right' : 'left') : settings.hand;
@@ -290,18 +294,26 @@ export default defineGame({
     function go(screen: Screen): void {
       if (screen === view.screen) return;
       liftAll();
-      if (view.screen === 'welcome' || view.screen === 'modes') {
+      if (showsItself(view.screen)) {
         // The canvas showed itself; the player starts on a clean one.
-        if (screen !== 'welcome' && screen !== 'modes') endDemo();
+        if (!showsItself(screen)) endDemo();
+      } else if (showsItself(screen)) {
+        run.dispose?.();
+        run = {};
+        dropLayers();
+        demo = new Demo(game.random);
+        painting.reset();
+        view.unsaved = false;
+      }
+      if (view.screen === 'reach') {
+        finder = null;
+        view.reach = null;
       }
       view.screen = screen;
       view.panel = null;
       if (screen === 'finish') reveal = settings.calmMotion ? 1 : 0;
-      if (screen === 'create') pens.rest(700);
-      if (screen === 'welcome') {
-        painting.reset();
-        ground.set('blue');
-      }
+      if (paints(screen)) pens.rest(700);
+      if (screen === 'welcome') ground.set('blue');
     }
     function endDemo(): void {
       if (demoDrawing) painting.end(demoDrawing, now);
@@ -338,12 +350,13 @@ export default defineGame({
         tools.mode = mode;
         setMode();
         painted = 0;
+        view.unsaved = false;
         go('create');
         sound.moment('start');
         moti.moment('start');
       },
       openMenu() {
-        if (view.screen !== 'create' || view.panel) return;
+        if (!paints(view.screen) || view.panel) return;
         liftAll();
         view.panel = 'tools';
         sound.moment('open');
@@ -367,6 +380,7 @@ export default defineGame({
         sound.moment('clear');
         painting.clear(now);
         run.clear?.();
+        view.unsaved = false;
         act.closeMenu();
       },
       finish() {
@@ -378,6 +392,7 @@ export default defineGame({
       again() {
         painting.clear(now);
         run.clear?.();
+        view.unsaved = false;
         go('create');
       },
       async savePicture(format) {
@@ -398,6 +413,7 @@ export default defineGame({
             game,
           });
           view.saved = saved;
+          if (saved) view.unsaved = false;
           sound.moment('save');
           moti.moment('save');
         } finally {
@@ -407,6 +423,9 @@ export default defineGame({
       findReach() {
         finder = new ReachFinder();
         view.reach = 0;
+      },
+      pick() {
+        sound.moment('pick');
       },
     } satisfies Partial<typeof act>);
 
@@ -450,7 +469,7 @@ export default defineGame({
       reader.box = settings.reach ?? reachBoxes[settings.range];
       reader.sensitivity = settings.sensitivity;
       const hands = body ? reader.update(player, clock) : noHands;
-      const creating = view.screen === 'create';
+      const creating = paints(view.screen);
       const touching = fingers.size > 0;
       view.lost = body && !touching && !hands.left.seen && !hands.right.seen;
       if (finder) {
@@ -504,7 +523,7 @@ export default defineGame({
         }
         const [x, y] = [at.x / PX, at.y / PX];
         if (!p.active) Object.assign(e, { x, y, vx: 0, vy: 0 });
-        const down = creating && !view.panel && pen[side] && game.phase === 'playing';
+        const down = creating && !view.panel && !p.over && pen[side] && game.phase === 'playing';
         paint(e, x, y, dt, down);
         p.active = true;
         p.painting = down;
@@ -515,7 +534,7 @@ export default defineGame({
       }
 
       // ---- Nobody is painting: the canvas paints by itself.
-      if (view.screen === 'welcome' || view.screen === 'modes') {
+      if (showsItself(view.screen)) {
         const step = demo.frame(dt, { x: size.x, y: size.y });
         if (step.clear) {
           if (demoDrawing) painting.end(demoDrawing, now);
@@ -535,7 +554,10 @@ export default defineGame({
       if (creating) {
         const [l, r] = [emitters.left.drawing, emitters.right.drawing];
         const before = painted;
-        if (l || r) painted += dt;
+        if (l || r) {
+          painted += dt;
+          view.unsaved = true;
+        }
         if (before === 0 && painted > 0) moti.moment('first');
         if (l && r) moti.moment('both');
         if (Math.floor(painted / 20) > Math.floor(before / 20)) moti.moment('praise');
