@@ -9,7 +9,7 @@ const wingTint = (c: RGB, random: () => number): readonly [RGB, RGB, RGB] => {
 /** A thread of silk with butterflies resting on it; every now and then one flies on ahead. */
 export const butterfly: BrushDefinition = {
   id: 'butterfly',
-  name: { en: 'Butterflies', ta: 'வண்ணத்துப்பூச்சி' },
+  name: { en: 'Butterflies', ta: 'பட்டாம்\u200bபூச்சி' },
   substance: 'light',
   palette: 'sunset',
   width: 0.3,

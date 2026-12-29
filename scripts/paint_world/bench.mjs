@@ -111,6 +111,7 @@ function prepare() {
     };
     P[`delete${kind}`] = function (x) {
       alive.delete(x);
+      gl.programs?.delete(x);
       gl.live[kind] = alive.size;
       return drop.call(this, x);
     };
@@ -121,7 +122,7 @@ function prepare() {
   }
   // Which program fills how many dots, and how often its text looks into a picture.
   const texts = new Map();
-  const shaders = new Map();
+  const shaders = new WeakMap();
   let using = null;
   gl.programs = texts;
   const [source, attach, use] = [P.shaderSource, P.attachShader, P.useProgram];

@@ -689,7 +689,9 @@ export function growLiving(context: ModeContext): ModeRun {
       const wanted = keyOf();
       if (wanted !== key) {
         const next = makeScenery();
-        if (shown > 0 && painted) shown = Math.max(0, shown - dt / FADE_OUT);
+        // Only finer or simpler: the same place is painted again, and it never gets dark for that.
+        const same = painted && wanted.slice(0, -1) === key.slice(0, -1);
+        if (shown > 0 && painted && !same) shown = Math.max(0, shown - dt / FADE_OUT);
         else if (backdrop.ready(next)) {
           for (const side of sides) letGo(palms[side]);
           pen.size = { x: extent.x, y: extent.y };

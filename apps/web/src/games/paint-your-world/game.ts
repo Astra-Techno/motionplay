@@ -49,6 +49,8 @@ import {
 const paints = (screen: Screen): boolean => screen === 'create' || screen === 'tutorial';
 const showsItself = (screen: Screen): boolean => screen === 'welcome' || screen === 'modes';
 
+/** Seconds in which a cleared canvas goes. */
+const CLEARING = 0.36;
 /** ms the palms must stay together to open or close the menu. */
 const PALMS_MS = 800;
 /** Seconds of the reveal. */
@@ -368,8 +370,21 @@ export default defineGame({
     canvas.addEventListener('pointercancel', onUp);
 
     // ---- What the screens can do.
+    /** What is being cleared goes softly, never in one picture; `wipe()` ends it at once. */
+    let clearing: { left: number; readonly done: () => void } | null = null;
+    function wipe(): void {
+      const what = clearing;
+      clearing = null;
+      display.fade = 1;
+      what?.done();
+    }
+    function wipeSoftly(done: () => void): void {
+      wipe();
+      clearing = { left: CLEARING, done };
+    }
     function go(screen: Screen): void {
       if (screen === view.screen) return;
+      wipe();
       liftAll();
       keeper.left(screen);
       if (showsItself(view.screen)) {
@@ -491,6 +506,7 @@ export default defineGame({
         sound.moment('close');
       },
       undo() {
+        wipe();
         liftAll();
         // The newest thing first, whether the brush or the mode made it.
         for (let gone = false; !gone;) {
@@ -508,8 +524,10 @@ export default defineGame({
       },
       clear() {
         sound.moment('clear');
-        painting.clear(now);
-        run.clear?.();
+        wipeSoftly(() => {
+          painting.clear(now);
+          run.clear?.();
+        });
         view.unsaved = false;
         act.closeMenu();
       },
@@ -590,6 +608,7 @@ export default defineGame({
       return n && view.screen !== 'finish' ? middle : null;
     }
     /** A quiet line about what this mode's gestures do, when nothing else is said. */
+    let hinted = '';
     function tell(hintRun: HintRun, dt: number): void {
       const quiet = !view.panel && !view.lost && !view.note && view.penOn;
       const hint = hintRun.update(dt, quiet, (id) =>
@@ -602,6 +621,8 @@ export default defineGame({
               : run.did?.(id) === true,
       );
       if (hint) say(hint[settings.language], HINT.stays * 1000);
+      hinted = hint ? view.note : hinted;
+      if (view.panel && view.note && view.note === hinted) view.note = '';
       if (!hintRun.over) return;
       telling = null;
       settings.hinted = [...settings.hinted, tools.mode];
@@ -714,7 +735,7 @@ export default defineGame({
         if (step.clear) {
           if (demoDrawing) painting.end(demoDrawing, now);
           demoDrawing = null;
-          painting.clear(now);
+          wipeSoftly(() => painting.clear(now));
           ground.set(step.background);
         }
         if (step.point && step.style) {
@@ -767,10 +788,18 @@ export default defineGame({
       ground.dim = view.screen === 'finish' ? 0.35 + 0.65 * rise : 1;
       keeper.frame();
       ground.frame(now, dt);
+      if (clearing) {
+        clearing.left -= dt;
+        display.fade = Math.max(0, clearing.left / CLEARING);
+        if (clearing.left <= 0) wipe();
+      }
       if (!keeper.hides)
         painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry, immersive);
       display.blank = !immersive && !keeper.hides && painting.isEmpty && !sparks.alive(now);
       painting.show(now, detail() === 0);
+      // By itself it paints beside the title, not under it.
+      const aside = showsItself(view.screen) && size.x > size.y && demo.round ? size.x * 0.42 : 0;
+      display.mesh.position.x = aside;
       // The wall is the farthest: it goes the other way.
       const [gx, gy] = sway.offset(GROUND_SWAY, size);
       const wall = 1 + sway.open * REACH * 1.05;

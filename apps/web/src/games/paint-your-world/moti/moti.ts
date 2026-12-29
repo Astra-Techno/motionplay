@@ -37,6 +37,7 @@ export class Moti {
   private erasing = false;
   private welcomed = false;
   private brush = '';
+  private spoken = settings.language;
 
   constructor(game: Game) {
     this.chooser = new Chooser(game.random);
@@ -66,6 +67,10 @@ export class Moti {
     this.now += dt;
     this.stroke = painting ? (this.stroke ?? 0) + dt : null;
     this.notice(dt, painting);
+    if (this.spoken !== settings.language) {
+      this.spoken = settings.language;
+      this.hush();
+    }
     if (view.moti) {
       this.left -= dt;
       const heard = speakingNow.value?.heard === true;

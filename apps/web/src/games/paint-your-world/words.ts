@@ -330,7 +330,7 @@ const ta: Readonly<Record<WordKey, string>> = {
   symmetry: 'சமச்சீர்',
   undo: 'பின்வாங்கு',
   redo: 'மீண்டும்',
-  eraser: 'அழிப்பான்',
+  eraser: 'ரப்பர்',
   clear: 'துடை',
   save: 'சேமி',
   finish: 'முடி',

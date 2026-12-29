@@ -12,7 +12,7 @@ const paper = (c: RGB, random: () => number): readonly [RGB, RGB, RGB] => {
 /** Two paper streamers curling round each other, and a shower of paper that settles on them. */
 export const confetti: BrushDefinition = {
   id: 'confetti',
-  name: { en: 'Confetti', ta: 'கன்ஃபெட்டி' },
+  name: { en: 'Confetti', ta: 'வண்ணத் தூவல்' },
   substance: 'matter',
   palette: 'festival',
   width: 0.34,

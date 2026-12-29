@@ -205,6 +205,13 @@ const iconOf = (s: Side): IconName => s.name;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tile .label:lang(ta) {
+  /* Longer words in the same places: smaller, and never cut off. */
+  max-width: none;
+  overflow: visible;
+  font-size: max(11px, calc(var(--u) * 0.78));
+  letter-spacing: -0.03em;
+}
 .pw .tile[aria-pressed='true'] {
   color: var(--gold);
   border-color: var(--gold);

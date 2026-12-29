@@ -144,9 +144,11 @@ header {
   transition: font-size 0.3s;
 }
 .words strong:lang(ta) {
+  font-size: calc(var(--u) * 1.06);
   line-height: 1.4;
 }
-.open .words strong {
+.open .words strong,
+.open .words strong:lang(ta) {
   font-size: calc(var(--u) * 1.6);
 }
 .line {

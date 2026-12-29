@@ -105,6 +105,11 @@ export class Demo {
   private seed = 1;
   constructor(private readonly random: () => number) {}
 
+  /** Its pattern lies around the middle of the canvas. */
+  get round(): boolean {
+    return scenes[this.scene]!.pieces[0]!.style.symmetry !== 'none';
+  }
+
   frame(dt: number, extent: { readonly x: number; readonly y: number }): DemoStep {
     const scene = scenes[this.scene]!;
     const nothing = { background: scene.background, style: null, point: null };
