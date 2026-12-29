@@ -28,12 +28,12 @@ void main() {
   float u = d / room.w;
   float mist = texture2D(noiseMap, p * .045 + vec2(room.z * .006, -room.z * .018)).r;
   float inside = 1. - smoothstep(-.12, .02, u);
-  float edge = exp(-u * u * 900.) * .62 + exp(-abs(u) * 17.) * .3;
+  float edge = exp(-u * u * 2400.) * .4 + exp(-abs(u) * 20.) * .15;
   float air = exp(-max(u, 0.) * 5.5) * .12 * (1. - inside);
-  float light = edge * (.55 + .7 * mist) + inside * (.05 + .13 * mist * mist) + air;
+  float light = edge * (.55 + .7 * mist) + inside * (.035 + .12 * mist * mist) + air;
   // The hands carry the light; below it goes out.
   float hands = exp(-min(dot(p - parts[6].zw, p - parts[6].zw), dot(p - parts[7].zw, p - parts[7].zw)) / (room.w * room.w * .06));
-  light *= .6 + .7 * hands;
+  light *= .62 + .5 * hands;
   light *= smoothstep(-1.02, -.35, p.y / room.y);
   vec3 tint = mix(vec3(.42, .62, 1.), vec3(1., .8, .52), clamp(hands * .8 + (p.y / room.y) * .12, 0., 1.));
   gl_FragColor = vec4(tint * light, light);

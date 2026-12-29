@@ -7,7 +7,11 @@ interface Studio {
   __paint: {
     view: { screen: string; panel: string | null; empty: boolean; canUndo: boolean };
     tools: { brush: string; symmetry: string; palette: string };
-    painting: { stats: { strokes: number; kept: number } };
+    painting: {
+      stats: { strokes: number; kept: number };
+      all: readonly { id: string; painting: { stats: { kept: number } } }[];
+    };
+    sway: { wanted: boolean };
     settings: {
       reach: { lean: number; halfWidth: number; top: number; bottom: number } | null;
     };
@@ -17,14 +21,21 @@ interface Studio {
 const KEY = 'paintworld.settings.v1';
 const seen = { tutorialSeen: true, reachSeen: true };
 
-async function open(page: Page, source: 'keyboard' | 'webcam', settings: object = seen) {
+async function open(
+  page: Page,
+  source: 'keyboard' | 'webcam',
+  settings: object = seen,
+  graphics = 'auto',
+) {
   await page.addInitScript(
     ([key, value]) => {
       if (!localStorage.getItem(key!)) localStorage.setItem(key!, value!);
     },
     [KEY, JSON.stringify(settings)],
   );
-  await page.goto(`/play/paint-your-world?source=${source}&renderer=webgl&e2e=1`);
+  await page.goto(
+    `/play/paint-your-world?source=${source}&renderer=webgl&graphics=${graphics}&e2e=1`,
+  );
   await expect(page.getByTestId('pw-start')).toBeVisible({ timeout: 60_000 });
 }
 const kept = (page: Page) =>
@@ -153,6 +164,80 @@ test('symmetry, the reveal, a saved picture, the gallery and a painting that pai
   await page.getByTestId('pw-remove').click();
   await page.getByTestId('pw-remove-now').click();
   await expect(page.getByTestId('pw-gallery-empty')).toBeVisible();
+});
+
+test('the deep canvas: near and far, undone and cleared as one, turned, saved and painted again', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, 'keyboard', seen, 'full'); // not offered on the weakest devices
+  await begin(page, 'free');
+  const sheets = () =>
+    page.evaluate(() =>
+      (window as unknown as Studio).__paint.painting.all.map((s) => [s.id, s.painting.stats.kept]),
+    );
+  const choose = async (depth: string): Promise<void> => {
+    await menu(page, 'effects');
+    if (depth !== 'flat') await page.getByTestId('pw-canvas-immersive').click();
+    await page.getByTestId(depth === 'flat' ? 'pw-canvas-flat' : `pw-depth-${depth}`).click();
+    await closeMenu(page);
+    await page.waitForTimeout(700);
+  };
+  await stroke(page, [0.2, 0.4], [0.7, 0.6]);
+  await expect.poll(sheets).toEqual([['middle', 1]]);
+  await choose('far');
+  await stroke(page, [0.2, 0.3], [0.8, 0.3]);
+  await choose('near');
+  await stroke(page, [0.3, 0.8], [0.8, 0.7]);
+  const all = [
+    ['far', 1],
+    ['middle', 1],
+    ['near', 1],
+  ];
+  await expect.poll(sheets).toEqual(all);
+
+  await menu(page, 'undo');
+  await expect.poll(sheets).toEqual([all[0], all[1], ['near', 0]]);
+  await menu(page, 'redo');
+  await expect.poll(sheets).toEqual(all);
+  await menu(page, 'clear');
+  await page.getByTestId('pw-clear-now').click();
+  const empty = () => page.evaluate(() => (window as unknown as Studio).__paint.view.empty);
+  await expect.poll(empty).toBe(true);
+  await menu(page, 'undo');
+  await expect.poll(empty).toBe(false);
+  expect(await sheets()).toEqual(all);
+  await closeMenu(page);
+
+  // Turned: nothing is lost. Flat again: what is there stays, and new strokes go to the middle.
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width: height, height: width });
+  await page.waitForTimeout(800);
+  await page.setViewportSize({ width, height });
+  expect(await sheets()).toEqual(all);
+  await choose('flat');
+  await stroke(page, [0.4, 0.2], [0.6, 0.5]);
+  await expect.poll(sheets).toEqual([all[0], ['middle', 2], all[2]]);
+
+  await menu(page);
+  await page.getByTestId('pw-finish').click();
+  await page.getByTestId('pw-finish-save').click({ timeout: 20_000 });
+  await page.getByTestId('pw-keep').click();
+  await expect(page.getByTestId('pw-keep')).toContainText('In your gallery', { timeout: 30_000 });
+  await page.getByTestId('pw-other').click();
+  await expect.poll(sheets).toEqual([['middle', expect.any(Number)]]); // the room is given back
+  await page.getByTestId('pw-back').click();
+  await page.getByTestId('pw-gallery').click();
+  await page.locator('[data-testid^="pw-item-"]').click();
+  await page.getByTestId('pw-replay').click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as Studio).__paint.sway.wanted), {
+      timeout: 20_000,
+    })
+    .toBe(true);
+  expect(errors).toEqual([]);
 });
 
 test('a film of the painting, made without any camera picture', async ({ page }) => {

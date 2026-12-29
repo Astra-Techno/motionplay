@@ -94,7 +94,7 @@ function trace(id: TemplateId): void {
   width: min(calc(var(--u) * 2.7), 9vh);
   height: min(calc(var(--u) * 2.7), 9vh);
 }
-h3 {
+.pw h3 {
   margin: calc(var(--u) * 0.9) 0 calc(var(--u) * 0.5);
   font-size: calc(var(--u) * 1.05);
   font-weight: 600;

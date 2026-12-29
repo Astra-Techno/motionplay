@@ -3,7 +3,7 @@
 import { computed } from 'vue';
 import { guideDots } from '../core/symmetry';
 import { templateOf } from '../core/templates';
-import { stageHalf, tools } from '../state';
+import { stageHalf, tools, view } from '../state';
 const template = computed(() => (tools.template ? templateOf(tools.template) : null));
 const dots = computed(() =>
   tools.guides && !template.value ? guideDots(tools.symmetry) : (template.value?.dots ?? []),
@@ -13,6 +13,7 @@ const dots = computed(() =>
   <svg
     v-if="template || dots.length"
     class="guides"
+    :class="{ behind: view.panel }"
     :viewBox="`${-stageHalf.x} ${-stageHalf.y} ${stageHalf.x * 2} ${stageHalf.y * 2}`"
     preserveAspectRatio="none"
     aria-hidden="true"
@@ -36,6 +37,9 @@ const dots = computed(() =>
   fill: #fff;
   opacity: 0.42;
   mix-blend-mode: difference;
+}
+.guides.behind {
+  opacity: 0.1;
 }
 .guides path {
   fill: none;
