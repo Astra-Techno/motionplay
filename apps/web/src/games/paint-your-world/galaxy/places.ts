@@ -79,7 +79,7 @@ export const places: readonly Place[] = [
         c += hue * veil * (.62 - z * .09) * (.4 + .9 * b.r);
         c += vec3(.30, .06, .16) * veil * exp(-pow((h - .55) * 3., 2.)) * .35;
       }
-      more = .85; return c * 1.05;`,
+      more = .85; return c * 1.9;`,
   },
   {
     id: 'dawn',

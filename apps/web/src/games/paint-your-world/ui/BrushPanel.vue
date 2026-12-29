@@ -67,7 +67,11 @@ function grow(id: string): void {
               :data-testid="`pw-element-${e.id}`"
               @click="grow(e.id)"
             >
-              <img v-if="cellPictures[e.cell]" :src="cellPictures[e.cell]" alt="" />
+              <img
+                v-if="e.picture ?? cellPictures[e.cell]"
+                :src="e.picture ?? cellPictures[e.cell]"
+                alt=""
+              />
               <span class="name">{{ nameOf(e.name) }}</span>
             </button></PwRows
           >
