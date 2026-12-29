@@ -39,7 +39,7 @@ export const quadProgram: ProgramText = {
   vertex: `precision highp float;
 attribute vec4 aAt; attribute vec4 aOff; attribute vec4 aForm; attribute vec4 aMore;
 attribute vec3 aA; attribute vec3 aB; attribute vec3 aC;
-uniform mat4 view; uniform float now; uniform vec4 mirror; uniform vec2 slide;
+uniform mat4 view; uniform float now; uniform vec4 mirror; uniform float rest;
 ${lampsGlsl}
 ${windGlsl}
 varying vec4 vAt; varying vec4 vForm; varying vec4 vMore; varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec3 vLamp;
@@ -56,14 +56,14 @@ void main() {
   }
   float wind = windAt(aAt.xy);
   float breeze = lively * .16 * (sin(now * .55 + aAt.x * .42) + .5 * sin(now * .93 + aAt.x * .9 + aAt.y * .5));
-  float push = aAt.z * (breeze + wind);
-  turn -= aForm.z * wind * .5;
+  float push = rest * aAt.z * (breeze + wind);
+  turn = rest * (turn - aForm.z * wind * .5);
   q = vec2(cos(turn) * q.x - sin(turn) * q.y, sin(turn) * q.x + cos(turn) * q.y);
   vec2 p = aAt.xy + q + vec2(push, -abs(push) * .22);
   vLamp = lampAt(p);
   // Its picture on the water.
   if (mirror.x > .5) p = vec2(p.x + .05 * sin(p.y * 5. + now * 1.1) * min(1., abs(p.y - mirror.y)), mirror.y - (p.y - mirror.y) * mirror.z);
-  gl_Position = view * vec4(p + slide, 0., 1.);
+  gl_Position = view * vec4(p, 0., 1.);
   vAt = vec4(aOff.zw, age, k);
   vForm = aForm; vForm.z = aAt.z; vMore = aMore;
   if (aForm.x > -.5) vMore.w *= smoothstep(0., .22, k);
@@ -113,12 +113,13 @@ void main() {
       float m = texture2D(noiseMap, vec2(side * .42 - s * .02 + n * .10, s * .070 - now * .105)).b;
       float t = texture2D(noiseMap, vec2(side * .90 + n * .22, s * .045 - now * .085)).g;
       float thread = smoothstep(.56, .80, t) * up; float foam = smoothstep(.62, 1., abs(side) + (m - .5) * .7);
-      c = mix(vB, vA, .10 + .75 * n * up);
+      c = mix(vB, vA, .28 + .80 * n * up);
       c += vC * (thread * .55 + foam * .30 + smoothstep(.62, .9, m) * .35 * up);
-      a *= (1. - smoothstep(.55 + .35 * n, 1., abs(side))) * (.40 + .30 * up + .35 * max(thread, foam));
+      a *= (1. - smoothstep(.55 + .35 * n, 1., abs(side))) * (.50 + .30 * up + .30 * max(thread, foam));
     } else {
       float dots = texture2D(noiseMap, vec2(side * .22, at.y * .30)).g;
-      c = mix(vB, vA, lit) * (.75 + .55 * dots);
+      float vein = texture2D(noiseMap, vec2(side * .06 + .4, at.y * .09)).r;
+      c = mix(vB, vA, lit * lit * (.45 + .75 * vein)) * (.50 + .75 * dots);
       c += vC * smoothstep(.62, .85, dots) * .45 * up;
       c += vC * pow(max(0., side * sign(sun.x) + .1), 3.) * .4;
     }
@@ -136,7 +137,7 @@ void main() {
     'view',
     'now',
     'mirror',
-    'slide',
+    'rest',
     'lamps',
     'lampCols',
     'gusts',
@@ -239,7 +240,7 @@ void main() {
   vec2 p = (vUV * 2. - 1.) * size;
   float high = clamp((p.y - land.y) / size.y, 0., 1.2);
   float n = texture2D(noiseMap, p * .05 + vec2(now * .012, -now * .007)).r - .5;
-  float push = high * (n * .16 * lively + windAt(p) * .55);
+  float push = high * (n * .11 * lively + windAt(p) * .55);
   vec4 c = texture2D(from, vUV - vec2(push, -abs(push) * .15) / size * .5);
   vec3 lamp = lampAt(p);
   gl_FragColor = vec4(c.rgb * (1. + lamp * 1.5) + lamp * .10 * c.a, c.a) * dim;

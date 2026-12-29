@@ -12,7 +12,7 @@ import { Bed, type Batch, type Scratch } from './bed';
 import { Flock, type Being, type Kind, type Lure, type Perch, type Realm } from './life';
 import { Pen, Sheaf } from './pen';
 import { landOf, placeOf, unitOf } from './places';
-import { Memory, headOf, spotOf, type Plant, type Scenery } from './plants';
+import { Memory, headOf, smoothWay, spotOf, type Plant, type Scenery } from './plants';
 import { Room } from './room';
 import { Wind } from './wind';
 
@@ -240,8 +240,16 @@ export function growLiving(context: ModeContext): ModeRun {
   }
   function plantGarland(h: Palm): void {
     if (h.way.length < 3) return;
-    const p = draft(h, 'garland', { group: belongs(h), way: h.way, z: 1.1 });
-    flowers.plant(p);
+    const { size, unit } = scenery;
+    const line = smoothWay(
+      h.way.map(([u, w]) => [u * size.x, w * size.y] as const),
+      0.44 * unit,
+    );
+    // One long vine is several plants, each holding on to the one before.
+    for (let i = 0; i + 1 < line.length; i += 6) {
+      const way = line.slice(i, i + 7).map(([x, y]) => [x / size.x, y / size.y] as const);
+      flowers.plant(draft(h, 'garland', { group: belongs(h), way, z: 1.1 }));
+    }
     h.way = h.way.slice(-1);
   }
 
@@ -556,7 +564,8 @@ export function growLiving(context: ModeContext): ModeRun {
       else if (b.kind === 'jelly') jelly(quads, b, unit, now);
       else butterfly(quads, b, unit, now, calm);
     }
-    for (const b of glow.beings) if (b.alive) firefly(quads, b, unit, now, place.glowfly);
+    for (const b of glow.beings)
+      if (b.alive) firefly(quads, b, unit, now, place.glowfly, place.flyers !== 'fish');
     beings.send();
     pen.dim = shown;
     press.clear(front.picture);

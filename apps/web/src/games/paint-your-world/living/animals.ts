@@ -75,12 +75,13 @@ export function fish(q: Quads, b: Being, unit: number, now: number, sea: RGB): v
   const wide = Math.sign(face || 1) * Math.max(0.24, Math.abs(face));
   const rise = Math.max(-0.5, Math.min(0.5, Math.sin(b.turn) * 0.6)) * Math.sign(wide);
   const tint = fishes[b.look % fishes.length]!;
-  const deep = 0.55 * (1 - b.near) + 0.06;
+  const deep = 0.42 * (1 - b.near) + 0.03;
   plain(q, now);
   q.cell = 54;
   q.alpha = here;
   q.warp = -0.34;
   q.phase = b.age * 6.5;
+  q.gain = 1.15;
   q.tint(mixed(tint[0], sea, deep), mixed(tint[1], sea, deep), mixed(tint[2], sea, deep));
   q.stamp(b.x, b.y, s * wide, s * 0.92, rise);
   q.warp = 0;
@@ -133,16 +134,23 @@ export const shine = (b: Being, now: number): number => {
   const wave = 0.5 + 0.5 * Math.sin(now * (1 + (b.look % 5) * 0.28) + b.look);
   return (0.22 + 0.78 * wave * wave) * Flock.presence(b);
 };
-export function firefly(q: Quads, b: Being, unit: number, now: number, light: RGB): void {
+export function firefly(
+  q: Quads,
+  b: Being,
+  unit: number,
+  now: number,
+  light: RGB,
+  body = true,
+): void {
   const k = shine(b, now);
   if (k <= 0.01) return;
   const s = unit * (0.6 + 0.6 * b.near);
   plain(q, now);
-  if (b.near > 0.7) {
+  if (body && b.near > 0.8) {
     q.cell = 50;
     q.alpha = 0.8 * Flock.presence(b);
     q.tint(c(0.1, 0.13, 0.12), c(0.4, 0.5, 0.42), light);
-    q.stamp(b.x, b.y + 0.05 * s, 0.13 * s, 0.13 * s, Math.sin(b.turn) * 0.5);
+    q.stamp(b.x, b.y + 0.05 * s, 0.11 * s, 0.11 * s, Math.sin(b.turn) * 0.5);
     q.alpha = 1;
   }
   q.light = 1;

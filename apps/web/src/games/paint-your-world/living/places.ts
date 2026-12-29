@@ -988,6 +988,8 @@ const rain: Place = {
       vec3 r = farAt(vec2(uv.x + wave * .014 * calm, (wt + (wt - p.y) * 1.05) / size.y * .5 + .5 + wave * .034));
       c = mix(vec3(.06, .13, .14), r * .88, .80); c += vec3(.55, .62, .60) * smoothstep(.78, 1.1, a.g * .6 + b.r * .6) * .11;
     }
+    // The far bank is lost in the rain.
+    c = mix(c, vec3(.36, .45, .45), exp(-abs(p.y - wt) * 2.6) * .62);
     vec4 n = nearAt(uv); c = n.rgb + c * (1. - n.a);
     c = mix(c, vec3(.34, .44, .43), mist(p, -.52 * size.y, .5, .005, .3) * .34);
     if (fine > .3) {

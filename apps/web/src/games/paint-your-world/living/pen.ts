@@ -63,7 +63,14 @@ export class Pen {
   /** Inside `press.into`. `kept`: as it will always look, for a picture that stays. */
   quads(
     shape: Shape,
-    o: { fog?: Tone; dim?: number; kept?: boolean; mirror?: Tone; foot?: number } = {},
+    o: {
+      fog?: Tone;
+      dim?: number;
+      kept?: boolean;
+      mirror?: Tone;
+      foot?: number;
+      rest?: number;
+    } = {},
   ): void {
     const { press } = this;
     press.shape(this.program, shape, 'over', 1, (e) => {
@@ -71,7 +78,7 @@ export class Pen {
       // Everything has long been grown in a picture that stays.
       e.setFloat('now', o.kept ? this.now + 60 : this.now);
       e.setFloat4('mirror', ...(o.mirror ?? noMirror));
-      e.setFloat2('slide', 0, 0);
+      e.setFloat('rest', o.rest ?? 1);
       e.setFloat('foot', o.foot ?? 0);
       e.setFloat3('sun', ...this.sun);
       e.setFloat4('fog', ...(o.fog ?? clear));

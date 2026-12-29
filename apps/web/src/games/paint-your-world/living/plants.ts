@@ -86,10 +86,8 @@ export function writePlant(q: Quads, s: Scenery, p: Plant): void {
   const size = scaleOf(s, p);
   const { seed, birth } = p;
   if (p.way) {
-    const way = smoothWay(
-      p.way.map(([u, w]) => [u * s.size.x, w * s.size.y] as const),
-      p.kind === 'garland' ? 0.44 * unit : 0.2,
-    );
+    const points = p.way.map(([u, w]) => [u * s.size.x, w * s.size.y] as const);
+    const way = p.kind === 'garland' ? points : smoothWay(points, 0.2);
     if (p.kind === 'garland')
       growGarland(q, place.flower, way, { size: unit, seed, birth, rich, colour: colourOf(s, p) });
     else growStream(q, way, { size: unit, seed, birth, colour: p.colour ?? place.stream });

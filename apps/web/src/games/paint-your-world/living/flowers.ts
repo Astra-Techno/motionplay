@@ -58,7 +58,9 @@ export function bloom(
   birth: number,
   flex: number,
 ): void {
-  const cell = look.heads[Math.floor(random() * look.heads.length)]!;
+  let cell = look.heads[Math.floor(random() * look.heads.length)]!;
+  // A white rose is only lines: white suits the flowers with a coloured heart.
+  if (Math.min(...colour) > 0.72 && cell !== 10) cell = cell % 2 ? 11 : 13;
   const turn = (random() - 0.5) * (cell === 10 ? 0.3 : 2.4);
   const own = turned(colour, (random() - 0.5) * 0.09);
   const pale = cell === 13 || cell === 11;
@@ -452,7 +454,7 @@ export function growAnemone(q: Quads, at: FlowerAt): void {
     [x + lean, y + tall * 0.55],
     [hx, hy],
     9,
-    [0.09 * size, 0.05 * size],
+    [0.062 * size, 0.034 * size],
     [birth, birth + time],
   );
   q.light = q.sway = q.warp = 0;
@@ -538,7 +540,7 @@ export function growStream(
       // It springs from nothing and runs out thin.
       w:
         at.size *
-        0.3 *
+        0.42 *
         Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.72))), 0.7) *
         (0.82 + 0.18 * Math.sin(i * 0.9 + at.seed)),
       t: at.birth + u * 0.35,

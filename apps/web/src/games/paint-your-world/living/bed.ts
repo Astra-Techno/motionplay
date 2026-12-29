@@ -12,7 +12,7 @@ import { byDepth, growsFor, spotOf, touches, writePlant, type Plant, type Scener
 
 /** Plants join the same batch as long as it is this young. */
 const JOIN = 1.1;
-const FADE = 0.5;
+const FADE = 0.4;
 const holeProgram: ProgramText = {
   fragment: `precision highp float; varying vec2 vUV; uniform vec2 size; uniform vec3 hole;
 void main(){ float d = length((vUV * 2. - 1.) * size - hole.xy); gl_FragColor = vec4(0., 0., 0., 1. - smoothstep(hole.z * .7, hole.z, d)); }`,
@@ -282,12 +282,12 @@ export class Bed {
     return Math.abs(p.x - q.x) < p.rx + q.rx + 0.3;
   }
 
-  private stamp(sheaf: Sheaf, kept: boolean, dim = 1): void {
+  private stamp(sheaf: Sheaf, kept: boolean, dim = 1, rest = 1): void {
     const mirror = this.o.mirror();
     const fog = this.o.fog();
     const foot = this.o.foot();
-    if (mirror) this.pen.quads(sheaf.shape, { kept, mirror, fog, dim, foot });
-    this.pen.quads(sheaf.shape, { kept, fog, dim, foot });
+    if (mirror) this.pen.quads(sheaf.shape, { kept, mirror, fog, dim, foot, rest });
+    this.pen.quads(sheaf.shape, { kept, fog, dim, foot, rest });
   }
   /** Inside `press.into`. */
   draw(): void {
@@ -295,9 +295,12 @@ export class Bed {
     const turn = job && job.at >= job.list.length && !job.old ? job.turn : 0;
     if (this.still) pen.grown(this.still, Math.min(1, 2 - turn * 2));
     if (turn > 0) pen.grown(this.scratch.picture!, Math.min(1, turn * 2));
-    for (const b of this.batches)
-      if (b.plants.length)
-        this.stamp(b.sheaf, false, b.pressed < 0 ? 1 : Math.max(0, 1 - b.pressed / FADE));
+    for (const b of this.batches) {
+      if (!b.plants.length) continue;
+      // It comes to rest before it is pressed, so nobody sees it change over.
+      const rest = b.held ? 1 : Math.max(0, Math.min(1, (b.done - pen.now) / 1.2));
+      this.stamp(b.sheaf, false, b.pressed < 0 ? 1 : Math.max(0, 1 - b.pressed / FADE), rest);
+    }
   }
 
   dispose(): void {
