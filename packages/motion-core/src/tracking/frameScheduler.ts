@@ -17,6 +17,7 @@ import type {
   VideoFrameSample,
 } from '../types';
 import type { TrackingConfig } from '../config';
+import { isFullRoi, type RoiRect } from '../body/roiCrop';
 import type { TrackingBackend } from './landmarkerClient';
 import type { DelegateReport } from './delegateSelect';
 
@@ -146,6 +147,17 @@ export interface FrameSchedulerOptions<D = HandDetection> {
   ownsBackend?: boolean;
   now?: () => number;
   createBitmap?: (image: FrameImageSource, width: number, height: number) => Promise<ImageBitmap>;
+  /** Optional ROI crop snapshot (used when `roiProvider` returns a non-full rect). */
+  cropBitmap?: (
+    image: FrameImageSource,
+    roi: RoiRect,
+    width: number,
+    height: number,
+  ) => Promise<ImageBitmap>;
+  /** Optional dynamic crop rect in normalized [0..1] frame space for crowd-proof focus lock. */
+  roiProvider?: () => RoiRect | null;
+  /** Maps detections from a cropped ROI frame back into full-frame coordinates. */
+  unmapRoi?: (detection: D, roi: RoiRect) => D;
   visibility?: VisibilitySource;
   /**
    * Builds a replacement backend after `maxConsecutiveFailures` timeouts/errors in a row.
@@ -181,12 +193,35 @@ function defaultCreateBitmap(
   });
 }
 
+function defaultCropBitmap(
+  image: FrameImageSource,
+  roi: RoiRect,
+  srcW: number,
+  srcH: number,
+  width: number,
+  height: number,
+): Promise<ImageBitmap> {
+  const sx = Math.max(0, Math.round(roi.x * srcW));
+  const sy = Math.max(0, Math.round(roi.y * srcH));
+  const sw = Math.max(1, Math.min(srcW - sx, Math.round(roi.w * srcW)));
+  const sh = Math.max(1, Math.min(srcH - sy, Math.round(roi.h * srcH)));
+  return createImageBitmap(image, sx, sy, sw, sh, {
+    resizeWidth: width,
+    resizeHeight: height,
+    resizeQuality: 'low',
+  });
+}
+
 export class FrameScheduler<D = HandDetection> {
   private readonly provider: FrameProvider;
   private backend: TrackingBackend<D>;
   private readonly cfg: TrackingSchedulerConfig;
   private readonly now: () => number;
   private readonly createBitmap: NonNullable<FrameSchedulerOptions['createBitmap']>;
+  private readonly customCreateBitmap: boolean;
+  private readonly cropBitmap: FrameSchedulerOptions<D>['cropBitmap'];
+  private readonly roiProvider: FrameSchedulerOptions<D>['roiProvider'];
+  private readonly unmapRoi: FrameSchedulerOptions<D>['unmapRoi'];
   private readonly visibility: VisibilitySource;
   private readonly ownsBackend: boolean;
   private readonly recreateBackend: FrameSchedulerOptions<D>['recreateBackend'];
@@ -255,7 +290,11 @@ export class FrameScheduler<D = HandDetection> {
     this.backend = opts.backend;
     this.cfg = opts.config;
     this.now = opts.now ?? (() => performance.now());
+    this.customCreateBitmap = opts.createBitmap !== undefined;
     this.createBitmap = opts.createBitmap ?? defaultCreateBitmap;
+    this.cropBitmap = opts.cropBitmap;
+    this.roiProvider = opts.roiProvider;
+    this.unmapRoi = opts.unmapRoi;
     this.visibility = opts.visibility ?? documentVisibility;
     this.ownsBackend = opts.ownsBackend ?? true;
     this.recreateBackend = opts.recreateBackend;
@@ -427,15 +466,28 @@ export class FrameScheduler<D = HandDetection> {
       runId,
       setTimeout(() => this.onTimeout(runId), timeoutMs),
     );
-    const { w, h } = this.inferenceSize(frame.sourceWidth, frame.sourceHeight);
+    const rawRoi = this.roiProvider?.() ?? null;
+    const canCrop =
+      rawRoi !== null &&
+      !isFullRoi(rawRoi) &&
+      (this.cropBitmap !== undefined || !this.customCreateBitmap);
+    const roi = canCrop ? rawRoi : null;
+    // Preserve the crop's real pixel aspect ratio so the pose model never sees a stretched body.
+    const cropW = roi ? Math.max(1, Math.round(roi.w * frame.sourceWidth)) : frame.sourceWidth;
+    const cropH = roi ? Math.max(1, Math.round(roi.h * frame.sourceHeight)) : frame.sourceHeight;
+    const { w, h } = this.inferenceSize(cropW, cropH);
     // The image is borrowed: the bitmap snapshot must be requested synchronously.
     let bitmap: Promise<ImageBitmap>;
     try {
-      bitmap = this.createBitmap(frame.image, w, h);
+      bitmap = roi
+        ? this.cropBitmap
+          ? this.cropBitmap(frame.image, roi, w, h)
+          : defaultCropBitmap(frame.image, roi, frame.sourceWidth, frame.sourceHeight, w, h)
+        : this.createBitmap(frame.image, w, h);
     } catch (err) {
       bitmap = Promise.reject(err instanceof Error ? err : new Error(String(err)));
     }
-    void this.process(runId, frame, chosen.ts, now, bitmap, w, h);
+    void this.process(runId, frame, chosen.ts, now, bitmap, w, h, roi);
   }
 
   /** The run did not settle in time: give up on it so the next frame can be processed. */
@@ -488,6 +540,7 @@ export class FrameScheduler<D = HandDetection> {
     bitmapPromise: Promise<ImageBitmap>,
     w: number,
     h: number,
+    roi: RoiRect | null,
   ): Promise<void> {
     const current = (): boolean => this.runs.has(runId) && !this.stopped;
     try {
@@ -555,13 +608,15 @@ export class FrameScheduler<D = HandDetection> {
       this.statWindow.push(inferenceMs);
       if (this.statWindow.length > AVG_WINDOW) this.statWindow.shift();
       this.adapt(inferenceMs);
+      const mapped =
+        roi && this.unmapRoi ? detections.map((d) => this.unmapRoi!(d, roi)) : detections;
       const out: DetectionFrame<D> = {
         frameId: frame.frameId,
         sourceId: frame.sourceId,
         timestampMs: ts,
         arrivedMs: done,
         inferenceMs,
-        detections,
+        detections: mapped,
       };
       for (const l of [...this.listeners]) l(out);
     } finally {

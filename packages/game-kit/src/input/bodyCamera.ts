@@ -16,6 +16,7 @@ import {
   type PlayerLockView,
 } from '@mp/motion-core';
 import { getActiveConnection } from '../transport/activeConnection';
+import { TorsoAppearanceSampler } from './appearanceSampler';
 import { NoPhoneConnectionError, createFrameProvider, ownsProvider } from './createFrameProvider';
 import { EMPTY_HAND, type HandsSnapshot, type TrackingStatsView } from './handInput';
 import {
@@ -109,6 +110,7 @@ export function createBodyCamera(
     provider = createFrameProvider(source, { compactCapture: options.positionSteering === true });
   }
   const owned = ownsProvider(source);
+  const appearanceSampler = native ? null : new TorsoAppearanceSampler();
   // The app's camera frames are not mirrored, like a webcam's: mirror once here.
   const mirror = defaultMirrorForSource(native ? 'webcam' : (provider?.kind ?? 'webrtc'));
   const tracking: BodyTracking = createBodyTracking(provider, {
@@ -129,6 +131,16 @@ export function createBodyCamera(
           ? { mirror, dancing: true }
           : { mirror },
     ...(options.crowd ? { playerLock: crowdPlayerLock } : {}),
+    ...(appearanceSampler
+      ? {
+          enrichDetections: (detections, nowMs) =>
+            appearanceSampler.enrich(
+              detections,
+              (phone?.getProvider() ?? provider)?.getPreviewElement() ?? null,
+              nowMs,
+            ),
+        }
+      : {}),
     backendOptions,
     ...(phone ? { pipeline: phone } : native ? { pipeline: native } : {}),
   });
@@ -142,6 +154,7 @@ export function createBodyCamera(
     if (native && followBat) nativeLink?.send({ t: 'bat', on: false });
     if (timer) clearInterval(timer);
     timer = null;
+    appearanceSampler?.dispose();
     tracking.stop();
     fpsMeter?.stop();
     // A phone provider belongs to the pairing connection; only stop what we created.
@@ -260,7 +273,10 @@ export function createBodyCamera(
     },
     subscribe: (listener) => tracking.subscribe(listener),
     getState: () => tracking.getState(),
-    recentre: () => tracking.recentre(),
+    recentre(): void {
+      appearanceSampler?.reset();
+      tracking.recentre();
+    },
     setBattingSide: (side) => tracking.setBattingSide(side),
     followOne(): void {
       if (one) return;

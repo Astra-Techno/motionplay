@@ -5,6 +5,7 @@
  * an adult far away produce the same numbers.
  */
 import type { HeldThing } from './bat';
+import type { BodyAppearance } from './appearance';
 import type { Landmark, TimestampMs, Vec2 } from '../types';
 import type { BodySkeleton } from './skeleton';
 import type { BattingState, SwingStroke } from './swing';
@@ -46,6 +47,8 @@ export interface BodyDetection {
   readonly sourceHeight: number;
   /** What this person holds (see `bat.ts`); missing when nobody looked for it. */
   readonly held?: HeldThing;
+  /** Optional privacy-safe torso colour signature for crowd disambiguation (in-memory only). */
+  readonly appearance?: BodyAppearance;
 }
 
 export type BodySide = 'left' | 'right';

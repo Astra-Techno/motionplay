@@ -15,6 +15,7 @@
  * player's own torso lengths, so near and far players work alike.
  */
 import type { TimestampMs } from '../types';
+import { appearanceDistance, blendAppearance, type BodyAppearance } from './appearance';
 import { defaultBodyConfig } from './config';
 import { BODY, type BodyDetection } from './types';
 
@@ -112,6 +113,8 @@ interface Followed {
   /** Last shoulder velocity in picture units per ms. Used for matching only. */
   vx: number;
   vy: number;
+  /** Optional lighting-tolerant torso colour signature (only when the frame supplies one). */
+  appearance?: BodyAppearance;
 }
 
 interface Candidate {
@@ -136,6 +139,10 @@ const awayGate = 2;
 const homeHoldMs = 300;
 /** Returning to the player's spot needs a closer size match than following does. */
 const homeSizeRatio = 1.35;
+/** Weight of shirt colour distance (0..1) inside candidate matching costs. */
+const appearanceWeight = 0.85;
+/** Above this colour distance, two similar-sized people in a crowd are clearly different. */
+const appearanceReject = 0.58;
 
 export function bodySignature(
   d: BodyDetection,
@@ -339,6 +346,14 @@ export class PlayerLock {
       if (b === match || Math.abs(aspectOf(b.d) / h.aspect - 1) > 0.02) continue;
       if (far(b.s) > this.cfg.rejoinGate || !this.sameSize(b.s.size, h.size, homeSizeRatio))
         continue;
+      // If both carry shirt colours, reject a bystander wearing a clearly different shirt.
+      if (
+        f.appearance &&
+        b.d.appearance &&
+        appearanceDistance(f.appearance, b.d.appearance) > appearanceReject
+      ) {
+        continue;
+      }
       if (!best || far(b.s) < far(best.s)) best = b;
     }
     return best;
@@ -368,7 +383,16 @@ export class PlayerLock {
   private track(f: Followed | null, { d, s }: Candidate, t: TimestampMs): Followed {
     const aspect = aspectOf(d);
     if (!f || Math.abs(aspect / f.aspect - 1) > 0.02) {
-      return { x: s.x, y: s.y, size: s.size, seenAt: t, aspect, vx: 0, vy: 0 };
+      return {
+        x: s.x,
+        y: s.y,
+        size: s.size,
+        seenAt: t,
+        aspect,
+        vx: 0,
+        vy: 0,
+        ...(d.appearance ? { appearance: d.appearance } : {}),
+      };
     }
     const elapsed = t - f.seenAt;
     const k = 1 - Math.exp(-elapsed / this.cfg.sizeTauMs);
@@ -379,6 +403,9 @@ export class PlayerLock {
     f.x = s.x;
     f.y = s.y;
     f.seenAt = t;
+    if (d.appearance) {
+      f.appearance = f.appearance ? blendAppearance(f.appearance, d.appearance) : d.appearance;
+    }
     return f;
   }
 
@@ -461,8 +488,15 @@ export class PlayerLock {
   ): Candidate | null {
     const s = b.s;
     if (!other || !this.sameSize(s.size, other.size)) return eligible ? b : null;
-    const cost = eligible ? this.pathCost(s, f, t) + Math.abs(s.size - f.size) / f.size : Infinity;
-    const alternative = this.pathCost(s, other, t) + Math.abs(s.size - other.size) / other.size;
+    const colorCost = (cand: Candidate, target: Followed): number =>
+      target.appearance && cand.d.appearance
+        ? appearanceDistance(target.appearance, cand.d.appearance) * appearanceWeight
+        : 0;
+    const cost =
+      (eligible ? this.pathCost(s, f, t) + Math.abs(s.size - f.size) / f.size : Infinity) +
+      colorCost(b, f);
+    const alternative =
+      this.pathCost(s, other, t) + Math.abs(s.size - other.size) / other.size + colorCost(b, other);
     if (alternative + matchMargin < cost) this.bystander = this.track(other, b, t);
     return cost + matchMargin < alternative ? b : null;
   }
@@ -494,7 +528,16 @@ export class PlayerLock {
       const distance = rotated
         ? this.rotatedCost(s, f, ratio)
         : Math.hypot(s.x - f.x, s.y - f.y) / f.size;
-      const eligible = distance <= gate && (rotated || this.sameSize(s.size, f.size));
+      // Only hard-reject a clearly different shirt when another candidate or bystander exists;
+      // a lone player in changing room light should not be dropped solely for colour shift.
+      const sameColor =
+        !this.locked ||
+        !f.appearance ||
+        !b.d.appearance ||
+        (bodies.length === 1 && !other) ||
+        appearanceDistance(f.appearance, b.d.appearance) <= appearanceReject;
+      const eligible =
+        distance <= gate && (rotated || this.sameSize(s.size, f.size)) && sameColor;
       if (bodies.length === 1) return this.singleCandidate(b, f, other, eligible, t);
       if (!eligible) continue;
       let cost = rotated ? distance : this.pathCost(s, f, t);
@@ -510,12 +553,19 @@ export class PlayerLock {
         cost = 0.2 * cost + error / ((1 - fraction) * f.size);
       }
       cost += Math.abs(s.size - f.size) / f.size;
+      if (f.appearance && b.d.appearance) {
+        cost += appearanceDistance(f.appearance, b.d.appearance) * appearanceWeight;
+      }
       if (other && bodies.length === 2) {
         // Compare both complete assignments. Nearest to the old player position
         // alone picks the passer when the two exchange places between samples.
-        const remaining = bodies[bodies[0] === b ? 1 : 0]!.s;
+        const remainingCand = bodies[bodies[0] === b ? 1 : 0]!;
+        const remaining = remainingCand.s;
         cost +=
           this.pathCost(remaining, other, t) + Math.abs(remaining.size - other.size) / other.size;
+        if (other.appearance && remainingCand.d.appearance) {
+          cost += appearanceDistance(other.appearance, remainingCand.d.appearance) * appearanceWeight;
+        }
       }
       if (cost < bestCost) {
         second = best;

@@ -9,10 +9,13 @@ import {
 import type { TrackingStats } from '../tracking/frameScheduler';
 import { BodyMotion, type BodyMotionOptions } from './bodyMotion';
 import { PlayerLock, type PlayerLockConfig, type PlayerLockView } from './playerLock';
+import { RoiTracker, unmapDetectionFromRoi } from './roiCrop';
 import type { BodyDetection, BodyFrame, BodySide, BodyState } from './types';
 
 export * from './types';
 export * from './config';
+export * from './appearance';
+export * from './roiCrop';
 export * from './bodyMotion';
 export * from './skeleton';
 export * from './standStill';
@@ -20,6 +23,7 @@ export * from './swing';
 export * from './bat';
 export * from './session';
 export * from './playerLock';
+export * from './multiPlayerLock';
 export { mapPoseResult, DEFAULT_BODY_MODEL_PATH } from './bodyLandmarker';
 
 export interface BodyTrackingOptions extends PipelineOptions<BodyDetection> {
@@ -27,6 +31,16 @@ export interface BodyTrackingOptions extends PipelineOptions<BodyDetection> {
   readonly motion?: BodyMotionOptions;
   /** Which of several bodies in the picture is the player (see `playerLock.ts`). */
   readonly playerLock?: Partial<PlayerLockConfig>;
+  /** Crop tightly around the locked player in local tracking to ignore crowds (default true, false for batting). */
+  readonly roiLock?: boolean;
+  /**
+   * Optional per-frame enrichment run just before `PlayerLock.pick` (e.g. attaching privacy-safe
+   * in-memory torso colour signatures from the live video element). Keeps `motion-core` DOM-free.
+   */
+  readonly enrichDetections?: (
+    detections: readonly BodyDetection[],
+    timestampMs: number,
+  ) => readonly BodyDetection[];
   /**
    * Ready-made results instead of running the model here (e.g. the paired phone tracks and
    * sends landmarks). The frame provider is then not used and may be null.
@@ -62,6 +76,8 @@ export function createBodyTracking(
     ...(options.motion?.batting || options.motion?.dancing ? { sideOn: true } : {}),
     ...options.playerLock,
   });
+  const roi = new RoiTracker();
+  const useRoi = options.roiLock ?? !options.motion?.batting;
   /**
    * How late the newest reading was. Readings carry the time the picture was taken; silence counts
    * from when the last one arrived. Without this, a phone whose readings take 0.4 s to arrive
@@ -69,11 +85,16 @@ export function createBodyTracking(
    */
   let lateMs = 0;
   const listeners = new Set<(f: BodyFrame) => void>();
-  const pipeline = options.pipeline ?? localPipeline(provider, options);
+  const pipeline = options.pipeline ?? localPipeline(provider, options, useRoi ? roi : null);
   pipeline.subscribe((result) => {
-    lateMs = Math.max(0, (result.arrivedMs ?? result.timestampMs) - result.timestampMs);
-    const pick = lock.pick(result.detections, result.timestampMs);
+    const arrivedMs = result.arrivedMs ?? result.timestampMs;
+    lateMs = Math.max(0, arrivedMs - result.timestampMs);
+    const detections = options.enrichDetections
+      ? options.enrichDetections(result.detections, arrivedMs)
+      : result.detections;
+    const pick = lock.pick(detections, result.timestampMs);
     if (pick.switched) motion.reset(); // someone else: measure their standing pose
+    roi.update(pick.detection, arrivedMs);
     const sample = motion.update(pick.detection, result.timestampMs);
     const frame: BodyFrame = sample.events.length
       ? {
@@ -91,6 +112,7 @@ export function createBodyTracking(
       listeners.clear();
       motion.reset();
       lock.reset();
+      roi.reset();
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -101,10 +123,17 @@ export function createBodyTracking(
     recentre(): void {
       motion.reset();
       lock.reset();
+      roi.reset();
     },
     setBattingSide: (side) => motion.setBattingSide(side),
-    lockPlayer: () => lock.lock(),
-    unlockPlayer: () => lock.unlock(),
+    lockPlayer(): void {
+      lock.lock();
+      roi.setActive(useRoi);
+    },
+    unlockPlayer(): void {
+      lock.unlock();
+      roi.setActive(false);
+    },
     getPlayerLock: () => lock.getView(),
     tick(nowMs) {
       lock.tick(nowMs - lateMs, motion.lostMs());
@@ -118,10 +147,21 @@ export function createBodyTracking(
 function localPipeline(
   provider: FrameProvider | null,
   options: BodyTrackingOptions,
+  roi: RoiTracker | null,
 ): DetectionPipeline<BodyDetection> {
   if (!provider) throw new Error('createBodyTracking needs a frame provider or a pipeline');
+  const now = options.scheduler?.now ?? (() => performance.now());
   return createDetectionPipeline<BodyDetection>(provider, {
     ...options,
+    scheduler: {
+      ...options.scheduler,
+      ...(roi && !options.scheduler?.roiProvider
+        ? {
+            roiProvider: () => roi.getRoi(now()),
+            unmapRoi: unmapDetectionFromRoi,
+          }
+        : {}),
+    },
     config: options.config ?? defaultMotionConfig.tracking,
     task: 'body',
   });

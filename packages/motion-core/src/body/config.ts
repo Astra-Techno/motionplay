@@ -64,6 +64,12 @@ export interface BodyConfig {
    */
   readonly earlyTriggers: boolean;
   readonly speedWindowMs: number;
+  /** Minimum elapsed span (ms) before slope() returns non-zero (blocks burst/clamp spikes). */
+  readonly minSlopeSpanMs: number;
+  /** Keep the last two samples up to this gap (ms), so <10 Hz cameras still get early triggers. */
+  readonly maxSlopeGapMs: number;
+  /** Minimum landmark visibility required for aggressive early triggers (else use full enter). */
+  readonly earlyMinVisibility: number;
   readonly dodgeEarly: number;
   readonly dodgeSpeed: number;
   readonly jumpEarly: number;
@@ -75,8 +81,18 @@ export interface BodyConfig {
   readonly kickEarly: number;
   readonly kickSpeed: number;
   readonly moveCooldownMs: number;
+  /** Blocks opposite-side early-trigger dodge right after a dodge (stops return overshoot). */
+  readonly oppositeDodgeLockMs: number;
+  /** Blocks landing-crouch ducks right after touching down from a jump (early AND full). */
+  readonly landingDuckLockMs: number;
   /** Per hand: extension and elbow may report the same punch a moment apart. */
   readonly punchCooldownMs: number;
+  /** Consecutive folded samples needed for soft punch re-arm (stops z-depth flicker doubles). */
+  readonly punchRearmFrames: number;
+  /** Clear single-frame recoil drop from peak that re-arms immediately (keeps fast doubles crisp). */
+  readonly punchHardRearm: number;
+  /** High-cutoff One Euro smoothing applied to scalar control signals before threshold/slope checks. */
+  readonly signalSmoothing: OneEuroConfig;
   /** A raised hand: the wrist this far above the nose (stays raised down to the exit level). */
   readonly raiseEnter: number;
   readonly raiseExit: number;
@@ -125,6 +141,9 @@ export const defaultBodyConfig: BodyConfig = Object.freeze({
   kickQuickLift: 0.25,
   earlyTriggers: true,
   speedWindowMs: 100,
+  minSlopeSpanMs: 25,
+  maxSlopeGapMs: 250,
+  earlyMinVisibility: 0.6,
   dodgeEarly: 0.26,
   dodgeSpeed: 1.5,
   jumpEarly: 0.12,
@@ -136,7 +155,12 @@ export const defaultBodyConfig: BodyConfig = Object.freeze({
   kickEarly: 0.25,
   kickSpeed: 2,
   moveCooldownMs: 200,
+  oppositeDodgeLockMs: 320,
+  landingDuckLockMs: 350,
   punchCooldownMs: 300,
+  punchRearmFrames: 2,
+  punchHardRearm: 0.15,
+  signalSmoothing: { minCutoffHz: 3.0, beta: 8.0, dCutoffHz: 1.5 },
   raiseEnter: 0.3,
   raiseExit: 0.15,
   raiseElbow: 0.2,
