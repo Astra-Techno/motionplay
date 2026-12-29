@@ -136,7 +136,7 @@ void main() {
   float r = length(vQ);
   if (vMore.x < .5) {
     float d = exp(-r * r * 1.15) * 1.5 + exp(-r * 1.6) * .22;
-    gl_FragColor = vec4(mix(vCol.rgb, vec3(1.), exp(-r * r * 2.4) * .6) * d * smoothstep(3.4, 2.4, r) * vCol.a, 0.);
+    gl_FragColor = vec4(mix(vCol.rgb, vec3(1.), exp(-r * r * 2.8) * .38) * d * smoothstep(3.4, 2.4, r) * vCol.a, 0.);
     return;
   }
   float age = vMore.y;
@@ -145,11 +145,11 @@ void main() {
   float gone = smoothstep(15., 8., r);
   vec2 q = vec2(cos(.13) * vQ.x - sin(.13) * vQ.y, sin(.13) * vQ.x + cos(.13) * vQ.y);
   vec2 d = vec2(q.x + q.y, q.y - q.x) * .7071;
-  float core = exp(-r * r * .85) * 3.4;
+  float core = exp(-r * r * 1.5) * 2.1 + exp(-r * r * .42) * .42;
   float halo = .30 / (1. + r * r * .75) + .050 * exp(-r * .22);
   float rays = (ray(q, 6.5, .30) + ray(q.yx, 6.5, .36)) * .95 + (ray(d, 9., .8) + ray(d.yx, 9., .8)) * .4;
   vec3 warm = mix(vec3(1., .28, .08), vCol.rgb, smoothstep(.8, 2.4, age));
-  vec3 c = mix(warm, vec3(1.), exp(-r * r * .55) * .85 * lit) * core * (.12 + .88 * lit);
+  vec3 c = mix(warm, vec3(1.), exp(-r * r * 1.1) * .8 * lit) * core * (.12 + .88 * lit);
   c += warm * halo * (.35 + .65 * lit);
   // The rays split the colours a little towards their ends.
   c += mix(warm, vec3(.55, .72, 1.), smoothstep(1., 7., r) * .5) * rays * lit * glint * (1. + .4 * smoothstep(1.4, 2., age) * smoothstep(3.6, 2., age));
@@ -200,7 +200,7 @@ void main() {
   // A gap at the stars, as on an old chart of the sky.
   float room = min(.26, far * .22);
   float in1 = smoothstep(room * .6, room * 1.3, s) * mix(smoothstep(room * .6, room * 1.3, far - s), 1., loose);
-  float line = exp(-d * d * 9000.) * 1.05 + exp(-d * 34.) * .20;
+  float line = exp(-d * d * 5200.) * .62 + exp(-d * 30.) * .34;
   float way = fract(now * .11 + vCol.w) * 1.5 - .25;
   float pulse = exp(-pow((s / far - way) * 5., 2.));
   float breathe = .82 + .18 * sin(now * .9 + vCol.w * 20.);
@@ -296,7 +296,7 @@ void main() {
     c = colour * (exp(-d * d * 42.) * .85 + exp(-d * 4.5) * .16) * tail;
   } else {
     vec4 n = noise(vec2(vAt.x * 3. - now * form.y, vAt.y * .11 + .3)); vec4 m = noise(vec2(vAt.x * 9. - now * form.y * 3., vAt.y * .4));
-    c = colour * exp(-d * d * 4.) * (.05 + .30 * n.r * m.g);
+    c = colour * exp(-d * d * 4.) * (.08 + .62 * n.r * m.g);
   }
   gl_FragColor = vec4(c * smoothstep(1., .8, d) * form.w, 0.);
 }`,
@@ -482,8 +482,8 @@ void main() {
   float t = form.y; float rise = smoothstep(0., .65, t); float go = 1. - smoothstep(1.1, 4.2, t);
   float a = atan(vQ.y, vQ.x) / 6.2831853;
   float open = 1. - exp(-t * 1.5);
-  float rays = pow(noise(vec2(a * 2., form.z + r * .03 - t * .008)).b, 2.) * .8 + pow(noise(vec2(a * 6., form.z * 3. + .5)).r, 5.) * .9;
-  float core = .035 / (r * r + .035) * go;
+  float rays = pow(noise(vec2(a * 2., form.z + r * .03 - t * .008)).b, 2.) * .55 + pow(noise(vec2(a * 5., form.z * 3. + .5)).r, 4.) * .55;
+  float core = (.016 / (r * r + .016) + .30 * exp(-r * r * 9.)) * go;
   vec3 warm = mix(colour, vec3(1., .86, .68), .55);
   vec3 c = warm * core * .95;
   c += mix(warm, colour, smoothstep(0., .9, r)) * rays * exp(-r * (1.9 - open * .5)) * go * .9;
@@ -555,13 +555,13 @@ vec4 disk(vec2 h) {
   float body = smoothstep(${HOLE.inner.toFixed(2)}, 3.05, r) * (1. - smoothstep(4.6, ${HOLE.outer.toFixed(2)}, r));
   // One side comes towards us: it is brighter and whiter.
   float v = sqrt(.5 / (r - 1.)); float g = sqrt(max(.05, 1. - 1.5 / r)) / (1. + v * .92 * h.x / r);
-  float beam = mix(1., g * g * g, .78);
+  float beam = mix(1., g * g * g, .68);
   float heat = pow(2.9 / r, .82) * mix(1., g, .75) * 1.28 * (.82 + .3 * gas);
   vec3 c = mix(vec3(.30, .022, .012), vec3(.95, .20, .035), smoothstep(.18, .46, heat));
   c = mix(c, vec3(1., .54, .17), smoothstep(.42, .72, heat)); c = mix(c, vec3(1., .85, .62), smoothstep(.70, 1.05, heat));
   c = mix(c, vec3(.86, .93, 1.), smoothstep(1.05, 1.5, heat));
   float dens = body * (.10 + .95 * gas);
-  return vec4(c * dens * beam * (.32 + 2.5 * pow(2.9 / r, 1.5)), clamp(dens * 1.05, 0., .94));
+  return vec4(c * dens * beam * (.32 + 2.15 * pow(2.9 / r, 1.5)), clamp(dens * 1.05, 0., .94));
 }
 void main() {
   vec2 p = vQ / form.x; float b = length(p);
@@ -577,8 +577,8 @@ void main() {
   float dark = (1. - smoothstep(2.50, 2.66, b)) * k;
   c = mix(c, vec4(0., 0., 0., 1.), dark);
   c.rgb *= 1. - .55 * k * exp(-pow(max(0., b - 2.6) * .55, 2.));
-  c.rgb += vec3(1., .74, .42) * exp(-pow((b - 2.68) / .055, 2.)) * 1.5 * k;
-  vec4 far = disk(hits.zw) * k; vec4 near = disk(hits.xy) * k;
+  c.rgb += vec3(1., .74, .42) * (exp(-pow((b - 2.68) / .042, 2.)) * 1.15 + exp(-abs(b - 2.70) * 7.) * .22) * mix(.38, 1.25, smoothstep(2.9, -2.9, p.x)) * k;
+  vec4 far = disk(hits.zw) * k * smoothstep(2.52, 2.66, b); vec4 near = disk(hits.xy) * k;
   c = far + c * (1. - far.a); c = near + c * (1. - near.a);
   // Warm light around it.
   c.rgb += vec3(1., .42, .14) * .050 * k * win * exp(-abs(p.y) * .34) * exp(-abs(p.x) * .16);

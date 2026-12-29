@@ -212,13 +212,16 @@ export class Universe {
     return this.things.find((t) => t.id === id);
   }
 
-  begin(kind: Act['kind'] = 'make'): number {
+  begin(): number {
+    return this.open('make').id;
+  }
+  private open(kind: Act['kind']): Act {
     const last = this.lastAct;
     // A movement that made nothing leaves no trace.
     if (last && !this.matters(last)) this.acts.pop();
     const act: Act = { id: this.nextAct++, kind, taken: [], rubs: [], before: [] };
     this.acts.push(act);
-    return act.id;
+    return act;
   }
 
   add(fresh: NewThing, now: number, act = this.lastAct?.id ?? this.begin()): Thing {
@@ -246,7 +249,7 @@ export class Universe {
   }
   /** Rings or one more moon. */
   adorn(planet: Planet): void {
-    const act = this.acts.find((a) => a.id === this.begin())!;
+    const act = this.open('make');
     act.before.push({ planet, ring: planet.ring, moons: planet.moons });
     if (!planet.ring) planet.ring = true;
     else planet.moons = Math.min(3, planet.moons + 1);
@@ -279,7 +282,7 @@ export class Universe {
     const under = this.things.filter((t) => (t.way === 'here' || t.way === 'leaving') && hit(t));
     if (!under.length && !this.farUsed) return false;
     let act = this.lastAct;
-    if (fresh || act?.kind !== 'rub') act = this.acts.find((a) => a.id === this.begin('rub'))!;
+    if (fresh || act?.kind !== 'rub') act = this.open('rub');
     this.take([...under, ...this.linksOf(under)], now, act);
     const last = act.rubs.at(-1);
     const moved = !last || Math.hypot(last.x - far.x, last.y - far.y) > far.radius * 0.35;
@@ -292,7 +295,7 @@ export class Universe {
 
   clear(now: number): void {
     if (this.empty) return;
-    const act = this.acts.find((a) => a.id === this.begin('clear'))!;
+    const act = this.open('clear');
     this.take([...this.things], now, act);
     if (this.farUsed) act.rubs.push({ x: 0, y: 0, radius: Infinity });
     this.farUsed = false;

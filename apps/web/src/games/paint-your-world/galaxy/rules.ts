@@ -330,7 +330,7 @@ export class Rules {
   }
 
   private thrown(h: Moving, s: HandState, step: number, pace: number, now: number): void {
-    const need = this.element === 'comets' ? 6 : THROW.pace;
+    const need = this.element === 'comets' ? 3.6 : THROW.pace;
     if (pace < need) {
       s.run = 0;
       s.rx = h.x;
@@ -351,7 +351,10 @@ export class Rules {
   /** The hands were close, and are on their way apart. */
   private opening(now: number): boolean {
     const since = now - this.closeAt;
-    return since > 0 && since < 0.5 && this.opens > 4 && this.both(now);
+    return since > 0 && since < 0.5 && this.opens > 4 && this.bothPaint(now);
+  }
+  private bothPaint(now: number): boolean {
+    return this.both(now) && this.hands.left.down && this.hands.right.down;
   }
   private both(now: number): boolean {
     const { left, right } = this.hands;

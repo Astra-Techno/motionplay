@@ -35,9 +35,11 @@ export const places: readonly Place[] = [
     name: { en: 'Deep space', ta: 'ஆழ்ந்த விண்வெளி' },
     glsl: `vec4 a = noise(p * .11 + .2); vec4 b = noise(p * .27 + a.rg * .26); vec4 f = noise(p * .8 + b.rg * .2);
       vec3 c = mix(vec3(.0035, .0045, .011), vec3(.007, .012, .030), a.g);
-      float far = smoothstep(.45, .95, b.r * .7 + f.r * .35);
-      c += mix(vec3(.030, .012, .058), vec3(.008, .034, .060), smoothstep(.3, .7, a.r)) * far * 1.1;
-      c += vec3(.055, .020, .018) * pow(f.b * b.b, 1.3) * .8;
+      // Great veils, faint and wide, with folds in them.
+      float veil = smoothstep(.34, .78, a.b * .42 + b.r * .36 + f.r * .22); float fold = .30 + 1.1 * f.b * b.g + .5 * f.r;
+      vec3 hue = mix(vec3(.056, .014, .090), vec3(.006, .046, .088), smoothstep(.34, .66, a.r * .7 + b.b * .3));
+      hue = mix(hue, vec3(.090, .022, .040), smoothstep(.52, .80, a.g * .6 + b.g * .4) * .8);
+      c += hue * veil * fold * 1.25;
       // A few galaxies, very far away.
       for (int i = 0; i < 7; i++) {
         vec2 at = (vec2(hash(vec2(float(i), 3.)), hash(vec2(float(i), 9.))) * 2. - 1.) * vec2(aspect, 1.);

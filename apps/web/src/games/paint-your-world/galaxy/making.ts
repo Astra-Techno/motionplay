@@ -177,18 +177,18 @@ export class Maker implements Wishes {
     this.add({
       kind: 'puff',
       at: this.at(x + off(), y + off(), back ? this.range(-3.4, -1.6) : this.range(-0.8, 1.5)),
-      size: (back ? this.range(1.9, 2.7) : this.range(1.25, 1.95)) * w,
+      size: (back ? this.range(2.3, 3.5) : this.range(1.35, 2.15)) * w,
       seed: this.random(),
       angle: angle + this.range(-0.35, 0.35),
       stretch: 1.12 + quick * 0.55,
-      light: back ? 0.62 : 0.95,
+      light: back ? 0.6 : 0.95,
       colours: back ? [darker(b, 0.3), a, mixed(core, a, 0.4)] : [a, b, core],
     });
-    this.scatter(x, y, 2 + this.m.detail(), 1.15 * w, 0.05);
+    this.scatter(x, y, 2 + this.m.detail(), 1.25 * w, 0.04);
   }
   dust(_side: BodySide, x: number, y: number, fresh: boolean): void {
     if (fresh || this.pieces++ > 60) this.newStroke();
-    this.scatter(x, y, 2 + Math.ceil(this.m.detail() / 2), 0.34 * this.m.width(), 0.075);
+    this.scatter(x, y, 2 + Math.ceil(this.m.detail() / 2), 0.34 * this.m.width(), 0.06);
   }
   /** Small stars around a place, most of them tiny. */
   private scatter(x: number, y: number, n: number, spread: number, most: number): void {
@@ -206,7 +206,7 @@ export class Maker implements Wishes {
         kind: 'dust',
         at,
         from: at,
-        size: 0.012 + (most - 0.012) * Math.pow(this.random(), 4),
+        size: 0.011 + (most - 0.011) * Math.pow(this.random(), 5),
         seed: this.random(),
         colour: mixed(this.pick(suns), this.colour(this.random()), 0.25),
       });
@@ -255,7 +255,7 @@ export class Maker implements Wishes {
       end: b.at,
       size: 1,
       seed: this.random(),
-      colour: lighter(mixed(this.colour(0.62), [0.55, 0.78, 1], 0.6), 0.25),
+      colour: lighter(mixed(this.colour(0.62), [0.32, 0.66, 1], 0.7), 0.1),
     });
   }
 
@@ -327,15 +327,15 @@ export class Maker implements Wishes {
     universe.begin();
     const orbit: Orbit = { centre, u, v, phase: 0, speed, ecc: 0 };
     this.add({ kind: 'belt', at: centre, size: r, seed: this.random(), orbit, colour });
-    const n = Math.round(r * [16, 34, 62, 84][this.m.detail()]!);
+    const n = Math.round(r * [18, 42, 84, 120][this.m.detail()]!);
     const normal = unit(cross(u, v));
     for (let i = 0; i < n; i++) {
-      const k = 1 + (this.random() + this.random() - 1) * 0.2;
+      const k = 1 + (this.random() + this.random() - 1) * 0.15;
       const lift = (this.random() - 0.5) * 0.16;
       this.add({
         kind: 'rock',
         at: centre,
-        size: 0.018 + 0.085 * Math.pow(this.random(), 3.2),
+        size: 0.015 + 0.072 * Math.pow(this.random(), 4),
         seed: this.random(),
         colour: this.stone(),
         orbit: {
@@ -428,7 +428,7 @@ export class Maker implements Wishes {
         kind: 'dust',
         at: along(from, [flat * Math.cos(turn), flat * Math.sin(turn), up], r),
         from,
-        size: 0.016 + 0.075 * Math.pow(this.random(), 3),
+        size: 0.014 + 0.046 * Math.pow(this.random(), 3.4),
         seed: this.random(),
         colour: mixed(this.pick(suns), colour, 0.35),
       });

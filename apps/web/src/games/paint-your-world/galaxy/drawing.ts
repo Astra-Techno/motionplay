@@ -667,9 +667,9 @@ export class Drawing implements Keeper {
       e.setFloat4('sun', sun[0], sun[1], sun[2], Math.max(0, Math.min(0.3, -e0[2] * 0.045)));
       e.setFloat3(
         'sunCol',
-        0.35 + colour[0] * 0.95,
-        0.3 + colour[1] * 0.95,
-        0.28 + colour[2] * 0.95,
+        0.62 + colour[0] * 0.62,
+        0.6 + colour[1] * 0.6,
+        0.58 + colour[2] * 0.58,
       );
       e.setFloat3('cA', ...a);
       e.setFloat3('cB', ...b);
