@@ -34,6 +34,7 @@ export function startGalaxy(context: ModeContext): ModeRun {
   let fast = false;
   let down = false;
   let erased = -9;
+  let [rubX, rubY] = [0, 0];
   let place = tools.place;
 
   /** Is the eraser at x, y (this large) over the thing? */
@@ -132,8 +133,17 @@ export function startGalaxy(context: ModeContext): ModeRun {
     erase(x, y, radius) {
       const now = context.now();
       rules.reset();
-      const far = { ...camera.onPlane(x, y), radius: radius * 1.05 };
-      universe.erase(hits(x, y, radius), far, now, now - erased > 0.3);
+      const fresh = now - erased > 0.3;
+      if (fresh) [rubX, rubY] = [x, y];
+      // A quick hand leaves no islands behind.
+      const steps = Math.min(12, 1 + Math.floor(Math.hypot(x - rubX, y - rubY) / (radius * 0.5)));
+      const [fromX, fromY] = [rubX, rubY];
+      for (let i = 1; i <= steps; i++) {
+        const [px, py] = [fromX + ((x - fromX) * i) / steps, fromY + ((y - fromY) * i) / steps];
+        const far = { ...camera.onPlane(px, py), radius: radius * 1.05 };
+        universe.erase(hits(px, py, radius), far, now, fresh && i === 1);
+      }
+      [rubX, rubY] = [x, y];
       erased = now;
     },
     clear() {

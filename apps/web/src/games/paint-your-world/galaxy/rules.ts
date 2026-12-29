@@ -51,7 +51,7 @@ export interface Wishes {
 
 export const STILL_MS = 700;
 /** Units a second: above the first it is a sweep, until it falls below the second. */
-const SWEEP = [2.7, 1.6] as const;
+const SWEEP = [2, 1.2] as const;
 /** A hand slower than this may take the line of a star it comes to. */
 const TAKE = 3.2;
 /** Units between two pieces. */

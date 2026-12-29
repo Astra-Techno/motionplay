@@ -374,7 +374,7 @@ void main() {
       float lat = o.y + (t.r - .5) * .13 + (f.r - .5) * .055;
       float b = noise(vec2(form.z, lat * .42)).r * .62 + noise(vec2(form.z + .4, lat * 1.35)).g * .38;
       base = mix(cA, cB, smoothstep(.24, .50, b)); base = mix(base, cC, smoothstep(.52, .78, b));
-      base *= .82 + .36 * f.g; base = mix(base, cC * 1.05, pow(f.b, 2.) * .30);
+      base *= .82 + .36 * f.g; base = mix(base, cC * 1.05, pow(f.b, 2.) * .10);
       vec3 spot = normalize(vec3(.55, -.36, .75)); vec2 s = vec2(dot(o - spot, vec3(.8, 0., -.6)), (o.y - spot.y) * 1.75); float ds = length(s) * step(0., dot(o, spot));
       if (dot(o, spot) > 0.) { float a = atan(s.y, s.x) + ds * 14.; float swirl = .5 + .5 * sin(a * 2. + ds * 40.); base = mix(base, mix(mix(cA, vec3(.8, .22, .1), .6), cC, swirl * .4), smoothstep(.27, .20, ds)); base = mix(base, cC, exp(-pow((ds - .27) * 22., 2.)) * .6); }
       base = mix(base, base * vec3(.55, .62, .82), smoothstep(.55, 1., abs(o.y)));
@@ -404,9 +404,11 @@ void main() {
     } else {
       vec4 a = around(o * vec3(1., 2.6, 1.), .16); vec4 b = around(o * vec3(1., 4., 1.) + a.rgb * .25, .5);
       float t = a.r * .7 + b.g * .3 + o.y * .16;
-      base = mix(cA, cB, smoothstep(.25, .75, t)); base = mix(base, cC, pow(b.b, 2.) * .5 + smoothstep(.62, .9, a.g) * .25);
+      base = mix(cA, cB, smoothstep(.25, .75, t)); base = mix(base, cC, pow(b.b, 2.) * .28 + smoothstep(.62, .9, a.g) * .25); base *= .8;
     }
     float raw = dot(nn, light); float lit = smoothstep(-.10, 1., raw); lit = lit * .85 + max(0., raw) * .4;
+    // A ball of air is darker towards its edge.
+    lit *= .58 + .42 * n.z;
     if (pose.z > .5) {
       // The rings throw their shadow on the world.
       float s = -dot(n, axis) / (dot(light, axis) + .0001);

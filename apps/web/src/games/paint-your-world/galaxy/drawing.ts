@@ -653,7 +653,7 @@ export class Drawing implements Keeper {
     const { towards, colour } = this.sunOf(at);
     const l = towards === KEY ? KEY : unit(sight.see(towards));
     // Never quite from behind: a world always shows some of its day.
-    const sun = unit([l[0], l[1], Math.max(-0.25, l[2]) + 0.38]);
+    const sun = unit([l[0], l[1], Math.max(-0.25, l[2] * 0.8) + 0.24]);
     const up = sight.see(north);
     const moon = look === 2 && radius < t.size * 0.5;
     const [a, b, c] = moon ? MOON : t.colours;

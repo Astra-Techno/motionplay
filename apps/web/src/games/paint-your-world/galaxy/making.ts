@@ -169,7 +169,7 @@ export class Maker implements Wishes {
     const angle = pace > 0.5 ? Math.atan2(dy, dx) : this.random() * 3;
     const a = this.rich(this.colour(hue));
     const b = this.rich(this.colour(hue + 0.16));
-    const core = lighter(mixed(this.colour(hue + 0.3), [1, 0.62, 0.42], 0.45), 0.25);
+    const core = lighter(mixed(this.colour(hue + 0.3), [1, 0.56, 0.4], 0.45), 0.1);
     // Two sheets with room between them: that is the depth one sees when the eye moves.
     const off = (): number => (this.random() - 0.5) * 0.9 * w;
     const quick = Math.min(1, pace / 16);
@@ -181,7 +181,7 @@ export class Maker implements Wishes {
       seed: this.random(),
       angle: angle + this.range(-0.35, 0.35),
       stretch: 1.12 + quick * 0.55,
-      light: back ? 0.6 : 0.95,
+      light: back ? 0.68 : 1.12,
       colours: back ? [darker(b, 0.3), a, mixed(core, a, 0.4)] : [a, b, core],
     });
     this.scatter(x, y, 2 + this.m.detail(), 1.25 * w, 0.04);
@@ -399,7 +399,7 @@ export class Maker implements Wishes {
     this.add({
       kind: 'comet',
       at,
-      size: this.range(0.8, 1.15),
+      size: this.range(1, 1.35),
       seed: this.random(),
       colour: mixed([0.45, 0.75, 1], this.colour(this.random()), 0.3),
       orbit: {

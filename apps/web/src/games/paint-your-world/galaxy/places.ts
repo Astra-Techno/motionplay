@@ -60,7 +60,7 @@ export const places: readonly Place[] = [
       c += mix(vec3(.040, .050, .100), vec3(.150, .095, .075), heart) * way * (.35 + .8 * f.r) * .95;
       c += vec3(.30, .19, .115) * heart * (.4 + .6 * g.r) * .8;
       c += vec3(.20, .035, .075) * pow(f.b * g.b, 1.2) * way * .9;
-      c *= 1. - .88 * rift;
+      c *= 1.6 * (1. - .88 * rift);
       more = .7 + 2.6 * way * (1. - rift); return c;`,
   },
   {
@@ -72,14 +72,14 @@ export const places: readonly Place[] = [
       for (int i = 0; i < 4; i++) {
         float z = float(i); float x = p.x * (.55 + z * .11) + z * 1.7;
         float fold = noise(vec2(x * .16 + z * .23, z * .31)).r; float fold2 = noise(vec2(x * .55 + fold * .3, z * .17 + .4)).g;
-        float edge = -.55 + z * .34 + (fold - .5) * 1.35 + (fold2 - .5) * .22; float h = p.y - edge;
-        float threads = noise(vec2(x * 1.9 + fold2 * .4 + h * .05, z * .4 + h * .03)).r * .6 + noise(vec2(x * 5.2 + fold2 * .5, z * .7)).g * .4;
-        float veil = smoothstep(-.03, .05, h) * exp(-max(h, 0.) * (2.1 - z * .22)) * smoothstep(.22, .85, threads);
+        float edge = -.55 + z * .34 + (fold - .5) * 1.35 + (fold2 - .5) * .10; float h = p.y - edge;
+        float threads = noise(vec2(x * .55 + fold2 * .3 + h * .06, z * .4 + h * .05)).r * .55 + noise(vec2(x * 1.7 + fold2 * .4 + h * .04, z * .7 + h * .02)).g * .45;
+        float veil = smoothstep(-.10, .12, h) * exp(-max(h, 0.) * (2.1 - z * .22)) * (.25 + .95 * smoothstep(.25, .85, threads));
         vec3 hue = mix(vec3(.02, .30, .20), vec3(.14, .07, .34), smoothstep(.02, .85, h + (fold2 - .5) * .3));
         c += hue * veil * (.62 - z * .09) * (.4 + .9 * b.r);
         c += vec3(.30, .06, .16) * veil * exp(-pow((h - .55) * 3., 2.)) * .35;
       }
-      more = .85; return c * .82;`,
+      more = .85; return c * 1.05;`,
   },
   {
     id: 'dawn',
@@ -88,7 +88,7 @@ export const places: readonly Place[] = [
       vec3 c = mix(vec3(.004, .005, .013), vec3(.010, .008, .024), a.r);
       c += mix(vec3(.050, .018, .050), vec3(.012, .030, .070), b.g) * smoothstep(.45, .95, b.r * .7 + f.r * .3) * .8;
       // The edge of a great dark world, with its sun about to rise.
-      vec2 o = vec2(-.35, -4.72); float r = length(p - o) - 3.95; vec2 sun = o + normalize(vec2(.30, .98)) * 3.95;
+      vec2 o = vec2(-.55, -4.58); float r = length(p - o) - 3.95; vec2 sun = o + normalize(vec2(.30, .98)) * 3.95;
       float ds = length(p - sun); vec2 q = p - sun;
       float side = exp(-ds * .85); float air = exp(-max(r, 0.) * 26.) + exp(-max(r, 0.) * 7.) * .30;
       vec3 rim = mix(vec3(.08, .22, .62), vec3(1., .55, .25), exp(-ds * 2.4));
