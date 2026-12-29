@@ -3,7 +3,7 @@
  * settings of this device. Nothing about a person is ever kept, only how the studio is set up.
  */
 import { reactive, watch } from 'vue';
-import type { BodySide } from '@mp/game-kit';
+import type { BodySide, SongProblem } from '@mp/game-kit';
 import type { Activation } from './core/gestures';
 import type { Range, ReachBox } from './core/hands';
 import type { BackgroundId, BrushId, PaintMode, PaletteId, SymmetryKind } from './core/types';
@@ -201,6 +201,14 @@ export const view = reactive({
   saved: '',
   /** What Moti says right now. */
   moti: '',
+  /** Somebody's own song from this device, in place of the studio's music. Never kept or sent. */
+  song: {
+    /** Its file name; '' plays the studio's music. */
+    name: '',
+    playing: false,
+    loading: false,
+    problem: '' as SongProblem | '',
+  },
   /** The film of this painting. */
   film: {
     state: 'idle' as 'idle' | 'making' | 'ready' | 'unsupported' | 'failed',
@@ -262,6 +270,9 @@ export interface Acts {
   replay(id: string): void;
   stopReplay(): void;
   findReach(): void;
+  /** Plays a sound file (or the sound of a video) of this device; see `view.song`. */
+  useOwnSong(file: File): void;
+  stopOwnSong(): void;
 }
 const nothing = (): void => undefined;
 export const idleActs: Acts = {
@@ -282,5 +293,7 @@ export const idleActs: Acts = {
   replay: nothing,
   stopReplay: nothing,
   findReach: nothing,
+  useOwnSong: nothing,
+  stopOwnSong: nothing,
 };
 export const act: Acts = { ...idleActs };

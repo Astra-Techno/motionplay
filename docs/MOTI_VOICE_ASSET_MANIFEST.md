@@ -11,7 +11,8 @@ Made by `npm run voice:manifest` from the games' own lines. Do not edit it by ha
 | Six Ball Challenge | 6 | 6 | 0 |
 | Dance Twin | 7 | 7 | 0 |
 | Skybound | 7 | 7 | 0 |
-| **Together** | 401 | 349 | 0 |
+| Paint Your World | 49 | 49 | 0 |
+| **Together** | 450 | 398 | 0 |
 
 ## How to record
 
@@ -816,3 +817,108 @@ Folder: `apps/web/src/games/skybound/art/voice/<en or ta>/`
 | `best` | Tamil | புது சாதனை! சூப்பர்! | `ta/best.mp3` | excited | native speaker | no |
 | `again` | English | Good run! Once more? | `en/again.mp3` | warm | no | no |
 | `again` | Tamil | நல்லா ஓடினீங்க! இன்னொரு தடவை? | `ta/again.mp3` | warm | native speaker | no |
+
+## Paint Your World
+
+Folder: `apps/web/src/games/paint-your-world/art/voice/<en or ta>/`
+
+| Key | Language | Spoken text | File | Style | Needs a check | Recorded |
+| --- | --- | --- | --- | --- | --- | --- |
+| `welcome1` | English | Hello! Come, let us paint something beautiful. | `en/welcome1.mp3` | warm | no | no |
+| `welcome1` | Tamil | வணக்கம்! வாங்க, அழகா ஒண்ணு வரையலாம். | `ta/welcome1.mp3` | warm | native speaker | no |
+| `welcome2` | English | I am Moti. Your hands are the brushes today! | `en/welcome2.mp3` | warm | no | no |
+| `welcome2` | Tamil | நான் மோத்தி. இன்னைக்கு உங்க கைதான் பிரஷ்! | `ta/welcome2.mp3` | warm | native speaker | no |
+| `start1` | English | Just move your hands. The canvas is all yours. | `en/start1.mp3` | warm | no | no |
+| `start1` | Tamil | கையை அசைங்க போதும். கேன்வாஸ் முழுக்க உங்களுக்குத்தான். | `ta/start1.mp3` | warm | native speaker | no |
+| `start2` | English | I kept the whole canvas empty for you. I only looked at it twice! | `en/start2.mp3` | funny | no | no |
+| `start2` | Tamil | கேன்வாஸை உங்களுக்காகவே காலியா வெச்சிருக்கேன். ரெண்டே தடவைதான் எட்டிப் பார்த்தேன்! | `ta/start2.mp3` | funny | native speaker | no |
+| `start3` | English | Take your time. Every line is welcome here. | `en/start3.mp3` | calm | no | no |
+| `start3` | Tamil | மெதுவா பண்ணுங்க. இங்க எல்லா கோடும் அழகுதான். | `ta/start3.mp3` | calm | native speaker | no |
+| `startLiving` | English | Whatever you paint here comes alive. Try it! | `en/startLiving.mp3` | excited | no | no |
+| `startLiving` | Tamil | இங்க நீங்க வரையறது எல்லாம் உயிரோட வரும். பாருங்க! | `ta/startLiving.mp3` | excited | native speaker | no |
+| `startGalaxy` | English | A whole empty sky. Let us fill it with stars! | `en/startGalaxy.mp3` | excited | no | no |
+| `startGalaxy` | Tamil | வானம் முழுக்க காலியா இருக்கு. நட்சத்திரங்களால நிரப்பலாமா! | `ta/startGalaxy.mp3` | excited | native speaker | no |
+| `startKolam` | English | Draw one line, and a whole kolam will bloom. | `en/startKolam.mp3` | warm | no | no |
+| `startKolam` | Tamil | ஒரே ஒரு கோடு போடுங்க, முழு கோலமே மலரும். | `ta/startKolam.mp3` | warm | native speaker | no |
+| `startParty` | English | It is a celebration! Let's colour the air. | `en/startParty.mp3` | excited | no | no |
+| `startParty` | Tamil | இன்னைக்கு கொண்டாட்டம்! காத்துக்கே கலர் அடிக்கலாம் வாங்க. | `ta/startParty.mp3` | excited | native speaker | no |
+| `first1` | English | Look at that! You are creating magic. | `en/first1.mp3` | excited | no | no |
+| `first1` | Tamil | அட, பாருங்க! நீங்க மேஜிக் பண்றீங்க. | `ta/first1.mp3` | excited | native speaker | no |
+| `first2` | English | Light is coming out of your hand! | `en/first2.mp3` | excited | no | no |
+| `first2` | Tamil | உங்க கையில இருந்து ஒளி வருதே! | `ta/first2.mp3` | excited | native speaker | no |
+| `first3` | English | I waved at the canvas all morning. It only listens to you! | `en/first3.mp3` | funny | no | no |
+| `first3` | Tamil | காலையில இருந்து நானும் கை ஆட்டுறேன். உங்க பேச்சைத்தான் கேக்குது! | `ta/first3.mp3` | funny | native speaker | no |
+| `both1` | English | Two hands together. How lovely that looks! | `en/both1.mp3` | warm | no | no |
+| `both1` | Tamil | ரெண்டு கையும் சேர்ந்து என்ன அழகா இருக்கு! | `ta/both1.mp3` | warm | native speaker | no |
+| `both2` | English | Both hands at once! I would need four paws for that. | `en/both2.mp3` | funny | no | no |
+| `both2` | Tamil | ஒரே நேரத்துல ரெண்டு கையா! எனக்கு அதுக்கு நாலு கால் வேணும். | `ta/both2.mp3` | funny | native speaker | no |
+| `tryBoth1` | English | Try using both hands. | `en/tryBoth1.mp3` | encouraging | no | no |
+| `tryBoth1` | Tamil | இரண்டு கையையும் பயன்படுத்திப் பாருங்க! | `ta/tryBoth1.mp3` | encouraging | native speaker | no |
+| `tryBoth2` | English | Your other hand can paint too. It has its own light. | `en/tryBoth2.mp3` | encouraging | no | no |
+| `tryBoth2` | Tamil | இன்னொரு கையும் வரையும். அதுக்கும் தனி ஒளி இருக்கு. | `ta/tryBoth2.mp3` | encouraging | native speaker | no |
+| `praise1` | English | That looks beautiful. | `en/praise1.mp3` | warm | no | no |
+| `praise1` | Tamil | ரொம்ப அழகா இருக்கு. | `ta/praise1.mp3` | warm | native speaker | no |
+| `praise2` | English | Oh! How beautiful this is! | `en/praise2.mp3` | excited | no | no |
+| `praise2` | Tamil | அடடா! என்ன அழகா இருக்கு! | `ta/praise2.mp3` | excited | native speaker | no |
+| `praise3` | English | So wonderfully colourful! | `en/praise3.mp3` | excited | no | no |
+| `praise3` | Tamil | செம்ம கலர்ஃபுல்லா இருக்கு! | `ta/praise3.mp3` | excited | native speaker | no |
+| `praise4` | English | You are quite the artist! | `en/praise4.mp3` | warm | no | no |
+| `praise4` | Tamil | நீங்க ஒரு பெரிய ஆர்ட்டிஸ்ட் போல! | `ta/praise4.mp3` | warm | native speaker | no |
+| `praise5` | English | I could look at this for hours. | `en/praise5.mp3` | warm | no | no |
+| `praise5` | Tamil | இதை மணிக்கணக்கா பார்த்துட்டே இருக்கலாம். | `ta/praise5.mp3` | warm | native speaker | no |
+| `praise6` | English | If this were on my wall, I would never leave home! | `en/praise6.mp3` | funny | no | no |
+| `praise6` | Tamil | இது மட்டும் என் வீட்டு சுவத்துல இருந்தா, நான் வெளியவே வர மாட்டேன்! | `ta/praise6.mp3` | funny | native speaker | no |
+| `praise7` | English | Even the rainbow is taking notes! | `en/praise7.mp3` | funny | no | no |
+| `praise7` | Tamil | வானவில்லே வந்து நோட்ஸ் எடுக்குது பாருங்க! | `ta/praise7.mp3` | funny | native speaker | no |
+| `praise8` | English | I blinked, and it became even prettier. I will not blink again! | `en/praise8.mp3` | funny | no | no |
+| `praise8` | Tamil | கண்ண மூடித் திறக்கறதுக்குள்ள இன்னும் அழகாயிடுச்சு. இனி நான் கண்ணையே மூட மாட்டேன்! | `ta/praise8.mp3` | funny | native speaker | no |
+| `praise9` | English | Soft and lovely, just like that. | `en/praise9.mp3` | calm | no | no |
+| `praise9` | Tamil | அப்படித்தான், மெதுவா, அழகா. | `ta/praise9.mp3` | calm | native speaker | no |
+| `praise10` | English | Every movement leaves something beautiful. | `en/praise10.mp3` | calm | no | no |
+| `praise10` | Tamil | ஒவ்வொரு அசைவும் ஒரு அழகை விட்டுட்டுப் போகுது. | `ta/praise10.mp3` | calm | native speaker | no |
+| `living1` | English | See, your garden is waking up. | `en/living1.mp3` | warm | no | no |
+| `living1` | Tamil | பாருங்க, உங்க தோட்டம் கண் விழிக்குது. | `ta/living1.mp3` | warm | native speaker | no |
+| `living2` | English | The butterflies asked me who painted all this! | `en/living2.mp3` | funny | no | no |
+| `living2` | Tamil | இதெல்லாம் யார் வரைஞ்சதுன்னு பட்டாம்பூச்சி என்கிட்ட கேக்குது! | `ta/living2.mp3` | funny | native speaker | no |
+| `galaxy1` | English | Your universe is coming alive. | `en/galaxy1.mp3` | excited | no | no |
+| `galaxy1` | Tamil | உங்க பிரபஞ்சம் உயிர் பெறுது. | `ta/galaxy1.mp3` | excited | native speaker | no |
+| `galaxy2` | English | Please keep one small planet for me! | `en/galaxy2.mp3` | funny | no | no |
+| `galaxy2` | Tamil | எனக்கும் ஒரு குட்டி கிரகம் ஒதுக்கி வைங்க! | `ta/galaxy2.mp3` | funny | native speaker | no |
+| `kolam1` | English | One movement, and a whole kolam blooms! | `en/kolam1.mp3` | warm | no | no |
+| `kolam1` | Tamil | ஒரே அசைவு, ஒரு கோலமே பூத்துடுச்சு! | `ta/kolam1.mp3` | warm | native speaker | no |
+| `kolam2` | English | A kolam like this needs a very big doorstep! | `en/kolam2.mp3` | funny | no | no |
+| `kolam2` | Tamil | இந்தக் கோலத்துக்கு வாசல் ரொம்ப பெருசா வேணும் போல! | `ta/kolam2.mp3` | funny | native speaker | no |
+| `party1` | English | Now it really feels like a celebration! | `en/party1.mp3` | excited | no | no |
+| `party1` | Tamil | இப்பதான் கொண்டாட்டம் களை கட்டுது! | `ta/party1.mp3` | excited | native speaker | no |
+| `colour1` | English | Let's add a little colour. | `en/colour1.mp3` | warm | no | no |
+| `colour1` | Tamil | இன்னும் கொஞ்சம் கலர் சேர்க்கலாமா? | `ta/colour1.mp3` | warm | native speaker | no |
+| `colour2` | English | There are more brushes waiting for you. Open the menu and try one. | `en/colour2.mp3` | encouraging | no | no |
+| `colour2` | Tamil | இன்னும் நிறைய பிரஷ் காத்துட்டு இருக்கு. மெனுவைத் திறந்து ஒண்ணு எடுங்க. | `ta/colour2.mp3` | encouraging | native speaker | no |
+| `circle1` | English | A lovely circle! | `en/circle1.mp3` | warm | no | no |
+| `circle1` | Tamil | அருமையான வட்டம்! | `ta/circle1.mp3` | warm | native speaker | no |
+| `circle2` | English | So round! The moon wants to see it. | `en/circle2.mp3` | funny | no | no |
+| `circle2` | Tamil | எவ்ளோ வட்டமா இருக்கு! நிலாவே வந்து பாக்கணுமாம். | `ta/circle2.mp3` | funny | native speaker | no |
+| `idle1` | English | Whenever you like, just raise a hand and paint. | `en/idle1.mp3` | calm | no | no |
+| `idle1` | Tamil | எப்ப தோணுதோ, கையைத் தூக்கி வரைய ஆரம்பிங்க. | `ta/idle1.mp3` | calm | native speaker | no |
+| `idle2` | English | The canvas is waiting. So am I, with popcorn! | `en/idle2.mp3` | funny | no | no |
+| `idle2` | Tamil | கேன்வாஸ் காத்துட்டு இருக்கு. நானும்தான், பாப்கார்னோட! | `ta/idle2.mp3` | funny | native speaker | no |
+| `lost1` | English | I cannot see you. Come back in front of the camera, your picture is safe. | `en/lost1.mp3` | calm | no | no |
+| `lost1` | Tamil | நீங்க எனக்குத் தெரியலையே. கேமரா முன்னாடி வாங்க, உங்க ஓவியம் பத்திரமா இருக்கு. | `ta/lost1.mp3` | calm | native speaker | no |
+| `lost2` | English | Where did you go? I am guarding your picture! | `en/lost2.mp3` | funny | no | no |
+| `lost2` | Tamil | எங்க போயிட்டீங்க? நான் உங்க ஓவியத்துக்குக் காவல் இருக்கேன்! | `ta/lost2.mp3` | funny | native speaker | no |
+| `erase1` | English | Making a little space for something new. | `en/erase1.mp3` | calm | no | no |
+| `erase1` | Tamil | புதுசா வரைய கொஞ்சம் இடம் பண்ணலாம். | `ta/erase1.mp3` | calm | native speaker | no |
+| `erase2` | English | Careful, please do not rub me out! | `en/erase2.mp3` | funny | no | no |
+| `erase2` | Tamil | பார்த்து, என்னையும் சேர்த்து அழிச்சிடாதீங்க! | `ta/erase2.mp3` | funny | native speaker | no |
+| `finish1` | English | What a wonderful masterpiece! | `en/finish1.mp3` | excited | no | no |
+| `finish1` | Tamil | அற்புதமான படைப்பு! | `ta/finish1.mp3` | excited | native speaker | no |
+| `finish2` | English | You made this, with nothing but your hands. | `en/finish2.mp3` | warm | no | no |
+| `finish2` | Tamil | இதை நீங்களே உருவாக்கியிருக்கீங்க, வெறும் கையால! | `ta/finish2.mp3` | warm | native speaker | no |
+| `finish3` | English | Quick, somebody bring a golden frame. A big one! | `en/finish3.mp3` | funny | no | no |
+| `finish3` | Tamil | யாராவது சீக்கிரம் ஒரு தங்க ஃபிரேம் கொண்டு வாங்க. பெருசா! | `ta/finish3.mp3` | funny | native speaker | no |
+| `finish4` | English | Take a moment and look at what you made. | `en/finish4.mp3` | calm | no | no |
+| `finish4` | Tamil | ஒரு நிமிஷம் நின்னு, நீங்க உருவாக்கினதைப் பாருங்க. | `ta/finish4.mp3` | calm | native speaker | no |
+| `save1` | English | Your picture is saved. | `en/save1.mp3` | warm | no | no |
+| `save1` | Tamil | உங்க ஓவியத்தை சேமிச்சாச்சு. | `ta/save1.mp3` | warm | native speaker | no |
+| `save2` | English | Saved! Now show it to everybody. I already told the neighbours. | `en/save2.mp3` | funny | no | no |
+| `save2` | Tamil | சேமிச்சாச்சு! எல்லாருக்கும் காட்டுங்க. பக்கத்து வீட்டுல நான் ஏற்கனவே சொல்லிட்டேன். | `ta/save2.mp3` | funny | native speaker | no |
