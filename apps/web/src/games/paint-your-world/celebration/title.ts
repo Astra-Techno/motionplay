@@ -116,7 +116,8 @@ export function paintTitle(g: Ctx, w: TitleWords): number {
     shade(8 * u, 0.55);
     if (w.logoPlate) {
       const pad = lh * 0.16;
-      g.fillStyle = 'rgba(255, 253, 248, 0.96)';
+      // Not quite white: it must not glow over the logo's own colours.
+      g.fillStyle = 'rgba(208, 205, 199, 0.97)';
       g.beginPath();
       roundRect(g, x - pad * 1.4, ly - pad, lw + pad * 2.8, lh + pad * 2, lh * 0.2);
       g.fill();

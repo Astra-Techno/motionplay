@@ -278,8 +278,9 @@ function setup(context: ModeContext): ModeRun {
     const now = context.now();
     const n = context.detail() === 0 ? 4 : 6;
     const colours = freeTints();
-    const lantern = tint(theme.lantern?.paper ?? 'd2590f ffa53a fff0b8');
-    const glow = tint(theme.lantern?.light ?? 'ff8a2a ffc46a fff2d0');
+    const paper = tint(theme.lantern?.paper ?? 'd2590f ffa53a fff0b8');
+    const shine = tint(theme.lantern?.light ?? 'ff8a2a ffc46a fff2d0');
+    const own = event.colours && themeColours(theme).map(tintFrom);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + random();
       const r = Math.min(1.5, 0.4 + radius * 0.55);
@@ -291,6 +292,8 @@ function setup(context: ModeContext): ModeRun {
         const c = colours[Math.floor(random() * colours.length)]!;
         release({ ...same, size, cell: 35, tint: tintFrom(c), light: 0, gain: 1 }, birth);
       } else {
+        const lantern = own ? own[i % 2]! : paper;
+        const glow = own ? lantern : shine;
         release({ ...same, size: size * 1.9, cell: 0, tint: glow, light: 1, gain: 0.32 }, birth);
         release(
           { ...same, size: size * 0.92, cell: 36, tint: lantern, light: 0, gain: 1.15 },

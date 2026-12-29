@@ -346,7 +346,7 @@ export default defineGame({
         if (event.on) dressUp();
       }
       if (screen === 'event') dressUp();
-      else if (view.screen === 'event' && !event.on) undress();
+      else if (view.screen === 'event' && !event.on && !paints(screen)) undress();
       if (view.screen === 'reach') {
         finder = null;
         view.reach = null;
