@@ -17,7 +17,11 @@ console.log(
 );
 for (const level of levels) {
   for (const mode of modes) {
-    const { browser, page, errors } = await open({ width, height, gfx: level === 0 ? 'tv' : 'full' });
+    const { browser, page, errors } = await open({
+      width,
+      height,
+      gfx: level === 0 ? 'tv' : 'full',
+    });
     const out = await page.evaluate(
       async ({ mode, level, FRAMES, timed }) => {
         const { __clock: c, __gl: gl, __paint: p, __player: player } = window;
@@ -35,7 +39,11 @@ for (const level of levels) {
             if (i % 2 === 0)
               if (down)
                 player.show(
-                  player.reach('left', -0.5 + 0.4 * Math.cos(t * 1.7), 0.1 + 0.6 * Math.sin(t * 1.3)),
+                  player.reach(
+                    'left',
+                    -0.5 + 0.4 * Math.cos(t * 1.7),
+                    0.1 + 0.6 * Math.sin(t * 1.3),
+                  ),
                   player.reach('right', 0.5 + 0.4 * Math.sin(t * 1.9), 0.6 * Math.cos(t * 1.1)),
                 );
               else player.show(null, null);
@@ -80,14 +88,23 @@ for (const level of levels) {
                 ? g.UNSIGNED_BYTE
                 : g.FLOAT;
           for (let i = 0; i < 8; i++) c.step(33);
-          for (const t of gl.programs.values()) if (t.ms) programs.push({ ...t, dots: 0, ms: t.ms / 8 });
+          for (const t of gl.programs.values())
+            if (t.ms) programs.push({ ...t, dots: 0, ms: t.ms / 8 });
           gl.timed = null;
         }
         gl.draw = false;
         const idle = [];
         await go(60, false);
         await go(200, false, idle);
-        return { frames, idle, programs, drawn: drawn[Math.floor(drawn.length / 2)], held: { ...p.press.held }, detail: p.detail(), alive: p.painting.stats };
+        return {
+          frames,
+          idle,
+          programs,
+          drawn: drawn[Math.floor(drawn.length / 2)],
+          held: { ...p.press.held },
+          detail: p.detail(),
+          alive: p.painting.stats,
+        };
       },
       { mode, level, FRAMES, timed: process.env['PROGRAMS'] === 'time' },
     );
@@ -96,7 +113,9 @@ for (const level of levels) {
       const of = (i) => mean(f.map((x) => x[i]));
       const garbage = mean(f.map((x) => x[4]).filter((g) => g >= 0));
       console.log(
-        `${name.padEnd(12)} ${out.detail}  ${mean(ms).toFixed(2)} / ${share(ms, 0.95).toFixed(2)} / ${Math.max(...ms).toFixed(1)}`.padEnd(38),
+        `${name.padEnd(12)} ${out.detail}  ${mean(ms).toFixed(2)} / ${share(ms, 0.95).toFixed(2)} / ${Math.max(...ms).toFixed(1)}`.padEnd(
+          38,
+        ),
         of(1).toFixed(0).padStart(5),
         (of(2) / 1e6).toFixed(1).padStart(8),
         (of(3) / 1024).toFixed(1).padStart(8),
@@ -110,7 +129,9 @@ for (const level of levels) {
     console.log(`  drawn in software, hands painting: ${out.drawn.toFixed(0)} ms (middle of 18)`);
     if (process.env['PROGRAMS'])
       for (const t of out.programs)
-        console.log(`      ${t.dots.toFixed(2)} M dots ${t.ms.toFixed(0).padStart(5)} ms  looks ${t.reads}  ${t.samplers}  ...${t.text}`);
+        console.log(
+          `      ${t.dots.toFixed(2)} M dots ${t.ms.toFixed(0).padStart(5)} ms  looks ${t.reads}  ${t.samplers}  ...${t.text}`,
+        );
     if (errors.length) console.log(errors.slice(0, 4).join('\n'));
     await browser.close();
   }

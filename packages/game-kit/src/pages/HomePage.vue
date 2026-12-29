@@ -45,6 +45,9 @@ const start =
   ) ?? '';
 const chosenId = ref(start);
 const chosen = computed(() => games.find((g) => g.id === chosenId.value));
+const inTamil = computed(() =>
+  navigator.language.startsWith('ta') ? chosen.value?.descriptionTa : undefined,
+);
 
 /** The big picture follows once the focus rests: a TV should not decode every one on the way. */
 const REST_MS = 140;
@@ -145,7 +148,9 @@ onBeforeUnmount(() => {
     <section v-if="chosen" class="chosen" data-testid="chosen-game">
       <div aria-live="polite">
         <h2 :key="chosen.id" class="rise">{{ chosen.title }}</h2>
-        <p :key="`${chosen.id}-text`" class="rise late">{{ chosen.description }}</p>
+        <p :key="`${chosen.id}-text`" class="rise late" :lang="inTamil ? 'ta' : undefined">
+          {{ inTamil ?? chosen.description }}
+        </p>
       </div>
       <div class="actions" data-row>
         <RouterLink

@@ -55,6 +55,8 @@ export interface GameInfo {
   readonly category?: GameCategory;
   /** One short line: how to play. */
   readonly description: string;
+  /** The same in Tamil: the menu shows it on a device whose language is Tamil. */
+  readonly descriptionTa?: string;
   /** Menu position, lowest first (default 100). */
   readonly order?: number;
   /** Menu picture, 1920 x 1080: hero on the right, calm on the left where the title goes. */

@@ -23,7 +23,8 @@ const cases = {
   ladderGalaxy: ['galaxy', {}, 'ladder'],
   ladderParty: ['celebration', { brush: 'neon' }, 'ladder'],
 };
-const wanted = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : Object.keys(cases);
+const wanted =
+  process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : Object.keys(cases);
 
 for (const name of wanted) {
   const [mode, tools, event] = cases[name];
@@ -56,7 +57,7 @@ for (const name of wanted) {
         const t = c.now / 1000;
         if (event === 'burst' && i % 45 > 34) {
           // Hands together, then far apart; or a quick throw.
-          const k = (i % 45) > 39 ? 0.9 : 0.12;
+          const k = i % 45 > 39 ? 0.9 : 0.12;
           player.show(player.reach('left', -k, 0.1), player.reach('right', k, 0.1));
         } else
           player.show(
@@ -72,7 +73,8 @@ for (const name of wanted) {
             for (let x = 0; x < W; x += 3) {
               const at = (y * W + x) * 4;
               const cell = Math.floor((y / H) * 9) * 16 + Math.floor((x / W) * 16);
-              cells[cell] += 0.2126 * tone[dots[at]] + 0.7152 * tone[dots[at + 1]] + 0.0722 * tone[dots[at + 2]];
+              cells[cell] +=
+                0.2126 * tone[dots[at]] + 0.7152 * tone[dots[at + 1]] + 0.0722 * tone[dots[at + 2]];
               n[cell]++;
             }
           rows.push([...cells.map((v, k) => v / n[k])]);
@@ -115,7 +117,7 @@ for (const name of wanted) {
         low = v;
       }
     });
-    turns.forEach((from, k) => {
+    turns.forEach((from) => {
       const n = turns.filter((t) => t >= from && t < from + second).length / 2;
       worst = Math.max(worst, n);
       if (n >= 3) flashing[from]++;

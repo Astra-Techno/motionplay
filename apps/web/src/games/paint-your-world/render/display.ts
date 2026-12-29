@@ -43,10 +43,10 @@ void main() {
   vec3 soft = texture2D(spill, uv).rgb * bloom;
   // Finished light still breathes a little, like embers.
   vec2 p = vec2(uv.x * aspect, uv.y);
+  float glowing = max(0., max(c.r, max(c.g, c.b)) - c.a * .75);
   if (alive > 0.) {
     float n = texture2D(noiseMap, p * .9 + vec2(now * .006, -now * .004)).r;
     float m = texture2D(noiseMap, p * 2.3 - vec2(now * .011, now * .003)).g;
-    float glowing = max(0., max(c.r, max(c.g, c.b)) - c.a * .75);
     c.rgb *= 1. + alive * .55 * (n * m * 2.6 - .5) * min(1., glowing * 2.);
   }
   vec3 light = (c.rgb + soft) * bright * plane.w;

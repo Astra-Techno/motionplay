@@ -134,8 +134,16 @@ function prepare() {
     if (/gl_FragColor|glFragColor/.test(text)) {
       const samplers = [...text.matchAll(/uniform (?:highp )?sampler2D (\w+)/g)].map((m) => m[1]);
       const reads = (text.match(/texture(2D)?\(/g) ?? []).length;
-      const own = text.replace(/\s+/g, ' ').slice(text.replace(/\s+/g, ' ').lastIndexOf('void main'));
-      texts.set(program, { samplers: samplers.join(','), reads, text: own.slice(12, 90), dots: 0, ms: 0 });
+      const own = text
+        .replace(/\s+/g, ' ')
+        .slice(text.replace(/\s+/g, ' ').lastIndexOf('void main'));
+      texts.set(program, {
+        samplers: samplers.join(','),
+        reads,
+        text: own.slice(12, 90),
+        dots: 0,
+        ms: 0,
+      });
     }
     return attach.call(this, program, shader);
   };
@@ -150,7 +158,12 @@ function prepare() {
     view = [w, h];
     return viewport.call(this, x, y, w, h);
   };
-  for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+  for (const name of [
+    'drawElements',
+    'drawArrays',
+    'drawElementsInstanced',
+    'drawArraysInstanced',
+  ]) {
     const own = P[name];
     P[name] = function (...a) {
       gl.calls++;
@@ -183,7 +196,10 @@ function prepare() {
   // ---- Listeners on what outlives a game
   const heard = new Map();
   window.__heard = heard;
-  const [on, off] = [EventTarget.prototype.addEventListener, EventTarget.prototype.removeEventListener];
+  const [on, off] = [
+    EventTarget.prototype.addEventListener,
+    EventTarget.prototype.removeEventListener,
+  ];
   const nameOf = (t) =>
     t === window || t === undefined || t === null
       ? 'window'
@@ -272,7 +288,12 @@ function prepare() {
     },
     /** A place on the canvas (-1..1, +y up) in body units, for the box in use. */
     reach(side, u, v) {
-      const b = window.__paint?.settings.reach ?? { lean: 0.18, halfWidth: 0.9, top: -0.52, bottom: 0.62 };
+      const b = window.__paint?.settings.reach ?? {
+        lean: 0.18,
+        halfWidth: 0.9,
+        top: -0.52,
+        bottom: 0.62,
+      };
       const lean = side === 'left' ? -b.lean : b.lean;
       return [lean + u * b.halfWidth, (b.top + b.bottom) / 2 - (v * (b.bottom - b.top)) / 2];
     },
@@ -303,15 +324,23 @@ export async function open({
   const page = await context.newPage();
   page.on('console', (m) => {
     if (!['error', 'warning'].includes(m.type())) return;
-    if (/GPU stall|Allow attribute|GL Driver|GroupMarkerNotSet|error checking is disabled|TensorFlow|Feedback manager/.test(m.text())) return;
+    if (
+      /GPU stall|Allow attribute|GL Driver|GroupMarkerNotSet|error checking is disabled|TensorFlow|Feedback manager/.test(
+        m.text(),
+      )
+    )
+      return;
     errors.push(`[${m.type()}] ${m.text().slice(0, 400)}`);
   });
   page.on('pageerror', (e) => errors.push(`[page] ${e.message} ${(e.stack ?? '').slice(0, 400)}`));
   await page.addInitScript(prepare);
-  await page.addInitScript((s) => {
-    if (!localStorage.getItem('paintworld.settings.v1'))
-      localStorage.setItem('paintworld.settings.v1', JSON.stringify(s));
-  }, { tutorialSeen: true, reachSeen: true, moti: 'silent', ...settings });
+  await page.addInitScript(
+    (s) => {
+      if (!localStorage.getItem('paintworld.settings.v1'))
+        localStorage.setItem('paintworld.settings.v1', JSON.stringify(s));
+    },
+    { tutorialSeen: true, reachSeen: true, moti: 'silent', ...settings },
+  );
   const game = `/play/paint-your-world?source=webcam&graphics=${gfx}&delegate=cpu&e2e=1${query}`;
   const url = `http://localhost:${port}`;
   await page.goto(home ? `${url}/` : url + game);
@@ -346,4 +375,5 @@ export async function open({
   return { browser, page, cdp, held, game, errors };
 }
 export const mean = (list) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
-export const share = (list, k) => [...list].sort((a, b) => a - b)[Math.floor(k * (list.length - 1))] ?? 0;
+export const share = (list, k) =>
+  [...list].sort((a, b) => a - b)[Math.floor(k * (list.length - 1))] ?? 0;
