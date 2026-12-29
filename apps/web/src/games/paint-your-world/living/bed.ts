@@ -300,11 +300,15 @@ export class Bed {
     if (mirror) this.pen.quads(sheaf.shape, { kept, mirror, fog, dim, foot, rest });
     this.pen.quads(sheaf.shape, { kept, fog, dim, foot, rest });
   }
+  /** Nothing was pressed yet, or all of it is gone again. */
+  private get bare(): boolean {
+    return !this.pressed.length && !this.old && !this.job && !this.dirty;
+  }
   /** Inside `press.into`. */
   draw(): void {
     const { pen, job } = this;
     const turn = job && job.at >= job.list.length && !job.old ? job.turn : 0;
-    if (this.still) pen.grown(this.still, Math.min(1, 2 - turn * 2));
+    if (this.still && !this.bare) pen.grown(this.still, Math.min(1, 2 - turn * 2));
     if (turn > 0) pen.grown(this.scratch.picture!, Math.min(1, turn * 2));
     for (const b of this.batches) {
       if (!b.plants.length) continue;

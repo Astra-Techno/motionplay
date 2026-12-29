@@ -143,6 +143,9 @@ export default defineGame({
         where,
         alive: 0,
         bloom: 1,
+        blank: false,
+        covers: false,
+        moved: true,
       };
       layers.push(layer);
       place();
@@ -179,6 +182,9 @@ export default defineGame({
     let stretch = 1;
     let reveal = 1;
     let noteMs = 0;
+    /** The strokes changed since their soft light was made. */
+    let softDue = true;
+    let odd = false;
 
     const say = (text: string, ms = 2600): void => {
       view.note = text;
@@ -646,6 +652,7 @@ export default defineGame({
       }
       sound.frame(now, dt, tools, creating);
       moti.frame(dt, !!(emitters.left.drawing || emitters.right.drawing));
+      for (const l of layers) l.moved = true;
       run.frame?.(now, dt);
       if (view.screen === 'finish') reveal = Math.min(1, reveal + dt / REVEAL);
       else reveal = 1;
@@ -660,16 +667,25 @@ export default defineGame({
       ground.dim = view.screen === 'finish' ? 0.35 + 0.65 * rise : 1;
       keeper.frame();
       ground.frame(now, dt);
-      if (!keeper.hides) painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry);
+      if (!keeper.hides) {
+        softDue = painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry) || softDue;
+        display.blank = painting.isEmpty && !sparks.alive(now);
+      }
       display.show(painting.shown);
-      display.frame(now, true);
+      // A slow device renews the soft light with every other picture: nobody sees it lag.
+      odd = !odd;
+      const renew = softDue && (odd || detail() > 0);
+      display.frame(now, renew);
+      if (renew) softDue = false;
+      ground.mesh.isVisible = !layers.some((l) => l.covers && l.display.fade > 0.999);
       for (const l of layers) {
         l.display.bloom = b.bloom * l.bloom;
         l.display.alive = settings.calmMotion ? 0 : l.alive;
         l.display.bright = display.bright;
         l.display.onLight = display.onLight;
+        l.display.blank = l.blank;
         l.display.show(l.picture);
-        l.display.frame(now, true);
+        l.display.frame(now, l.moved);
       }
       view.canUndo = painting.canUndo || !!run.canUndo?.();
       view.canRedo = painting.canRedo;

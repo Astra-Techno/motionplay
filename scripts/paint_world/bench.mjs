@@ -119,6 +119,31 @@ function prepare() {
       gl.live[kind] = 0;
     };
   }
+  // Which program fills how many dots, and how often its text looks into a picture.
+  const texts = new Map();
+  const shaders = new Map();
+  let using = null;
+  gl.programs = texts;
+  const [source, attach, use] = [P.shaderSource, P.attachShader, P.useProgram];
+  P.shaderSource = function (shader, text) {
+    shaders.set(shader, text);
+    return source.call(this, shader, text);
+  };
+  P.attachShader = function (program, shader) {
+    const text = shaders.get(shader) ?? '';
+    if (/gl_FragColor|glFragColor/.test(text)) {
+      const samplers = [...text.matchAll(/uniform (?:highp )?sampler2D (\w+)/g)].map((m) => m[1]);
+      const reads = (text.match(/texture(2D)?\(/g) ?? []).length;
+      const own = text.replace(/\s+/g, ' ').slice(text.replace(/\s+/g, ' ').lastIndexOf('void main'));
+      texts.set(program, { samplers: samplers.join(','), reads, text: own.slice(12, 90), dots: 0, ms: 0 });
+    }
+    return attach.call(this, program, shader);
+  };
+  P.useProgram = function (program) {
+    using = texts.get(program) ?? null;
+    return use.call(this, program);
+  };
+  const dot = { [0x1406]: new Float32Array(4), [0x1401]: new Uint8Array(4) };
   let view = [0, 0];
   const viewport = P.viewport;
   P.viewport = function (x, y, w, h) {
@@ -130,8 +155,19 @@ function prepare() {
     P[name] = function (...a) {
       gl.calls++;
       // Six corners without copies: a pass over the whole picture.
-      if (name === 'drawElements' && a[1] === 6) gl.filled += view[0] * view[1];
-      if (gl.draw) own.apply(this, a);
+      if (name === 'drawElements' && a[1] === 6) {
+        gl.filled += view[0] * view[1];
+        if (using) using.dots += view[0] * view[1];
+      }
+      if (!gl.draw) return;
+      if (!gl.timed) return void own.apply(this, a);
+      // How long the software takes for this one alone: to compare passes with each other.
+      const from = clock.real();
+      own.apply(this, a);
+      // A picture of ordinary colours can't be read as one of deep ones.
+      const kind = this.checkFramebufferStatus(this.FRAMEBUFFER) && gl.timed(this);
+      this.readPixels(0, 0, 1, 1, this.RGBA, kind, dot[kind]);
+      if (using) using.ms += clock.real() - from;
     };
   }
   for (const name of ['bufferSubData', 'bufferData']) {

@@ -78,7 +78,9 @@ export class Wind {
       }
       const reach = i < 2 ? 1.5 : 6.5;
       const share = calm ? 0.3 : 1;
-      this.data.set([g.x, g.y, g.push * share, 1 / (reach * reach)], i * 4);
+      // What nobody could see is nothing, and costs nothing.
+      const push = Math.abs(g.push) < 0.0005 ? 0 : g.push * share;
+      this.data.set([g.x, g.y, push, 1 / (reach * reach)], i * 4);
     });
   }
   /** Everything stands still again. */

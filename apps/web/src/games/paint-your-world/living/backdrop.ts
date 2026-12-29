@@ -12,6 +12,9 @@ export class Backdrop {
   private far: Picture | null = null;
   private near: Picture | null = null;
   private frame: Picture | null = null;
+  /** The view with its air, for a weak device: one half of it is new in every frame. */
+  private halves: Picture | null = null;
+  private lower = false;
   constructor(
     private readonly pen: Pen,
     private readonly builder: Sheaf,
@@ -21,6 +24,12 @@ export class Backdrop {
     pen.press.program('pw living frame', frameProgram);
   }
   private readonly programs = (s: Scenery) => {
+    const { id } = s.place;
+    if (this.asked?.id !== id) this.asked = { id, ...this.ask(s) };
+    return this.asked;
+  };
+  private asked: ({ id: string } & ReturnType<Backdrop['ask']>) | null = null;
+  private ask(s: Scenery) {
     const { press } = this.pen;
     const { id, sky, ground, air } = s.place;
     return {
@@ -30,7 +39,7 @@ export class Backdrop {
       haze: press.program('pw living haze', hazeProgram),
       frame: press.program('pw living frame', frameProgram),
     };
-  };
+  }
   /** The programs of this place can draw (they are made in the background). */
   ready(s: Scenery): boolean {
     const p = this.programs(s);
@@ -88,8 +97,31 @@ export class Backdrop {
     s.place.dress(dresser);
   }
 
+  /**
+   * The air is the dearest part of the view and moves the slowest: a weak device renews one half of
+   * it with every picture, in a picture of its own.
+   */
+  breathe(s: Scenery, lean: readonly [number, number], calm: boolean): void {
+    if (!this.far || !this.near) return;
+    const { press } = this.pen;
+    const { width, height } = this.far;
+    const fresh = !this.halves;
+    this.halves ??= press.picture('pw air', width, height, true);
+    this.lower = !this.lower;
+    const half = Math.ceil(height / 2);
+    press.into(this.halves, () => {
+      if (!fresh) press.engine.enableScissor(0, this.lower ? 0 : half, width, half);
+      this.air(s, lean, calm, 0);
+      press.engine.disableScissor();
+    });
+  }
   /** The view with everything in it that moves. Inside `press.into`. */
   view(s: Scenery, lean: readonly [number, number], calm: boolean, fine: number): void {
+    const { halves, pen } = this;
+    if (fine || !halves) return this.air(s, lean, calm, fine);
+    pen.press.fill(pen.press.copyProgram, 'copy', (e) => e.setTexture('from', halves.texture));
+  }
+  private air(s: Scenery, lean: readonly [number, number], calm: boolean, fine: number): void {
     const { pen } = this;
     if (!this.far || !this.near) return;
     pen.press.fill(this.programs(s).air, 'copy', (e) => {
@@ -119,6 +151,7 @@ export class Backdrop {
     this.far?.dispose();
     this.near?.dispose();
     this.frame?.dispose();
-    this.far = this.near = this.frame = null;
+    this.halves?.dispose();
+    this.far = this.near = this.frame = this.halves = null;
   }
 }

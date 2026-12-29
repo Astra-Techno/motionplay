@@ -41,6 +41,12 @@ export interface ModeLayer {
   alive: number;
   /** Share of light that spills over (default like the strokes). */
   bloom: number;
+  /** Nothing is in it now: it is not shown, and costs nothing. */
+  blank: boolean;
+  /** It hides all that is behind it: the background need not be drawn. */
+  covers: boolean;
+  /** Set to false in a frame that left the picture as it was; true again with the next frame. */
+  moved: boolean;
 }
 
 export interface ModeContext {

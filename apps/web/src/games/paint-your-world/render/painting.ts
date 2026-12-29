@@ -140,10 +140,6 @@ export class Painting {
     this.matrix = flatView(size);
     this.mixed = true;
   }
-  /** Everything about this frame changed what is seen. */
-  get moving(): boolean {
-    return this.mixed;
-  }
 
   get canUndo(): boolean {
     return this.entries.length > 0;
@@ -152,9 +148,14 @@ export class Painting {
     return this.undone.length > 0;
   }
   get isEmpty(): boolean {
+    if (this.drawings.size) return false;
     const last = this.entries.at(-1);
-    if (last) return last.kind === 'clear' && !this.drawings.size;
-    return !this.pointCount && !this.wasCut && !this.drawings.size;
+    if (last) return last.kind === 'clear';
+    if (this.wasCut) return false;
+    // Strokes that were taken back are still kept for a while.
+    let back = 0;
+    for (const list of this.undone) for (const e of list) if (e.kind === 'stroke') back++;
+    return this.strokes.length <= back;
   }
   /** What the diagnostics and the tests look at. */
   get stats(): { alive: number; kept: number; points: number; strokes: number; cut: boolean } {
@@ -296,7 +297,8 @@ export class Painting {
     const brush = brushOf(style.brush);
     const glsl = style.erase ? eraserGlsl : brush.ribbon?.glsl;
     if (!glsl) return null;
-    return this.press.program(style.erase ? 'pw eraser' : programName(brush), ribbonProgram(glsl));
+    const name = style.erase ? 'pw eraser' : programName(brush);
+    return this.press.known(name) ?? this.press.program(name, ribbonProgram(glsl));
   }
 
   /**
@@ -459,8 +461,11 @@ export class Painting {
     }
   }
 
-  /** Every frame: draws what is alive into `shown`. Seconds since the session began. */
-  frame(now: number, symmetry: SymmetryKind): void {
+  /**
+   * Every frame: draws what is alive into `shown`. Seconds since the session began. False when the
+   * picture stayed as it was.
+   */
+  frame(now: number, symmetry: SymmetryKind): boolean {
     this.now = now;
     this.tidy();
     for (const d of this.drawings)
@@ -468,7 +473,7 @@ export class Painting {
     const { sparks } = this.o;
     const flying = sparks?.alive(now) ?? false;
     const alive = this.baked < this.entries.length || this.drawings.size > 0 || flying;
-    if (!alive && !this.mixed) return;
+    if (!alive && !this.mixed) return false;
     this.press.copy(this.still, this.shown);
     this.press.into(this.shown, () => {
       for (let i = this.baked; i < this.entries.length; i++) {
@@ -491,6 +496,7 @@ export class Painting {
       }
     });
     this.mixed = alive;
+    return true;
   }
 
   private useTurns(turns: readonly Turn[]): number {

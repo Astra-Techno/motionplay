@@ -19,7 +19,7 @@ for (const level of levels) {
   for (const mode of modes) {
     const { browser, page, errors } = await open({ width, height, gfx: level === 0 ? 'tv' : 'full' });
     const out = await page.evaluate(
-      async ({ mode, level, FRAMES }) => {
+      async ({ mode, level, FRAMES, timed }) => {
         const { __clock: c, __gl: gl, __paint: p, __player: player } = window;
         await c.wait(1500);
         if (level) {
@@ -52,13 +52,44 @@ for (const level of levels) {
         await go(150, true);
         await c.wait(600);
         const frames = [];
+        for (const t of gl.programs.values()) t.dots = 0;
         await go(FRAMES, true, frames);
+        const programs = [...gl.programs.values()]
+          .filter((t) => t.dots > 0)
+          .map((t) => ({ ...t, dots: t.dots / FRAMES / 1e6 }))
+          .sort((a, b) => b.dots - a.dots);
+        // The same again with real dots, waited for: only good to compare one version with another.
+        const drawn = [];
+        const small = new Uint8Array(4);
+        const context = p.press.engine._gl;
+        gl.draw = true;
+        for (let i = 0; i < 24; i++) {
+          c.now += 33;
+          const from = c.real();
+          c.step(0);
+          context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, small);
+          if (i > 5) drawn.push(c.real() - from);
+        }
+        drawn.sort((a, b) => a - b);
+        if (timed) {
+          for (const t of gl.programs.values()) t.ms = 0;
+          gl.timed = (g) =>
+            g.getParameter(g.FRAMEBUFFER_BINDING) === null
+              ? g.UNSIGNED_BYTE
+              : g.getParameter(g.IMPLEMENTATION_COLOR_READ_TYPE) === g.UNSIGNED_BYTE
+                ? g.UNSIGNED_BYTE
+                : g.FLOAT;
+          for (let i = 0; i < 8; i++) c.step(33);
+          for (const t of gl.programs.values()) if (t.ms) programs.push({ ...t, dots: 0, ms: t.ms / 8 });
+          gl.timed = null;
+        }
+        gl.draw = false;
         const idle = [];
         await go(60, false);
         await go(200, false, idle);
-        return { frames, idle, held: { ...p.press.held }, detail: p.detail(), alive: p.painting.stats };
+        return { frames, idle, programs, drawn: drawn[Math.floor(drawn.length / 2)], held: { ...p.press.held }, detail: p.detail(), alive: p.painting.stats };
       },
-      { mode, level, FRAMES },
+      { mode, level, FRAMES, timed: process.env['PROGRAMS'] === 'time' },
     );
     const line = (name, f) => {
       const ms = f.map((x) => x[0]);
@@ -76,6 +107,10 @@ for (const level of levels) {
     };
     line(mode, out.frames);
     line('  hands down', out.idle);
+    console.log(`  drawn in software, hands painting: ${out.drawn.toFixed(0)} ms (middle of 18)`);
+    if (process.env['PROGRAMS'])
+      for (const t of out.programs)
+        console.log(`      ${t.dots.toFixed(2)} M dots ${t.ms.toFixed(0).padStart(5)} ms  looks ${t.reads}  ${t.samplers}  ...${t.text}`);
     if (errors.length) console.log(errors.slice(0, 4).join('\n'));
     await browser.close();
   }
