@@ -4,10 +4,12 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { BodySide } from '@mp/game-kit';
 import type { Circle } from './core/gestures';
 import type { BackgroundId, BrushId, PaintMode, PaletteId, SymmetryKind } from './core/types';
+import type { Stage } from './render/background';
 import type { Painting } from './render/painting';
 import type { Picture, Press } from './render/press';
 import type { Sparks } from './render/sparks';
 import type { Tools } from './state';
+import { celebration } from './celebration';
 import { galaxyCreator } from './galaxy';
 import { living } from './living';
 
@@ -44,6 +46,8 @@ export interface ModeLayer {
 export interface ModeContext {
   /** Makes a layer; it goes away with the mode. */
   readonly layer: (where: 'behind' | 'front') => ModeLayer;
+  /** What the event background is: a place of the mode's own, or a picture; null for the plain one. */
+  readonly stage: (stage: Stage | null, picture: string | null) => void;
   readonly scene: Scene;
   readonly press: Press;
   readonly painting: Painting;
@@ -122,6 +126,7 @@ export const modes: readonly ModeDefinition[] = [
     line: { en: 'One movement, a whole mandala', ta: 'ஒரு அசைவில் ஒரு முழு கோலம்' },
     start: { brush: 'gold', palette: 'festival', background: 'black', symmetry: 'mandala' },
   },
+  celebration,
 ];
 export const modeOf = (id: PaintMode): ModeDefinition =>
   modes.find((m) => m.id === id) ?? modes[0]!;

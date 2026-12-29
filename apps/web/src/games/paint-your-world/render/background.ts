@@ -8,16 +8,28 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import type { BackgroundId } from '../core/types';
+import type { BackgroundId, RGB } from '../core/types';
 import type { Picture, Press } from './press';
 import { quad, quadVertex } from './display';
 import { backgroundLooks } from './backgrounds';
 
-const shell = (glsl: string): string => `precision highp float; varying vec2 vUV;
-uniform sampler2D noiseMap; uniform float aspect;
+/** A place of a mode's own, in place of the event look: the same kind of program, and two colours. */
+export interface Stage {
+  readonly id: string;
+  readonly kind: 0 | 1 | 2 | 3;
+  readonly glsl: string;
+  /** Functions it needs. */
+  readonly more?: string;
+  /** `one` and `two` in its program. */
+  readonly colours: readonly [RGB, RGB];
+}
+
+const shell = (glsl: string, more = ''): string => `precision highp float; varying vec2 vUV;
+uniform sampler2D noiseMap; uniform float aspect; uniform vec3 one; uniform vec3 two;
 vec4 noise(vec2 p) { return texture2D(noiseMap, p); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float fbm(vec2 p) { return noise(p).r * .55 + noise(p * 2.13 + .37).g * .28 + noise(p * 4.37 + .71).r * .17; }
+${more}
 /* p: 0 in the middle, 1 at the top edge; a: how much of the movement reaches this place. */
 vec4 ground(vec2 p, vec2 uv) { ${glsl} }
 void main() {
@@ -68,6 +80,8 @@ export class Background {
   private turn = 1;
   private kinds: [now: number, before: number] = [0, 0];
   private eventPicture: Texture | null = null;
+  private eventUrl: string | null = null;
+  private stage: Stage | null = null;
   /** 0 stands still. */
   calm = 1;
   dim = 1;
@@ -121,13 +135,26 @@ export class Background {
 
   /** The event's own picture; null for none. */
   setPicture(url: string | null): void {
+    if (url === this.eventUrl) return;
+    this.eventUrl = url;
     this.eventPicture?.dispose();
     this.eventPicture = url ? new Texture(url, this.scene, true, true) : null;
     if (this.id === 'event') this.drawn = false;
   }
 
+  /** What the event look is, for a mode with places of its own; null for the plain one. */
+  setStage(stage: Stage | null): void {
+    const key = (s: Stage | null): string => (s ? `${s.id} ${s.colours.join(' ')}` : '');
+    if (key(stage) === key(this.stage)) return;
+    this.stage = stage;
+    if (this.id === 'event') this.turnTo('event');
+  }
+
   set(id: BackgroundId): void {
     if (id === this.id && this.drawn) return;
+    this.turnTo(id);
+  }
+  private turnTo(id: BackgroundId): void {
     if (this.drawn) {
       [this.still, this.before] = [this.before, this.still];
       this.kinds = [0, this.kinds[0]];
@@ -196,12 +223,16 @@ export class Background {
   private paint(): void {
     if (!this.draw(this.still)) return;
     const own = this.id === 'event' && this.eventPicture;
-    this.kinds[0] = own ? 0 : backgroundLooks[this.id].kind;
+    this.kinds[0] = own ? 0 : (this.place?.kind ?? backgroundLooks[this.id].kind);
     this.drawn = true;
+  }
+  private get place(): Stage | null {
+    return this.id === 'event' ? this.stage : null;
   }
   /** False while its program or picture is still on the way. */
   private draw(to: Picture): boolean {
     const look = backgroundLooks[this.id];
+    const stage = this.place;
     const own = this.id === 'event' && this.eventPicture;
     if (own && !own.isReady()) return false;
     const program = own
@@ -211,9 +242,9 @@ void main() { vec3 c = texture2D(from, (vUV - .5) * cut + .5).rgb; gl_FragColor 
           uniforms: ['cut'],
           samplers: ['from'],
         })
-      : this.press.program(`pw ground ${this.id}`, {
-          fragment: shell(look.glsl),
-          uniforms: ['aspect'],
+      : this.press.program(`pw ground ${this.id} ${stage?.id ?? ''}`, {
+          fragment: stage ? shell(stage.glsl, stage.more) : shell(look.glsl),
+          uniforms: ['aspect', 'one', 'two'],
           samplers: ['noiseMap'],
         });
     if (!program.wrapper.effect.isReady()) return false;
@@ -228,6 +259,10 @@ void main() { vec3 c = texture2D(from, (vUV - .5) * cut + .5).rgb; gl_FragColor 
         } else {
           e.setFloat('aspect', width / height);
           e.setTexture('noiseMap', this.noise);
+          if (stage) {
+            e.setFloat3('one', ...stage.colours[0]);
+            e.setFloat3('two', ...stage.colours[1]);
+          }
         }
       }),
     );

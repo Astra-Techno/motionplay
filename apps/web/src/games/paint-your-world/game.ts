@@ -361,6 +361,10 @@ export default defineGame({
       run =
         mode.setup?.({
           layer: addLayer,
+          stage(stage, picture) {
+            ground.setStage(stage);
+            ground.setPicture(picture);
+          },
           scene,
           press,
           painting,
