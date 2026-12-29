@@ -21,6 +21,8 @@ export interface LinePoint {
   s: number;
   /** Seconds since the session began. */
   t: number;
+  /** Units a second, where `t` does not tell it: a stroke that is painted once more. */
+  pace?: number;
 }
 
 export const MOST_POINTS = 520;
@@ -82,7 +84,7 @@ export function writeRibbon(
     before = after;
     const [r, g, b] = look.colour(p.s);
     const prev = points[Math.max(0, i - 1)]!;
-    const pace = i ? (p.s - prev.s) / Math.max(0.004, p.t - prev.t) : 0;
+    const pace = p.pace ?? (i ? (p.s - prev.s) / Math.max(0.004, p.t - prev.t) : 0);
     for (const side of [1, -1] as const) {
       // The inside of a tight bend ends where its other half begins, and never folds over itself.
       const share = k * side > 0 ? Math.min(1, 0.98 / Math.abs(k) / half) : 1;

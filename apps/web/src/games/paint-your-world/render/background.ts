@@ -150,8 +150,19 @@ export class Background {
     m.setFloat('dim', this.dim);
   }
 
-  /** The same look into any picture, for saving. */
+  /** The same look into any picture, for saving. A larger one is painted again for it. */
   compose(to: Picture, now: number): void {
+    const { width, height } = to;
+    const sharp =
+      width > this.still.width ? this.press.picture('pw ground large', width, height) : null;
+    try {
+      const still = sharp && this.draw(sharp) ? sharp : this.still;
+      this.lay(still, to, now);
+    } finally {
+      sharp?.dispose();
+    }
+  }
+  private lay(still: Picture, to: Picture, now: number): void {
     const names = ['now', 'turn', 'kind', 'beforeKind', 'aspect', 'calm', 'dim'];
     const program = this.press.program('pw compose ground', {
       fragment: shown,
@@ -160,7 +171,7 @@ export class Background {
     });
     this.press.into(to, () =>
       this.press.fill(program, 'copy', (e) => {
-        e.setTexture('still', this.still.texture);
+        e.setTexture('still', still.texture);
         e.setTexture('before', this.before.texture);
         e.setTexture('noiseMap', this.noise);
         const values = [now % 3600, 1, this.kinds[0], this.kinds[1], to.width / to.height];
@@ -183,9 +194,16 @@ export class Background {
   }
 
   private paint(): void {
+    if (!this.draw(this.still)) return;
+    const own = this.id === 'event' && this.eventPicture;
+    this.kinds[0] = own ? 0 : backgroundLooks[this.id].kind;
+    this.drawn = true;
+  }
+  /** False while its program or picture is still on the way. */
+  private draw(to: Picture): boolean {
     const look = backgroundLooks[this.id];
     const own = this.id === 'event' && this.eventPicture;
-    if (own && !own.isReady()) return;
+    if (own && !own.isReady()) return false;
     const program = own
       ? this.press.program('pw ground picture', {
           fragment: `precision highp float; varying vec2 vUV; uniform sampler2D from; uniform vec2 cut;
@@ -198,9 +216,9 @@ void main() { vec3 c = texture2D(from, (vUV - .5) * cut + .5).rgb; gl_FragColor 
           uniforms: ['aspect'],
           samplers: ['noiseMap'],
         });
-    if (!program.wrapper.effect.isReady()) return;
-    const { width, height } = this.still;
-    this.press.into(this.still, () =>
+    if (!program.wrapper.effect.isReady()) return false;
+    const { width, height } = to;
+    this.press.into(to, () =>
       this.press.fill(program, 'copy', (e) => {
         if (own) {
           const size = own.getSize();
@@ -213,8 +231,7 @@ void main() { vec3 c = texture2D(from, (vUV - .5) * cut + .5).rgb; gl_FragColor 
         }
       }),
     );
-    this.kinds[0] = own ? 0 : look.kind;
-    this.drawn = true;
+    return true;
   }
   private bindPictures(): void {
     this.material.setTexture('still', this.still.texture);

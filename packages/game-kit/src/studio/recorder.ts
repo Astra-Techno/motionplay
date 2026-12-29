@@ -14,6 +14,12 @@ export interface Clip {
   readonly height: number;
 }
 
+/** Draws a name over every picture of the clip. */
+export type PaintBrand = (
+  ctx: CanvasRenderingContext2D,
+  size: { readonly width: number; readonly height: number },
+) => void;
+
 export interface RecorderOptions {
   readonly picture: HTMLCanvasElement;
   readonly sound: MediaStream | null;
@@ -21,6 +27,8 @@ export interface RecorderOptions {
   readonly size: ClipSize;
   /** For the file's name, and beside the brand in the picture. */
   readonly label: string;
+  /** Another name in the corner than the usual one. */
+  readonly brand?: PaintBrand | undefined;
   readonly now?: () => number;
 }
 
@@ -73,7 +81,8 @@ export function createClipRecorder(o: RecorderOptions): ClipRecorder {
   const draw = (): void => {
     const [x, y, w, h] = cover(o.picture, canvas);
     ctx.drawImage(o.picture, x, y, w, h, 0, 0, canvas.width, canvas.height);
-    paintBrand(ctx, canvas, o.label);
+    if (o.brand) o.brand(ctx, canvas);
+    else paintBrand(ctx, canvas, o.label);
   };
   const letGo = (): void => {
     // Only the picture's own track: the sound goes on for the game.

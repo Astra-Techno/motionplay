@@ -8,10 +8,20 @@ import type { Scene } from '@babylonjs/core/scene';
 import { stopClips } from '../voice/clip';
 import { createBackdrop, type Backdrop, type CameraPicture } from './backdrop';
 import type { Beat } from './beat';
-import { chooseFormat, chooseSize } from './clip';
-import { createClipRecorder, type Clip, type ClipRecorder } from './recorder';
+import { chooseFormat, chooseSize, type ClipFormat, type ClipSize } from './clip';
+import { createClipRecorder, type Clip, type ClipRecorder, type PaintBrand } from './recorder';
 import { saveClip, type Saved } from './save';
 import { readSong, type OwnSong, type SongResult } from './song';
+
+/** Where a clip should differ from the usual one. */
+export interface RecordOptions {
+  /** Instead of the size that suits this device right now. */
+  readonly size?: ClipSize;
+  /** Instead of the first format that this browser can write. */
+  readonly format?: ClipFormat;
+  /** Instead of the usual name in the corner. */
+  readonly brand?: PaintBrand;
+}
 
 export interface Studio {
   /** This browser can write a video. */
@@ -34,13 +44,13 @@ export interface Studio {
   /** Beats since the own song began; null while it doesn't play. */
   readonly songBeat: number | null;
   /** Starts a clip of what the screen shows and the game sounds like. Ask before you call it. */
-  record(label: string): boolean;
+  record(label: string, options?: RecordOptions): boolean;
   readonly recorded: number;
   /** Ends the clip. */
   finish(): Promise<Clip | null>;
   /** Throws the clip away. */
   cancel(): void;
-  /** Into the gallery of this device, or its downloads. */
+  /** A clip or a picture, into the gallery of this device or its downloads. */
   save(clip: Clip): Promise<Saved>;
 }
 
@@ -131,7 +141,7 @@ export function createStudio(host: StudioHost): Studio & { dispose(): void } {
       const at = host.sounds.songTime;
       return at === null || !song ? null : beatsAt(at, song.beat);
     },
-    record(label) {
+    record(label, options = {}) {
       if (!studio.canRecord || !format || recorder || disposed) return false;
       // A voice from the page itself is not in the game's own sound; don't let half of one stand.
       stopClips();
@@ -140,9 +150,12 @@ export function createStudio(host: StudioHost): Studio & { dispose(): void } {
         recorder = createClipRecorder({
           picture: canvas,
           sound: host.sounds.tap(),
-          format,
-          size: chooseSize({ width: canvas.width, height: canvas.height }, host.speed()),
+          format: options.format ?? format,
+          size:
+            options.size ??
+            chooseSize({ width: canvas.width, height: canvas.height }, host.speed()),
           label,
+          brand: options.brand,
         });
         recorder.start();
         return true;

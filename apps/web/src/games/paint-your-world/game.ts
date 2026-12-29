@@ -21,7 +21,7 @@ import { Painting, flatView, type CanvasSize, type Drawing } from './render/pain
 import { Press, type Picture } from './render/press';
 import { makePreviews } from './render/previews';
 import { Sparks } from './render/sparks';
-import { savePicture } from './export/picture';
+import { createKeeper } from './gallery/actions';
 import { act, freshTools, idleActs, pointers, settings, tools, view, type Screen } from './state';
 
 /** Logical pixels to a unit, for the kit's glide. */
@@ -167,6 +167,31 @@ export default defineGame({
       noteMs = ms;
     };
 
+    /** Saving, the gallery, films and replays. */
+    const keeper = createKeeper({
+      ...{
+        game,
+        press,
+        scene,
+        atlas,
+        noise,
+        sparks,
+        painting,
+        ground,
+        display,
+        layers,
+        detail,
+        say,
+      },
+      limits: budget,
+      size: () => size,
+      now: () => now,
+      done() {
+        sound.moment('save');
+        moti.moment('save');
+      },
+    });
+
     function lift(e: Emitter): void {
       if (e.drawing) painting.end(e.drawing, now);
       e.drawing = null;
@@ -287,6 +312,7 @@ export default defineGame({
     function go(screen: Screen): void {
       if (screen === view.screen) return;
       liftAll();
+      keeper.left(screen);
       if (view.screen === 'welcome' || view.screen === 'modes') {
         // The canvas showed itself; the player starts on a clean one.
         if (screen !== 'welcome' && screen !== 'modes') endDemo();
@@ -377,30 +403,7 @@ export default defineGame({
         run.clear?.();
         go('create');
       },
-      async savePicture(format) {
-        if (view.saving) return;
-        view.saving = true;
-        try {
-          const saved = await savePicture({
-            press,
-            painting,
-            ground,
-            displays: [
-              ...layers.filter((l) => l.where === 'behind').map((l) => l.display),
-              display,
-              ...layers.filter((l) => l.where === 'front').map((l) => l.display),
-            ],
-            now,
-            format,
-            game,
-          });
-          view.saved = saved;
-          sound.moment('save');
-          moti.moment('save');
-        } finally {
-          view.saving = false;
-        }
-      },
+      ...keeper.acts,
       findReach() {
         finder = new ReachFinder();
         view.reach = 0;
@@ -412,6 +415,7 @@ export default defineGame({
     /** The kit starts afresh: another visitor, or "Start again". */
     game.onRoundStart(() => {
       if (game.phase !== 'ready') return;
+      keeper.forget();
       if (exhibition.on) painting.reset();
       go('welcome');
     });
@@ -529,7 +533,7 @@ export default defineGame({
           painting.end(demoDrawing, now);
           demoDrawing = null;
         }
-      } else ground.set(tools.background);
+      } else ground.set(keeper.background ?? tools.background);
 
       if (creating) {
         const [l, r] = [emitters.left.drawing, emitters.right.drawing];
@@ -554,8 +558,9 @@ export default defineGame({
       painting.onLight = ground.isLight;
       ground.calm = settings.calmMotion ? 0 : 1;
       ground.dim = view.screen === 'finish' ? 0.35 + 0.65 * rise : 1;
+      keeper.frame();
       ground.frame(now, dt);
-      painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry);
+      if (!keeper.hides) painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry);
       display.show(painting.shown);
       display.frame(now, true);
       for (const l of layers) {
@@ -579,7 +584,7 @@ export default defineGame({
     });
 
     if (import.meta.env.DEV)
-      Object.assign(window, { __paint: { painting, tools, view, act, say } });
+      Object.assign(window, { __paint: { painting, tools, view, act, say, press } });
 
     return () => {
       canvas.removeEventListener('pointerdown', onDown);
@@ -588,6 +593,7 @@ export default defineGame({
       canvas.removeEventListener('pointercancel', onUp);
       Object.assign(act, idleActs);
       Object.assign(view, { screen: 'welcome', panel: null, previews: {}, reach: null, note: '' });
+      keeper.dispose();
       run.dispose?.();
       sound.dispose();
       moti.dispose();

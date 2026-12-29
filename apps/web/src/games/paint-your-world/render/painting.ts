@@ -16,7 +16,7 @@ import {
   type SymmetryKind,
 } from '../core/types';
 import { MOST_COPIES, eraserGlsl, programName, ribbonProgram, stampProgram } from './glsl';
-import type { Picture, Press, Shape } from './press';
+import type { Picture, Press, Program, Shape } from './press';
 import type { Sparks } from './sparks';
 import { MOST_POINTS, StrokeView, type LinePoint } from './strokeView';
 
@@ -56,6 +56,24 @@ export interface CanvasSize {
 export const flatView = (size: { readonly x: number; readonly y: number }): Float32Array =>
   new Float32Array([1 / size.x, 0, 0, 0, 0, 1 / size.y, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
 
+/** The points of a kept stroke, ready to draw; born at `t`, one after the other. */
+export function lineOf(stroke: ArtworkStroke, n: number, t: number): LinePoint[] {
+  const { points } = stroke;
+  const line: LinePoint[] = [];
+  let s = stroke.from;
+  for (let i = 0; i < n; i++) {
+    const at = i * POINT_FLOATS;
+    const [x, y, z, w] = [points[at]!, points[at + 1]!, points[at + 2]!, points[at + 3]!];
+    const last = line[i - 1];
+    const d = last ? Math.hypot(x - last.x, y - last.y) : 0;
+    s += d;
+    // As quick as the hand was then.
+    const pace = last ? (d * 1000) / Math.max(4, points[at + 4]! - points[at - 1]!) : 0;
+    line.push({ x, y, z, w, s, t: t + i * 0.004, pace });
+  }
+  return line;
+}
+
 export interface PaintingOptions {
   readonly size: CanvasSize;
   readonly atlas: BaseTexture;
@@ -87,6 +105,7 @@ export class Painting {
   private now = 0;
   /** The background is white: brushes that would vanish on it draw darker. */
   onLight = false;
+  private gone = false;
   /** `shown` differs from `still`. */
   private mixed = true;
   /** Grows with every change of what is kept. */
@@ -242,21 +261,61 @@ export class Painting {
       points: n,
     });
     this.nextGroup = Math.max(this.nextGroup, stroke.group + 1);
-    const { points } = stroke;
-    const line: LinePoint[] = [];
-    let s = stroke.from;
-    for (let i = 0; i < n; i++) {
-      const at = i * POINT_FLOATS;
-      const [x, y, z, w] = [points[at]!, points[at + 1]!, points[at + 2]!, points[at + 3]!];
-      const last = line.at(-1);
-      if (last) s += Math.hypot(x - last.x, y - last.y);
-      // Grown up already, or growing from now on.
-      const t = instant ? now - 60 + i * 0.004 : now + i * 0.004;
-      line.push({ x, y, z, w, s, t });
-    }
-    view.follow(line, n);
+    // Grown up already, or growing from now on.
+    view.follow(lineOf(stroke, n, instant ? now - 60 : now), n);
     view.end(now, stroke.seams[1]);
     return view;
+  }
+
+  /** A kept stroke once more, growing point by point (see export/replay.ts). */
+  repeat(stroke: ArtworkStroke): Drawing {
+    if (stroke.erase) this.bakeAll();
+    const { from, seams } = stroke;
+    this.nextGroup = Math.max(this.nextGroup, stroke.group + 1);
+    return this.open(stroke, stroke.group, new StrokeSampler(), { from, seamStart: seams[0] });
+  }
+  /** It has got as far as these points. */
+  repeatTo(d: Drawing, points: readonly LinePoint[]): void {
+    // The last ones still bend with what follows, as they did under the hand.
+    d.view.follow(points, Math.max(d.view.settled, points.length - 3));
+    this.mixed = true;
+  }
+  repeatEnd(d: Drawing, stroke: ArtworkStroke, now: number): void {
+    if (!this.drawings.delete(d)) return;
+    if (d.view.empty) return d.view.dispose();
+    d.view.end(now, stroke.seams[1]);
+    this.keep(d.view, stroke);
+  }
+  /** Has the programs for these strokes made, so that none is drawn too early. */
+  prepare(strokes: readonly StrokeStyle[]): void {
+    this.press.program('pw stamps', stampProgram);
+    const kinds = new Map(strokes.map((s) => [s.erase ? 'erase' : s.brush, s]));
+    for (const style of kinds.values()) this.ribbonOf(style);
+  }
+  private ribbonOf(style: StrokeStyle): Program | null {
+    const brush = brushOf(style.brush);
+    const glsl = style.erase ? eraserGlsl : brush.ribbon?.glsl;
+    if (!glsl) return null;
+    return this.press.program(style.erase ? 'pw eraser' : programName(brush), ribbonProgram(glsl));
+  }
+
+  /**
+   * Strokes once more into a picture of any size, for a large export. Between a few of them the page
+   * takes a breath. False when it was interrupted by the end of the game.
+   */
+  async printInto(to: Picture, strokes: readonly ArtworkStroke[], now: number): Promise<boolean> {
+    let since = performance.now();
+    for (const stroke of strokes) {
+      const view = this.viewOf(stroke, now, true);
+      if (!view) continue;
+      this.press.into(to, () => this.draw(view, now));
+      view.dispose();
+      if (performance.now() - since < 12) continue;
+      await new Promise((r) => setTimeout(r));
+      if (this.gone) return false;
+      since = performance.now();
+    }
+    return true;
   }
 
   private keep(view: StrokeView, stroke = view.toStroke()): void {
@@ -461,12 +520,8 @@ export class Painting {
       });
     };
     stamps(view.under);
-    const glsl = style.erase ? eraserGlsl : brush.ribbon?.glsl;
-    if (view.ribbon && glsl) {
-      const program = press.program(
-        style.erase ? 'pw eraser' : programName(brush),
-        ribbonProgram(glsl),
-      );
+    const program = view.ribbon && this.ribbonOf(style);
+    if (view.ribbon && program) {
       const [start, end] = view.openEnds;
       const from = view.from;
       const taper = style.erase ? 0.35 : (brush.ribbon?.taper ?? 0.4) * Math.sqrt(style.width);
@@ -485,6 +540,7 @@ export class Painting {
   }
 
   dispose(): void {
+    this.gone = true;
     this.reset();
     for (const picture of [this.base, this.still, this.shown]) picture.dispose();
   }
