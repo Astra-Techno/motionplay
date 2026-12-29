@@ -20,7 +20,16 @@ export type Screen =
   | 'event';
 /** Panels of the toolbar; `tools` is the bar alone. */
 export type Panel =
-  'tools' | 'brush' | 'colour' | 'width' | 'effects' | 'background' | 'symmetry' | 'clear' | 'save';
+  | 'tools'
+  | 'brush'
+  | 'colour'
+  | 'width'
+  | 'effects'
+  | 'background'
+  | 'symmetry'
+  | 'clear'
+  | 'save'
+  | 'exit';
 
 export interface Tools {
   mode: PaintMode;
@@ -85,6 +94,8 @@ export interface Settings {
   sounds: number;
   moti: MotiMood;
   tutorialSeen: boolean;
+  /** The reach was found or skipped once: the question does not come back by itself. */
+  reachSeen: boolean;
 }
 export const defaultSettings: Settings = {
   language: 'en',
@@ -105,6 +116,7 @@ export const defaultSettings: Settings = {
   sounds: 0.8,
   moti: 'friendly',
   tutorialSeen: false,
+  reachSeen: false,
 };
 
 const KEY = 'paintworld.settings.v1';
@@ -116,6 +128,9 @@ export const device = (): Store | null => {
     return null; // storage blocked
   }
 };
+const deviceIsCalm = (): boolean =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 const within = (v: unknown, lo: number, hi: number, other: number): number =>
   typeof v === 'number' && v >= lo && v <= hi ? v : other;
 const oneOf = <T extends string>(v: unknown, list: readonly T[], other: T): T =>
@@ -151,13 +166,15 @@ export function readSettings(store: Store | null = device()): Settings {
     sensitivity: within(raw.sensitivity, 0.6, 1.8, d.sensitivity),
     dwell: within(raw.dwell, 400, 2500, d.dwell),
     stretch: flag('stretch'),
-    calmMotion: flag('calmMotion'),
+    // Without a choice of their own, the one made for the whole device.
+    calmMotion: typeof raw.calmMotion === 'boolean' ? raw.calmMotion : deviceIsCalm(),
     fewerEffects: flag('fewerEffects'),
     contrast: flag('contrast'),
     music: within(raw.music, 0, 1, d.music),
     sounds: within(raw.sounds, 0, 1, d.sounds),
     moti: oneOf(raw.moti, ['friendly', 'funny', 'calm', 'silent'], d.moti),
     tutorialSeen: flag('tutorialSeen'),
+    reachSeen: flag('reachSeen'),
   };
 }
 export const settings = reactive<Settings>(readSettings());
@@ -181,6 +198,8 @@ export const view = reactive({
   canUndo: false,
   canRedo: false,
   empty: true,
+  /** Something was painted since the picture was last saved or kept. */
+  unsaved: false,
   /** Gesture Paint and one-hand control: the brush is down. */
   penOn: true,
   penProgress: 0,
@@ -228,6 +247,8 @@ export interface Pointer {
   x: number;
   y: number;
   painting: boolean;
+  /** On a button: the brush stays up meanwhile. Written by the screens. */
+  over: boolean;
   colour: string;
 }
 const nowhere = (): Pointer => ({
@@ -236,6 +257,7 @@ const nowhere = (): Pointer => ({
   x: 0,
   y: 0,
   painting: false,
+  over: false,
   colour: '#fff',
 });
 export const pointers: Record<BodySide, Pointer> = { left: nowhere(), right: nowhere() };
@@ -273,6 +295,8 @@ export interface Acts {
   /** Plays a sound file (or the sound of a video) of this device; see `view.song`. */
   useOwnSong(file: File): void;
   stopOwnSong(): void;
+  /** A button was chosen: for the ear. */
+  pick(): void;
 }
 const nothing = (): void => undefined;
 export const idleActs: Acts = {
@@ -295,5 +319,6 @@ export const idleActs: Acts = {
   findReach: nothing,
   useOwnSong: nothing,
   stopOwnSong: nothing,
+  pick: nothing,
 };
 export const act: Acts = { ...idleActs };
