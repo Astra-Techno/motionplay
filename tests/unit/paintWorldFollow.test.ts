@@ -10,10 +10,9 @@ const hand = (ms: number, turn = 2.4) => {
 function follow(perSecond: number, frameMs: number, seconds = 6) {
   const glide = new HandGlide();
   const path: { x: number; y: number; ms: number }[] = [];
-  let read = -1;
   for (let ms = 0; ms < seconds * 1000; ms += frameMs) {
     const n = Math.floor((ms * perSecond) / 1000);
-    read = (n * 1000) / perSecond;
+    const read = (n * 1000) / perSecond;
     const at = glide.update(hand(read), read + 1, frameMs)!;
     path.push({ ...at, ms });
   }
