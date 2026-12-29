@@ -8,7 +8,7 @@
 // for every picture, however long that picture took. Nothing in the game knows about it. Needs
 // ffmpeg, and a Chromium that playwright-core finds (PLAYWRIGHT_BROWSERS_PATH).
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -47,6 +47,12 @@ const heart = (a) => [
   0.42 * sin(a) ** 3,
   0.1 + 0.046 * (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)),
 ];
+
+/** A wave around the middle, in the canvas's own units: the mirrors close it into petals. */
+const ring = (radius, wave, angle, shift = 0) => {
+  const r = radius + wave * cos(8 * angle + shift);
+  return [(r * cos(angle)) / 8, (r * sin(angle)) / 4.5];
+};
 
 /**
  * A film is a row of movements: [seconds, what is chosen first, (u, t) => [left, right]]. Places
@@ -180,21 +186,25 @@ const films = {
   },
   symmetry: {
     mode: 'symmetry',
-    set: { brush: 'gold', palette: 'gold', width: 0.6, symmetry: 'mandala', guides: true },
+    set: { brush: 'gold', palette: 'gold', width: 0.7, symmetry: 'mandala', guides: true },
     parts: [
-      quiet(wait(0.8)),
-      [2.6, null, (u) => [null, [0.05 + 0.42 * arm(u), 0.15 + 0.5 * sin(arm(u) * 6)]]],
-      wait(0.3, { brush: 'neon', palette: 'festival', width: 0.5 }),
-      [2.4, null, (u) => [null, [0.5 - 0.3 * arm(u), -0.1 + 0.45 * sin(arm(u) * 5 + 1)]]],
-      wait(0.3, { brush: 'kolam', palette: 'festival', width: 0.7 }),
+      quiet(wait(1.8)),
+      quiet([2.8, null, (u) => [null, ring(2.3, 0.72, 0.18 + 1.45 * arm(u), PI / 2)]], 0.25),
+      wait(0.3, { brush: 'neon', palette: 'festival', width: 0.55 }),
+      [
+        2.4,
+        null,
+        (u) => [ring(3.35, 0.42, PI + 0.6 - 1.2 * arm(u)), ring(3.35, 0.42, 1.1 - 1.2 * arm(u))],
+      ],
+      wait(0.3, { brush: 'kolam', palette: 'festival', width: 0.6 }),
+      [2.4, null, (u) => [null, ring(1.1, 0.34, -0.1 + 2.1 * arm(u), PI)]],
+      wait(0.3, { brush: 'flower', palette: 'sunset', width: 0.7, guides: false }),
       [
         2.1,
         null,
-        (u) => [null, [0.12 + 0.1 * cos(arm(u) * 2 * PI), 0.1 + 0.2 * sin(arm(u) * 2 * PI)]],
+        (u) => [ring(4.02, 0.1, PI - 0.5 + 0.95 * arm(u)), ring(4.02, 0.1, -0.5 + 0.95 * arm(u))],
       ],
-      wait(0.3, { brush: 'flower', palette: 'sunset', width: 0.7, guides: false }),
-      [1.7, null, (u) => [null, [0.56, -0.3 + 0.5 * arm(u)]]],
-      wait(1.6),
+      wait(1.8),
     ],
   },
   celebration: {
@@ -357,7 +367,7 @@ async function shoot(browser, name) {
 const ffmpeg = (...args) =>
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args.map(String)]);
 /** H.264 and WebM below two megabytes: a little more squeezed until they are. */
-function encode(input, name) {
+function encode(input, name, limit = 2e6) {
   const mp4 = join(out, `${name}.mp4`);
   const webm = join(out, `${name}.webm`);
   for (let crf = 20; crf <= 34; crf += 2) {
@@ -366,7 +376,7 @@ function encode(input, name) {
       ...['-c:v', 'libx264', '-preset', 'veryslow', '-crf', crf, '-pix_fmt', 'yuv420p'],
       ...['-r', FPS, '-an', '-movflags', '+faststart', mp4],
     );
-    if (statSync(mp4).size < 2e6) break;
+    if (statSync(mp4).size < limit) break;
   }
   for (let crf = 32; crf <= 50; crf += 3) {
     ffmpeg(
@@ -374,15 +384,69 @@ function encode(input, name) {
       ...['-c:v', 'libvpx-vp9', '-b:v', 0, '-crf', crf, '-row-mt', 1, '-cpu-used', 2],
       ...['-pix_fmt', 'yuv420p', '-r', FPS, '-an', webm],
     );
-    if (statSync(webm).size < 2e6) break;
+    if (statSync(webm).size < limit) break;
   }
   for (const f of [mp4, webm]) console.log(f, `${(statSync(f).size / 1e6).toFixed(2)} MB`);
+}
+
+/** What the trailer shows of each film: [film, from, seconds]. The last one carries the title. */
+const cuts = [
+  ['free-paint', 0.2, 4.6],
+  ['living-art', 2.4, 5.4],
+  ['galaxy', 5.2, 5.2],
+  ['symmetry', 3, 4.8],
+  ['celebration', 5.4, 5],
+  ['free-paint', 8.4, 4.4],
+];
+const MELT = 0.45;
+/** The title is a picture of the page's own letters: the game's font, nothing else. */
+async function title(browser, path) {
+  const font = readFileSync(
+    'apps/web/src/games/paint-your-world/art/fonts/SpaceGrotesk-latin.woff2',
+  );
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.setContent(`<style>
+    @font-face { font-family: T; src: url(data:font/woff2;base64,${font.toString('base64')}); font-weight: 300 700 }
+    body { margin: 0; height: 100vh; display: grid; place-content: center; justify-items: center; gap: 14px;
+      background: radial-gradient(closest-side, rgb(5 7 16 / .82), rgb(5 7 16 / .66)); color: #fff; font: 400 21px T }
+    h1 { margin: 0; font: 500 96px/1 T; letter-spacing: -.035em } p { margin: 0; color: #d5dcec }
+  </style><h1>Paint Your World</h1><p>Your hands are the brush</p>`);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path, omitBackground: true });
+  await page.close();
+}
+async function trailer(browser) {
+  const card = join('/tmp', 'paint-world-title.png');
+  await title(browser, card);
+  const input = cuts.flatMap(([n, from, s]) => {
+    return ['-ss', from, '-t', s, '-i', join(out, `${n}-master.mp4`)];
+  });
+  const graph = cuts.map((_, i) => `[${i}:v]fps=${FPS},settb=AVTB,setpts=PTS-STARTPTS[c${i}]`);
+  let at = 0;
+  for (let i = 1; i < cuts.length; i++) {
+    at += cuts[i - 1][2] - MELT;
+    const before = i === 1 ? '[c0]' : `[m${i - 1}]`;
+    graph.push(`${before}[c${i}]xfade=duration=${MELT}:offset=${at.toFixed(3)}[m${i}]`);
+  }
+  const end = at + cuts.at(-1)[2];
+  graph.push(
+    `[${cuts.length}:v]format=rgba,fade=in:st=${at + 0.7}:d=0.8:alpha=1[t]`,
+    `[m${cuts.length - 1}][t]overlay=shortest=1,fade=in:d=0.3,fade=out:st=${end - 0.5}:d=0.5[v]`,
+  );
+  const master = join(out, 'trailer-master.mp4');
+  ffmpeg(
+    ...input,
+    ...['-loop', 1, '-framerate', FPS, '-t', end, '-i', card],
+    ...['-filter_complex', graph.join(';'), '-map', '[v]', '-c:v', 'libx264', '-crf', 12],
+    ...['-pix_fmt', 'yuv420p', '-movflags', '+faststart', master],
+  );
+  encode(['-i', master], 'trailer', 4e6);
 }
 
 mkdirSync(out, { recursive: true });
 const names = (wanted || [...Object.keys(films), 'trailer'].join()).split(',');
 const shots = names.filter((n) => films[n]);
-if (shots.length) {
+{
   const browser = await chromium.launch({
     args: [
       ...['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
@@ -402,6 +466,7 @@ if (shots.length) {
       encode(['-i', master], name);
       if (!process.env.KEEP) rmSync(folder, { recursive: true, force: true });
     }
+    if (names.includes('trailer') && EVERY === 1) await trailer(browser);
   } finally {
     await browser.close();
   }

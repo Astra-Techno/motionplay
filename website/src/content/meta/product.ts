@@ -39,6 +39,11 @@ export const productMeta: Local<Metas> = {
       about:
         'Dance to your own music and record a clip of 15, 30 or 60 seconds on the device, only after everybody in the picture has agreed.',
     },
+    '/experiences/paint-your-world/': {
+      title: 'Paint Your World: painting with your hands in the air',
+      about:
+        'An interactive art experience in testing: light, gardens, galaxies and mandalas painted by hand in front of a screen. For malls, events, schools and homes.',
+    },
     '/technology/': {
       title: 'Technology: body tracking with one ordinary camera',
       about:
@@ -114,6 +119,11 @@ export const productMeta: Local<Metas> = {
       title: 'Dance Twin Studio: சுதந்திர நடனமும் நினைவுக் காணொளியும்',
       about:
         'உங்கள் இசைக்கு ஆடி, 15, 30 அல்லது 60 விநாடிக் காணொளியைச் சாதனத்திலேயே பதிவு செய்யலாம்; படத்தில் உள்ளவர்களின் ஒப்புதலுக்குப் பிறகு மட்டும்.',
+    },
+    '/experiences/paint-your-world/': {
+      title: 'Paint Your World: காற்றில் கைகளால் ஓவியம்',
+      about:
+        'சோதனையில் உள்ள ஊடாடும் கலை அனுபவம்: திரையின் முன் கைகளால் ஒளி, தோட்டம், விண்மீன்கள், கோலம் வரையலாம். மால், விழா, பள்ளி, வீடு ஆகியவற்றுக்கு.',
     },
     '/technology/': {
       title: 'தொழில்நுட்பம்: ஒரே சாதாரணக் கேமராவால் உடல் கண்காணிப்பு',
