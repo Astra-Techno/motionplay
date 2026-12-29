@@ -10,7 +10,7 @@ simulated in all tests. **No test on a real phone, tablet, TV or with a real pla
 | Lint and types | clean |
 | Unit tests, whole repository | 1,743 of 1,743 pass, 12 files for this game |
 | Browser tests of this game, 1280 × 720 | 11 of 11 pass |
-| Browser tests of the other games and the menu | RESTRESULT |
+| Browser tests of the other games and the menu | 105 of 105 pass (two needed a second run: one test had been disturbed by a file change, and the menu on a small phone was half a pixel too low because of the new shelf, now corrected) |
 | Website: this page in English and Tamil, five widths | pass; all 117 website tests pass, 5 are skipped as before |
 | Test app (Android) | built by GitHub, not opened on a phone |
 

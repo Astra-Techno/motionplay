@@ -535,7 +535,7 @@ onBeforeUnmount(() => {
       'privacy privacy' auto / minmax(0, 1fr) auto;
     gap: 0.3rem 1.2rem;
     padding-block: max(0.6rem, env(safe-area-inset-top))
-      calc(max(0.4rem, env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
+      calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
   }
   .top {
     grid-area: top;
