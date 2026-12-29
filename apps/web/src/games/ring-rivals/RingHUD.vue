@@ -589,6 +589,9 @@ h1 span {
 .said.good b {
   color: var(--gold);
 }
+.said.power {
+  left: 50%;
+}
 .said.power b {
   color: var(--gold);
   font-size: calc(7.6 * var(--u));
@@ -706,6 +709,9 @@ h1 span {
   .said {
     left: 50%;
     top: calc(20 * var(--u));
+  }
+  .said.power b {
+    font-size: calc(6.6 * var(--u));
   }
 }
 @media (prefers-reduced-motion: reduce) {

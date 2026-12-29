@@ -138,7 +138,7 @@ export default defineGame({
             soon.push({ in: 420, run: () => game.playSound('off', { volume: 0.8 }) });
             soon.push({ in: 1000, run: () => game.playSound('roar', { volume: 1 }) });
           } else {
-            say('OUT OF ENERGY', 'You will get it next time', 'bad', 3000);
+            say('NO ENERGY', 'You will get it next time', 'bad', 3000);
             game.playSound('groan', { volume: 0.7 });
           }
           break;
