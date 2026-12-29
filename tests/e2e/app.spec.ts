@@ -340,12 +340,12 @@ test('orbs stay fully on screen at every edge and are smaller than before', asyn
   }
 });
 
-test('menu: five games on their shelves, walked with a remote, and the choice stays', async ({
+test('menu: six games on their shelves, walked with a remote, and the choice stays', async ({
   page,
 }) => {
   await page.goto('/');
   const games = {
-    gaming: ['skybound', 'wall-volley', 'cricket'],
+    gaming: ['skybound', 'wall-volley', 'cricket', 'ring-rivals'],
     learning: ['brain-jump'],
     entertainment: ['dance-twin'],
   };
@@ -359,7 +359,13 @@ test('menu: five games on their shelves, walked with a remote, and the choice st
   await expect(chosen).toContainText('Skybound');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('game-skybound')).toBeFocused();
-  for (const name of ['Wall Volley', 'Six Ball Challenge', 'Brain Jump', 'Dance Twin']) {
+  for (const name of [
+    'Wall Volley',
+    'Six Ball Challenge',
+    'Ring Rivals',
+    'Brain Jump',
+    'Dance Twin',
+  ]) {
     await page.keyboard.press('ArrowRight');
     await expect(chosen).toContainText(name);
   }

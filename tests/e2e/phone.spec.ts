@@ -17,6 +17,7 @@ const GAMES = {
   party: ['party-start', 'party-settings', 'party-close'],
   'wall-volley': ['wv-start'],
   cricket: ['cricket-start'],
+  'ring-rivals': ['ring-start'],
   'brain-jump': ['bj-start', 'bj-grownups', 'bj-setup-done'],
   'dance-twin': ['dt-start', 'dt-studio', 'st-record', 'st-no', 'st-back'],
 } as const;

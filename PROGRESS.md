@@ -330,3 +330,9 @@ Built the game from the owner’s local Stitch export. /play/hop-kingdom opens t
   - Checked: lint, types, unit tests (new: `swingWays.test.ts` with 52 swings of the game's drawn batter seen by the real pose model, `cricketWays.test.ts`, `remoteRows.test.ts`), browser tests (new: `remote.spec.ts`), build. NOT verified: any real player, bat, phone, TV or remote.
 - [ ] No computer keys on a phone or TV (owner report 2026-12-29, with a photo of cricket on the phone: "I am playing in mobile showing pc keyboard controls. Check all game also"). "Camera or keyboard" on the home screen and "Change camera" in a game led to a page that offered the keyboard in the app too, and exhibition mode took that choice on to the next game. Now only a computer's browser has it (`keyboardOffered()`); an old address with the keyboard in it goes to the camera. Opening the game's menu now stops a round, and "Go on" or closing it goes on after 3-2-1, so a finger or a remote can pause every game. Skybound's pause card has a "Go on" button and fits a phone on its side.
   - Checked: lint, types, unit tests, build, browser tests (new: `phone.spec.ts`: every game and the Studio by touch in both directions, exhibition mode, a failing camera). NOT verified: any real phone or TV.
+
+## Ring Rivals (2026-12-29)
+
+- [x] A boxing game against a robot, as a test app of its own (owner: "Start now"). Rules, four robots, ring, screens for TV, tablet and phone, keyboard, TV remote. Docs: `docs/ring-rivals.md`.
+  - Checked on a computer only: made-up players through the real tracking at 30, 14 and 6 readings a second, the scene without a GPU, Chrome on phone and TV sizes. Real camera, phone and TV: NOT verified.
+  - Not merged: that waits for the owner's yes. The download is `android-ring-rivals`; `android-latest` and `android-preview` are not touched.
