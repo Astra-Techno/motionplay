@@ -146,6 +146,9 @@ export async function createStage(
     opts.antialias ?? true,
   );
   const reducedMotion = opts.reducedMotion ?? false;
+  // Babylon offers the canvas to the keyboard. On a TV the web view then puts the remote's focus on
+  // the whole picture, and it is gone from the buttons.
+  engine.canvasTabIndex = -1;
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.04, 0.05, 0.12, 1);
   scene.ambientColor = new Color3(0.2, 0.2, 0.3);

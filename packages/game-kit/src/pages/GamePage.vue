@@ -1,6 +1,15 @@
 <script setup lang="ts">
 /** Runs any game of the app: camera, rounds, messages, score and diagnostics around the game's own scene. */
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   parseDelegateMode,
@@ -39,6 +48,7 @@ import {
 import { useQrDataUrl } from '../composables/useQrDataUrl';
 import { usePhoneLink } from '../composables/usePhoneLink';
 import { useShow } from '../composables/useShow';
+import { nothingFocused, onScreen } from '../composables/remoteFocus';
 import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
 import { nextGame, rotationOf } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
@@ -611,8 +621,13 @@ function updateHud(): void {
   }));
 }
 
+/** Pressed with a pointer (or in keyboard play) a button must not keep the focus: Enter plays. */
+function letGo(e: MouseEvent): void {
+  if (e.detail > 0 || keyboard) (e.currentTarget as HTMLElement).blur();
+}
+
 function toggleSound(event?: MouseEvent): void {
-  (event?.currentTarget as HTMLElement | undefined)?.blur();
+  if (event) letGo(event);
   sounds.setMuted(!sounds.muted);
   muted.value = sounds.muted;
   if (sounds.muted) quietVoice();
@@ -644,7 +659,7 @@ function findPlayer(event: MouseEvent): void {
   const lock = camera?.getPlayerLock();
   if (!camera || !missingPlayer.value || !lock?.locked || lock.following || lock.people !== 1)
     return;
-  (event.currentTarget as HTMLElement).blur();
+  letGo(event);
   camera.recentre();
   camera.lockPlayer();
   people.value = camera.getPlayerLock();
@@ -652,12 +667,13 @@ function findPlayer(event: MouseEvent): void {
 }
 
 function recentre(event: MouseEvent): void {
-  // Otherwise Enter and Space would press this button again instead of playing.
-  (event.currentTarget as HTMLElement).blur();
+  letGo(event);
   camera?.recentre();
   if (!runtime) return;
   runtime.reset();
   showRound(runtime.getView());
+  // With a remote the menu closes, and the ring is back on the game's own main button.
+  if (event.detail === 0 && !keyboard) void nextTick(leaveMenu);
 }
 
 /** Loads the game's own code and lets it build its scene. */
@@ -749,7 +765,7 @@ async function startGame(s: Stage): Promise<void> {
 }
 
 function onKey(e: KeyboardEvent): void {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
   if (e.code === 'KeyM' && !e.repeat) return toggleSound();
   if (show.on && !e.repeat && showKey(e)) return e.preventDefault();
   if (menuKey(e)) return e.preventDefault();
@@ -771,21 +787,32 @@ function showKey(e: KeyboardEvent): boolean {
   return true;
 }
 
+const page = ref<HTMLElement | null>(null);
 const hud = ref<HTMLElement | null>(null);
 const hudToggle = ref<HTMLButtonElement | null>(null);
+/** A button in one of this page's own messages ("Try again", "Find me again"). */
+const offered = (): HTMLElement | undefined =>
+  [
+    ...(page.value?.querySelectorAll<HTMLElement>('.banner button, .phone-panel button') ?? []),
+  ].find(onScreen);
 /**
- * A TV remote in camera play: Up opens the game's menu while a round runs (between rounds the
- * game's own screen has the arrows, and passes on an Up from its first row), Down and Up walk
- * through it, and it closes behind its last button.
+ * A TV remote in camera play. Whenever nothing is chosen and the game's own screen does not take
+ * the key, any arrow or OK goes to the button of a message on the screen, else to the game's menu:
+ * no key is ever without an answer. Between rounds the game's own screen has the arrows, and passes
+ * on an Up from its first row. In the menu Down and Up walk, and it closes behind its last button.
  */
 function menuKey(e: KeyboardEvent): boolean {
   const at = document.activeElement;
   const inMenu = hud.value?.contains(at) === true || at === hudToggle.value;
   if (!inMenu) {
-    if (keyboard || e.key !== 'ArrowUp' || !hudToggle.value) return false;
-    if (at !== document.body && at !== null) return false;
-    hudToggle.value.focus({ preventScroll: true });
-    return true;
+    const arrow = e.key.startsWith('Arrow');
+    if (keyboard || (!arrow && e.key !== 'Enter' && e.key !== 'Select')) return false;
+    const message = offered();
+    const onMessage = message !== undefined && message === at;
+    if (!nothingFocused() && !(onMessage && arrow)) return false;
+    const next = onMessage ? menuStart() : (message ?? menuStart());
+    next?.focus({ preventScroll: true });
+    return next !== null;
   }
   if (e.key === 'Escape') {
     leaveMenu();
@@ -793,24 +820,36 @@ function menuKey(e: KeyboardEvent): boolean {
   }
   const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
   if (step < 0 && e.key !== 'ArrowUp' && e.key !== 'ArrowLeft') return false;
-  const items = [
-    ...(hudToggle.value ? [hudToggle.value] : []),
-    ...(hud.value?.querySelectorAll<HTMLElement>('a, button') ?? []),
-  ].filter((el) => el.offsetParent !== null);
+  const items = menuItems();
   const next = items[items.indexOf(at as HTMLElement) + step];
   if (next) next.focus({ preventScroll: true });
   else if (step > 0) leaveMenu();
   return true;
 }
+const menuItems = (): HTMLElement[] =>
+  [
+    ...(hudToggle.value ? [hudToggle.value] : []),
+    ...(hud.value?.querySelectorAll<HTMLElement>('a, button') ?? []),
+  ].filter(onScreen);
+/** The menu's own button; without one the menu is always open. */
+const menuStart = (): HTMLElement | null => hudToggle.value ?? menuItems()[0] ?? null;
 function leaveMenu(): void {
   controlsOpen.value = false;
   (document.activeElement as HTMLElement | null)?.blur();
-  document.querySelector<HTMLElement>('[data-primary]')?.focus({ preventScroll: true });
+  const next = offered() ?? document.querySelector<HTMLElement>('[data-primary]');
+  next?.focus({ preventScroll: true });
 }
+/** A message with a button takes the remote at once: OK is then all it needs. */
+watch(
+  () => [state.value === 'error', missingPlayer.value && people.value?.people === 1],
+  () => {
+    if (!keyboard && nothingFocused()) offered()?.focus({ preventScroll: true });
+  },
+  { flush: 'post' },
+);
 function toggleMenu(e: MouseEvent): void {
   controlsOpen.value = !controlsOpen.value;
-  // Pressed with a pointer it must not keep the focus: Enter plays. With a remote it must.
-  if (e.detail > 0) (e.currentTarget as HTMLButtonElement).blur();
+  if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
 }
 /** Nothing speaks on while the app is in the background. */
 function onHidden(): void {
@@ -944,6 +983,7 @@ onBeforeUnmount(() => {
 
 <template>
   <main
+    ref="page"
     class="playground"
     data-testid="playground"
     :data-game="entry.id"

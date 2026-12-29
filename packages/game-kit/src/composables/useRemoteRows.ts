@@ -2,11 +2,22 @@
  * A TV remote (or the arrow keys) on a game's own screens: Up and Down move between rows marked
  * `data-row`, Left and Right inside a row, OK presses the focused button. The button marked
  * `data-primary` is where the focus starts. A row entered from above or below goes to its button
- * marked `data-row-here`, else to the one in the same place.
+ * marked `data-row-here`, else to the one in the same place. A panel marked `data-remote-only`
+ * keeps the remote to itself while it is open.
  */
-import { nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, onUpdated, type Ref } from 'vue';
+import { nothingFocused } from './remoteFocus';
 
-const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]';
+const FOCUSABLE =
+  'button:not(:disabled), input:not(:disabled):not([hidden]), select:not(:disabled), a[href]';
+
+/** In a text box Up and Down leave it, Left and Right only from its ends (a remote has no Tab). */
+function staysInText(box: HTMLInputElement, key: string): boolean {
+  if (key === 'ArrowUp' || key === 'ArrowDown') return false;
+  if (key === 'ArrowLeft') return box.selectionStart !== 0 || box.selectionEnd !== 0;
+  if (key === 'ArrowRight') return box.selectionEnd !== box.value.length;
+  return true;
+}
 
 export function useRemoteRows(
   root: Ref<HTMLElement | null>,
@@ -17,20 +28,26 @@ export function useRemoteRows(
     enterPresses: () => boolean;
   },
 ): { focusPrimary(): void } {
-  const primary = () => root.value?.querySelector<HTMLElement>('[data-primary]') ?? null;
+  const panel = () => root.value?.querySelector<HTMLElement>('[data-remote-only]') ?? null;
+  const rowsNow = () =>
+    Array.from((panel() ?? root.value)?.querySelectorAll<HTMLElement>('[data-row]') ?? [])
+      .map((row) => Array.from(row.querySelectorAll<HTMLElement>(FOCUSABLE)))
+      .filter((row) => row.length);
+  /** A screen without a main button starts at its first one: the remote always has a way in. */
+  const primary = () =>
+    (panel() ?? root.value)?.querySelector<HTMLElement>('[data-primary]:not(:disabled)') ??
+    rowsNow()[0]?.[0] ??
+    null;
 
   function onKey(e: KeyboardEvent): void {
     const el = root.value;
     if (!el || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
     if (!options.active()) return;
     const current = document.activeElement;
-    const free = current === null || current === document.body;
-    // In a text box only Up and Down leave it (a remote has no Tab key).
-    if (current instanceof HTMLInputElement && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    const free = nothingFocused();
+    if (current instanceof HTMLInputElement && staysInText(current, e.key)) return;
     if (!free && !el.contains(current)) return;
-    const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-row]'))
-      .map((row) => Array.from(row.querySelectorAll<HTMLElement>(FOCUSABLE)))
-      .filter((row) => row.length);
+    const rows = rowsNow();
     const r = rows.findIndex((row) => row.includes(current as HTMLElement));
     const c = r < 0 ? 0 : rows[r]!.indexOf(current as HTMLElement);
     const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
@@ -45,7 +62,8 @@ export function useRemoteRows(
         const row = rows[clamp(r + (e.key === 'ArrowUp' ? -1 : 1), rows.length - 1)]!;
         if (row.includes(current as HTMLElement)) {
           // Above a game's own screen is the kit's menu button (GamePage walks on from there).
-          if (e.key === 'ArrowUp') next = document.querySelector<HTMLElement>('.hud-toggle');
+          if (e.key === 'ArrowUp' && !panel())
+            next = document.querySelector<HTMLElement>('.hud-toggle');
           break;
         }
         next =
@@ -70,8 +88,25 @@ export function useRemoteRows(
     e.stopPropagation();
     next?.focus({ preventScroll: true });
   }
-  onMounted(() => window.addEventListener('keydown', onKey, true));
-  onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
+  /** The control of this screen that had the focus last. */
+  let last: Element | null = null;
+  const onFocus = (e: FocusEvent): void => {
+    last = e.target instanceof Element && root.value?.contains(e.target) ? e.target : null;
+  };
+  onMounted(() => {
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('focusin', onFocus);
+  });
+  // A button that opens another screen goes away with its own: the ring moves on, never vanishes.
+  onUpdated(() => {
+    if (!last || last.isConnected) return;
+    last = null;
+    if (options.active() && nothingFocused()) primary()?.focus({ preventScroll: true });
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('focusin', onFocus);
+  });
 
   return {
     focusPrimary: () => void nextTick(() => primary()?.focus({ preventScroll: true })),

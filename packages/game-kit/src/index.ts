@@ -45,5 +45,6 @@ export type { SongProblem } from './studio/song';
 export { enableHavokPhysics } from './stage/physics';
 export { cleanName, nameFromSpeech, nameLength } from './players/names';
 export { useRemoteRows } from './composables/useRemoteRows';
+export { nothingFocused } from './composables/remoteFocus';
 /** Exhibition mode: no names, no photos, nobody at the remote. */
 export { exhibition } from './exhibition/store';

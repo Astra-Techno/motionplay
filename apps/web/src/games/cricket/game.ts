@@ -215,22 +215,24 @@ export default defineGame({
     game.onAnyMove((m) => {
       if (m.type !== 'swing') return;
       // Before the test he shows at once that a swing was seen.
-      if (game.phase !== 'playing') view.swing(null, null, null, m.stroke ?? null);
+      if (game.phase !== 'playing') view.swing(null, null, null, m.stroke ?? m.hands ?? null);
     });
     game.onMove((m) => {
       if (!over) return;
       if (m.type === 'swing') {
         // The move comes before the frame that shows its swing: only its own words are right now.
         const first = m.power;
+        const mine = () => {
+          const live = game.player.batting?.swing;
+          return live && live.id === m.id ? live : null;
+        };
         over.swing({
           at: onTest(m.atMs),
           side: m.side,
           path: m.path ?? '',
-          stroke: pace.slow ? null : (m.stroke ?? null),
-          power: () => {
-            const live = game.player.batting?.swing;
-            return live && live.id === m.id ? live.power : first;
-          },
+          // A real bat says it best, but not on a slow camera; the hands always say it.
+          stroke: () => (!pace.slow && m.stroke) || (mine()?.hands ?? m.hands ?? null),
+          power: () => mine()?.power ?? first,
         });
       } else if (!body && m.type === 'punch') {
         if (pressed < 450) return;

@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
+import { useRemoteRows } from '../../packages/game-kit/src/composables/useRemoteRows';
+
+const screen = ref('main');
+const presses: string[] = [];
+const button = (id: string, more: object = {}) =>
+  h('button', { id, onClick: () => presses.push(id), ...more }, id);
+const Screens = defineComponent({
+  setup() {
+    const root = ref<HTMLElement | null>(null);
+    useRemoteRows(root, { active: () => screen.value !== 'round', enterPresses: () => true });
+    const row = (...of: ReturnType<typeof h>[]) => h('div', { 'data-row': '' }, of);
+    return () =>
+      h('div', { ref: root }, [
+        screen.value === 'details'
+          ? row(button('back'), button('next'))
+          : [
+              row(h('input', { id: 'name', value: 'Anu' }), button('save')),
+              row(button('start', { 'data-primary': '' }), button('more')),
+            ],
+        screen.value === 'panel'
+          ? h('div', { 'data-remote-only': '' }, row(button('close'), button('clear')))
+          : null,
+      ]);
+  },
+});
+let app: App;
+function mount(): void {
+  screen.value = 'main';
+  presses.length = 0;
+  document.body.innerHTML =
+    '<button class="hud-toggle" id="menu"></button><canvas id="picture" tabindex="1"></canvas><div id="app"></div>';
+  app = createApp(Screens);
+  app.mount('#app');
+}
+const at = () => document.activeElement!.id;
+const focus = (id: string) => document.getElementById(id)!.focus();
+const key = (k: string) =>
+  (document.activeElement ?? document.body).dispatchEvent(
+    new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+  );
+afterEach(() => app.unmount());
+
+describe('a TV remote on a game screen', () => {
+  it('finds a button again when the web view put the focus on the 3D picture', () => {
+    mount();
+    focus('picture');
+    expect(at()).toBe('picture');
+    key('ArrowLeft');
+    expect(at()).toBe('start');
+    focus('picture');
+    key('Enter');
+    expect(presses).toEqual(['start']);
+  });
+  it('is on a button at once when the pressed one goes away with its screen', async () => {
+    mount();
+    focus('more');
+    screen.value = 'details';
+    await nextTick();
+    expect(at()).toBe('back');
+    screen.value = 'main';
+    await nextTick();
+    expect(at()).toBe('start');
+  });
+  it('takes no focus that nobody had, and none during a round', async () => {
+    mount();
+    screen.value = 'details';
+    await nextTick();
+    expect(document.activeElement).toBe(document.body);
+    focus('next');
+    screen.value = 'round';
+    await nextTick();
+    expect(document.activeElement).toBe(document.body);
+  });
+  it('leaves a text box sideways only from its ends', () => {
+    mount();
+    focus('name');
+    const box = document.getElementById('name') as HTMLInputElement;
+    box.setSelectionRange(1, 1);
+    key('ArrowRight');
+    expect(at()).toBe('name');
+    box.setSelectionRange(3, 3);
+    key('ArrowRight');
+    expect(at()).toBe('save');
+  });
+  it('stays inside an open panel, and goes to the menu above the first row without one', async () => {
+    mount();
+    focus('name');
+    key('ArrowUp');
+    expect(at()).toBe('menu');
+    screen.value = 'panel';
+    await nextTick();
+    focus('picture');
+    key('ArrowDown');
+    expect(at()).toBe('close');
+    key('ArrowUp');
+    expect(at()).toBe('close');
+    key('ArrowRight');
+    expect(at()).toBe('clear');
+  });
+});

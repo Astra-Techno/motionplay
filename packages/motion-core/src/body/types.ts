@@ -84,6 +84,8 @@ export type BodyMove =
       readonly path?: string;
       /** The stroke a real bat played, when the camera saw one. */
       readonly stroke?: SwingStroke | null;
+      /** The stroke by the way the hands went, as far as it shows yet: `BattingState.swing` knows more. */
+      readonly hands?: SwingStroke;
     };
 
 /** One discrete move. `sequence` increases by one per event, for exactly-once handling. */

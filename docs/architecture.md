@@ -95,6 +95,13 @@ The camera starts beside the 3D scene, not after it, and only in camera play. `s
 
 The home page has a **Graphics** row: **Auto**, **TV (smooth)** and **Full detail**, remembered per device in `localStorage` (`motionplay.graphics.v1`, zod-validated) and read when a game or the playground starts. `?graphics=auto|tv|full` overrides it for one visit. With a TV remote, left and right move between the options, OK picks one, down goes to **Play** and up from **Play** comes back.
 
+**The TV remote.** The app turns OK into Enter; the arrows arrive as arrow keys. When no screen of ours takes an arrow, Android's web view moves the focus itself (Chromium's spatial navigation). Until 2026-12-29 it could move it onto the 3D picture, because Babylon.js offers its canvas to the keyboard. Our screens then took the picture for a control of somebody else and stopped listening: the menu and all buttons were out of reach (owner report: "inner game controls not select using tv remote"). Ordinary browser tests never showed it, because Chrome on a computer does not move the focus with arrows. Now:
+
+- `createStage` keeps the canvas out of the walk, and focus on anything that is no control counts as no focus (`nothingFocused()`).
+- `useRemoteRows` walks the rows of a game's screen. When a pressed button goes away with its screen, the ring moves to the new screen's main button at once. A panel marked `data-remote-only` keeps the remote inside.
+- `GamePage` answers every arrow and OK that nobody took: first the button of a message on the screen ("Try again", "Find me again"), else the menu button.
+- `tests/e2e/remote.spec.ts` walks every game with Chrome's `--enable-spatial-navigation`, which behaves like the web view.
+
 `stage/spare.ts` (`SparePower`, read through `stage.hasSparePower()`) is for effects that only a fast device should run. It turns on when the High tier has kept its pictures under 18 ms for a while and the body tracker is not slow, then watches both: when pictures or body readings suffer, it turns off for the rest of the game. Locked High ("Full detail") is always on. Skybound uses it for live shadows, its mirror pool, corner shading and beams.
 
 | Setting | Start tier | Changes with frame rate | Canvas anti-aliasing (MSAA) |

@@ -18,6 +18,7 @@ import {
   swings,
   type Batter,
 } from '../../packages/motion-core/test/fixtures/batter';
+import { seenSwings, type SeenSwing } from '../../packages/motion-core/test/fixtures/seenSwings';
 import { fromDisk } from './helpers/cricketers';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
@@ -102,6 +103,7 @@ async function playTest(
   lag = 110,
   every: number | readonly number[] = 47,
   lost: (n: number) => boolean = () => false,
+  recorded: SeenSwing | null = null,
 ) {
   const { r, stop } = await start(true);
   const motion = new BodyMotion({ batting: true });
@@ -112,6 +114,13 @@ async function playTest(
   let taken = 0;
   const rnd = seeded(9);
   handsShown.clear();
+  /** The made-up drive, or the hands and shoulders of a swing that the real pose model saw. */
+  const swung = (ms: number) => {
+    const seen = recorded?.frames.filter((f) => f.ms <= ms).at(-1)?.seen?.worldLandmarks;
+    if (!recorded) return batter(swings['drive']!, ms, clock, b, rnd);
+    const body = batter(quiet['stand']!, 0, clock, b, rnd);
+    return seen ? { ...body, worldLandmarks: seen } : body;
+  };
   const waiting: { at: number; pose: ReturnType<typeof batter> }[] = [];
   r.requestStart();
   for (let i = 0; i < 6000 && r.getView().phase !== 'finished'; i++) {
@@ -124,10 +133,7 @@ async function playTest(
     if (clock >= nextPose) {
       nextPose = clock + (typeof every === 'number' ? every : every[taken++ % every.length]!); // 47: about 21 readings a second
       const ms = swingFrom === null ? -1 : clock - swingFrom;
-      const pose =
-        ms >= 0 && ms < 1500
-          ? batter(swings['drive']!, ms, clock, b, rnd)
-          : batter(quiet['stand']!, 0, clock, b, rnd);
+      const pose = ms >= 0 && ms < 1500 ? swung(ms) : batter(quiet['stand']!, 0, clock, b, rnd);
       waiting.push({ at: clock + lag, pose });
     }
     while (waiting[0] && waiting[0].at <= clock) {
@@ -160,6 +166,20 @@ describe('Six Ball Challenge', () => {
       expect(hud.rows[0]!.said.rate).toBeGreaterThan(17);
     }
   });
+
+  it('hits the ball where the player swung, as a real camera sees it: left, right or straight', async () => {
+    const strokes = { leg: 'pull', straight: 'drive', off: 'cut' } as const;
+    for (const s of seenSwings)
+      if (/^(sideLeg|sideStraight|sideCut|faceLeft|faceStraight|faceRight)$/.test(s.swing)) {
+        Object.assign(settings, { hand: s.side, delay: 90 });
+        await playTest({ side: s.side }, 60, () => true, 110, 50, undefined, s);
+        const played = hud.rows.map((b) => b.result.stroke);
+        const what = `${s.swing} ${s.side} ${s.camera}: ${played.join(' ')}\n${hud.record}`;
+        const right = played.filter((p) => p === strokes[s.to as keyof typeof strokes]).length;
+        expect(right, what).toBeGreaterThanOrEqual(5);
+        expect(hud.rows.filter((b) => b.result.runs > 0).length, what).toBeGreaterThanOrEqual(5);
+      }
+  }, 60_000);
 
   it('counts the swings of a phone in a dark room: 7 noisy readings a second, some lost', async () => {
     for (const side of ['right', 'left'] as const) {

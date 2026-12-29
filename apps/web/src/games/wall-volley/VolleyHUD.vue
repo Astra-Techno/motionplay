@@ -353,7 +353,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <span>Next up</span><b data-testid="wv-current">{{ current }}</b>
             <em v-if="nameNote" role="status" data-testid="wv-name-note">{{ nameNote }}</em>
           </p>
-          <form v-if="typing" class="type" @submit.prevent="saveName">
+          <form v-if="typing" class="type" data-row @submit.prevent="saveName">
             <input
               ref="nameInput"
               v-model="typed"
@@ -572,7 +572,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <button type="button" class="chip" @click="typeName">Type name</button>
           </template>
         </div>
-        <form v-if="last && typing" class="type" @submit.prevent="saveName">
+        <form v-if="last && typing" class="type" data-row @submit.prevent="saveName">
           <input
             ref="nameInput"
             v-model="typed"

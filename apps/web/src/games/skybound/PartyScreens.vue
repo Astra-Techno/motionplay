@@ -12,6 +12,7 @@ import {
   usePlacement,
   usePlayerPhoto,
   useQrDataUrl,
+  useRemoteRows,
   vFitScreen,
 } from '@mp/game-kit';
 import { Greeter } from './greeter';
@@ -166,7 +167,7 @@ async function typeName() {
 function saveName() {
   setPlayer(typed.value);
   typing.value = false;
-  void nextTick(() => primary.value?.focus({ preventScroll: true }));
+  remote.focusPrimary();
 }
 function pick(name: string) {
   setPlayer(name);
@@ -195,7 +196,7 @@ function openSettings() {
 }
 function closeSettings() {
   settings.value = false;
-  void nextTick(() => primary.value?.focus({ preventScroll: true }));
+  remote.focusPrimary();
 }
 function saveLink() {
   if (setFeedbackUrl(link.value)) {
@@ -225,49 +226,19 @@ function newPlayer() {
 
 // --- remote and keyboard: arrows move between rows of buttons, OK presses ---
 const root = ref<HTMLElement | null>(null);
-const primary = ref<HTMLButtonElement | null>(null);
-function navigate(e: KeyboardEvent) {
-  const el = root.value;
-  if (!el || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
-  if (!['title', 'results'].includes(screen.value)) return;
-  const current = document.activeElement;
-  // In a text box only up and down leave it (a remote has no Tab key).
-  if (current instanceof HTMLInputElement && e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-  if (current !== document.body && current !== null && !el.contains(current)) return;
-  const scope = el.querySelector<HTMLElement>('.settings') ?? el;
-  const rows = Array.from(scope.querySelectorAll<HTMLElement>('[data-row]'))
-    .map((row) => Array.from(row.querySelectorAll<HTMLElement>('button:not(:disabled), input')))
-    .filter((row) => row.length);
-  const r = rows.findIndex((row) => row.includes(current as HTMLElement));
-  const c = r < 0 ? 0 : rows[r]!.indexOf(current as HTMLElement);
-  let next: HTMLElement | undefined;
-  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    if (r < 0) next = primary.value ?? undefined;
-    else {
-      const row = rows[Math.max(0, Math.min(rows.length - 1, r + (e.key === 'ArrowUp' ? -1 : 1)))]!;
-      next = row[Math.min(c, row.length - 1)];
-    }
-  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    if (r < 0) next = primary.value ?? undefined;
-    else
-      next =
-        rows[r]![Math.max(0, Math.min(rows[r]!.length - 1, c + (e.key === 'ArrowLeft' ? -1 : 1)))];
-  } else if (e.key === 'Escape' && settings.value) {
-    closeSettings();
-  } else if (
-    (e.key === 'Enter' || e.key === 'Select') &&
-    body.value &&
-    (current === document.body || current === null)
-  ) {
-    primary.value?.click();
-  } else return;
+const remote = useRemoteRows(root, {
+  active: () => screen.value === 'title' || screen.value === 'results',
+  enterPresses: () => body.value,
+});
+function closeWithKey(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || !settings.value || e.defaultPrevented) return;
+  closeSettings();
   e.preventDefault();
   e.stopPropagation();
-  next?.focus({ preventScroll: true });
 }
-onMounted(() => window.addEventListener('keydown', navigate, true));
+onMounted(() => window.addEventListener('keydown', closeWithKey, true));
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', navigate, true);
+  window.removeEventListener('keydown', closeWithKey, true);
   if (settle) clearTimeout(settle);
   greeter.cancel();
 });
@@ -277,8 +248,7 @@ watch(
   (s) => {
     typing.value = false;
     settings.value = false;
-    if (s === 'title' || s === 'results')
-      void nextTick(() => primary.value?.focus({ preventScroll: true }));
+    if (s === 'title' || s === 'results') remote.focusPrimary();
   },
   { flush: 'post', immediate: true },
 );
@@ -532,7 +502,7 @@ const figure =
           <span class="label">Next player</span
           ><b data-testid="party-player">{{ partyState.player }}</b>
         </div>
-        <form v-if="typing" class="type" @submit.prevent="saveName">
+        <form v-if="typing" class="type" data-row @submit.prevent="saveName">
           <input
             ref="nameInput"
             v-model="typed"
@@ -592,7 +562,7 @@ const figure =
         </div>
         <div class="actions" data-row>
           <button
-            ref="primary"
+            data-primary
             type="button"
             class="start"
             data-testid="party-start"
@@ -623,6 +593,7 @@ const figure =
         v-fit-screen
         data-fit-ignore
         class="settings"
+        data-remote-only
         role="dialog"
         aria-label="Party settings"
         data-testid="party-settings-panel"
@@ -743,7 +714,7 @@ const figure =
         </div>
         <div class="actions" data-row>
           <button
-            ref="primary"
+            data-primary
             type="button"
             class="start"
             data-testid="party-again"
@@ -1457,7 +1428,7 @@ button {
 }
 button:focus-visible,
 input:focus-visible {
-  outline: 0.18em solid #fff;
+  outline: max(4px, 0.18em) solid #fff;
   outline-offset: 0.16em;
 }
 .chip,

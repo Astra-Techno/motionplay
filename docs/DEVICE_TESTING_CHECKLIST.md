@@ -24,7 +24,7 @@ Before each part: Settings, **Tracking test numbers**, On. Note the numbers afte
   - [ ] Six Ball Challenge
   - [ ] Dance Twin
   - [ ] Brain Jump
-- [ ] Up on the remote opens the menu during a round, and Back leaves it
+- [ ] Any arrow on the remote goes to the menu button during a round, OK opens it, and Back leaves the game
 - [ ] Switch between all games twice; the picture stays as smooth as at the start
 - [ ] Phone: go to another app for 10 seconds. The TV says so; back in the app the game goes on
 - [ ] Router off and on: the phone finds the TV again by itself

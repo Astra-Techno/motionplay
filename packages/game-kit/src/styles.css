@@ -672,6 +672,14 @@ body {
     0 6px 15px #09282085;
   cursor: pointer;
 }
+/* Seen from a sofa: white around dark around the button, on any picture. */
+.hud-toggle:focus-visible,
+.hud .small-button:focus-visible,
+.banner .small-button:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 10px #06101f;
+}
 .hud-toggle svg {
   display: block;
   width: 100%;
