@@ -398,18 +398,18 @@ const ffmpeg = (...args) =>
 function encode(input, name, limit = 2e6) {
   const mp4 = join(out, `${name}.mp4`);
   const webm = join(out, `${name}.webm`);
-  for (let crf = 20; crf <= 34; crf += 2) {
+  for (let crf = 21; crf <= 34; crf += 2) {
     ffmpeg(
       ...input,
-      ...['-c:v', 'libx264', '-preset', 'veryslow', '-crf', crf, '-pix_fmt', 'yuv420p'],
+      ...['-c:v', 'libx264', '-preset', 'slow', '-crf', crf, '-pix_fmt', 'yuv420p'],
       ...['-r', FPS, '-an', '-movflags', '+faststart', mp4],
     );
     if (statSync(mp4).size < limit) break;
   }
-  for (let crf = 32; crf <= 50; crf += 3) {
+  for (let crf = 36; crf <= 52; crf += 3) {
     ffmpeg(
       ...input,
-      ...['-c:v', 'libvpx-vp9', '-b:v', 0, '-crf', crf, '-row-mt', 1, '-cpu-used', 2],
+      ...['-c:v', 'libvpx-vp9', '-b:v', 0, '-crf', crf, '-row-mt', 1, '-cpu-used', 3],
       ...['-pix_fmt', 'yuv420p', '-r', FPS, '-an', webm],
     );
     if (statSync(webm).size < limit) break;
@@ -494,7 +494,7 @@ function site() {
   }
   poster(join(out, 'wedding-master.mp4'), 0.2, 'paint-event');
   const reel = cuts.slice(0, -1);
-  melt(reel, [], '', ['-crf', 25, '-preset', 'veryslow'], join(media, 'paint-world.mp4'));
+  melt(reel, [], '', ['-crf', 25, '-preset', 'slow'], join(media, 'paint-world.mp4'));
   poster(join(out, 'living-art-master.mp4'), 12.6, 'paint-world');
 }
 function poster(film, at, name) {
