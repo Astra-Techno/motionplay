@@ -27,6 +27,8 @@ export interface Limits {
   readonly alive: number;
   /** Points kept to paint the artwork again (replay, large export). */
   readonly points: number;
+  /** Brushes leave their finest parts out. */
+  readonly simple?: boolean;
 }
 
 type Entry =
@@ -83,6 +85,8 @@ export class Painting {
   size: CanvasSize;
   private readonly turnData = new Float32Array(MOST_COPIES * 4);
   private now = 0;
+  /** The background is white: brushes that would vanish on it draw darker. */
+  onLight = false;
   /** `shown` differs from `still`. */
   private mixed = true;
   /** Grows with every change of what is kept. */
@@ -471,6 +475,9 @@ export class Painting {
         e.setFloat4('ends', from, from + view.length, taper, (start ? 1 : 0) + (end ? 2 : 0));
         e.setFloat('seed', (style.seed * 0.618) % 1);
         e.setFloat('beauty', style.effects ? 1 : 0);
+        e.setFloat('unit', view.unit);
+        e.setFloat('rich', this.o.limits().simple ? 0 : 1);
+        e.setFloat('onLight', this.onLight ? 1 : 0);
         e.setTexture('noiseMap', this.o.noise);
       });
     }

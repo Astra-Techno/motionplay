@@ -33,10 +33,10 @@ const REVEAL = 3.4;
 
 /** What each level of detail can afford. */
 const budgets = [
-  { undo: 14, alive: 5, points: 90_000, sparks: 260, bloom: 0.55 },
-  { undo: 22, alive: 26, points: 160_000, sparks: 700, bloom: 0.8 },
-  { undo: 30, alive: 70, points: 300_000, sparks: 1600, bloom: 0.9 },
-  { undo: 40, alive: 160, points: 500_000, sparks: 3000, bloom: 0.95 },
+  { undo: 14, alive: 5, points: 90_000, sparks: 260, bloom: 0.55, simple: true },
+  { undo: 22, alive: 26, points: 160_000, sparks: 700, bloom: 0.8, simple: false },
+  { undo: 30, alive: 70, points: 300_000, sparks: 1600, bloom: 0.9, simple: false },
+  { undo: 40, alive: 160, points: 500_000, sparks: 3000, bloom: 0.95, simple: false },
 ] as const;
 
 /** One brush in the air: a hand, or a finger or mouse on the picture. */
@@ -552,6 +552,7 @@ export default defineGame({
       display.bright = 0.06 + 0.94 * rise;
       display.alive = settings.calmMotion ? 0 : tools.effects ? 1 : 0.35;
       display.onLight = ground.isLight ? 1 : 0;
+      painting.onLight = ground.isLight;
       ground.calm = settings.calmMotion ? 0 : 1;
       ground.dim = view.screen === 'finish' ? 0.35 + 0.65 * rise : 1;
       ground.frame(now, dt);

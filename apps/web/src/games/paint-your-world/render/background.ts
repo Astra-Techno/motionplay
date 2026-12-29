@@ -17,6 +17,7 @@ const shell = (glsl: string): string => `precision highp float; varying vec2 vUV
 uniform sampler2D noiseMap; uniform float aspect;
 vec4 noise(vec2 p) { return texture2D(noiseMap, p); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float fbm(vec2 p) { return noise(p).r * .55 + noise(p * 2.13 + .37).g * .28 + noise(p * 4.37 + .71).r * .17; }
 /* p: 0 in the middle, 1 at the top edge; a: how much of the movement reaches this place. */
 vec4 ground(vec2 p, vec2 uv) { ${glsl} }
 void main() {
@@ -42,16 +43,19 @@ vec3 look(sampler2D map, float kind) {
     float tw = texture2D(noiseMap, p * 3.1 + vec2(now * .013, -now * .009)).g;
     moving = (tw - .5) * 1.3;
   } else if (kind > 1.5) {
-    float a = texture2D(noiseMap, p * .6 + vec2(now * .012, now * .007)).b;
-    float b = texture2D(noiseMap, p * .53 - vec2(now * .009, now * .011)).b;
-    moving = kind < 2.5 ? a * b * 1.5 : (a - .3) * .5;
+    vec4 a = texture2D(noiseMap, p * .6 + vec2(now * .012, now * .007));
+    vec4 b = texture2D(noiseMap, p * .53 - vec2(now * .009, now * .011));
+    // Nets of light in water; everywhere else soft light that comes and goes.
+    moving = kind < 2.5 ? a.b * b.b * 1.5 : (a.r * .6 + b.g * .6 - .6) * .8;
   }
   return c.rgb * (1. + moving * c.a * calm);
 }
 void main() {
   vec3 c = look(still, kind);
   if (turn < 1.) c = mix(look(before, beforeKind), c, smoothstep(0., 1., turn));
-  gl_FragColor = vec4(c * dim, 1.);
+  // Less than one step of noise, so that dark gradients show no bands.
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  gl_FragColor = vec4(c * dim + (grain - .5) / 255., 1.);
 }`;
 
 export class Background {
