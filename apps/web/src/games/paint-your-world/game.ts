@@ -5,7 +5,9 @@ import { AimGlide, defineGame, exhibition, type BodySide } from '@mp/game-kit';
 import PaintHUD from './PaintHUD.vue';
 import atlasUrl from './art/atlas.webp';
 import atlasSmallUrl from './art/atlas-small.webp';
+import { StudioSound } from './audio/sound';
 import { brushOf, brushes } from './brushes';
+import { Moti } from './moti/moti';
 import { Demo } from './core/demo';
 import { CircleFinder, Hold, PenControl, Still } from './core/gestures';
 import { HandsReader, ReachFinder, noHands, reachBoxes, sides } from './core/hands';
@@ -151,6 +153,10 @@ export default defineGame({
     const emitters = { left: emitter('left'), right: emitter('right') };
     const demo = new Demo(game.random);
     let demoDrawing: Drawing | null = null;
+    const sound = new StudioSound(game);
+    const moti = new Moti(game);
+    /** Seconds painted in this picture, for Moti. */
+    let painted = 0;
     let finder: ReachFinder | null = null;
     let stretch = 1;
     let reveal = 1;
@@ -199,6 +205,17 @@ export default defineGame({
         painting: down,
         stillMs: stills[e.side].update(x, y, dt * 1000),
       };
+      sound.hand(
+        {
+          side: e.side,
+          painting: down && !tools.erase,
+          x: x / size.x,
+          y: y / size.y,
+          pace: Math.hypot(e.vx, e.vy),
+          voice: brushOf(tools.brush).voice,
+        },
+        now,
+      );
       const own = !tools.erase && run.hand?.(hand, dt) === true;
       if (!down || own) {
         lift(e);
@@ -208,7 +225,11 @@ export default defineGame({
       e.drawing ??= painting.begin(styleFor(e));
       if (!painting.move(e.drawing, x, y, 0, now)) e.drawing = null;
       const round = circles[e.side].add(x, y, now * 1000);
-      if (round && !tools.erase) run.circle?.(round, e.side);
+      if (round && !tools.erase) {
+        run.circle?.(round, e.side);
+        sound.moment('circle');
+        moti.moment('circle');
+      }
       if (e.drawing && !tools.erase) fly(e, dx, dy);
     }
     function fly(e: Emitter, dx: number, dy: number): void {
@@ -316,31 +337,42 @@ export default defineGame({
         endDemo();
         tools.mode = mode;
         setMode();
+        painted = 0;
         go('create');
+        sound.moment('start');
+        moti.moment('start');
       },
       openMenu() {
         if (view.screen !== 'create' || view.panel) return;
         liftAll();
         view.panel = 'tools';
-        game.playSound('tick', { volume: 0.25, rate: 1.4 });
+        sound.moment('open');
       },
       closeMenu() {
         if (!view.panel) return;
         view.panel = null;
         pens.rest(600);
+        sound.moment('close');
       },
       undo() {
         liftAll();
         if (!run.undo?.()) painting.undo(now);
+        sound.moment('undo');
       },
-      redo: () => void painting.redo(),
+      redo() {
+        painting.redo();
+        sound.moment('redo');
+      },
       clear() {
+        sound.moment('clear');
         painting.clear(now);
         run.clear?.();
         act.closeMenu();
       },
       finish() {
         go('finish');
+        sound.moment('reveal');
+        moti.moment('finish');
         game.finish();
       },
       again() {
@@ -366,6 +398,8 @@ export default defineGame({
             game,
           });
           view.saved = saved;
+          sound.moment('save');
+          moti.moment('save');
         } finally {
           view.saving = false;
         }
@@ -374,7 +408,7 @@ export default defineGame({
         finder = new ReachFinder();
         view.reach = 0;
       },
-    } satisfies typeof act);
+    } satisfies Partial<typeof act>);
 
     /** The kit starts afresh: another visitor, or "Start again". */
     game.onRoundStart(() => {
@@ -498,6 +532,17 @@ export default defineGame({
         }
       } else ground.set(tools.background);
 
+      if (creating) {
+        const [l, r] = [emitters.left.drawing, emitters.right.drawing];
+        const before = painted;
+        if (l || r) painted += dt;
+        if (before === 0 && painted > 0) moti.moment('first');
+        if (l && r) moti.moment('both');
+        if (Math.floor(painted / 20) > Math.floor(before / 20)) moti.moment('praise');
+        if (view.lost) moti.moment('lost');
+      }
+      sound.frame(now, dt, tools, creating);
+      moti.frame(dt);
       run.frame?.(now, dt);
       if (view.screen === 'finish') reveal = Math.min(1, reveal + dt / REVEAL);
       else reveal = 1;
@@ -544,6 +589,8 @@ export default defineGame({
       Object.assign(act, idleActs);
       Object.assign(view, { screen: 'welcome', panel: null, previews: {}, reach: null, note: '' });
       run.dispose?.();
+      sound.dispose();
+      moti.dispose();
       dropLayers();
       display.dispose();
       ground.dispose();

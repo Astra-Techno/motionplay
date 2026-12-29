@@ -8,6 +8,8 @@ import type { Painting } from './render/painting';
 import type { Picture, Press } from './render/press';
 import type { Sparks } from './render/sparks';
 import type { Tools } from './state';
+import { galaxyCreator } from './galaxy';
+import { living } from './living';
 
 /** A hand on the canvas, in the stage's units. */
 export interface Hand {
@@ -112,6 +114,8 @@ export const modes: readonly ModeDefinition[] = [
     line: { en: 'Your studio, your rules', ta: 'உங்கள் விருப்பம் போல வரையுங்கள்' },
     start: { brush: 'neon', palette: 'auto', background: 'blue', symmetry: 'none' },
   },
+  living,
+  galaxyCreator,
   {
     id: 'symmetry',
     name: { en: 'Magic Symmetry', ta: 'மாயக் கோலம்' },

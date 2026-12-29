@@ -199,6 +199,17 @@ export const view = reactive({
   lessonDone: 0,
   saving: false,
   saved: '',
+  /** What Moti says right now. */
+  moti: '',
+  /** The film of this painting. */
+  film: {
+    state: 'idle' as 'idle' | 'making' | 'ready' | 'unsupported' | 'failed',
+    progress: 0,
+    seconds: 0,
+    url: '',
+  },
+  /** The gallery picture that paints itself again. */
+  replaying: null as string | null,
 });
 
 /** A hand or a pointer on the screen, in CSS pixels. Read every frame, so it is not reactive. */
@@ -221,6 +232,13 @@ const nowhere = (): Pointer => ({
 });
 export const pointers: Record<BodySide, Pointer> = { left: nowhere(), right: nowhere() };
 
+export interface PictureOptions {
+  /** With the studio's name in the corner. */
+  readonly signed?: boolean;
+  /** Twice the size where the device can. */
+  readonly large?: boolean;
+}
+
 /** What the buttons do; the game fills it in while it runs. */
 export interface Acts {
   go(screen: Screen): void;
@@ -233,7 +251,16 @@ export interface Acts {
   clear(): void;
   finish(): void;
   again(): void;
-  savePicture(format: 'png' | 'jpeg'): void;
+  savePicture(format: 'png' | 'jpeg', options?: PictureOptions): void;
+  /** Into the gallery of this device. */
+  keep(): void;
+  /** A film of how it was painted, squeezed into so many seconds; 'all' takes as long as it took. */
+  makeFilm(seconds: 15 | 30 | 60 | 'all'): void;
+  saveFilm(): void;
+  /** A gallery picture, once more: to the device's downloads, or painting itself again. */
+  download(id: string): void;
+  replay(id: string): void;
+  stopReplay(): void;
   findReach(): void;
 }
 const nothing = (): void => undefined;
@@ -248,6 +275,12 @@ export const idleActs: Acts = {
   finish: nothing,
   again: nothing,
   savePicture: nothing,
+  keep: nothing,
+  makeFilm: nothing,
+  saveFilm: nothing,
+  download: nothing,
+  replay: nothing,
+  stopReplay: nothing,
   findReach: nothing,
 };
 export const act: Acts = { ...idleActs };
