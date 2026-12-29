@@ -62,6 +62,8 @@ export class Bed {
       readonly scenery: () => Scenery;
       readonly mirror: () => Tone | undefined;
       readonly fog: () => Tone;
+      /** How dark it is down between the stems. */
+      readonly foot: () => number;
     },
   ) {
     this.batches = Array.from({ length: o.batches }, () => ({
@@ -283,8 +285,9 @@ export class Bed {
   private stamp(sheaf: Sheaf, kept: boolean, dim = 1): void {
     const mirror = this.o.mirror();
     const fog = this.o.fog();
-    if (mirror) this.pen.quads(sheaf.shape, { kept, mirror, fog, dim });
-    this.pen.quads(sheaf.shape, { kept, fog, dim });
+    const foot = this.o.foot();
+    if (mirror) this.pen.quads(sheaf.shape, { kept, mirror, fog, dim, foot });
+    this.pen.quads(sheaf.shape, { kept, fog, dim, foot });
   }
   /** Inside `press.into`. */
   draw(): void {

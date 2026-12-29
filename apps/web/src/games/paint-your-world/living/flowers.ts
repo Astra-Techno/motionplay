@@ -80,10 +80,12 @@ export function bloom(
   }
   q.gain = 1.05 + 0.35 * look.glow;
   q.cell = cell;
-  const outer = pale ? lighter(own, 0.62) : own;
+  const outer = pale ? lighter(own, 0.4) : own;
   const inner = pale ? own : lighter(own, 0.42);
   q.tint(outer, inner, gold);
-  q.stamp(x, y, size, size, turn);
+  // Not every one looks straight at us.
+  const flat = cell === 10 ? 1 : 0.74 + random() * 0.26;
+  q.stamp(x, y, size, size, turn, flat);
   if (look.glow > 0.4) {
     q.light = 1;
     q.cell = 0;
@@ -176,6 +178,36 @@ export function growFlower(q: Quads, look: FlowerLook, at: FlowerAt): void {
       0.05,
       random() < 0.3 ? 18 : 17,
     );
+  }
+  // Small ones that come with it, so that it does not stand alone.
+  const friends = at.rich > 0.4 ? 2 + Math.floor(random() * 3 * at.rich) : 1;
+  for (let i = 0; i < friends; i++) {
+    const side = i % 2 ? 1 : -1;
+    const [fx, fy] = [x + side * (0.18 + random() * 0.5) * size, y + (random() - 0.6) * 0.12];
+    const up = (0.28 + random() * 0.5) * Math.min(1, tall * 0.8) * size;
+    const top: [number, number] = [fx + side * random() * 0.16, fy + up];
+    const from = birth + 0.5 + random() * 0.8;
+    q.cell = STEM;
+    q.light = q.sway = 0;
+    q.alpha = q.gain = 1;
+    q.birth = from;
+    q.grow = 0.5;
+    q.tint(tone, look.greenDark, lighter(tone, 0.2));
+    q.limb(
+      curve([fx, fy], [fx, fy + up * 0.6], top, 3, [0.018 * size, 0.01 * size], [from, from + 0.6]),
+      bend,
+    );
+    leafAt(q, fx, fy, 0.19 * size, side * 0.9, look.greenDark, from + 0.2, 0.04);
+    leafAt(q, fx, fy, 0.16 * size, side * -0.7, tone, from + 0.3, 0.04);
+    const kin = turned(mixed(at.colour, [1, 0.9, 0.75], random() * 0.5), (random() - 0.5) * 0.12);
+    q.cell = [13, 11, 9][Math.floor(random() * 3)]!;
+    q.sway = 0.4;
+    q.flex = bend(top[1]);
+    q.birth = from + 0.6;
+    q.grow = 1;
+    q.tint(kin, lighter(kin, 0.4), gold);
+    const s = (0.085 + random() * 0.055) * size;
+    q.stamp(top[0], top[1], s, s, random() * 6, 0.7 + random() * 0.3);
   }
   // Side stems with smaller flowers, behind the first.
   const sides = tall > 0.9 ? 1 + Math.floor(random() * (tall > 1.7 ? 2.6 : 1.7)) : 0;
@@ -503,9 +535,12 @@ export function growStream(
     return {
       x,
       y,
+      // It springs from nothing and runs out thin.
       w:
         at.size *
-        (0.12 + 0.2 * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.1))))),
+        0.3 *
+        Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, 0.72))), 0.7) *
+        (0.82 + 0.18 * Math.sin(i * 0.9 + at.seed)),
       t: at.birth + u * 0.35,
     };
   });
@@ -515,16 +550,16 @@ export function growStream(
   // The light that water throws around.
   q.light = 1;
   q.cell = 0;
-  q.gain = 0.12;
+  q.gain = 0.07;
   q.tint(at.colour, at.colour, lighter(at.colour, 0.4));
   q.flex = 0.05;
   q.grow = 1.2;
   for (let i = 0; i < n; i += 3) q.stamp(line[i]!.x, line[i]!.y, at.size * 1.1, at.size * 1.1);
-  q.light = 0.12;
-  q.gain = 1.1;
+  q.light = 0.25;
+  q.gain = 1;
   q.cell = STREAM;
   q.grow = 0.7;
-  q.tint(lighter(at.colour, 0.1), darker(at.colour, 0.62), [0.85, 0.97, 1]);
+  q.tint(lighter(at.colour, 0.1), darker(at.colour, 0.72), [0.75, 0.93, 1]);
   q.limb(line, () => 0.05, random() * 9);
   // Drops that ride along its edges.
   q.light = 0;

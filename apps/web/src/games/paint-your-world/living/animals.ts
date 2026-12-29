@@ -42,7 +42,7 @@ export function butterfly(q: Quads, b: Being, unit: number, now: number, calm: b
   const here = Flock.presence(b);
   if (here <= 0) return;
   const [cell, tint] = wings[b.look % wings.length]!;
-  const s = 0.4 * unit * b.size * (0.72 + 0.4 * b.near) * (0.6 + 0.4 * here);
+  const s = 0.34 * unit * b.size * (0.72 + 0.4 * b.near) * (0.6 + 0.4 * here);
   const beat = b.age * (calm ? 8 : 14) + b.look;
   // A few beats, then it glides.
   const glide = 0.5 + 0.5 * Math.sin(b.age * 1.7 + b.look);
@@ -121,9 +121,9 @@ export function koi(q: Quads, b: Being, unit: number, now: number, far: number, 
   q.alpha = 0.34 * here;
   q.tint(...dark);
   q.stamp(b.x + s * 0.12, b.y - s * 0.24, s * 0.96, s * 0.96, turn, flat);
-  const deep = 0.14 + 0.24 * far;
-  q.alpha = 0.95 * here;
-  q.gain = 1.1;
+  const deep = 0.06 + 0.24 * far;
+  q.alpha = 0.97 * here;
+  q.gain = 1.22;
   q.tint(mixed(tint[0], sea, deep), mixed(tint[1], sea, deep), mixed(tint[2], sea, deep));
   q.stamp(b.x, b.y, s, s, turn, flat);
   q.warp = 0;

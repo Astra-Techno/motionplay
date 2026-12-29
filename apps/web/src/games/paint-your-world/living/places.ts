@@ -87,10 +87,10 @@ const forestTree: TreeLook = {
   bark: [c(0.34, 0.3, 0.22), c(0.035, 0.05, 0.05), c(0.95, 0.85, 0.5)],
   leaves: {
     cells: [16, 16, 17],
-    size: 0.048,
-    lit: c(0.62, 0.86, 0.34),
-    dark: c(0.03, 0.2, 0.16),
-    count: 210,
+    size: 0.037,
+    lit: c(0.6, 0.84, 0.34),
+    dark: c(0.02, 0.16, 0.13),
+    count: 330,
   },
 };
 const glowTree: TreeLook = {
@@ -316,22 +316,24 @@ function corners(
   size: readonly [number, number],
   where: readonly (readonly [x: number, y: number, rx: number, ry: number])[],
 ): void {
-  d.quads('frame', [0, 0, 0, 0], (q, random) => {
+  d.quads('frame', [dark[0] * 0.6, dark[1] * 0.6, dark[2] * 0.6, 0.7], (q, random) => {
     q.light = q.sway = q.warp = 0;
     q.alpha = q.gain = 1;
     q.birth = 0;
     q.grow = 0.01;
     for (const [x, y, rx, ry] of where)
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < 36; i++) {
         const tone = mixed(darker(dark, 0.6), dark, random());
-        q.cell = cells[Math.floor(random() * cells.length)]!;
+        const cell = cells[Math.floor(random() * cells.length)]!;
+        q.cell = cell;
         q.tint(tone, lighter(tone, 0.05), lighter(tone, 0.1));
         const [px, py] = [random() * 2 - 1, random() * 2 - 1];
-        const s = (size[0] + (size[1] - size[0]) * random()) * d.unit;
+        const s = (size[0] + (size[1] - size[0]) * random()) * d.unit * 0.72;
         const at = [(x + px * rx) * d.size.x, (y + py * ry) * d.size.y] as const;
         // Towards the middle of the picture.
         const turn = Math.atan2(at[0], -at[1]) + (random() - 0.5) * 1.6;
-        q.stamp(at[0], at[1], s, s, turn, 1, -1, 1, 0.4);
+        // A broad leaf this close would be a dark patch: slim ones.
+        q.stamp(at[0], at[1], s * (cell === 16 ? 0.5 : 0.85), s, turn, 1, -1, 1, 0.4);
       }
   });
 }

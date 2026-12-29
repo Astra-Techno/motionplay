@@ -127,6 +127,7 @@ export function growLiving(context: ModeContext): ModeRun {
     mirror: () =>
       scenery.place.koi && !isBare ? [1, scenery.land.water!.top, 0.8, 0.26] : undefined,
     fog: () => [...scenery.place.fog, isBare ? 0 : 0.1],
+    foot: () => (isBare ? 0 : 0.7),
   });
   const flowers = new Bed(pen, scratch, builder, {
     ...{ batches: 14, quads: 560, largest: 280 },
@@ -134,6 +135,7 @@ export function growLiving(context: ModeContext): ModeRun {
     scenery: () => scenery,
     mirror: () => undefined,
     fog: () => [...scenery.place.fog, isBare ? 0 : 0.03],
+    foot: () => (isBare || scenery.place.flowerKind === 'lily' ? 0 : 1),
   });
   const memory = new Memory();
   /** Strokes that were there when the last thing was made: undo goes backwards in time. */
@@ -468,8 +470,9 @@ export function growLiving(context: ModeContext): ModeRun {
     // Who lives here changes; whoever was called stays, as an animal of this place.
     for (const flock of flocks)
       for (const b of flock.beings)
-        if (b.alive && b.leaving < 0) {
-          if (!b.group || b.kind === 'koi') b.leaving = 0;
+        if (b.alive) {
+          if (!b.group || b.kind === 'koi')
+            b.alive = false; // it is dark just now
           else if (b.kind !== 'firefly') b.kind = place.flyers;
         }
     if (isBare) return;

@@ -86,7 +86,10 @@ export function writePlant(q: Quads, s: Scenery, p: Plant): void {
   const size = scaleOf(s, p);
   const { seed, birth } = p;
   if (p.way) {
-    const way = p.way.map(([u, w]) => [u * s.size.x, w * s.size.y] as const);
+    const way = smoothWay(
+      p.way.map(([u, w]) => [u * s.size.x, w * s.size.y] as const),
+      p.kind === 'garland' ? 0.44 * unit : 0.2,
+    );
     if (p.kind === 'garland')
       growGarland(q, place.flower, way, { size: unit, seed, birth, rich, colour: colourOf(s, p) });
     else growStream(q, way, { size: unit, seed, birth, colour: p.colour ?? place.stream });
@@ -104,6 +107,51 @@ export function writePlant(q: Quads, s: Scenery, p: Plant): void {
   if (place.flowerKind === 'lily') growLily(q, place.flower, at);
   else if (place.flowerKind === 'anemone') growAnemone(q, at);
   else growFlower(q, place.flower, at);
+}
+
+/**
+ * A soft line through these points, with a point about every `step`: hands are seen only a few
+ * times a second, and nothing that grows has corners.
+ */
+export function smoothWay(
+  way: readonly (readonly [number, number])[],
+  step: number,
+): [number, number][] {
+  const n = way.length;
+  if (n < 2) return way.map(([x, y]) => [x, y]);
+  const at = (i: number): readonly [number, number] => way[Math.max(0, Math.min(n - 1, i))]!;
+  const fine: [number, number][] = [];
+  for (let i = 0; i < n - 1; i++)
+    for (let k = 0; k < 8; k++) {
+      const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+      const u = k / 8;
+      const blend = (p: 0 | 1): number =>
+        0.5 *
+        (2 * b[p] +
+          (c[p] - a[p]) * u +
+          (2 * a[p] - 5 * b[p] + 4 * c[p] - d[p]) * u * u +
+          (3 * b[p] - a[p] - 3 * c[p] + d[p]) * u * u * u);
+      fine.push([blend(0), blend(1)]);
+    }
+  fine.push([at(n)[0], at(n)[1]]);
+  let long = 0;
+  for (let i = 1; i < fine.length; i++)
+    long += Math.hypot(fine[i]![0] - fine[i - 1]![0], fine[i]![1] - fine[i - 1]![1]);
+  const pieces = Math.max(2, Math.min(48, Math.round(long / step)));
+  const out: [number, number][] = [fine[0]!];
+  let [gone, next] = [0, long / pieces];
+  for (let i = 1; i < fine.length && out.length < pieces; i++) {
+    const [p, q] = [fine[i - 1]!, fine[i]!];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    while (l > 0 && gone + l >= next && out.length < pieces) {
+      const u = (next - gone) / l;
+      out.push([p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]);
+      next = (out.length * long) / pieces;
+    }
+    gone += l;
+  }
+  out.push(fine[fine.length - 1]!);
+  return out;
 }
 
 /** Does a round eraser touch it? */

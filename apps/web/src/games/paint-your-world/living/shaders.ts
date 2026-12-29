@@ -65,14 +65,14 @@ void main() {
   if (mirror.x > .5) p = vec2(p.x + .05 * sin(p.y * 5. + now * 1.1) * min(1., abs(p.y - mirror.y)), mirror.y - (p.y - mirror.y) * mirror.z);
   gl_Position = view * vec4(p + slide, 0., 1.);
   vAt = vec4(aOff.zw, age, k);
-  vForm = aForm; vMore = aMore;
+  vForm = aForm; vForm.z = aAt.z; vMore = aMore;
   if (aForm.x > -.5) vMore.w *= smoothstep(0., .22, k);
   if (mirror.x > .5) vMore.w *= mirror.w;
   vA = aA; vB = aB; vC = aC;
 }`,
   fragment: `precision highp float;
 varying vec4 vAt; varying vec4 vForm; varying vec4 vMore; varying vec3 vA; varying vec3 vB; varying vec3 vC; varying vec3 vLamp;
-uniform sampler2D atlas; uniform sampler2D noiseMap; uniform float now; uniform vec3 sun; uniform vec4 fog; uniform float dim;
+uniform sampler2D atlas; uniform sampler2D noiseMap; uniform float now; uniform vec3 sun; uniform vec4 fog; uniform float dim; uniform float foot;
 vec2 cellAt(float cell, vec2 at) {
   float col = mod(cell, 8.); float row = floor(cell / 8. + .001);
   return (vec2(col, row) + .5 + vec2(at.x, -at.y) * .49) / 8.;
@@ -107,14 +107,15 @@ void main() {
       c = mix(vB, vA, lit);
       c += vC * pow(max(0., up - .25), 6.) * .35;
     } else if (vForm.x > -3.5) {
-      // Water that runs along its way.
+      // Water that runs along its way: clear in the middle, threads of light, foam at the edges.
       float s = at.y;
-      float n = texture2D(noiseMap, vec2(side * .16 + s * .015, s * .10 - now * .085)).r;
-      float m = texture2D(noiseMap, vec2(side * .30 - s * .02, s * .22 - now * .15)).b;
-      float foam = smoothstep(.55, 1., abs(side) + n * .25);
-      c = mix(vB, vA, .25 + .75 * n * up);
-      c += vC * (m * 1.1 * up + foam * .55 + pow(max(0., 1. - abs(side + .35) * 3.), 2.) * .5 * n);
-      a *= .62 + .3 * max(foam, m);
+      float n = texture2D(noiseMap, vec2(side * .13 + s * .015, s * .055 - now * .060)).r;
+      float m = texture2D(noiseMap, vec2(side * .42 - s * .02 + n * .10, s * .070 - now * .105)).b;
+      float t = texture2D(noiseMap, vec2(side * .90 + n * .22, s * .045 - now * .085)).g;
+      float thread = smoothstep(.56, .80, t) * up; float foam = smoothstep(.62, 1., abs(side) + (m - .5) * .7);
+      c = mix(vB, vA, .10 + .75 * n * up);
+      c += vC * (thread * .55 + foam * .30 + smoothstep(.62, .9, m) * .35 * up);
+      a *= (1. - smoothstep(.55 + .35 * n, 1., abs(side))) * (.40 + .30 * up + .35 * max(thread, foam));
     } else {
       float dots = texture2D(noiseMap, vec2(side * .22, at.y * .30)).g;
       c = mix(vB, vA, lit) * (.75 + .55 * dots);
@@ -125,7 +126,9 @@ void main() {
   a *= vMore.w;
   c *= 1. + vLamp * 1.5;
   c += vLamp * .10;
-  c = mix(c, fog.rgb, fog.a);
+  // Down between the stems it is darker, and takes the colour of the air.
+  float low = foot * (1. - smoothstep(0., .22, vForm.z)) * (1. - vForm.w);
+  c = mix(c * (1. - .55 * low), fog.rgb, fog.a + .16 * low);
   gl_FragColor = vec4(c * a * vMore.x, a * (1. - vForm.w)) * dim;
 }`,
   attributes: quadLayout.map(([name]) => name),
@@ -141,6 +144,7 @@ void main() {
     'sun',
     'fog',
     'dim',
+    'foot',
   ],
   samplers: ['atlas', 'noiseMap'],
 };
