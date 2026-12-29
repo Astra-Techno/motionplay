@@ -1039,3 +1039,143 @@ Made by `npm run voice:manifest`. One recording for each set; the number of a li
 748. Yes! We sit on a chair! _(excited)_
 749. Where do we read stories? _(curious)_
 750. Yes! We read stories in a book! _(excited)_
+
+## Set 97: Paint Your World, Tamil
+
+751. வணக்கம்! வாங்க, அழகா ஒண்ணு வரையலாம். _(warm)_
+752. நான் மோத்தி. இன்னைக்கு உங்க கைதான் பிரஷ்! _(warm)_
+753. கையை அசைங்க போதும். கேன்வாஸ் முழுக்க உங்களுக்குத்தான். _(warm)_
+754. கேன்வாஸை உங்களுக்காகவே காலியா வெச்சிருக்கேன். ரெண்டே தடவைதான் எட்டிப் பார்த்தேன்! _(funny)_
+755. மெதுவா பண்ணுங்க. இங்க எல்லா கோடும் அழகுதான். _(calm)_
+756. இங்க நீங்க வரையறது எல்லாம் உயிரோட வரும். பாருங்க! _(excited)_
+757. வானம் முழுக்க காலியா இருக்கு. நட்சத்திரங்களால நிரப்பலாமா! _(excited)_
+758. ஒரே ஒரு கோடு போடுங்க, முழு கோலமே மலரும். _(warm)_
+
+## Set 98: Paint Your World, Tamil
+
+759. இன்னைக்கு கொண்டாட்டம்! காத்துக்கே கலர் அடிக்கலாம் வாங்க. _(excited)_
+760. அட, பாருங்க! நீங்க மேஜிக் பண்றீங்க. _(excited)_
+761. உங்க கையில இருந்து ஒளி வருதே! _(excited)_
+762. காலையில இருந்து நானும் கை ஆட்டுறேன். உங்க பேச்சைத்தான் கேக்குது! _(funny)_
+763. ரெண்டு கையும் சேர்ந்து என்ன அழகா இருக்கு! _(warm)_
+764. ஒரே நேரத்துல ரெண்டு கையா! எனக்கு அதுக்கு நாலு கால் வேணும். _(funny)_
+765. இரண்டு கையையும் பயன்படுத்திப் பாருங்க! _(encouraging)_
+766. இன்னொரு கையும் வரையும். அதுக்கும் தனி ஒளி இருக்கு. _(encouraging)_
+
+## Set 99: Paint Your World, Tamil
+
+767. ரொம்ப அழகா இருக்கு. _(warm)_
+768. அடடா! என்ன அழகா இருக்கு! _(excited)_
+769. செம்ம கலர்ஃபுல்லா இருக்கு! _(excited)_
+770. நீங்க ஒரு பெரிய ஆர்ட்டிஸ்ட் போல! _(warm)_
+771. இதை மணிக்கணக்கா பார்த்துட்டே இருக்கலாம். _(warm)_
+772. இது மட்டும் என் வீட்டு சுவத்துல இருந்தா, நான் வெளியவே வர மாட்டேன்! _(funny)_
+773. வானவில்லே வந்து நோட்ஸ் எடுக்குது பாருங்க! _(funny)_
+774. கண்ண மூடித் திறக்கறதுக்குள்ள இன்னும் அழகாயிடுச்சு. இனி நான் கண்ணையே மூட மாட்டேன்! _(funny)_
+
+## Set 100: Paint Your World, Tamil
+
+775. அப்படித்தான், மெதுவா, அழகா. _(calm)_
+776. ஒவ்வொரு அசைவும் ஒரு அழகை விட்டுட்டுப் போகுது. _(calm)_
+777. பாருங்க, உங்க தோட்டம் கண் விழிக்குது. _(warm)_
+778. இதெல்லாம் யார் வரைஞ்சதுன்னு பட்டாம்பூச்சி என்கிட்ட கேக்குது! _(funny)_
+779. உங்க பிரபஞ்சம் உயிர் பெறுது. _(excited)_
+780. எனக்கும் ஒரு குட்டி கிரகம் ஒதுக்கி வைங்க! _(funny)_
+781. ஒரே அசைவு, ஒரு கோலமே பூத்துடுச்சு! _(warm)_
+782. இந்தக் கோலத்துக்கு வாசல் ரொம்ப பெருசா வேணும் போல! _(funny)_
+
+## Set 101: Paint Your World, Tamil
+
+783. இப்பதான் கொண்டாட்டம் களை கட்டுது! _(excited)_
+784. இன்னும் கொஞ்சம் கலர் சேர்க்கலாமா? _(warm)_
+785. இன்னும் நிறைய பிரஷ் காத்துட்டு இருக்கு. மெனுவைத் திறந்து ஒண்ணு எடுங்க. _(encouraging)_
+786. அருமையான வட்டம்! _(warm)_
+787. எவ்ளோ வட்டமா இருக்கு! நிலாவே வந்து பாக்கணுமாம். _(funny)_
+788. எப்ப தோணுதோ, கையைத் தூக்கி வரைய ஆரம்பிங்க. _(calm)_
+789. கேன்வாஸ் காத்துட்டு இருக்கு. நானும்தான், பாப்கார்னோட! _(funny)_
+790. நீங்க எனக்குத் தெரியலையே. கேமரா முன்னாடி வாங்க, உங்க ஓவியம் பத்திரமா இருக்கு. _(calm)_
+
+## Set 102: Paint Your World, Tamil
+
+791. எங்க போயிட்டீங்க? நான் உங்க ஓவியத்துக்குக் காவல் இருக்கேன்! _(funny)_
+792. புதுசா வரைய கொஞ்சம் இடம் பண்ணலாம். _(calm)_
+793. பார்த்து, என்னையும் சேர்த்து அழிச்சிடாதீங்க! _(funny)_
+794. அற்புதமான படைப்பு! _(excited)_
+795. இதை நீங்களே உருவாக்கியிருக்கீங்க, வெறும் கையால! _(warm)_
+796. யாராவது சீக்கிரம் ஒரு தங்க ஃபிரேம் கொண்டு வாங்க. பெருசா! _(funny)_
+797. ஒரு நிமிஷம் நின்னு, நீங்க உருவாக்கினதைப் பாருங்க. _(calm)_
+798. உங்க ஓவியத்தை சேமிச்சாச்சு. _(warm)_
+
+## Set 103: Paint Your World, Tamil
+
+799. சேமிச்சாச்சு! எல்லாருக்கும் காட்டுங்க. பக்கத்து வீட்டுல நான் ஏற்கனவே சொல்லிட்டேன். _(funny)_
+
+## Set 104: Paint Your World, English
+
+800. Hello! Come, let us paint something beautiful. _(warm)_
+801. I am Moti. Your hands are the brushes today! _(warm)_
+802. Just move your hands. The canvas is all yours. _(warm)_
+803. I kept the whole canvas empty for you. I only looked at it twice! _(funny)_
+804. Take your time. Every line is welcome here. _(calm)_
+805. Whatever you paint here comes alive. Try it! _(excited)_
+806. A whole empty sky. Let us fill it with stars! _(excited)_
+807. Draw one line, and a whole kolam will bloom. _(warm)_
+
+## Set 105: Paint Your World, English
+
+808. It is a celebration! Let's colour the air. _(excited)_
+809. Look at that! You are creating magic. _(excited)_
+810. Light is coming out of your hand! _(excited)_
+811. I waved at the canvas all morning. It only listens to you! _(funny)_
+812. Two hands together. How lovely that looks! _(warm)_
+813. Both hands at once! I would need four paws for that. _(funny)_
+814. Try using both hands. _(encouraging)_
+815. Your other hand can paint too. It has its own light. _(encouraging)_
+
+## Set 106: Paint Your World, English
+
+816. That looks beautiful. _(warm)_
+817. Oh! How beautiful this is! _(excited)_
+818. So wonderfully colourful! _(excited)_
+819. You are quite the artist! _(warm)_
+820. I could look at this for hours. _(warm)_
+821. If this were on my wall, I would never leave home! _(funny)_
+822. Even the rainbow is taking notes! _(funny)_
+823. I blinked, and it became even prettier. I will not blink again! _(funny)_
+
+## Set 107: Paint Your World, English
+
+824. Soft and lovely, just like that. _(calm)_
+825. Every movement leaves something beautiful. _(calm)_
+826. See, your garden is waking up. _(warm)_
+827. The butterflies asked me who painted all this! _(funny)_
+828. Your universe is coming alive. _(excited)_
+829. Please keep one small planet for me! _(funny)_
+830. One movement, and a whole kolam blooms! _(warm)_
+831. A kolam like this needs a very big doorstep! _(funny)_
+
+## Set 108: Paint Your World, English
+
+832. Now it really feels like a celebration! _(excited)_
+833. Let's add a little colour. _(warm)_
+834. There are more brushes waiting for you. Open the menu and try one. _(encouraging)_
+835. A lovely circle! _(warm)_
+836. So round! The moon wants to see it. _(funny)_
+837. Whenever you like, just raise a hand and paint. _(calm)_
+838. The canvas is waiting. So am I, with popcorn! _(funny)_
+839. I cannot see you. Come back in front of the camera, your picture is safe. _(calm)_
+
+## Set 109: Paint Your World, English
+
+840. Where did you go? I am guarding your picture! _(funny)_
+841. Making a little space for something new. _(calm)_
+842. Careful, please do not rub me out! _(funny)_
+843. What a wonderful masterpiece! _(excited)_
+844. You made this, with nothing but your hands. _(warm)_
+845. Quick, somebody bring a golden frame. A big one! _(funny)_
+846. Take a moment and look at what you made. _(calm)_
+847. Your picture is saved. _(warm)_
+
+## Set 110: Paint Your World, English
+
+848. Saved! Now show it to everybody. I already told the neighbours. _(funny)_

@@ -26,9 +26,9 @@ test('the organiser sets up the show with a remote, and it is remembered', async
   await expect(page.getByTestId('event-name-input')).toHaveValue('StartupTN');
   await expect(page.getByTestId('rotate-skybound')).toHaveAttribute('aria-pressed', 'false');
   // The last game can't be taken out.
-  for (const id of ['wall-volley', 'cricket', 'brain-jump', 'dance-twin'])
+  for (const id of ['wall-volley', 'cricket', 'brain-jump', 'dance-twin', 'paint-your-world'])
     await page.getByTestId(`rotate-${id}`).click();
-  await expect(page.getByTestId('rotate-dance-twin')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('rotate-paint-your-world')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('one game follows the other while nobody plays', async ({ page }) => {

@@ -20,8 +20,8 @@
  *                {"t":"people","max"}         look for one person only: a slow device is quicker
  *                {"t":"view","on","side"?,"every"?}  camera pictures for the start screen; larger and
  *                                               more often for the studio (long side, ms between)
- *                {"t":"save","id","part","data","last","name","mime"}  a clip for the gallery, in
- *                                               parts of base64
+ *                {"t":"save","id","part","data","last","name","mime"}  a clip or a picture for
+ *                                               the gallery, in parts of base64
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
  *                {"t":"update","do"}            the Update button: look, lookNow, get, install, allow
  *                                               or stop (see update/words.ts and Updater.java)

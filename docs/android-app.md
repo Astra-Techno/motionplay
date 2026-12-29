@@ -49,6 +49,12 @@ Android debug key settings; it is not a secret), so a new build installs over th
 Builds made before 2026-12-23 09:00 UTC used a different key each time: uninstall such a
 build once before installing a newer one.
 
+Paint Your World has a workflow of its own, `.github/workflows/paint-your-world.yml`. Every push to
+its branch builds with `./gradlew -PpaintWorld`: **Paint Your World (test)**, with the id
+`com.astratechno.motionplay.paintworld.debug`, which sits beside MotionPlay. Its download is
+`motionplay-paint-your-world.apk` on the `android-paint-your-world` release page, and it writes to
+no other page.
+
 ## Using it
 
 1. Open MotionPlay and allow the camera.

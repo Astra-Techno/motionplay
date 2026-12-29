@@ -15,6 +15,8 @@ export default defineInfo({
   crowd: true,
   ownPicture: true,
   order: 3,
+  // Its own test app opens with it (.github/workflows/paint-your-world.yml).
+  featured: import.meta.env.VITE_FEATURED === 'paint-your-world',
   cover,
   coverSmall,
 });
