@@ -118,7 +118,8 @@ export class Maker implements Wishes {
 
   /** Where a thing is now, on its way as well. */
   placeOf(t: Thing, now = this.m.now()): V3 {
-    if ((t.kind === 'planet' || t.kind === 'comet') && t.orbit) return onOrbit(t.orbit, now - t.born);
+    if ((t.kind === 'planet' || t.kind === 'comet') && t.orbit)
+      return onOrbit(t.orbit, now - t.born);
     return t.at;
   }
   private nearest<K extends Thing['kind']>(
@@ -192,8 +193,15 @@ export class Maker implements Wishes {
   /** Small stars around a place, most of them tiny. */
   private scatter(x: number, y: number, n: number, spread: number, most: number): void {
     for (let i = 0; i < n; i++) {
-      const [r, turn] = [spread * Math.sqrt(-2 * Math.log(1 - this.random() * 0.96)), this.random() * 6.283];
-      const at = this.at(x + r * Math.cos(turn) * 0.7, y + r * Math.sin(turn) * 0.7, this.range(-3, 2.2));
+      const [r, turn] = [
+        spread * Math.sqrt(-2 * Math.log(1 - this.random() * 0.96)),
+        this.random() * 6.283,
+      ];
+      const at = this.at(
+        x + r * Math.cos(turn) * 0.7,
+        y + r * Math.sin(turn) * 0.7,
+        this.range(-3, 2.2),
+      );
       this.add({
         kind: 'dust',
         at,
@@ -476,7 +484,8 @@ export class Maker implements Wishes {
     const act = universe.lastAct;
     if (!act || act.kind !== 'make') return;
     for (const t of universe.things) {
-      if (t.act < act.id - 1 || t.way !== 'here' || (t.kind !== 'puff' && t.kind !== 'dust')) continue;
+      if (t.act < act.id - 1 || t.way !== 'here' || (t.kind !== 'puff' && t.kind !== 'dust'))
+        continue;
       if (now - t.born > 4.6) continue;
       const p = this.m.camera.project(t.at);
       if (Math.hypot(p.x - x, p.y - y) < radius * 1.45 + 0.5) universe.release(t, now);

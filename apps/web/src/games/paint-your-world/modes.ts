@@ -72,6 +72,10 @@ export interface ModeRun {
   clear?(): void;
   /** The mode's own things, before the brush strokes: true when one was taken back. */
   undo?(): boolean;
+  /** There is something of the mode's own to take back. */
+  canUndo?(): boolean;
+  /** False when the mode has made something: the picture can be saved and cleared. */
+  empty?(): boolean;
   dispose?(): void;
 }
 
@@ -81,11 +85,15 @@ export interface ElementDefinition {
   readonly name: { readonly en: string; readonly ta: string };
   /** Its cell in the atlas, for the menu. */
   readonly cell: number;
+  /** A small picture of its own, instead of the cell. */
+  readonly picture?: string;
 }
 /** A place of a mode; chosen in the background panel. */
 export interface PlaceDefinition {
   readonly id: string;
   readonly name: { readonly en: string; readonly ta: string };
+  /** A small picture of it. */
+  readonly picture?: string;
 }
 
 export interface ModeDefinition {

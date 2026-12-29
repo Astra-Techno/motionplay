@@ -95,10 +95,11 @@ export interface Burst extends Common {
   readonly kind: 'burst';
   readonly colour: RGB;
 }
-export type Thing =
-  Puff | Star | Dust | Planet | Comet | Rock | Belt | Link | Hole | Burst;
+export type Thing = Puff | Star | Dust | Planet | Comet | Rock | Belt | Link | Hole | Burst;
 export type Kind = Thing['kind'];
-type Fresh<T> = T extends Thing ? Omit<T, 'id' | 'act' | 'born' | 'way' | 'since' | 'held' | 'slot'> : never;
+type Fresh<T> = T extends Thing
+  ? Omit<T, 'id' | 'act' | 'born' | 'way' | 'since' | 'held' | 'slot'>
+  : never;
 export type NewThing = Fresh<Thing>;
 
 export type Counts = Readonly<Record<Kind, number>>;
@@ -433,8 +434,7 @@ export function anomaly(o: Orbit, t: number): number {
   if (!o.ecc) return mean;
   // Kepler's rule, close enough after a few steps.
   let e = mean + o.ecc * Math.sin(mean);
-  for (let i = 0; i < 4; i++)
-    e -= (e - o.ecc * Math.sin(e) - mean) / (1 - o.ecc * Math.cos(e));
+  for (let i = 0; i < 4; i++) e -= (e - o.ecc * Math.sin(e) - mean) / (1 - o.ecc * Math.cos(e));
   return e;
 }
 export function onOrbit(o: Orbit, t: number): [number, number, number] {

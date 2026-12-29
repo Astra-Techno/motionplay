@@ -12,15 +12,15 @@ float nearer(vec3 c) { return lens.x / max(1., lens.x - c.z); }
 vec4 onScreen(vec2 at) { return vec4(at * lens.yz, 0., 1.); }`;
 /**
  * How much of a thing is drawn. pick.x 0: as it is seen; 1: the share that goes into the far
- * picture in this frame; 2: all of what is there already, for movements from pick.y to pick.z.
+ * picture since pick.w; 2: what was there already at pick.w. Only movements from pick.y to pick.z.
  */
 const seen = `attribute vec4 aLife; uniform vec4 pick;
 float part(float grow) {
   float k = clamp((now - aLife.y) / abs(aLife.z), 0., 1.);
   if (pick.x < .5) return smoothstep(0., grow, now - aLife.x) * (1. - k);
   if (aLife.z < 0. || aLife.w < pick.y || aLife.w >= pick.z) return 0.;
-  if (pick.x < 1.5) return k - clamp((pick.w - aLife.y) / aLife.z, 0., 1.);
-  return step(1., k);
+  float before = clamp((pick.w - aLife.y) / aLife.z, 0., 1.);
+  return pick.x < 1.5 ? k - before : before;
 }
 const vec4 NOWHERE = vec4(2., 2., 2., 1.);`;
 const noise = `uniform sampler2D noiseMap;
@@ -114,12 +114,14 @@ export const starProgram = text(
   `${eye}
 attribute vec2 aCorner; attribute vec3 aPos; attribute vec3 aFrom; attribute vec3 aForm; attribute vec3 aCol;
 ${seen}
+uniform vec2 slice;
 varying vec2 vQ; varying vec4 vCol; varying vec4 vMore;
 void main() {
   float k = part(aForm.z > .5 ? .5 : .9);
   if (k <= 0.) { gl_Position = NOWHERE; return; }
   float age = pick.x < .5 ? now - aLife.x : 99.;
   vec3 e = toEye(mix(aFrom, aPos, 1. - exp(-age * 1.9)));
+  if (e.z < slice.x || e.z >= slice.y) { gl_Position = NOWHERE; return; }
   float wide = aForm.z > .5 ? 15. : 3.4;
   gl_Position = onScreen((e.xy + aCorner * aForm.x * wide) * nearer(e));
   vQ = aCorner * wide;
@@ -159,7 +161,7 @@ void main() {
   }
   gl_FragColor = vec4(c * gone * vCol.a, 0.);
 }`,
-  ['pick', 'glint'],
+  ['pick', 'glint', 'slice'],
 );
 
 // ---- Constellations
@@ -225,17 +227,20 @@ export const rockProgram = text(
   rockLayout,
   `${eye}
 attribute vec2 aCorner; attribute vec3 aPos; attribute vec3 aU; attribute vec3 aV; attribute vec4 aForm; attribute vec3 aCol;
-uniform vec3 sun;
+uniform vec3 sun; uniform vec2 slice;
 ${seen}
 varying vec2 vQ; varying vec3 vCol; varying vec3 vSun; varying vec2 vMore;
 void main() {
   float k = part(1.2);
   if (k <= 0.) { gl_Position = NOWHERE; return; }
-  float a = aForm.z + aForm.w * (now - aLife.x);
+  // Stones cover what is behind them: the share grows over what the far picture has already.
+  if (pick.x > .5 && pick.x < 1.5) k /= max(.001, 1. - clamp((pick.w - aLife.y) / aLife.z, 0., 1.));
+  float a = aForm.z + aForm.w * ((pick.x < .5 ? now : aLife.y + aLife.z) - aLife.x);
   vec3 p = aPos + aU * cos(a) + aV * sin(a);
   float drift = step(dot(aU, aU), .0001);
   p += drift * vec3(sin(now * .11 + aForm.y * 30.), cos(now * .09 + aForm.y * 50.), 0.) * .06;
   vec3 e = toEye(p);
+  if (e.z < slice.x || e.z >= slice.y) { gl_Position = NOWHERE; return; }
   gl_Position = onScreen((e.xy + aCorner * aForm.x * 1.25) * nearer(e));
   vQ = aCorner * 1.25;
   vec3 to = toEye(mix(aPos, sun, drift)) - e; to.z += length(to) * .35;
@@ -263,7 +268,7 @@ void main() {
   c += vec3(1., .72, .45) * pow(1. - n.z, 3.) * lit * .35;
   gl_FragColor = vec4(c, 1.) * cover * vMore.y;
 }`,
-  ['pick', 'sun'],
+  ['pick', 'sun', 'slice'],
 );
 
 // ---- Ways around a star: a fine line that glows behind its world, or the dust of a belt

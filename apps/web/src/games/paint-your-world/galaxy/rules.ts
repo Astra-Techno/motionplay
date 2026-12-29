@@ -7,14 +7,7 @@ import type { BodySide } from '@mp/game-kit';
 import { CircleFinder } from '../core/gestures';
 
 export type Element =
-  | 'universe'
-  | 'nebula'
-  | 'stars'
-  | 'planets'
-  | 'comets'
-  | 'asteroids'
-  | 'constellation'
-  | 'hole';
+  'universe' | 'nebula' | 'stars' | 'planets' | 'comets' | 'asteroids' | 'constellation' | 'hole';
 
 export interface Moving {
   readonly side: BodySide;
@@ -58,7 +51,9 @@ export interface Wishes {
 
 export const STILL_MS = 700;
 /** Units a second: above the first it is a sweep, until it falls below the second. */
-const SWEEP = [4.4, 2.6] as const;
+const SWEEP = [2.7, 1.6] as const;
+/** A hand slower than this may take the line of a star it comes to. */
+const TAKE = 3.2;
 /** Units between two pieces. */
 const STEP = { nebula: 0.62, dust: 0.42, rocks: 0.42 } as const;
 /** How near a hand must come to a star to take its line. */
@@ -128,6 +123,11 @@ export class Rules {
   lineOf(side: BodySide): Readonly<Line> | null {
     return this.hands[side].line;
   }
+  /** Where a hand was last, while it paints. */
+  at(side: BodySide): { readonly x: number; readonly y: number } | null {
+    const s = this.hands[side];
+    return s.down ? s : null;
+  }
   /** The hand moves fast enough that the eye should rest. */
   get busy(): boolean {
     const { left, right } = this.hands;
@@ -140,6 +140,8 @@ export class Rules {
 
   hand(h: Moving, now: number): void {
     const s = this.hands[h.side];
+    // It was away (a menu, the eraser): what it began is over.
+    if (now - s.seen > 0.4) s.lift();
     const [dx, dy] = [h.x - s.x, h.y - s.y];
     s.seen = now;
     s.x = h.x;
@@ -291,7 +293,7 @@ export class Rules {
       return false;
     }
     // Only a hand that is at the star on purpose takes its line, not a sweep that goes over it.
-    if (near && pace < SWEEP[0]) {
+    if (near && pace < TAKE) {
       s.line = { from: near.id, x: near.x, y: near.y, since: now, went: 0 };
       s.going = false;
       return true;
@@ -319,7 +321,8 @@ export class Rules {
     const line0 = Math.atan2(dy, dx);
     const bend = Math.abs(Math.atan2(Math.sin(heading - line0), Math.cos(heading - line0)));
     const slow = Math.hypot(h.vx, h.vy) < 1.1;
-    if (far > 2.9 || (bend > 0.75 && far > 1.3) || (slow && h.stillMs > 350)) this.node(s, at(), now);
+    if (far > 2.9 || (bend > 0.75 && far > 1.3) || (slow && h.stillMs > 350))
+      this.node(s, at(), now);
   }
   private node(s: HandState, to: Spot, now: number): void {
     if (s.line && s.line.from !== to.id) this.wish.link(s.line.from, to.id);
