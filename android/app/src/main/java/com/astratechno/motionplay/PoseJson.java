@@ -24,6 +24,22 @@ public final class PoseJson {
             float[][] bodies,
             float[][] world,
             float[][] bats) {
+        return pose(seq, captureEpochMs, inferenceMs, width, height, bodies, world, bats, null);
+    }
+
+    /**
+     * @param appearances TorsoAppearance.VALUES floats per body, or null when skipped
+     */
+    public static String pose(
+            long seq,
+            long captureEpochMs,
+            double inferenceMs,
+            int width,
+            int height,
+            float[][] bodies,
+            float[][] world,
+            float[][] bats,
+            float[][] appearances) {
         StringBuilder sb = new StringBuilder(256 + bodies.length * 2400);
         sb.append("{\"t\":\"pose\",\"seq\":").append(seq)
                 .append(",\"cap\":").append(captureEpochMs)
@@ -38,6 +54,24 @@ public final class PoseJson {
         if (bats != null && bats.length == bodies.length) {
             sb.append(",\"bat\":");
             appendBodies(sb, bats);
+        }
+        if (appearances != null && appearances.length == bodies.length) {
+            sb.append(",\"ap\":[");
+            for (int b = 0; b < appearances.length; b++) {
+                if (b > 0) sb.append(',');
+                float[] ap = appearances[b];
+                if (ap == null || ap.length != TorsoAppearance.VALUES) {
+                    sb.append("null");
+                    continue;
+                }
+                sb.append('[');
+                for (int i = 0; i < ap.length; i++) {
+                    if (i > 0) sb.append(',');
+                    appendFixed(sb, ap[i], 4);
+                }
+                sb.append(']');
+            }
+            sb.append(']');
         }
         return sb.append('}').toString();
     }

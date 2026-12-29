@@ -4,8 +4,8 @@ import { fileURLToPath, URL } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import type { Plugin } from 'vite';
 import { checkAssets, readManifest } from '../../scripts/assets.mjs';
-import { loadConfig } from '../server/src/config';
-import { createServer, type RunningServer } from '../server/src/index';
+import { loadConfig } from '../server/src/config.ts';
+import { createServer, type RunningServer } from '../server/src/index.ts';
 
 /** Keep pairing local to this Vite instance, independent of any LAN/hosted server. */
 function devPairing(): Plugin {
@@ -26,6 +26,13 @@ function devPairing(): Plugin {
         '^/ws(?:[?]|$)': { target, ws: true },
         '^/api/pairing-origin(?:[?]|$)': target,
       };
+      // Clean up the embedded loopback pairing server when the dev server closes
+      // (fixes lingering child processes on Windows after Playwright / Ctrl+C).
+      server.httpServer?.once('close', () => {
+        const running = pairing;
+        pairing = undefined;
+        void running?.close();
+      });
     },
     async closeBundle() {
       const running = pairing;

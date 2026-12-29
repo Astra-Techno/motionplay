@@ -47,6 +47,7 @@
  * Pure helpers (parsing, timestamps, delay statistics) are exported for tests.
  */
 import type {
+  BodyAppearance,
   BodyDetection,
   BodyLandmark,
   DetectionFrame,
@@ -95,6 +96,7 @@ export type NativeMessage =
       readonly p: readonly (readonly number[])[];
       readonly wp?: readonly (readonly number[])[];
       readonly bat?: readonly (readonly number[])[];
+      readonly ap?: readonly (readonly number[] | null)[];
     }
   | {
       readonly t: 'voice';
@@ -208,6 +210,9 @@ const isPoseArray = (v: unknown): v is number[] =>
   Array.isArray(v) && v.length === POSE_POINTS * 4 && v.every(isNum);
 const isBatArray = (v: unknown): v is number[] =>
   Array.isArray(v) && v.length === 5 && v.every(isNum);
+const APPEARANCE_VALUES = 13;
+const isAppearanceItem = (v: unknown): v is number[] | null =>
+  v === null || (Array.isArray(v) && v.length === APPEARANCE_VALUES && v.every(isNum));
 
 /** One message from the app, or null when it is not one this page understands. */
 export function parseNativeMessage(raw: unknown): NativeMessage | null {
@@ -235,11 +240,12 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
     };
   }
   if (o['t'] === 'pose') {
-    const { seq, cap, ms, w, h, p, wp, bat } = o;
+    const { seq, cap, ms, w, h, p, wp, bat, ap } = o;
     if (!isNum(seq) || !isNum(cap) || !isNum(ms) || !isNum(w) || !isNum(h)) return null;
     if (w <= 0 || h <= 0 || !Array.isArray(p) || p.length > 4 || !p.every(isPoseArray)) return null;
     const world = Array.isArray(wp) && wp.length === p.length && wp.every(isPoseArray);
     const bats = Array.isArray(bat) && bat.length === p.length && bat.every(isBatArray);
+    const appearances = Array.isArray(ap) && ap.length === p.length && ap.every(isAppearanceItem);
     return {
       t: 'pose',
       seq,
@@ -250,6 +256,7 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
       p,
       ...(world ? { wp } : {}),
       ...(bats ? { bat } : {}),
+      ...(appearances ? { ap } : {}),
     };
   }
   if (o['t'] === 'voice') {
@@ -368,6 +375,16 @@ function heldFromNative(v: readonly number[]): HeldThing {
   };
 }
 
+function appearanceFromNative(v: readonly number[]): BodyAppearance {
+  return {
+    hueBins: v.slice(0, 8),
+    chroma: [v[8]!, v[9]!, v[10]!],
+    neutralShare: v[11]!,
+    neutralLuma: v[12]!,
+    samples: 64,
+  };
+}
+
 /** Body detections from a pose message, in the same shape the web model gives. */
 export function bodyDetectionsFromNative(
   message: Extract<NativeMessage, { t: 'pose' }>,
@@ -376,6 +393,7 @@ export function bodyDetectionsFromNative(
   return message.p.map((flat, i) => {
     const world = message.wp?.[i];
     const bat = message.bat?.[i];
+    const ap = message.ap?.[i];
     return {
       timestampMs,
       landmarks: toLandmarks(flat),
@@ -383,6 +401,7 @@ export function bodyDetectionsFromNative(
       sourceWidth: message.w,
       sourceHeight: message.h,
       ...(bat ? { held: heldFromNative(bat) } : {}),
+      ...(ap ? { appearance: appearanceFromNative(ap) } : {}),
     };
   });
 }

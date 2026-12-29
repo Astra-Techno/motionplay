@@ -91,6 +91,9 @@ final class PoseTracker {
     private static final int VIEW_SIDE = 240;
     /** How often the picture's brightness and the device's heat are looked at. */
     private static final long HEALTH_EVERY_MS = 500;
+    /** Minimum interval between solo torso-colour samples (2+ bodies sample every frame). */
+    private static final long APPEARANCE_SOLO_MS = 500;
+    private long appearanceMs = -APPEARANCE_SOLO_MS;
     private static final String PREFS = "motionplay";
 
     private enum Phase { GPU_WARM, GPU_MEASURE, CPU_WARM, CPU_MEASURE, DONE }
@@ -543,7 +546,10 @@ final class PoseTracker {
                 healthMs = nowMs;
                 lookAtHealth(bitmap, result.landmarks().size());
             }
-            PoseFrame frame = withBats(toFrame(result, capture.epochMs, inferMs, bitmap), bitmap);
+            PoseFrame frame = withAppearances(
+                    withBats(toFrame(result, capture.epochMs, inferMs, bitmap), bitmap),
+                    bitmap,
+                    nowMs);
             listener.onPose(frame);
             listener.onPicture(bitmap, frame, mirror);
             int want = photoWanted;
@@ -568,6 +574,46 @@ final class PoseTracker {
             Log.w(TAG, "frame failed", e);
         } finally {
             image.close();
+        }
+    }
+
+    /** Privacy-safe torso colour signature per body (0 skipped, 1 throttled, 2+ every frame). */
+    private PoseFrame withAppearances(PoseFrame f, Bitmap picture, long nowMs) {
+        if (f.bodies.length == 0) return f;
+        if (f.bodies.length < 2 && nowMs - appearanceMs < APPEARANCE_SOLO_MS) return f;
+        appearanceMs = nowMs;
+        try {
+            TorsoAppearance.PixelReader reader = new TorsoAppearance.PixelReader() {
+                @Override
+                public int width() {
+                    return picture.getWidth();
+                }
+
+                @Override
+                public int height() {
+                    return picture.getHeight();
+                }
+
+                @Override
+                public int pixelAt(int x, int y) {
+                    return picture.getPixel(x, y);
+                }
+            };
+            float[][] aps = new float[f.bodies.length][];
+            boolean any = false;
+            for (int i = 0; i < f.bodies.length; i++) {
+                float[] ap = TorsoAppearance.extract(reader, f.bodies[i]);
+                if (ap != null) {
+                    aps[i] = ap;
+                    any = true;
+                }
+            }
+            if (!any) return f;
+            return new PoseFrame(f.seq, f.captureEpochMs, f.inferenceMs, f.width, f.height,
+                    f.bodies, f.world, f.bats, aps);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "appearance sampling failed", e);
+            return f;
         }
     }
 

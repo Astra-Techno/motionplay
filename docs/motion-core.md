@@ -90,7 +90,7 @@ Key tunables in `packages/motion-core/src/body/config.ts`:
 | Local webcam (`game-kit`) | Active | Active | Active (except `batting`) | Active (`TorsoAppearanceSampler`) |
 | Paired browser phone — video fallback | Active | Active | Active (except `batting`) | Active (`TorsoAppearanceSampler`) |
 | Paired browser phone — `track` messages | Active | Active | N/A (phone tracks) | Not yet (no video sent) |
-| Android native (`CameraX` + `PoseTracker.java`) | Active | Active | N/A (native tracks) | Not yet (native frame hook pending) |
+| Android native (`CameraX` + `PoseTracker.java`) | Active | Active | N/A (native tracks) | Active (`TorsoAppearance.java` → `nativeApp.ts`) |
 
 ---
 

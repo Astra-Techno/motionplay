@@ -22,13 +22,24 @@ final class PoseFrame {
      */
     final float[][] bats;
 
+    /**
+     * Optional privacy-safe torso colour signatures (TorsoAppearance.VALUES floats per body),
+     * or null when skipped on this frame.
+     */
+    final float[][] appearances;
+
     PoseFrame(long seq, long captureEpochMs, double inferenceMs, int width, int height,
             float[][] bodies, float[][] world) {
-        this(seq, captureEpochMs, inferenceMs, width, height, bodies, world, null);
+        this(seq, captureEpochMs, inferenceMs, width, height, bodies, world, null, null);
     }
 
     PoseFrame(long seq, long captureEpochMs, double inferenceMs, int width, int height,
             float[][] bodies, float[][] world, float[][] bats) {
+        this(seq, captureEpochMs, inferenceMs, width, height, bodies, world, bats, null);
+    }
+
+    PoseFrame(long seq, long captureEpochMs, double inferenceMs, int width, int height,
+            float[][] bodies, float[][] world, float[][] bats, float[][] appearances) {
         this.seq = seq;
         this.captureEpochMs = captureEpochMs;
         this.inferenceMs = inferenceMs;
@@ -37,15 +48,17 @@ final class PoseFrame {
         this.bodies = bodies;
         this.world = world;
         this.bats = bats;
+        this.appearances = appearances;
     }
 
     /** The same frame with its capture time moved to another clock. */
     PoseFrame withCapture(long epochMs) {
         return new PoseFrame(seq, epochMs, inferenceMs, width, height, bodies, world,
-                bats);
+                bats, appearances);
     }
 
     String toJson() {
-        return PoseJson.pose(seq, captureEpochMs, inferenceMs, width, height, bodies, world, bats);
+        return PoseJson.pose(seq, captureEpochMs, inferenceMs, width, height, bodies, world, bats,
+                appearances);
     }
 }

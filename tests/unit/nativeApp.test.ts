@@ -111,6 +111,35 @@ describe('a bat in the hands', () => {
   });
 });
 
+describe('torso appearance signature from native app', () => {
+  const sampleAp = [1, 0, 0, 0, 0, 0, 0, 0, 0.8, 0.1, 0.1, 0, 0];
+  it('parses valid 13-float appearance arrays and nullable entries', () => {
+    const m = parseNativeMessage(
+      pose({
+        p: [flat(), flat(1)],
+        ap: [sampleAp, null],
+      }),
+    );
+    if (!m || m.t !== 'pose') throw new Error('no pose');
+    const [a, b] = bodyDetectionsFromNative(m, 10);
+    expect(a!.appearance).toEqual({
+      hueBins: [1, 0, 0, 0, 0, 0, 0, 0],
+      chroma: [0.8, 0.1, 0.1],
+      neutralShare: 0,
+      neutralLuma: 0,
+      samples: 64,
+    });
+    expect(b!.appearance).toBeUndefined();
+  });
+
+  it('ignores malformed appearance arrays without dropping the pose', () => {
+    const m = parseNativeMessage(pose({ ap: [[1, 2, 3]] }));
+    if (!m || m.t !== 'pose') throw new Error('no pose');
+    expect(m.ap).toBeUndefined();
+    expect(bodyDetectionsFromNative(m, 10)[0]!.appearance).toBeUndefined();
+  });
+});
+
 describe('poseTiming', () => {
   it('measures capture to arrival on the shared device clock', () => {
     // timeOrigin 1_000_000: capture at perf 50, arrival at perf 95.
