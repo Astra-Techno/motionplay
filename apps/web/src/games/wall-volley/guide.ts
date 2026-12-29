@@ -5,6 +5,7 @@ import type { Announcer } from './announcer';
 import type { LineKey } from './lines';
 import type { CheckStep } from './bodyCheck';
 import type { Lesson } from './practice';
+import type { Move } from './coach';
 import type { Effect, Rally, Shot } from './rally';
 
 const callFor: Readonly<Record<Shot, LineKey>> = {
@@ -57,8 +58,8 @@ export class Guide {
     this.voice.say('realGame', { level: 'must' });
   }
 
-  /** `best` is the longest rally before this round. */
-  signal(effect: Effect, r: Rally, best: number): void {
+  /** `best` is the longest rally before this round; `hint` a move the player has not done yet. */
+  signal(effect: Effect, r: Rally, best: number, hint: Move | null = null): void {
     switch (effect) {
       case 'throw': {
         // Only where the player must act: which way to run, and the move for this ball.
@@ -67,8 +68,9 @@ export class Guide {
         const keys: LineKey[] = [];
         if (r.party) keys.push(r.party);
         if (cue.move) keys.push(cue.move === 'left' ? 'goLeft' : 'goRight');
-        if (cue.shot !== this.lastCall || r.rally < settled) keys.push(callFor[cue.shot]);
-        this.lastCall = cue.shot;
+        if (hint) keys.push(teachFor[hint]);
+        else if (cue.shot !== this.lastCall || r.rally < settled) keys.push(callFor[cue.shot]);
+        this.lastCall = hint ? null : cue.shot;
         this.voice.say(keys, { level: 'call' });
         return;
       }

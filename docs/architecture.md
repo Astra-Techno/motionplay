@@ -74,6 +74,8 @@ Paths below are in the kit, except `playground/`, `pages/PlaygroundPage.vue` and
 
 Pure controller fed frame durations (clamped to 100 ms) and the tracker rate. Window = 60 frames. It ignores a 3 s warm-up (rendered time, so shader compilation and the first frames never count) and everything while `setLoading(true)` (the playground sets it during Havok/asset loading), so it cannot reach `low` during start-up. Average above 24 ms steps down one tier; a slow tracker (rate in (0, 25) Hz) only counts as pressure when frames are also not clearly healthy (average above 20 ms): a slow tracker in a worker is not a render problem, and a 0/unknown/stalled tracker (the page passes `null` when the scheduler reports `stalled` or `paused`) is ignored. Average below 20 ms (a steady 60 fps is 16.7 ms) for 3 consecutive windows steps up one tier; a step down within 4 windows of a step up doubles (max x4) the windows needed next time. Averages between 20 and 24 ms reset the streak. Every change records `{from, to, reason, count}` (`getLastChange()`), shown in the HUD.
 
+A new size empties the canvas. Changed after a picture was drawn, the screen showed the empty canvas for one frame: every tier change was a blink. So a change (tier, spare power, window size, `giveWay`) only sets a mark, and the render loop applies it right before it draws the next picture (`tests/unit/stageBlink.test.ts`). While a round runs (`setInRound`), a tier that was too much once is not tried again, so the picture does not keep going sharp and soft.
+
 | Tier | Hardware scaling | Bloom | Shadows | FXAA | Glow layer | Post pipeline | Pixel cap |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | high | 1.0 | on | on | on | on | on | - |
@@ -84,6 +86,10 @@ Pure controller fed frame durations (clamped to 100 ms) and the tracker rate. Wi
 Scaling multiplies `1 / min(devicePixelRatio, 2)` and is capped at `MAX_SCALING` (1.5; 1.75 looked blurry). `scalingLevelFor` applies it. The lite tier also raises the level until the canvas renders at most 1280x720 pixels, so a TV page at device pixel ratio 2 (960x540 CSS pixels) no longer renders full 1080p, and never renders more pixels than low on the same screen.
 
 The lite tier disposes the `DefaultRenderingPipeline`: the scene renders straight to the screen, with no half-float target and no full-screen passes, and the materials apply image processing (tone mapping, contrast) themselves, so colours stay the same. Stepping back up makes the pipeline again (one shader compile). Games read `stage.isLowDetail()` (low or lite) to leave out optional extras: Skybound's waterfall spray and dust chips, Jungle Guardians' light shafts and far arches, Meteor Dodge's trail and burst particles (half). The auto ladder reaches lite only after low is still over budget, so a computer that keeps up never sees it.
+
+### The start of a game (`pages/GamePage.vue`)
+
+The camera starts beside the 3D scene, not after it, and only in camera play. `state` is `loading` until the game is built, whatever the camera does meanwhile. The game's menu picture covers the canvas until the scene can be drawn whole (`stage.whenDrawn`, 2.5 s at most). A person who has just been found is asked to raise a hand at once: the hand counts while the standing pose is measured (`BodyState.raising`), the round begins once it is known, and "hold still" shows only when measuring takes over 1.2 s (`shownHint`). In the app, the menu has the body model loaded with the camera closed (`warm`), and the model's GPU and CPU are not timed while the page builds its scene (`busy`).
 
 ### Graphics setting (`stage/graphics.ts`)
 

@@ -82,10 +82,10 @@ describe('Wall Volley turns', () => {
     });
     expect(loadTurns(memory({ [turnsKey]: 'oops' }), 0)).toEqual(noTurns);
   });
+  // "practice" is left over from apps before the practice became a button.
   it('remembers the choices and ignores broken ones', () => {
     expect(loadSettings(memory())).toEqual({
       voice: 'en',
-      practice: true,
       turns: false,
       teams: false,
       music: true,
@@ -97,7 +97,6 @@ describe('Wall Volley turns', () => {
       ),
     ).toEqual({
       voice: 'ta',
-      practice: false,
       turns: true,
       teams: false,
       music: true,

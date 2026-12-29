@@ -175,6 +175,9 @@ function drive(dx: number, dy: number, dz: number, side: BodySide): number {
   return Math.hypot(forward, across, off, down) - back;
 }
 
+/** A hand up for so long is meant. */
+const upMs = 600;
+
 export class SwingReader {
   private readonly cfg: SwingConfig;
   private points: Point[] = [];
@@ -185,6 +188,8 @@ export class SwingReader {
   private turned = 0;
   private side: BodySide | null = null;
   private chosen: BodySide | null = null;
+  /** Since when one hand alone is held up high. */
+  private upFrom: TimestampMs | null = null;
   private swing: Swing | null = null;
   private firedAt = -Infinity;
   private startT = -Infinity;
@@ -215,6 +220,7 @@ export class SwingReader {
     this.arm = null;
     this.sideScore = this.turned = 0;
     this.side = null;
+    this.upFrom = null;
     this.swing = null;
     this.firedAt = this.startT = -Infinity;
     this.bat.reset();
@@ -264,7 +270,8 @@ export class SwingReader {
     const windowMs = this.windowMs();
     this.points = this.points.filter((p) => t - p.t <= windowMs);
     this.points.push(point);
-    this.readStance(ls, rs, point, arm);
+    if (!this.handUp(t, (ls.y + rs.y) / 2, left ? lw.y : null, right ? rw.y : null))
+      this.readStance(ls, rs, point, arm);
     const found = this.look();
     this.note(t, apart ? 'apart' : 'ok', found.speed, found.travel);
     return this.decide(found, t);
@@ -295,6 +302,26 @@ export class SwingReader {
     this.arm = this.arm === null ? now : this.arm + (now - this.arm) * 0.05;
   }
 
+  /**
+   * One hand up and the other one down is the sign that starts a round, not a stance: with the
+   * lower hand out of sight it would pass for a batter who waits on that side. Whoever holds it is
+   * perhaps the next player, so the stance is read afresh.
+   */
+  private handUp(t: TimestampMs, shoulders: number, left: number | null, right: number | null) {
+    const high = shoulders + 0.4 * this.arm!;
+    const [upper, lower] = [Math.max(left ?? -9, right ?? -9), Math.min(left ?? -9, right ?? -9)];
+    if (upper < high || lower > shoulders) {
+      this.upFrom = null;
+      return false;
+    }
+    this.upFrom ??= t;
+    if (t - this.upFrom >= upMs) {
+      this.sideScore = 0;
+      this.side = null;
+    }
+    return true;
+  }
+
   /** Which shoulder points at the bowler; facing the camera, on which side the hands wait. */
   private readStance(ls: P3, rs: P3, hand: Point, arm: number): void {
     // Swinging turns the shoulders: only a quiet moment shows the stance.
@@ -307,7 +334,9 @@ export class SwingReader {
     const beside = hand.x - (ls.x + rs.x) / 2 / arm;
     const sideOn = Math.abs(turn) > 0.45;
     const hint = sideOn ? turn : Math.max(-0.5, Math.min(0.5, beside));
-    this.sideScore += (hint - this.sideScore) * (sideOn ? 0.12 : 0.05);
+    // A slow camera gives few readings: each counts for more, but one alone never decides.
+    const facing = Math.min(0.12, 0.05 * Math.max(1, this.every / 47));
+    this.sideScore += (hint - this.sideScore) * (sideOn ? 0.12 : facing);
     // Facing the camera only the hands tell, and they rest on the other side after a swing: a
     // batter who was read once changes hands only by standing the other way for a while.
     const enough = this.side === null || sideOn ? 0.15 : 0.35;

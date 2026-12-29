@@ -144,6 +144,8 @@ export interface BodyState {
   readonly ducking: boolean;
   /** A hand held above the head: the hands-free "yes" (see `session.ts`). */
   readonly raised: BodySide | null;
+  /** The same while the standing pose is still measured (`stand_still`); only the start uses it. */
+  readonly raising?: BodySide | null;
   /** Both hands are held above the head. */
   readonly bothRaised?: boolean;
   /** Smoothed joints in logical 1280x720 space, sized by the player's own body. Null until ready. */

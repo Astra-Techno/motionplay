@@ -1,14 +1,6 @@
 /** Whose turn it is, shared by the game and its screens. Saved on this device only. */
 import { computed, reactive } from 'vue';
-import {
-  fitOf,
-  loadProfiles,
-  profileOf,
-  saveProfiles,
-  withProfile,
-  type Profile,
-} from './profiles';
-import type { Fit } from './poses';
+import { loadProfiles, profileOf, saveProfiles, withProfile, type Profile } from './profiles';
 import { soloWear, type Wear } from './shirts';
 import { loadBattle, saveBattle, type Battle } from './teams';
 import {
@@ -41,8 +33,8 @@ export const turnState = reactive({
   /** Asking a new player's name out loud. */
   asking: 'idle' as 'idle' | 'asking' | 'listening' | 'missed',
 });
-/** Who has practised since the game was opened ('' is the only player when nobody takes turns). */
-const practised = new Set<string>();
+/** Teams that have played since the game was opened: their first balls came slowly. */
+const warm = new Set<number>();
 
 export const board = computed(() => ranked(turnState.data.players));
 export const current = computed(() => turnState.data.current);
@@ -73,14 +65,16 @@ export function recordTurn(rally: number, score: number): TurnResult {
 export function clearPlayers(): void {
   commit(noTurns);
   turnState.last = null;
-  practised.clear();
+  warm.clear();
 }
 
 // ---- How each player moves ('' without turns): their body check and ball speed.
 let profiles = loadProfiles(storage(), Date.now());
-export const fitFor = (name: string): Fit => fitOf(profiles, name);
 export const paceFor = (name: string): number => profileOf(profiles, name).pace;
-export function keepProfile(name: string, change: Partial<Pick<Profile, 'fit' | 'pace'>>): void {
+export function keepProfile(
+  name: string,
+  change: Partial<Pick<Profile, 'fit' | 'moves' | 'pace'>>,
+): void {
   profiles = withProfile(profiles, name, change, Date.now());
   saveProfiles(storage(), profiles);
 }
@@ -94,6 +88,17 @@ export function commitBattle(data: Battle): void {
 
 export const isUnnamed = (name: string): boolean => /^Player \d+$/.test(name);
 
-export const needsPractice = (name: string): boolean =>
-  !practised.has(name) && !find(turnState.data.players, name)?.rounds;
-export const markPractised = (name: string): void => void practised.add(name);
+/**
+ * What this device knows about the player by now. "Player 3" of another night was somebody else, so
+ * without a round tonight nothing is known about them.
+ */
+export function knownAbout(name: string): Pick<Profile, 'fit' | 'moves'> {
+  const stranger = isUnnamed(name) && !find(turnState.data.players, name)?.rounds;
+  return stranger ? { fit: null, moves: [] } : profileOf(profiles, name);
+}
+/** True once: a team's first round since the game was opened. */
+export function teamIsNew(team: number): boolean {
+  const first = !warm.has(team);
+  warm.add(team);
+  return first;
+}

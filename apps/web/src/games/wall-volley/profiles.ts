@@ -4,6 +4,7 @@
  * time come in as arguments.
  */
 import { usualFit, type Fit } from './poses';
+import { allMoves, type Move } from './coach';
 import { firstPace, fastest, slowest } from './pace';
 
 export const profilesKey = 'wallvolley.profiles.v1';
@@ -13,6 +14,8 @@ export const fitDays = 30;
 
 export interface Profile {
   readonly fit: Fit | null;
+  /** The moves this player has done: they need no hint. */
+  readonly moves: readonly Move[];
   readonly pace: number;
   readonly at: number;
 }
@@ -33,6 +36,10 @@ function readFit(v: unknown): Fit | null {
     : null;
 }
 
+/** Kept before there were hints: whoever was measured had also practised. */
+const readMoves = (v: unknown, fit: Fit | null): readonly Move[] =>
+  Array.isArray(v) ? allMoves.filter((m) => v.includes(m)) : fit ? allMoves : [];
+
 export function loadProfiles(storage: Store, now: number): Profiles {
   try {
     const raw = JSON.parse(storage?.getItem(profilesKey) ?? '{}') as Record<
@@ -43,8 +50,10 @@ export function loadProfiles(storage: Store, now: number): Profiles {
     for (const [key, p] of Object.entries(raw ?? {}).slice(0, maxProfiles)) {
       if (!key.startsWith('p:') || !p || !within(p.at, 1, Infinity)) continue;
       const old = now - p.at > fitDays * 86_400_000;
+      const fit = old ? null : readFit(p.fit);
       out[key] = {
-        fit: old ? null : readFit(p.fit),
+        fit,
+        moves: old ? [] : readMoves(p.moves, fit),
         pace: !old && within(p.pace, slowest, fastest) ? p.pace : firstPace,
         at: p.at,
       };
@@ -64,13 +73,13 @@ export function saveProfiles(storage: Store, all: Profiles): void {
 }
 
 export const profileOf = (all: Profiles, name: string): Profile =>
-  all[keyOf(name)] ?? { fit: null, pace: firstPace, at: 0 };
+  all[keyOf(name)] ?? { fit: null, moves: [], pace: firstPace, at: 0 };
 export const fitOf = (all: Profiles, name: string): Fit => profileOf(all, name).fit ?? usualFit;
 
 export function withProfile(
   all: Profiles,
   name: string,
-  change: Partial<Pick<Profile, 'fit' | 'pace'>>,
+  change: Partial<Pick<Profile, 'fit' | 'moves' | 'pace'>>,
   now: number,
 ): Profiles {
   const next = { ...all, [keyOf(name)]: { ...profileOf(all, name), ...change, at: now } };

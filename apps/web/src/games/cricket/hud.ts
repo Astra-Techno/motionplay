@@ -28,8 +28,6 @@ export const hud = reactive({
   hands: 'no_body' as BattingState['hands'],
   /** A real bat or stick in the player's hands, as far as the camera can tell. */
   bat: 'off' as BatLook,
-  /** Goes up with every swing the camera sees, so a swing before the test shows at once. */
-  seenSwings: 0,
   /** The delay learned from the swings, ms. */
   delay: 0,
   advice: '',

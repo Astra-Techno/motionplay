@@ -88,7 +88,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', () => Promise.reject(new Error('no files here')));
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   Object.assign(settings, { hand: 'auto', pace: 'slow', delay: 90 });
-  Object.assign(hud, { seenSwings: 0, side: 'right' });
+  Object.assign(hud, { side: 'right' });
   localStorage.clear();
   played.length = 0;
 });
@@ -281,20 +281,29 @@ describe('Six Ball Challenge', () => {
     let started = 0;
     const app = createApp({ render: () => h(CricketHUD, { ...props, onStart: () => started++ }) });
     app.mount(el);
-    Object.assign(hud, { hands: 'hidden', sideKnown: false, seenSwings: 0 });
+    // The raised hand comes first, whatever the hands and the stance look like.
+    const part = (id: string) => el.querySelector(`[data-testid="cricket-${id}"]`);
+    Object.assign(hud, { hands: 'hidden', sideKnown: false, bat: 'off', ball: 1, rows: [] });
     await nextTick();
-    const checks = () => el.querySelector('[data-testid="cricket-checks"]')!;
-    expect(checks().textContent).toContain('I cannot see your hands');
-    Object.assign(hud, { hands: 'ok', sideKnown: true, side: 'left', seenSwings: 2 });
-    await nextTick();
-    expect(checks().textContent).toContain('Batting left-handed');
-    expect(checks().querySelectorAll('.ok')).toHaveLength(4);
+    expect(part('next')!.textContent).toBe('Hold one hand up high to start');
+    expect(part('stance')).toBeNull();
     // One lost reading does not change the words.
     props.hint = 'no_body';
     await nextTick();
+    expect(part('next')!.textContent).toBe('Hold one hand up high to start');
     props.hint = 'ok';
+    props.phase = 'countdown';
     await nextTick();
-    expect(checks().querySelectorAll('.ok')).toHaveLength(4);
+    expect(part('stance')!.textContent!.trim()).toBe('Stand sideways, both hands together');
+    hud.bat = 'seen';
+    await nextTick();
+    expect(part('stance')!.textContent!.trim()).toBe('Stand sideways, both hands on the bat');
+    Object.assign(hud, { hands: 'ok', sideKnown: true, side: 'left' });
+    await nextTick();
+    expect(part('stance')!.textContent!.trim()).toBe('Batting left-handed');
+    props.phase = 'ready';
+    hud.bat = 'off';
+    await nextTick();
     el.querySelector<HTMLElement>('[data-testid="cricket-hand"]')!.click();
     expect(settings.hand).toBe('right');
     el.querySelector<HTMLElement>('[data-testid="cricket-start"]')!.click();
