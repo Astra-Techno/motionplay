@@ -207,7 +207,9 @@ export function createKeeper(o: KeeperHost): Keeper {
   async function keep(): Promise<void> {
     if (view.saving || view.empty) return;
     if (exhibition.on) return o.say(said('off'), 4000);
-    if (kept === painting.revision) return o.say(said('keptAlready'));
+    // A mode's own things don't count as strokes: after them there is something new to keep.
+    const news = o.layers.length > 0 && view.unsaved;
+    if (kept === painting.revision && !news) return o.say(said('keptAlready'));
     view.saving = true;
     try {
       const { strokes, truncated } = painting.document();

@@ -85,6 +85,7 @@ export class Press {
   private readonly strip: DataBuffer;
   private readonly quads: DataBuffer;
   private readonly copyProgram: Program;
+  private readonly refitProgram: Program;
   /** Colours beyond white can be kept: glow adds up without steps. */
   readonly deep: boolean;
   /** Pictures on the graphics chip right now, and their bytes: for the tests. */
@@ -113,6 +114,14 @@ export class Press {
       fragment: `precision highp float;
 varying vec2 vUV; uniform sampler2D from;
 void main(){ gl_FragColor = texture2D(from, vUV); }`,
+      samplers: ['from'],
+    });
+    // Asked for early: a program that is still being made draws nothing, and turning the screen can't wait.
+    this.refitProgram = this.program('pw refit', {
+      fragment: `precision highp float; varying vec2 vUV; uniform sampler2D from; uniform vec2 cut;
+void main(){ vec2 uv = (vUV - .5) * cut + .5; vec2 inside = step(vec2(0.), uv) * step(uv, vec2(1.));
+  gl_FragColor = texture2D(from, uv) * inside.x * inside.y; }`,
+      uniforms: ['cut'],
       samplers: ['from'],
     });
   }
@@ -221,15 +230,8 @@ void main(){ gl_FragColor = texture2D(from, vUV); }`,
     was: { x: number; y: number },
     is: { x: number; y: number },
   ): void {
-    const program = this.program('pw refit', {
-      fragment: `precision highp float; varying vec2 vUV; uniform sampler2D from; uniform vec2 cut;
-void main(){ vec2 uv = (vUV - .5) * cut + .5; vec2 inside = step(vec2(0.), uv) * step(uv, vec2(1.));
-  gl_FragColor = texture2D(from, uv) * inside.x * inside.y; }`,
-      uniforms: ['cut'],
-      samplers: ['from'],
-    });
     this.into(to, () =>
-      this.fill(program, 'copy', (e) => {
+      this.fill(this.refitProgram, 'copy', (e) => {
         e.setTexture('from', from.texture);
         e.setFloat2('cut', is.x / was.x, is.y / was.y);
       }),

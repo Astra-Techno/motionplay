@@ -8,7 +8,7 @@ import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Picture, Press } from './press';
+import type { Picture, Press, Program } from './press';
 
 export const quad = (name: string, scene: Scene): Mesh => {
   const mesh = new Mesh(name, scene);
@@ -85,6 +85,8 @@ export type Shown = Pick<Picture, 'texture' | 'width' | 'height'>;
 export class Display {
   readonly mesh: Mesh;
   private readonly material: ShaderMaterial;
+  /** Made early: the first saved picture must not wait for it, or miss a layer. */
+  private readonly composer: Program;
   private a: Picture;
   private b: Picture;
   /** Share of light that spills over; 0 leaves the passes out. */
@@ -106,6 +108,11 @@ export class Display {
     order: number,
   ) {
     const [w, h] = [Math.round(art.width / 4), Math.round(art.height / 4)];
+    this.composer = press.program('pw compose', {
+      fragment,
+      uniforms,
+      samplers: ['art', 'spill', 'noiseMap'],
+    });
     this.a = press.picture('pw spill a', w, h);
     this.b = press.picture('pw spill b', w, h);
     this.mesh = quad('pw art', scene);
@@ -135,13 +142,8 @@ export class Display {
 
   /** The same look into any picture, for saving; `art`: the same strokes in another size. */
   compose(to: Picture, now: number, art: Shown = this.art): void {
-    const program = this.press.program('pw compose', {
-      fragment,
-      uniforms,
-      samplers: ['art', 'spill', 'noiseMap'],
-    });
     this.press.into(to, () =>
-      this.press.fill(program, 'over', (e) => {
+      this.press.fill(this.composer, 'over', (e) => {
         e.setTexture('art', art.texture);
         e.setTexture('spill', this.a.texture);
         e.setTexture('noiseMap', this.noise);
