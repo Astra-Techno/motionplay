@@ -100,6 +100,21 @@ public class DeviceHealthTest {
     }
 
     @Test
+    public void aPictureGoesByItsOwnTypeAndName() {
+        assertEquals("image/png", ClipName.image("image/png"));
+        assertEquals("image/jpeg", ClipName.image("image/jpeg"));
+        assertNull(ClipName.image("video/mp4"));
+        assertNull(ClipName.image("image/svg+xml"));
+        assertNull(ClipName.image(null));
+        assertEquals("paint-1.png", ClipName.safeImage("paint-1.png", "image/png"));
+        assertEquals("paint-1.jpg", ClipName.safeImage("paint-1.jpeg", "image/jpeg"));
+        assertEquals("-..-DCIM-x.jpg", ClipName.safeImage("/../DCIM/x.jpg", "image/jpeg"));
+        assertEquals("motionplay.png", ClipName.safeImage("x.webm", "image/png"));
+        assertEquals("motionplay.jpg", ClipName.safeImage(".jpg", "image/jpeg"));
+        assertEquals("motionplay.png", ClipName.safeImage(null, "image/png"));
+    }
+
+    @Test
     public void aLostTvIsFoundAgainAtItsNewAddress() {
         TvCameraSender.Tv tv = TvCameraSender.sameTv("Hall TV", "Hall TV", "192.168.1.9", 47821);
         assertEquals("192.168.1.9", tv.host);
