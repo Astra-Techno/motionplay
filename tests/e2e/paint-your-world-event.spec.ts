@@ -42,6 +42,31 @@ async function stroke(page: Page): Promise<void> {
   await page.mouse.up();
 }
 
+/** Somebody whose hands swing, or nobody. */
+const player = (page: Page, there: boolean) =>
+  page.evaluate((on) => {
+    const w = window as unknown as Studio & { swing?: number };
+    clearInterval(w.swing);
+    const at = (x: number, y: number) => ({ x: 640 + x * 165, y: 245 + y * 165, visible: on });
+    const show = (): void => {
+      const t = performance.now() / 700;
+      const [x, y] = [0.35 * Math.sin(t), 0.25 * Math.cos(t * 1.3)];
+      w.__mpBody.setBody({
+        ...{ hint: on ? 'ok' : 'no_body', readyProgress: on ? 1 : 0, confidence: on ? 0.95 : 0 },
+        ...{ raised: null, timestampMs: performance.now(), sideways: 0 },
+        joints: {
+          ...{ nose: at(0, -0.42), leftShoulder: at(-0.32, 0), rightShoulder: at(0.32, 0) },
+          ...{ leftElbow: at(-0.5, 0.2), rightElbow: at(0.5, 0.2) },
+          ...{ leftWrist: at(-0.6 + x, y), rightWrist: at(0.6 + x, -y) },
+          ...{ leftHip: at(-0.2, 1), rightHip: at(0.2, 1), leftKnee: at(-0.2, 1.8) },
+          ...{ rightKnee: at(0.2, 1.8), leftAnkle: at(-0.2, 2.6), rightAnkle: at(0.2, 2.6) },
+        },
+      });
+    };
+    show();
+    w.swing = window.setInterval(show, 60);
+  }, there);
+
 test('an event is set up, a session ends by itself and the next visitor starts clean', async ({
   page,
 }) => {
@@ -112,47 +137,52 @@ test('a lifted hand begins, a left picture waits, and then it is gone', async ({
   test.setTimeout(150_000);
   await open(page, 'webcam', { on: true, theme: 'birthday', name: 'Asha turns 7', stay: 15 });
   await page.waitForFunction(() => '__mpBody' in window);
-  /** Somebody whose hands swing, or nobody. */
-  const player = (there: boolean) =>
-    page.evaluate((on) => {
-      const w = window as unknown as Studio & { swing?: number };
-      clearInterval(w.swing);
-      const at = (x: number, y: number) => ({ x: 640 + x * 165, y: 245 + y * 165, visible: on });
-      const show = (): void => {
-        const t = performance.now() / 700;
-        const [x, y] = [0.35 * Math.sin(t), 0.25 * Math.cos(t * 1.3)];
-        w.__mpBody.setBody({
-          ...{ hint: on ? 'ok' : 'no_body', readyProgress: on ? 1 : 0, confidence: on ? 0.95 : 0 },
-          ...{ raised: null, timestampMs: performance.now(), sideways: 0 },
-          joints: {
-            ...{ nose: at(0, -0.42), leftShoulder: at(-0.32, 0), rightShoulder: at(0.32, 0) },
-            ...{ leftElbow: at(-0.5, 0.2), rightElbow: at(0.5, 0.2) },
-            ...{ leftWrist: at(-0.6 + x, y), rightWrist: at(0.6 + x, -y) },
-            ...{ leftHip: at(-0.2, 1), rightHip: at(0.2, 1), leftKnee: at(-0.2, 1.8) },
-            ...{ rightKnee: at(0.2, 1.8), leftAnkle: at(-0.2, 2.6), rightAnkle: at(0.2, 2.6) },
-          },
-        });
-      };
-      show();
-      w.swing = window.setInterval(show, 60);
-    }, there);
-  await player(false);
+  await player(page, false);
   await page.waitForTimeout(1500);
   await expect(page.getByTestId('pw-welcome')).toBeVisible();
-  await player(true);
+  await player(page, true);
   await expect(page.getByTestId('pw-create')).toBeVisible({ timeout: 40_000 });
   await expect.poll(() => studio(page, (s) => s.view.empty), { timeout: 40_000 }).toBe(false);
 
-  await player(false);
+  await player(page, false);
   await expect(page.getByTestId('pw-left')).toBeVisible({ timeout: 30_000 });
-  await player(true);
+  await player(page, true);
   await expect(page.getByTestId('pw-left')).toBeHidden({ timeout: 30_000 });
-  await player(false);
+  await player(page, false);
   await expect(page.getByTestId('pw-left')).toBeVisible({ timeout: 30_000 });
   await pace(page, 6);
   await expect(page.getByTestId('pw-welcome')).toBeVisible({ timeout: 40_000 });
   await pace(page, 1);
-  await player(true);
+  await player(page, true);
   await expect(page.getByTestId('pw-create')).toBeVisible({ timeout: 40_000 });
   expect(await studio(page, (s) => s.view.canUndo)).toBe(false);
+});
+
+test('in a hall every visitor chooses, and the organiser can ask for the next one', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'motionplay.exhibition.v1',
+      JSON.stringify({ on: true, games: ['paint-your-world'], sessionMinutes: 3 }),
+    ),
+  );
+  await open(page, 'webcam', null);
+  await page.waitForFunction(() => '__mpBody' in window);
+  await player(page, true);
+  await expect(page.getByTestId('pw-modes')).toBeVisible({ timeout: 40_000 });
+  await page.getByTestId('pw-mode-symmetry').click();
+  await expect(page.getByTestId('pw-create')).toBeVisible();
+  await expect(page.getByTestId('pw-ring')).toBeVisible();
+  await expect.poll(() => studio(page, (s) => s.view.empty), { timeout: 40_000 }).toBe(false);
+  await player(page, false);
+  await expect(page.getByTestId('pw-left')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Game controls' }).click();
+  await page.getByTestId('show-next-visitor').click();
+  await expect(page.getByTestId('pw-welcome')).toBeVisible();
+  await page.getByTestId('pw-start').click();
+  await page.getByTestId('pw-mode-free').click();
+  await expect(page.getByTestId('pw-create')).toBeVisible();
+  expect(await studio(page, (s) => [s.view.empty, s.view.canUndo])).toEqual([true, false]);
 });

@@ -268,8 +268,6 @@ function setup(context: ModeContext): ModeRun {
 
   // ---- What hands set free
   const freeTints = (): readonly Parameters<typeof tintFrom>[0][] => theme.burst.colours;
-  const lantern = tint('d2590f ffa53a fff0b8');
-  const glow = tint('ff8a2a ffc46a fff2d0');
   function release(d: Omit<Decor, 'move' | 'at'>, birth: number): void {
     write(freed, freeAt, { ...d, move: 'freed', at: 0 }, birth);
     const from = freeAt * 4 * STRIDE;
@@ -280,10 +278,12 @@ function setup(context: ModeContext): ModeRun {
     const now = context.now();
     const n = context.detail() === 0 ? 4 : 6;
     const colours = freeTints();
+    const lantern = tint(theme.lantern?.paper ?? 'd2590f ffa53a fff0b8');
+    const glow = tint(theme.lantern?.light ?? 'ff8a2a ffc46a fff2d0');
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + random();
       const r = Math.min(1.5, 0.4 + radius * 0.55);
-      const size = 0.42 + random() * 0.4;
+      const size = 0.36 + random() * 0.36;
       const at = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r * 0.75 };
       const same = { ...at, turn: (random() - 0.5) * 0.24, much: 0.4 + random() * 0.8 };
       const birth = now + i * 0.09;

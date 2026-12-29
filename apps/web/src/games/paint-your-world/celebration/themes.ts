@@ -18,6 +18,8 @@ export interface Theme {
   readonly letters: readonly [string, string, string];
   /** What a circle sets free. */
   readonly frees: 'balloons' | 'lanterns';
+  /** Paper and light of its lanterns; the warm ones without it. */
+  readonly lantern?: { readonly paper: string; readonly light: string };
   /** Cells and colours of the burst between two hands. */
   readonly burst: {
     readonly cells: readonly number[];
@@ -59,6 +61,7 @@ export const themes: readonly Theme[] = [
     colours: [hex('ffd9a0'), hex('ffb7b2')],
     letters: goldLetters,
     frees: 'lanterns',
+    lantern: { paper: 'd98a52 ffd9a0 fffaf0', light: 'ffb066 ffd9a0 fff6e6' },
     burst: { cells: [15, 15, 15, 13], paper: true, colours: row('ffb3b8 ffe3cc fff4ea ffc9b0') },
   },
   {
@@ -83,6 +86,7 @@ export const themes: readonly Theme[] = [
     colours: [hex('3aa0ff'), hex('43e0c8')],
     letters: ['#ffffff', '#eef5ff', '#b8d2f5'],
     frees: 'lanterns',
+    lantern: { paper: '2a78c8 9fdcf5 ffffff', light: '3a9cff 8fe0ff f2fdff' },
     burst: { cells: [32, 61, 1], paper: true, colours: row('ffffff 8fc4ff 6fe7dd ffd98a') },
   },
   {
@@ -123,6 +127,7 @@ export const themes: readonly Theme[] = [
     colours: [hex('5b8cff'), hex('c06bff')],
     letters: ['#ffffff', '#f1f4ff', '#a9bdf5'],
     frees: 'lanterns',
+    lantern: { paper: '5a4bd0 b9b0ff ffffff', light: '6f7bff b9a8ff f6f2ff' },
     burst: { cells: [60, 61, 32, 1], paper: true, colours: row('ffffff d6e2ff 9fb8ff d9b0ff') },
   },
 ];
