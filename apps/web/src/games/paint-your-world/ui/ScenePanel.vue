@@ -16,6 +16,9 @@ const looks = computed(() =>
   backgroundIds.filter((id) => id !== 'event' || tools.mode === 'celebration'),
 );
 const here = computed(() => tools.place ?? places[0]?.id);
+/** Choosing a place also leaves a plain background that was chosen before. */
+const settle = (id: string): void =>
+  void Object.assign(tools, { place: id, background: mode.start.background });
 const take = (id: BackgroundId): void => void (tools.background = id);
 </script>
 
@@ -55,7 +58,7 @@ const take = (id: BackgroundId): void => void (tools.background = id);
               data-hand
               :aria-checked="here === p.id"
               :data-testid="`pw-place-${p.id}`"
-              @click="tools.place = p.id"
+              @click="settle(p.id)"
             >
               <img :src="scenePicture(placePictures[p.id] ?? tools.background)" alt="" />
               <span class="name">{{ nameOf(p.name) }}</span>

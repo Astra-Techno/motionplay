@@ -131,7 +131,7 @@ function branched(q: Quads, look: TreeLook, at: TreeAt): void {
     if (level < 3) {
       const forks = level === 0 ? 3 : 2;
       for (let i = 0; i < forks; i++) {
-        const u = forks === 1 ? 0 : i / (forks - 1) - 0.5;
+        const u = i / (forks - 1) - 0.5;
         branch(
           x,
           y,

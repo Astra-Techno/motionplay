@@ -6,7 +6,7 @@
 import { darker, lighter, mixed } from '../brushes/tints';
 import type { RGB } from '../core/types';
 import { shade, tuft, type FlowerLook } from './flowers';
-import { BARK, seeded, type PathPoint, type Quads } from './quads';
+import { BARK, type PathPoint, type Quads } from './quads';
 import type { Kind } from './life';
 import { growTree, type TreeLook } from './trees';
 
@@ -101,7 +101,13 @@ const glowTree: TreeLook = {
 const cherry = (lit: RGB, dark: RGB): TreeLook => ({
   kind: 'broad',
   bark: [c(0.4, 0.28, 0.24), c(0.07, 0.04, 0.06), c(1, 0.72, 0.5)],
-  leaves: { cells: [16, 17], size: 0.034, lit: c(0.6, 0.72, 0.36), dark: c(0.08, 0.2, 0.14), count: 50 },
+  leaves: {
+    cells: [16, 17],
+    size: 0.034,
+    lit: c(0.6, 0.72, 0.36),
+    dark: c(0.08, 0.2, 0.14),
+    count: 50,
+  },
   blossom: { cells: [11, 13, 11], size: 0.038, lit, dark, count: 190, heart: c(1, 0.82, 0.4) },
   spread: 1.1,
 });
@@ -137,7 +143,13 @@ const seaGrass: TreeLook = {
 const nightTree: TreeLook = {
   kind: 'broad',
   bark: [c(0.26, 0.24, 0.36), c(0.03, 0.03, 0.08), c(0.6, 0.65, 1)],
-  leaves: { cells: [16, 17], size: 0.044, lit: c(0.34, 0.5, 0.62), dark: c(0.03, 0.09, 0.2), count: 170 },
+  leaves: {
+    cells: [16, 17],
+    size: 0.044,
+    lit: c(0.34, 0.5, 0.62),
+    dark: c(0.03, 0.09, 0.2),
+    count: 170,
+  },
   blossom: {
     cells: [13, 11],
     size: 0.032,
@@ -339,7 +351,12 @@ const forest: Place = {
   name: { en: 'Magical forest', ta: 'மாயக் காடு' },
   land: { flowers: [-1.03, -0.55], trees: [-0.86, -0.5] },
   flowerKind: 'flower',
-  flower: { heads: [8, 11, 13, 9, 11], green: c(0.36, 0.72, 0.34), greenDark: c(0.05, 0.24, 0.17), glow: 0.35 },
+  flower: {
+    heads: [8, 11, 13, 9, 11],
+    green: c(0.36, 0.72, 0.34),
+    greenDark: c(0.05, 0.24, 0.17),
+    glow: 0.35,
+  },
   trees: [forestTree, glowTree],
   colours: [c(1, 0.45, 0.6), c(1, 0.72, 0.36), c(0.72, 0.6, 1), c(0.45, 0.85, 1), c(1, 0.55, 0.85)],
   stream: c(0.25, 0.75, 0.85),
@@ -388,7 +405,9 @@ const forest: Place = {
     const { size, unit } = d;
     const foot = d.land.trees.far;
     const old: TreeLook['bark'] = [c(0.3, 0.28, 0.2), c(0.03, 0.05, 0.045), c(0.95, 0.85, 0.5)];
-    d.quads('far', [0.2, 0.36, 0.27, 0.78], (q, r) => trunks(q, r, 13, size, foot - 0.3, 0.15 * unit, old));
+    d.quads('far', [0.2, 0.36, 0.27, 0.78], (q, r) =>
+      trunks(q, r, 13, size, foot - 0.3, 0.15 * unit, old),
+    );
     d.haze('far', c(0.22, 0.36, 0.26), foot + 1.4, 2.6 * unit, 0.42);
     d.quads('far', [0.11, 0.24, 0.19, 0.62], (q, r) => {
       trunks(q, r, 7, size, foot - 0.4, 0.26 * unit, old);
@@ -440,14 +459,29 @@ const forest: Place = {
           q.stamp(x, y, s * 0.8, s, (k - 2) * 0.55 + (r() - 0.5) * 0.3, 1, -1, 1, 0.9);
         }
       }
-      meadow(q, r, Math.round(120 * d.rich), size, band, 0.36 * unit, c(0.1, 0.24, 0.13), c(0.03, 0.12, 0.08));
+      meadow(
+        q,
+        r,
+        Math.round(120 * d.rich),
+        size,
+        band,
+        0.36 * unit,
+        c(0.1, 0.24, 0.13),
+        c(0.03, 0.12, 0.08),
+      );
     });
-    corners(d, c(0.012, 0.045, 0.04), [16, 17, 18], [0.8, 1.6], [
-      [-1.02, 0.95, 0.2, 0.2],
-      [1.02, 1, 0.24, 0.16],
-      [-1.02, -1.05, 0.2, 0.14],
-      [1.02, -1.05, 0.22, 0.16],
-    ]);
+    corners(
+      d,
+      c(0.012, 0.045, 0.04),
+      [16, 17, 18],
+      [0.8, 1.6],
+      [
+        [-1.02, 0.95, 0.2, 0.2],
+        [1.02, 1, 0.24, 0.16],
+        [-1.02, -1.05, 0.2, 0.14],
+        [1.02, -1.05, 0.22, 0.16],
+      ],
+    );
   },
 };
 
@@ -456,7 +490,13 @@ const garden: Place = {
   name: { en: 'Flower garden', ta: 'பூந்தோட்டம்' },
   land: { flowers: [-1.03, -0.45], trees: [-0.72, -0.4] },
   flowerKind: 'flower',
-  flower: { ...standing, heads: [8, 9, 11, 12, 13, 8], green: c(0.42, 0.74, 0.34), greenDark: c(0.09, 0.27, 0.16), glow: 0.18 },
+  flower: {
+    ...standing,
+    heads: [8, 9, 11, 12, 13, 8],
+    green: c(0.42, 0.74, 0.34),
+    greenDark: c(0.09, 0.27, 0.16),
+    glow: 0.18,
+  },
   trees: [
     cherry(c(1, 0.78, 0.86), c(0.86, 0.3, 0.55)),
     cherry(c(1, 0.92, 0.82), c(0.9, 0.52, 0.4)),
@@ -556,16 +596,58 @@ const garden: Place = {
     d.quads('near', [0.1, 0.09, 0.09, 0.12], (q, r) => {
       const band = { near: -size.y * 1.02, far: d.land.flowers.far };
       const half = (band.near + band.far) / 2;
-      meadow(q, r, Math.round(260 * d.rich), size, { near: half, far: band.far }, 0.26 * unit, c(0.34, 0.34, 0.15), c(0.13, 0.3, 0.12));
-      wildflowers(q, r, Math.round(240 * d.rich), size, { near: half, far: band.far - 0.1 }, 0.4 * unit, flowerColours, 0.36);
-      meadow(q, r, Math.round(170 * d.rich), size, { near: band.near, far: half }, 0.52 * unit, c(0.12, 0.28, 0.12), c(0.02, 0.09, 0.06));
-      wildflowers(q, r, Math.round(70 * d.rich), size, { near: band.near, far: half }, 0.55 * unit, flowerColours, 0.5);
+      meadow(
+        q,
+        r,
+        Math.round(260 * d.rich),
+        size,
+        { near: half, far: band.far },
+        0.26 * unit,
+        c(0.34, 0.34, 0.15),
+        c(0.13, 0.3, 0.12),
+      );
+      wildflowers(
+        q,
+        r,
+        Math.round(240 * d.rich),
+        size,
+        { near: half, far: band.far - 0.1 },
+        0.4 * unit,
+        flowerColours,
+        0.36,
+      );
+      meadow(
+        q,
+        r,
+        Math.round(170 * d.rich),
+        size,
+        { near: band.near, far: half },
+        0.52 * unit,
+        c(0.12, 0.28, 0.12),
+        c(0.02, 0.09, 0.06),
+      );
+      wildflowers(
+        q,
+        r,
+        Math.round(70 * d.rich),
+        size,
+        { near: band.near, far: half },
+        0.55 * unit,
+        flowerColours,
+        0.5,
+      );
     });
-    corners(d, c(0.05, 0.05, 0.045), [16, 17, 19], [0.7, 1.4], [
-      [-1.03, -1.05, 0.2, 0.16],
-      [1.03, -1.05, 0.24, 0.18],
-      [1.03, 1.03, 0.2, 0.14],
-    ]);
+    corners(
+      d,
+      c(0.05, 0.05, 0.045),
+      [16, 17, 19],
+      [0.7, 1.4],
+      [
+        [-1.03, -1.05, 0.2, 0.16],
+        [1.03, -1.05, 0.24, 0.18],
+        [1.03, 1.03, 0.2, 0.14],
+      ],
+    );
   },
 };
 
@@ -668,7 +750,10 @@ const pond: Place = {
         Math.round(260 * d.rich),
         () => {
           const x = r() * 2 - 1;
-          return [x * size.x * 1.05, foot - 0.02 + (0.12 + 0.2 * Math.abs(Math.sin(x * 9))) * unit * r()];
+          return [
+            x * size.x * 1.05,
+            foot - 0.02 + (0.12 + 0.2 * Math.abs(Math.sin(x * 9))) * unit * r(),
+          ];
         },
         [0.05 * unit, 0.13 * unit],
         c(0.02, 0.06, 0.06),
@@ -706,11 +791,17 @@ const pond: Place = {
         q.stamp(x * size.x, y, s * unit, s * unit);
       }
     });
-    corners(d, c(0.01, 0.032, 0.036), [17, 17, 18, 39], [0.7, 1.5], [
-      [-1.04, 1.02, 0.18, 0.2],
-      [1.04, -1.06, 0.24, 0.18],
-      [-1.04, -1.06, 0.18, 0.14],
-    ]);
+    corners(
+      d,
+      c(0.01, 0.032, 0.036),
+      [17, 17, 18, 39],
+      [0.7, 1.5],
+      [
+        [-1.04, 1.02, 0.18, 0.2],
+        [1.04, -1.06, 0.24, 0.18],
+        [-1.04, -1.06, 0.18, 0.14],
+      ],
+    );
   },
 };
 
@@ -784,7 +875,11 @@ const underwater: Place = {
           {
             ...look,
             bark: [darker(a, dim), darker(b, dim), darker(e, dim)],
-            leaves: { ...look.leaves, lit: darker(look.leaves.lit, dim), dark: darker(look.leaves.dark, dim) },
+            leaves: {
+              ...look.leaves,
+              lit: darker(look.leaves.lit, dim),
+              dark: darker(look.leaves.dark, dim),
+            },
             glow: undefined,
           } as TreeLook,
           {
@@ -817,10 +912,16 @@ const underwater: Place = {
         q.stamp(x, y - s * 0.1, s * 1.5, s, (r() - 0.5) * 0.7);
       }
     });
-    corners(d, c(0.004, 0.035, 0.055), [53, 17, 18], [0.8, 1.7], [
-      [-1.03, -1.02, 0.16, 0.2],
-      [1.03, -1.02, 0.18, 0.22],
-    ]);
+    corners(
+      d,
+      c(0.004, 0.035, 0.055),
+      [53, 17, 18],
+      [0.8, 1.7],
+      [
+        [-1.03, -1.02, 0.16, 0.2],
+        [1.03, -1.02, 0.18, 0.22],
+      ],
+    );
   },
 };
 
@@ -829,7 +930,12 @@ const rain: Place = {
   name: { en: 'Rainy hills', ta: 'மழைச் சாரல்' },
   land: { flowers: [-1.03, -0.6], trees: [-0.8, -0.55], water: [-0.56, -0.17] },
   flowerKind: 'flower',
-  flower: { heads: [11, 13, 8, 11, 12], green: c(0.46, 0.82, 0.38), greenDark: c(0.05, 0.28, 0.2), glow: 0.22 },
+  flower: {
+    heads: [11, 13, 8, 11, 12],
+    green: c(0.46, 0.82, 0.38),
+    greenDark: c(0.05, 0.28, 0.2),
+    glow: 0.22,
+  },
   trees: [coconut, rainTree, coconut],
   colours: [c(1, 0.45, 0.5), c(1, 0.82, 0.36), c(1, 0.6, 0.78), c(0.95, 0.95, 1), c(1, 0.6, 0.28)],
   stream: c(0.5, 0.82, 0.95),
@@ -946,14 +1052,38 @@ const rain: Place = {
     });
     d.quads('near', [0.08, 0.14, 0.13, 0.12], (q, r) => {
       const band = { near: -size.y * 1.02, far: d.land.flowers.far + 0.05 };
-      meadow(q, r, Math.round(300 * d.rich), size, band, 0.42 * unit, c(0.24, 0.46, 0.2), c(0.03, 0.16, 0.1));
-      wildflowers(q, r, Math.round(46 * d.rich), size, band, 0.42 * unit, [c(1, 0.9, 0.7), c(1, 0.6, 0.6)], 0.35);
+      meadow(
+        q,
+        r,
+        Math.round(300 * d.rich),
+        size,
+        band,
+        0.42 * unit,
+        c(0.24, 0.46, 0.2),
+        c(0.03, 0.16, 0.1),
+      );
+      wildflowers(
+        q,
+        r,
+        Math.round(46 * d.rich),
+        size,
+        band,
+        0.42 * unit,
+        [c(1, 0.9, 0.7), c(1, 0.6, 0.6)],
+        0.35,
+      );
     });
-    corners(d, c(0.015, 0.05, 0.04), [17, 18, 16], [0.8, 1.7], [
-      [-1.03, -1.05, 0.2, 0.16],
-      [1.03, -1.05, 0.22, 0.18],
-      [1.04, 1.04, 0.2, 0.16],
-    ]);
+    corners(
+      d,
+      c(0.015, 0.05, 0.04),
+      [17, 18, 16],
+      [0.8, 1.7],
+      [
+        [-1.03, -1.05, 0.2, 0.16],
+        [1.03, -1.05, 0.22, 0.18],
+        [1.04, 1.04, 0.2, 0.16],
+      ],
+    );
   },
 };
 
@@ -962,7 +1092,12 @@ const fireflies: Place = {
   name: { en: 'Firefly garden', ta: 'மின்மினித் தோட்டம்' },
   land: { flowers: [-1.03, -0.52], trees: [-0.8, -0.48] },
   flowerKind: 'flower',
-  flower: { heads: [13, 11, 10, 13], green: c(0.26, 0.56, 0.5), greenDark: c(0.03, 0.15, 0.2), glow: 0.85 },
+  flower: {
+    heads: [13, 11, 10, 13],
+    green: c(0.26, 0.56, 0.5),
+    greenDark: c(0.03, 0.15, 0.2),
+    glow: 0.85,
+  },
   trees: [nightTree],
   colours: [c(0.7, 0.62, 1), c(0.5, 0.8, 1), c(1, 0.62, 0.86), c(1, 0.82, 0.5)],
   stream: c(0.4, 0.62, 1),
@@ -1040,14 +1175,38 @@ const fireflies: Place = {
     });
     d.quads('near', [0.03, 0.04, 0.1, 0.2], (q, r) => {
       const band = { near: -size.y * 1.02, far: d.land.flowers.far };
-      meadow(q, r, Math.round(330 * d.rich), size, band, 0.62 * unit, c(0.17, 0.24, 0.34), c(0.02, 0.06, 0.09));
-      wildflowers(q, r, Math.round(60 * d.rich), size, band, 0.6 * unit, [c(0.7, 0.7, 1), c(0.9, 0.7, 1)], 0.45);
+      meadow(
+        q,
+        r,
+        Math.round(330 * d.rich),
+        size,
+        band,
+        0.62 * unit,
+        c(0.17, 0.24, 0.34),
+        c(0.02, 0.06, 0.09),
+      );
+      wildflowers(
+        q,
+        r,
+        Math.round(60 * d.rich),
+        size,
+        band,
+        0.6 * unit,
+        [c(0.7, 0.7, 1), c(0.9, 0.7, 1)],
+        0.45,
+      );
     });
-    corners(d, c(0.01, 0.014, 0.04), [17, 19, 16], [0.8, 1.6], [
-      [-1.03, -1.04, 0.22, 0.18],
-      [1.03, -1.04, 0.24, 0.2],
-      [-1.04, 1.03, 0.16, 0.14],
-    ]);
+    corners(
+      d,
+      c(0.01, 0.014, 0.04),
+      [17, 19, 16],
+      [0.8, 1.6],
+      [
+        [-1.03, -1.04, 0.22, 0.18],
+        [1.03, -1.04, 0.24, 0.2],
+        [-1.04, 1.03, 0.16, 0.14],
+      ],
+    );
   },
 };
 
@@ -1068,8 +1227,6 @@ export function landOf(place: Place, size: Size): Land {
   };
 }
 /** Tall screens show more: everything on them is a little larger. */
-export const unitOf = (size: Size): number =>
-  Math.max(1, Math.min(1.7, Math.sqrt(size.y / 4.5)));
+export const unitOf = (size: Size): number => Math.max(1, Math.min(1.7, Math.sqrt(size.y / 4.5)));
 /** How large something at this depth is: 0 near, 1 far. */
 export const scaleAt = (z: number): number => 1.12 - 0.52 * z;
-void seeded;

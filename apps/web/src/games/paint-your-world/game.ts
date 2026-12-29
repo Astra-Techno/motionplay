@@ -171,6 +171,8 @@ export default defineGame({
     const moti = new Moti(game);
     /** Seconds painted in this picture, for Moti. */
     let painted = 0;
+    /** A hand works with something of the mode's own in this frame. */
+    let busy = false;
     let finder: ReachFinder | null = null;
     let stretch = 1;
     let reveal = 1;
@@ -254,6 +256,7 @@ export default defineGame({
       });
       const own = !tools.erase && run.hand?.(hand, dt) === true;
       if (!down || own) {
+        if (down) busy = true;
         lift(e);
         return;
       }
@@ -567,7 +570,7 @@ export default defineGame({
       if (creating) {
         const [l, r] = [emitters.left.drawing, emitters.right.drawing];
         const before = painted;
-        if (l || r) {
+        if (l || r || busy) {
           painted += dt;
           view.unsaved = true;
         }
@@ -576,6 +579,7 @@ export default defineGame({
         if (Math.floor(painted / 20) > Math.floor(before / 20)) moti.moment('praise');
         if (view.lost) moti.moment('lost');
       }
+      busy = false;
       sound.frame(now, dt, tools, creating);
       moti.frame(dt, !!(emitters.left.drawing || emitters.right.drawing));
       run.frame?.(now, dt);
@@ -603,9 +607,9 @@ export default defineGame({
         l.display.show(l.picture);
         l.display.frame(now, true);
       }
-      view.canUndo = painting.canUndo;
+      view.canUndo = painting.canUndo || run.canUndo === true;
       view.canRedo = painting.canRedo;
-      view.empty = painting.isEmpty;
+      view.empty = painting.isEmpty && run.empty !== false;
 
       if (previewsDue && press.ready && atlas.isReady() && now > 0.4) {
         previewsDue = false;

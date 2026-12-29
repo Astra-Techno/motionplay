@@ -72,6 +72,10 @@ export interface ModeRun {
   clear?(): void;
   /** The mode's own things, before the brush strokes: true when one was taken back. */
   undo?(): boolean;
+  /** There is something of its own to take back. */
+  readonly canUndo?: boolean;
+  /** False: something of its own is in the picture. */
+  readonly empty?: boolean;
   dispose?(): void;
 }
 

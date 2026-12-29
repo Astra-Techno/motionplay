@@ -406,7 +406,7 @@ export function growLily(q: Quads, look: FlowerLook, at: FlowerAt): void {
 }
 
 /** A flower of the sea: soft arms round a bright heart, on a stalk that sways. */
-export function growAnemone(q: Quads, look: FlowerLook, at: FlowerAt): void {
+export function growAnemone(q: Quads, at: FlowerAt): void {
   const random = seeded(at.seed);
   const { x, y, hx, hy, size, birth } = at;
   const tall = Math.max(0.35, hy - y);

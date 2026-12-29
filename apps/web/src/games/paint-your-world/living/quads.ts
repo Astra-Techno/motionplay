@@ -47,8 +47,11 @@ export class Quads {
   b: RGB = [1, 1, 1];
   c: RGB = [1, 1, 1];
 
-  constructor(readonly most: number) {
-    this.data = new Float32Array(most * QUAD);
+  constructor(
+    readonly most: number,
+    data?: Float32Array,
+  ) {
+    this.data = data ?? new Float32Array(most * QUAD);
   }
   clear(): void {
     this.count = 0;
