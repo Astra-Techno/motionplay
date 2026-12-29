@@ -74,6 +74,8 @@ Paths below are in the kit, except `playground/`, `pages/PlaygroundPage.vue` and
 
 Pure controller fed frame durations (clamped to 100 ms) and the tracker rate. Window = 60 frames. It ignores a 3 s warm-up (rendered time, so shader compilation and the first frames never count) and everything while `setLoading(true)` (the playground sets it during Havok/asset loading), so it cannot reach `low` during start-up. Average above 24 ms steps down one tier; a slow tracker (rate in (0, 25) Hz) only counts as pressure when frames are also not clearly healthy (average above 20 ms): a slow tracker in a worker is not a render problem, and a 0/unknown/stalled tracker (the page passes `null` when the scheduler reports `stalled` or `paused`) is ignored. Average below 20 ms (a steady 60 fps is 16.7 ms) for 3 consecutive windows steps up one tier; a step down within 4 windows of a step up doubles (max x4) the windows needed next time. Averages between 20 and 24 ms reset the streak. Every change records `{from, to, reason, count}` (`getLastChange()`), shown in the HUD.
 
+A new size empties the canvas. Changed after a picture was drawn, the screen showed the empty canvas for one frame: every tier change was a blink. So a change (tier, spare power, window size, `giveWay`) only sets a mark, and the render loop applies it right before it draws the next picture (`tests/unit/stageBlink.test.ts`). While a round runs (`setInRound`), a tier that was too much once is not tried again, so the picture does not keep going sharp and soft.
+
 | Tier | Hardware scaling | Bloom | Shadows | FXAA | Glow layer | Post pipeline | Pixel cap |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | high | 1.0 | on | on | on | on | on | - |
@@ -85,9 +87,21 @@ Scaling multiplies `1 / min(devicePixelRatio, 2)` and is capped at `MAX_SCALING`
 
 The lite tier disposes the `DefaultRenderingPipeline`: the scene renders straight to the screen, with no half-float target and no full-screen passes, and the materials apply image processing (tone mapping, contrast) themselves, so colours stay the same. Stepping back up makes the pipeline again (one shader compile). Games read `stage.isLowDetail()` (low or lite) to leave out optional extras: Skybound's waterfall spray and dust chips, Jungle Guardians' light shafts and far arches, Meteor Dodge's trail and burst particles (half). The auto ladder reaches lite only after low is still over budget, so a computer that keeps up never sees it.
 
+### The start of a game (`pages/GamePage.vue`)
+
+The camera starts beside the 3D scene, not after it, and only in camera play. `state` is `loading` until the game is built, whatever the camera does meanwhile. The game's menu picture covers the canvas until the scene can be drawn whole (`stage.whenDrawn`, 2.5 s at most). A person who has just been found is asked to raise a hand at once: the hand counts while the standing pose is measured (`BodyState.raising`), the round begins once it is known, and "hold still" shows only when measuring takes over 1.2 s (`shownHint`). In the app, the menu has the body model loaded with the camera closed (`warm`), and the model's GPU and CPU are not timed while the page builds its scene (`busy`).
+
 ### Graphics setting (`stage/graphics.ts`)
 
 The home page has a **Graphics** row: **Auto**, **TV (smooth)** and **Full detail**, remembered per device in `localStorage` (`motionplay.graphics.v1`, zod-validated) and read when a game or the playground starts. `?graphics=auto|tv|full` overrides it for one visit. With a TV remote, left and right move between the options, OK picks one, down goes to **Play** and up from **Play** comes back.
+
+**The TV remote.** The app turns OK into Enter; the arrows arrive as arrow keys. When no screen of ours takes an arrow, Android's web view moves the focus itself (Chromium's spatial navigation). Until 2026-12-29 it could move it onto the 3D picture, because Babylon.js offers its canvas to the keyboard. Our screens then took the picture for a control of somebody else and stopped listening: the menu and all buttons were out of reach (owner report: "inner game controls not select using tv remote"). Ordinary browser tests never showed it, because Chrome on a computer does not move the focus with arrows. Now:
+
+- `createStage` keeps the canvas out of the walk, and focus on anything that is no control counts as no focus (`nothingFocused()`).
+- `useRemoteRows` walks the rows of a game's screen. When a pressed button goes away with its screen, the ring moves to the new screen's main button at once. A panel marked `data-remote-only` keeps the remote inside.
+- `GamePage` answers every arrow and OK that nobody took: first the button of a message on the screen ("Try again", "Find me again"), else the menu button.
+- The open menu stops a round in camera play and shows **Go on** first (`menuPaused`); closing it goes on after 3-2-1 once the player is seen. A finger on a phone pauses the same way.
+- `tests/e2e/remote.spec.ts` walks every game with Chrome's `--enable-spatial-navigation`, which behaves like the web view.
 
 `stage/spare.ts` (`SparePower`, read through `stage.hasSparePower()`) is for effects that only a fast device should run. It turns on when the High tier has kept its pictures under 18 ms for a while and the body tracker is not slow, then watches both: when pictures or body readings suffer, it turns off for the rest of the game. Locked High ("Full detail") is always on. Skybound uses it for live shadows, its mirror pool, corner shading and beams.
 

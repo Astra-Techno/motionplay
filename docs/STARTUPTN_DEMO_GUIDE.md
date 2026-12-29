@@ -49,7 +49,7 @@ Say only what has been tried on these devices. If the studio has not been tried 
 | Play/Pause, P | Stops everything, and goes on |
 | R | Next visitor: back to the start |
 | N | Next game |
-| Up, then the arrows | The menu inside a game, with the same three |
+| Any arrow, then OK | The menu inside a game, with the same three. A round waits while it is open |
 | Back | Home screen |
 
 - One player at a time on the cross. Ask people who watch to stay behind the line.
@@ -66,4 +66,4 @@ Say only what has been tried on these devices. If the studio has not been tried 
 | Moti is silent in Tamil | The TV has no Tamil voice. The words are shown; or switch Moti to English in Settings |
 | A game hangs | Back, and choose the game again |
 | Everything hangs | Close the app and open it again; the settings and numbers of the day are kept |
-| No camera at all | Press **Camera or keyboard** beside Play and choose the keyboard: every game can be shown with the arrow keys |
+| No camera at all | Leave the game on its start screen. The app has no keyboard play; only a laptop's browser that runs MotionPlay has it (**Camera or keyboard** beside Play) |

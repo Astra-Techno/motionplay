@@ -430,6 +430,14 @@ public class MainActivity extends ComponentActivity
                     }
                     followTilt();
                     break;
+                case "warm":
+                    // The camera stays closed. A TV's phone has a model of its own.
+                    if (!cameraMode && host == null && getPackageManager()
+                            .hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) tracker.warm();
+                    break;
+                case "busy":
+                    tracker.pageBusy(m.optBoolean("on"));
+                    break;
                 case "bat":
                     batWanted = m.optBoolean("on");
                     if (!cameraMode) tracker.followBat(batWanted);

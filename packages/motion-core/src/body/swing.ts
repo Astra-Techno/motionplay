@@ -58,6 +58,11 @@ export interface SwingConfig {
   /** A flick turns the bat at least so far (degrees), with a little help from the hands. */
   readonly flickTurn: number;
   readonly flickTravel: number;
+  /** Hands that went so far across (arm lengths) to the leg or the off side pull or cut. */
+  readonly pullAside: number;
+  readonly cutAside: number;
+  /** The way of the hands is looked at for so long after the swing was seen: until the hit. */
+  readonly strokeMs: number;
   /** How long readings are kept for `BattingState.readings`. */
   readonly keepMs: number;
 }
@@ -84,6 +89,9 @@ export const defaultSwingConfig: SwingConfig = Object.freeze({
   fullRate: 1200,
   flickTurn: 70,
   flickTravel: 0.18,
+  pullAside: 0.3,
+  cutAside: 0.22,
+  strokeMs: 140,
   keepMs: 4000,
 });
 
@@ -116,6 +124,11 @@ export interface Swing {
   readonly path: 'down' | 'across' | 'up' | 'forward';
   /** The way a real bat came; null without one, or when it could not be told. */
   readonly stroke: SwingStroke | null;
+  /**
+   * The same from the hands alone, by where they went in the picture: always known, and still
+   * looked at again for a moment after the swing began, because it shows only then.
+   */
+  readonly hands: SwingStroke;
 }
 
 export interface BattingState {
@@ -143,6 +156,8 @@ interface Point {
 /** Readings farther apart than this do not belong to one movement. */
 const slowestMs = 1000;
 const longestWindowMs = 1300;
+/** So long after a swing the hands may still be on their way back. */
+const backMs = 1800;
 /** Hands that came this far (arm lengths) swung, whatever the bat seems to do. */
 const surelyTravel = 1;
 /** From this time between two readings on the end of a swing counts too, and how long it is over. */
@@ -163,17 +178,32 @@ type P3 = { x: number; y: number; z: number };
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const length = (a: P3, b: P3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-/** How far a movement goes in a swing's direction; 0 or less for the way back. */
-function drive(dx: number, dy: number, dz: number, side: BodySide): number {
+/**
+ * How far a movement goes in a swing's direction; 0 or less for lifting the bat.
+ *
+ * One camera sees left, right, up and down well, but only about half of what goes towards it
+ * (measured with the real pose model, 2026-12-29). A shot to the leg side goes across the picture,
+ * so it was always seen, while a straight drive (towards the camera, down and up again) and a shot
+ * to the off side often were not. So every direction counts in full, and only the lift itself, up
+ * and back, is taken off.
+ */
+function drive(dx: number, dy: number, dz: number, side: BodySide, down: number): number {
   const leg = side === 'right' ? -dx : dx;
   const forward = Math.max(0, dz);
+  const back = Math.max(0, -dz);
+  const up = Math.max(0, dy);
   const across = Math.max(0, leg);
-  // To the off side only together with going forward (a cut); alone it is the bat going back.
-  const off = Math.min(forward, Math.max(0, -leg)) * 0.6;
-  const down = Math.max(0, -dy) * 0.75;
-  const back = Math.max(0, -dz) * 0.8 + Math.max(0, -leg - forward) * 0.5;
-  return Math.hypot(forward, across, off, down) - back;
+  // A bat that is lifted wanders to the off side too, but then it goes up or back even more.
+  const off = Math.max(0, -leg - 0.8 * (up + back));
+  // Up counts only straight and together with forward: from low behind to high in front.
+  const through = Math.min(up, 1.5 * Math.max(0, forward - 0.12)) - Math.max(0, -leg);
+  return (
+    Math.hypot(forward, across, off, down * Math.max(0, -dy), Math.max(0, through)) - 0.8 * back
+  );
 }
+
+/** A hand up for so long is meant. */
+const upMs = 600;
 
 export class SwingReader {
   private readonly cfg: SwingConfig;
@@ -185,8 +215,13 @@ export class SwingReader {
   private turned = 0;
   private side: BodySide | null = null;
   private chosen: BodySide | null = null;
+  /** Since when one hand alone is held up high. */
+  private upFrom: TimestampMs | null = null;
   private swing: Swing | null = null;
   private firedAt = -Infinity;
+  /** Where the hands were as the swing began, and how far to the off side they have been since. */
+  private swungFrom: Point | null = null;
+  private farthestOff = 0;
   private startT = -Infinity;
   private lastT = -Infinity;
   private count = 0;
@@ -215,6 +250,7 @@ export class SwingReader {
     this.arm = null;
     this.sideScore = this.turned = 0;
     this.side = null;
+    this.upFrom = null;
     this.swing = null;
     this.firedAt = this.startT = -Infinity;
     this.bat.reset();
@@ -264,7 +300,8 @@ export class SwingReader {
     const windowMs = this.windowMs();
     this.points = this.points.filter((p) => t - p.t <= windowMs);
     this.points.push(point);
-    this.readStance(ls, rs, point, arm);
+    if (!this.handUp(t, (ls.y + rs.y) / 2, left ? lw.y : null, right ? rw.y : null))
+      this.readStance(ls, rs, point, arm);
     const found = this.look();
     this.note(t, apart ? 'apart' : 'ok', found.speed, found.travel);
     return this.decide(found, t);
@@ -295,6 +332,26 @@ export class SwingReader {
     this.arm = this.arm === null ? now : this.arm + (now - this.arm) * 0.05;
   }
 
+  /**
+   * One hand up and the other one down is the sign that starts a round, not a stance: with the
+   * lower hand out of sight it would pass for a batter who waits on that side. Whoever holds it is
+   * perhaps the next player, so the stance is read afresh.
+   */
+  private handUp(t: TimestampMs, shoulders: number, left: number | null, right: number | null) {
+    const high = shoulders + 0.4 * this.arm!;
+    const [upper, lower] = [Math.max(left ?? -9, right ?? -9), Math.min(left ?? -9, right ?? -9)];
+    if (upper < high || lower > shoulders) {
+      this.upFrom = null;
+      return false;
+    }
+    this.upFrom ??= t;
+    if (t - this.upFrom >= upMs) {
+      this.sideScore = 0;
+      this.side = null;
+    }
+    return true;
+  }
+
   /** Which shoulder points at the bowler; facing the camera, on which side the hands wait. */
   private readStance(ls: P3, rs: P3, hand: Point, arm: number): void {
     // Swinging turns the shoulders: only a quiet moment shows the stance.
@@ -307,7 +364,9 @@ export class SwingReader {
     const beside = hand.x - (ls.x + rs.x) / 2 / arm;
     const sideOn = Math.abs(turn) > 0.45;
     const hint = sideOn ? turn : Math.max(-0.5, Math.min(0.5, beside));
-    this.sideScore += (hint - this.sideScore) * (sideOn ? 0.12 : 0.05);
+    // A slow camera gives few readings: each counts for more, but one alone never decides.
+    const facing = Math.min(0.12, 0.05 * Math.max(1, this.every / 47));
+    this.sideScore += (hint - this.sideScore) * (sideOn ? 0.12 : facing);
     // Facing the camera only the hands tell, and they rest on the other side after a swing: a
     // batter who was read once changes hands only by standing the other way for a while.
     const enough = this.side === null || sideOn ? 0.15 : 0.35;
@@ -318,6 +377,8 @@ export class SwingReader {
   /** The best stretch that ends at the newest reading. */
   private look(): Stretch {
     const side = this.chosen ?? this.side ?? 'right';
+    // Seen now and then only, hands that are simply lowered look like a swing.
+    const down = 1 - 0.25 * this.few();
     const now = this.points.at(-1)!;
     let from: Point | null = null;
     let travel = 0;
@@ -333,7 +394,7 @@ export class SwingReader {
       const step = this.points[i + 1]!.t - p.t;
       since += Math.min(step, this.cfg.swingMs);
       widest = Math.max(widest, step);
-      const d = drive(now.x - p.x, now.y - p.y, now.z - p.z, side);
+      const d = drive(now.x - p.x, now.y - p.y, now.z - p.z, side, down);
       // Waiting before the swing must not make it look slow.
       const value = d - (since / 1000) * 1.2;
       if (value <= best) continue;
@@ -354,14 +415,18 @@ export class SwingReader {
     if (live && t - this.firedAt <= c.followMs) {
       const peak = Math.max(live.peak, f.speed);
       const power = Math.max(live.power, this.power(peak), this.batPower());
-      if (peak > live.peak || power > live.power) this.swing = { ...live, peak, power };
+      const hands = t - this.firedAt <= c.strokeMs ? this.handsStroke() : live.hands;
+      if (peak > live.peak || power > live.power || hands !== live.hands)
+        this.swing = { ...live, peak, power, hands };
       return null;
     }
-    if (t - this.firedAt < c.cooldownMs) return null;
+    // Hands that only went up were perhaps still lifting the bat: the swing itself comes at once.
+    const lifted = live?.path === 'up' && f.from !== null && !this.goesUp(f.from);
+    if (t - this.firedAt < (lifted ? c.followMs : c.cooldownMs)) return null;
     const done = this.finish();
     if (done) return this.fire(done, done.from, t, t - finishMs);
     const from = f.from;
-    if (!from || from.t < this.startT) return null;
+    if (!from || from.t < this.startT || this.comesBack(from, t)) return null;
     // A bat that rests in view says more than a trembling hand, but not than a full swing.
     if (f.travel < surelyTravel && this.batRests(t)) return null;
     // An uneven camera: this swing fell into its slow moment.
@@ -375,6 +440,17 @@ export class SwingReader {
     const inside = this.points.filter((p) => p.t >= from.t);
     if (inside.filter((p) => p.apart).length * 2 > inside.length) return null;
     return this.fire(f, from, t);
+  }
+
+  private goesUp(from: Point): boolean {
+    return pathOf(this.points.at(-1)!, from) === 'up';
+  }
+
+  /** From the end of a swing back to where it began: the way to the stance, not a second swing. */
+  private comesBack(from: Point, t: number): boolean {
+    const home = this.swungFrom;
+    if (!home || t - this.firedAt > backMs) return false;
+    return length(this.points.at(-1)!, home) < length(from, home);
   }
 
   /**
@@ -415,6 +491,8 @@ export class SwingReader {
   ): Swing {
     this.firedAt = t;
     this.startT = t;
+    this.swungFrom = from;
+    this.farthestOff = 0;
     const now = this.points.at(-1)!;
     this.swing = {
       id: ++this.count,
@@ -425,8 +503,22 @@ export class SwingReader {
       power: Math.max(this.power(f.speed), this.batPower()),
       path: pathOf(now, from),
       stroke: this.stroke(t),
+      hands: this.handsStroke(),
     };
     return this.swing;
+  }
+
+  /**
+   * Which way the hands went since the swing began, across the picture: the direction one camera sees
+   * best. A cut may come back over the body at its end, so its farthest point counts.
+   */
+  private handsStroke(): SwingStroke {
+    const m = (this.chosen ?? this.side ?? 'right') === 'right' ? 1 : -1;
+    const from = this.swungFrom!;
+    const aside = this.points.filter((p) => p.t >= from.t).map((p) => (p.x - from.x) * m);
+    this.farthestOff = Math.max(this.farthestOff, ...aside);
+    if (this.farthestOff >= this.cfg.cutAside) return 'cut';
+    return aside.at(-1)! <= -this.cfg.pullAside ? 'pull' : 'drive';
   }
 
   /** The real bat's readings of the last `ms`, x turned to the off side. */

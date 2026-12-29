@@ -14,3 +14,4 @@ apps/web/src/games/skybound/art/run-woman.json
 website/dist-private
 website/.prerender
 website/public/tracking
+packages/motion-core/test/fixtures/seen-swings.json

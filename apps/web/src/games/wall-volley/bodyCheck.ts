@@ -1,5 +1,5 @@
 /**
- * The quick body check before a player's first practice: hands up, hands together, squat. Each is
+ * The quick body check before the practice (the button on the title screen): hands up, hands together, squat. Each is
  * held for a moment and measured, and the game's moves then ask for a comfortable part of what
  * this player can do, instead of one guess for everybody. A step that does not work out keeps
  * the usual limit after a few seconds, so nobody gets stuck. Pure.
@@ -16,18 +16,22 @@ export const stepMs = 9000;
 const settleMs = 700;
 
 /** How much of the pose is there, larger is more; null when the arms are not seen. */
-function amount(step: CheckStep, m: Measures): number | null {
+export function amount(step: CheckStep, m: Measures): number | null {
   if (step === 'up') return m.handsUp;
   if (step === 'squat') return m.drop;
   return m.handsApart === null ? null : -m.handsApart;
 }
 /** Below this it is not the pose yet (standing with hanging arms, for example). */
-const least: Readonly<Record<CheckStep, number>> = { up: 0.15, together: -0.85, squat: 0.16 };
+export const least: Readonly<Record<CheckStep, number>> = {
+  up: 0.15,
+  together: -0.85,
+  squat: 0.16,
+};
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 /** The limit for a pose this player held at `held`: easier than that, within safe bounds. */
-function fitted(step: CheckStep, held: number, fit: Fit): Fit {
+export function fitted(step: CheckStep, held: number, fit: Fit): Fit {
   switch (step) {
     case 'up':
       return { ...fit, setAbove: clamp(held * 0.6, 0.15, 0.5) };

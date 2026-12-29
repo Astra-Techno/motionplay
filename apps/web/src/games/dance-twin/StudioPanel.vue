@@ -6,12 +6,14 @@ import { change, look, surprise, wear } from './hud';
 import { act, lengths, studio } from './studio';
 import { hairStyles, outfits } from './twin/look';
 
-defineProps<{ body: boolean; where: string; copying: boolean }>();
+const props = defineProps<{ body: boolean; where: string; copying: boolean }>();
 const root = ref<HTMLElement | null>(null);
 const file = ref<HTMLInputElement | null>(null);
 const panel = computed(() => ['setup', 'consent', 'review', 'failed'].includes(studio.step));
-const remote = useRemoteRows(root, { active: () => panel.value, enterPresses: () => true });
-const focus = () => void nextTick(() => remote.focusPrimary());
+/** While a clip is recorded there is only Stop; with the keyboard the arrows dance. */
+const walked = computed(() => panel.value || (studio.step === 'record' && props.body));
+const remote = useRemoteRows(root, { active: () => walked.value, enterPresses: () => true });
+const focus = () => void nextTick(() => walked.value && remote.focusPrimary());
 onMounted(focus);
 watch(() => studio.step, focus);
 
@@ -179,7 +181,7 @@ const styleName = computed(() => hairStyles.find((s) => s.id === look.value.styl
     <p v-if="studio.step === 'count'" class="count" data-testid="st-count" role="status">
       {{ studio.count }}
     </p>
-    <div v-if="studio.step === 'record'" class="live" data-testid="st-live">
+    <div v-if="studio.step === 'record'" class="live" data-row data-testid="st-live">
       <span class="dot"></span>REC {{ Math.ceil(studio.left) }}
       <button type="button" data-testid="st-stop" @click="act.stop()">Stop</button>
     </div>

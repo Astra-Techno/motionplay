@@ -20,7 +20,7 @@ State of the branch for StartupTN, against the owner's plan. Baseline: main at `
 | Switching games, freeing memory | 2 graphics contexts left after 20 switches | Done | 0 left; nothing draws into a closed game |
 | Sound lifecycle | yes | Done | Voice, music and an own song stop with the game |
 | App in the background and back | yes | Needs a device | A TV says when the phone's app is in the background |
-| TV remote | menu inside a game not reachable | Needs a device | Reaches every screen and the menu inside a game; tested with arrow keys |
+| TV remote | menu inside a game not reachable | Needs a device | Reaches every control of every screen in all five games; tested with the web view's own arrow keys on (`tests/e2e/remote.spec.ts`) |
 
 ## Home screen
 

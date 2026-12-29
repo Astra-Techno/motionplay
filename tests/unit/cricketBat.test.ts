@@ -70,7 +70,13 @@ describe('the stroke of a real bat', () => {
     const over = new Over({ delay: 0, pace: 'slow' }, { swing: (...a) => told.push(a) });
     while (over.clock < over.arrival || over.phase !== 'flight') over.advance(10);
     const at = over.arrival;
-    over.swing({ at, side: 'right', path: '', power: () => 1, ...(stroke ? { stroke } : {}) });
+    over.swing({
+      at,
+      side: 'right',
+      path: '',
+      power: () => 1,
+      ...(stroke ? { stroke: () => stroke } : {}),
+    });
     while (!over.results.length) over.advance(10);
     return { told, result: over.results[0]! };
   };

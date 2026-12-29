@@ -1,5 +1,6 @@
 /**
- * The slow practice before a player's first round: one ball for each move, no lives, no score.
+ * The slow practice for those who ask for it: one ball for each move, no lives, no score. A new
+ * player does not need it: the first balls of their round show the moves (`coach.ts`).
  * A ball that comes back is the next move's turn; a missed one is shown again, but never more
  * than `triesPerMove` times, so nobody gets stuck. Pure.
  */

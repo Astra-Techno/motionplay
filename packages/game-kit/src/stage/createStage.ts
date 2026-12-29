@@ -86,6 +86,10 @@ export interface Stage {
   useGlow(on: boolean): void;
   /** True while assets/physics load: the quality controller ignores those frames. */
   setLoading(loading: boolean): void;
+  /** A round runs: a setting that was too much for this device is not tried again meanwhile. */
+  setInRound(on: boolean): void;
+  /** Resolves once the scene can be drawn whole: its programs and pictures are there, or time is up. */
+  whenDrawn(maxMs: number): Promise<void>;
   /** Register a mesh to cast shadows (used on the high tier only). */
   addShadowCaster(mesh: Mesh): void;
   /** Per-frame callback with the frame delta in ms; runs before rendering. */
@@ -142,6 +146,9 @@ export async function createStage(
     opts.antialias ?? true,
   );
   const reducedMotion = opts.reducedMotion ?? false;
+  // Babylon offers the canvas to the keyboard. On a TV the web view then puts the remote's focus on
+  // the whole picture, and it is gone from the buttons.
+  engine.canvasTabIndex = -1;
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.04, 0.05, 0.12, 1);
   scene.ambientColor = new Color3(0.2, 0.2, 0.3);
@@ -195,6 +202,11 @@ export async function createStage(
   let frames = 0;
   let fps = 60;
   let disposed = false;
+  /**
+   * A new size empties the canvas. Done after a picture was drawn, the screen shows the empty one:
+   * a blink. So a change waits for the next picture and is drawn over at once.
+   */
+  let changed: 'quality' | 'size' | null = null;
 
   function baseScaling(): number {
     const native = 1 / Math.min(window.devicePixelRatio || 1, 2);
@@ -233,7 +245,9 @@ export async function createStage(
     applyQuality(quality.getSettings());
   }
 
-  const onWindowResize = (): void => resize();
+  const onWindowResize = (): void => {
+    changed = 'size';
+  };
   window.addEventListener('resize', onWindowResize);
   resize();
 
@@ -245,8 +259,6 @@ export async function createStage(
     frames++;
     const dt = engine.getDeltaTime();
     if (dt > 0) fps += (1000 / dt - fps) * 0.05;
-    // WebGPU submits after scene.render(). Resizing inside that render invalidates
-    // the current swap texture before the command buffer can use it.
     const had = spare.on;
     if (quality.isWarm() && spare.push(dt, quality.getTier(), trackingHz)) {
       // The slow pictures were the extras' doing, not the setting's.
@@ -254,17 +266,18 @@ export async function createStage(
         quality.setLoading(true);
         quality.setLoading(false);
       }
-      queueMicrotask(() => {
-        if (!disposed) applyQuality(quality.getSettings());
-      });
+      changed ??= 'quality';
     }
-    if (!spare.settling && quality.pushFrame(dt))
-      queueMicrotask(() => {
-        if (!disposed) applyQuality(quality.getSettings());
-      });
+    if (!spare.settling && quality.pushFrame(dt)) changed ??= 'quality';
   });
   engine.runRenderLoop(() => {
-    if (!disposed) scene.render();
+    if (disposed) return;
+    // Never inside scene.render(): WebGPU would lose the picture it is drawing into.
+    const what = changed;
+    changed = null;
+    if (what === 'size') resize();
+    else if (what) applyQuality(quality.getSettings());
+    scene.render();
   });
 
   return {
@@ -293,6 +306,16 @@ export async function createStage(
       glow.isEnabled = on && quality.getSettings().glow;
     },
     setLoading: (loading) => quality.setLoading(loading),
+    setInRound: (on) => quality.setInRound(on),
+    whenDrawn: (maxMs) =>
+      new Promise((resolve) => {
+        const until = performance.now() + maxMs;
+        const look = scene.onAfterRenderObservable.add(() => {
+          if (performance.now() < until && !scene.isReady()) return;
+          scene.onAfterRenderObservable.remove(look);
+          resolve();
+        });
+      }),
     addShadowCaster(mesh): void {
       shadows.addShadowCaster(mesh);
     },
@@ -307,7 +330,7 @@ export async function createStage(
     giveWay(maxFps): void {
       if (engine.maxFPS !== maxFps) engine.maxFPS = maxFps;
       spare.stop();
-      if (quality.settle()) applyQuality(quality.getSettings());
+      if (quality.settle()) changed ??= 'quality';
     },
     usePerspective(): void {
       camera.mode = Camera.PERSPECTIVE_CAMERA;

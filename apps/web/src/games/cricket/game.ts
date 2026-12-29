@@ -214,24 +214,25 @@ export default defineGame({
     });
     game.onAnyMove((m) => {
       if (m.type !== 'swing') return;
-      hud.seenSwings++;
       // Before the test he shows at once that a swing was seen.
-      if (game.phase !== 'playing') view.swing(null, null, null, m.stroke ?? null);
+      if (game.phase !== 'playing') view.swing(null, null, null, m.stroke ?? m.hands ?? null);
     });
     game.onMove((m) => {
       if (!over) return;
       if (m.type === 'swing') {
         // The move comes before the frame that shows its swing: only its own words are right now.
         const first = m.power;
+        const mine = () => {
+          const live = game.player.batting?.swing;
+          return live && live.id === m.id ? live : null;
+        };
         over.swing({
           at: onTest(m.atMs),
           side: m.side,
           path: m.path ?? '',
-          stroke: pace.slow ? null : (m.stroke ?? null),
-          power: () => {
-            const live = game.player.batting?.swing;
-            return live && live.id === m.id ? live.power : first;
-          },
+          // A real bat says it best, but not on a slow camera; the hands always say it.
+          stroke: () => (!pace.slow && m.stroke) || (mine()?.hands ?? m.hands ?? null),
+          power: () => mine()?.power ?? first,
         });
       } else if (!body && m.type === 'punch') {
         if (pressed < 450) return;
@@ -300,11 +301,15 @@ export default defineGame({
       pace.update(player.batting?.readings.at(-1)?.t, performance.now());
       const side = player.batting?.side;
       if (side) stance.update(side, ms);
+      // A hand was raised: another player, perhaps. Until the new stance shows, the last one stands.
+      else if (player.batting) stance.value = null;
       hud.hands = hands.update(player.batting?.hands ?? 'no_body', ms);
       hud.bat = bat.update(pace.slow ? 'off' : (player.batting?.bat?.look ?? 'off'), ms);
       hud.sideKnown = settings.hand !== 'auto' || stance.value !== null;
       sayOnScreen();
       if (game.phase === 'playing') return;
+      // The countdown is the time to take the stance: he turns with the player.
+      if (game.phase === 'countdown' && over?.phase === 'wait') over.side = hud.side = sideNow();
       if (game.phase === 'paused') wasPaused = true;
       pausedMs = body && game.phase === 'paused' ? pausedMs + ms : 0;
       if (pausedMs > abandonMs) {
@@ -410,7 +415,6 @@ export default defineGame({
       game.setBattingSide(settings.hand === 'auto' ? null : settings.hand);
     });
     Object.assign(hud, {
-      seenSwings: 0,
       rows: [],
       record: '',
       advice: '',

@@ -5,6 +5,7 @@
  */
 import '../zodConfig';
 import { z } from 'zod';
+import { isNativeApp } from './nativeApp';
 
 export type CameraChoice = 'webcam' | 'phone';
 
@@ -87,6 +88,25 @@ export type PlaySource = CameraChoice | 'keyboard';
 export function parseSourceQuery(value: unknown): PlaySource | null {
   const v = Array.isArray(value) ? value[0] : value;
   return v === 'webcam' || v === 'phone' || v === 'keyboard' ? v : null;
+}
+
+/**
+ * Whether playing with a keyboard is offered at all: only in a computer's browser. A phone, a
+ * tablet and a TV remote have no F, K or P (owner report 2026-12-29: "playing in mobile showing pc
+ * keyboard controls"), so in the app and in a phone's browser no screen may name such a key.
+ */
+export function keyboardOffered(
+  inApp: boolean = isNativeApp(),
+  finePointer: boolean = typeof matchMedia !== 'function' ||
+    matchMedia('(any-pointer: fine)').matches,
+): boolean {
+  return !inApp && finePointer;
+}
+
+/** The `source` query on this device: the keyboard only where it is offered, else null (ask). */
+export function sourceHere(value: unknown, keyboard = keyboardOffered()): PlaySource | null {
+  const source = parseSourceQuery(value);
+  return source === 'keyboard' && !keyboard ? null : source;
 }
 
 /** Where the game starts once a camera is chosen. */

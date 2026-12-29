@@ -4,6 +4,7 @@ import {
   CameraHelp,
   PositionGuide,
   exhibition,
+  nothingFocused,
   usePlacement,
   vFitScreen,
   type PanelRow,
@@ -63,6 +64,10 @@ const shownBest = computed(() =>
 const over = computed(() => props.phase === 'finished');
 const menu = ref<HTMLElement | null>(null);
 const start = ref<HTMLButtonElement | null>(null);
+// The remote's ring is on the main button from the first moment, as in the other games.
+watch(start, (el) => {
+  if (body.value) el?.focus({ preventScroll: true });
+});
 function selectMode(id: typeof mode.value) {
   mode.value = id;
   start.value?.focus({ preventScroll: true });
@@ -76,7 +81,7 @@ function navigate(e: KeyboardEvent) {
   if (!menu.value || !start.value || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented)
     return;
   const current = document.activeElement;
-  if (current !== document.body && !menu.value.contains(current)) return;
+  if (!nothingFocused() && !menu.value.contains(current)) return;
   // From the top: who runs, how hard, and the start button.
   const rows = ['.runners', '.modes']
     .map((row) => Array.from(menu.value!.querySelectorAll<HTMLButtonElement>(row + ' button')))
@@ -98,7 +103,7 @@ function navigate(e: KeyboardEvent) {
     const dir = e.key === 'ArrowLeft' ? -1 : 1;
     const from = at < 0 ? picked(row) : row.indexOf(current as HTMLButtonElement);
     next = row[(from + dir + row.length) % row.length];
-  } else if ((e.key === 'Enter' || e.key === 'Select') && body.value && current === document.body) {
+  } else if ((e.key === 'Enter' || e.key === 'Select') && body.value && nothingFocused()) {
     start.value.click();
   } else return;
   e.preventDefault();
@@ -170,9 +175,9 @@ const charge = computed(() =>
             </div>
           </div>
           <div v-if="title && body" class="keys motion-keys">
-            <div><kbd>↔</kbd><span>Step sideways</span></div>
-            <div><kbd>↑</kbd><span>Jump</span></div>
-            <div><kbd>↓</kbd><span>Squat to slide</span></div>
+            <div><i>↔</i><span>Step sideways</span></div>
+            <div><i>↑</i><span>Jump</span></div>
+            <div><i>↓</i><span>Squat to slide</span></div>
           </div>
           <div v-else-if="title" class="keys">
             <div><kbd>←</kbd><kbd>→</kbd><span>Move</span></div>
@@ -226,6 +231,7 @@ const charge = computed(() =>
         </div>
         <button
           ref="start"
+          data-primary
           type="button"
           class="start"
           data-testid="sky-start"
@@ -451,6 +457,13 @@ h1 small {
   font-size: 0.96em;
   font-weight: 650;
 }
+/* With a camera the arrows show a way to move: no box, or they look like keys to press. */
+.motion-keys i {
+  width: 1.4em;
+  color: var(--gold);
+  font: 800 1.35em/1 system-ui;
+  text-align: center;
+}
 kbd {
   font: 800 1em/1 system-ui;
   display: grid;
@@ -516,7 +529,7 @@ kbd {
   filter: brightness(1.08);
 }
 .intro button:focus-visible {
-  outline: 0.16em solid #fff;
+  outline: max(4px, 0.16em) solid #fff;
   outline-offset: 0.18em;
 }
 .intro .start {

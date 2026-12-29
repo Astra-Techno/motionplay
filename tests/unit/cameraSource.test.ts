@@ -7,6 +7,8 @@ import {
   loadLastSource,
   parseSourceQuery,
   gameRoute,
+  keyboardOffered,
+  sourceHere,
   setupRoute,
   saveLastSource,
   type StorageLike,
@@ -97,5 +99,19 @@ describe('source query', () => {
     expect(parseSourceQuery(undefined)).toBeNull();
     expect(gameRoute('skybound', 'phone')).toBe('/play/skybound?source=phone');
     expect(setupRoute('skybound', true)).toBe('/play/setup?game=skybound&change=1');
+  });
+});
+
+describe('playing with a keyboard', () => {
+  it("is for a computer's browser only", () => {
+    expect(keyboardOffered(false, true)).toBe(true);
+    expect(keyboardOffered(false, false)).toBe(false); // a phone's browser
+    expect(keyboardOffered(true, true)).toBe(false); // the app, also with a mouse on the TV
+  });
+  it('is not opened from an old address where it is not offered', () => {
+    expect(sourceHere('keyboard', true)).toBe('keyboard');
+    expect(sourceHere('keyboard', false)).toBeNull();
+    expect(sourceHere('webcam', false)).toBe('webcam');
+    expect(sourceHere(undefined, true)).toBeNull();
   });
 });

@@ -25,10 +25,11 @@ Setting up at the hall:
 ## Playing it
 
 - Stand side-on with the front shoulder to the TV, hold the bat, or an imaginary one, in both hands, and swing as the white ring closes on the green one.
-- The start screen gives one thing to do at a time, and shows what the camera sees right now: the player, both hands, which hand they bat with, and every practice swing it noticed.
+- **A raised hand starts the test, and nothing has to come before it** (owner request 2026-12-28, "Yes, shorten cricket"; the screen used to ask for the hands, the side and a practice swing first). The start screen says `Hold one hand up high to start` as soon as the player is seen; below it stands one tip (how to stand, a bat it sees, too many people), which nobody has to follow. A swing on the start screen still makes the batter play, for whoever wants to practise.
+- **The batting hand is read during the countdown** and until the bowler's first steps, as before every ball. Until then the screen says `Stand sideways, both hands together` (or `on the bat`), then what it understood: `Batting left-handed`. The raised hand itself says nothing about the stance and is left out, and because the next player perhaps raised it, the stance is read afresh (`handUp` in `swing.ts`). Somebody who faces the camera and takes the stance later than about 3 s after the countdown began may see the batter on the last player's side for the first ball; the ball counts, and he changes for the second.
 - **Batting**: Auto reads the stance (the shoulder nearer the camera is the front one; facing the camera, the side the hands wait on). Right-handed and Left-handed fix it.
 - **Ball**: slow, medium or fast (1.9, 1.5 or 1.15 s from hand to bat).
-- The batter plays his own cricket (`strokes.ts`): he stands still, lifts the bat as the ball comes, and plays a stroke when the player's swing is seen. With empty hands it is a drive on time, a pull early and a cut late; with a real bat it is the stroke the bat played. He does not copy the player's body: the first try on a real TV (2026-12-26) had about 7 readings a second, and a copied body then looks like dancing.
+- The batter plays his own cricket (`strokes.ts`): he stands still, lifts the bat as the ball comes, and plays a stroke when the player's swing is seen. It is a drive, a pull or a cut by the way the player swung: with a real bat the way the bat came, with empty hands the way both hands went. He does not copy the player's body: the first try on a real TV (2026-12-26) had about 7 readings a second, and a copied body then looks like dancing.
 - After a swing is seen the bat needs 110 ms to come down, and the ball leaves when it is met.
 - **Nothing shakes:** the camera of the scene never moves (it only slides across when the batter changes hands), the crowd stays in its seats (it only puts its arms up after a four or a six), and the batting hand, the camera sign and the hints change only when the new reading has stayed for 0.5 to 0.9 s.
 - When the camera loses the player for more than a third of a second, everything waits and goes on by itself; the same ball is bowled again.
@@ -42,7 +43,7 @@ Owner request 2026-12-26 ("Bat swing should work based on it"), after a try with
 What follows the bat:
 
 - **While the ball is awaited** the batter holds his bat as the player's: tapping on the ground, lifted, or over the shoulder. He is pulled softly after it (`follow.ts`), so a trembling reading does not make him tremble.
-- **The stroke:** drive, pull or cut from the way the bat came, and the ball goes there. When the bat was not seen well enough, the timing chooses as before.
+- **The stroke:** drive, pull or cut from the way the bat came, and the ball goes there. When the bat was not seen well enough, the way of the hands chooses.
 - **A flick of the wrists** counts as a swing even if the hands hardly move, a bat that is seen resting is never a swing, and a fast bat adds power.
 
 What does not: the blur in the middle of a full swing. The camera cannot see a bat there, so that fifth of a second is the batter's own stroke, started when the swing is seen and from where the bat was. Face, edge and exact height of the bat are not read.
@@ -73,10 +74,12 @@ Measured on drawn players in three rooms with the real pose model (six bats and 
 
 | | How far off | Where it goes |
 | --- | --- | --- |
-| Perfect | within 110 ms | straight, or the way a real bat sent it; 6, 4 or 2 by the speed of the hands |
-| Early | up to 300 ms before | leg side, 1 or 2 |
-| Late | up to 300 ms after | off side or behind, 1 or 2 |
+| Perfect | within 110 ms | the way of the swing; 6, 4 or 2 by the speed of the hands |
+| Early | up to 300 ms before | the way of the swing, a little more to the leg side, 1 or 2 |
+| Late | up to 300 ms after | the way of the swing, a little more to the off side, 1 or 2 |
 | Missed | more, or no swing | past the bat |
+
+The way of the swing is straight, to the leg side or to the off side: for a right-hander left is the leg side, for a left-hander right is. The player's left and right always stay left and right, also when they swing the other way round than the hand they bat with. Only when the camera saw a swing and not its way does the timing alone send the ball: early to the leg side, on time straight, late to the off side.
 
 The windows are wide because a phone gives 7 to 20 readings a second. The ball slows down beside the bat, so a swing that arrives a moment later still meets it, and it is hit from where it is: it never turns back.
 
@@ -84,7 +87,22 @@ The windows are wide because a phone gives 7 to 20 readings a second. The ball s
 
 ## How a swing is read
 
-`packages/motion-core/src/body/swing.ts`, only for games with `batting: true`. It follows the middle of both hands in the pose model's 3D points, in arm lengths. A swing is a movement forward, round to the leg side or down of at least 0.6 arm lengths at 2.6 arm lengths a second, over two or more readings. With few readings (8 a second or less) 0.5 arm lengths at 2 a second are enough, and the measured speed counts 1.35 times for the power, because the fastest moment falls between two readings. Lifting the bat goes back and up and never counts. One hand hidden behind the other is fine; hands farther apart than 0.9 arm lengths are not one bat. With `batting`, one shoulder and one hip in view are enough for the body tracking and the player lock.
+`packages/motion-core/src/body/swing.ts`, only for games with `batting: true`. It follows the middle of both hands in the pose model's 3D points, in arm lengths. A swing is a movement forward, to either side or down of at least 0.6 arm lengths at 2.6 arm lengths a second, over two or more readings. With few readings (8 a second or less) 0.5 arm lengths at 2 a second are enough, and the measured speed counts 1.35 times for the power, because the fastest moment falls between two readings. Lifting the bat goes back and up and never counts. One hand hidden behind the other is fine; hands farther apart than 0.9 arm lengths are not one bat. With `batting`, one shoulder and one hip in view are enough for the body tracking and the player lock.
+
+**Every way of swinging** (owner, 2026-12-29: "left side swing only working right side & stright drive not working"). One camera sees left, right, up and down well, but only about half of the way towards it. Until that day a swing had to come forward or go to the leg side, and going to the off side was even taken off. So a pull was always seen, a straight drive in 63 of 100 and an off-side shot in 53 of 100, and somebody who faced the TV and swung to the off side was never seen. Now going up through the ball counts with the little that is seen of its way forward, and going across to the off side counts by itself, unless the hands only lift the bat (up and back). Moving back to where the last swing began is not a second swing (`comesBack()`).
+
+The stroke of empty hands (`Swing.hands`) is a cut when the hands went 0.22 arm lengths or more to the off side, a pull when they ended 0.3 or more to the leg side, else a drive. It is followed until the ball is met, because the way is clear only late in a swing.
+
+Measured with the game's own drawn batter in front of the real pose model, not with a real player (`packages/motion-core/test/swingWays.test.ts`), swings seen of 100:
+
+| Readings | Leg side | Straight | Off side |
+| --- | --- | --- | --- |
+| 20 a second, before | 100 | 63 | 53 |
+| 20 a second, now | 100 | 84 | 92 |
+| 10 a second, now | 100 | 82 | 94 |
+| 3 a second, now | 95 | 63 | 77 |
+
+The side was right in 99 of 100 pulls, 94 of 100 drives and 77 of 100 cuts. A cut that finishes high over the body can still look like a drive, and a straight upward scoop by somebody who faces the camera is often missed.
 
 Known limits: lowering both hands quickly after a cheer looks like a swing (it only matters while a ball is in the air), and a push with the arms alone needs the model to see some depth.
 

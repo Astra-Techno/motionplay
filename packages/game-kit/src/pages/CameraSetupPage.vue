@@ -10,6 +10,7 @@ import {
   detectWebcam,
   loadLastSource,
   gameRoute,
+  keyboardOffered,
   saveLastSource,
   type CameraChoice,
 } from '../input/cameraSource';
@@ -37,7 +38,8 @@ const last = ref<CameraChoice | null>(loadLastSource());
 const preselected = computed<CameraChoice | null>(() =>
   hasWebcam.value === null ? null : defaultChoice(hasWebcam.value, last.value),
 );
-// The app has no pairing server, so it offers only its own camera (and the keyboard).
+const withKeyboard = keyboardOffered();
+// The app has no pairing server, so it offers only its own camera.
 const order = computed(() =>
   cardOrder(hasWebcam.value === true, last.value).filter((c) => !inApp || c !== 'phone'),
 );
@@ -255,13 +257,13 @@ onMounted(async () => {
     void router.replace(gameRoute(game.id, 'phone'));
     return;
   }
-  if (inApp && !route.query['change']) {
-    // The app's camera needs no choice: go straight to the game.
+  if (inApp) {
+    // The app has one camera and no keyboard, so there is nothing to choose: straight to the game.
     void router.replace(gameRoute(game.id, 'webcam'));
     return;
   }
   clock = setInterval(() => (nowMs.value = performance.now()), 500);
-  hasWebcam.value = inApp ? true : await detectWebcam();
+  hasWebcam.value = await detectWebcam();
 });
 
 onBeforeUnmount(() => {
@@ -310,10 +312,10 @@ onBeforeUnmount(() => {
               <path d="M4 54h56" />
             </svg>
             <span class="card-title">{{
-              inApp ? "Use this device's camera" : "Use this computer's camera"
+              withKeyboard ? "Use this computer's camera" : "Use this device's camera"
             }}</span>
             <span v-if="!hasWebcam" class="card-note" data-testid="no-webcam"
-              >No camera found on this computer</span
+              >No camera found on this {{ withKeyboard ? 'computer' : 'device' }}</span
             >
             <span v-else-if="last === 'webcam'" class="card-note">Used last time</span>
           </button>
@@ -337,7 +339,13 @@ onBeforeUnmount(() => {
             <span v-else class="card-note">Scan a code, no app needed</span>
           </button>
         </template>
-        <button type="button" class="card" data-testid="card-keyboard" @click="chooseKeyboard">
+        <button
+          v-if="withKeyboard"
+          type="button"
+          class="card"
+          data-testid="card-keyboard"
+          @click="chooseKeyboard"
+        >
           <svg class="card-icon" viewBox="0 0 64 64" aria-hidden="true">
             <rect x="4" y="16" width="56" height="34" rx="6" />
             <path
@@ -380,7 +388,12 @@ onBeforeUnmount(() => {
           >
             Use this computer’s camera
           </button>
-          <button v-else type="button" class="big-button alternative" @click="chooseKeyboard">
+          <button
+            v-else-if="withKeyboard"
+            type="button"
+            class="big-button alternative"
+            @click="chooseKeyboard"
+          >
             Play with the keyboard
           </button>
           <button

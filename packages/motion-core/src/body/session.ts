@@ -51,6 +51,10 @@ export interface SessionView {
   readonly round: number;
 }
 
+/** Also while the standing pose is still measured: the round then begins right after it. */
+const handUp = (b: Pick<BodyState, 'hint' | 'raised' | 'raising'>): boolean =>
+  b.hint === 'ok' ? b.raised !== null : b.hint === 'stand_still' && !!b.raising;
+
 export class GameSession {
   private readonly cfg: SessionConfig;
   private phase: SessionPhase = 'ready';
@@ -83,7 +87,7 @@ export class GameSession {
 
   /** Call every rendered frame. */
   update(
-    body: Pick<BodyState, 'hint' | 'raised'>,
+    body: Pick<BodyState, 'hint' | 'raised' | 'raising'>,
     dtMs: number,
     startRequested = false,
   ): SessionView {
@@ -110,7 +114,7 @@ export class GameSession {
         if (
           this.back >= c.autoResumeMs ||
           (startRequested && body.hint === 'ok') ||
-          this.handHeld(body.hint === 'ok' && body.raised !== null, dt)
+          (this.handHeld(handUp(body), dt) && body.hint === 'ok')
         )
           this.begin();
     }

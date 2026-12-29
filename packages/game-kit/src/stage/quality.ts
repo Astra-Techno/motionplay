@@ -4,7 +4,8 @@
  * the average frame time over a window is over budget, steps up slowly and
  * only after several consecutive good windows (hysteresis). A step up that is
  * followed by a step down within `regressWindows` doubles the evidence needed
- * for the next step up, so it does not flap.
+ * for the next step up, so it does not flap. While a round runs, a tier that was
+ * already too much is not tried again at all: the picture would keep changing.
  *
  * `lite` is the TV tier: no post-processing pass at all, no glow layer and at
  * most 1280x720 rendered pixels, for the weak graphics chips in smart TVs.
@@ -149,6 +150,8 @@ export interface QualityController {
   settle(): boolean;
   /** While true (asset / physics loading) frames are ignored and do not count toward warm-up. */
   setLoading(loading: boolean): void;
+  /** A round runs: no step up to a tier that was too much before. */
+  setInRound(on: boolean): void;
   /** True once the warm-up period has elapsed and the controller is deciding. */
   isWarm(): boolean;
   /** True when the tier was picked by hand and never changes. */
@@ -176,6 +179,9 @@ export function createQualityController(overrides: Partial<QualityConfig> = {}):
   let lastChange: QualityChange | null = null;
   let changes = 0;
   let settled = false;
+  let inRound = false;
+  /** Tiers that were too much for this device so far. */
+  const tooMuch = new Set<QualityTier>();
 
   const idx = (): number => QUALITY_TIERS.indexOf(tier);
 
@@ -198,6 +204,7 @@ export function createQualityController(overrides: Partial<QualityConfig> = {}):
       if (i < QUALITY_TIERS.length - 1) {
         if (windowsSinceUp <= cfg.regressWindows) upMultiplier = Math.min(upMultiplier * 2, 4);
         const from = tier;
+        tooMuch.add(from);
         tier = QUALITY_TIERS[i + 1] as QualityTier;
         lastChange = {
           from,
@@ -214,6 +221,7 @@ export function createQualityController(overrides: Partial<QualityConfig> = {}):
     }
     if (avg < cfg.upFrameMs) {
       goodWindows++;
+      if (inRound && i > 0 && tooMuch.has(QUALITY_TIERS[i - 1]!)) return false;
       if (goodWindows >= cfg.upWindows * upMultiplier && i > 0) {
         goodWindows = 0;
         windowsSinceUp = 0;
@@ -262,6 +270,9 @@ export function createQualityController(overrides: Partial<QualityConfig> = {}):
         sum = 0;
         count = 0;
       }
+    },
+    setInRound(on: boolean): void {
+      inRound = on;
     },
     isWarm: () => warmedMs >= cfg.warmupMs,
     isLocked: () => cfg.locked,

@@ -117,6 +117,24 @@ describe('quality controller', () => {
     expect(c.getTier()).toBe('high');
   });
 
+  it('does not try a tier again in a round that was too much before', () => {
+    const c = make({ initial: 'medium' });
+    c.setInRound(true);
+    expect(window(c, 40)).toBe(true);
+    expect(c.getTier()).toBe('low');
+    for (let i = 0; i < 40; i++) expect(window(c, 12)).toBe(false);
+    c.setInRound(false);
+    expect(window(c, 12)).toBe(true); // between rounds it may
+    expect(c.getTier()).toBe('medium');
+  });
+
+  it('still climbs in a round to tiers it has not tried', () => {
+    const c = make({ initial: 'lite' });
+    c.setInRound(true);
+    for (let i = 0; i < 9; i++) window(c, 12);
+    expect(c.getTier()).toBe('high');
+  });
+
   it('never goes above high', () => {
     const c = make();
     for (let i = 0; i < 10; i++) window(c, 8);

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { CameraHelp, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import { CameraHelp, nothingFocused, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import QuestionPicture from './QuestionPicture.vue';
 import Thing from './ThingPicture.vue';
 import { topics, type Answer, type Question } from './content';
@@ -103,16 +103,20 @@ watch(
 /** While playing: OK answers for the keys, or repeats the question; Right goes on with a camera. */
 function onKey(e: KeyboardEvent): void {
   if (!playing.value || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.target instanceof Element && e.target.closest('a, button')) return;
+  if (!nothingFocused()) return;
   if (e.key === 'Enter' || e.key === 'Select') {
     if (body.value) wishes.repeat();
     else wishes.answer();
   } else if (body.value && e.key === 'ArrowRight') wishes.skip();
-  else if (!body.value && e.code === 'KeyR') wishes.repeat();
-  else if (!body.value && e.code === 'KeyN') wishes.skip();
+  else {
+    if (!body.value && e.code === 'KeyR') wishes.repeat();
+    else if (!body.value && e.code === 'KeyN') wishes.skip();
+    return;
+  }
+  e.preventDefault(); // taken: any other key goes to the page (with a camera, to the game's menu)
 }
-onMounted(() => window.addEventListener('keydown', onKey));
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+onMounted(() => window.addEventListener('keydown', onKey, true));
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
 </script>
 
 <template>
