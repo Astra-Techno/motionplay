@@ -1,7 +1,7 @@
 /** Paint Your World: hands in the air, light on the canvas. This file only puts the parts together. */
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { AimGlide, defineGame, exhibition, type BodySide } from '@mp/game-kit';
+import { defineGame, exhibition, type BodySide } from '@mp/game-kit';
 import PaintHUD from './PaintHUD.vue';
 import atlasUrl from './art/atlas.webp';
 import atlasSmallUrl from './art/atlas-small.webp';
@@ -9,6 +9,7 @@ import { StudioSound } from './audio/sound';
 import { brushOf, brushes } from './brushes';
 import { Moti } from './moti/moti';
 import { Demo } from './core/demo';
+import { HandGlide } from './core/follow';
 import { CircleFinder, Hold, PenControl, Still } from './core/gestures';
 import { HandsReader, ReachFinder, noHands, reachBoxes, sides } from './core/hands';
 import { colourAt, hueAt, resolvePalette } from './core/palettes';
@@ -38,8 +39,6 @@ import {
 const paints = (screen: Screen): boolean => screen === 'create' || screen === 'tutorial';
 const showsItself = (screen: Screen): boolean => screen === 'welcome' || screen === 'modes';
 
-/** Logical pixels to a unit, for the kit's glide. */
-const PX = 80;
 /** ms the palms must stay together to open or close the menu. */
 const PALMS_MS = 800;
 /** Seconds of the reveal. */
@@ -162,7 +161,7 @@ export default defineGame({
     const reader = new HandsReader();
     const pens = new PenControl();
     const palms = new Hold(PALMS_MS, 900);
-    const glides = { left: new AimGlide(), right: new AimGlide() };
+    const glides = { left: new HandGlide(), right: new HandGlide() };
     const stills = { left: new Still(), right: new Still() };
     const circles = { left: new CircleFinder(), right: new CircleFinder() };
     const emitters = { left: emitter('left'), right: emitter('right') };
@@ -525,8 +524,8 @@ export default defineGame({
           p.active = false;
           continue;
         }
-        const goal = h.active ? { x: h.u * size.x * PX, y: h.v * size.y * PX } : null;
-        const at = glides[side].update(goal, clock, ms, hands.timestampMs);
+        const goal = h.active ? { x: h.u * size.x, y: h.v * size.y } : null;
+        const at = glides[side].update(goal, hands.timestampMs, ms);
         p.sure += ((at ? 1 : 0) - p.sure) * (1 - Math.exp(-dt * 9));
         if (!at) {
           lift(e);
@@ -535,7 +534,7 @@ export default defineGame({
           p.painting = false;
           continue;
         }
-        const [x, y] = [at.x / PX, at.y / PX];
+        const { x, y } = at;
         if (!p.active) Object.assign(e, { x, y, vx: 0, vy: 0 });
         const down = creating && !view.panel && !p.over && pen[side] && game.phase === 'playing';
         paint(e, x, y, dt, down);

@@ -5,7 +5,6 @@ export * from './game/types';
 export type { Band, Note, Part, Song } from './game/band';
 export { logicalToWorld, WORLD_HEIGHT, WORLD_WIDTH } from './stage/logicalToWorld';
 export type { Stage } from './stage/createStage';
-export { AimGlide, DEFAULT_GLIDE } from './stage/aimGlide';
 export { createBodyFigure, type BodyFigure } from './body/bodyFigure';
 export { createHero, type Hero, type HeroOptions } from './body/hero';
 export { loadModel } from './stage/loadModel';
