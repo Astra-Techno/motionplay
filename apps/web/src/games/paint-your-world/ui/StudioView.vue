@@ -28,7 +28,7 @@ function tell(): void {
 watch([now, () => view.panel, () => view.screen], tell, { immediate: true });
 onBeforeUnmount(() => clearTimeout(timer));
 
-const lost = computed(() => view.lost && !view.panel);
+const lost = computed(() => view.lost && !view.panel && !(view.show.on && !view.empty));
 /** The brush is up on purpose: how to set it down. */
 const pen = computed<WordKey | null>(() => {
   if (!flow.camera || view.panel || view.lost || view.penOn) return null;

@@ -5,6 +5,7 @@ import { modeOf } from '../modes';
 import { backgroundIds, backgroundLooks } from '../render/backgrounds';
 import { tools } from '../state';
 import { nameOf, t } from '../words';
+import { placeArt } from './placeArt';
 import { placePictures } from './places';
 import { scenePicture } from './pictures';
 import PwRows from './PwRows.vue';
@@ -57,7 +58,10 @@ const take = (id: BackgroundId): void => void (tools.background = id);
               :data-testid="`pw-place-${p.id}`"
               @click="tools.place = p.id"
             >
-              <img :src="scenePicture(placePictures[p.id] ?? tools.background)" alt="" />
+              <img
+                :src="placeArt[p.id] ?? scenePicture(placePictures[p.id] ?? tools.background)"
+                alt=""
+              />
               <span class="name">{{ nameOf(p.name) }}</span>
             </button></PwRows
           >

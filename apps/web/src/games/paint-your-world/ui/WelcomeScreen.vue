@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { act, settings, type Language } from '../state';
+import { event } from '../exhibition/event';
+import { act, settings, view, type Language } from '../state';
 import { t } from '../words';
-import { visit } from './flow';
+import { flow, visit } from './flow';
 import PwIcon from './PwIcon.vue';
 
 defineEmits<{ leave: [] }>();
@@ -12,11 +13,12 @@ const languages: readonly (readonly [Language, string])[] = [
 </script>
 
 <template>
-  <section class="pw-screen welcome" data-testid="pw-welcome">
+  <section class="pw-screen welcome" :class="{ event: event.on }" data-testid="pw-welcome">
     <div class="shade"></div>
     <header>
       <div data-row class="pw-row">
         <button
+          v-if="!event.on"
           type="button"
           class="pw-round"
           data-hand
@@ -44,6 +46,7 @@ const languages: readonly (readonly [Language, string])[] = [
           </button>
         </div>
         <button
+          v-if="!view.show.on"
           type="button"
           class="pw-round"
           data-hand
@@ -54,6 +57,7 @@ const languages: readonly (readonly [Language, string])[] = [
           <PwIcon name="gallery" />
         </button>
         <button
+          v-if="!view.show.on"
           type="button"
           class="pw-round"
           data-hand
@@ -66,8 +70,8 @@ const languages: readonly (readonly [Language, string])[] = [
       </div>
     </header>
     <div class="words">
-      <h1>{{ t('title') }}</h1>
-      <p>{{ t('tagline') }}</p>
+      <h1 v-if="!event.on">{{ t('title') }}</h1>
+      <p>{{ t(!event.on ? 'tagline' : flow.camera ? 'liftToBegin' : 'touchToBegin') }}</p>
       <div data-row>
         <button
           type="button"
@@ -75,7 +79,7 @@ const languages: readonly (readonly [Language, string])[] = [
           data-hand
           data-primary
           data-testid="pw-start"
-          @click="act.go('modes')"
+          @click="event.on ? act.begin('celebration') : act.go('modes')"
         >
           {{ t('start') }}
         </button>
@@ -169,6 +173,24 @@ header {
   min-height: calc(var(--u) * 3.7);
   padding: 0 2em;
   font-size: calc(var(--u) * 1.18);
+}
+/* The event's own name stands in the picture: only the way in is said here. */
+.event .shade {
+  background: linear-gradient(0deg, rgb(4 5 10 / 0.66), transparent 34%);
+}
+.event .words {
+  right: 0;
+  bottom: calc(var(--edge) * 1.7);
+  left: 0;
+  display: grid;
+  justify-items: center;
+  max-width: none;
+  text-align: center;
+}
+.event .words p {
+  margin: 0 0 calc(var(--u) * 0.9);
+  font-size: calc(var(--u) * 1.5);
+  text-shadow: 0 1px 14px rgb(0 0 0 / 0.8);
 }
 @media (orientation: portrait) {
   .shade {

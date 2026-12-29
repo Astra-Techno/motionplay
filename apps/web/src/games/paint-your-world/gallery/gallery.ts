@@ -4,7 +4,7 @@
  * is off: no visitor sees what another one made.
  */
 import { reactive } from 'vue';
-import { exhibition } from '@mp/game-kit';
+import { inShow } from '../exhibition/event';
 import type { PaintMode } from '../core/types';
 import { createCabinet, type Cabinet, type KeptCard, type KeptFiles } from './cabinet';
 
@@ -75,7 +75,7 @@ const isFull = (err: unknown): boolean =>
   err instanceof Error && /quota/i.test(`${err.name} ${err.message}`);
 
 export async function openGallery(): Promise<void> {
-  gallery.off = exhibition.on;
+  gallery.off = inShow();
   if (gallery.off) {
     cards.clear();
     gallery.problem = '';
@@ -99,8 +99,7 @@ export async function openGallery(): Promise<void> {
 }
 
 /** What is known about a kept picture; null while the gallery is off. */
-export const cardOf = (id: string): KeptCard | null =>
-  exhibition.on ? null : (cards.get(id) ?? null);
+export const cardOf = (id: string): KeptCard | null => (inShow() ? null : (cards.get(id) ?? null));
 export async function filesOf(id: string): Promise<KeptFiles | null> {
   if (!cardOf(id)) return null;
   try {
@@ -114,7 +113,7 @@ export type NewPicture = Omit<KeptCard, 'id' | 'bytes' | 'canReplay'> & KeptFile
 export async function keepPicture(
   picture: NewPicture,
 ): Promise<{ readonly id: string } | 'off' | 'blocked' | 'full'> {
-  if (exhibition.on) return 'off';
+  if (inShow()) return 'off';
   if (!gallery.ready || gallery.problem === 'blocked') await openGallery();
   if (gallery.problem === 'blocked') return 'blocked';
   const { picture: blob, strokes, ...about } = picture;

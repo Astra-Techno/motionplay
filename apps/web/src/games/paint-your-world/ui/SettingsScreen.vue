@@ -139,6 +139,16 @@ const tour = (): void => void (later.value = !tourAgain());
           <button type="button" class="pw-btn" data-hand data-testid="pw-tour" @click="tour">
             <PwIcon name="tour" />{{ t('tour') }}
           </button>
+          <button
+            v-if="flow.from === 'welcome'"
+            type="button"
+            class="pw-btn"
+            data-hand
+            data-testid="pw-event-setup"
+            @click="act.go('event')"
+          >
+            <PwIcon name="event" />{{ t('eventSetup') }}
+          </button>
           <span v-if="later" class="pw-small" role="status">{{ t('tourLater') }}</span>
         </div>
       </template>

@@ -369,7 +369,13 @@ const planners = {
       const y = -b.room.y + b.k * 0.7 + u * (b.room.y * 2 - b.k * 1.3);
       const common = { x, y, size, tint: colours, move: 'float' as const, much: 0.8, at: u * 0.95 };
       // Soft lights far out of focus; only a few have an edge.
-      b.put({ ...common, cell: i % 3 ? 0 : 4, size: size * (i % 3 ? 1.7 : 1), light: 1, gain: i % 3 ? 0.3 : 0.34 });
+      b.put({
+        ...common,
+        cell: i % 3 ? 0 : 4,
+        size: size * (i % 3 ? 1.7 : 1),
+        light: 1,
+        gain: i % 3 ? 0.3 : 0.34,
+      });
     }
     b.drift('rise', 44, [0], glass, [0.04, 0.13], { light: 1, gain: 1.5 });
     b.drift('fall', 14, [61], [tints.silver, glass[0]!, glass[1]!], [0.07, 0.14]);

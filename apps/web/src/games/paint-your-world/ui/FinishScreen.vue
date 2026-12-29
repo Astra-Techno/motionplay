@@ -3,6 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { act, settings, view } from '../state';
 import { t } from '../words';
+import { event } from '../exhibition/event';
 import PwAsk from './PwAsk.vue';
 import PwIcon from './PwIcon.vue';
 import SaveChoices from './SaveChoices.vue';
@@ -33,6 +34,8 @@ const goNow = (what: 'again' | 'modes' | null): void => {
   if (what === 'again') act.again();
   else act.go('modes');
 };
+/** The organiser may keep saving to the event alone. */
+const maySave = computed(() => !event.on || event.saving);
 const lengths = [15, 30, 60, 'all'] as const;
 const making = computed(() => view.film.state === 'making');
 </script>
@@ -94,6 +97,7 @@ const making = computed(() => view.film.state === 'making');
         </Transition>
         <div class="pw-glass bar" data-row>
           <button
+            v-if="maySave"
             type="button"
             class="pw-btn gold"
             data-hand
@@ -105,6 +109,7 @@ const making = computed(() => view.film.state === 'making');
             <PwIcon name="save" />{{ t('save') }}
           </button>
           <button
+            v-if="maySave"
             type="button"
             class="pw-btn quiet"
             data-hand
@@ -115,6 +120,7 @@ const making = computed(() => view.film.state === 'making');
             <PwIcon name="film" />{{ t('makeFilm') }}
           </button>
           <button
+            v-if="!view.show.over"
             type="button"
             class="pw-btn quiet"
             data-hand
@@ -124,6 +130,18 @@ const making = computed(() => view.film.state === 'making');
             <PwIcon name="brush" />{{ t('continuePainting') }}
           </button>
           <button
+            v-if="view.show.on"
+            type="button"
+            class="pw-btn"
+            data-hand
+            :data-primary="!maySave || undefined"
+            data-testid="pw-done"
+            @click="act.next()"
+          >
+            <PwIcon name="finish" />{{ t('doneNext') }}
+          </button>
+          <button
+            v-if="!view.show.on"
             type="button"
             class="pw-btn quiet"
             data-hand
@@ -133,6 +151,7 @@ const making = computed(() => view.film.state === 'making');
             <PwIcon name="again" />{{ t('again') }}
           </button>
           <button
+            v-if="!view.show.on"
             type="button"
             class="pw-btn quiet"
             data-hand

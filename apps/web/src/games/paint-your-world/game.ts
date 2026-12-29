@@ -1,19 +1,21 @@
 /** Paint Your World: hands in the air, light on the canvas. This file only puts the parts together. */
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { defineGame, exhibition, type BodySide } from '@mp/game-kit';
+import { defineGame, type BodySide } from '@mp/game-kit';
 import PaintHUD from './PaintHUD.vue';
 import atlasUrl from './art/atlas.webp';
 import atlasSmallUrl from './art/atlas-small.webp';
 import { StudioSound } from './audio/sound';
 import { brushOf, brushes } from './brushes';
 import { Moti } from './moti/moti';
-import { Demo } from './core/demo';
+import { Demo, type DemoStep } from './core/demo';
 import { HandGlide } from './core/follow';
 import { CircleFinder, Hold, PenControl, Still } from './core/gestures';
 import { HandsReader, ReachFinder, noHands, reachBoxes, sides } from './core/hands';
 import { colourAt, hueAt, resolvePalette } from './core/palettes';
 import type { PaletteId, StrokeStyle } from './core/types';
+import { changeEvent, event, eventSong, inShow, openEvent } from './exhibition/event';
+import { createShow } from './exhibition/host';
 import { modeOf, type Hand, type ModeLayer, type ModeRun } from './modes';
 import { Background } from './render/background';
 import { Display } from './render/display';
@@ -181,6 +183,9 @@ export default defineGame({
       noteMs = ms;
     };
 
+    /** Sessions that run by themselves, for an event or a hall. */
+    const show = createShow(game);
+    void openEvent();
     /** Saving, the gallery, films and replays. */
     const keeper = createKeeper({
       ...{
@@ -201,6 +206,7 @@ export default defineGame({
       size: () => size,
       now: () => now,
       done() {
+        show.saved();
         sound.moment('save');
         moti.moment('save');
       },
@@ -337,7 +343,10 @@ export default defineGame({
         demo = new Demo(game.random);
         painting.reset();
         view.unsaved = false;
+        if (event.on) dressUp();
       }
+      if (screen === 'event') dressUp();
+      else if (view.screen === 'event' && !event.on) undress();
       if (view.screen === 'reach') {
         finder = null;
         view.reach = null;
@@ -346,8 +355,26 @@ export default defineGame({
       view.panel = null;
       if (screen === 'finish') reveal = settings.calmMotion ? 1 : 0;
       if (paints(screen)) pens.rest(700);
-      if (screen === 'welcome') ground.set('blue');
+      if (screen === 'welcome' && !event.on) ground.set('blue');
     }
+    /** An event waits for its guests with its own stage and its own name. */
+    function dressUp(): void {
+      tools.mode = 'celebration';
+      setMode();
+    }
+    function undress(): void {
+      run.dispose?.();
+      run = {};
+      dropLayers();
+      Object.assign(tools, freshTools());
+    }
+    /** The organiser's own song, once; the studio's music is the answer to everything else. */
+    async function eventMusic(): Promise<void> {
+      if (!event.on || !event.song || view.song.name || view.song.loading) return;
+      const song = await eventSong();
+      if (song && event.on && !gone) await sound.useOwnSong(song);
+    }
+    let gone = false;
     function endDemo(): void {
       if (demoDrawing) painting.end(demoDrawing, now);
       demoDrawing = null;
@@ -391,6 +418,21 @@ export default defineGame({
         go('create');
         sound.moment('start');
         moti.moment('start');
+        if (mode === 'celebration') void eventMusic();
+      },
+      next: () => show.next(),
+      startEvent() {
+        changeEvent({ on: true });
+        // Nothing painted before the event is ever seen in it.
+        show.next();
+        if (view.screen === 'welcome') dressUp();
+      },
+      endEvent() {
+        changeEvent({ on: false });
+        sound.stopOwnSong();
+        show.next();
+        undress();
+        keeper.forget();
       },
       openMenu() {
         if (!paints(view.screen) || view.panel) return;
@@ -448,7 +490,11 @@ export default defineGame({
     game.onRoundStart(() => {
       if (game.phase !== 'ready') return;
       keeper.forget();
-      if (exhibition.on) painting.reset();
+      if (inShow()) {
+        show.reset();
+        painting.reset();
+        for (const f of fingers.keys()) fingers.delete(f);
+      }
       go('welcome');
     });
 
@@ -457,6 +503,18 @@ export default defineGame({
       (0.5 - (y / size.y) * 0.5) * canvas.clientHeight,
     ];
 
+    /** In an event the canvas shows itself in the event's colours, below its name. */
+    function forEvent(step: DemoStep): DemoStep {
+      if (!event.on) return step;
+      const { style, point } = step;
+      const middle = style?.symmetry === 'none' && size.x > size.y ? size.x * 0.3 : 0;
+      return {
+        clear: step.clear,
+        background: tools.background,
+        style: style && { ...style, palette: tools.palette, symmetry: 'mirror-x' },
+        point: point && { x: point.x - middle, y: point.y * 0.72 - size.y * 0.24 },
+      };
+    }
     let previewsDue = true;
     game.onAnyFrame((ms, player) => {
       const dt = Math.min(0.1, ms / 1000);
@@ -486,9 +544,11 @@ export default defineGame({
       reader.box = settings.reach ?? reachBoxes[settings.range];
       reader.sensitivity = settings.sensitivity;
       const hands = body ? reader.update(player, clock) : noHands;
-      const creating = paints(view.screen);
+      const creating = paints(view.screen) && !view.show.held;
       const touching = fingers.size > 0;
       view.lost = body && !touching && !hands.left.seen && !hands.right.seen;
+      const lifted = hands.left.active || hands.right.active;
+      show.frame(ms, { body: body && (player.hint !== 'no_body' || lifted), lifted });
       if (finder) {
         finder.add(hands, ms);
         view.reach = finder.progress;
@@ -552,7 +612,7 @@ export default defineGame({
 
       // ---- Nobody is painting: the canvas paints by itself.
       if (showsItself(view.screen)) {
-        const step = demo.frame(dt, { x: size.x, y: size.y });
+        const step = forEvent(demo.frame(dt, { x: size.x, y: size.y }));
         if (step.clear) {
           if (demoDrawing) painting.end(demoDrawing, now);
           demoDrawing = null;
@@ -625,10 +685,15 @@ export default defineGame({
           ...{ painting, tools, view, act, say, press, settings, pointers, reader },
           clock: () => now,
           run: () => run,
+          ...{ show, event, changeEvent },
         },
       });
 
+    if (event.on) dressUp();
+
     return () => {
+      gone = true;
+      show.dispose();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp);
