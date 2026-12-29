@@ -72,7 +72,7 @@ export function createShow(game: Game): ShowHost {
       if (!on) return;
       const held =
         view.show.held || (exhibition.on && camera && game.phase === 'paused' && seen.body);
-      const quiet = clock - touched > (camera ? 4 : QUIET_S / host.pace);
+      const quiet = clock - touched > (camera ? 4 : QUIET_S);
       const was = show.view().state;
       const action = show.update(
         {
