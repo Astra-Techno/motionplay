@@ -1,0 +1,557 @@
+/** Paint Your World: hands in the air, light on the canvas. This file only puts the parts together. */
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Constants } from '@babylonjs/core/Engines/constants';
+import { AimGlide, defineGame, exhibition, type BodySide } from '@mp/game-kit';
+import PaintHUD from './PaintHUD.vue';
+import atlasUrl from './art/atlas.webp';
+import atlasSmallUrl from './art/atlas-small.webp';
+import { brushOf, brushes } from './brushes';
+import { Demo } from './core/demo';
+import { CircleFinder, Hold, PenControl, Still } from './core/gestures';
+import { HandsReader, ReachFinder, noHands, reachBoxes, sides } from './core/hands';
+import { colourAt, hueAt, resolvePalette } from './core/palettes';
+import type { PaletteId, StrokeStyle } from './core/types';
+import { modeOf, type Hand, type ModeLayer, type ModeRun } from './modes';
+import { Background } from './render/background';
+import { Display } from './render/display';
+import { createNoise } from './render/noise';
+import { Painting, flatView, type CanvasSize, type Drawing } from './render/painting';
+import { Press, type Picture } from './render/press';
+import { makePreviews } from './render/previews';
+import { Sparks } from './render/sparks';
+import { savePicture } from './export/picture';
+import { act, freshTools, idleActs, pointers, settings, tools, view, type Screen } from './state';
+
+/** Logical pixels to a unit, for the kit's glide. */
+const PX = 80;
+/** ms the palms must stay together to open or close the menu. */
+const PALMS_MS = 800;
+/** Seconds of the reveal. */
+const REVEAL = 3.4;
+
+/** What each level of detail can afford. */
+const budgets = [
+  { undo: 14, alive: 5, points: 90_000, sparks: 260, bloom: 0.55 },
+  { undo: 22, alive: 26, points: 160_000, sparks: 700, bloom: 0.8 },
+  { undo: 30, alive: 70, points: 300_000, sparks: 1600, bloom: 0.9 },
+  { undo: 40, alive: 160, points: 500_000, sparks: 3000, bloom: 0.95 },
+] as const;
+
+/** One brush in the air: a hand, or a finger or mouse on the picture. */
+interface Emitter {
+  readonly side: BodySide;
+  drawing: Drawing | null;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  strokes: number;
+  sparks: number;
+}
+const emitter = (side: BodySide): Emitter => ({
+  side,
+  drawing: null,
+  x: 0,
+  y: 0,
+  vx: 0,
+  vy: 0,
+  strokes: 0,
+  sparks: 0,
+});
+
+export default defineGame({
+  compactHud: true,
+  overlay: PaintHUD,
+  scoreName: 'strokes',
+  async setup(game) {
+    const { stage, scene } = game;
+    stage.useGlow(false);
+    const body = game.cameraControls === true;
+    const canvas = scene.getEngine().getRenderingCanvas()!;
+    const press = new Press(scene);
+    const light = stage.isLowDetail();
+    const atlas = new Texture(light ? atlasSmallUrl : atlasUrl, scene, false, false);
+    atlas.wrapU = atlas.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
+    const noise = createNoise(scene, light ? 128 : 256);
+
+    const detail = (): 0 | 1 | 2 | 3 => {
+      if (settings.fewerEffects) return 0;
+      const tier = stage.getTier();
+      if (tier === 'lite' || tier === 'low') return 0;
+      return tier === 'medium' ? 1 : stage.hasSparePower() ? 3 : 2;
+    };
+    const budget = () => budgets[detail()];
+
+    // ---- The canvas, as large as the screen is wide.
+    function canvasSize(): CanvasSize {
+      const { camera } = stage;
+      const [x, y] = [camera.orthoRight ?? 8, camera.orthoTop ?? 4.5];
+      const most = detail() === 0 ? 1280 : detail() === 1 ? 1600 : 1920;
+      const long = Math.min(most, Math.max(960, Math.max(canvas.width, canvas.height)));
+      const k = long / Math.max(x, y) / 2;
+      const even = (v: number): number => Math.max(2, Math.round((v * 2 * k) / 2) * 2);
+      return { width: even(x), height: even(y), x, y };
+    }
+    let size = canvasSize();
+    const sparks = new Sparks(press, budget().sparks);
+    const painting = new Painting(press, { size, atlas, noise, limits: budget, sparks });
+    const ground = new Background(press, scene, noise, size);
+    const display = new Display(press, scene, painting.shown, noise, 10);
+    /** The mode's own pictures, behind and in front of the strokes. */
+    interface Layer extends ModeLayer {
+      picture: Picture;
+      view: Float32Array;
+      readonly display: Display;
+      readonly where: 'behind' | 'front';
+    }
+    const layers: Layer[] = [];
+    const place = (): void => {
+      for (const mesh of [ground.mesh, display.mesh, ...layers.map((l) => l.display.mesh)])
+        mesh.scaling.set(size.x * 2, size.y * 2, 1);
+    };
+    place();
+    function addLayer(where: 'behind' | 'front'): ModeLayer {
+      const picture = press.picture(`pw ${where}`, size.width, size.height);
+      const shown = new Display(
+        press,
+        scene,
+        picture,
+        noise,
+        (where === 'behind' ? 5 : 15) + layers.length,
+      );
+      const layer: Layer = {
+        picture,
+        view: flatView(size),
+        display: shown,
+        where,
+        alive: 0,
+        bloom: 1,
+      };
+      layers.push(layer);
+      place();
+      return layer;
+    }
+    function dropLayers(): void {
+      for (const l of layers) {
+        l.display.dispose();
+        l.picture.dispose();
+      }
+      layers.length = 0;
+    }
+
+    let now = 0;
+    const extent = { x: size.x, y: size.y };
+    let run: ModeRun = {};
+    const reader = new HandsReader();
+    const pens = new PenControl();
+    const palms = new Hold(PALMS_MS, 900);
+    const glides = { left: new AimGlide(), right: new AimGlide() };
+    const stills = { left: new Still(), right: new Still() };
+    const circles = { left: new CircleFinder(), right: new CircleFinder() };
+    const emitters = { left: emitter('left'), right: emitter('right') };
+    const demo = new Demo(game.random);
+    let demoDrawing: Drawing | null = null;
+    let finder: ReachFinder | null = null;
+    let stretch = 1;
+    let reveal = 1;
+    let noteMs = 0;
+
+    const say = (text: string, ms = 2600): void => {
+      view.note = text;
+      noteMs = ms;
+    };
+
+    function lift(e: Emitter): void {
+      if (e.drawing) painting.end(e.drawing, now);
+      e.drawing = null;
+    }
+    const liftAll = (): void => sides.forEach((s) => lift(emitters[s]));
+
+    function styleFor(e: Emitter): StrokeStyle {
+      const palette: PaletteId =
+        e.side !== settings.hand && tools.secondPalette ? tools.secondPalette : tools.palette;
+      return {
+        brush: tools.brush,
+        palette,
+        width: tools.width * (settings.stretch ? stretch : 1),
+        symmetry: tools.symmetry,
+        hand: e.side,
+        effects: tools.effects && !settings.fewerEffects,
+        erase: tools.erase,
+        seed: Math.floor(game.random() * 10_000) + e.strokes++,
+      };
+    }
+
+    /** A brush moves over the canvas. */
+    function paint(e: Emitter, x: number, y: number, dt: number, down: boolean): void {
+      const [dx, dy] = [x - e.x, y - e.y];
+      const k = 1 - Math.exp(-dt * 14);
+      e.vx += (dx / Math.max(dt, 0.004) - e.vx) * k;
+      e.vy += (dy / Math.max(dt, 0.004) - e.vy) * k;
+      e.x = x;
+      e.y = y;
+      const hand: Hand = {
+        side: e.side,
+        x,
+        y,
+        vx: e.vx,
+        vy: e.vy,
+        painting: down,
+        stillMs: stills[e.side].update(x, y, dt * 1000),
+      };
+      const own = !tools.erase && run.hand?.(hand, dt) === true;
+      if (!down || own) {
+        lift(e);
+        return;
+      }
+      if (tools.erase) run.erase?.(x, y, 0.5 * tools.width);
+      e.drawing ??= painting.begin(styleFor(e));
+      if (!painting.move(e.drawing, x, y, 0, now)) e.drawing = null;
+      const round = circles[e.side].add(x, y, now * 1000);
+      if (round && !tools.erase) run.circle?.(round, e.side);
+      if (e.drawing && !tools.erase) fly(e, dx, dy);
+    }
+    function fly(e: Emitter, dx: number, dy: number): void {
+      const { style, view: line } = e.drawing!;
+      const look = brushOf(style.brush).sparks;
+      if (!look || !style.effects || line.empty) return;
+      const share = [0.35, 0.7, 1, 1.5][detail()]!;
+      e.sparks += Math.hypot(dx, dy) * look.rate * share;
+      const wide = line.brush.width * style.width;
+      const palette = resolvePalette(style);
+      while (e.sparks >= 1) {
+        e.sparks--;
+        const off = (): number => (Math.random() - 0.5) * wide * 1.6;
+        const u = Math.random();
+        const at = { x: e.x - dx * u + off(), y: e.y - dy * u + off(), vx: e.vx, vy: e.vy };
+        const colour = colourAt(palette, hueAt(style, palette, line.from + line.length));
+        sparks.emit(look, { ...at, size: Math.sqrt(style.width) }, colour, now);
+      }
+    }
+
+    // ---- A mouse or a finger on the picture paints as well, with and without a camera.
+    const fingers = new Map<number, { side: BodySide; x: number; y: number; down: boolean }>();
+    const toStage = (ev: PointerEvent): [number, number] => {
+      const r = canvas.getBoundingClientRect();
+      return [
+        ((ev.clientX - r.left) / r.width - 0.5) * 2 * size.x,
+        (0.5 - (ev.clientY - r.top) / r.height) * 2 * size.y,
+      ];
+    };
+    const onDown = (ev: PointerEvent): void => {
+      if (view.screen !== 'create') return;
+      if (view.panel) return act.closeMenu();
+      const taken = [...fingers.values()].some((f) => f.down && f.side === settings.hand);
+      const side = taken ? (settings.hand === 'left' ? 'right' : 'left') : settings.hand;
+      const [x, y] = toStage(ev);
+      fingers.set(ev.pointerId, { side, x, y, down: true });
+      Object.assign(emitters[side], { x, y, vx: 0, vy: 0 });
+      canvas.setPointerCapture?.(ev.pointerId);
+      ev.preventDefault();
+    };
+    const onMove = (ev: PointerEvent): void => {
+      const f = fingers.get(ev.pointerId);
+      if (f) [f.x, f.y] = toStage(ev);
+    };
+    const onUp = (ev: PointerEvent): void => {
+      const f = fingers.get(ev.pointerId);
+      if (!f) return;
+      fingers.delete(ev.pointerId);
+      lift(emitters[f.side]);
+    };
+    canvas.style.touchAction = 'none';
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onUp);
+
+    // ---- What the screens can do.
+    function go(screen: Screen): void {
+      if (screen === view.screen) return;
+      liftAll();
+      if (view.screen === 'welcome' || view.screen === 'modes') {
+        // The canvas showed itself; the player starts on a clean one.
+        if (screen !== 'welcome' && screen !== 'modes') endDemo();
+      }
+      view.screen = screen;
+      view.panel = null;
+      if (screen === 'finish') reveal = settings.calmMotion ? 1 : 0;
+      if (screen === 'create') pens.rest(700);
+      if (screen === 'welcome') {
+        painting.reset();
+        ground.set('blue');
+      }
+    }
+    function endDemo(): void {
+      if (demoDrawing) painting.end(demoDrawing, now);
+      demoDrawing = null;
+      painting.reset();
+    }
+    function setMode(): void {
+      run.dispose?.();
+      dropLayers();
+      const mode = modeOf(tools.mode);
+      Object.assign(tools, freshTools(), { mode: mode.id }, mode.start);
+      run =
+        mode.setup?.({
+          layer: addLayer,
+          scene,
+          press,
+          painting,
+          sparks,
+          atlas,
+          noise,
+          tools,
+          extent,
+          now: () => now,
+          detail,
+          calm: () => settings.calmMotion,
+          random: game.random,
+        }) ?? {};
+      ground.set(tools.background);
+    }
+    Object.assign(act, {
+      go,
+      begin(mode) {
+        endDemo();
+        tools.mode = mode;
+        setMode();
+        go('create');
+      },
+      openMenu() {
+        if (view.screen !== 'create' || view.panel) return;
+        liftAll();
+        view.panel = 'tools';
+        game.playSound('tick', { volume: 0.25, rate: 1.4 });
+      },
+      closeMenu() {
+        if (!view.panel) return;
+        view.panel = null;
+        pens.rest(600);
+      },
+      undo() {
+        liftAll();
+        if (!run.undo?.()) painting.undo(now);
+      },
+      redo: () => void painting.redo(),
+      clear() {
+        painting.clear(now);
+        run.clear?.();
+        act.closeMenu();
+      },
+      finish() {
+        go('finish');
+        game.finish();
+      },
+      again() {
+        painting.clear(now);
+        run.clear?.();
+        go('create');
+      },
+      async savePicture(format) {
+        if (view.saving) return;
+        view.saving = true;
+        try {
+          const saved = await savePicture({
+            press,
+            painting,
+            ground,
+            displays: [
+              ...layers.filter((l) => l.where === 'behind').map((l) => l.display),
+              display,
+              ...layers.filter((l) => l.where === 'front').map((l) => l.display),
+            ],
+            now,
+            format,
+            game,
+          });
+          view.saved = saved;
+        } finally {
+          view.saving = false;
+        }
+      },
+      findReach() {
+        finder = new ReachFinder();
+        view.reach = 0;
+      },
+    } satisfies typeof act);
+
+    /** The kit starts afresh: another visitor, or "Start again". */
+    game.onRoundStart(() => {
+      if (game.phase !== 'ready') return;
+      if (exhibition.on) painting.reset();
+      go('welcome');
+    });
+
+    const toCss = (x: number, y: number): [number, number] => [
+      ((x / size.x) * 0.5 + 0.5) * canvas.clientWidth,
+      (0.5 - (y / size.y) * 0.5) * canvas.clientHeight,
+    ];
+
+    let previewsDue = true;
+    game.onAnyFrame((ms, player) => {
+      const dt = Math.min(0.1, ms / 1000);
+      now += dt;
+      const clock = performance.now();
+      noteMs -= ms;
+      if (view.note && noteMs <= 0) view.note = '';
+
+      // The screen turned, or the device needs a lighter picture.
+      const wanted = canvasSize();
+      if (wanted.width !== size.width || wanted.height !== size.height) {
+        size = wanted;
+        painting.resize(size);
+        ground.resize(size.width, size.height);
+        extent.x = size.x;
+        extent.y = size.y;
+        for (const l of layers) {
+          l.picture.dispose();
+          l.picture = press.picture(`pw ${l.where}`, size.width, size.height);
+          l.view = flatView(size);
+        }
+        place();
+      }
+
+      // ---- Hands
+      reader.box = settings.reach ?? reachBoxes[settings.range];
+      reader.sensitivity = settings.sensitivity;
+      const hands = body ? reader.update(player, clock) : noHands;
+      const creating = view.screen === 'create';
+      const touching = fingers.size > 0;
+      view.lost = body && !touching && !hands.left.seen && !hands.right.seen;
+      if (finder) {
+        finder.add(hands, ms);
+        view.reach = finder.progress;
+        if (finder.progress >= 1) {
+          const box = finder.box();
+          if (box) settings.reach = box;
+          finder = box ? null : new ReachFinder();
+          view.reach = box ? 1 : 0;
+        }
+      }
+      if (creating && !settings.single) {
+        if (palms.update(hands.together, ms)) {
+          if (view.panel) act.closeMenu();
+          else act.openMenu();
+        }
+        view.menuProgress = palms.progress;
+      } else view.menuProgress = 0;
+
+      if (hands.spread !== null) {
+        const wish = Math.max(0.55, Math.min(2, hands.spread / 0.95));
+        stretch += (wish - stretch) * (1 - Math.exp(-dt * 4));
+      }
+      const pen = pens.update(hands, settings, ms, {
+        left: stills.left.update(emitters.left.x, emitters.left.y, 0),
+        right: stills.right.update(emitters.right.x, emitters.right.y, 0),
+      });
+      view.penOn = pen.on;
+      view.penProgress = pen.progress;
+
+      for (const side of sides) {
+        const h = hands[side];
+        const e = emitters[side];
+        const p = pointers[side];
+        const finger = [...fingers.values()].find((f) => f.side === side);
+        if (finger) {
+          paint(e, finger.x, finger.y, dt, creating && !view.panel);
+          p.active = false;
+          continue;
+        }
+        const goal = h.active ? { x: h.u * size.x * PX, y: h.v * size.y * PX } : null;
+        const at = glides[side].update(goal, clock, ms, hands.timestampMs);
+        p.sure += ((at ? 1 : 0) - p.sure) * (1 - Math.exp(-dt * 9));
+        if (!at) {
+          lift(e);
+          circles[side].reset();
+          p.active = false;
+          p.painting = false;
+          continue;
+        }
+        const [x, y] = [at.x / PX, at.y / PX];
+        if (!p.active) Object.assign(e, { x, y, vx: 0, vy: 0 });
+        const down = creating && !view.panel && pen[side] && game.phase === 'playing';
+        paint(e, x, y, dt, down);
+        p.active = true;
+        p.painting = down;
+        [p.x, p.y] = toCss(x, y);
+        const style = e.drawing?.style ?? { palette: tools.palette, seed: 3, hand: side };
+        const [r, g, b] = colourAt(resolvePalette(style), e.drawing ? now * 0.05 : 0.1);
+        p.colour = tools.erase ? '#ffffff' : `rgb(${r * 255} ${g * 255} ${b * 255})`;
+      }
+
+      // ---- Nobody is painting: the canvas paints by itself.
+      if (view.screen === 'welcome' || view.screen === 'modes') {
+        const step = demo.frame(dt, { x: size.x, y: size.y });
+        if (step.clear) {
+          if (demoDrawing) painting.end(demoDrawing, now);
+          demoDrawing = null;
+          painting.clear(now);
+          ground.set(step.background);
+        }
+        if (step.point && step.style) {
+          demoDrawing ??= painting.begin(step.style);
+          if (!painting.move(demoDrawing, step.point.x, step.point.y, 0, now)) demoDrawing = null;
+        } else if (demoDrawing) {
+          painting.end(demoDrawing, now);
+          demoDrawing = null;
+        }
+      } else ground.set(tools.background);
+
+      run.frame?.(now, dt);
+      if (view.screen === 'finish') reveal = Math.min(1, reveal + dt / REVEAL);
+      else reveal = 1;
+      const rise = reveal * reveal * (3 - 2 * reveal);
+      const b = budget();
+      display.bloom = b.bloom * (view.screen === 'finish' ? 1.25 : 1);
+      display.bright = 0.06 + 0.94 * rise;
+      display.alive = settings.calmMotion ? 0 : tools.effects ? 1 : 0.35;
+      display.onLight = ground.isLight ? 1 : 0;
+      ground.calm = settings.calmMotion ? 0 : 1;
+      ground.dim = view.screen === 'finish' ? 0.35 + 0.65 * rise : 1;
+      ground.frame(now, dt);
+      painting.frame(now, demoDrawing?.style.symmetry ?? tools.symmetry);
+      display.show(painting.shown);
+      display.frame(now, true);
+      for (const l of layers) {
+        l.display.bloom = b.bloom * l.bloom;
+        l.display.alive = settings.calmMotion ? 0 : l.alive;
+        l.display.bright = display.bright;
+        l.display.onLight = display.onLight;
+        l.display.show(l.picture);
+        l.display.frame(now, true);
+      }
+      view.canUndo = painting.canUndo;
+      view.canRedo = painting.canRedo;
+      view.empty = painting.isEmpty;
+
+      if (previewsDue && press.ready && atlas.isReady() && now > 0.4) {
+        previewsDue = false;
+        void makePreviews(press, atlas, noise, brushes, (id, url) => {
+          view.previews = { ...view.previews, [id]: url };
+        });
+      }
+    });
+
+    if (import.meta.env.DEV)
+      Object.assign(window, { __paint: { painting, tools, view, act, say } });
+
+    return () => {
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
+      Object.assign(act, idleActs);
+      Object.assign(view, { screen: 'welcome', panel: null, previews: {}, reach: null, note: '' });
+      run.dispose?.();
+      dropLayers();
+      display.dispose();
+      ground.dispose();
+      painting.dispose();
+      sparks.dispose();
+      noise.dispose();
+      atlas.dispose();
+      press.dispose();
+    };
+  },
+});

@@ -719,6 +719,7 @@ async function startGame(s: Stage): Promise<void> {
     seed: Date.now(),
     instantKeyboard: !!keyboard && entry.instantKeyboard,
     ...(autoResume ? { autoResumeMs: AUTO_RESUME_MS } : {}),
+    ...(entry.handMenu ? { calm: true } : {}),
   });
   const studio = createStudio({
     scene: s.scene,
@@ -794,7 +795,9 @@ async function startGame(s: Stage): Promise<void> {
     const body = bodyState();
     if (!keyboard && body.placement !== placement.value) placement.value = body.placement;
     if (held.value || menuPaused.value) return;
-    const noStart = show.closed.value || (startHeld.value && r.getView().phase !== 'playing');
+    const noStart =
+      show.closed.value ||
+      ((startHeld.value || entry.handMenu === true) && r.getView().phase !== 'playing');
     showRound(r.tick(noStart ? { ...body, raised: null } : body, dtMs));
   });
 }
@@ -943,7 +946,8 @@ onMounted(async () => {
       lockTier: graphics.locked,
       antialias: graphics.antialias,
       shareWithTracker: entry.positionSteering === true && !keyboard,
-      forceWebGL: route.query['renderer'] === 'webgl',
+      forceWebGL: route.query['renderer'] === 'webgl' || entry.ownPicture === true,
+      ownPicture: entry.ownPicture === true,
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
     if (disposed) {
@@ -1414,6 +1418,7 @@ onBeforeUnmount(() => {
       :place="showPlace"
       :score-name="scoreName"
       :keyboard="keyboard !== null"
+      :hand-menu="entry.handMenu === true"
     />
   </main>
 </template>

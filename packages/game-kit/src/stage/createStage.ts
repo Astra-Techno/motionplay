@@ -45,6 +45,8 @@ export interface StageOptions {
   antialias?: boolean;
   /** Reserve GPU time for pose inference on shared graphics hardware. */
   shareWithTracker?: boolean;
+  /** The game's own picture goes to the screen as it is: no post-processing on any tier. */
+  ownPicture?: boolean;
   /** Reduce motion: no bloom pulsing, softer glow. */
   reducedMotion?: boolean;
 }
@@ -219,7 +221,7 @@ export async function createStage(
     engine.setHardwareScalingLevel(
       scalingLevelFor(s, baseScaling(), canvas.clientWidth, canvas.clientHeight),
     );
-    if (s.post && !pipeline) pipeline = makePipeline();
+    if (s.post && !pipeline && !opts.ownPicture) pipeline = makePipeline();
     if (!s.post && pipeline) {
       pipeline.dispose();
       pipeline = null;

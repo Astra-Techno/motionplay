@@ -5,7 +5,7 @@ import type { Stage } from '../stage/createStage';
 import type { Studio } from '../studio/studio';
 import type { Band } from './band';
 
-export type GameCategory = 'gaming' | 'learning' | 'entertainment';
+export type GameCategory = 'gaming' | 'learning' | 'entertainment' | 'relaxation';
 
 /** Shown in the menu. Kept apart from the game code, so the menu loads no game. */
 export interface GameInfo {
@@ -40,6 +40,16 @@ export interface GameInfo {
    * clearly nearest the camera, and somebody who waves far behind them does not take over.
    */
   readonly crowd?: boolean;
+  /**
+   * The game has hand-controlled screens of its own and calm sessions instead of rounds: a raised
+   * hand starts nothing, the game's overlay asks for the start (`@start`), and there is no 3-2-1.
+   */
+  readonly handMenu?: boolean;
+  /**
+   * The game makes its whole picture itself, with GLSL programs: it runs on WebGL2 everywhere, and
+   * the kit adds no bloom, glow or colour pass on top. The same colours on every tier.
+   */
+  readonly ownPicture?: boolean;
   readonly title: string;
   /** The menu's shelf for it (default gaming). */
   readonly category?: GameCategory;
