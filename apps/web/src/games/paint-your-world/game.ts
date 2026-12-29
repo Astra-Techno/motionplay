@@ -507,9 +507,16 @@ export default defineGame({
       go('welcome');
     });
 
+    // Asking the page for a size makes it work out its whole layout: only when it changed.
+    const seenAs = { width: canvas.clientWidth, height: canvas.clientHeight };
+    const watcher = new ResizeObserver(
+      () =>
+        void Object.assign(seenAs, { width: canvas.clientWidth, height: canvas.clientHeight }),
+    );
+    watcher.observe(canvas);
     const toCss = (x: number, y: number): [number, number] => [
-      ((x / size.x) * 0.5 + 0.5) * canvas.clientWidth,
-      (0.5 - (y / size.y) * 0.5) * canvas.clientHeight,
+      ((x / size.x) * 0.5 + 0.5) * seenAs.width,
+      (0.5 - (y / size.y) * 0.5) * seenAs.height,
     ];
 
     /** In an event the canvas shows itself in the event's colours, below its name. */
@@ -713,6 +720,7 @@ export default defineGame({
 
     return () => {
       gone = true;
+      watcher.disconnect();
       show.dispose();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);

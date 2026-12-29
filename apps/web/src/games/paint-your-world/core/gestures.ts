@@ -84,8 +84,7 @@ export class CircleFinder {
     for (let from = this.path.length - 9; from >= 0; from--) {
       const start = this.path[from]!;
       if (Math.hypot(start.x - x, start.y - y) > 0.85) continue;
-      const loop = this.path.slice(from);
-      const found = round(loop);
+      const found = round(this.path, from);
       if (!found) continue;
       this.path.length = 0;
       this.restUntil = t + 900;
@@ -97,18 +96,23 @@ export class CircleFinder {
     this.path.length = 0;
   }
 }
-function round(loop: readonly { x: number; y: number }[]): Circle | null {
-  const n = loop.length;
-  const x = loop.reduce((sum, p) => sum + p.x, 0) / n;
-  const y = loop.reduce((sum, p) => sum + p.y, 0) / n;
-  const radii = loop.map((p) => Math.hypot(p.x - x, p.y - y));
-  const radius = radii.reduce((a, b) => a + b, 0) / n;
+/** The path from this point on. Runs in every frame: nothing is made for it. */
+function round(path: readonly { x: number; y: number }[], from: number): Circle | null {
+  const n = path.length - from;
+  let [x, y, radius] = [0, 0, 0];
+  for (let i = from; i < path.length; i++) {
+    x += path[i]!.x / n;
+    y += path[i]!.y / n;
+  }
+  const far = (i: number): number => Math.hypot(path[i]!.x - x, path[i]!.y - y);
+  for (let i = from; i < path.length; i++) radius += far(i) / n;
   if (radius < 0.45 || radius > 3.6) return null;
-  const uneven = Math.sqrt(radii.reduce((sum, r) => sum + (r - radius) ** 2, 0) / n) / radius;
-  if (uneven > 0.3) return null;
+  let uneven = 0;
+  for (let i = from; i < path.length; i++) uneven += (far(i) - radius) ** 2 / n;
+  if (Math.sqrt(uneven) / radius > 0.3) return null;
   let turned = 0;
-  for (let i = 1; i < n; i++) {
-    const [a, b] = [loop[i - 1]!, loop[i]!];
+  for (let i = from + 1; i < path.length; i++) {
+    const [a, b] = [path[i - 1]!, path[i]!];
     let d = Math.atan2(b.y - y, b.x - x) - Math.atan2(a.y - y, a.x - x);
     if (d > Math.PI) d -= 2 * Math.PI;
     if (d < -Math.PI) d += 2 * Math.PI;
