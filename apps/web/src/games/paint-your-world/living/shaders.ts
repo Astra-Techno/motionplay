@@ -93,6 +93,7 @@ void main() {
     float s = t.r * 2.;
     c = s < 1. ? base * s : mix(base, vec3(max(1., max(base.r, max(base.g, base.b)))), s - 1.);
     a = t.b * inside;
+    if (vForm.x < .5 && vForm.w < .01) c = base; // a soft shadow has no shine
   } else {
     // A round limb, lit from the side the light is on. What has not grown yet is not there.
     float side = at.x; float edge = fwidth(side) * 1.2;

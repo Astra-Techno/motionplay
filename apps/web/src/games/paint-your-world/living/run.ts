@@ -134,7 +134,7 @@ export function growLiving(context: ModeContext): ModeRun {
     most: () => limit().flowers,
     scenery: () => scenery,
     mirror: () => undefined,
-    fog: () => [...scenery.place.fog, isBare ? 0 : 0.03],
+    fog: () => [...scenery.place.fog, isBare ? 0 : 0.09],
     foot: () => (isBare || scenery.place.flowerKind === 'lily' ? 0 : 1),
   });
   const memory = new Memory();

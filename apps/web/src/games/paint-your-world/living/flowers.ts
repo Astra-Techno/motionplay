@@ -286,7 +286,7 @@ export function growFlower(q: Quads, look: FlowerLook, at: FlowerAt): void {
     q,
     hx,
     hy,
-    (0.33 + random() * 0.17) * size,
+    (0.23 + random() * 0.22) * size,
     at.colour,
     look,
     random,
