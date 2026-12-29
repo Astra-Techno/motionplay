@@ -86,15 +86,17 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
     </section>
 
     <section class="scenes" :aria-label="t.scenes.name">
-      <PicView
-        v-for="(alt, i) in t.scenes.alts"
-        :key="alt"
-        :name="scenes[i]!"
-        :alt="alt"
-        :wide="1280"
-        shape="16 / 9"
-        sizes="(min-width: 760px) 33vw, 80vw"
-      />
+      <div class="rail">
+        <PicView
+          v-for="(alt, i) in t.scenes.alts"
+          :key="alt"
+          :name="scenes[i]!"
+          :alt="alt"
+          :wide="1280"
+          shape="16 / 9"
+          sizes="(min-width: 760px) 33vw, 80vw"
+        />
+      </div>
       <p class="small">{{ t.scenes.name }}</p>
     </section>
 
@@ -280,12 +282,11 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   margin-top: 28px;
 }
 
-.scenes {
+.scenes .rail {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .scenes p {
-  grid-column: 1 / -1;
   padding: 14px var(--gap) clamp(40px, 5vw, 80px);
 }
 .tools {
@@ -412,18 +413,11 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .scenes {
-    grid-template-columns: repeat(3, 82%);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-  }
-  .scenes figure {
-    scroll-snap-align: center;
+  .scenes .rail {
+    grid-template-columns: none;
+    margin-inline: 0;
   }
   .scenes p {
-    position: sticky;
-    left: 0;
-    grid-column: 1;
     padding-bottom: 44px;
   }
   .modes ol,
