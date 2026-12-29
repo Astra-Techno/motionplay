@@ -773,6 +773,7 @@ async function startGame(s: Stage): Promise<void> {
     playSound: sounds.play,
     loadSounds: sounds.load,
     setMusic: sounds.setMusic,
+    setMusicVolume: sounds.setMusicVolume,
     band: sounds.band,
     studio,
   };

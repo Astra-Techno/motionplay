@@ -205,17 +205,14 @@ export default defineGame({
         painting: down,
         stillMs: stills[e.side].update(x, y, dt * 1000),
       };
-      sound.hand(
-        {
-          side: e.side,
-          painting: down && !tools.erase,
-          x: x / size.x,
-          y: y / size.y,
-          pace: Math.hypot(e.vx, e.vy),
-          voice: brushOf(tools.brush).voice,
-        },
-        now,
-      );
+      sound.hand({
+        side: e.side,
+        painting: down && !tools.erase,
+        x: x / size.x,
+        y: y / size.y,
+        pace: Math.hypot(e.vx, e.vy),
+        voice: brushOf(tools.brush).voice,
+      });
       const own = !tools.erase && run.hand?.(hand, dt) === true;
       if (!down || own) {
         lift(e);
@@ -408,6 +405,8 @@ export default defineGame({
         finder = new ReachFinder();
         view.reach = 0;
       },
+      useOwnSong: (file) => void sound.useOwnSong(file),
+      stopOwnSong: () => sound.stopOwnSong(),
     } satisfies Partial<typeof act>);
 
     /** The kit starts afresh: another visitor, or "Start again". */
@@ -542,7 +541,7 @@ export default defineGame({
         if (view.lost) moti.moment('lost');
       }
       sound.frame(now, dt, tools, creating);
-      moti.frame(dt);
+      moti.frame(dt, !!(emitters.left.drawing || emitters.right.drawing));
       run.frame?.(now, dt);
       if (view.screen === 'finish') reveal = Math.min(1, reveal + dt / REVEAL);
       else reveal = 1;

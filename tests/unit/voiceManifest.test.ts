@@ -15,6 +15,8 @@ import { motiLines as cricket } from '../../apps/web/src/games/cricket/moti';
 import { voiceClips as cricketClips } from '../../apps/web/src/games/cricket/voice';
 import { lines as danceTwin } from '../../apps/web/src/games/dance-twin/lines';
 import { voiceClips as danceTwinClips } from '../../apps/web/src/games/dance-twin/voice';
+import { lines as paintWorld } from '../../apps/web/src/games/paint-your-world/moti/lines';
+import { voiceClips as paintWorldClips } from '../../apps/web/src/games/paint-your-world/moti/moti';
 import { lines as skybound } from '../../apps/web/src/games/skybound/lines';
 import { voiceClips as skyboundClips } from '../../apps/web/src/games/skybound/voice';
 import { lines as wallVolley } from '../../apps/web/src/games/wall-volley/lines';
@@ -62,6 +64,14 @@ const games: GameVoice[] = [
     title: 'Skybound',
     lines: skybound,
     clips: skyboundClips,
+    mood: warm,
+    check: native,
+  },
+  {
+    id: 'paint-your-world',
+    title: 'Paint Your World',
+    lines: paintWorld,
+    clips: paintWorldClips,
     mood: warm,
     check: native,
   },

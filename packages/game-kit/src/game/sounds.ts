@@ -50,6 +50,8 @@ export interface Sounds {
   /** Adds sounds (name to file URL) to the built-in ones; the same name replaces. */
   load(files: Readonly<Record<string, string>>): Promise<void>;
   play(name: string, options?: PlayOptions): void;
+  /** The game's own music slider, 0..1: all music, a chosen song too. */
+  setMusicVolume(volume: number): void;
   /** Loops this file from now on. */
   setMusic(url: string): Promise<void>;
   /** Music played beat by beat from the loaded sounds; mixed like other music. */
@@ -104,6 +106,7 @@ export function createSounds(): Sounds {
     // No audio device: the game goes on without sound.
   }
   let full = false;
+  let musicVolume = 1;
   let song: { source: AudioBufferSourceNode; gain: GainNode; from: number; long: number } | null =
     null;
   let tapped: MediaStreamAudioDestinationNode | null = null;
@@ -162,12 +165,16 @@ export function createSounds(): Sounds {
     if (!ctx || !musicGain || !musicTone) return;
     const [level, tone] = MIX[full ? 'playing' : phase];
     song?.gain.gain.setTargetAtTime(
-      SONG_LEVEL * (speakingNow.value?.heard ? UNDER_VOICE : 1),
+      SONG_LEVEL * musicVolume * (speakingNow.value?.heard ? UNDER_VOICE : 1),
       ctx.currentTime,
       seconds,
     );
     const under = speakingNow.value?.heard ? UNDER_VOICE : 1;
-    musicGain.gain.setTargetAtTime(level * MUSIC_LEVEL * under, ctx.currentTime, seconds);
+    musicGain.gain.setTargetAtTime(
+      level * MUSIC_LEVEL * musicVolume * under,
+      ctx.currentTime,
+      seconds,
+    );
     musicTone.frequency.setTargetAtTime(tone, ctx.currentTime, seconds);
   }
 
@@ -200,13 +207,14 @@ export function createSounds(): Sounds {
       source.onended = () => side.disconnect();
       source.start(note.at);
     },
-    cut() {
+    cut(fadeSeconds = 0.12) {
       if (!ctx || !bandGain) return;
       const old = bandGain;
       bandGain = null;
-      // A short fade, no click.
-      old.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
-      setTimeout(() => old.disconnect(), 400);
+      // Always a short fade, no click.
+      const calm = Math.max(0.04, fadeSeconds / 3);
+      old.gain.setTargetAtTime(0, ctx.currentTime, calm);
+      setTimeout(() => old.disconnect(), 160 + calm * 6000);
     },
   });
 
@@ -215,7 +223,7 @@ export function createSounds(): Sounds {
   return {
     load,
     band,
-    play(name, { volume = 1, rate = 1, pan = 0 } = {}): void {
+    play(name, { volume = 1, rate = 1, pan = 0, delay = 0 } = {}): void {
       wake();
       const buffer = buffers.get(name);
       // Never queue sounds for later.
@@ -233,7 +241,13 @@ export function createSounds(): Sounds {
         playing--;
         side.disconnect();
       };
-      source.start();
+      source.start(delay > 0 ? ctx.currentTime + Math.min(0.5, delay) : 0);
+    },
+    setMusicVolume(volume): void {
+      const next = Math.max(0, Math.min(1, volume));
+      if (next === musicVolume) return;
+      musicVolume = next;
+      mix(0.25);
     },
     async setMusic(url): Promise<void> {
       const buffer = await read(url);
@@ -270,7 +284,7 @@ export function createSounds(): Sounds {
       source.buffer = buffer;
       source.loop = true;
       const gain = ctx.createGain();
-      gain.gain.value = SONG_LEVEL;
+      gain.gain.value = SONG_LEVEL * musicVolume;
       source.connect(gain).connect(master);
       source.start();
       song = { source, gain, from: ctx.currentTime, long: buffer.duration };
