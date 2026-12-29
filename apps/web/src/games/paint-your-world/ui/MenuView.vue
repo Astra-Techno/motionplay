@@ -2,6 +2,7 @@
 /** The tools: they stand around the picture like a console, and a panel opens in the middle. */
 import { computed, onMounted } from 'vue';
 import { brushOf } from '../brushes';
+import { event } from '../exhibition/event';
 import { paletteOf } from '../core/palettes';
 import { modeOf } from '../modes';
 import { act, tools, view, type Panel } from '../state';
@@ -54,10 +55,23 @@ const lefts = computed<Side[]>(() => [
   { id: 'clear', name: 'clear', off: view.empty, run: () => show('clear') },
 ]);
 const rights = computed<Side[]>(() => [
-  { id: 'save', name: 'save', on: view.panel === 'save', run: () => show('save') },
-  { id: 'settings', name: 'settings', off: touring.value, run: () => visit('settings') },
+  {
+    id: 'save',
+    name: 'save',
+    off: event.on && !event.saving,
+    on: view.panel === 'save',
+    run: () => show('save'),
+  },
+  {
+    id: 'settings',
+    name: 'settings',
+    off: touring.value || view.show.on,
+    run: () => visit('settings'),
+  },
   { id: 'finish', name: 'finish', off: touring.value || view.empty, run: act.finish },
-  { id: 'exit', name: 'exit', off: touring.value, run: () => show('exit') },
+  event.on
+    ? { id: 'exit', name: 'exit', off: false, run: act.next }
+    : { id: 'exit', name: 'exit', off: touring.value, run: () => show('exit') },
 ]);
 const rows = computed(() => lefts.value.map((l, i) => [l, rights.value[i]!] as const));
 const docks = ['brush', 'colour', 'width', 'effects', 'background', 'symmetry'] as const;

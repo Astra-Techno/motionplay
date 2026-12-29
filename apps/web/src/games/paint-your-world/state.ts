@@ -235,6 +235,23 @@ export const view = reactive({
     seconds: 0,
     url: '',
   },
+  /** Sessions that run by themselves: an event, or the hall mode of the platform. */
+  show: {
+    on: false,
+    held: false,
+    state: 'attract' as 'attract' | 'paint' | 'away' | 'reveal',
+    /** Whole seconds of the session, and the same as a share; null without an end. */
+    left: null as number | null,
+    share: 1,
+    /** Seconds a left picture stays; null while somebody is there. */
+    keep: null as number | null,
+    notice: false,
+    /** The line for beginners that is due. */
+    lesson: null as number | null,
+    over: false,
+    /** The organiser's own small menu is open. */
+    operator: false,
+  },
   /** The gallery picture that paints itself again. */
   replaying: null as string | null,
 });
@@ -298,6 +315,10 @@ export interface Acts {
   /** Plays a sound file (or the sound of a video) of this device; see `view.song`. */
   useOwnSong(file: File): void;
   stopOwnSong(): void;
+  /** An event: the next visitor finds a clean canvas and nothing of the last one. */
+  next(): void;
+  startEvent(): void;
+  endEvent(): void;
   /** A button was chosen: for the ear. */
   pick(): void;
 }
@@ -322,6 +343,9 @@ export const idleActs: Acts = {
   findReach: nothing,
   useOwnSong: nothing,
   stopOwnSong: nothing,
+  next: nothing,
+  startEvent: nothing,
+  endEvent: nothing,
   pick: nothing,
 };
 export const act: Acts = { ...idleActs };

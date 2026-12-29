@@ -1,7 +1,7 @@
 /** The way from screen to screen, as the player walks it. */
 import { reactive } from 'vue';
-import { exhibition } from '@mp/game-kit';
 import type { PaintMode } from '../core/types';
+import { inShow } from '../exhibition/event';
 import { act, settings, tools, view, type Screen } from '../state';
 
 export const flow = reactive({
@@ -19,7 +19,7 @@ export const flow = reactive({
 /** A card was chosen. The first time, the canvas is fitted to the player and shows how it works. */
 export function choose(mode: PaintMode): void {
   flow.mode = mode;
-  if (flow.camera && !settings.reachSeen && !exhibition.on) {
+  if (flow.camera && !settings.reachSeen && !inShow()) {
     flow.reachFrom = 'modes';
     act.go('reach');
   } else afterReach();
@@ -33,7 +33,7 @@ export function afterReach(): void {
     settings.reachSeen = true;
     if (flow.reachFrom === 'settings') return act.go('settings');
   }
-  if (!settings.tutorialSeen && !exhibition.on) startTour();
+  if (!settings.tutorialSeen && !inShow()) startTour();
   else act.begin(flow.mode ?? 'free');
 }
 /** The tour paints on a canvas of its own; the player's picture must be done with before. */
@@ -53,7 +53,7 @@ export function tourAgain(): boolean {
   startTour();
   return true;
 }
-export function visit(screen: 'settings' | 'gallery'): void {
+export function visit(screen: 'settings' | 'gallery' | 'event'): void {
   flow.from = view.screen;
   act.go(screen);
 }

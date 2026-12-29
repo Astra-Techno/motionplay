@@ -764,6 +764,12 @@ async function startGame(s: Stage): Promise<void> {
       battingSide = side;
       camera?.setBattingSide(side);
     },
+    hall: {
+      setRules: show.setRules,
+      next() {
+        if (!held.value) nextVisitor();
+      },
+    },
     get muted() {
       return sounds.muted;
     },

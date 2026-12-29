@@ -4,7 +4,7 @@
  */
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import type { Scene } from '@babylonjs/core/scene';
-import { exhibition, type Clip, type Game } from '@mp/game-kit';
+import type { Clip, Game } from '@mp/game-kit';
 import type { BackgroundId } from '../core/types';
 import { canvasToBlob, dropCanvas } from '../export/canvas';
 import { JPEG_QUALITY, largeSize, pictureName, type Strength } from '../export/exportPlan';
@@ -12,6 +12,8 @@ import { filmFormat, filmSize, planFilm, type FilmLength } from '../export/filmP
 import { takePicture, type PictureSource } from '../export/picture';
 import { Replay, type ReplayHost } from '../export/replay';
 import { loadSignature, paintSignature } from '../export/signature';
+import { inShow } from '../exhibition/event';
+import { loadEventMark, paintEventMark } from '../exhibition/mark';
 import { modeOf } from '../modes';
 import type { Background } from '../render/background';
 import type { Display } from '../render/display';
@@ -145,6 +147,7 @@ export function createKeeper(o: KeeperHost): Keeper {
     replay = new Replay(host, { strokes, extent: null, picture: null, givesWay: true }, plan);
     filming = true;
     revision = painting.revision;
+    void loadEventMark();
     Object.assign(view.film, { state: 'making', seconds: Math.round(plan.seconds) });
   }
   function startRecording(seconds: number): boolean {
@@ -154,7 +157,10 @@ export function createKeeper(o: KeeperHost): Keeper {
     return game.studio.record(LABEL, {
       ...(format ? { format } : {}),
       size: filmSize(canvas, strong, seconds),
-      brand: (ctx, size) => paintSignature(ctx, size, ground.isLight),
+      brand(ctx, size) {
+        paintEventMark(ctx, size, ground.isLight);
+        paintSignature(ctx, size, ground.isLight);
+      },
     });
   }
   async function endFilm(): Promise<void> {
@@ -206,7 +212,7 @@ export function createKeeper(o: KeeperHost): Keeper {
 
   async function keep(): Promise<void> {
     if (view.saving || view.empty) return;
-    if (exhibition.on) return o.say(said('off'), 4000);
+    if (inShow()) return o.say(said('off'), 4000);
     // A mode's own things don't count as strokes: after them there is something new to keep.
     const news = o.layers.length > 0 && view.unsaved;
     if (kept === painting.revision && !news) return o.say(said('keptAlready'));
@@ -362,7 +368,7 @@ export function createKeeper(o: KeeperHost): Keeper {
       idleFilm();
       kept = -1;
       view.saved = '';
-      if (exhibition.on !== gallery.off) void openGallery();
+      if (inShow() !== gallery.off) void openGallery();
     },
     dispose() {
       gone = true;

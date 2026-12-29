@@ -3,6 +3,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRemoteRows } from '@mp/game-kit';
 import { act, settings, view, type Screen } from './state';
+import EventScreen from './ui/EventScreen.vue';
 import FinishScreen from './ui/FinishScreen.vue';
 import GalleryScreen from './ui/GalleryScreen.vue';
 import HandMarks from './ui/HandMarks.vue';
@@ -10,6 +11,7 @@ import MenuView from './ui/MenuView.vue';
 import ModesScreen from './ui/ModesScreen.vue';
 import ReachScreen from './ui/ReachScreen.vue';
 import SettingsScreen from './ui/SettingsScreen.vue';
+import ShowLayer from './ui/ShowLayer.vue';
 import StudioView from './ui/StudioView.vue';
 import SymmetryGuides from './ui/SymmetryGuides.vue';
 import TourScreen from './ui/TourScreen.vue';
@@ -90,6 +92,7 @@ watch(
       <FinishScreen v-else-if="view.screen === 'finish'" @ready="hands?.rest(500)" />
       <GalleryScreen v-else-if="view.screen === 'gallery'" />
       <SettingsScreen v-else-if="view.screen === 'settings'" />
+      <EventScreen v-else-if="view.screen === 'event'" />
     </Transition>
     <template v-if="paints">
       <Transition name="pw-fade" @before-leave="retire">
@@ -98,6 +101,7 @@ watch(
       <StudioView />
       <TourScreen v-if="view.screen === 'tutorial'" />
     </template>
+    <ShowLayer v-if="view.show.on" />
     <Transition name="pw-fade">
       <p
         v-if="view.moti && !view.panel && talks.includes(view.screen)"

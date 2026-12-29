@@ -5,6 +5,7 @@ import type { Painting } from '../render/painting';
 import type { Picture, Press } from '../render/press';
 import { bytesToCanvas } from './canvas';
 import type { Size } from './exportPlan';
+import { loadEventMark, paintEventMark } from '../exhibition/mark';
 import { paintSignature } from './signature';
 
 export interface PictureSource {
@@ -66,6 +67,9 @@ export async function takePicture(
   const isLarge = canvas !== null;
   canvas ??= await compose(source, painting.shown, false);
   if (!canvas) return null;
-  if (options.signed) paintSignature(canvas.getContext('2d')!, canvas, ground.isLight);
+  await loadEventMark();
+  const ctx = canvas.getContext('2d')!;
+  paintEventMark(ctx, canvas, ground.isLight);
+  if (options.signed) paintSignature(ctx, canvas, ground.isLight);
   return { canvas, large: isLarge };
 }

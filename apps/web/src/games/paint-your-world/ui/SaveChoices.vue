@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /** Taking the picture along: as a file, or into the gallery of this device. */
 import { computed } from 'vue';
-import { exhibition } from '@mp/game-kit';
 import { gallery } from '../gallery/gallery';
 import { view } from '../state';
 import { t } from '../words';
@@ -49,7 +48,7 @@ const news = computed(() => {
         >
       </button>
       <button
-        v-if="!exhibition.on"
+        v-if="!view.show.on"
         type="button"
         class="pw-btn"
         data-hand
