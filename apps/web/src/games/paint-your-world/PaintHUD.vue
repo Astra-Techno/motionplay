@@ -2,7 +2,7 @@
 /** Every screen of the studio over the canvas; hands, fingers and a TV remote all reach them. */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRemoteRows } from '@mp/game-kit';
-import { act, settings, view } from './state';
+import { act, settings, view, type Screen } from './state';
 import FinishScreen from './ui/FinishScreen.vue';
 import GalleryScreen from './ui/GalleryScreen.vue';
 import HandMarks from './ui/HandMarks.vue';
@@ -26,6 +26,8 @@ followSaver();
 
 const root = ref<HTMLElement | null>(null);
 const hands = ref<InstanceType<typeof HandMarks> | null>(null);
+/** Where Moti's words stand in nobody's way. */
+const talks: readonly Screen[] = ['welcome', 'create', 'tutorial', 'finish'];
 const paints = computed(() => view.screen === 'create' || view.screen === 'tutorial');
 
 // The kit's round runs while somebody paints: it guards the camera, the sleep of the screen and
@@ -92,7 +94,7 @@ watch(
     </template>
     <Transition name="pw-fade">
       <p
-        v-if="view.moti && !view.panel && view.screen !== 'gallery' && view.screen !== 'settings'"
+        v-if="view.moti && !view.panel && talks.includes(view.screen)"
         class="moti"
         data-testid="pw-moti-line"
       >

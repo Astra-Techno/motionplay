@@ -39,7 +39,12 @@
   overflow: hidden;
   pointer-events: none;
   color: var(--ink);
-  font: 450 var(--u) / 1.4 'PW Text', 'PW Tamil', system-ui, 'Noto Sans Tamil', sans-serif;
+  font:
+    450 var(--u) / 1.4 'PW Text',
+    'PW Tamil',
+    system-ui,
+    'Noto Sans Tamil',
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
@@ -370,7 +375,11 @@
 .pw ~ .camera-notice {
   z-index: 3;
   color: #f4f1ea;
-  font: 500 clamp(15px, min(1.72vw, 3.06vh), 48px) / 1.4 'PW Text', 'PW Tamil', system-ui, sans-serif;
+  font:
+    500 clamp(15px, min(1.72vw, 3.06vh), 48px) / 1.4 'PW Text',
+    'PW Tamil',
+    system-ui,
+    sans-serif;
   background: rgb(12 13 18 / 0.88);
   border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: 1.2em;

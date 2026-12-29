@@ -155,13 +155,15 @@ const drop = (p: PaletteDefinition): string =>
 }
 @media (orientation: portrait) {
   .mixes {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
+    gap: calc(var(--u) * 0.3);
   }
   .pw .mix {
     width: auto;
+    padding: calc(var(--u) * 0.35);
   }
   .mix i {
-    height: calc(var(--u) * 1.7);
+    height: calc(var(--u) * 1.4);
   }
   .singles {
     flex-wrap: wrap;

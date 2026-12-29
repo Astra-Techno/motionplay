@@ -617,7 +617,9 @@ export default defineGame({
     });
 
     if (import.meta.env.DEV)
-      Object.assign(window, { __paint: { painting, tools, view, act, say, press } });
+      Object.assign(window, {
+        __paint: { painting, tools, view, act, say, press, settings, pointers, reader },
+      });
 
     return () => {
       canvas.removeEventListener('pointerdown', onDown);

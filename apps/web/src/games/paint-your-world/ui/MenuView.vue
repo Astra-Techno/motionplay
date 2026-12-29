@@ -272,7 +272,7 @@ const iconOf = (s: Side): IconName => s.name;
 }
 @media (orientation: portrait) {
   /* The tools stand under the picture: six with pictures, eight small ones below. */
-  .side,
+  .side.left,
   .side.right {
     --gap: calc(var(--u) * 0.35);
     --wide: calc((100% - var(--edge) * 2 - var(--gap) * 3) / 4);

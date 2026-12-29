@@ -166,22 +166,24 @@ const making = computed(() => view.film.state === 'making');
   right: var(--edge);
   bottom: var(--edge);
   left: var(--edge);
-  display: grid;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: calc(var(--u) * 0.6);
 }
 .bar {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: calc(var(--u) * 0.3);
+  gap: calc(var(--u) * 0.15);
   max-width: 100%;
   padding: calc(var(--u) * 0.45);
   border-radius: calc(var(--u) * 2);
 }
 .pw .bar .pw-btn {
   min-height: calc(var(--u) * 3.1);
-  padding: 0.4em 1.1em;
+  padding: 0.4em 0.85em;
+  gap: 0.4em;
   white-space: nowrap;
 }
 .sheet {
@@ -223,7 +225,7 @@ const making = computed(() => view.film.state === 'making');
 @media (orientation: portrait) {
   .bar {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
   .pw .bar .pw-btn:first-child {

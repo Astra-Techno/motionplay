@@ -169,7 +169,7 @@ header {
 }
 .middle {
   position: absolute;
-  inset: calc(var(--u) * 4.4) 0 calc(var(--u) * 7);
+  inset: calc(var(--u) * 4.4) 0 calc(var(--u) * 8.4);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -178,7 +178,7 @@ header {
   text-align: center;
 }
 svg {
-  height: min(52vh, 100%);
+  height: min(46vh, 100%);
   max-width: 92vw;
   min-height: 0;
   overflow: visible;

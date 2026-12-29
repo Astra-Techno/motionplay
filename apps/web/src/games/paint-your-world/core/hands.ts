@@ -37,6 +37,8 @@ const HELPER_UP = [0.3, 0.46] as const;
 const RAISED = [0.12, 0.02] as const;
 /** A reading that lost the hand for a moment is bridged this long (ms), without painting on. */
 const BRIDGE_MS = 140;
+/** Left and right are only mixed up for a few pictures. */
+const SWAP_MS = 500;
 /** A hand counts once it was seen this long. */
 const APPEAR_MS = 110;
 const CONFIDENT = [0.5, 0.36] as const;
@@ -115,6 +117,7 @@ export class HandsReader {
   private together = false;
   private sure = false;
   private swapped = false;
+  private swappedAt = 0;
   private reading: HandsReading = noHands;
 
   reset(): void {
@@ -229,7 +232,15 @@ export class HandsReader {
     const straight = far(raw.left, left.at) + far(raw.right, right.at);
     const crossed = far(raw.right, left.at) + far(raw.left, right.at);
     if (straight < 0.5 && crossed > straight) this.swapped = false;
-    else if (crossed < 0.4 && straight > crossed * 2.5) this.swapped = true;
+    else if (crossed < 0.4 && straight > crossed * 2.5) {
+      if (!this.swapped) this.swappedAt = nowMs;
+      // The model never errs for so long: these are the hands, and both begin anew.
+      this.swapped = nowMs - this.swappedAt < SWAP_MS;
+      if (!this.swapped) {
+        this.tracks.left = freshTrack();
+        this.tracks.right = freshTrack();
+      }
+    }
   }
 }
 

@@ -133,6 +133,7 @@ circle {
 }
 .time {
   stroke: var(--gold);
+  stroke-linecap: butt;
   stroke-width: 4.5;
   stroke-dashoffset: var(--turn, 170);
   transform: rotate(-90deg);
