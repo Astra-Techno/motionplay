@@ -58,15 +58,15 @@ export const tintFrom = (c: RGB): Tint => {
 };
 
 const tints = {
-  blush: tint('d9707f f7b9bd fff1ea'),
-  ivory: tint('d8a184 f6dcc0 fffaf0'),
+  blush: tint('de6f82 ffbcc4 fff4ee'),
+  ivory: tint('e2a988 ffe9d2 ffffff'),
   red: tint('9c1230 e23a56 ffc2b4'),
   wine: tint('7a0d2a c02348 ff9a94'),
   leaf: tint('2c6b46 63a86c d4efb0'),
   dark: tint('1d4d3c 3f8258 b6dc9a'),
   marigold: tint('d85a06 ffa51e ffe27a'),
   saffron: tint('c43d08 ff7d1c ffd062'),
-  jasmine: tint('a9b48c f4efd8 ffffff'),
+  jasmine: tint('cbb894 fbf3e0 ffffff'),
   gold: tint('a8701a f2c050 fff3c4'),
   silver: tint('7a8db8 c9d6f2 ffffff'),
   lamp: tint('b4561a ffb648 fff2c2'),
@@ -264,7 +264,7 @@ const planners = {
       tintFrom(one),
       tint('d98a1c ffc65c fff0c0'),
       tintFrom(two),
-      tint('c9a59a fbe6da ffffff'),
+      tint('b9a4d8 f1e6ff ffffff'),
       tint('d8415a ff8d86 ffe0d6'),
     ];
     b.balloons(-1, mix, 9);
@@ -368,10 +368,11 @@ const planners = {
       const x = sx * (b.room.x - b.k * b.between(0.2, 2.5));
       const y = -b.room.y + b.k * 0.7 + u * (b.room.y * 2 - b.k * 1.3);
       const common = { x, y, size, tint: colours, move: 'float' as const, much: 0.8, at: u * 0.95 };
-      b.put({ ...common, cell: 4, light: 0.85, gain: 0.3 });
-      b.put({ ...common, cell: 3, light: 1, gain: 0.55 });
+      // Soft lights far out of focus; only a few have an edge.
+      b.put({ ...common, cell: i % 3 ? 0 : 4, size: size * (i % 3 ? 1.7 : 1), light: 1, gain: i % 3 ? 0.3 : 0.34 });
     }
-    b.drift('rise', 26, [0], glass, [0.05, 0.14], { light: 1, gain: 1.2 });
+    b.drift('rise', 44, [0], glass, [0.04, 0.13], { light: 1, gain: 1.5 });
+    b.drift('fall', 14, [61], [tints.silver, glass[0]!, glass[1]!], [0.07, 0.14]);
     b.glints(12, tints.star);
   },
   school(b, [one, two]) {
@@ -391,8 +392,8 @@ const planners = {
       const side = Math.pow(Math.abs(px) / x, 2.4);
       b.put({
         x: px,
-        y: -y + b.k * (0.28 + side * 0.5),
-        size: b.k * b.between(0.55, 0.75) * (0.75 + side * 0.65),
+        y: -y + b.k * (0.2 + side * 0.5),
+        size: b.k * b.between(0.5, 0.78) * (0.75 + side * 0.65),
         cell: 19,
         tint: tint('123f36 2f7a4c a8d06a'),
         gain: 0.72,
@@ -403,8 +404,8 @@ const planners = {
       const [cell, colours] = b.one(blooms);
       flowers.push({
         x: px,
-        y: -y + b.k * (0.32 + side * b.between(0.4, 1.35)),
-        size: b.k * b.between(0.24, 0.42) * (0.8 + side * 0.85),
+        y: -y + b.k * (b.between(0.16, 0.62) + side * b.between(0.4, 1.5)),
+        size: b.k * b.between(0.17, 0.36) * (0.85 + side * 0.95),
         turn: b.between(-0.4, 0.4),
         cell,
         tint: colours,
@@ -416,6 +417,18 @@ const planners = {
       });
     }
     b.things.push(...flowers.sort((p, q) => q.y - p.y));
+    // Some blades stand before the flowers.
+    for (let i = 0; i <= n; i += 2)
+      b.put({
+        x: -x + (i / n) * x * 2 + b.between(-0.2, 0.2),
+        y: -y + b.k * 0.08,
+        size: b.k * b.between(0.42, 0.66),
+        cell: 19,
+        tint: tint('0c2f2a 24654a 8fc05e'),
+        gain: 0.7,
+        much: 0.8,
+        at: 0,
+      });
     const mix = [tintFrom(one), tints.sun, tintFrom(two), tints.pink];
     for (let i = 0; i < 10; i++) {
       const sx = i % 2 ? 1 : -1;

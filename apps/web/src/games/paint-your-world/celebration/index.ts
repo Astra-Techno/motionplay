@@ -106,7 +106,7 @@ function setup(context: ModeContext): ModeRun {
   const wide = context.detail() === 0 ? 1280 : 1792;
   const title = new Words(context, wide, TITLE_SHAPE, 'pw title');
   /** Where the title stands; the guests in turn have a page of their own below it. */
-  const guest = [0, 1].map((i) => new Words(context, wide, 12, `pw guest ${i}`));
+  const guest = [0, 1].map((i) => new Words(context, wide, 9.5, `pw guest ${i}`));
   let guestAt = 0;
   let guestTurn = 0;
   let guestSince = 0;
@@ -218,7 +218,7 @@ function setup(context: ModeContext): ModeRun {
   function drawWords(w: Words, x: number, y: number, half: number): void {
     if (w.written <= 0 || w.gone >= 1) return;
     press.shape(writer, page, 'over', 1, (e) => {
-      e.setFloatArray('view', front.view);
+      e.setMatrices('view', front.view);
       e.setTexture('words', w.texture);
       e.setTexture('noiseMap', noise);
       e.setFloat4('box', x, y, half, half / w.shape);
@@ -359,7 +359,7 @@ function setup(context: ModeContext): ModeRun {
       const draw = (shape: Shape, view: Float32Array): void =>
         press.shape(program, shape, 'over', 1, (e) => {
           e.setTexture('atlas', atlas);
-          e.setFloatArray('view', view);
+          e.setMatrices('view', view);
           e.setFloat2('room', room.x, room.y);
           e.setFloat('now', now);
           e.setFloat('flow', flow);

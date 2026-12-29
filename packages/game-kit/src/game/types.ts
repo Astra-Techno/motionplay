@@ -142,6 +142,15 @@ export interface Game {
   setBattingSide(side: BodySide | null): void;
   /** Ends the round now; also ends a paused round (for example when the player walked away). */
   finish(): void;
+  /**
+   * For a game that guides its visitors itself, with its own sessions and its own goodbye: the
+   * times that count in a hall instead of the organiser's, and `next()` when its visitor is done.
+   * A round is then ready for somebody else; while the organiser holds everything, nothing happens.
+   */
+  readonly hall?: {
+    setRules(rules: { readonly sessionMinutes?: number; readonly resetSeconds?: number }): void;
+    next(): void;
+  };
   /** The player switched the sound off; a game's own voice must stay quiet too. */
   readonly muted: boolean;
   /** Random number 0..1; use this instead of Math.random so rounds can be repeated in tests. */

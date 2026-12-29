@@ -621,7 +621,11 @@ export default defineGame({
 
     if (import.meta.env.DEV)
       Object.assign(window, {
-        __paint: { painting, tools, view, act, say, press, settings, pointers, reader },
+        __paint: {
+          ...{ painting, tools, view, act, say, press, settings, pointers, reader },
+          clock: () => now,
+          run: () => run,
+        },
       });
 
     return () => {
