@@ -20,7 +20,7 @@
 }
 
 .pw {
-  --u: clamp(15px, min(1.72vw, 3.06vh), 48px);
+  --u: clamp(11px, min(1.72vw, 3.06vh), 48px);
   --edge: calc(var(--u) * 1.3);
   --tile: calc(var(--u) * 4.4);
   --ink: #f4f1ea;
@@ -40,7 +40,7 @@
   pointer-events: none;
   color: var(--ink);
   font:
-    450 var(--u) / 1.4 'PW Text',
+    450 max(14px, var(--u)) / 1.4 'PW Text',
     'PW Tamil',
     system-ui,
     'Noto Sans Tamil',
@@ -345,6 +345,30 @@
 .pw-fade-leave-active,
 .pw-fade-leave-active * {
   pointer-events: none !important;
+}
+
+/* No camera picture over the art: only the reach finder shows one, in its own frame. */
+.pw ~ .camera-sink.setup-preview {
+  inset: auto 0 0 auto;
+  width: 1px;
+  height: 1px;
+  background: none;
+  border: 0;
+  opacity: 0.01;
+  transform: none;
+}
+.pw .camera-sink.embedded-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+}
+.pw .camera-sink.embedded-preview video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
 }
 
 /* The kit's own controls: this game has its own menu, so only a hall's organiser needs them. */

@@ -3,6 +3,7 @@ import { symmetryKinds } from '../core/symmetry';
 import { tools } from '../state';
 import { nameOf, t } from '../words';
 import { symmetryNames } from './names';
+import PwRows from './PwRows.vue';
 import SymmetryIcon from './SymmetryIcon.vue';
 </script>
 
@@ -26,20 +27,20 @@ import SymmetryIcon from './SymmetryIcon.vue';
         </div>
       </header>
       <div class="grid kinds" role="radiogroup">
-        <button
-          v-for="k in symmetryKinds"
-          :key="k"
-          type="button"
-          role="radio"
-          class="kind"
-          data-hand
-          :aria-checked="tools.symmetry === k"
-          :data-testid="`pw-symmetry-${k}`"
-          @click="tools.symmetry = k"
+        <PwRows v-slot="{ item: k }" :items="symmetryKinds" :columns="5"
+          ><button
+            type="button"
+            role="radio"
+            class="kind"
+            data-hand
+            :aria-checked="tools.symmetry === k"
+            :data-testid="`pw-symmetry-${k}`"
+            @click="tools.symmetry = k"
+          >
+            <SymmetryIcon :kind="k" />
+            <span>{{ nameOf(symmetryNames[k]) }}</span>
+          </button></PwRows
         >
-          <SymmetryIcon :kind="k" />
-          <span>{{ nameOf(symmetryNames[k]) }}</span>
-        </button>
       </div>
     </div>
   </div>

@@ -19,7 +19,7 @@ import { followSaver } from './ui/saver';
 import './ui/pw.css';
 
 const props = defineProps<{ phase: string; source: string }>();
-const emit = defineEmits<{ start: []; leave: [] }>();
+const emit = defineEmits<{ start: []; leave: []; preview: [el: HTMLElement | null] }>();
 
 flow.camera = props.source === 'webcam' || props.source === 'phone';
 followSaver();
@@ -53,6 +53,12 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey, true);
   window.removeEventListener('pointerdown', onPointer, true);
 });
+/** What fades away can't be chosen any more, by nobody. */
+function retire(el: Element): void {
+  (el as HTMLElement).inert = true;
+  for (const b of el.querySelectorAll('[data-row], [data-primary], [data-hand]'))
+    for (const name of ['data-row', 'data-primary', 'data-hand']) b.removeAttribute(name);
+}
 // A new screen under a resting hand must not choose anything by itself.
 watch(
   () => [view.screen, view.panel] as const,
@@ -77,16 +83,16 @@ watch(
     :data-screen="view.screen"
   >
     <SymmetryGuides v-if="paints" />
-    <Transition name="pw-fade">
+    <Transition name="pw-fade" @before-leave="retire">
       <WelcomeScreen v-if="view.screen === 'welcome'" @leave="emit('leave')" />
       <ModesScreen v-else-if="view.screen === 'modes'" />
-      <ReachScreen v-else-if="view.screen === 'reach'" />
+      <ReachScreen v-else-if="view.screen === 'reach'" @preview="(el) => emit('preview', el)" />
       <FinishScreen v-else-if="view.screen === 'finish'" @ready="hands?.rest(500)" />
       <GalleryScreen v-else-if="view.screen === 'gallery'" />
       <SettingsScreen v-else-if="view.screen === 'settings'" />
     </Transition>
     <template v-if="paints">
-      <Transition name="pw-fade">
+      <Transition name="pw-fade" @before-leave="retire">
         <MenuView v-if="view.panel" @leave="emit('leave')" />
       </Transition>
       <StudioView />

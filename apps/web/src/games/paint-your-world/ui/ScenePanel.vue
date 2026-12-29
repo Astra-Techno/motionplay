@@ -7,6 +7,7 @@ import { tools } from '../state';
 import { nameOf, t } from '../words';
 import { placePictures } from './places';
 import { scenePicture } from './pictures';
+import PwRows from './PwRows.vue';
 
 const mode = modeOf(tools.mode);
 const places = mode.places ?? [];
@@ -46,36 +47,36 @@ const take = (id: BackgroundId): void => void (tools.background = id);
         }"
       >
         <template v-if="tab === 'places'">
-          <button
-            v-for="p in places"
-            :key="p.id"
-            type="button"
-            role="radio"
-            class="pick wide"
-            data-hand
-            :aria-checked="here === p.id"
-            :data-testid="`pw-place-${p.id}`"
-            @click="tools.place = p.id"
+          <PwRows v-slot="{ item: p }" :items="places" :columns="3"
+            ><button
+              type="button"
+              role="radio"
+              class="pick wide"
+              data-hand
+              :aria-checked="here === p.id"
+              :data-testid="`pw-place-${p.id}`"
+              @click="tools.place = p.id"
+            >
+              <img :src="scenePicture(placePictures[p.id] ?? tools.background)" alt="" />
+              <span class="name">{{ nameOf(p.name) }}</span>
+            </button></PwRows
           >
-            <img :src="scenePicture(placePictures[p.id] ?? tools.background)" alt="" />
-            <span class="name">{{ nameOf(p.name) }}</span>
-          </button>
         </template>
         <template v-else>
-          <button
-            v-for="id in looks"
-            :key="id"
-            type="button"
-            role="radio"
-            class="pick wide"
-            data-hand
-            :aria-checked="tools.background === id"
-            :data-testid="`pw-background-${id}`"
-            @click="take(id)"
+          <PwRows v-slot="{ item: id }" :items="looks" :columns="4"
+            ><button
+              type="button"
+              role="radio"
+              class="pick wide"
+              data-hand
+              :aria-checked="tools.background === id"
+              :data-testid="`pw-background-${id}`"
+              @click="take(id)"
+            >
+              <img :src="scenePicture(id)" alt="" />
+              <span class="name">{{ nameOf(backgroundLooks[id].name) }}</span>
+            </button></PwRows
           >
-            <img :src="scenePicture(id)" alt="" />
-            <span class="name">{{ nameOf(backgroundLooks[id].name) }}</span>
-          </button>
         </template>
       </div>
     </div>

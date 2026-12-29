@@ -181,8 +181,9 @@ const iconOf = (s: Side): IconName => s.name;
 }
 .tile .label {
   max-width: 100%;
-  padding: 0 0.2em;
+  padding: 0 0.1em;
   overflow: hidden;
+  letter-spacing: -0.02em;
   font-size: max(13px, calc(var(--u) * 0.82));
   font-weight: 500;
   line-height: 1.3;

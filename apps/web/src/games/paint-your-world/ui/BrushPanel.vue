@@ -6,6 +6,7 @@ import { modeOf } from '../modes';
 import { act, tools, view } from '../state';
 import { nameOf, t } from '../words';
 import { cellPictures, wantCells } from './pictures';
+import PwRows from './PwRows.vue';
 
 const mode = modeOf(tools.mode);
 const things = mode.elements ?? [];
@@ -56,36 +57,36 @@ function grow(id: string): void {
         :style="{ gridTemplateColumns: `repeat(${columns}, auto)` }"
       >
         <template v-if="tab === 'things'">
-          <button
-            v-for="e in things"
-            :key="e.id"
-            type="button"
-            role="radio"
-            class="pick thing"
-            data-hand
-            :aria-checked="tools.element === e.id && !tools.erase"
-            :data-testid="`pw-element-${e.id}`"
-            @click="grow(e.id)"
+          <PwRows v-slot="{ item: e }" :items="things" :columns="columns"
+            ><button
+              type="button"
+              role="radio"
+              class="pick thing"
+              data-hand
+              :aria-checked="tools.element === e.id && !tools.erase"
+              :data-testid="`pw-element-${e.id}`"
+              @click="grow(e.id)"
+            >
+              <img v-if="cellPictures[e.cell]" :src="cellPictures[e.cell]" alt="" />
+              <span class="name">{{ nameOf(e.name) }}</span>
+            </button></PwRows
           >
-            <img v-if="cellPictures[e.cell]" :src="cellPictures[e.cell]" alt="" />
-            <span class="name">{{ nameOf(e.name) }}</span>
-          </button>
         </template>
         <template v-else>
-          <button
-            v-for="b in list"
-            :key="b.id"
-            type="button"
-            role="radio"
-            class="pick"
-            data-hand
-            :aria-checked="tools.brush === b.id && !tools.element && !tools.erase"
-            :data-testid="`pw-brush-${b.id}`"
-            @click="take(b.id)"
+          <PwRows v-slot="{ item: b }" :items="list" :columns="columns"
+            ><button
+              type="button"
+              role="radio"
+              class="pick"
+              data-hand
+              :aria-checked="tools.brush === b.id && !tools.element && !tools.erase"
+              :data-testid="`pw-brush-${b.id}`"
+              @click="take(b.id)"
+            >
+              <img v-if="view.previews[b.id]" :src="view.previews[b.id]" alt="" />
+              <span class="name">{{ nameOf(b.name) }}</span>
+            </button></PwRows
           >
-            <img v-if="view.previews[b.id]" :src="view.previews[b.id]" alt="" />
-            <span class="name">{{ nameOf(b.name) }}</span>
-          </button>
         </template>
       </div>
     </div>

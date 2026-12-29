@@ -1,11 +1,17 @@
 <script setup lang="ts">
 /** The canvas is fitted to the player's arms: seated or standing, one hand or two. */
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Range } from '../core/hands';
 import { act, settings, view } from '../state';
 import { t, type WordKey } from '../words';
 import { afterReach, flow } from './flow';
 import PwIcon from './PwIcon.vue';
+
+const emit = defineEmits<{ preview: [el: HTMLElement | null] }>();
+/** What the camera sees, small: enough to step into the picture. It never leaves the device. */
+const mirror = ref<HTMLElement | null>(null);
+onMounted(() => emit('preview', mirror.value));
+onBeforeUnmount(() => emit('preview', null));
 
 const done = ref(false);
 onMounted(() => act.findReach());
@@ -61,6 +67,7 @@ const ranges: readonly Range[] = ['small', 'normal', 'wide'];
       </button>
     </header>
 
+    <div ref="mirror" class="mirror" :class="{ gone: done }" aria-hidden="true"></div>
     <div class="middle">
       <svg viewBox="-200 -120 400 240" aria-hidden="true">
         <g class="arcs">
@@ -177,6 +184,21 @@ header {
   gap: calc(var(--u) * 0.5);
   text-align: center;
 }
+.mirror {
+  position: absolute;
+  top: calc(var(--edge) + var(--u) * 4.2);
+  right: var(--edge);
+  overflow: hidden;
+  width: calc(var(--u) * 11);
+  aspect-ratio: 4 / 3;
+  background: rgb(0 0 0 / 0.5);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--u) * 0.9);
+  transition: opacity 0.5s;
+}
+.mirror.gone {
+  opacity: 0;
+}
 svg {
   height: min(46vh, 100%);
   max-width: 92vw;
@@ -274,6 +296,11 @@ footer .pw-row {
   padding: 0.35em 1em;
 }
 @media (orientation: portrait) {
+  .mirror {
+    right: 50%;
+    width: calc(var(--u) * 9);
+    transform: translateX(50%);
+  }
   .middle {
     bottom: calc(var(--u) * 13);
   }

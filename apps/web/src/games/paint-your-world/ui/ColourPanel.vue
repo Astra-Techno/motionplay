@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { palettes, paletteOf, type PaletteDefinition } from '../core/palettes';
 import { act, settings, tools } from '../state';
 import { nameOf, t } from '../words';
+import PwRows from './PwRows.vue';
 import { css, strip, strokeMask } from './pictures';
 
 /** With both hands painting, each can have colours of its own. */
@@ -54,21 +55,21 @@ const drop = (p: PaletteDefinition): string =>
           </button>
         </div>
       </header>
-      <div class="mixes" role="radiogroup" data-row>
-        <button
-          v-for="p in mixes"
-          :key="p.id"
-          type="button"
-          role="radio"
-          class="mix"
-          data-hand
-          :aria-checked="now === p.id"
-          :data-testid="`pw-palette-${p.id}`"
-          @click="take(p)"
+      <div class="mixes" role="radiogroup">
+        <PwRows v-slot="{ item: p }" :items="mixes" :columns="5"
+          ><button
+            type="button"
+            role="radio"
+            class="mix"
+            data-hand
+            :aria-checked="now === p.id"
+            :data-testid="`pw-palette-${p.id}`"
+            @click="take(p)"
+          >
+            <i :style="{ background: strip(p), '--mask': mask }"></i>
+            <span>{{ nameOf(p.name) }}</span>
+          </button></PwRows
         >
-          <i :style="{ background: strip(p), '--mask': mask }"></i>
-          <span>{{ nameOf(p.name) }}</span>
-        </button>
       </div>
       <div class="singles" role="radiogroup" data-row>
         <button
