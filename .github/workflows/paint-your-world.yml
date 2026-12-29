@@ -1,0 +1,97 @@
+name: Paint Your World app
+
+# Paint Your World's own test app: it installs beside MotionPlay and has a release page of its own
+# (owner's ask, 2026-12-29). It runs for this one branch and never touches the pages people install
+# from; android.yml does not run for pushes to this branch.
+on:
+  push:
+    branches: ['feature/paint-your-world-sykq6l']
+
+permissions:
+  contents: read
+
+# One build at a time, so that an older build never replaces a newer one's download.
+concurrency:
+  group: paint-your-world-app
+  cancel-in-progress: false
+
+env:
+  TAG: android-paint-your-world
+  APK: motionplay-paint-your-world.apk
+  APP_ID: com.astratechno.motionplay.paintworld.debug
+
+jobs:
+  apk:
+    name: Test APK
+    if: github.ref == 'refs/heads/feature/paint-your-world-sykq6l'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # only the release step below writes, and only to its own page
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # nothing the build runs can push
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Web games
+        env:
+          VITE_FEATURED: paint-your-world # the home screen opens on it
+        run: |
+          npm ci
+          npm run setup:assets
+          # Shown in the app's settings, so a test can say which build it tested.
+          VITE_BUILD="$(date -u +%Y-%m-%d) ${GITHUB_SHA::7}" npm run build
+          npm run android:assets
+
+      - name: Build and test the app
+        working-directory: android
+        run: |
+          set +e
+          ./gradlew --no-daemon --stacktrace -PpaintWorld -PbuildTime=$(date -u +%s) assembleDebug testDebugUnitTest 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Show the compiler's and Gradle's own messages on the run's summary page.
+            msg=$(grep -E '^e: |error:|What went wrong|Could not|> ' build.log | grep -v '^> Task' | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Android build failed::$msg"
+          fi
+          exit $status
+
+      # Nothing is published unless the APK is this app and not MotionPlay.
+      - name: Check that it installs beside MotionPlay
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          id=$(unzip -p "$APK" AndroidManifest.xml | tr -d '\0' | grep -aoF "$APP_ID" | head -1)
+          test -n "$id" || { echo "::error::This APK would replace MotionPlay"; exit 1; }
+          echo "::notice title=APK::$id $(du -h "$APK" | cut -f1) $(sha256sum "$APK" | cut -c1-16)"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: paint-your-world-apk
+          path: motionplay-paint-your-world.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish the Paint Your World test app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Test build (not merged) of MotionPlay with Paint Your World, from commit ${GITHUB_SHA::7}. It installs beside MotionPlay and does not replace it. Replaced by the next Paint Your World build."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "Paint Your World for Android (test)" --notes "$notes"
+          fi
+          gh release upload "$TAG" "$APK" --clobber
+          echo "::notice title=Paint Your World APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$APK"

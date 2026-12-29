@@ -773,6 +773,7 @@ async function startGame(s: Stage): Promise<void> {
     playSound: sounds.play,
     loadSounds: sounds.load,
     setMusic: sounds.setMusic,
+    setMusicVolume: sounds.setMusicVolume,
     band: sounds.band,
     studio,
   };
@@ -1067,6 +1068,7 @@ onBeforeUnmount(() => {
       @start="show.closed.value || startHeld || runtime?.requestStart()"
       @recalibrate="recentre"
       @preview="mountPreview"
+      @leave="router.push('/')"
     />
     <PositionGuide
       v-if="positionGuide"

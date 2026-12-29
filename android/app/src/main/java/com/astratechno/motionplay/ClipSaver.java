@@ -21,8 +21,8 @@ import java.util.concurrent.Executors;
 
 /**
  * Keeps a clip the player recorded and asked to save: the page sends it in parts, and it goes into
- * the device's own gallery (Movies/MotionPlay). Nothing is sent anywhere. A clip that is not
- * finished leaves nothing behind.
+ * the device's own gallery (Movies/MotionPlay). A picture goes the same way to Pictures/MotionPlay.
+ * Nothing is sent anywhere. A clip that is not finished leaves nothing behind.
  */
 final class ClipSaver {
     interface Sink {
@@ -86,17 +86,27 @@ final class ClipSaver {
         if (!last) return;
         out.close();
         out = null;
-        String where = keep(ClipName.safe(name), ClipName.video(mime));
+        String image = ClipName.image(mime);
+        String where = image != null
+                ? keep(ClipName.safeImage(name, image), image, Environment.DIRECTORY_PICTURES,
+                        MediaStore.Images.Media::getContentUri)
+                : keep(ClipName.safe(name), ClipName.video(mime), Environment.DIRECTORY_MOVIES,
+                        MediaStore.Video.Media::getContentUri);
         drop();
         sink.send(PoseJson.saved(clip, true, where));
     }
 
-    private String keep(String name, String mime) throws IOException {
+    /** The gallery's own list for this kind of file, on a volume of the device. */
+    private interface Shelf {
+        Uri on(String volume);
+    }
+
+    private String keep(String name, String mime, String folder, Shelf shelf) throws IOException {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             // Older Android: the app's own folder needs no permission to write.
-            File movies = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES);
-            if (movies == null) throw new IOException("no storage");
-            File to = new File(movies, name);
+            File own = context.getExternalFilesDir(folder);
+            if (own == null) throw new IOException("no storage");
+            File to = new File(own, name);
             try (InputStream in = new FileInputStream(file); OutputStream o = new FileOutputStream(to)) {
                 copy(in, o);
             }
@@ -106,10 +116,9 @@ final class ClipSaver {
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/MotionPlay");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/MotionPlay");
         v.put(MediaStore.MediaColumns.IS_PENDING, 1);
-        Uri uri = r.insert(MediaStore.Video.Media.getContentUri(
-                MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
+        Uri uri = r.insert(shelf.on(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
         if (uri == null) throw new IOException("the gallery refused");
         try (InputStream in = new FileInputStream(file); OutputStream o = r.openOutputStream(uri)) {
             if (o == null) throw new IOException("the gallery refused");
@@ -121,7 +130,7 @@ final class ClipSaver {
         v.clear();
         v.put(MediaStore.MediaColumns.IS_PENDING, 0);
         r.update(uri, v, null, null);
-        return "Movies/MotionPlay";
+        return folder + "/MotionPlay";
     }
 
     private static void copy(InputStream in, OutputStream o) throws IOException {

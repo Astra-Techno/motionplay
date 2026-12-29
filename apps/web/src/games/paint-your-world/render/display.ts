@@ -28,7 +28,7 @@ void main() { vUV = uv; gl_Position = worldViewProjection * vec4(position, 1.); 
 const fragment = `precision highp float;
 varying vec2 vUV;
 uniform sampler2D art; uniform sampler2D spill; uniform sampler2D noiseMap;
-uniform float now; uniform float bloom; uniform float alive; uniform float bright; uniform float onLight; uniform float aspect;
+uniform float now; uniform float bloom; uniform float alive; uniform float bright; uniform float onLight; uniform float aspect; uniform float fade;
 void main() {
   vec4 c = texture2D(art, vUV);
   vec3 soft = texture2D(spill, vUV).rgb * bloom;
@@ -55,8 +55,9 @@ void main() {
     seen = mix(seen, paper, onLight);
     cover = mix(cover, a, onLight);
   }
-  gl_FragColor = vec4(seen, cover);
+  gl_FragColor = vec4(seen, cover) * fade;
 }`;
+const uniforms = ['now', 'bloom', 'alive', 'bright', 'onLight', 'aspect', 'fade'];
 
 const small = `precision highp float; varying vec2 vUV; uniform sampler2D from; uniform vec2 texel;
 void main() {
@@ -78,6 +79,9 @@ void main() {
   gl_FragColor = vec4(c, 1.);
 }`;
 
+/** Anything that can be shown: a painting, or a picture from a file. */
+export type Shown = Pick<Picture, 'texture' | 'width' | 'height'>;
+
 export class Display {
   readonly mesh: Mesh;
   private readonly material: ShaderMaterial;
@@ -91,11 +95,13 @@ export class Display {
   bright = 1;
   /** 0 on dark grounds, 1 on white. */
   onLight = 0;
+  /** 1 is there, 0 is not: one picture gives way to another. */
+  fade = 1;
 
   constructor(
     private readonly press: Press,
     scene: Scene,
-    private art: Picture,
+    private art: Shown,
     private readonly noise: BaseTexture,
     order: number,
   ) {
@@ -110,7 +116,7 @@ export class Display {
       { vertexSource: quadVertex, fragmentSource: fragment },
       {
         attributes: ['position', 'uv'],
-        uniforms: ['worldViewProjection', 'now', 'bloom', 'alive', 'bright', 'onLight', 'aspect'],
+        uniforms: ['worldViewProjection', ...uniforms],
         samplers: ['art', 'spill', 'noiseMap'],
         needAlphaBlending: true,
       },
@@ -127,13 +133,11 @@ export class Display {
     this.mesh.material = material;
   }
 
-  /** The same look into any picture, for saving. */
-  compose(to: Picture, now: number): void {
-    const { art } = this;
-    const names = ['now', 'bloom', 'alive', 'bright', 'onLight', 'aspect'];
+  /** The same look into any picture, for saving; `art`: the same strokes in another size. */
+  compose(to: Picture, now: number, art: Shown = this.art): void {
     const program = this.press.program('pw compose', {
       fragment,
-      uniforms: names,
+      uniforms,
       samplers: ['art', 'spill', 'noiseMap'],
     });
     this.press.into(to, () =>
@@ -147,11 +151,12 @@ export class Display {
         e.setFloat('bright', 1);
         e.setFloat('onLight', this.onLight);
         e.setFloat('aspect', art.width / art.height);
+        e.setFloat('fade', 1);
       }),
     );
   }
 
-  show(art: Picture): void {
+  show(art: Shown): void {
     if (art === this.art) return;
     this.art = art;
     this.material.setTexture('art', art.texture);
@@ -167,12 +172,15 @@ export class Display {
   }
 
   frame(now: number, moved: boolean): void {
+    this.mesh.isVisible = this.fade > 0.002;
+    if (!this.mesh.isVisible) return;
     if (this.bloom > 0 && moved) this.spill();
     this.material.setFloat('now', now % 3600);
     this.material.setFloat('bloom', this.bloom);
     this.material.setFloat('alive', this.alive);
     this.material.setFloat('bright', this.bright);
     this.material.setFloat('onLight', this.onLight);
+    this.material.setFloat('fade', this.fade);
   }
 
   private spill(): void {
@@ -180,7 +188,7 @@ export class Display {
     const pass = (
       name: string,
       text: string,
-      from: Picture,
+      from: Shown,
       to: Picture,
       dx: number,
       dy: number,

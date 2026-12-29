@@ -95,6 +95,8 @@ export interface PlayOptions {
   readonly rate?: number;
   /** -1 left .. 1 right. */
   readonly pan?: number;
+  /** Seconds until it starts (at most half a second), to meet the next beat of the music. */
+  readonly delay?: number;
 }
 
 export interface PanelRow {
@@ -152,6 +154,8 @@ export interface Game {
   loadSounds(files: Readonly<Record<string, string>>): Promise<void>;
   /** Music that loops; the kit makes it quieter between rounds. No need to wait for it. */
   setMusic(url: string): Promise<void>;
+  /** For a game with its own music slider: 0..1, for all music at once. */
+  setMusicVolume(volume: number): void;
   /** Music from single beats, which can grow while it plays (see `band.ts`). */
   readonly band: Band;
   /** Free play, an own song, the camera's picture behind the figures and a clip of it. */

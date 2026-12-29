@@ -83,6 +83,22 @@ android {
     }
 }
 
+// `-PpaintWorld` makes Paint Your World's test app in the same way as `-Plearning`: its own id, name
+// and pictures, beside MotionPlay, and no Update button (it is another app). Without it nothing
+// changes. All of it is in this one place.
+if (providers.gradleProperty("paintWorld").isPresent) {
+    android {
+        buildTypes {
+            debug {
+                applicationIdSuffix = ".paintworld.debug"
+                // A build type's field wins over the same field in defaultConfig.
+                buildConfigField("String", "UPDATE_TAG", "\"\"")
+            }
+        }
+        sourceSets.getByName("debug").res.srcDir("src/paintworld/res")
+    }
+}
+
 dependencies {
     implementation("androidx.activity:activity:1.12.3")
     implementation("androidx.webkit:webkit:1.16.0")

@@ -29,8 +29,11 @@ export interface Song {
 }
 
 export interface Band {
-  /** Starts a song from its first step; null stops the music. The same song goes on playing. */
-  play(song: Song | null): void;
+  /**
+   * Starts a song from its first step; null stops the music. The same song goes on playing. What
+   * played before is gone at once, or fades over so many seconds.
+   */
+  play(song: Song | null, fadeSeconds?: number): void;
   /** How many of the song's parts play along, 0 to 1. Heard from the next beat. */
   energy: number;
   /** Beats since the song began, with fractions; null while nothing plays. */
@@ -103,8 +106,8 @@ export interface BandOutput {
   /** The audio clock; null while there is no sound (nothing allowed or no device). */
   now(): number | null;
   start(note: PlannedNote): void;
-  /** Silences what was handed over but has not started yet. */
-  cut(): void;
+  /** Silences what was handed over, at once or over so many seconds. */
+  cut(fadeSeconds?: number): void;
 }
 
 export function createBand(output: BandOutput): Band & { dispose(): void } {
@@ -129,9 +132,9 @@ export function createBand(output: BandOutput): Band & { dispose(): void } {
   const timer = setInterval(tick, everyMs);
 
   return {
-    play(next) {
+    play(next, fadeSeconds) {
       if (next === song) return;
-      output.cut();
+      output.cut(fadeSeconds);
       song = next;
       conductor = null;
       silentSince = wall();

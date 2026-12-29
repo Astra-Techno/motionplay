@@ -87,6 +87,8 @@ export class Press {
   private readonly copyProgram: Program;
   /** Colours beyond white can be kept: glow adds up without steps. */
   readonly deep: boolean;
+  /** Pictures on the graphics chip right now, and their bytes: for the tests. */
+  readonly held = { pictures: 0, bytes: 0 };
 
   constructor(readonly scene: Scene) {
     this.engine = scene.getEngine() as Engine;
@@ -135,12 +137,20 @@ void main(){ gl_FragColor = texture2D(from, vUV); }`,
     const texture = new BaseTexture(this.scene, target.texture);
     texture.name = name;
     texture.wrapU = texture.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
+    const bytesHeld = width * height * (this.deep && !bytes ? 8 : 4);
+    this.held.pictures++;
+    this.held.bytes += bytesHeld;
+    let gone = false;
     const picture: Picture = {
       texture,
       width,
       height,
       target,
       dispose: () => {
+        if (gone) return;
+        gone = true;
+        this.held.pictures--;
+        this.held.bytes -= bytesHeld;
         texture.dispose();
         target.dispose();
       },

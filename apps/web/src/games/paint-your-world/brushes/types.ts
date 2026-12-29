@@ -12,7 +12,12 @@ export interface RibbonLook {
   /**
    * GLSL body of `vec4 brush(Ribbon r)`; returns colour (already times cover) and cover.
    * r.side -1..1 across, r.s units along, r.w width factor, r.age seconds, r.col colour,
-   * r.len length of the line, r.pace units a second; `noise(vec2)` gives four kinds of noise.
+   * r.len length of the line, r.pace units a second, r.run length in half widths of the brush (for
+   * patterns that grow with it), r.at the place on the canvas, r.across the direction of the + side
+   * and r.up how far it is upwards;
+   * `noise(vec2)` gives four kinds of noise, `rnd(float)` a number 0..1, `glow(vec3)` turns light
+   * into colour and a little cover. `rich` is 0 on slow devices, `beauty` 1 with beauty mode,
+   * `onLight` 1 on a white background.
    */
   readonly glsl: string;
   /** The drawn ribbon is this many times wider than the brush: room for a glow. */
@@ -20,6 +25,8 @@ export interface RibbonLook {
   /** Units over which the ends come to a point. */
   readonly taper: number;
 }
+
+export type StampMove = 'sway' | 'wings' | 'paper' | 'flame';
 
 export interface StampLook {
   /** Units of line for one stamp. */
@@ -30,12 +37,19 @@ export interface StampLook {
   readonly size: readonly [min: number, max: number];
   /** How far from the line, in brush widths. */
   readonly spread: number;
-  /** random: any way up; along: with the line; upright: a little either way. */
-  readonly turn: 'random' | 'along' | 'upright';
+  /**
+   * random: any way up; along: with the line; upright: a little either way; out: grows away from
+   * the line; up: stands on the line.
+   */
+  readonly turn: 'random' | 'along' | 'upright' | 'out' | 'up';
   /** Seconds to grow. */
   readonly grow: number;
-  /** 0 to 1: moves in the wind. */
+  /** 0 to 1: moves in the wind. For wings: how often they fold. */
   readonly sway: number;
+  /** wings fold about the middle of the picture, paper tumbles and settles, a flame licks. */
+  readonly moves?: StampMove;
+  /** Evenly spaced and right on the line, as ornaments are. */
+  readonly even?: boolean;
   /** Two colours and an accent for the stamp, from the stroke's colour there. */
   readonly tint: (colour: RGB, random: () => number) => readonly [RGB, RGB, RGB];
   /** 0 covers, 1 is pure light. */
@@ -60,6 +74,10 @@ export interface SparkLook {
   readonly gravity: number;
   /** Swims sideways as it goes. */
   readonly swirl: number;
+  /** wings fly ahead, paper tumbles. */
+  readonly moves?: 'wings' | 'paper';
+  /** Share of the hand's pace it takes along (a quarter without this). */
+  readonly carry?: number;
   readonly light: number;
   readonly gain: number;
   readonly tint: (colour: RGB, random: () => number) => readonly [RGB, RGB, RGB];
