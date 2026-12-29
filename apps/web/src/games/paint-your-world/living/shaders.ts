@@ -84,13 +84,15 @@ void main() {
     vec2 q = at;
     if (vMore.y > 0.) q.x += vMore.y * sin(q.y * 2.3 + vMore.z) * (1. - q.y) * .5;
     if (vMore.y < 0.) q.y -= vMore.y * sin(q.x * 2.6 + vMore.z) * (1. - q.x) * .5;
+    // A body that bends never shows its neighbour in the atlas.
+    float inside = vMore.y == 0. ? 1. : step(max(abs(q.x), abs(q.y)), .985);
     q = clamp(q, -1., 1.);
     vec3 t = texture2D(atlas, cellAt(vForm.x, q), -.6).rgb;
     float g = t.g * 2.;
     vec3 base = g < 1. ? mix(vA, vB, g) : mix(vB, vC, g - 1.);
     float s = t.r * 2.;
     c = s < 1. ? base * s : mix(base, vec3(max(1., max(base.r, max(base.g, base.b)))), s - 1.);
-    a = t.b;
+    a = t.b * inside;
   } else {
     // A round limb, lit from the side the light is on. What has not grown yet is not there.
     float side = at.x; float edge = fwidth(side) * 1.2;

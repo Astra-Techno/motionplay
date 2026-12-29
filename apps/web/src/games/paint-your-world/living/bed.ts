@@ -152,6 +152,13 @@ export class Bed {
     if (gone.length) this.changes++;
     return gone;
   }
+  /** What was taken away comes back, fully grown. */
+  bringBack(plants: readonly Plant[]): void {
+    if (!plants.length) return;
+    this.pressed.push(...plants);
+    this.changes++;
+    this.repaint(true);
+  }
   erase(x: number, y: number, radius: number): Plant[] {
     const s = this.o.scenery();
     if (this.old) {
@@ -180,6 +187,10 @@ export class Bed {
     this.release();
     this.repaint(true);
     this.changes++;
+  }
+  /** All of it at once, while nobody can see it (it is dark, or the screen turns). */
+  settle(width: number, height: number): void {
+    for (let i = 0; i < 400 && (this.dirty || this.job); i++) this.frame(1, width, height);
   }
   private repaint(soon: boolean): void {
     this.dirty = this.pen.now + (soon ? -10 : 0) || 1e-6;

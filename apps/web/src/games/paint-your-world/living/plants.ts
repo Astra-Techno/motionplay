@@ -170,25 +170,39 @@ export function touches(s: Scenery, p: Plant, x: number, y: number, radius: numb
   return Math.hypot(rx + dx * t - x, ry + dy * t - y) < radius + 0.08 * k;
 }
 
-/** The last movements that can be taken back: how many plants and animals each brought. */
+export interface Deed {
+  /** The plants and animals it brought ... */
+  readonly group: number;
+  /** ... or the plants the eraser took. */
+  readonly gone: Plant[] | null;
+  /** Brush strokes that were there before it: undo goes backwards in time. */
+  readonly strokes: number;
+}
+/** The last things that can be taken back. */
 export class Memory {
-  private readonly groups: number[] = [];
+  private readonly deeds: Deed[] = [];
   constructor(private readonly most = 24) {}
-  add(group: number): void {
-    if (this.groups[this.groups.length - 1] === group) return;
-    this.groups.push(group);
-    if (this.groups.length > this.most) this.groups.shift();
+  private keep(deed: Deed): void {
+    this.deeds.push(deed);
+    if (this.deeds.length > this.most) this.deeds.shift();
   }
-  get last(): number | null {
-    return this.groups[this.groups.length - 1] ?? null;
+  made(group: number, strokes: number): void {
+    this.keep({ group, strokes, gone: null });
   }
-  get any(): boolean {
-    return this.groups.length > 0;
+  /** `more`: still the same movement of the eraser. */
+  erased(plants: readonly Plant[], strokes: number, more: boolean): void {
+    if (!plants.length) return;
+    const { last } = this;
+    if (more && last?.gone) last.gone.push(...plants);
+    else this.keep({ group: 0, strokes, gone: [...plants] });
   }
-  take(): number | null {
-    return this.groups.pop() ?? null;
+  get last(): Deed | null {
+    return this.deeds[this.deeds.length - 1] ?? null;
+  }
+  take(): Deed | null {
+    return this.deeds.pop() ?? null;
   }
   clear(): void {
-    this.groups.length = 0;
+    this.deeds.length = 0;
   }
 }

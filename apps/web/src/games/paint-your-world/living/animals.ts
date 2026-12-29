@@ -148,7 +148,7 @@ export function firefly(
   plain(q, now);
   if (body && b.near > 0.8) {
     q.cell = 50;
-    q.alpha = 0.8 * Flock.presence(b);
+    q.alpha = Math.min(0.85, 1.3 * k);
     q.tint(c(0.1, 0.13, 0.12), c(0.4, 0.5, 0.42), light);
     q.stamp(b.x, b.y + 0.05 * s, 0.11 * s, 0.11 * s, Math.sin(b.turn) * 0.5);
     q.alpha = 1;

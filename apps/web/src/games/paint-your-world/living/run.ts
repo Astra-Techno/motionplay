@@ -138,8 +138,8 @@ export function growLiving(context: ModeContext): ModeRun {
     foot: () => (isBare || scenery.place.flowerKind === 'lily' ? 0 : 1),
   });
   const memory = new Memory();
-  /** Strokes that were there when the last thing was made: undo goes backwards in time. */
-  let strokesThen = 0;
+  /** When the eraser last took something. */
+  let erasedAt = -9;
   let group = 0;
   let made = 0;
   const flyers = new Flock(30, random);
@@ -181,8 +181,7 @@ export function growLiving(context: ModeContext): ModeRun {
   function belongs(h: Palm): number {
     if (h.made++ % GROUP === 0) {
       h.group = ++group;
-      memory.add(h.group);
-      strokesThen = painting.stats.kept;
+      memory.made(h.group, painting.stats.kept);
     }
     made++;
     return h.group;
@@ -472,8 +471,7 @@ export function growLiving(context: ModeContext): ModeRun {
     pen.view = behind.view;
     if (!isBare) backdrop.paint(scenery, behind.picture.width, behind.picture.height);
     else backdrop.dispose();
-    trees.renew();
-    flowers.renew();
+    for (const bed of [trees, flowers]) bed.renew();
     if (painted && before === place) return;
     // Who lives here changes; whoever was called stays, as an animal of this place.
     for (const flock of flocks)
@@ -579,7 +577,7 @@ export function growLiving(context: ModeContext): ModeRun {
   let rainIn = 0;
   return {
     get canUndo() {
-      return memory.any;
+      return memory.last !== null;
     },
     get empty() {
       return flowers.empty && trees.empty && !flocks.some((f) => f.beings.some(called));
@@ -617,6 +615,8 @@ export function growLiving(context: ModeContext): ModeRun {
 
     erase(x, y, radius) {
       const gone = [...flowers.erase(x, y, radius), ...trees.erase(x, y, radius)];
+      memory.erased(gone, painting.stats.kept, pen.now - erasedAt < 0.4);
+      if (gone.length || pen.now - erasedAt < 0.4) erasedAt = pen.now;
       for (const p of gone.slice(0, 6)) {
         const [px, py] = p.kind === 'flower' ? headOf(scenery, p) : [x, y];
         const tone = p.colour ?? scenery.place.colours[p.look % scenery.place.colours.length]!;
@@ -632,12 +632,18 @@ export function growLiving(context: ModeContext): ModeRun {
       memory.clear();
     },
     undo() {
-      if (!memory.any) return false;
-      // Brush strokes that came later go first.
-      if (painting.canUndo && painting.stats.kept > strokesThen) return false;
-      for (const side of sides) letGo(palms[side]);
-      while (memory.any) {
-        const last = memory.take()!;
+      for (let deed = memory.last; deed; deed = memory.last) {
+        const later = painting.canUndo && painting.stats.kept > deed.strokes;
+        const { gone, group: last } = deed;
+        // Brush strokes that came later go first; those of the eraser together with what it took.
+        if (later && !gone) return false;
+        for (const side of sides) letGo(palms[side]);
+        memory.take();
+        if (gone) {
+          trees.bringBack(gone.filter((p) => p.kind === 'tree'));
+          flowers.bringBack(gone.filter((p) => p.kind !== 'tree'));
+          return !later;
+        }
         const mine = (p: Plant): boolean => p.group === last;
         let some = flowers.remove(mine).length + trees.remove(mine).length > 0;
         for (const f of flocks) some = f.dismiss(last) || some;
@@ -660,7 +666,10 @@ export function growLiving(context: ModeContext): ModeRun {
         for (const side of sides) letGo(palms[side]);
         if (painted) {
           arrive();
-          for (const bed of [trees, flowers]) bed.resize(picture.width, picture.height, was);
+          for (const bed of [trees, flowers]) {
+            bed.resize(picture.width, picture.height, was);
+            bed.settle(picture.width, picture.height);
+          }
         }
         was = { x: extent.x, y: extent.y };
       }
@@ -672,6 +681,8 @@ export function growLiving(context: ModeContext): ModeRun {
           for (const side of sides) letGo(palms[side]);
           pen.size = { x: extent.x, y: extent.y };
           arrive();
+          for (const bed of [trees, flowers])
+            bed.settle(behind.picture.width, behind.picture.height);
           key = wanted;
           painted = true;
         }
