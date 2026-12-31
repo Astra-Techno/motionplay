@@ -119,11 +119,11 @@ export class GameRuntime {
   };
 
   /** Every rendered frame. */
-  tick(body: BodyState, dtMs: number): SessionView {
+  tick(body: BodyState, dtMs: number, protectTracking = false): SessionView {
     this.body = body;
     const before = this.getView();
     const dt = Math.min(Math.max(0, dtMs), MAX_FRAME_MS);
-    const now = this.session.update(body, dtMs, this.startWaitsMs > 0);
+    const now = this.session.update(body, dtMs, this.startWaitsMs > 0, protectTracking);
     // Pressed too early: the round starts once the player is seen and measured.
     this.startWaitsMs = now.phase === before.phase ? Math.max(0, this.startWaitsMs - dtMs) : 0;
     this.textMs -= dt;
@@ -132,8 +132,8 @@ export class GameRuntime {
       this.points = 0;
       this.run(this.starts);
     }
-    if (now.phase === 'playing') this.run(this.frames, dt, body);
-    this.run(this.anyFrames, dt, body);
+    if (now.phase === 'playing' && !protectTracking) this.run(this.frames, dt, body);
+    this.run(this.anyFrames, protectTracking ? 0 : dt, body);
     const after = this.getView();
     if (after.phase === 'finished' && !this.ended) this.run(this.ends);
     this.ended = after.phase === 'finished';

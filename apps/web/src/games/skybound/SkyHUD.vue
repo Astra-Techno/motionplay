@@ -46,7 +46,7 @@ const body = computed(() => props.source === 'webcam' || props.source === 'phone
 const camera = computed(
   () =>
     ({
-      no_body: 'Step into view',
+      no_body: 'Stand in the middle of the camera view',
       stand_still: 'Stand still',
       step_back: 'Step back so your hips show',
       come_closer: 'Move a little closer',

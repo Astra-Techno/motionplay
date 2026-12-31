@@ -20,6 +20,7 @@ export type WorkerRequest =
       readonly config: HandLandmarkerConfig | PoseLandmarkerConfig;
       readonly wasmBasePath?: string;
       readonly modelPath?: string;
+      readonly torsoColor?: boolean;
     }
   | {
       readonly type: 'detect';

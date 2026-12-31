@@ -465,8 +465,20 @@ watch(
 );
 
 function onMove(e: BodyEvent): void {
+  if (
+    round.value.phase === 'playing' &&
+    (trackingInterrupted || protectedPlayerMissing(bodyState()))
+  )
+    return;
   diagLog('move', { ...e, phase: round.value.phase });
   runtime?.move(e);
+}
+
+let trackingInterrupted = false;
+function protectedPlayerMissing(body: BodyState): boolean {
+  if (!entry.protectPlayer || keyboard || scripted) return false;
+  const lock = camera?.getPlayerLock();
+  return !!lock?.locked && (!lock.following || body.hint !== 'ok');
 }
 
 function errorMessage(err: unknown): string {
@@ -499,6 +511,7 @@ async function startCamera(): Promise<void> {
   try {
     c = createBodyCamera(source, {
       positionSteering: entry.positionSteering === true,
+      protectPlayer: entry.protectPlayer === true,
       batting: entry.batting === true,
       realBat: !show.on || exhibition.allowBat,
       dancing: entry.dancing === true,
@@ -589,7 +602,7 @@ const TAKE_BACK_MS = 2000;
 let strangerSince: number | null = null;
 /** Auto-resume games: a player who came back somewhere else is followed again without a button. */
 function welcomeBack(c: BodyCamera): void {
-  if (!autoResume || !missingPlayer.value || people.value?.people !== 1) {
+  if (!autoResume || entry.protectPlayer || !missingPlayer.value || people.value?.people !== 1) {
     strangerSince = null;
     return;
   }
@@ -718,7 +731,7 @@ async function startGame(s: Stage): Promise<void> {
   const r = new GameRuntime(definition, {
     seed: Date.now(),
     instantKeyboard: !!keyboard && entry.instantKeyboard,
-    ...(autoResume ? { autoResumeMs: AUTO_RESUME_MS } : {}),
+    ...(autoResume || (entry.protectPlayer && !keyboard) ? { autoResumeMs: AUTO_RESUME_MS } : {}),
   });
   const studio = createStudio({
     scene: s.scene,
@@ -795,7 +808,15 @@ async function startGame(s: Stage): Promise<void> {
     if (!keyboard && body.placement !== placement.value) placement.value = body.placement;
     if (held.value || menuPaused.value) return;
     const noStart = show.closed.value || (startHeld.value && r.getView().phase !== 'playing');
-    showRound(r.tick(noStart ? { ...body, raised: null } : body, dtMs));
+    const missing = protectedPlayerMissing(body);
+    trackingInterrupted = missing && r.getView().phase === 'playing';
+    const input =
+      missing && r.getView().phase === 'paused'
+        ? { ...body, hint: 'no_body' as const, raised: null }
+        : noStart
+          ? { ...body, raised: null }
+          : body;
+    showRound(r.tick(input, dtMs, trackingInterrupted));
   });
 }
 

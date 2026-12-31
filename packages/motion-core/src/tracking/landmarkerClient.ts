@@ -66,6 +66,8 @@ export interface BackendOptions {
   knownReport?: DelegateReport;
   /** Trackers running side by side in workers (default 1). See `ParallelBackend`. */
   parallelism?: number;
+  /** Sample coarse torso colour from the inference bitmap. */
+  torsoColor?: boolean;
 }
 
 const WORKER_INIT_TIMEOUT_MS = 60_000;
@@ -211,6 +213,7 @@ export class WorkerBackend<D = HandDetection> implements TrackingBackend<D> {
         config: this.options.config,
         ...(this.options.wasmBasePath ? { wasmBasePath: this.options.wasmBasePath } : {}),
         ...(this.options.modelPath ? { modelPath: this.options.modelPath } : {}),
+        ...(this.options.torsoColor ? { torsoColor: true } : {}),
       };
       worker.postMessage(init);
     });

@@ -51,6 +51,7 @@ export interface TrackPoint {
 export interface TrackBody {
   readonly landmarks: readonly TrackPoint[];
   readonly worldLandmarks?: readonly TrackPoint[];
+  readonly ap?: readonly number[];
 }
 
 export interface TrackHand {
@@ -72,6 +73,7 @@ export interface EncodedTrack {
   readonly wl: boolean;
   /** base64 of the int16 values. Empty when n is 0. */
   readonly d: string;
+  readonly ap?: (number[] | null)[] | undefined;
 }
 
 /** Longest `d` the protocol accepts (two hands with world points, plus room). */
@@ -159,7 +161,16 @@ export function encodeTrack(input: TrackDetections): EncodedTrack {
   const bytes = new Uint8Array(values.length * 2);
   const view = new DataView(bytes.buffer);
   values.forEach((v, k) => view.setInt16(k * 2, v, true));
-  return { n: list.length, wl: world, d: bytesToBase64(bytes) };
+  const ap =
+    input.task === 'body'
+      ? (list as readonly TrackBody[]).map((body) => (body.ap ? [...body.ap] : null))
+      : [];
+  return {
+    n: list.length,
+    wl: world,
+    d: bytesToBase64(bytes),
+    ...(ap.some(Boolean) ? { ap } : {}),
+  };
 }
 
 /**
@@ -188,8 +199,10 @@ export function decodeTrack(task: TrackTask, encoded: EncodedTrack): TrackDetect
       const landmarks = empty();
       for (const j of TRACK_BODY_JOINTS)
         landmarks[j] = { x: next(), y: next(), z: 0, visibility: next() };
+      const ap = encoded.ap?.[k];
+      const body = { landmarks, ...(ap ? { ap } : {}) };
       if (!wl) {
-        detections.push({ landmarks });
+        detections.push(body);
         continue;
       }
       const worldLandmarks = empty();
@@ -201,7 +214,7 @@ export function decodeTrack(task: TrackTask, encoded: EncodedTrack): TrackDetect
           z: next(),
           visibility: landmarks[j]!.visibility,
         };
-      detections.push({ landmarks, worldLandmarks });
+      detections.push({ ...body, worldLandmarks });
     }
     return { task, detections };
   }
