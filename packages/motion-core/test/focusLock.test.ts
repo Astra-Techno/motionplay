@@ -85,6 +85,32 @@ describe('appearance signature', () => {
 });
 
 describe('PlayerLock appearance disambiguation', () => {
+  it('protects a centre claim through both side crossings and a lone foreground passer at 6 Hz', () => {
+    const lock = new PlayerLock({ protectPlayer: true });
+    const base = person(0.5, 0.16, 0);
+    const red = extractTorsoAppearance(solidFrame(160, 90, 220, 30, 30), base)!;
+    const blue = extractTorsoAppearance(solidFrame(160, 90, 25, 60, 220), base)!;
+    const player = (t: number) => person(0.5, 0.16, t, { appearance: red });
+    const passer = (x: number, t: number) => person(x, 0.18, t, { handUp: true, appearance: blue });
+    expect(lock.pick([passer(0.1, 0)], 0).detection).toBeNull();
+    expect(lock.pick([passer(0.85, 170), player(170)], 170).detection?.appearance).toBe(red);
+    lock.lock();
+    for (const [x, t] of [
+      [0.18, 340],
+      [0.38, 510],
+      [0.77, 680],
+      [0.91, 850],
+    ] as const) {
+      const active = player(t);
+      expect(lock.pick([passer(x, t), active], t).detection).toBe(active);
+    }
+    for (let t = 1020; t <= 1700; t += 170)
+      expect(lock.pick([passer(0.5, t)], t).detection).toBeNull();
+    expect(lock.pick([player(1870)], 1870).detection).toBeNull();
+    const back = player(2040);
+    expect(lock.pick([passer(0.55, 2040), back], 2040).detection).toBe(back);
+  });
+
   it('refuses a different-coloured bystander in atHome recovery', () => {
     const base = person(0.5, 0.16, 0);
     const red = extractTorsoAppearance(solidFrame(160, 90, 220, 30, 30), base)!;
@@ -100,10 +126,7 @@ describe('PlayerLock appearance disambiguation', () => {
     let switchedToBlue = false;
     for (let t = 233; t <= 700; t += 33) {
       const r = lock.pick(
-        [
-          person(0.9, 0.16, t, { appearance: red }),
-          person(0.5, 0.16, t, { appearance: blue }),
-        ],
+        [person(0.9, 0.16, t, { appearance: red }), person(0.5, 0.16, t, { appearance: blue })],
         t,
       );
       if (r.detection?.appearance === blue) switchedToBlue = true;
@@ -180,7 +203,12 @@ describe('ROI crop and unmapping', () => {
     const scheduler = new FrameScheduler<BodyDetection>({
       provider,
       backend,
-      config: { inferenceWidth: 640, inferenceHeight: 360, inferenceHz: { min: 15, max: 30 }, maxFrameAgeMs: 250 },
+      config: {
+        inferenceWidth: 640,
+        inferenceHeight: 360,
+        inferenceHz: { min: 15, max: 30 },
+        maxFrameAgeMs: 250,
+      },
       now: () => now,
       roiProvider: () => roi,
       unmapRoi: unmapDetectionFromRoi,
@@ -249,10 +277,7 @@ describe('MultiPlayerLock', () => {
       const p1x = 0.25 + u * 0.5;
       const p2x = 0.75 - u * 0.5;
       picks = multi.pick(
-        [
-          person(p2x, 0.16, t, { appearance: green }),
-          person(p1x, 0.16, t, { appearance: red }),
-        ],
+        [person(p2x, 0.16, t, { appearance: green }), person(p1x, 0.16, t, { appearance: red })],
         t,
       );
       expect(picks[0]!.detection?.appearance).toBe(red);

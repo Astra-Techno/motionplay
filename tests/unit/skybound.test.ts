@@ -24,6 +24,28 @@ function approach(kind: Hazard, body = false) {
   return r;
 }
 describe('Skybound course', () => {
+  it('holds the course through a crossing, resumes in place and pauses on longer loss', () => {
+    const runtime = new GameRuntime({ roundSeconds: 90 }, { instantKeyboard: true });
+    const body = { ...NO_BODY, hint: 'ok' as const };
+    let frames = 0;
+    runtime.onFrame(() => frames++);
+    runtime.requestStart();
+    const started = runtime.tick(body, 20);
+    expect(started.phase).toBe('playing');
+    const before = frames;
+    for (let i = 0; i < 5; i++) expect(runtime.tick(body, 100, true)).toEqual(started);
+    expect(frames).toBe(before);
+    expect(runtime.tick(body, 100).remainingMs).toBe(started.remainingMs - 100);
+    expect(frames).toBe(before + 1);
+    for (let i = 0; i < 12; i++) runtime.tick(body, 100, true);
+    expect(runtime.getView()).toMatchObject({
+      phase: 'paused',
+      round: started.round,
+      remainingMs: started.remainingMs - 100,
+    });
+    expect(frames).toBe(before + 1);
+  });
+
   it('uses the detector time as a floor for delayed jumps without adding it to camera age', () => {
     expect(cameraDelay(1000, 953, 144)).toBe(0.144);
     expect(cameraDelay(1000, 810, 144)).toBe(0.19);

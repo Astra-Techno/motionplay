@@ -394,13 +394,26 @@ export function bodyDetectionsFromTrack(
   if (message.task !== 'body') return null;
   const decoded = decodeTrack('body', message);
   if (!decoded || decoded.task !== 'body') return null;
-  return decoded.detections.map((d) => ({
-    timestampMs,
-    landmarks: d.landmarks.map(toBodyLandmark),
-    ...(d.worldLandmarks ? { worldLandmarks: d.worldLandmarks.map(toBodyLandmark) } : {}),
-    sourceWidth: message.w,
-    sourceHeight: message.h,
-  }));
+  return decoded.detections.map((d) => {
+    const a = d.ap?.map((v) => v / 255);
+    const appearance = a
+      ? {
+          hueBins: a.slice(0, 8),
+          chroma: [a[8]!, a[9]!, a[10]!] as const,
+          neutralShare: a[11]!,
+          neutralLuma: a[12]!,
+          samples: 64,
+        }
+      : null;
+    return {
+      timestampMs,
+      landmarks: d.landmarks.map(toBodyLandmark),
+      ...(d.worldLandmarks ? { worldLandmarks: d.worldLandmarks.map(toBodyLandmark) } : {}),
+      sourceWidth: message.w,
+      sourceHeight: message.h,
+      ...(appearance ? { appearance } : {}),
+    };
+  });
 }
 
 /** Hand detections from a `track` message, in the same shape the local model gives. */

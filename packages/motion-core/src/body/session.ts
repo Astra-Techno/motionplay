@@ -39,6 +39,8 @@ export const defaultSessionConfig: SessionConfig = Object.freeze({
 });
 
 export type SessionPhase = 'ready' | 'countdown' | 'playing' | 'paused' | 'finished';
+// A slow phone can take another third of a second to confirm the returning player.
+const occlusionGraceMs = 1100;
 
 export interface SessionView {
   readonly phase: SessionPhase;
@@ -90,11 +92,17 @@ export class GameSession {
     body: Pick<BodyState, 'hint' | 'raised' | 'raising'>,
     dtMs: number,
     startRequested = false,
+    protectTracking = false,
   ): SessionView {
     const c = this.cfg;
     const dt = Math.min(Math.max(0, dtMs), c.maxStepMs);
-    this.away = body.hint === 'ok' ? 0 : this.away + dt;
-    const gone = this.away > (body.hint === 'stand_still' ? c.measuringMs : c.awayMs);
+    this.away = body.hint === 'ok' && !protectTracking ? 0 : this.away + dt;
+    const awayLimit = protectTracking
+      ? occlusionGraceMs
+      : body.hint === 'stand_still'
+        ? c.measuringMs
+        : c.awayMs;
+    const gone = this.away > awayLimit;
     switch (this.phase) {
       case 'countdown':
         this.countdown -= dt;
@@ -106,6 +114,7 @@ export class GameSession {
           this.enter('paused');
           break;
         }
+        if (protectTracking) break;
         this.remaining = Math.max(0, this.remaining - dt);
         if (this.remaining === 0) this.enter('finished');
         break;

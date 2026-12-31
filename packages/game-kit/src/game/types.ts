@@ -40,6 +40,8 @@ export interface GameInfo {
    * clearly nearest the camera, and somebody who waves far behind them does not take over.
    */
   readonly crowd?: boolean;
+  /** Start in the centre and protect a live round during a short occlusion. */
+  readonly protectPlayer?: boolean;
   readonly title: string;
   /** The menu's shelf for it (default gaming). */
   readonly category?: GameCategory;

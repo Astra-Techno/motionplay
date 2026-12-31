@@ -10,6 +10,7 @@ export default defineInfo({
   // Play asks for the keyboard, the webcam or a phone. The keyboard still starts instantly.
   instantKeyboard: true,
   positionSteering: true,
+  protectPlayer: true,
   positionGuide: { laneEdge },
   order: 1.85,
   cover,

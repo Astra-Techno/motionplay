@@ -94,6 +94,26 @@ public class PhoneCameraTest {
     }
 
     @Test
+    public void torsoColoursKeepTheirBodyOrderAndAreOptional() {
+        float[] colour = new float[TorsoAppearance.VALUES];
+        colour[3] = 1f;
+        colour[8] = 0.39f;
+        float[][] people = {body(0.5f), body(0.2f)};
+        float[][] bats = {{0.41f, 0.52f, 0.38f, 0.81f, 0.77f}, {0, 0, 0, 0, -1}};
+        byte[] before = LinkProtocol.pose(new PoseFrame(1, 5, 1, 640, 480, people, people, bats));
+        byte[] after = LinkProtocol.pose(new PoseFrame(1, 5, 1, 640, 480, people, people, bats,
+                new float[][] {null, colour}));
+        assertTrue(after.length <= 1200);
+        assertArrayEquals(before, Arrays.copyOf(after, before.length));
+        assertNull(roundTrip(before).pose.appearances);
+        PoseFrame result = roundTrip(after).pose;
+        assertNull(result.appearances[0]);
+        assertArrayEquals(colour, result.appearances[1], 1f / 255);
+        assertArrayEquals(bats[0], result.bats[0], 0.0001f);
+        assertNull(LinkProtocol.decode(after, after.length - 1));
+    }
+
+    @Test
     public void outOfRangePointsAreClampedNotWrapped() {
         assertEquals(Short.MAX_VALUE, LinkProtocol.toShort(9f));
         assertEquals(Short.MIN_VALUE, LinkProtocol.toShort(-9f));

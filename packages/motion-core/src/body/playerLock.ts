@@ -54,6 +54,8 @@ export interface PlayerLockConfig {
    */
   readonly nearerSize: number;
   readonly nearerMs: number;
+  /** Require a central starting position and preserve the starting shirt match. */
+  readonly protectPlayer: boolean;
 }
 
 export const defaultPlayerLockConfig: PlayerLockConfig = Object.freeze({
@@ -70,6 +72,7 @@ export const defaultPlayerLockConfig: PlayerLockConfig = Object.freeze({
   raiseMinSize: 0,
   nearerSize: Infinity,
   nearerMs: 700,
+  protectPlayer: false,
 });
 
 /** With an audience behind the player: see `raiseMinSize` and `nearerSize`. */
@@ -188,6 +191,9 @@ export class PlayerLock {
   private locked = false;
   private people = 0;
   private lastT = -Infinity;
+  /** After an ambiguous frame, one plausible reading is not enough to steer. */
+  private recovering = false;
+  private recoveredAt: number | null = null;
   /** Keep only shoulder signatures while two paths overlap, never the camera frames. */
   private overlap: { first: BodySignature; second: BodySignature; t: number } | null = null;
   private rotation: { s: BodySignature; aspect: number; since: TimestampMs } | null = null;
@@ -221,6 +227,7 @@ export class PlayerLock {
     this.rotation = null;
     this.home = null;
     this.homeSince = null;
+    this.clearRecovery();
   }
 
   /** Forget the player entirely (a new player, "re-centre"). */
@@ -236,6 +243,7 @@ export class PlayerLock {
     this.bystander = null;
     this.home = null;
     this.homeSince = null;
+    this.clearRecovery();
   }
 
   /** Expire the last frame without forgetting who the game is waiting for. */
@@ -247,6 +255,10 @@ export class PlayerLock {
     this.rotation = null;
     this.challenger = null;
     this.nearer = null;
+    if (this.locked && this.cfg.protectPlayer) {
+      this.recovering = true;
+      this.recoveredAt = null;
+    }
   }
 
   getView(): PlayerLockView {
@@ -278,9 +290,13 @@ export class PlayerLock {
   }
 
   private choose(bodies: readonly Candidate[], t: TimestampMs, gap: number): PlayerPick {
+    const claimable =
+      this.cfg.protectPlayer && !this.locked
+        ? bodies.filter(({ d, s }) => Math.abs(s.x / aspectOf(d) - 0.5) <= 0.26)
+        : bodies;
     const f = this.followed;
     if (!f) {
-      const first = this.largest(bodies);
+      const first = this.largest(claimable);
       if (!first) return { detection: null, switched: false };
       this.follow(first, t);
       return { detection: first.d, switched: true };
@@ -296,6 +312,7 @@ export class PlayerLock {
         this.homeSince ??= t;
         if (t - this.homeSince >= homeHoldMs) {
           this.follow(player, t);
+          this.clearRecovery();
           this.bystander = null;
           this.homeSince = null;
           return { detection: player.d, switched: false };
@@ -305,27 +322,51 @@ export class PlayerLock {
         if (match) this.updateHome(match, t);
       }
     } else {
-      const front = match && this.nearerPerson(bodies, match, t);
+      const front = match && this.nearerPerson(claimable, match, t);
       if (front) {
         this.follow(front, t);
         return { detection: front.d, switched: true };
       }
-      const raiser = this.raisedChallenger(bodies, match?.s ?? null, t);
+      const raiser = this.raisedChallenger(claimable, match?.s ?? null, t);
       if (raiser) {
         this.follow(raiser, t);
         return { detection: raiser.d, switched: true };
       }
       if (!match && t - f.seenAt > this.cfg.switchAfterMs) {
-        const next = this.largest(bodies);
+        const next = this.largest(claimable);
         if (next) {
           this.follow(next, t);
           return { detection: next.d, switched: true };
         }
       }
     }
+    if (this.locked && this.cfg.protectPlayer && !this.confirmRecovery(match, t))
+      return { detection: null, switched: false };
     if (!match) return { detection: null, switched: false };
     this.followed = this.track(f, match, t);
     return { detection: match.d, switched: false };
+  }
+
+  private clearRecovery(): void {
+    this.recovering = false;
+    this.recoveredAt = null;
+  }
+
+  private confirmRecovery(match: Candidate | null, t: TimestampMs): boolean {
+    if (!match) {
+      this.recovering = true;
+      this.recoveredAt = null;
+      return false;
+    }
+    if (!this.recovering) return true;
+    if (this.recoveredAt === null || t - this.recoveredAt > defaultBodyConfig.lostMs) {
+      this.recoveredAt = t;
+      return false;
+    }
+    // Require two separate detections beyond a burst of near-identical timestamps.
+    if (t - this.recoveredAt < 25) return false;
+    this.clearRecovery();
+    return true;
   }
 
   /**
@@ -403,7 +444,7 @@ export class PlayerLock {
     f.x = s.x;
     f.y = s.y;
     f.seenAt = t;
-    if (d.appearance) {
+    if (d.appearance && (!this.locked || !this.cfg.protectPlayer || !f.appearance)) {
       f.appearance = f.appearance ? blendAppearance(f.appearance, d.appearance) : d.appearance;
     }
     return f;
@@ -444,6 +485,7 @@ export class PlayerLock {
   ): Candidate | null {
     const previous = this.rotation;
     this.rotation = null;
+    if (!this.matchesLockedAppearance(candidate, f)) return null;
     const { s } = candidate;
     const aspect = aspectOf(candidate.d);
     const ratio = aspect / f.aspect;
@@ -460,6 +502,16 @@ export class PlayerLock {
     if (stable && t - previous.since >= rotationHoldMs) return candidate;
     this.rotation = stable ? previous : { s, aspect, since: t };
     return null;
+  }
+
+  private matchesLockedAppearance(candidate: Candidate, player: Followed): boolean {
+    return (
+      !this.cfg.protectPlayer ||
+      !this.locked ||
+      !player.appearance ||
+      !candidate.d.appearance ||
+      appearanceDistance(player.appearance, candidate.d.appearance) <= appearanceReject
+    );
   }
 
   /** The player can reverse a dodge in one sample, so also allow their last
@@ -536,8 +588,8 @@ export class PlayerLock {
         !b.d.appearance ||
         (bodies.length === 1 && !other) ||
         appearanceDistance(f.appearance, b.d.appearance) <= appearanceReject;
-      const eligible =
-        distance <= gate && (rotated || this.sameSize(s.size, f.size)) && sameColor;
+      const eligible = distance <= gate && (rotated || this.sameSize(s.size, f.size)) && sameColor;
+      if (!this.matchesLockedAppearance(b, f)) continue;
       if (bodies.length === 1) return this.singleCandidate(b, f, other, eligible, t);
       if (!eligible) continue;
       let cost = rotated ? distance : this.pathCost(s, f, t);
@@ -564,7 +616,8 @@ export class PlayerLock {
         cost +=
           this.pathCost(remaining, other, t) + Math.abs(remaining.size - other.size) / other.size;
         if (other.appearance && remainingCand.d.appearance) {
-          cost += appearanceDistance(other.appearance, remainingCand.d.appearance) * appearanceWeight;
+          cost +=
+            appearanceDistance(other.appearance, remainingCand.d.appearance) * appearanceWeight;
         }
       }
       if (cost < bestCost) {

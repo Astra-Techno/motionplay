@@ -86,7 +86,7 @@ export function phoneBackendOptions(task: TrackTask, cores: number) {
 }
 
 /** The browser tracker. */
-export function createPhoneTracker(): PhoneTracker {
+export function createPhoneTracker(torsoColor = false): PhoneTracker {
   const listeners = new Set<(r: PhoneTrackResult) => void>();
   let provider: RemoteVideoFrameProvider | null = null;
   let pipeline: DetectionPipeline<BodyDetection> | DetectionPipeline<HandDetection> | null = null;
@@ -111,7 +111,7 @@ export function createPhoneTracker(): PhoneTracker {
         const p = createDetectionPipeline<BodyDetection>(provider, {
           config,
           task: 'body',
-          backendOptions,
+          backendOptions: { ...backendOptions, torsoColor },
         });
         pipeline = p;
         p.subscribe((frame) => {
@@ -123,7 +123,15 @@ export function createPhoneTracker(): PhoneTracker {
             timestampMs: frame.timestampMs,
             inferenceMs: frame.inferenceMs,
             ...size,
-            detections: { task: 'body', detections: frame.detections },
+            detections: {
+              task: 'body',
+              detections: frame.detections.map((body) => {
+                const a = body.appearance;
+                if (!a) return body;
+                const values = [...a.hueBins, ...a.chroma, a.neutralShare, a.neutralLuma];
+                return { ...body, ap: values.map((v) => Math.round(v * 255)) };
+              }),
+            },
           });
         });
       } else {

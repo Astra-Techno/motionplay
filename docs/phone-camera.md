@@ -1,5 +1,19 @@
 # Phone camera
 
+## Playing Skybound in a shared room
+
+Set the phone where it can see the player's shoulders and hips across all three lanes.
+Stand in the middle of the camera view and raise a hand to start. During the run Skybound
+keeps the controls assigned to that player. It holds the course briefly when the player is
+obscured and goes on when two matching readings return. If the run pauses and the player
+returns to a different spot, ask everyone else to step aside and select **Find me again**.
+The player recalibrates and keeps their run.
+
+Fresh browser pairing codes enable a coarse shirt-colour summary alongside body points.
+The phone computes it from the frame used for pose detection. Only the summary travels
+with the landmarks. The camera frame used to compute it stays on the phone. Update both
+ends of the Android app link to use the same matching cue there.
+
 Use this when the computer has no webcam, or you simply prefer the phone. By default the phone tracks the player itself and sends only the moves (see below). Phones that cannot track stream their camera to the computer over Wi-Fi instead (WebRTC, no cloud), and tracking runs on the computer. Video never leaves your network.
 
 ## Tracking on the phone (default)

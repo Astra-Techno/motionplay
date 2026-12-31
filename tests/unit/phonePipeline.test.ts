@@ -10,6 +10,7 @@ import {
   TRACK_BODY_POINTS,
   TRACK_HAND_POINTS,
   encodeTrack,
+  parseTrackMessage,
   type TrackMessage,
   PROTOCOL_VERSION,
 } from '../../packages/shared/src/index';
@@ -399,6 +400,25 @@ describe('phone pipeline', () => {
 });
 
 describe('message to detections', () => {
+  it('carries optional torso colour without changing the landmark payload', () => {
+    const original = bodyMsg(0, 100);
+    const ap = [null, [255, 0, 0, 0, 0, 0, 0, 0, 181, 37, 37, 0, 0]];
+    const points = Array.from({ length: TRACK_BODY_POINTS }, () => pt);
+    const encoded = encodeTrack({
+      task: 'body',
+      detections: [{ landmarks: points }, { landmarks: points, ap: ap[1]! }],
+    });
+    expect(encoded.ap).toEqual(ap);
+    const parsed = parseTrackMessage({ ...original, ...encoded });
+    if (!parsed.ok) throw new Error('Torso colour packet rejected');
+    const bodies = bodyDetectionsFromTrack(parsed.message, 120)!;
+    expect(bodies[0]!.appearance).toBeUndefined();
+    expect(bodies[1]!.appearance?.hueBins).toEqual([1, 0, 0, 0, 0, 0, 0, 0]);
+    expect(bodyDetectionsFromTrack(original, 120)![0]!.appearance).toBeUndefined();
+    expect(parseTrackMessage({ ...original, ...encoded, ap: [null] }).ok).toBe(false);
+    expect(parseTrackMessage({ ...original, ...encoded, ap: [null, [255]] }).ok).toBe(false);
+  });
+
   it('turns hand messages into hand detections and refuses mismatched ones', () => {
     const lm = Array.from({ length: TRACK_HAND_POINTS }, () => ({ x: 0.1, y: 0.2, z: 0 }));
     const msg = {
