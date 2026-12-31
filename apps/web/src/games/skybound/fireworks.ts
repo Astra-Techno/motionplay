@@ -45,6 +45,8 @@ export function seeded(seed: number): () => number {
 
 export class Fireworks {
   readonly sparks: Spark[] = [];
+  /** Dead sparks kept for the next burst: a party night allocates once. */
+  private readonly spent: Spark[] = [];
   private wait = 0.3;
   private alive: number[] = [];
   constructor(
@@ -61,14 +63,28 @@ export class Fireworks {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + this.random() * 0.2;
       const v = speed * (0.75 + 0.25 * this.random());
-      this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life, hue });
+      const spark = this.spent.pop() ?? { x: 0, y: 0, vx: 0, vy: 0, age: 0, life: 0, hue: 0 };
+      spark.x = x;
+      spark.y = y;
+      spark.vx = Math.cos(a) * v;
+      spark.vy = Math.sin(a) * v;
+      spark.age = 0;
+      spark.life = life;
+      spark.hue = hue;
+      this.sparks.push(spark);
     }
     this.alive.push(life);
   }
 
   step(dt: number): void {
     const d = Math.min(0.1, Math.max(0, dt));
-    this.alive = this.alive.map((t) => t - d).filter((t) => t > 0);
+    // Age the bursts in place; step runs every frame and must not allocate.
+    let kept = 0;
+    for (let i = 0; i < this.alive.length; i++) {
+      const t = this.alive[i]! - d;
+      if (t > 0) this.alive[kept++] = t;
+    }
+    this.alive.length = kept;
     this.wait -= d;
     if (this.wait <= 0 && this.alive.length < this.options.most) {
       this.burst(0.08 + 0.84 * this.random(), 0.1 + 0.28 * this.random());
@@ -82,8 +98,13 @@ export class Fireworks {
       s.x += s.vx * d;
       s.y += s.vy * d;
     }
-    for (let i = this.sparks.length - 1; i >= 0; i--)
-      if (this.sparks[i]!.age >= this.sparks[i]!.life) this.sparks.splice(i, 1);
+    for (let i = this.sparks.length - 1; i >= 0; i--) {
+      const spark = this.sparks[i]!;
+      if (spark.age < spark.life) continue;
+      this.sparks[i] = this.sparks[this.sparks.length - 1]!;
+      this.sparks.pop();
+      if (this.spent.length < 512) this.spent.push(spark);
+    }
   }
 
   /** 0..1 brightness of a spark: a soft rise, then a long fade. Never a flash. */

@@ -50,6 +50,9 @@ export async function world(stage: Stage) {
   skyMat.emissiveColor.setAll(1);
   skyMat.diffuseTexture = skyMap;
   sky.applyFog = false;
+  // The backdrop impostor is always in view; skip its frustum test entirely.
+  sky.alwaysSelectAsActiveMesh = true;
+  sky.isPickable = false;
   sky.material = skyMat;
   sky.position.set(0, -13, 117);
   const [land, art, first] = await Promise.all([
@@ -145,6 +148,8 @@ export async function world(stage: Stage) {
     base = 0;
   const offset = (z: number) => path(road + z) - base;
   const look = Vector3.Zero();
+  /** Gap positions this frame, refilled in place: draw allocates nothing. */
+  const gaps: number[] = [];
   function signal(s: Effect, r: Run, obj?: Entity) {
     if (s === 'land') landAt = clock;
     effects.burst(s, r, obj);
@@ -157,18 +162,20 @@ export async function world(stage: Stage) {
     land.update(road, clock, offset);
     lightCourse(road);
     const origin = Math.floor(road / 6) - 2;
-    const gaps = r.objects.filter((o) => o.kind === 'gap');
-    tiles.forEach(({ node, shear }, i) => {
+    gaps.length = 0;
+    for (const o of r.objects) if (o.kind === 'gap') gaps.push(o.at);
+    for (let i = 0; i < tiles.length; i++) {
+      const { node, shear } = tiles[i]!;
       const d = (origin + i) * 6;
       const z = d - road;
-      node.setEnabled(!gaps.some((g) => g.at === d));
+      node.setEnabled(!gaps.includes(d));
       const a = offset(z - 3),
         b = offset(z + 3);
       node.position.set((a + b) * 0.5, 0, z);
       // Matching shear at shared edges avoids holes on tight bends.
       shear.setRowFromFloats(2, (b - a) / 6, 0, 1, 0);
       node.setPreTransformMatrix(shear);
-    });
+    }
     for (const k of kinds) used[k] = 0;
     let tunnel = 0;
     for (const o of r.objects) {
@@ -221,7 +228,8 @@ export async function world(stage: Stage) {
       crash: fall,
       time: clock,
     });
-    const hole = gap || gaps.some((g) => Math.abs(g.at - road) < 3);
+    let hole = gap;
+    if (!hole) for (const g of gaps) if (Math.abs(g - road) < 3) hole = true;
     shadow.setEnabled(!hole);
     shadow.position.set(r.x + push, 0.026, -0.05 - fall * 0.95);
     const flat = Math.max(r.slide, fall);

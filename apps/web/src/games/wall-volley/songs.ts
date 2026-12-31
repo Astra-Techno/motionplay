@@ -4,14 +4,14 @@
  * tune in five notes. Pure data.
  */
 import type { Note, Part, Song } from '@mp/game-kit';
-import bass from './art/band/bass.wav';
-import cha from './art/band/cha.wav';
-import clap from './art/band/clap.wav';
-import dum from './art/band/dum.wav';
-import pluck from './art/band/pluck.wav';
-import reed from './art/band/reed.wav';
-import tak from './art/band/tak.wav';
-import tik from './art/band/tik.wav';
+import bass from './art/band/bass.ogg';
+import cha from './art/band/cha.ogg';
+import clap from './art/band/clap.ogg';
+import dum from './art/band/dum.ogg';
+import pluck from './art/band/pluck.ogg';
+import reed from './art/band/reed.ogg';
+import tak from './art/band/tak.ogg';
+import tik from './art/band/tik.ogg';
 
 export const instruments = { bass, cha, clap, dum, pluck, reed, tak, tik };
 

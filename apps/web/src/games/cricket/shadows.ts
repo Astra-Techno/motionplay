@@ -2,7 +2,9 @@
  * Real shadows on the grass for the price of a few small drawing calls: a light version of every man
  * is drawn once more for each floodlight, pressed flat along its light. No shadow map, so it also
  * works on a TV. Several lamps give several pale shadows, as at every night match. Pieces of one
- * figure lie over each other; the stencil lets each lamp darken a point only once.
+ * figure lie over each other; the stencil lets each lamp darken a point only once. Every flat
+ * shadow shares its figure's geometry and one material per lamp, so the whole set adds no
+ * geometry and almost no state changes; on a weak chip far men cast from fewer lamps (ground.ts).
  */
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -81,6 +83,9 @@ export function groundShadows(stage: Stage, lamps: readonly Lamp[], name = 'cr s
         // Colours and pictures on the figure say nothing about its shadow.
         flat.useVertexColors = false;
         flat.isPickable = false;
+        // Always active: the flat's bounds are the unpressed figure's, not the shadow's, so a
+        // frustum test against them would cull shadows that are on the grass in plain sight.
+        // Visibility still follows the figure each frame in draw() below.
         flat.alwaysSelectAsActiveMesh = true;
         pairs.push({ from: shape, flat, world: Matrix.Identity(), lamp: lamps[i]!, stands });
       }

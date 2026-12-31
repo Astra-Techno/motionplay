@@ -12,7 +12,13 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import type { BatState, BodySide, Stage } from '@mp/game-kit';
+import {
+  freezeStatic,
+  makeBillboard,
+  type BatState,
+  type BodySide,
+  type Stage,
+} from '@mp/game-kit';
 import { ballTrail } from '../wall-volley/trail';
 import { bowlerAt, drawn, type BowlerMoment } from './acting';
 import { blendPosed, mix, soft } from './body';
@@ -124,14 +130,20 @@ export async function ground(stage: Stage, from?: Loads) {
   for (const w of wickets) {
     const part = w.getChildMeshes()[0] as Mesh;
     place.shadows.cast(part, () => w.position, w === wickets[0] ? undefined : far);
-    part.freezeWorldMatrix();
+    // The wickets never move once planted: freeze matrix and bounds (the far set is a clone
+    // sharing the near set's geometry and picture, so it costs one drawing call and no upload).
+    freezeStatic([part]);
   }
 
   // ---- The ball's shadow and trail, the ring, and the spark of a hit.
   const shade = material('shade', '#0b2410', 0, true);
   shade.alpha = 0.35;
   const ballShade = put(
-    B.CreateDisc('cr ball shade', { radius: ballRadius * 1.25, tessellation: 16 }, scene),
+    B.CreateDisc(
+      'cr ball shade',
+      { radius: ballRadius * 1.25, tessellation: few ? 12 : 16 },
+      scene,
+    ),
     shade,
   );
   ballShade.rotation.x = Math.PI / 2;
@@ -142,19 +154,23 @@ export async function ground(stage: Stage, from?: Loads) {
   const target = new TransformNode('cr target', scene);
   target.rotation.x = Math.PI / 2; // upright, facing the batter
   const goalRing = put(
-    B.CreateTorus('cr goal ring', { diameter: 0.6, thickness: 0.05, tessellation: 44 }, scene),
+    B.CreateTorus(
+      'cr goal ring',
+      { diameter: 0.6, thickness: 0.05, tessellation: few ? 24 : 44 },
+      scene,
+    ),
     targetColour,
   );
   const insideColour = material('inside', '#00e676', 0, true);
   const inside = put(
-    B.CreateDisc('cr inside', { radius: 0.29, tessellation: 32 }, scene),
+    B.CreateDisc('cr inside', { radius: 0.29, tessellation: few ? 20 : 32 }, scene),
     insideColour,
   );
   inside.rotation.x = -Math.PI / 2;
   insideColour.backFaceCulling = false;
   const ringColour = material('ring', '#ffffff', 0, true);
   const ring = put(
-    B.CreateTorus('cr ring', { diameter: 1, thickness: 0.035, tessellation: 44 }, scene),
+    B.CreateTorus('cr ring', { diameter: 1, thickness: 0.035, tessellation: few ? 24 : 44 }, scene),
     ringColour,
   );
   for (const m of [goalRing, inside, ring]) m.parent = target;
@@ -198,7 +214,9 @@ export async function ground(stage: Stage, from?: Loads) {
   flashColour.alphaMode = Constants.ALPHA_ADD;
   const flash = place.mesh('flash', sparks, flashColour, false);
   flash.hasVertexAlpha = true;
-  flash.billboardMode = Mesh.BILLBOARDMODE_ALL;
+  // A billboard impostor: the puff has no depth, so it simply faces the camera. (The batter
+  // never gets this treatment: he copies the player and must turn with him.)
+  makeBillboard(flash);
 
   // ---- The batter plays his own strokes; the player's swing says when.
   const batsman = new Batsman();

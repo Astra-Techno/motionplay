@@ -408,8 +408,8 @@ export function volleyPlayer(
   const legs = { left: leg('left'), right: leg('right') };
 
   let modelled = false;
-  /** The parts in the shirt's colours, as sculpted. */
-  const dyed: { mesh: Mesh; colors: Float32Array }[] = [];
+  /** The parts in the shirt's colours, as sculpted, with each shirt's dye kept. */
+  const dyed: { mesh: Mesh; colors: Float32Array; cache: Map<number, Float32Array> }[] = [];
   /** Cloth over the hips and the waist, bent to the pose every frame. */
   const cloths: { mesh: Mesh; cloth: Cloth; over: 'hips' | 'waist' }[] = [];
   /** Lengths of the character's limbs (simple shapes until the model is attached). */
@@ -460,7 +460,7 @@ export function volleyPlayer(
       const over = piece.part === 'pelvis' ? 'hips' : piece.part === 'torso' ? 'waist' : null;
       const ofShirt = piece.mat === 'body' && /torso|upper/.test(piece.part);
       data.applyToMesh(mesh, over !== null || ofShirt);
-      if (ofShirt) dyed.push({ mesh, colors: piece.colors });
+      if (ofShirt) dyed.push({ mesh, colors: piece.colors, cache: new Map() });
       if (over) {
         const joint =
           over === 'hips'
@@ -1012,8 +1012,13 @@ export function volleyPlayer(
     const shirt = shirts[next.shirt] ?? shirts[0]!;
     jersey.diffuseColor = Color3.FromHexString(shirt.main);
     jersey.emissiveColor = jersey.diffuseColor.scale(0.06);
-    for (const { mesh, colors } of dyed)
-      mesh.updateVerticesData(VertexBuffer.ColorKind, dye(colors, shirt));
+    // No rebuild on an outfit change: the same meshes, recoloured. Each
+    // shirt's colours are worked out once and kept for the next wearer.
+    for (const part of dyed) {
+      let colours = part.cache.get(next.shirt);
+      if (!colours) part.cache.set(next.shirt, (colours = dye(part.colors, shirt)));
+      part.mesh.updateVerticesData(VertexBuffer.ColorKind, colours);
+    }
   }
 
   let turned = 0;

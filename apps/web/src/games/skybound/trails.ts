@@ -1,7 +1,7 @@
 import { MeshBuilder as B } from '@babylonjs/core/Meshes/meshBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import type { Stage } from '@mp/game-kit';
+import { freezeStatic, type Stage } from '@mp/game-kit';
 import type { Run, Entity, Effect } from './run';
 
 /** Small pieces of dust, sunfire and stone, integrated in course space. */
@@ -16,6 +16,7 @@ export function trails(stage: Stage) {
     m.emissiveColor = m.diffuseColor.scale(i === 1 ? 0.26 : 1.28);
     stone.material = m;
     stone.isVisible = false;
+    freezeStatic([stone]);
     return Array.from({ length: few ? 8 : 42 }, () => ({
       m: stone.createInstance('chip'),
       x: 0,

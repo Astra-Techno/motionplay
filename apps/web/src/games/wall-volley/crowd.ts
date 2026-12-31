@@ -120,7 +120,10 @@ export function crowd(stage: Stage): { draw(clock: number, excite: number): void
   data.applyToMesh(mesh, true);
   mesh.hasVertexAlpha = false;
   mesh.isPickable = false;
-  mesh.alwaysSelectAsActiveMesh = true;
+  // One merged mesh of impostor cards, so frustum culling is one sphere
+  // test (the stage sweep sets the cheap strategy); the bounce stays well
+  // inside the bounds worked out here, so they need no per-frame sync.
+  mesh.doNotSyncBoundingInfo = true;
 
   const map = new Texture(
     stage.isLowDetail() ? crowdSmallUrl : crowdUrl,
@@ -159,9 +162,14 @@ export function crowd(stage: Stage): { draw(clock: number, excite: number): void
   mesh.updateVerticesData(VertexBuffer.UVKind, uvs);
 
   let last = 0;
+  // Animation LOD: on the lite tier the crowd moves at half rate — the same
+  // people in the same seats, half the vertex uploads. The mood hold below
+  // still sees the full elapsed time, so nobody flickers.
+  const step = stage.getTier?.() === 'lite' ? 1 / 30 : 0;
   return {
     /** `clock` in seconds; `excite` 0 to 1, as the game's big moments make it. */
     draw(clock, excite) {
+      if (step > 0 && clock - last < step) return;
       const dt = Math.max(0, clock - last);
       last = clock;
       let turned = false;

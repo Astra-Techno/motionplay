@@ -152,6 +152,7 @@ class Sheet {
     material.backFaceCulling = false;
     mesh.isPickable = false;
     mesh.freezeWorldMatrix();
+    mesh.doNotSyncBoundingInfo = true;
     return mesh;
   }
 }
@@ -256,7 +257,10 @@ export function hall(stage: Stage, look: HallLook | null) {
       data.applyToMesh(m);
       m.hasVertexAlpha = false;
       m.material = material;
+      // Baked light, never moves: frozen, so the stage sweep can also give
+      // these large static meshes occlusion culling on low/lite tiers.
       m.freezeWorldMatrix();
+      m.doNotSyncBoundingInfo = true;
       meshes.push(m);
       return m;
     };
@@ -304,6 +308,13 @@ export function hall(stage: Stage, look: HallLook | null) {
       cyan: upright('wv neon', 8.4, 4.2, 10.4, 0.12, 7.7, '#3fd8ff').material as StandardMaterial,
     };
   }
+
+  // The plain hall's pieces are placed by now and never move either.
+  for (const m of meshes)
+    if (!m.isWorldMatrixFrozen) {
+      m.freezeWorldMatrix();
+      m.doNotSyncBoundingInfo = true;
+    }
 
   // ---- With power to spare the varnish also mirrors what moves: ball, rings and player.
   let mirror: MirrorTexture | null = null;

@@ -5,7 +5,7 @@ import { Material } from '@babylonjs/core/Materials/material';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
-import type { Stage } from '@mp/game-kit';
+import { addDistanceLOD, lodTierScale, type Stage } from '@mp/game-kit';
 import landUrl from './art/land.bin?url';
 import rockUrl from './art/rock.webp';
 import mossUrl from './art/moss.webp';
@@ -80,6 +80,12 @@ export async function valley(stage: Stage, sky: Texture) {
     data.indices = part.indices;
     data.applyToMesh(m);
     m.hasVertexAlpha = part.kind === 'falls';
+    // Formal LOD on top of the near/far swap: far trees and falls drop out
+    // entirely once fog has them, sooner on weaker tiers. Land and water
+    // stay, so the gorge never opens a hole. On high the distance is past
+    // the furthest section, so the picture is unchanged.
+    if (part.level === 'far' && part.kind !== 'land' && part.kind !== 'water')
+      addDistanceLOD(m, null, 140 * lodTierScale(stage.getTier()));
     m.material = materials[part.kind];
     m.isPickable = false;
     m.setEnabled(false);
