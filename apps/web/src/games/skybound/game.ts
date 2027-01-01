@@ -1,6 +1,6 @@
 import { watch } from 'vue';
 import { createMoti, defineGame, exhibition, type BodyState } from '@mp/game-kit';
-import { Run, cameraDelay, type Entity, type Effect } from './run';
+import { Run, cameraDelay, resumeClear, type Entity, type Effect } from './run';
 import { world } from './world';
 import { easy, mode, party, partyRemembered, practice, who } from './mode';
 import { Demo } from './demo';
@@ -104,6 +104,15 @@ export default defineGame({
     let pausedMs = 0,
       awayMs = 0,
       tick = 0;
+    /** The round stood still: the way is made clear as soon as it counts down again. */
+    let wasPaused = false;
+    function resume() {
+      if (!wasPaused) return;
+      wasPaused = false;
+      // Not over the edge of a gap: that fall goes on as it began.
+      if (!r.hit) r.clearAhead(resumeClear);
+      view.draw(r, 0);
+    }
     const poke = () => idle.poke();
     /** While the party asks for a photo, a raised hand is the answer and starts no round. */
     let holding = false;
@@ -149,6 +158,7 @@ export default defineGame({
       report();
     }
     game.onRoundStart(() => {
+      wasPaused = false;
       idle.poke();
       partyState.attract = false;
       partyState.results = false;
@@ -165,6 +175,7 @@ export default defineGame({
       else if (m.type === 'jump') r.input('jump', late);
     });
     game.onFrame((ms, player) => {
+      resume();
       if (body && player.hint === 'ok') r.steer(player.sideways);
       const dt = ms * 0.001;
       r.advance(dt);
@@ -197,6 +208,8 @@ export default defineGame({
     game.onAnyFrame((ms, player) => {
       const dt = ms * 0.001;
       const phase = game.phase;
+      if (phase === 'paused') wasPaused = true;
+      else if (phase === 'countdown') resume();
       partyState.lite = game.stage.isLowDetail();
       partyState.hand = body && handUp(player);
       // The hand that said yes comes down before a hand can start the round.

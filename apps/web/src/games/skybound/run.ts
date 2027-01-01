@@ -39,6 +39,8 @@ export const partySpacing = 30;
 export const partyTopSpeed = 12.5;
 /** After a crash, obstacles this close ahead are taken away so the runner can restart. */
 const partyClear = 8;
+/** After a pause, nothing stands on the road for this many metres: time to find the way again. */
+export const resumeClear = 20;
 /** Easy, body play: a slower phone camera may report a move this late and still be counted. */
 export const easyMaxLate = 0.2;
 /** The remote clock removes the fastest path's delay, including some detection time.
@@ -303,6 +305,13 @@ export class Run {
       this.step(fixedStep);
     }
   }
+  /** Takes away what stands in the next `metres`; the coins stay. */
+  clearAhead(metres: number) {
+    for (let i = this.objects.length - 1; i >= 0; i--) {
+      const o = this.objects[i]!;
+      if (o.kind !== 'coin' && !o.taken && o.at < this.distance + metres) this.objects.splice(i, 1);
+    }
+  }
   private crash(object: Entity) {
     this.hit = object.kind as Hazard;
     this.hitTime = 0;
@@ -311,11 +320,7 @@ export class Run {
   }
   /** Easy and Party: the runner gets up after a crash, with the way ahead cleared. */
   private recover() {
-    for (let i = this.objects.length - 1; i >= 0; i--) {
-      const o = this.objects[i]!;
-      if (o.kind !== 'coin' && !o.taken && o.at < this.distance + partyClear)
-        this.objects.splice(i, 1);
-    }
+    this.clearAhead(partyClear);
     this.hit = null;
     this.hitTime = this.push = 0;
     this.y = this.vy = 0;

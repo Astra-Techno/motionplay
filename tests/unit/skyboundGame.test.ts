@@ -108,6 +108,25 @@ describe('Skybound in a hall', () => {
   });
 });
 
+describe('Skybound after a pause (G9)', () => {
+  it('goes on with a clear way ahead, and keeps the coins and the distance', async () => {
+    const g = await start();
+    g.play();
+    const ahead = () => drawn.objects.filter((o) => o.kind !== 'coin' && o.at > drawn.distance);
+    while (ahead()[0]!.at - drawn.distance > 6) g.run(20);
+    expect(g.run(3000, gone)).toBe('paused');
+    const at = drawn.distance;
+    while (g.r.getView().phase !== 'playing') g.run(20);
+    expect(drawn.distance).toBeCloseTo(at, 0);
+    expect(ahead()[0]!.at - drawn.distance).toBeGreaterThan(19);
+    expect(drawn.objects.some((o) => o.kind === 'coin')).toBe(true);
+    // One pause clears the way once.
+    const next = ahead()[0]!.at;
+    g.run(1000);
+    expect(ahead()[0]!.at).toBe(next);
+  });
+});
+
 describe('Skybound party evenings (G5)', () => {
   const round = { score: 100, metres: 90, coins: 1, stumbles: 0 };
   it('drops the old board and its photos at the first round after a long break', () => {
@@ -166,5 +185,3 @@ describe('Skybound asking for a photo (G4)', () => {
     await nextTick();
   });
 });
-void drawn!;
-void gone;
