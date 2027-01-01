@@ -180,6 +180,10 @@ invented ones (`clear` takes them out again). It runs only with `allow_http` and
 in `_test` or `_dev`, every page of the dashboard then says "Invented test data", and it is not packed for
 the hosting.
 
+With many people in it: `php server/bin/dev-speed.php fill` makes 20,000 customers and 500,000 events in an empty
+database of that kind, and `time http://127.0.0.1:8090/api/v1` measures what the dashboard and the apps ask for.
+What came out: [SERVER_SPEED.md](../../docs/account-growth-platform/SERVER_SPEED.md).
+
 Tests: a real database, whose name has to end in `_test` because it is **emptied**. They start the server,
 play visitors, the team and attackers, and send mail only to a pretended mail server:
 

@@ -30,7 +30,7 @@ Lists: `?page=1&per=50` gives `{"items":[...],"page":1,"per":50,"total":120}`.
 | | |
 | --- | --- |
 | `POST /auth/email/request` `{email, lang, link?}` | `{challenge, email, expiresIn, resendIn, digits:6}`. The same answer whether the address has an account or not. `503 mail_failed`, `503 mail_off`, `503 maintenance`. A second one within a minute: `429 rate_limited` with `retryAfter`. |
-| `POST /auth/email/verify` `{challenge, code, device?, campaign?}` | the **session answer**. `422 code_wrong` `{left}`, `410 code_expired`, `410 code_used`, `429 too_many_tries`, `403 suspended`, `403 registration_closed`. Only the installation that asked can finish: for another one the code is `code_expired`. |
+| `POST /auth/email/verify` `{challenge, code, device?, campaign?}` | the **session answer**. `422 code_wrong` `{left}` (0: this was the last try, only a new code helps), `410 code_expired`, `410 code_used`, `429 too_many_tries`, `403 suspended`, `403 registration_closed`. Only the installation that asked can finish: for another one the code is `code_expired`. |
 | `POST /auth/google/start` `{}` (app) | `{nonce, expiresIn}`: once, for this installation. `503 google_off`, `503 maintenance`. |
 | `POST /auth/google` `{idToken, device?, campaign?}` (app) | the session answer. `401 google_refused`. `409 prove_email` `{email, link}`: this address has to be proved with a code first; send `link` along with `/auth/email/request`. |
 | `GET /auth/google/web?return=<address>&install=<uuid>&lang=&campaign=` | sends the browser to Google (state, nonce, PKCE). `return` has to be an address of our own, a path or a whole one; anything else is `422 invalid`. Google not set up, or maintenance: back at once with `#signin=refused`. |

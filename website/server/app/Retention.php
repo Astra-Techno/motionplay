@@ -60,7 +60,8 @@ final class Retention
             'codes' => $gone('customer_challenges WHERE expires_at < ?', [Db::now(-DAY)]),
             // A copied token that comes back within this time still ends the session it was taken from.
             'tokens' => $gone('customer_tokens WHERE dead_at < ?', [Db::now(-30 * DAY)]),
-            'signIns' => $gone('customer_sessions WHERE ended_at < ? OR ends_at < ?', [Db::now(-90 * DAY), Db::now(-90 * DAY)]),
+            // One after the other: each has its own index, and a list without one is locked from end to end.
+            'signIns' => $gone('customer_sessions WHERE ended_at < ?', [Db::now(-90 * DAY)]) + $gone('customer_sessions WHERE ends_at < ?', [Db::now(-90 * DAY)]),
             'accountEvents' => $gone('customer_events WHERE created_at < ?', [gmdate('Y-m-d H:i:s', strtotime('-24 months'))]),
             // Also one that never got out: the privacy page says 90 days for all of them.
             'accountMails' => $gone("mails WHERE kind = 'account' AND created_at < ?", [Db::now(-90 * DAY)]),

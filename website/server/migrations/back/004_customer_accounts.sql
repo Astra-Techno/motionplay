@@ -1,7 +1,7 @@
 ALTER TABLE sessions DROP COLUMN step_at;
 ALTER TABLE users DROP COLUMN step_secret, DROP COLUMN step_last, DROP COLUMN step_spare;
 DELETE FROM mails WHERE customer_id IS NOT NULL;
-ALTER TABLE mails DROP FOREIGN KEY mails_customer, DROP KEY mails_customer, DROP COLUMN customer_id, DROP COLUMN html;
+ALTER TABLE mails DROP FOREIGN KEY mails_customer, DROP KEY mails_customer, DROP KEY mails_old, DROP KEY mails_kind, DROP COLUMN customer_id, DROP COLUMN html;
 DROP TABLE customer_deletions;
 DROP TABLE customer_events;
 DROP TABLE customer_tokens;

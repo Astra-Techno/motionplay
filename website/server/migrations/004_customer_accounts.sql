@@ -104,6 +104,7 @@ CREATE TABLE customer_sessions (
   KEY customer_sessions_customer (customer_id, ended_at),
   KEY customer_sessions_device (device_id, ended_at),
   KEY customer_sessions_end (ends_at),
+  KEY customer_sessions_ended (ended_at),
   CONSTRAINT customer_sessions_customer FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE CASCADE,
   CONSTRAINT customer_sessions_device FOREIGN KEY (device_id) REFERENCES customer_devices (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -125,7 +126,7 @@ CREATE TABLE customer_tokens (
   UNIQUE KEY customer_tokens_access (access_hash),
   KEY customer_tokens_session (session_id),
   KEY customer_tokens_parent (parent),
-  KEY customer_tokens_old (created_at),
+  KEY customer_tokens_dead (dead_at),
   CONSTRAINT customer_tokens_session FOREIGN KEY (session_id) REFERENCES customer_sessions (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -156,6 +157,8 @@ ALTER TABLE mails
   ADD COLUMN html MEDIUMTEXT NULL AFTER words,
   ADD COLUMN customer_id INT UNSIGNED NULL AFTER enquiry_id,
   ADD KEY mails_customer (customer_id),
+  ADD KEY mails_old (created_at),
+  ADD KEY mails_kind (kind, created_at),
   ADD CONSTRAINT mails_customer FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE CASCADE;
 
 -- The second step at the team's sign-in (a code from an app), needed for the customers' pages.

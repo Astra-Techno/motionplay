@@ -138,6 +138,8 @@ $run = static function (array $with, string $more = '') use ($folder, $accounts)
     return [$code, implode("\n", $said)];
 };
 same(1, $run(['allow_http' => false])[0], 'refused where the website is real');
+exec('SITE_CONFIG=' . escapeshellarg("$folder/dev.php") . ' ' . PHP_BINARY . ' ' . escapeshellarg(__DIR__ . '/../../bin/dev-speed.php') . ' fill 2>&1', $said, $code);
+same(1, $code, 'and so is the other helper, which fills in thousands');
 same(1, $run(['db' => ['name' => 'website'] + $accounts['db']])[0], 'refused for a database that is not a test one');
 $put(0, 'app_opened');
 same(1, $run([])[0], 'refused where figures are already');
@@ -151,3 +153,11 @@ same(0, $run([], 'clear')[0], 'taken out again');
 same([4, 0, 0], [$rows('customers'), $rows('usage_events'), $rows('usage_active')], 'the others stay');
 ok(!str_contains($owner->get('/admin/?p=figures')->body, 'Invented test data'), 'without the banner');
 Settings::forget();
+
+part('Quick with many people');
+// With few rows the database may read all of them anyway, so this looks only whether the way is there
+// (docs/account-growth-platform/SERVER_SPEED.md has the times with many).
+foreach (['customer_tokens' => ['dead_at'], 'customer_sessions' => ['ended_at', 'ends_at'], 'customer_challenges' => ['expires_at'], 'customer_events' => ['created_at'], 'mails' => ['created_at', 'kind'], 'usage_events' => ['day'], 'usage_active' => ['day'], 'usage_days' => ['metric']] as $table => $columns) {
+    $first = array_column(Db::rows('SELECT column_name AS c FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND seq_in_index = 1', [$table]), 'c');
+    same([], array_values(array_diff($columns, $first)), "what is looked for in $table has an index that begins with it");
+}

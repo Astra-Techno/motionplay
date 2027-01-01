@@ -128,8 +128,33 @@ final class Figures
 
     private static function active(string $kind, string $from, string $to): ?int
     {
-        return self::heardOf($from, $to)
-            ? (int) Db::value('SELECT COUNT(DISTINCT who) FROM usage_active WHERE who_kind = ? AND day BETWEEN ? AND ?', [$kind, $from, $to]) : null;
+        return self::heardOf($from, $to) ? self::seen($kind, $from, $to)['of'] : null;
+    }
+
+    /**
+     * How many different ones were there in this time, and how many of them on a day after their first.
+     * @return array{of:int,back:int}
+     */
+    private static function seen(string $kind, string $from, string $to): array
+    {
+        return self::once("seen $kind $from $to", static function () use ($kind, $from, $to): array {
+            // Left to itself the database reads every day of this kind, also for one week (SERVER_SPEED.md).
+            $index = self::shift($from, 90) > $to ? 'USE INDEX (PRIMARY)' : '';
+            $r = Db::row(
+                "SELECT COUNT(DISTINCT who) AS n, COUNT(DISTINCT CASE WHEN day > first_day THEN who END) AS back FROM usage_active $index WHERE who_kind = ? AND day BETWEEN ? AND ?",
+                [$kind, $from, $to],
+            );
+            return ['of' => (int) $r['n'], 'back' => (int) $r['back']];
+        });
+    }
+
+    /** @var array<string,mixed>|null answers that one page needs more than once; null: nothing is kept */
+    private static ?array $kept = null;
+
+    /** @template T @param callable():T $work @return T */
+    private static function once(string $name, callable $work): mixed
+    {
+        return self::$kept === null ? $work() : self::$kept[$name] ??= $work();
     }
 
     /** Was anybody active at all in this time, and are its lists still there? */
@@ -159,11 +184,8 @@ final class Figures
         if (!self::heardOf($from, $to)) {
             return null;
         }
-        $of = (int) self::active($kind, $from, $to);
-        return $of === 0 ? null : ['of' => $of, 'back' => (int) Db::value(
-            'SELECT COUNT(DISTINCT who) FROM usage_active WHERE who_kind = ? AND day BETWEEN ? AND ? AND day > first_day',
-            [$kind, $from, $to],
-        )];
+        $seen = self::seen($kind, $from, $to);
+        return $seen['of'] === 0 ? null : $seen;
     }
 
     /** @return array{back:int,of:int}|null */
@@ -210,15 +232,16 @@ final class Figures
             return null;
         }
         $out = [];
-        foreach (Db::rows(
-            "SELECT a.$column AS what, a.who_kind, COUNT(*) AS n FROM usage_active a
+        // For versions and kinds together: this is the longest way of all.
+        foreach (self::once("last $from $to", static fn(): array => Db::rows(
+            'SELECT a.app_version, a.device_kind, a.who_kind, COUNT(*) AS n FROM usage_active a
              JOIN (SELECT who_kind, who, MAX(day) AS day FROM usage_active WHERE day BETWEEN ? AND ? GROUP BY who_kind, who) l
                ON l.who_kind = a.who_kind AND l.who = a.who AND l.day = a.day
-             GROUP BY a.$column, a.who_kind",
+             GROUP BY a.app_version, a.device_kind, a.who_kind ORDER BY a.app_version, a.device_kind',
             [$from, $to],
-        ) as $r) {
-            $out[$r['what']] ??= ['customer' => 0, 'install' => 0];
-            $out[$r['what']][$r['who_kind']] = (int) $r['n'];
+        )) as $r) {
+            $out[$r[$column]] ??= ['customer' => 0, 'install' => 0];
+            $out[$r[$column]][$r['who_kind']] += (int) $r['n'];
         }
         return $out;
     }
@@ -372,6 +395,17 @@ final class Figures
     {
         // What came in since the last tidying up is added to the sums first.
         Usage::settle();
+        self::$kept = [];
+        try {
+            return self::page($from, $to);
+        } finally {
+            self::$kept = null;
+        }
+    }
+
+    /** @return array<string,mixed> */
+    private static function page(string $from, string $to): array
+    {
         $retention = [];
         foreach (['customer', 'install'] as $kind) {
             foreach ([1, 7, 30] as $after) {

@@ -42,7 +42,8 @@ CREATE TABLE usage_days (
   metric VARCHAR(30) CHARACTER SET ascii NOT NULL,
   part VARCHAR(40) CHARACTER SET ascii NOT NULL DEFAULT '',
   amount BIGINT NOT NULL,
-  PRIMARY KEY (day, metric, part)
+  PRIMARY KEY (day, metric, part),
+  KEY usage_days_metric (metric, day)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE announcements (

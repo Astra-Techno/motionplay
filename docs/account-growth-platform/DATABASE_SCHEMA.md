@@ -47,6 +47,7 @@ MySQL 5.7 or newer, or MariaDB 10.3 or newer. InnoDB, `utf8mb4`. All times are U
 | --- | --- | --- |
 | `mails` | `html` | the designed version beside the plain one |
 | `mails` | `customer_id` | whose account it is about; the mail goes with the customer |
+| `mails` | indexes on `created_at` and on `(kind, created_at)` | deleting old mails without reading all of them ([SERVER_SPEED.md](SERVER_SPEED.md)) |
 | `users` | `step_secret`, `step_last`, `step_spare` | the second step of somebody in the team |
 | `sessions` | `step_at` | when it was done in this session |
 
