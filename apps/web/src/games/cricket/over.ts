@@ -81,6 +81,9 @@ const quickEveryMs = 160;
 /** A ball never waits longer than this for a slow camera, and never forgives more. */
 const waitMost = 700;
 const forgiveMost = 170;
+/** With help every swing may be this much farther off (ms), and a touched ball has this much power. */
+const helpMs = 90;
+const helpPower = 0.3;
 
 export type Phase = 'wait' | 'runup' | 'flight' | 'shot' | 'past' | 'done';
 
@@ -111,6 +114,10 @@ export class Over {
   side: BodySide;
   pace: Pace;
   shot: Shot | null = null;
+  /** Balls in this test; Infinity for practice. */
+  readonly balls: number;
+  /** See `helpMs`. */
+  readonly assist: boolean;
   /** How old the camera's readings are when they show, and how far apart: 0 for a quick one. */
   camera: CameraPace = { ageMs: 0, everyMs: 0 };
   private waitMs = 0;
@@ -136,18 +143,26 @@ export class Over {
   private wide: (Pick<BallResult, 'path' | 'power' | 'stroke'> & { raw: number }) | null = null;
 
   constructor(
-    options: { side?: BodySide; pace?: Pace; delay?: number } = {},
+    options: {
+      side?: BodySide;
+      pace?: Pace;
+      delay?: number;
+      balls?: number;
+      assist?: boolean;
+    } = {},
     private readonly events: OverEvents = {},
   ) {
     this.side = options.side ?? 'right';
     this.pace = options.pace ?? 'medium';
     this.delay = options.delay ?? delayStart;
+    this.balls = options.balls ?? ballsInTest;
+    this.assist = options.assist ?? false;
   }
 
   /** The ball being bowled or just decided, 1 to 6. */
   get number(): number {
     const decided = this.phase === 'shot' || this.phase === 'past' || this.phase === 'done';
-    return Math.min(ballsInTest, this.results.length + (decided ? 0 : 1));
+    return Math.min(this.balls, this.results.length + (decided ? 0 : 1));
   }
   get runs(): number {
     return this.results.reduce((sum, r) => sum + r.runs, 0);
@@ -183,7 +198,8 @@ export class Over {
   }
   /** The moment of a swing is only known to about half the time between two readings. */
   private get forgiveMs(): number {
-    return clamp((this.camera.everyMs - quickEveryMs) / 2, 0, forgiveMost);
+    const slow = clamp((this.camera.everyMs - quickEveryMs) / 2, 0, forgiveMost);
+    return slow + (this.assist ? helpMs : 0);
   }
 
   /** How far off a swing was, as far as this camera can tell. */
@@ -213,7 +229,7 @@ export class Over {
         break;
       case 'shot':
       case 'past':
-        if (this.age >= cardMs) this.enter(this.results.length >= ballsInTest ? 'done' : 'runup');
+        if (this.age >= cardMs) this.enter(this.results.length >= this.balls ? 'done' : 'runup');
         break;
     }
   }
@@ -306,7 +322,7 @@ export class Over {
 
   private meet(s: SwingIn): void {
     const raw = s.at - this.arrival;
-    const power = s.power();
+    const power = Math.max(s.power(), this.assist ? helpPower : 0);
     const from = this.ballIn(0);
     const stroke = this.playing;
     const { verdict, runs, shot } = play(this.offOf(raw), power, from, this.side, stroke);

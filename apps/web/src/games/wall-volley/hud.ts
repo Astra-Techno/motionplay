@@ -5,6 +5,7 @@ import type { CheckStep } from './bodyCheck';
 import type { Lesson } from './practice';
 import type { Move } from './coach';
 import type { VoiceStatus } from './speaker';
+import type { Way } from './play';
 
 /** What the overlay shows. The game writes it every frame; Vue only redraws what changed. */
 export const hud = reactive({
@@ -13,8 +14,12 @@ export const hud = reactive({
   rally: 0,
   best: 0,
   lives: 3,
-  /** Seconds left in the round. */
-  left: 0,
+  /** Seconds left in the round; null without an end. */
+  left: 0 as number | null,
+  /** How the round on the screen is played. */
+  way: 'rally' as Way,
+  /** A word about the arms, for a moment. */
+  arms: null as 'useLeft' | 'useRight' | 'rest' | null,
   cueShot: null as Shot | null,
   cueMove: null as 'left' | 'right' | null,
   cueNow: false,
@@ -61,23 +66,25 @@ export const actions = {
   practise: (): void => {},
   /** Ends the body check or the practice, or the dance. */
   skipPractice: (): void => {},
+  /** Ends a practice that has no end of its own. */
+  stopFree: (): void => {},
   /** Asks the current player's name out loud. */
   askName: (): void => {},
   /** Says a line in the voice that was just chosen, so it can be heard. */
   tryVoice: (): void => {},
 };
 
-const bestKey = 'wallvolley.rally.v1';
-export function loadBest(): number {
+/** The best rally under one of the keys of `play.ts`. */
+export function loadBest(key: string): number {
   try {
-    return Math.max(0, Math.floor(Number(localStorage.getItem(bestKey)) || 0));
+    return Math.max(0, Math.floor(Number(localStorage.getItem(key)) || 0));
   } catch {
     return 0;
   }
 }
-export function saveBest(rally: number): void {
+export function saveBest(key: string, rally: number): void {
   try {
-    localStorage.setItem(bestKey, String(rally));
+    localStorage.setItem(key, String(rally));
   } catch {
     /* Without storage the best is kept for this visit only. */
   }

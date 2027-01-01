@@ -4,10 +4,13 @@ import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Six Ball Challenge',
   category: 'gaming',
+  // True everywhere, also in a hall where no bat is allowed; the game's own title says more.
   description:
-    'Cricket in your room: hold a light bat, a stick or nothing at all, and swing as the ring closes.',
+    'Cricket in your room: empty hands are enough. Swing as the ring closes on the ball.',
+  descriptionTa: 'உங்கள் அறையில் கிரிக்கெட்: கையில் எதுவும் வேண்டாம். வளையம் பந்தின் மேல் சுருங்கும்போது வீசுங்கள்.',
   // The player stands side-on and swings a bat, real or imaginary.
   batting: true,
+  levels: ['easy', 'normal', 'advanced', 'adaptive'],
   autoResume: true,
   // Played in halls and at parties: people stand behind the player and wave.
   crowd: true,

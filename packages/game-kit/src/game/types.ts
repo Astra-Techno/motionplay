@@ -10,7 +10,9 @@ import type {
 import type { Stage } from '../stage/createStage';
 import type { Studio } from '../studio/studio';
 import type { PlayerRecordsInfo } from '../store/players';
+import type { PlayLevel, PlayStyle } from '../player/style';
 import type { Band } from './band';
+import type { RoundResult } from './report';
 
 export type GameCategory = 'gaming' | 'learning' | 'entertainment' | 'relaxation';
 
@@ -77,6 +79,8 @@ export interface GameInfo {
    * "Forget all players" and the clean-up of old evenings reach it (see `store/players.ts`).
    */
   readonly players?: PlayerRecordsInfo;
+  /** The shared words for how hard, as far as this game knows them (see `game.style`). */
+  readonly levels?: readonly PlayLevel[];
   /** The menu opens with this game. */
   readonly featured?: boolean;
 }
@@ -181,6 +185,17 @@ export interface Game {
   addScore(points: number): void;
   /** Games with `batting`: the hand the player bats with; null lets their stance decide. */
   setBattingSide(side: BodySide | null): void;
+  /**
+   * How they want to play: how hard, and what their body should not have to do. Reactive. Read it
+   * when a round starts; each game maps the words to its own numbers, and scores of different
+   * levels never share a best list.
+   */
+  readonly style: Readonly<PlayStyle>;
+  /**
+   * What the round came to, once, when it is over (in `onRoundEnd`). Numbers only, nothing about
+   * who played. A round that is taken away while it runs is reported by the kit as `left`.
+   */
+  report(result: RoundResult): void;
   /** Ends the round now; also ends a paused round (for example when the player walked away). */
   finish(): void;
   /**

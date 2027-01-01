@@ -6,13 +6,13 @@ Made by `npm run voice:manifest` from the games' own lines. Do not edit it by ha
 
 | Game | English | Tamil | Recorded |
 | --- | --- | --- | --- |
-| Brain Jump | 333 | 281 | 0 |
-| Wall Volley | 48 | 48 | 0 |
-| Six Ball Challenge | 6 | 6 | 0 |
-| Dance Twin | 7 | 7 | 0 |
-| Skybound | 7 | 7 | 0 |
+| Brain Jump | 355 | 303 | 0 |
+| Wall Volley | 52 | 52 | 0 |
+| Six Ball Challenge | 11 | 11 | 0 |
+| Dance Twin | 10 | 10 | 0 |
+| Skybound | 10 | 10 | 0 |
 | Paint Your World | 49 | 49 | 0 |
-| **Together** | 450 | 398 | 0 |
+| **Together** | 487 | 435 | 0 |
 
 ## How to record
 
@@ -63,6 +63,36 @@ Folder: `apps/web/src/games/brain-jump/art/voice/<en or ta>/`
 | `hint_animals` | Tamil | கிட்ட வந்துட்ட! இதையே கண்டுபிடி! | `ta/hint_animals.mp3` | encouraging | native speaker and teacher | no |
 | `hint_objects` | English | Almost! Look, find this one! | `en/hint_objects.mp3` | encouraging | no | no |
 | `hint_objects` | Tamil | கிட்ட வந்துட்ட! இதையே கண்டுபிடி! | `ta/hint_objects.mp3` | encouraging | native speaker and teacher | no |
+| `hint_puzzles` | English | Almost! Look once more! | `en/hint_puzzles.mp3` | encouraging | no | no |
+| `hint_puzzles` | Tamil | கிட்ட வந்துட்ட! இன்னொரு தடவை பாரு! | `ta/hint_puzzles.mp3` | encouraging | native speaker and teacher | no |
+| `hint_memory` | English | Almost! Look, here they are! | `en/hint_memory.mp3` | encouraging | no | no |
+| `hint_memory` | Tamil | கிட்ட வந்துட்ட! இதோ பாரு! | `ta/hint_memory.mp3` | encouraging | native speaker and teacher | no |
+| `next_one` | English | What comes next? | `en/next_one.mp3` | warm | no | no |
+| `next_one` | Tamil | அடுத்து என்ன வரும்? | `ta/next_one.mp3` | warm | native speaker | no |
+| `yes_next` | English | Yes! That one comes next! | `en/yes_next.mp3` | excited | no | no |
+| `yes_next` | Tamil | ஆமா! அடுத்து அது தான் வரும்! | `ta/yes_next.mp3` | excited | native speaker and teacher | no |
+| `odd_one` | English | Which one does not belong? | `en/odd_one.mp3` | warm | no | no |
+| `odd_one` | Tamil | கூட்டத்தில் சேராதது எது? | `ta/odd_one.mp3` | warm | native speaker | no |
+| `odd_food` | English | Yes! The other two are food! | `en/odd_food.mp3` | warm | no | no |
+| `odd_food` | Tamil | ஆமா! மத்த ரெண்டும் சாப்பிடுறது! | `ta/odd_food.mp3` | warm | native speaker | no |
+| `odd_animals` | English | Yes! The other two are animals! | `en/odd_animals.mp3` | warm | no | no |
+| `odd_animals` | Tamil | ஆமா! மத்த ரெண்டும் விலங்குகள்! | `ta/odd_animals.mp3` | warm | native speaker | no |
+| `odd_home` | English | Yes! The other two are things at home! | `en/odd_home.mp3` | warm | no | no |
+| `odd_home` | Tamil | ஆமா! மத்த ரெண்டும் வீட்டு பொருள்கள்! | `ta/odd_home.mp3` | warm | native speaker | no |
+| `odd_wings` | English | Yes! The other two have wings! | `en/odd_wings.mp3` | warm | no | no |
+| `odd_wings` | Tamil | ஆமா! மத்த ரெண்டுக்கும் இறக்கை இருக்கு! | `ta/odd_wings.mp3` | warm | native speaker | no |
+| `odd_wheels` | English | Yes! The other two have wheels! | `en/odd_wheels.mp3` | warm | no | no |
+| `odd_wheels` | Tamil | ஆமா! மத்த ரெண்டுக்கும் சக்கரம் இருக்கு! | `ta/odd_wheels.mp3` | warm | native speaker | no |
+| `odd_ground` | English | Yes! The other two grow under the ground! | `en/odd_ground.mp3` | warm | no | no |
+| `odd_ground` | Tamil | ஆமா! மத்த ரெண்டும் மண்ணுக்கு அடியில விளையும்! | `ta/odd_ground.mp3` | warm | native speaker | no |
+| `odd_legs` | English | Yes! The other two have four legs! | `en/odd_legs.mp3` | warm | no | no |
+| `odd_legs` | Tamil | ஆமா! மத்த ரெண்டுக்கும் நாலு கால்! | `ta/odd_legs.mp3` | warm | native speaker | no |
+| `look` | English | Look well, and remember! | `en/look.mp3` | warm | no | no |
+| `look` | Tamil | நல்லா பாரு, ஞாபகம் வெச்சுக்கோ! | `ta/look.mp3` | warm | native speaker | no |
+| `where_was` | English | Where was this one? | `en/where_was.mp3` | warm | no | no |
+| `where_was` | Tamil | இது எங்க இருந்துச்சு? | `ta/where_was.mp3` | warm | native speaker | no |
+| `yes_memory` | English | Yes! You remembered! | `en/yes_memory.mp3` | excited | no | no |
+| `yes_memory` | Tamil | ஆமா! உனக்கு ஞாபகம் இருக்கு! | `ta/yes_memory.mp3` | excited | native speaker and teacher | no |
 | `yes` | English | Yes! | `en/yes.mp3` | excited | no | no |
 | `yes` | Tamil | ஆமா! | `ta/yes.mp3` | excited | native speaker | no |
 | `find_number` | English | Now find that number! | `en/find_number.mp3` | curious | no | no |
@@ -87,6 +117,8 @@ Folder: `apps/web/src/games/brain-jump/art/voice/<en or ta>/`
 | `away` | Tamil | எங்க போயிட்ட? திரும்பி வா! | `ta/away.mp3` | warm | native speaker | no |
 | `done` | English | Well done! You answered all five! | `en/done.mp3` | excited | no | no |
 | `done` | Tamil | அருமை! அஞ்சுக்கும் பதில் சொல்லிட்ட! | `ta/done.mp3` | excited | native speaker | no |
+| `done_ten` | English | Well done! You answered all ten! | `en/done_ten.mp3` | excited | no | no |
+| `done_ten` | Tamil | அருமை! பத்துக்கும் பதில் சொல்லிட்ட! | `ta/done_ten.mp3` | excited | native speaker | no |
 | `next` | English | Who wants to play next? | `en/next.mp3` | warm | no | no |
 | `next` | Tamil | அடுத்து யாரு விளையாட போறீங்க? | `ta/next.mp3` | warm | native speaker | no |
 | `tell_n1` | English | This is one! | `en/tell_n1.mp3` | calm | no | no |
@@ -445,6 +477,18 @@ Folder: `apps/web/src/games/brain-jump/art/voice/<en or ta>/`
 | `ask_longsides` | Tamil | ரெண்டு நீளமான பக்கம், ரெண்டு சின்ன பக்கம். எது? | `ta/ask_longsides.mp3` | curious | native speaker and teacher | no |
 | `yes_longsides` | English | Yes! That is a rectangle! | `en/yes_longsides.mp3` | excited | no | no |
 | `yes_longsides` | Tamil | ஆமா! அது தான் செவ்வகம்! | `ta/yes_longsides.mp3` | excited | native speaker and teacher | no |
+| `ask_moon` | English | Find the moon! | `en/ask_moon.mp3` | curious | no | no |
+| `ask_moon` | Tamil | நிலா எங்க இருக்கு? | `ta/ask_moon.mp3` | curious | native speaker and teacher | no |
+| `yes_moon` | English | Yes! The moon, up in the sky! | `en/yes_moon.mp3` | excited | no | no |
+| `yes_moon` | Tamil | ஆமா! வானத்துல இருக்குற நிலா! | `ta/yes_moon.mp3` | excited | native speaker and teacher | no |
+| `ask_diamond` | English | Find the diamond! | `en/ask_diamond.mp3` | curious | no | no |
+| `ask_diamond` | Tamil | சாய்சதுரம் எங்க இருக்கு? | `ta/ask_diamond.mp3` | curious | native speaker and teacher | no |
+| `yes_diamond` | English | Yes! A diamond, like a kite! | `en/yes_diamond.mp3` | excited | no | no |
+| `yes_diamond` | Tamil | ஆமா! சாய்சதுரம், பட்டம் மாதிரி! | `ta/yes_diamond.mp3` | excited | native speaker and teacher | no |
+| `ask_pentagon` | English | Which shape has five sides? | `en/ask_pentagon.mp3` | curious | no | no |
+| `ask_pentagon` | Tamil | அஞ்சு பக்கம் இருக்குற வடிவம் எது? | `ta/ask_pentagon.mp3` | curious | native speaker and teacher | no |
+| `yes_pentagon` | English | Yes! Five sides, a pentagon! | `en/yes_pentagon.mp3` | excited | no | no |
+| `yes_pentagon` | Tamil | ஆமா! அஞ்சு பக்கம், ஐங்கோணம்! | `ta/yes_pentagon.mp3` | excited | native speaker and teacher | no |
 | `tell_colourred` | English | Red, like a tomato! | `en/tell_colourred.mp3` | calm | no | no |
 | `tell_colourred` | Tamil | சிவப்பு, தக்காளி மாதிரி! | `ta/tell_colourred.mp3` | calm | native speaker and teacher | no |
 | `tell_colouryellow` | English | Yellow, like a banana! | `en/tell_colouryellow.mp3` | calm | no | no |
@@ -720,6 +764,14 @@ Folder: `apps/web/src/games/wall-volley/art/voice/<en or ta>/`
 | `faster` | Tamil | இப்போ வேகமா! | `ta/faster.mp3` | excited | native speaker | no |
 | `best` | English | New best rally! | `en/best.mp3` | excited | no | no |
 | `best` | Tamil | புது சாதனை! | `ta/best.mp3` | excited | native speaker | no |
+| `useLeft` | English | Now your left arm! | `en/useLeft.mp3` | warm | no | no |
+| `useLeft` | Tamil | இப்போ இடது கை! | `ta/useLeft.mp3` | warm | native speaker | no |
+| `useRight` | English | Now your right arm! | `en/useRight.mp3` | warm | no | no |
+| `useRight` | Tamil | இப்போ வலது கை! | `ta/useRight.mp3` | warm | native speaker | no |
+| `restArms` | English | Let your arms hang for a moment! | `en/restArms.mp3` | warm | no | no |
+| `restArms` | Tamil | கொஞ்சம் கைய தொங்க விடுங்க! | `ta/restArms.mp3` | warm | native speaker | no |
+| `quickGo` | English | As many hits as you can! | `en/quickGo.mp3` | warm | no | no |
+| `quickGo` | Tamil | எவ்ளோ முடியுமோ அவ்ளோ அடிங்க! | `ta/quickGo.mp3` | warm | native speaker | no |
 | `miss` | English | No problem, next ball! | `en/miss.mp3` | encouraging | no | no |
 | `miss` | Tamil | பரவாயில்ல, அடுத்த பந்து! | `ta/miss.mp3` | encouraging | native speaker | no |
 | `lastLife` | English | Last chance! Watch the ball! | `en/lastLife.mp3` | encouraging | no | no |
@@ -773,6 +825,16 @@ Folder: `apps/web/src/games/cricket/art/voice/<en or ta>/`
 | `start` | Tamil | ஆறு பந்து. உங்க திறமையை காட்டுங்க! | `ta/start.mp3` | excited | native speaker | no |
 | `lastBall` | English | Last ball! Give it everything! | `en/lastBall.mp3` | excited | no | no |
 | `lastBall` | Tamil | கடைசி பந்து! முழு பலத்தோட அடிங்க! | `ta/lastBall.mp3` | excited | native speaker | no |
+| `practice` | English | Practice time! Swing as often as you like! | `en/practice.mp3` | warm | no | no |
+| `practice` | Tamil | பயிற்சி நேரம்! எத்தனை தடவை வேணும்னாலும் அடிங்க! | `ta/practice.mp3` | warm | native speaker | no |
+| `chase` | English | The other team has batted. Now it is you! | `en/chase.mp3` | excited | no | no |
+| `chase` | Tamil | அந்த அணி ஆடி முடிச்சாச்சு. இப்போ நீங்க! | `ta/chase.mp3` | excited | native speaker | no |
+| `won` | English | You won! What a finish! | `en/won.mp3` | excited | no | no |
+| `won` | Tamil | ஜெயிச்சுட்டீங்க! என்ன ஒரு முடிவு! | `ta/won.mp3` | excited | native speaker | no |
+| `lost` | English | So close! Next time they are yours! | `en/lost.mp3` | encouraging | no | no |
+| `lost` | Tamil | கொஞ்சத்துல போச்சு! அடுத்த தடவை ஜெயிப்பீங்க! | `ta/lost.mp3` | encouraging | native speaker | no |
+| `cupWon` | English | The cup is yours! | `en/cupWon.mp3` | excited | no | no |
+| `cupWon` | Tamil | கோப்பை உங்களுக்கே! | `ta/cupWon.mp3` | excited | native speaker | no |
 | `done` | English | Well played! Who is next? | `en/done.mp3` | warm | no | no |
 | `done` | Tamil | நல்லா ஆடினீங்க! அடுத்து யாரு? | `ta/done.mp3` | warm | native speaker | no |
 
@@ -794,6 +856,12 @@ Folder: `apps/web/src/games/dance-twin/art/voice/<en or ta>/`
 | `star` | Tamil | செம ஆட்டம்! கலக்கிட்டீங்க! | `ta/star.mp3` | excited | native speaker | no |
 | `move` | English | Come on, move your arms! | `en/move.mp3` | encouraging | no | no |
 | `move` | Tamil | வாங்க, கையை ஆட்டுங்க! | `ta/move.mp3` | encouraging | native speaker | no |
+| `follow` | English | Follow me! | `en/follow.mp3` | excited | no | no |
+| `follow` | Tamil | என்னை பார்த்து ஆடுங்க! | `ta/follow.mp3` | excited | native speaker | no |
+| `like` | English | Yes, just like that! | `en/like.mp3` | encouraging | no | no |
+| `like` | Tamil | ஆமா, அப்படித்தான்! | `ta/like.mp3` | encouraging | native speaker | no |
+| `arms` | English | Look at my arms! | `en/arms.mp3` | encouraging | no | no |
+| `arms` | Tamil | என் கையை பாருங்க! | `ta/arms.mp3` | encouraging | native speaker | no |
 | `done` | English | That was fun! Dance again? | `en/done.mp3` | warm | no | no |
 | `done` | Tamil | ரொம்ப ஜாலியா இருந்துச்சு! மறுபடி ஆடலாமா? | `ta/done.mp3` | warm | native speaker | no |
 
@@ -815,6 +883,12 @@ Folder: `apps/web/src/games/skybound/art/voice/<en or ta>/`
 | `crash` | Tamil | அய்யோ! கொஞ்சத்துல போச்சு! | `ta/crash.mp3` | funny | native speaker | no |
 | `best` | English | A new best! Super! | `en/best.mp3` | excited | no | no |
 | `best` | Tamil | புது சாதனை! சூப்பர்! | `ta/best.mp3` | excited | native speaker | no |
+| `checkpoint` | English | Up again! We go on from the last mark! | `en/checkpoint.mp3` | encouraging | no | no |
+| `checkpoint` | Tamil | எழுந்திருங்க! கடைசி அடையாளத்துல இருந்து போவோம்! | `ta/checkpoint.mp3` | encouraging | native speaker | no |
+| `mission` | English | You did it! Goal reached! | `en/mission.mp3` | excited | no | no |
+| `mission` | Tamil | சாதிச்சுட்டீங்க! இலக்கு முடிஞ்சது! | `ta/mission.mp3` | excited | native speaker | no |
+| `noJumpSeen` | English | I did not see a jump! Both feet off the floor! | `en/noJumpSeen.mp3` | funny | no | no |
+| `noJumpSeen` | Tamil | குதிச்சது தெரியலையே! ரெண்டு காலும் மேல வரணும்! | `ta/noJumpSeen.mp3` | funny | native speaker | no |
 | `again` | English | Good run! Once more? | `en/again.mp3` | warm | no | no |
 | `again` | Tamil | நல்லா ஓடினீங்க! இன்னொரு தடவை? | `ta/again.mp3` | warm | native speaker | no |
 

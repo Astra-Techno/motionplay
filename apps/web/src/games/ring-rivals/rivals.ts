@@ -1,4 +1,6 @@
 /** The four robots: how they look on the menu and how they fight. Pure. */
+import type { PlayLevel, PlayStyle } from '@mp/game-kit';
+
 export const RIVALS = ['tinker', 'volt', 'anvil', 'crown'] as const;
 export type RivalId = (typeof RIVALS)[number];
 
@@ -15,7 +17,6 @@ export const answerTo: Readonly<Record<Blow, Answer>> = {
 export interface Rival {
   readonly id: RivalId;
   readonly name: string;
-  readonly line: string;
   readonly colour: string;
   /** 1 to 4, shown as dots. */
   readonly level: number;
@@ -39,7 +40,6 @@ export const rivals: Readonly<Record<RivalId, Rival>> = {
   tinker: {
     id: 'tinker',
     name: 'Tinker',
-    line: 'Slow and friendly. Learn the moves here.',
     colour: '#2fc4b4',
     level: 1,
     energy: 130,
@@ -54,7 +54,6 @@ export const rivals: Readonly<Record<RivalId, Rival>> = {
   volt: {
     id: 'volt',
     name: 'Volt',
-    line: 'Quick hooks, sometimes two in a row.',
     colour: '#a6ec2f',
     level: 2,
     energy: 190,
@@ -69,7 +68,6 @@ export const rivals: Readonly<Record<RivalId, Rival>> = {
   anvil: {
     id: 'anvil',
     name: 'Anvil',
-    line: 'Heavy hands. Let it swing, then hit.',
     colour: '#ff7a2e',
     level: 3,
     energy: 260,
@@ -84,7 +82,6 @@ export const rivals: Readonly<Record<RivalId, Rival>> = {
   crown: {
     id: 'crown',
     name: 'Crown',
-    line: 'The champion. It also sweeps low: jump!',
     colour: '#a77bff',
     level: 4,
     energy: 270,
@@ -97,5 +94,40 @@ export const rivals: Readonly<Record<RivalId, Rival>> = {
     blows: { hook: 2, straight: 2, sweep: 1 },
   },
 };
+
+/** The shared words for how hard: each robot is a step of its own. */
+const levelRival: Readonly<Record<PlayLevel, RivalId>> = {
+  easy: 'tinker',
+  normal: 'volt',
+  advanced: 'anvil',
+  // Starts easy; after a win the next robot is offered.
+  adaptive: 'tinker',
+};
+export const rivalFor = (level: PlayLevel | null): RivalId => levelRival[level ?? 'easy'];
+export const levelOf = (id: RivalId): PlayLevel =>
+  id === 'tinker' ? 'easy' : id === 'volt' ? 'normal' : 'advanced';
+
+type Wishes = Pick<PlayStyle, 'noJump' | 'noSquat' | 'seated' | 'slower' | 'longerWindows'>;
+/**
+ * The robot as this player wants it: no blow that asks for a move they leave out, and more time.
+ * `null` when it fights as always. What is left out is not replaced by something harder.
+ */
+export function suited(rival: Rival, wishes: Wishes): Rival | null {
+  const noJump = wishes.noJump || wishes.seated;
+  const noSquat = wishes.noSquat || wishes.seated;
+  const sweep = noJump ? 0 : rival.blows.sweep;
+  const hook = noSquat ? 0 : rival.blows.hook;
+  const calm = wishes.slower ? 1.35 : 1;
+  const longer = (wishes.longerWindows ? 1.3 : 1) * (wishes.slower ? 1.15 : 1);
+  if (sweep === rival.blows.sweep && hook === rival.blows.hook && calm === 1 && longer === 1)
+    return null;
+  return {
+    ...rival,
+    blows: { ...rival.blows, sweep, hook },
+    rest: [rival.rest[0] * calm, rival.rest[1] * calm],
+    windup: rival.windup * longer,
+    open: rival.open * longer,
+  };
+}
 
 export const nextRival = (id: RivalId): RivalId | null => RIVALS[RIVALS.indexOf(id) + 1] ?? null;

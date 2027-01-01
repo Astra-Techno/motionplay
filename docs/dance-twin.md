@@ -6,6 +6,7 @@ The guest dances and a cartoon twin on the TV copies them like a mirror, turns, 
 
 - Title: the twin dances its own steps until somebody stands in front of the camera. Raise a hand, 3-2-1, and dance for 41 seconds (20 bars of the music).
 - Dancing lights three arches on the stage, one star each. About 20 seconds of lively dancing light all three; standing still lights none. The livelier the dance, the more instruments play.
+- **Or a dance to join in with** (`routines.ts`): three short ones, picked beside the start button. The twin shows every move and counts it; a move counts when both arms come close to it for a moment, on either side. The arches light with the moves that were joined.
 - A guest who leaves pauses the round; the twin waves them back, and it goes on by itself.
 - Results stay until 12 seconds after the guest has gone, then the title comes back.
 - Outfit (9), hair (3), hair colour (7) and skin (5) are picked with the remote before or after a round. Only this choice of colours is stored, on the device; nothing about the guest is.

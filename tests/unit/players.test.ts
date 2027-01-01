@@ -34,6 +34,7 @@ function playTonight(): void {
   turns.keepProfile('Meena', { pace: 6 });
   turns.keepProfile('', { pace: 6 });
   turns.recordTurn(9, 90);
+  party.setPhotosOn(true); // off until a grown-up at the stall wants them
   party.setPlayer('Karthik');
   party.setPhoto(PHOTO);
   party.recordRound({ score: 70, metres: 400, coins: 3, stumbles: 0 });

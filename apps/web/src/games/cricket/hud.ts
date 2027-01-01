@@ -1,6 +1,7 @@
 import { reactive } from 'vue';
 import type { BatLook, BodySide, BattingState } from '@mp/game-kit';
-import type { BallResult, Phase } from './over';
+import type { BallResult, Pace, Phase } from './over';
+import type { Way } from './play';
 import type { Explained } from './explain';
 import { emptyBoard, type Board, type Placed } from './board';
 
@@ -15,6 +16,9 @@ export interface BallRow {
   readonly said: Explained;
   readonly trace: Trace | null;
 }
+
+/** Set by the game: ends a practice, which has no end of its own. */
+export const actions = { stop: (): void => undefined };
 
 /** What the overlay shows. The game writes it; Vue only redraws what changed. */
 export const hud = reactive({
@@ -40,4 +44,10 @@ export const hud = reactive({
   board: emptyBoard as Board,
   /** The round just played, on today's board. */
   placed: null as Placed | null,
+  /** How the round on the screen is played, and what it has to beat; null without a target. */
+  way: 'six' as Way,
+  target: null as number | null,
+  won: false,
+  /** The ball of that round now: it may follow the player. */
+  pace: 'slow' as Pace,
 });

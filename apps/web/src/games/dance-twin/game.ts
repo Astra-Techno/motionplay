@@ -1,15 +1,17 @@
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { createMoti, defineGame, mouthOpen } from '@mp/game-kit';
+import { createMoti, defineGame, exhibition, mouthOpen } from '@mp/game-kit';
 import DanceHUD from './DanceHUD.vue';
 import { Dancer } from './dancer';
-import { Power } from './guest';
-import { hud, look } from './hud';
+import { Power, mirrored } from './guest';
+import { Routine, levelOf, type MoveId } from './routines';
+import { hud, look, wear } from './hud';
 import { lines, type DanceLine } from './lines';
-import { instruments, roundSeconds, twinSong } from './song';
+import { bpm, instruments, roundSeconds, twinSong } from './song';
 import { createDanceStage, standAt } from './stage';
-import { Shelf, Take, act, countFrom, idle, problems, studio } from './studio';
+import { Alone, Shelf, Take, act, countFrom, idle, problems, studio } from './studio';
 import { parseTwin } from './twin/model';
 import { mirror, steps } from './twin/steps';
+import { usualLook } from './twin/look';
 import { createTwin } from './twin/twin';
 import { voiceClips } from './voice';
 import faceUrl from './art/face.png';
@@ -24,6 +26,8 @@ const asideX = 3.4;
 const [stride, farthest] = [1.5, 3.6];
 /** Results stay this long after the guest has gone (s). */
 const restAfter = 12;
+/** A dance to join in with, in beats: the whole round. */
+const roundBeats = Math.round((roundSeconds * bpm) / 60);
 const words = ['', 'NICE!', 'WOW!', 'DANCE STAR!'];
 const praise: readonly DanceLine[] = ['nice', 'nice', 'wow', 'star'];
 /** Somebody who stands still this long (s) is asked to move; Moti greets a guest this often (s). */
@@ -68,12 +72,17 @@ export default defineGame({
     let sinceHello = helloEvery;
     let worn = look.value;
     let band = false;
+    /** A dance that the twin shows; null while it copies the guest. */
+    let routine: Routine | null = null;
+    let missed = 0;
+    let reported = false;
     twin.wear(worn);
-    Object.assign(hud, { stars: 0, copying: false, rested: false });
+    Object.assign(hud, { stars: 0, copying: false, rested: false, way: 'free', follows: false });
 
     // ---- The studio: between rounds, with no score and no end of its own.
     const room = game.studio;
     const shelf = new Shelf();
+    const alone = new Alone();
     let take: Take | null = null;
     /** The clip runs by the real clock: a frame that took long must not make it longer. */
     let clock = 0;
@@ -170,6 +179,28 @@ export default defineGame({
         studio.step = 'setup';
       },
     });
+    /** A clip, or the camera's picture, does not wait on the screen for whoever comes by. */
+    function watchClip(dt: number, here: boolean) {
+      const waits =
+        studio.step === 'review' || (studio.camera && !take && studio.step !== 'making');
+      if (!waits || studio.saving) {
+        alone.reset();
+        studio.goesIn = null;
+        return;
+      }
+      studio.goesIn = alone.advance(dt, here);
+      if (studio.goesIn === 0) act.close();
+    }
+    const touched = () => alone.reset();
+    window.addEventListener('keydown', touched, true);
+    window.addEventListener('pointerdown', touched, true);
+    game.onPlayerChange(({ previous }) => {
+      if (previous === null) return;
+      if (exhibition.on) hud.way = 'free';
+      // Somebody else stands there now: the clip was not made of them.
+      if (studio.step === 'review') act.close();
+      if (exhibition.on) wear(usualLook);
+    });
     /** Leaving the app in the middle would record nothing but a standstill. */
     const onHidden = () => {
       if (!document.hidden || !take) return;
@@ -219,31 +250,38 @@ export default defineGame({
       dancer.reset();
       mood = still = 0;
       hud.stars = 0;
-      hud.rested = false;
+      hud.rested = reported = false;
+      routine = hud.way === 'free' ? null : new Routine(hud.way, levelOf(game.style), roundBeats);
+      missed = 0;
+      Object.assign(hud, { follows: routine !== null, move: null, next: null, count: 0 });
+      hud.marks = routine ? routine.marks : [];
       // The song begins again with the dance, on its first beat.
       game.band.play(null);
       band = false;
     });
+    const keyMoves: Readonly<Record<string, MoveId>> = {
+      dodge: 'groove',
+      jump: 'star',
+      duck: 'sass',
+      punch: 'disco',
+      kick: 'kick',
+    };
     game.onMove((move) => {
       if (body) return;
       const other = 'side' in move && move.side === 'left';
+      const step = keyMoves[move.type];
+      if (routine && step) {
+        const { joined, lit } = routine.press(step);
+        if (joined) joinedIn(lit);
+        return;
+      }
       if (move.type === 'dodge') dancer.show(other ? mirror(steps.groove) : steps.groove);
       else if (move.type === 'jump') dancer.show(steps.star);
       else if (move.type === 'duck') dancer.show(steps.sass);
       else if (move.type === 'punch') dancer.show(steps.disco);
       else if (move.type === 'kick') dancer.show(steps.kick);
     });
-    game.onFrame((ms) => {
-      if (!band) {
-        band = true;
-        game.band.play(twinSong);
-        game.showMessage('DANCE!', 1300);
-        moti.say('dance', { level: 'call' });
-      }
-      still = twin.energy > 0.12 ? 0 : still + ms / 1000;
-      if (still > stillFor && moti.say('move', { gapMs: 12_000 })) still = 0;
-      const lit = power.advance(ms / 1000, twin.energy);
-      if (!lit) return;
+    function lightUp(lit: number) {
       game.addScore(1);
       hud.stars = lit;
       joy = 1.6;
@@ -251,8 +289,63 @@ export default defineGame({
       game.showMessage(words[lit]!, 1300);
       moti.say(praise[lit]!, { level: 'call' });
       game.playSound('good', { volume: 0.55, rate: 0.9 + 0.1 * lit });
+    }
+    function joinedIn(lit: number) {
+      missed = 0;
+      joy = Math.max(joy, 0.7);
+      if (lit) lightUp(lit);
+      else {
+        game.playSound('good', { volume: 0.3, rate: 1.25 });
+        moti.say('like', { gapMs: 9000 });
+      }
+    }
+    /** The twin leads; the guest's arms are compared with its own. */
+    function followDance(r: Routine, ms: number) {
+      const { skeleton } = game.player;
+      const seen = body && skeleton ? mirrored(skeleton) : null;
+      const now = r.advance(ms / 1000, game.band.beat ?? 0, seen);
+      dancer.lead = now.slot?.pose ?? null;
+      const { move, next, count } = hud;
+      const [a, b] = [now.slot?.move ?? null, now.next?.move ?? null];
+      if (a !== move) hud.move = a;
+      if (b !== next) hud.next = b;
+      if (now.count !== count) hud.count = now.count;
+      if (now.joined) joinedIn(now.lit);
+      else if (now.missed && ++missed > 1 && moti.say('arms', { gapMs: 12_000 })) missed = 0;
+      const marks = r.marks;
+      if (marks.some((m, i) => m !== hud.marks[i])) hud.marks = marks;
+    }
+    /** Once for every round: the kit tells of one that was taken away by itself. */
+    function tellReport() {
+      if (reported) return;
+      reported = true;
+      const moves = routine?.plan.length ?? 0;
+      const joined = routine?.joined ?? 0;
+      game.report({
+        mode: routine ? hud.way : 'free',
+        level: routine ? routine.level : 'normal',
+        ended: 'done',
+        score: game.score,
+        stats: { stars: hud.stars, moves, joined, power: Math.round(power.value * 100) },
+      });
+    }
+    game.onFrame((ms) => {
+      if (!band) {
+        band = true;
+        game.band.play(twinSong);
+        game.showMessage('DANCE!', 1300);
+        moti.say(routine ? 'follow' : 'dance', { level: 'call' });
+      }
+      if (routine) return followDance(routine, ms);
+      still = twin.energy > 0.12 ? 0 : still + ms / 1000;
+      if (still > stillFor && moti.say('move', { gapMs: 12_000 })) still = 0;
+      const lit = power.advance(ms / 1000, twin.energy);
+      if (lit) lightUp(lit);
     });
     game.onRoundEnd(() => {
+      tellReport();
+      dancer.lead = null;
+      hud.move = hud.next = null;
       dancer.finish();
       joy = 2.6;
       gone = 0;
@@ -267,7 +360,10 @@ export default defineGame({
       if (look.value !== worn) twin.wear((worn = look.value));
       // Quietly under the title too, so the twin has something to dance to.
       const free = inStudio();
-      if (free) runTake();
+      if (free) {
+        runTake();
+        watchClip(dt, body && player.hint !== 'no_body');
+      }
       if (free && (room.song || studio.step === 'review' || studio.step === 'making'))
         game.band.play(null);
       else if (phase === 'ready' || phase === 'finished') game.band.play(twinSong);
@@ -285,9 +381,13 @@ export default defineGame({
         gone = now.copying || !body ? 0 : gone + dt;
         if (gone > restAfter) hud.rested = true;
       }
-      let goal = dancing
-        ? Math.max(-farthest, Math.min(farthest, player.sideways * stride))
-        : asideX;
+      // It stays in the middle while it leads.
+      let goal =
+        dancing && routine
+          ? 0
+          : dancing
+            ? Math.max(-farthest, Math.min(farthest, player.sideways * stride))
+            : asideX;
       let big = size;
       let floor = standAt;
       if (free) {
@@ -327,7 +427,7 @@ export default defineGame({
         beat,
         energy: twin.energy,
         // Everything is lit under the title; the guest's own dance lights it again.
-        power: phase === 'ready' || hud.rested || free ? 1 : power.value,
+        power: phase === 'ready' || hud.rested || free ? 1 : routine ? hud.stars / 3 : power.value,
         x,
         floor,
         lift: now.jump * 0.6 * big,
@@ -336,6 +436,8 @@ export default defineGame({
     return () => {
       game.band.play(null);
       document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('keydown', touched, true);
+      window.removeEventListener('pointerdown', touched, true);
       act.close();
       Object.assign(act, idle);
       moti.dispose();

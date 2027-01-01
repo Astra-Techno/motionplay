@@ -89,6 +89,7 @@ import {
 import { createBodyLog, feetVisible } from '../diag/bodyLog';
 import { diagLog, isRemoteLogOn } from '../diag/remoteLog';
 import { useAppInfo } from '../game/registry';
+import { noteReport } from '../game/report';
 import { GameRuntime, NO_BODY } from '../game/runtime';
 import {
   keepPlayer,
@@ -98,6 +99,7 @@ import {
   resetPlayer,
   type PlayerResetReason,
 } from '../player/store';
+import { playStyle } from '../player/style';
 import { playerWords, type PlayerLine } from '../player/words';
 import '../player/player.css';
 import { createSounds } from '../game/sounds';
@@ -1019,6 +1021,7 @@ async function startGame(s: Stage): Promise<void> {
     instantKeyboard: !!keyboard && entry.instantKeyboard,
     ...(autoResume || (entry.protectPlayer && !keyboard) ? { autoResumeMs: AUTO_RESUME_MS } : {}),
     ...(entry.handMenu ? { calm: true } : {}),
+    onReport: (report) => noteReport({ ...report, game: entry.id }),
   });
   const studio = createStudio({
     scene: s.scene,
@@ -1063,6 +1066,8 @@ async function startGame(s: Stage): Promise<void> {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    report: r.report,
+    style: playStyle,
     setBattingSide(side) {
       battingSide = side;
       camera?.setBattingSide(side);
@@ -1346,6 +1351,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true;
+  runtime?.leave();
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', onBlur);

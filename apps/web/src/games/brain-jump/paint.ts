@@ -16,6 +16,9 @@ export const shapeColours: Readonly<Record<Shape, string>> = {
   heart: '#ff8fae',
   oval: '#c9b2ff',
   hexagon: '#ffc06b',
+  pentagon: '#8fd8c8',
+  diamond: '#ffa3d1',
+  moon: '#fff0a8',
 };
 export const paints: Readonly<Record<Colour, string>> = {
   red: '#e0312f',
@@ -57,6 +60,24 @@ export function corners(shape: Shape, r: number): [number, number][] {
       ];
     case 'hexagon':
       return round(6, () => r * 1.1, 0);
+    case 'pentagon':
+      return round(5, () => r * 1.12).map(([x, y]) => [x, y + r * 0.06]);
+    case 'diamond':
+      return [
+        [0, -r * 1.2],
+        [r * 0.85, 0],
+        [0, r * 1.2],
+        [-r * 0.85, 0],
+      ];
+    case 'moon': {
+      // Two arcs between the same tips: the outer one wide, the inner one flat.
+      const arc = (bulge: number) =>
+        Array.from({ length: 21 }, (_, i): [number, number] => {
+          const a = -Math.PI / 2 + (i / 20) * Math.PI;
+          return [r * (0.55 - bulge * Math.cos(a)), r * 1.15 * Math.sin(a)];
+        });
+      return [...arc(1.55), ...arc(0.7).reverse()];
+    }
     case 'oval':
       return round(36, () => 1).map(([x, y]) => [x * r * 0.82, y * r * 1.2]);
     case 'heart':

@@ -45,6 +45,11 @@ export const lines = {
   comboMore: { en: 'You are unstoppable!', ta: 'உங்களை நிறுத்தவே முடியாது!' },
   faster: { en: 'Faster now!', ta: 'இப்போ வேகமா!' },
   best: { en: 'New best rally!', ta: 'புது சாதனை!' },
+  // Easy arms, and the short challenge.
+  useLeft: { en: 'Now your left arm!', ta: 'இப்போ இடது கை!' },
+  useRight: { en: 'Now your right arm!', ta: 'இப்போ வலது கை!' },
+  restArms: { en: 'Let your arms hang for a moment!', ta: 'கொஞ்சம் கைய தொங்க விடுங்க!' },
+  quickGo: { en: 'As many hits as you can!', ta: 'எவ்ளோ முடியுமோ அவ்ளோ அடிங்க!' },
   // Lives and time.
   miss: { en: 'No problem, next ball!', ta: 'பரவாயில்ல, அடுத்த பந்து!' },
   lastLife: { en: 'Last chance! Watch the ball!', ta: 'கடைசி வாய்ப்பு! பந்தை பாருங்க!' },

@@ -1,5 +1,6 @@
 /** What the screens show, and the twin's look, which the buttons change. */
 import { reactive, shallowRef } from 'vue';
+import { ways, type MoveId, type Way } from './routines';
 import { checkLook, hairColours, hairStyles, outfits, skinColours, type Look } from './twin/look';
 
 export const hud = reactive({
@@ -9,7 +10,19 @@ export const hud = reactive({
   copying: false,
   /** The last guest has gone: the results make room for the title. */
   rested: false,
+  /** What is danced: whatever the guest likes, or a dance that the twin shows. Not remembered. */
+  way: 'free' as Way,
+  /** The round on the screen is, or was, such a dance. */
+  follows: false,
+  /** Its move now, the one after it, and the count on the beat. */
+  move: null as MoveId | null,
+  next: null as MoveId | null,
+  count: 0,
+  marks: [] as ('joined' | 'missed' | '')[],
 });
+export const changeWay = (): void => {
+  hud.way = ways[(ways.indexOf(hud.way) + 1) % ways.length]!;
+};
 
 const key = 'dancetwin.look.v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;

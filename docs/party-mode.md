@@ -18,11 +18,13 @@ in Settings turns it off).
   or "Ask name again". In the app this uses the phone's own speech recognition (on the device
   where the phone can) and asks for the microphone the first time; in a browser the Web Speech
   API where it exists (Chrome sends the sound to Google to recognise it). Only the text is used.
-- **Photos:** after the name, "Smile! 3-2-1" and a small head-and-shoulders photo goes next to
-  the name on the board and the results ("Retake photo" on the remote). The start screen says
-  so. Photos stay on the device (in the app's own storage, never uploaded or put in the
-  gallery); Settings turns them off, and clearing the scoreboard clears them. A new night starts
-  by itself 12 hours after the last round, which clears the board and the photos too.
+- **Photos:** off until the host switches them on (Settings → "Ask players for a photo"). Then the
+  game asks each new player after the name: "A photo for the board? Raise a hand for yes", with a
+  line that children need their parent's yes. A raised hand is the yes, and "Smile! 3-2-1" follows;
+  no hand within 7 seconds means no photo. While it asks, a raised hand does not start the round.
+  Photos stay on the device (in the app's own storage, never uploaded or put in the repository).
+  Board, scores and photos go by themselves 12 hours after the last round, also when the app is
+  never closed.
 - **Results:** score, distance, coins, stumbles, the rank tonight and the top 10, with "Play
   again" (same name) and "Next player". First place over an earlier score shows "New high
   score!". A player who walks away from the results for a few seconds makes room for the next
@@ -39,7 +41,7 @@ Everything is saved on the device only (`localStorage`, keys `skybound.party.v1`
 best 30 scores and the newest 10 rounds. Settings → "Clear tonight's scores and photos" (press
 twice) starts a new night and keeps the settings.
 
-Tell guests that the game takes their photo for tonight's board.
+If you switch photos on, tell guests that the game asks for one for tonight's board.
 
 ## The New Year look
 

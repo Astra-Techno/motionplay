@@ -1,7 +1,9 @@
 import { defineInfo } from '@mp/game-kit';
 import cover from './cover.jpg';
 import coverSmall from './cover-small.jpg';
+import { bestKeys } from './play';
 export default defineInfo({
+  levels: ['easy', 'normal', 'advanced', 'adaptive'],
   title: 'Wall Volley',
   category: 'gaming',
   description:
@@ -12,12 +14,7 @@ export default defineInfo({
   autoResume: true,
   order: 1.9,
   players: {
-    keys: [
-      'wallvolley.turns.v1',
-      'wallvolley.profiles.v1',
-      'wallvolley.teams.v1',
-      'wallvolley.rally.v1',
-    ],
+    keys: ['wallvolley.turns.v1', 'wallvolley.profiles.v1', 'wallvolley.teams.v1', ...bestKeys],
     load: async () => (await import('./players')).default,
   },
   cover,

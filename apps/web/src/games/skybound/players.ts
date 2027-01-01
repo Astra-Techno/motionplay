@@ -2,10 +2,12 @@
 import type { PlayerRecords } from '@mp/game-kit';
 import { clearNight, endOldNight } from './partyStore';
 import { bestKeys } from './bests';
+import { forgetProgress } from './progress';
 
 const records: PlayerRecords = {
   forget() {
     clearNight();
+    forgetProgress();
     for (const key of bestKeys)
       try {
         localStorage.removeItem(key);

@@ -16,6 +16,10 @@ export default defineInfo({
   dancing: true,
   crowd: true,
   ownPicture: true,
+  players: {
+    keys: ['paintworld.settings.v1'],
+    load: async () => (await import('./players')).default,
+  },
   order: 3,
   // Its own test app opens with it (.github/workflows/paint-your-world.yml).
   featured: import.meta.env.VITE_FEATURED === 'paint-your-world',

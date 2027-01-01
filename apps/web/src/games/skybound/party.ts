@@ -3,7 +3,7 @@
  * Pure: storage comes in as an argument and time as durations. Everything stays on the device.
  */
 import { z } from 'zod';
-import { cleanName, nameFromSpeech, nameLength } from '@mp/game-kit';
+import { cleanName, EVENING_GAP_MS, nameFromSpeech, nameLength, stillToday } from '@mp/game-kit';
 
 export { cleanName, nameFromSpeech, nameLength };
 
@@ -30,8 +30,11 @@ export interface PartyData {
   /** Feedback form shown as a QR code on the results screen; '' shows none. */
   readonly feedbackUrl: string;
   readonly nextId: number;
-  /** Take a photo of each new player for the board. */
-  readonly photos: boolean;
+  /**
+   * Ask each new player for a photo for the board. Off until the organiser switches it on; even
+   * then no picture is taken without the player's own yes.
+   */
+  readonly askPhotos: boolean;
 }
 
 export const emptyParty: PartyData = Object.freeze({
@@ -39,7 +42,7 @@ export const emptyParty: PartyData = Object.freeze({
   rounds: 0,
   feedbackUrl: '',
   nextId: 1,
-  photos: true,
+  askPhotos: false,
 });
 
 const entrySchema = z.object({
@@ -56,7 +59,8 @@ const dataSchema = z.object({
   rounds: z.number().int().nonnegative(),
   feedbackUrl: z.string().max(2000),
   nextId: z.number().int().positive(),
-  photos: z.boolean().default(true),
+  // Not the old `photos`, which was on without anybody choosing it.
+  askPhotos: z.boolean().default(false),
 });
 
 type Store = Pick<Storage, 'getItem' | 'setItem'> | null | undefined;
@@ -153,12 +157,12 @@ export const clearBoard = (data: PartyData): PartyData => ({
 });
 
 /** A night ends this long after its last round: the next round starts a new board. */
-export const nightGapMs = 12 * 3600_000;
+export const nightGapMs = EVENING_GAP_MS;
 
 /** A new night starts by itself when the last round was long ago (photos go with the board). */
-export function startNight(data: PartyData, now: number, gapMs = nightGapMs): PartyData {
+export function startNight(data: PartyData, now: number): PartyData {
   const last = Math.max(-Infinity, ...data.entries.map((e) => e.at));
-  return data.entries.length && now - last > gapMs ? clearBoard(data) : data;
+  return data.entries.length && !stillToday(last, now) ? clearBoard(data) : data;
 }
 
 /** Photos by id, as small JPEG data URLs. Kept apart from the board, which stays small. */

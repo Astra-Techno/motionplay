@@ -23,6 +23,7 @@ const patience = 0.5;
 const stepSeconds = 0.9;
 
 const star = poseOf(steps.star);
+const rest = poseOf(steps.stand);
 const waves = [poseOf(steps.wave), poseOf(mirror(steps.wave))] as const;
 const smooth = (v: number) => v * v * (3 - 2 * v);
 
@@ -47,7 +48,12 @@ export class Dancer {
   }
   reset(): void {
     this.starLeft = this.actLeft = 0;
+    this.lead = this.led = null;
   }
+
+  /** What the twin shows by itself instead of its own dance, for a guest to join in with. */
+  lead: BodySkeleton | null = null;
+  private led: BodySkeleton | null = null;
 
   /** `waiting`: the round is paused, so the twin waves the guest back instead of dancing on. */
   advance(dt: number, beat: number, player: BodyState | null, waiting = false): DancerNow {
@@ -69,18 +75,26 @@ export class Dancer {
           ? waves[Math.floor(beat / 4) % 2]!
           : ownDance(beat);
     const jump = reading && player ? this.hop.advance(dt, player.rise) : (this.hop.reset(), 0);
+    // A move bounces a little on the beat, so that the twin never stands like a picture.
+    if (!this.lead) this.led = null;
+    else {
+      const goal = between(this.lead, rest, 0.16 * (0.5 - 0.5 * Math.cos(beat * Math.PI * 2)));
+      this.led = between(this.led ?? this.guest ?? own, goal, 1 - Math.exp(-dt * 11));
+    }
     const pose =
       this.starLeft > 0
         ? star
-        : !this.guest || this.share === 0
-          ? own
-          : this.share >= 1
-            ? this.guest
-            : between(own, this.guest, smooth(this.share));
+        : this.led && !waiting
+          ? this.led
+          : !this.guest || this.share === 0
+            ? own
+            : this.share >= 1
+              ? this.guest
+              : between(own, this.guest, smooth(this.share));
     return {
       pose,
-      jump: this.starLeft > 0 ? 0 : jump * this.share,
-      squat: reading && player ? Math.min(1, player.drop / 0.8) : 0,
+      jump: this.starLeft > 0 || this.led ? 0 : jump * this.share,
+      squat: reading && player && !this.led ? Math.min(1, player.drop / 0.8) : 0,
       copying: here,
     };
   }
