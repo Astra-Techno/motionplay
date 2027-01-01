@@ -10,7 +10,7 @@ import {
   solutionIds,
   solutionPath,
 } from '../nav';
-import { companyName, inWords, settings } from '../settings';
+import { companyName, hasDrawnName, inWords, settings } from '../settings';
 import { useSite } from '../site';
 import BrandMark from './BrandMark.vue';
 
@@ -73,8 +73,8 @@ const socialNames: Record<string, string> = {
     <div class="wrap">
       <div class="top">
         <div class="who">
-          <RouterLink class="brand" :to="to('/')">
-            <BrandMark /><span>{{ settings.brand.name }}</span>
+          <RouterLink class="brand" :to="to('/')" :aria-label="settings.brand.name">
+            <BrandMark /><span v-if="!hasDrawnName()">{{ settings.brand.name }}</span>
           </RouterLink>
           <p>{{ inWords(settings.brand.tagline, lang) }}</p>
           <p v-if="settings.contact.email">
