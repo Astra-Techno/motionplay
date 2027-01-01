@@ -213,65 +213,84 @@ export class FakeAccounts {
 
   /** In the Android app: its native part asks. Call it after `tvApp`, which makes the app. */
   async app(page: Page, device = 'android-tv'): Promise<this> {
-    await page.exposeFunction('__accountAnswer', (method: string, path: string, body: Body) =>
-      this.answer(method, path, body),
-    );
-    await page.addInitScript((kind) => {
-      type Listener = (e: { data: string }) => void;
-      type Bridge = {
-        addEventListener(t: string, l: Listener): void;
-        postMessage(raw: string): void;
+    await nativePart(page, device, {
+      about: () => ({ signedIn: false, google: false }),
+      answer: (method, path, body) => this.answer(method, path, body),
+    });
+    return this;
+  }
+}
+
+/** What the native part of the Android app says about itself, and whom it asks. */
+export interface NativePart {
+  about(): { readonly signedIn: boolean; readonly google: boolean; readonly install?: string };
+  /** `signedOut`: the server ended the session, for this reason. */
+  answer(method: string, path: string, body: Body): NativeReply | Promise<NativeReply>;
+}
+export type NativeReply =
+  { readonly status?: number; readonly body: Body; readonly signedOut?: string } | 'offline';
+
+/** Gives the app of `tvApp` its account part. Android's own window for Google opens and stays open. */
+export async function nativePart(page: Page, device: string, native: NativePart): Promise<void> {
+  await page.exposeFunction('__accountAbout', () => native.about());
+  await page.exposeFunction('__accountAnswer', (method: string, path: string, body: Body) =>
+    native.answer(method, path, body),
+  );
+  await page.addInitScript((kind) => {
+    type Listener = (e: { data: string }) => void;
+    type Bridge = {
+      addEventListener(t: string, l: Listener): void;
+      postMessage(raw: string): void;
+    };
+    const win = window as unknown as {
+      MotionPlayNative: Bridge;
+      __accountAbout(): Promise<object>;
+      __accountAnswer(
+        method: string,
+        path: string,
+        body: object,
+      ): Promise<{ status?: number; body: object; signedOut?: string } | 'offline'>;
+    };
+    const app = win.MotionPlayNative;
+    const listeners: Listener[] = [];
+    const tell = (m: object): void =>
+      listeners.forEach((l) => l({ data: JSON.stringify({ t: 'account', ...m }) }));
+    const listen = app.addEventListener.bind(app);
+    const post = app.postMessage.bind(app);
+    let google = 0;
+    app.addEventListener = (t, l) => {
+      listeners.push(l);
+      listen(t, l);
+    };
+    app.postMessage = (raw) => {
+      const m = JSON.parse(raw) as {
+        t: string;
+        do: string;
+        id: number;
+        method: string;
+        path: string;
+        body?: object;
       };
-      const win = window as unknown as {
-        MotionPlayNative: Bridge;
-        __accountAnswer(
-          method: string,
-          path: string,
-          body: object,
-        ): Promise<{ status?: number; body: object } | 'offline'>;
-      };
-      const app = win.MotionPlayNative;
-      const listeners: Listener[] = [];
-      const tell = (m: object): void =>
-        listeners.forEach((l) => l({ data: JSON.stringify({ t: 'account', ...m }) }));
-      const listen = app.addEventListener.bind(app);
-      const post = app.postMessage.bind(app);
-      app.addEventListener = (t, l) => {
-        listeners.push(l);
-        listen(t, l);
-      };
-      app.postMessage = (raw) => {
-        const m = JSON.parse(raw) as {
-          t: string;
-          do: string;
-          id: number;
-          method: string;
-          path: string;
-          body?: object;
-        };
-        if (m.t !== 'account') return post(raw);
-        if (m.do === 'hello')
+      if (m.t !== 'account') return post(raw);
+      if (m.do === 'hello')
+        void win.__accountAbout().then((about) =>
           tell({
             state: 'ready',
             on: true,
-            google: false,
-            signedIn: false,
             install: '33333333-3333-4333-8333-333333333333',
             device: { kind, name: 'Sony BRAVIA', os: 'Android 12' },
             version: '1.4',
-          });
-        else if (m.do === 'call')
-          void win
-            .__accountAnswer(m.method, m.path, m.body ?? {})
-            .then((r) =>
-              tell(
-                r === 'offline'
-                  ? { id: m.id, problem: 'offline' }
-                  : { id: m.id, status: r.status ?? 200, body: r.body },
-              ),
-            );
-      };
-    }, device);
-    return this;
-  }
+            ...about,
+          }),
+        );
+      else if (m.do === 'google') google = m.id;
+      else if (m.do === 'cancel' && m.id === google) tell({ id: m.id, problem: 'cancelled' });
+      else if (m.do === 'call')
+        void win.__accountAnswer(m.method, m.path, m.body ?? {}).then((r) => {
+          if (r === 'offline') return tell({ id: m.id, problem: 'offline' });
+          if (r.signedOut !== undefined) tell({ state: 'signedOut', why: r.signedOut });
+          tell({ id: m.id, status: r.status ?? 200, body: r.body });
+        });
+    };
+  }, device);
 }

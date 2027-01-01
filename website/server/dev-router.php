@@ -3,12 +3,14 @@
  * Only for working and testing on one's own computer:
  *   php -S 127.0.0.1:8090 -t website/server/public website/server/dev-router.php
  * With SITE_DIST=website/dist it also shows the built website, as the hosting would.
+ * With SITE_ALONE=1 there is no Vite in front: an app on another port is then a page of another address, as
+ * https://play... is for https://api... (tests/accounts).
  */
 declare(strict_types=1);
 
 // Vite hands /api and /admin on under this server's name; the page itself came from Vite's.
 $from = (string) ($_SERVER['HTTP_ORIGIN'] ?? $_SERVER['HTTP_REFERER'] ?? '');
-if (preg_match('#^http://((?:localhost|127\.0\.0\.1):\d+)(?:/|$)#', $from, $m)) {
+if (getenv('SITE_ALONE') !== '1' && preg_match('#^http://((?:localhost|127\.0\.0\.1):\d+)(?:/|$)#', $from, $m)) {
     $_SERVER['HTTP_HOST'] = $m[1];
 }
 
