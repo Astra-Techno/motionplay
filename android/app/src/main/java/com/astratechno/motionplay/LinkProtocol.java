@@ -52,6 +52,8 @@ final class LinkProtocol {
     static final int WISH_BAT = 1;
     /** Before the bats at the end of a POSE. */
     private static final byte BATS = 'B';
+    /** Optional torso colour summaries after the body points and any bats. */
+    private static final byte TORSO = 'C';
     /** Before the phone's health at the end of a PONG. */
     private static final byte HEALTH = 'H';
     private static final int DARK = 1;
@@ -143,8 +145,12 @@ final class LinkProtocol {
         int n = Math.min(f.bodies.length, MAX_BODIES);
         boolean world = f.world != null && f.world.length == f.bodies.length;
         boolean bats = f.bats != null && f.bats.length == f.bodies.length;
-        ByteBuffer b = head(POSE, 4 + 8 + 2 + 2 + 2 + 1 + 1 + n * FLOATS * 2 * (world ? 2 : 1)
-                + (bats ? 1 + n * BatFinder.VALUES * 2 : 0));
+        int bytes = 4 + 8 + 2 + 2 + 2 + 1 + 1 + n * FLOATS * 2 * (world ? 2 : 1)
+                + (bats ? 1 + n * BatFinder.VALUES * 2 : 0);
+        int colourBytes = 1 + n * (1 + TorsoAppearance.VALUES);
+        boolean colour = n > 0 && f.appearances != null && f.appearances.length == f.bodies.length
+                && 4 + bytes + colourBytes <= MAX_PACKET;
+        ByteBuffer b = head(POSE, bytes + (colour ? colourBytes : 0));
         b.putInt((int) f.seq);
         b.putLong(f.captureEpochMs);
         b.putShort((short) Math.max(0, Math.min(65535, Math.round(f.inferenceMs * 10))));
@@ -158,6 +164,17 @@ final class LinkProtocol {
             b.put(BATS);
             for (int i = 0; i < n; i++) {
                 for (int k = 0; k < BatFinder.VALUES; k++) b.putShort(toShort(f.bats[i][k]));
+            }
+        }
+        if (colour) {
+            b.put(TORSO);
+            for (int i = 0; i < n; i++) {
+                float[] sample = f.appearances[i];
+                boolean present = sample != null && sample.length == TorsoAppearance.VALUES;
+                b.put((byte) (present ? 1 : 0));
+                if (present) {
+                    for (float v : sample) b.put((byte) Math.round(255 * Math.max(0, Math.min(1, v))));
+                }
             }
         }
         return done(b);
@@ -232,13 +249,26 @@ final class LinkProtocol {
             for (int i = 0; i < n; i++) worldPoints[i] = getPoints(b);
         }
         float[][] bats = null;
-        if (b.hasRemaining() && b.get() == BATS) {
+        if (b.hasRemaining() && b.get(b.position()) == BATS) {
+            b.get();
             bats = new float[n][BatFinder.VALUES];
             for (float[] bat : bats) {
                 for (int k = 0; k < bat.length; k++) bat[k] = b.getShort() / SCALE;
             }
         }
-        return new PoseFrame(seq, cap, ms, w, h, bodies, worldPoints, bats);
+        float[][] appearances = null;
+        if (b.hasRemaining() && b.get() == TORSO) {
+            appearances = new float[n][];
+            for (int i = 0; i < n; i++) {
+                int present = b.get() & 0xff;
+                if (present == 0) continue;
+                if (present != 1) return null;
+                float[] sample = new float[TorsoAppearance.VALUES];
+                for (int k = 0; k < sample.length; k++) sample[k] = (b.get() & 0xff) / 255f;
+                appearances[i] = sample;
+            }
+        }
+        return new PoseFrame(seq, cap, ms, w, h, bodies, worldPoints, bats, appearances);
     }
 
     private static void putPoints(ByteBuffer b, float[] f) {

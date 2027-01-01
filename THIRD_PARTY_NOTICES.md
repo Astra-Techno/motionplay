@@ -4,7 +4,7 @@
 
 - Licence: CC0 1.0 (public domain): free for personal and commercial use, no credit required. <https://creativecommons.org/publicdomain/zero/1.0/>
 - Source: <https://quaternius.com/packs/ultimatespacekit.html>, downloaded 2026-12-17 as glb from <https://opengameart.org/content/ultimate-space-kit-by-quaternius>. Both pages state CC0.
-- File, unchanged except for its name: `packages/game-kit/assets/hero-frog.glb`
+- File: `packages/game-kit/assets/hero-frog.glb`, renamed and mesh-quantized by `scripts/quantize-glb.mjs` (normals/UVs/weights packed to 8/16-bit; shape and animation unchanged). The same quantization was applied to the project's own .glb models (Skybound runners/props, cricket batter/team/umpire/gear).
 - Approved by the owner on 2026-12-17.
 
 ## Music and sounds
@@ -23,7 +23,7 @@ The sounds were cut, mixed and levelled for this project. Files are in `packages
 
 ## Skybound · The Sun Vault
 
-- Original MotionPlay assets include the procedural geometry and textures in trackArt.ts and valley.ts, and the keyboard game's music in pursuit.wav (`scripts/skybound_music.mjs`). Both cover images are pictures of the game.
+- Original MotionPlay assets include the procedural geometry and textures in trackArt.ts and valley.ts, and the keyboard game's music in pursuit.ogg (made by `scripts/skybound_music.mjs`, shipped as Ogg Vorbis). Both cover images are pictures of the game.
 - The runners (`art/runner*.glb` and `runner*.webp`) are an invented man and an invented woman, blended and dressed by `scripts/skybound/person/` from MakeHuman's core assets: body, skins, clothes, shoes, hair. They were released under CC0 1.0 by Data Collection AB, Joel Palmius and Jonas Hauquier (<https://static.makehumancommunity.org/about/license.html>) and taken from the npm package `ara3d-data` 1.4.0 (CC0-1.0). The badge on her shirt was removed. The man's backpack, belt and pouches are our own, made in code (`person/kitbag.py`).
 - The runner's run (`art/run.json`, `scripts/skybound/person/run-recording.json`) is one stride of a recording from the CMU Graphics Lab Motion Capture Database, taken from the npm package `ara3d` 0.34.0 (MIT). The database may be used in commercial products, but its data may not be resold directly. "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 - The valley, its light, its textures and the sky (`art/land.bin` and the `.webp` files) and the blocks and coins (`art/props.glb`) are computed by this project's own scripts in `scripts/skybound/`. No photographs or downloaded models are used. The pickup, wind, impact, footstep and fanfare sounds are original synthesized audio from `scripts/skybound_sounds.mjs`.

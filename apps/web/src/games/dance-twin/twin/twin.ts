@@ -15,6 +15,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
+import { trimRect } from '@mp/game-kit';
 import { Expression, eyes, mouths, type FaceNow } from './face';
 import { hairColours, hairStyles, outfits, skinColours, usualLook, type Look } from './look';
 import { MATERIALS, type MaterialName, type TwinModel } from './model';
@@ -118,25 +119,33 @@ export function createTwin(scene: Scene, model: TwinModel, pictures: TwinPicture
     mesh.numBoneInfluencers = 4;
     mesh.parent = root;
     mesh.isPickable = false;
-    // The rest pose says little about where a dancing arm is; the twin is always in view.
+    // The rest pose says little about where a dancing arm is; the twin is
+    // always in view and copies the guest, so it is never frustum-culled,
+    // LOD-degraded or replaced by an impostor, on any tier.
     mesh.alwaysSelectAsActiveMesh = true;
     byName.set(part.name, mesh);
   }
 
   // ---- The face: each eye and the mouth show one picture of the sheet.
+  // face.png is a 4x4 trim sheet (eyes, mouths, badge); showing a picture is
+  // remapping the part's UVs into that cell. The scratch buffer per part is
+  // kept and reused, so a blink allocates nothing.
   const shown: Record<string, string> = {};
   const places = new Map(
-    model.parts.filter((p) => p.material === 'face').map((p) => [p.name, p.uvs!]),
+    model.parts
+      .filter((p) => p.material === 'face')
+      .map((p) => [p.name, { uvs: p.uvs!, next: new Float32Array(p.uvs!.length) }]),
   );
   function show(part: string, [column, row]: readonly [number, number]) {
     const key = column + ',' + row;
-    const uvs = places.get(part);
-    if (!uvs || shown[part] === key) return;
+    const place = places.get(part);
+    if (!place || shown[part] === key) return;
     shown[part] = key;
-    const next = new Float32Array(uvs.length);
+    const { uvs, next } = place;
+    const cell = trimRect(column, row, 4, 4);
     for (let i = 0; i < uvs.length; i += 2) {
-      next[i] = (column + 0.004 + 0.992 * uvs[i]!) / 4;
-      next[i + 1] = 1 - (row + 1 - (0.004 + 0.992 * uvs[i + 1]!)) / 4;
+      next[i] = cell.u0 + uvs[i]! * (cell.u1 - cell.u0);
+      next[i + 1] = cell.v0 + uvs[i + 1]! * (cell.v1 - cell.v0);
     }
     byName.get(part)!.updateVerticesData(VertexBuffer.UVKind, next);
   }

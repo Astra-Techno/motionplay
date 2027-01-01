@@ -14,6 +14,7 @@ import { createPhoneTracker, phoneTrackerDiagnostics } from '../input/phoneTrack
 import { SignalingClient } from '../transport/signaling';
 import { diagLog, isRemoteLogOn, livePeers, rtcVideoStats } from '../diag/remoteLog';
 
+const torsoColor = new URLSearchParams(location.hash.slice(1)).get('torso') === '1';
 // Creating the session reads the token and strips the fragment from the address bar immediately.
 const session = createPhoneSession({
   signalingFactory: () => new SignalingClient(),
@@ -21,7 +22,7 @@ const session = createPhoneSession({
   cameraFactory: () => new CameraCapture(),
   wakeLock: new ScreenWakeLock(),
   // Tracks moves on this phone when the game asks; video is the backup.
-  trackerFactory: createPhoneTracker,
+  trackerFactory: () => createPhoneTracker(torsoColor),
 });
 
 const snap = shallowRef<PhoneSnapshot>(session.getSnapshot());

@@ -231,7 +231,7 @@ final class PhoneCameraHost {
                         lastPhoneSeq = s;
                         out = new PoseFrame(seq++, clock.toLocal(m.pose.captureEpochMs, now),
                                 m.pose.inferenceMs, m.pose.width, m.pose.height,
-                                m.pose.bodies, m.pose.world, m.pose.bats);
+                                m.pose.bodies, m.pose.world, m.pose.bats, m.pose.appearances);
                     } else if (m.type == LinkProtocol.STATUS) {
                         listener.onPhoneStatus(m.code, m.text);
                     } else if (m.type == LinkProtocol.BYE) {

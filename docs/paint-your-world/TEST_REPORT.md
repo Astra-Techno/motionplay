@@ -14,6 +14,10 @@ simulated in all tests. **No test on a real phone, tablet, TV or with a real pla
 | Website: this page in English and Tamil, five widths | pass; all 117 website tests pass, 5 are skipped as before |
 | Test app (Android) | built by GitHub, not opened on a phone |
 
+**January 1, 2027, after joining main (26c4842):** 1,784 of 1,784 unit tests pass, and the 52 browser
+tests of this game, the menu, exhibition mode and the phone sizes. Two pairing tests fail on main itself
+since that commit, and so here too: the web server's security rules block very short sounds.
+
 ## What the browser tests do
 
 - Painting with a mouse: strokes, undo, redo, another brush and colour, eraser, clear and back.

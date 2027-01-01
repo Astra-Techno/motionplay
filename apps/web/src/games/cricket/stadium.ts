@@ -1,7 +1,10 @@
 /**
  * The night stadium round the pitch: grass, clay, two decks full of people, a roof, floodlights and a
  * big screen. All that stands still is a ray-traced picture laid on simple shapes (`backdrop.ts`), so
- * the whole place costs the TV six drawing calls. After a four or a six the crowd gets to its feet,
+ * the whole place costs the TV six drawing calls. That picture is the light baking and the batching
+ * in one: boards, floodlights, decks and roof are one mesh with one material per picture, lit by
+ * nobody (the light is already in the picture), and the stands picture is a trim sheet holding the
+ * crowd four times over for the shader in `backdrop.ts` to pick from. After a four or a six the crowd gets to its feet,
  * everybody at their own moment: a crowd that hops together looks like a shaking picture.
  */
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -9,7 +12,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import type { Stage } from '@mp/game-kit';
+import { freezeStatic, type Stage } from '@mp/game-kit';
 import fieldUrl from './art/field.webp';
 import fieldSmall from './art/field-small.webp';
 import standsUrl from './art/stands.webp';
@@ -17,7 +20,7 @@ import standsSmall from './art/stands-small.webp';
 import { Crowd, field, stands, type Shape } from './backdrop';
 import { boardFont, whenBoardFontReady } from './font';
 import { fireworks } from './fireworks';
-import { dice, ledDots, type Pen } from './paint';
+import { ledDots, type Pen } from './paint';
 import { rgb, Sculpt, type P3 } from './sculpt';
 import { groundShadows } from './shadows';
 
@@ -69,7 +72,8 @@ export function stadium(stage: Stage) {
     data.applyToMesh(m);
     m.material = material;
     m.isPickable = false;
-    if (still) m.freezeWorldMatrix();
+    // Still set dressing never moves: freeze it so no matrix or bounding-info work repeats.
+    if (still) freezeStatic([m]);
     return m;
   }
 
@@ -93,8 +97,10 @@ export function stadium(stage: Stage) {
     part.material = m;
     part.isPickable = false;
     part.hasVertexAlpha = false;
+    // Always active on purpose: the shape wraps the camera, so a frustum test can never cull
+    // it and an occlusion query on it would only cost. Everything smaller is left to culling.
     part.alwaysSelectAsActiveMesh = true;
-    part.freezeWorldMatrix();
+    freezeStatic([part]);
     return m;
   }
   laid('field', low ? fieldSmall : fieldUrl, field());
@@ -179,7 +185,7 @@ export function stadium(stage: Stage) {
 
   const shadows = groundShadows(stage, lamps);
   made.push(shadows);
-  const sparks = fireworks(stage, mesh, dice(11));
+  const sparks = fireworks(stage, mesh);
   made.push(sparks);
 
   return {

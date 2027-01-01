@@ -27,6 +27,7 @@ ctx.onmessage = (ev: MessageEvent<WorkerRequest>): void => {
       useModuleLoader: true,
       ...(msg.wasmBasePath ? { wasmBasePath: msg.wasmBasePath } : {}),
       ...(msg.modelPath ? { modelPath: msg.modelPath } : {}),
+      ...(msg.torsoColor ? { torsoColor: true } : {}),
     }).then(
       (h) => {
         handle = h;

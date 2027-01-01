@@ -9,13 +9,13 @@ import { IdleTimer } from './party';
 import { nextPlayer, partyState, recordRound } from './partyStore';
 import { voiceClips } from './voice';
 import SkyHUD from './SkyHUD.vue';
-import theme from './art/pursuit.wav';
-import coin from './art/coin.wav';
-import foot from './art/foot.wav';
-import rush from './art/fanfare.wav';
-import crash from './art/crash.wav';
-import gust from './art/wind.wav';
-import land from './art/thud.wav';
+import { coinWavUrl } from './optimise';
+import theme from './art/pursuit.ogg';
+import foot from './art/foot.ogg';
+import rush from './art/fanfare.ogg';
+import crash from './art/crash.ogg';
+import gust from './art/wind.ogg';
+import land from './art/thud.ogg';
 
 const bestKey = 'skybound.distance.v1';
 /** Easy runs keep their own best, so they never replace the full game's record. */
@@ -35,7 +35,11 @@ export default defineGame({
   compactHud: true,
   overlay: SkyHUD,
   async setup(game) {
-    void game.loadSounds({ coin, foot, rush, crash, gust, land });
+    // The coin is synthesised in code (optimise.ts); the rest are sampled.
+    const coin = coinWavUrl();
+    void game
+      .loadSounds({ coin, foot, rush, crash, gust, land })
+      .finally(() => URL.revokeObjectURL(coin));
     void game.setMusic(theme);
     const view = await world(game.stage);
     const moti = createMoti({ lines, clips: voiceClips, muted: () => game.muted });

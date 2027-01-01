@@ -16,7 +16,11 @@ startGameApp({
     import.meta.glob<GameDefinition>('./games/*/game.ts', { import: 'default' }),
   ),
   routes: [
-    { path: '/arena', component: () => import('./arena/Arena.vue') },
+    // The daylight arena is a development comparison scene, not a game:
+    // dev-only, so production bundles tree-shake it (and its 2 MB HDR) away.
+    ...(import.meta.env.DEV
+      ? [{ path: '/arena', component: () => import('./arena/Arena.vue') }]
+      : []),
     { path: '/body', redirect: () => ({ path: '/', query: {} }) },
     // Hand tracking, kept for comparison; not linked from the menu.
     { path: '/playground', component: () => import('./pages/PlaygroundPage.vue') },

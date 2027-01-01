@@ -29,6 +29,7 @@ import {
   type QualityTier,
 } from './quality';
 import { SparePower } from './spare';
+import { optimiseScene } from './optimise';
 
 const CAMERA_DISTANCE = 12;
 
@@ -226,6 +227,8 @@ export async function createStage(
       pipeline.dispose();
       pipeline = null;
     }
+    // Tier changed: frustum strategy and occlusion gating follow the tier.
+    optimiseScene(scene, quality.getTier());
     if (pipeline) {
       pipeline.bloomEnabled =
         (!opts.shareWithTracker || spare.on) && s.bloom && engine.getRenderWidth() > 640;
@@ -279,6 +282,9 @@ export async function createStage(
     changed = null;
     if (what === 'size') resize();
     else if (what) applyQuality(quality.getSettings());
+    // Games build meshes after the stage exists: a slow sweep keeps frustum
+    // culling cheap and occlusion gated without per-frame cost.
+    if (frames % 180 === 0) optimiseScene(scene, quality.getTier());
     scene.render();
   });
 

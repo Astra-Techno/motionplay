@@ -19,8 +19,25 @@ export function ballLook(stage: Stage): {
     map.anisotropicFilteringLevel = stage.isLowDetail() ? 1 : 4;
     return map;
   };
-  return {
-    ball: load(ballUrl),
-    party: { coconut: load(coconutUrl), balloon: load(balloonUrl), firework: load(fireworkUrl) },
+  // Party balls are rare, so their pictures load only when one is first
+  // thrown (the texture streams in like any other). They stay separate
+  // pictures rather than one atlas: the volleyball is twice their size, and
+  // an atlas holding all four at full size would download more, not less.
+  const urls: Record<PartyBall, string> = {
+    coconut: coconutUrl,
+    balloon: balloonUrl,
+    firework: fireworkUrl,
   };
+  const made = new Map<PartyBall, Texture>();
+  const party = {} as Record<PartyBall, Texture>;
+  for (const kind of Object.keys(urls) as PartyBall[])
+    Object.defineProperty(party, kind, {
+      enumerable: true,
+      get() {
+        let map = made.get(kind);
+        if (!map) made.set(kind, (map = load(urls[kind])));
+        return map;
+      },
+    });
+  return { ball: load(ballUrl), party };
 }

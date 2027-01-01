@@ -376,7 +376,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
         const apply = (o: string): void => {
           set({
             state: 'waiting_for_phone',
-            cameraUrl: buildCameraUrl(o, token),
+            cameraUrl: buildCameraUrl(o, token, true),
             ttlSeconds,
             expiresAtMs: createdAt + ttlSeconds * 1000,
             failure: null,

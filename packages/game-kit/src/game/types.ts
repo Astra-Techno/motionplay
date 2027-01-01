@@ -50,6 +50,8 @@ export interface GameInfo {
    * the kit adds no bloom, glow or colour pass on top. The same colours on every tier.
    */
   readonly ownPicture?: boolean;
+  /** Start in the centre and protect a live round during a short occlusion. */
+  readonly protectPlayer?: boolean;
   readonly title: string;
   /** The menu's shelf for it (default gaming). */
   readonly category?: GameCategory;

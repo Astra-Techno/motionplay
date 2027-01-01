@@ -74,6 +74,7 @@ export function createBodyCamera(
     realBat?: boolean;
     dancing?: boolean;
     crowd?: boolean;
+    protectPlayer?: boolean;
   } = {},
 ): BodyCamera {
   const backendOptions = {
@@ -130,7 +131,10 @@ export function createBodyCamera(
         : options.dancing
           ? { mirror, dancing: true }
           : { mirror },
-    ...(options.crowd ? { playerLock: crowdPlayerLock } : {}),
+    playerLock: {
+      ...(options.crowd ? crowdPlayerLock : {}),
+      ...(options.protectPlayer ? { protectPlayer: true } : {}),
+    },
     ...(appearanceSampler
       ? {
           enrichDetections: (detections, nowMs) =>

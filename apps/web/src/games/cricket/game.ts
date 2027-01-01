@@ -5,17 +5,22 @@ import {
   type BodySide,
   type SwingReading,
 } from '@mp/game-kit';
-// Some of Wall Volley's sounds, so there is one copy of each.
-import smack from '../wall-volley/art/smack.wav';
-import thunk from '../wall-volley/art/thunk.wav';
-import whoosh from '../wall-volley/art/whoosh.wav';
-import cheer from '../wall-volley/art/cheer.wav';
-import crowd from './sounds/crowd.wav';
-import roar from './sounds/roar.wav';
-import clap from './sounds/clap.wav';
-import groan from './sounds/groan.wav';
-import willow from './sounds/willow.wav';
-import rocket from '../wall-volley/art/rocket.wav';
+// Some of Wall Volley's sounds, so there is one copy of each. The bounce thunk is
+// synthesised in code there now; the rest are ogg samples.
+import smack from '../wall-volley/art/smack.ogg';
+import { sfxUrl } from '../wall-volley/sfx';
+import whoosh from '../wall-volley/art/whoosh.ogg';
+import cheer from '../wall-volley/art/cheer.ogg';
+// The stadium's own sounds, as ogg: the crowd loop and roar stay sampled (a crowd is not a
+// sine wave), and so do the clap and the willow crack — the two sounds a player hears most,
+// kept as recordings rather than synthesised approximations. The kit's tick/go/good/warn/hit
+// calls are synthesised in code and need no files at all.
+import crowd from './sounds/crowd.ogg';
+import roar from './sounds/roar.ogg';
+import clap from './sounds/clap.ogg';
+import groan from './sounds/groan.ogg';
+import willow from './sounds/willow.ogg';
+import rocket from '../wall-volley/art/rocket.ogg';
 import { loadBoard, place, saveBoard } from './board';
 import { bursts } from './fireworks';
 import { ShowOver, ShowTimer } from './show';
@@ -77,7 +82,17 @@ export default defineGame({
   compactHud: true,
   overlay: CricketHUD,
   async setup(game) {
-    void game.loadSounds({ smack, thunk, whoosh, cheer, roar, clap, groan, willow, rocket });
+    void game.loadSounds({
+      smack,
+      thunk: sfxUrl('thunk'),
+      whoosh,
+      cheer,
+      roar,
+      clap,
+      groan,
+      willow,
+      rocket,
+    });
     // The murmur of the stadium, all the time.
     void game.setMusic(crowd);
     const body = game.cameraControls === true;

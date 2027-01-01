@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { CameraHelp, exhibition, useRemoteRows, vFitScreen } from '@mp/game-kit';
-import StudioPanel from './StudioPanel.vue';
+// The studio panel (recording, consent, saving) is only used between
+// rounds, so it loads as its own chunk instead of with the game.
+const StudioPanel = defineAsyncComponent(() => import('./StudioPanel.vue'));
 import { change, hud, look, surprise, wear } from './hud';
 import { act, studio } from './studio';
 import { hairColours, hairStyles, outfits, skinColours, type Look } from './twin/look';

@@ -8,22 +8,17 @@ import type { SessionPhase } from '@mp/motion-core';
 import { createBand, type Band } from './band';
 import type { PlayOptions, SoundName } from './types';
 import { speakingNow } from '../voice/speaking';
-import goUrl from '../../assets/sounds/go.ogg?url';
-import goodUrl from '../../assets/sounds/good.ogg?url';
-import hitUrl from '../../assets/sounds/hit.ogg?url';
 import smashUrl from '../../assets/sounds/smash.ogg?url';
-import tickUrl from '../../assets/sounds/tick.ogg?url';
-import warnUrl from '../../assets/sounds/warn.ogg?url';
 import winUrl from '../../assets/sounds/win.ogg?url';
+import { SYNTH_NAMES, synthBuffer } from './synth';
 
-const BUILT_IN: Readonly<Record<SoundName, string>> = {
-  good: goodUrl,
+/**
+ * The two sampled built-ins. The other five (tick, go, good, warn, hit) are
+ * synthesised in code (synth.ts): no files, ready before any fetch finishes.
+ */
+const BUILT_IN: Readonly<Partial<Record<SoundName, string>>> = {
   smash: smashUrl,
-  hit: hitUrl,
-  warn: warnUrl,
   win: winUrl,
-  tick: tickUrl,
-  go: goUrl,
 };
 
 const MUTE_KEY = 'motionplay.muted.v1';
@@ -218,6 +213,7 @@ export function createSounds(): Sounds {
     },
   });
 
+  if (ctx) for (const name of SYNTH_NAMES) buffers.set(name, synthBuffer(ctx, name));
   void load(BUILT_IN);
 
   return {

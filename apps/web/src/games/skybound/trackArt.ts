@@ -1,4 +1,4 @@
-import type { Stage } from '@mp/game-kit';
+import { addDistanceLOD, freezeStatic, lodTierScale, type Stage } from '@mp/game-kit';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
@@ -266,6 +266,14 @@ export async function trackArt(stage: Stage) {
   glow.emissiveColor.setAll(1);
   const flame = glass.build(stage, 'lamp glass', glow);
   const { halo, light: shine } = lampLight(stage);
+  // Lamp glass and its halo impostor LOD out in the fog, sooner on weaker
+  // tiers (past the tile window on high). The guardian's eyes and the
+  // jump/duck arrows stay: they are cues, not decoration.
+  const lampReach = 100 * lodTierScale(stage.getTier());
+  addDistanceLOD(flame, null, lampReach);
+  addDistanceLOD(halo, null, lampReach);
+  // Static sources (instances carry the motion): freeze their matrices.
+  freezeStatic([watch, up, down, flame, halo, road.near, road.far]);
   const halos: InstancedMesh[] = [];
   const stretch = (floor: Mesh) => () => {
     const group = new TransformNode('road', stage.scene);

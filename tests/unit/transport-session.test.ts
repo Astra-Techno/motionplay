@@ -176,7 +176,7 @@ describe('host pairing state machine', () => {
     s.msg({ type: 'room_created', roomId: 'r1', token: TOKEN, ttlSeconds: 300 });
     let snap = h.pairing.getSnapshot();
     expect(snap.state).toBe('waiting_for_phone');
-    expect(snap.cameraUrl).toBe(buildCameraUrl('https://192.168.1.5:9443', TOKEN));
+    expect(snap.cameraUrl).toBe(buildCameraUrl('https://192.168.1.5:9443', TOKEN, true));
     expect(snap.expiresAtMs).toBe(1000 + 300_000);
 
     // No user action: the join request is approved at once.

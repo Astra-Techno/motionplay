@@ -2,8 +2,19 @@
  * The place: the yard of a small village school in the morning. Three slates on posts carry the
  * answers, and in front of each lies a kolam to stand on. Everything is drawn from a few merged
  * meshes with painted colours, without shadow maps, so it also runs on a TV.
+ *
+ * Optimisations (see optimise.ts for the tier table): the far yard, clouds, flowers and soft
+ * shadows are vertex-coloured cards with lighting off — the light is baked into the paint, so
+ * nothing is re-lit per frame; palms and flowers are flat impostors by construction, and on
+ * low tiers the clouds become a true billboard. Static meshes are frozen, the three kolams
+ * share one trim-sheet atlas, all six slate legs merge into one mesh, petals are pooled in a
+ * single mesh with honest bounds (no always-active exception), and detail counts and painted
+ * texture sizes step down by quality tier. The stage's shared sweep adds frustum culling to
+ * every mesh and, on low tiers, optimistic occlusion for large frozen ones. Moti is never an
+ * impostor: he copies the child, in dance-twin's twin.
  */
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
 import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -15,8 +26,19 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { Stage } from '@mp/game-kit';
+import {
+  Pool,
+  applyTrimSheet,
+  dequantizeUnit,
+  freezeStatic,
+  makeBillboard,
+  quantizeUnit,
+  scatter,
+  trimRect,
+  type Stage,
+} from '@mp/game-kit';
 import type { Lane } from './choose';
+import { detailForTier, flowerBeds } from './optimise';
 import {
   kolamSize,
   paintKolam,
@@ -83,8 +105,16 @@ class Sheet {
       }
   }
   /** A round spot, strongest in the middle, upright or (flat) on the ground. */
-  spot(at: Point['at'], rx: number, ry: number, colour: Color3, alpha: number, flat = false): void {
-    const [rings, around] = [5, 24];
+  spot(
+    at: Point['at'],
+    rx: number,
+    ry: number,
+    colour: Color3,
+    alpha: number,
+    flat = false,
+    rings = 5,
+    around = 24,
+  ): void {
     this.grid(around + 1, rings + 1, (c, r) => {
       const far = r / rings,
         a = (c / around) * Math.PI * 2;
@@ -100,13 +130,22 @@ class Sheet {
     const mesh = new Mesh(name, scene);
     const data = new VertexData();
     data.positions = this.points.flatMap((p) => [...p.at]);
-    data.colors = this.points.flatMap((p) => [p.colour.r, p.colour.g, p.colour.b, p.alpha ?? 1]);
-    data.normals = this.points.flatMap(() => [0, 0, -1]);
+    // Baked light, quantized: the painted colours and flat normals are stored
+    // at signed 16-bit precision (error under 1/32767, far below a colour
+    // step anyone can see). Babylon has no normalized-int16 attribute path,
+    // so the upload is still float; the bound is what a future packed
+    // upload would rely on, and the textures are what dominate memory here.
+    data.colors = dequantizeUnit(
+      quantizeUnit(this.points.flatMap((p) => [p.colour.r, p.colour.g, p.colour.b, p.alpha ?? 1])),
+    );
+    data.normals = dequantizeUnit(quantizeUnit(this.points.flatMap(() => [0, 0, -1])));
     data.indices = this.indices;
     data.applyToMesh(mesh);
     mesh.hasVertexAlpha = this.points.some((p) => p.alpha !== undefined);
-    mesh.isPickable = false;
-    mesh.freezeWorldMatrix();
+    // Static set dressing: no per-frame matrix or bounding-info work. The
+    // two meshes that move (clouds on low tiers, Moti's shade) unfreeze
+    // themselves where they are made.
+    freezeStatic([mesh]);
     return mesh;
   }
 }
@@ -114,6 +153,7 @@ class Sheet {
 export function createYard(stage: Stage) {
   const { scene } = stage;
   const low = stage.isLowDetail();
+  const detail = detailForTier(stage.getTier());
   stage.usePerspective();
   stage.useGlow(false);
   scene.clearColor.set(0.36, 0.63, 0.74, 1);
@@ -297,6 +337,7 @@ export function createYard(stage: Stage) {
     }
     far.build('bj far', scene).material = painted;
 
+    // Clouds are painted around their own origin, so the mesh can billboard.
     const clouds = new Sheet();
     const cloud = (x: number, y: number, w: number) => {
       for (const [ox, oy, r] of [
@@ -306,34 +347,98 @@ export function createYard(stage: Stage) {
         [0.3, 0.25, 0.75],
         [-0.35, 0.2, 0.65],
       ] as const)
-        clouds.spot([x + ox * w, y + oy * w, 60], r * w, r * w * 0.55, hex('#fffaf0'), 0.8);
+        clouds.spot(
+          [x + ox * w, y + oy * w, 0],
+          r * w,
+          r * w * 0.55,
+          hex('#fffaf0'),
+          0.8,
+          false,
+          detail.cloudRings,
+          detail.cloudAround,
+        );
     };
-    cloud(-30, 25, 6);
-    cloud(8, 29, 5);
-    cloud(34, 23, 5.5);
+    cloud(-30, 0, 6);
+    cloud(8, 4, 5);
+    cloud(34, -2, 5.5);
     const sky = clouds.build('bj clouds', scene);
     sky.material = flat('clouds', true);
     sky.alphaIndex = 0;
+    sky.position.set(0, 25, 60);
+    sky.computeWorldMatrix(true);
+    if (low) {
+      // A billboard impostor on weak tiers: one flat card that always faces
+      // the child, however the phone is held. It moves, so it unfreezes.
+      sky.unfreezeWorldMatrix();
+      sky.doNotSyncBoundingInfo = false;
+      makeBillboard(sky);
+    } else sky.freezeWorldMatrix();
+
+    // Marigolds on the grass: seeded procedural placement (the same beds
+    // every visit, no placement data), painted as camera-facing cards in
+    // one merged, frozen mesh. Fewer of them on weaker tiers.
+    const beds = new Sheet();
+    for (const bed of flowerBeds(scatter(20270108, 140, 34, 14), detail.flowers)) {
+      const [x, z, s] = [bed.x, bed.z, 0.16 * bed.scale];
+      const top = standAt + 0.55 * bed.scale;
+      beds.piece([
+        { at: [x - 0.03, standAt, z], colour: hex('#4b8f3f') },
+        { at: [x + 0.03, standAt, z], colour: hex('#4b8f3f') },
+        { at: [x + 0.02, top, z], colour: hex('#5aa84e') },
+        { at: [x - 0.02, top, z], colour: hex('#5aa84e') },
+      ]);
+      const colour = hex(petalColours[bed.colour]!);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + bed.x;
+        const [px, py] = [x + Math.cos(a) * s, top + Math.sin(a) * s * 0.8];
+        beds.piece([
+          { at: [x, top, z], colour },
+          { at: [px - s * 0.55, py, z], colour },
+          { at: [px, py + s * 0.55, z], colour: colour.scale(1.08) },
+          { at: [px + s * 0.55, py, z], colour },
+        ]);
+      }
+      beds.piece([
+        { at: [x - s * 0.4, top, z - 0.01], colour: hex('#8a5a1f') },
+        { at: [x + s * 0.4, top, z - 0.01], colour: hex('#8a5a1f') },
+        { at: [x, top + s * 0.45, z - 0.01], colour: hex('#a8742a') },
+        { at: [x, top - s * 0.45, z - 0.01], colour: hex('#a8742a') },
+      ]);
+    }
+    beds.build('bj flowers', scene).material = painted;
   }
 
   // ---- The kolams, and the ring round each that fills while the hand is up.
-  const segments = 48;
+  // The three kolams are painted once and never repainted, so they share one
+  // trim-sheet atlas and one material: one texture upload, one bind. (The
+  // slates keep a texture each: they repaint per question, and an atlas
+  // would re-upload all three faces for every one that changes.)
+  const segments = detail.ringSegments;
+  const kolamAtlas = new DynamicTexture(
+    'bj kolams',
+    { width: detail.kolamPx * 3, height: detail.kolamPx },
+    scene,
+    true,
+  );
+  kolamAtlas.hasAlpha = true;
+  const kolamCtx = kolamAtlas.getContext() as unknown as CanvasRenderingContext2D;
+  ['#c2452f', '#1f8a86', '#c9821a'].forEach((colour, i) => {
+    const k = detail.kolamPx / kolamSize;
+    kolamCtx.setTransform(k, 0, 0, k, i * detail.kolamPx, 0);
+    paintKolam(kolamCtx, colour);
+  });
+  kolamCtx.setTransform(1, 0, 0, 1, 0, 0);
+  kolamAtlas.update();
+  const kolamMaterial = flat('kolams', true);
+  kolamMaterial.diffuseTexture = kolamAtlas;
+  kolamMaterial.useAlphaFromDiffuseTexture = true;
   const pads = laneX.map((x, i) => {
-    const texture = new DynamicTexture('bj kolam ' + i, kolamSize, scene, true);
-    texture.hasAlpha = true;
-    paintKolam(
-      texture.getContext() as unknown as CanvasRenderingContext2D,
-      ['#c2452f', '#1f8a86', '#c9821a'][i]!,
-    );
-    texture.update();
-    const material = flat('kolam ' + i, true);
-    material.diffuseTexture = texture;
-    material.useAlphaFromDiffuseTexture = true;
     const mesh = CreatePlane('bj pad ' + i, { size: 3.5 }, scene);
+    applyTrimSheet(mesh, trimRect(i, 0, 3, 1));
     mesh.rotation.x = Math.PI / 2;
     mesh.position.set(x, standAt + 0.01, padZ);
     mesh.isPickable = false;
-    mesh.material = material;
+    mesh.material = kolamMaterial;
     mesh.alphaIndex = 1;
 
     const ring = new Mesh('bj ring ' + i, scene);
@@ -370,7 +475,16 @@ export function createYard(stage: Stage) {
   });
 
   // ---- The slates: a wooden frame on two legs, and a painted face.
-  const wood = solid('wood', '#a8683a', 0.16);
+  // On low tiers the legs use baked shading (one flat colour, no light
+  // maths); the frames stay lit on every tier, since their glow animates.
+  const wood = low
+    ? (() => {
+        const m = flat('wood baked');
+        m.emissiveColor = hex('#9a6136');
+        return m;
+      })()
+    : solid('wood', '#a8683a', 0.16);
+  const legParts: Mesh[] = [];
   const boards = boardX.map((x, i) => {
     const root = new TransformNode('bj board ' + i, scene);
     root.position.set(x, boardY, boardZ);
@@ -394,7 +508,7 @@ export function createYard(stage: Stage) {
     ] as const) {
       const knob = CreateCylinder(
         'knob',
-        { diameter: 0.46, height: 0.42, tessellation: low ? 14 : 22 },
+        { diameter: 0.46, height: 0.42, tessellation: detail.knobSides },
         scene,
       );
       knob.rotation.x = Math.PI / 2;
@@ -408,8 +522,16 @@ export function createYard(stage: Stage) {
     frame.material = material;
     frame.parent = root;
 
-    const texture = new DynamicTexture('bj slate ' + i, slateSize, scene, true);
-    texture.anisotropicFilteringLevel = 4;
+    const texture = new DynamicTexture(
+      'bj slate ' + i,
+      {
+        width: Math.round(slateSize.width * detail.slateScale),
+        height: Math.round(slateSize.height * detail.slateScale),
+      },
+      scene,
+      true,
+    );
+    texture.anisotropicFilteringLevel = low ? 2 : 4;
     const chalk = flat('slate ' + i);
     chalk.diffuseTexture = texture;
     const face = CreatePlane('bj face ' + i, { width: w - 0.1, height: h - 0.1 }, scene);
@@ -418,18 +540,14 @@ export function createYard(stage: Stage) {
     face.isPickable = false;
     face.parent = root;
 
-    // The legs stay on the ground while the slate moves.
+    // The legs stay on the ground while the slate moves; all six merge
+    // into one frozen mesh below (batching: three draws become one).
     const bottom = standAt - boardY;
-    const legs = [-1.5, 1.5].map((px) => {
+    for (const px of [-1.5, 1.5]) {
       const leg = CreateBox('leg', { width: 0.24, height: -bottom, depth: 0.24 }, scene);
       leg.position.set(x + px, boardY + bottom / 2, boardZ + 0.32);
-      return leg;
-    });
-    const stand = Mesh.MergeMeshes(legs, true)!;
-    stand.name = 'bj legs ' + i;
-    stand.material = wood;
-    stand.isPickable = false;
-    stand.freezeWorldMatrix();
+      legParts.push(leg);
+    }
     return {
       root,
       material,
@@ -441,6 +559,11 @@ export function createYard(stage: Stage) {
       glow: 0,
     };
   });
+  const legs = Mesh.MergeMeshes(legParts, true)!;
+  legs.name = 'bj legs';
+  legs.material = wood;
+  legs.computeWorldMatrix(true);
+  freezeStatic([legs]);
   const [calm, gold, leaf] = [hex('#b97440'), hex('#e8a51f'), hex('#4fb556')];
 
   // ---- Soft shadows under Moti and the slates.
@@ -455,55 +578,79 @@ export function createYard(stage: Stage) {
   spot.spot([0, 0, 0], 1, 0.5, hex('#3a1c10'), 0.6, true);
   const shade = spot.build('bj shade', scene);
   shade.unfreezeWorldMatrix();
+  // It follows Moti, so its bounds must keep syncing for frustum culling.
+  shade.doNotSyncBoundingInfo = false;
   shade.material = under.material;
   shade.alphaIndex = 3;
 
-  // ---- Marigold and jasmine petals: one mesh, its small squares turned by hand.
-  const count = low ? 60 : 110;
-  const bits = Array.from({ length: count }, () => ({
-    at: new Vector3(0, -50, 0),
-    speed: new Vector3(),
-    spin: 0,
-    angle: 0,
-    age: 99,
-  }));
+  // ---- Marigold and jasmine petals: one mesh, its small camera-facing
+  // cards turned by hand. The bits are pooled (created lazily up to the
+  // tier's count, then reused for every burst), and the mesh carries fixed
+  // bounds over the whole yard instead of alwaysSelectAsActiveMesh: the
+  // shared sweep can frustum-cull it honestly, and it can never vanish
+  // because its live vertices moved away from a stale bounding box.
+  const count = detail.petals;
+  interface Bit {
+    at: Vector3;
+    speed: Vector3;
+    spin: number;
+    angle: number;
+    age: number;
+  }
+  const bitPool = new Pool<Bit>(
+    () => ({ at: new Vector3(0, -50, 0), speed: new Vector3(), spin: 0, angle: 0, age: 99 }),
+    (b) => {
+      b.age = 99;
+    },
+    count,
+  );
+  const bits: (Bit | null)[] = Array.from({ length: count }, () => null);
   const places = new Float32Array(count * 12);
   const petals = new Mesh('bj petals', scene);
   {
     const data = new VertexData();
     data.positions = places;
-    data.normals = Array.from({ length: count * 4 }, () => [0, 0, -1]).flat();
-    data.colors = bits.flatMap((_, i) => {
-      const c = hex(petalColours[i % petalColours.length]!);
-      return [1, 0.86, 1, 0.94].flatMap((k) => [c.r * k, c.g * k, c.b * k, 1]);
-    });
-    data.indices = bits.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k));
+    data.normals = dequantizeUnit(
+      quantizeUnit(Array.from({ length: count * 4 }, () => [0, 0, -1]).flat()),
+    );
+    data.colors = dequantizeUnit(
+      quantizeUnit(
+        Array.from({ length: count }, (_, i) => {
+          const c = hex(petalColours[i % petalColours.length]!);
+          return [1, 0.86, 1, 0.94].flatMap((k) => [c.r * k, c.g * k, c.b * k, 1]);
+        }).flat(),
+      ),
+    );
+    data.indices = Array.from({ length: count }, (_, i) =>
+      [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k),
+    ).flat();
     data.applyToMesh(petals, true);
     petals.material = painted;
-    petals.alwaysSelectAsActiveMesh = true;
     petals.isPickable = false;
+    petals.setBoundingInfo(
+      new BoundingInfo(new Vector3(-10, standAt, -2.5), new Vector3(10, 7, 1)),
+    );
+    petals.doNotSyncBoundingInfo = true;
     petals.setEnabled(false);
   }
-  let next = 0;
   let seed = 11;
   const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   function movePetals(dt: number): void {
     let any = false;
     bits.forEach((b, i) => {
-      if (b.age < 6) {
-        any = true;
-        b.age += dt;
-        b.speed.y = Math.max(-2.2, b.speed.y - 6.5 * dt);
-        b.speed.x *= Math.exp(-1.2 * dt);
-        b.at.addInPlaceFromFloats(
-          (b.speed.x + 0.6 * Math.sin(b.age * 3 + i)) * dt,
-          b.speed.y * dt,
-          b.speed.z * dt,
-        );
-        b.angle += b.spin * dt;
-        if (b.at.y < standAt) b.age = 99;
-      }
-      const size = b.age < 6 ? 0.13 : 0;
+      if (!b) return;
+      any = true;
+      b.age += dt;
+      b.speed.y = Math.max(-2.2, b.speed.y - 6.5 * dt);
+      b.speed.x *= Math.exp(-1.2 * dt);
+      b.at.addInPlaceFromFloats(
+        (b.speed.x + 0.6 * Math.sin(b.age * 3 + i)) * dt,
+        b.speed.y * dt,
+        b.speed.z * dt,
+      );
+      b.angle += b.spin * dt;
+      const dead = b.age >= 6 || b.at.y < standAt;
+      const size = dead ? 0 : 0.13;
       const flip = 0.35 + 0.65 * Math.abs(Math.cos(b.angle * 1.3));
       const [c, s] = [Math.cos(b.angle) * size, Math.sin(b.angle) * size];
       (
@@ -519,6 +666,10 @@ export function createYard(stage: Stage) {
         places[o + 1] = b.at.y + u * s + v * c * flip;
         places[o + 2] = b.at.z;
       });
+      if (dead) {
+        bits[i] = null;
+        bitPool.release(b);
+      }
     });
     petals.setEnabled(any);
     if (any) petals.updateVerticesData(VertexBuffer.PositionKind, places);
@@ -529,16 +680,16 @@ export function createYard(stage: Stage) {
   const tint = new Color3();
   function paintBoard(i: number, now: BoardNow): void {
     const board = boards[i]!;
+    const ctx = board.texture.getContext() as unknown as CanvasRenderingContext2D | null;
     // The font can arrive after the game was left, when the board's picture is gone.
-    if (!board.texture.getContext()) return;
+    if (!ctx) return;
     const key = JSON.stringify([now.face, now.look]);
     if (board.painted === key) return;
     board.painted = key;
-    paintSlate(
-      board.texture.getContext() as unknown as CanvasRenderingContext2D,
-      now.face,
-      now.look,
-    );
+    // The painting is authored at 512 x 360; weaker tiers paint it smaller.
+    ctx.setTransform(detail.slateScale, 0, 0, detail.slateScale, 0, 0);
+    paintSlate(ctx, now.face, now.look);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     board.texture.update();
   }
 
@@ -546,12 +697,17 @@ export function createYard(stage: Stage) {
     /** Petals from above the slate at `x`, or from everywhere. */
     petals(x: number, big = false) {
       const amount = big ? count : Math.round(count * 0.55);
-      for (let i = 0; i < amount; i++) {
-        const b = bits[next++ % count]!;
+      let spawned = 0;
+      for (let slot = 0; slot < count && spawned < amount; slot++) {
+        if (bits[slot]) continue;
+        const b = bitPool.acquire();
+        bits[slot] = b;
+        spawned++;
         const wide = big ? 15 : 4.2;
         b.at.set((big ? 0 : x) + (chance() - 0.5) * wide, 1.4 + 3.4 * chance(), -0.4 - chance());
         b.speed.set((chance() - 0.5) * 3, 1.5 + 2.5 * chance(), 0);
         b.spin = 2 + 4 * chance();
+        b.angle = 0;
         b.age = 0;
       }
     },

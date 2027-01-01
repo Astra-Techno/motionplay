@@ -69,8 +69,9 @@ export const TOKEN_FRAGMENT_KEY = 'token';
  * URL encoded in the pairing QR code. The token travels in the fragment so it
  * is never sent to the server in a request line or logged by it.
  */
-export function buildCameraUrl(origin: string, token: string): string {
-  return `${origin.replace(/\/+$/, '')}${CAMERA_ROUTE}#${TOKEN_FRAGMENT_KEY}=${token}`;
+export function buildCameraUrl(origin: string, token: string, torsoColor = false): string {
+  const capability = torsoColor ? '&torso=1' : '';
+  return `${origin.replace(/\/+$/, '')}${CAMERA_ROUTE}#${TOKEN_FRAGMENT_KEY}=${token}${capability}`;
 }
 
 /**
@@ -242,12 +243,18 @@ export const trackSchema = z
     ms: z.number().min(0).max(10_000),
     n: z.number().int().min(0).max(2),
     wl: z.boolean(),
+    /** Coarse torso colours, indexed by body in d. Never contains pixels. */
+    ap: z
+      .array(z.array(z.number().int().min(0).max(255)).length(13).nullable())
+      .max(2)
+      .optional(),
     d: z
       .string()
       .max(TRACK_MAX_DATA_LENGTH)
       .regex(/^[A-Za-z0-9+/]*={0,2}$/),
   })
-  .refine((m) => m.n <= TRACK_MAX_DETECTIONS[m.task], { path: ['n'] });
+  .refine((m) => m.n <= TRACK_MAX_DETECTIONS[m.task], { path: ['n'] })
+  .refine((m) => !m.ap || (m.task === 'body' && m.ap.length === m.n), { path: ['ap'] });
 
 // ---------------------------------------------------------------------------
 // Client -> server only
