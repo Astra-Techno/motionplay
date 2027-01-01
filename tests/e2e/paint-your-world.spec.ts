@@ -12,6 +12,8 @@ interface Studio {
       all: readonly { id: string; painting: { stats: { kept: number } } }[];
     };
     sway: { wanted: boolean };
+    /** Strokes since the last finished picture was counted. */
+    made(): number;
     /** Seconds the game has run. */
     clock(): number;
     settings: {
@@ -255,6 +257,16 @@ test('a film of the painting, made without any camera picture', async ({ page })
   const download = page.waitForEvent('download', { timeout: 90_000 });
   await page.getByTestId('pw-film-save').click({ timeout: 90_000 });
   expect((await download).suggestedFilename()).toMatch(/\.(mp4|webm)$/);
+
+  // A finished picture is counted once: whoever paints on counts only what is new.
+  const made = () => page.evaluate(() => (window as unknown as Studio).__paint.made());
+  expect(await made()).toBe(0);
+  await page.getByTestId('pw-continue').click();
+  await expect(page.getByTestId('pw-create')).toBeVisible();
+  await expect(page.getByTestId('playground')).toHaveAttribute('data-session', 'playing');
+  await stroke(page, [0.3, 0.7], [0.6, 0.3]);
+  await expect.poll(() => kept(page)).toBe(2);
+  expect(await made()).toBe(1);
 });
 
 /** Somebody in front of the camera who uses nothing but their hands. */

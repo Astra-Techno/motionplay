@@ -31,7 +31,9 @@ See [`architecture.md`](architecture.md) for the platform-wide data flow, stage 
 | `body/personMatch.ts` | How two bodies are compared; shared by both locks. |
 | `body/appearance.ts` | Pure, privacy-safe in-memory torso colour signature (8-bin hue histogram + chromaticity + neutral luminance) with `extractTorsoAppearance`, `blendAppearance`, `appearanceDistance`. |
 | `body/roiCrop.ts` | Dynamic aspect-preserving crop around a locked player (`computePlayerRoi`, `unmapDetectionFromRoi`, `RoiTracker`). Smoothly widens back to `FULL_ROI` when the player is temporarily lost. |
-| `body/multiPlayerLock.ts` | Optimal min-cost assignment lock for `1..4` simultaneous player slots with optional horizontal zones, raised-hand claiming, and torso colour matching. |
+| `body/multiPlayerLock.ts` | Who is who among `1..4` players at once; says `mixed` instead of guessing. |
+| `body/twoPlayers.ts` | Two seats with their own calibration, moves and half of the screen, and their round. |
+| `body/pairScore.ts`, `body/pairMeter.ts` | Points for two; counting crossings and unsure moments. |
 | `body/skeleton.ts` | Camera-tilt-compensated 3D body skeleton for mirror-dance characters (`Dance Twin`, `Brain Jump`). |
 | `body/swing.ts`, `body/bat.ts` | Two-handed 3D cricket swing detector (adapts down to 2–8 Hz cameras) and real bat/stick tracking state. |
 | `body/session.ts` | Pure `GameSession` round state machine (`ready → countdown → playing → paused → finished`). |
@@ -73,8 +75,9 @@ Key tunables in `packages/motion-core/src/body/config.ts`:
 - What `PlayerLock` does with it is in [`commercial-edition/PLAYER_LOCKING_DESIGN.md`](commercial-edition/PLAYER_LOCKING_DESIGN.md).
 
 ### 3. Multi-Player Focus Lock (`body/multiPlayerLock.ts`)
-- Pure `MultiPlayerLock` supports `1..4` independent player slots (`slots`), optional horizontal floor zones (`zones`), optional raised-hand claiming (`requireHandClaim`), torso colour matching, and exact min-cost partial assignment so crossing players keep their own slots. It compares bodies with the same module and limits as `PlayerLock` (`body/personMatch.ts`), and each slot has a `playerId`.
-- Ready for future 2-player modes (the 5 existing games remain single-player today).
+- Pure `MultiPlayerLock`: `1..4` players at once. Before a round the place decides (`zones`), during it the person. Two people who could have been exchanged are told apart by what they look like or not at all: then both are `mixed`, and nobody is followed.
+- `TwoPlayers` puts two seats on it: own calibration, moves, half of the play space, and the round. Design, numbers and what has to be measured first: [TWO_PLAYER_ARCHITECTURE.md](commercial-edition/TWO_PLAYER_ARCHITECTURE.md).
+- No game uses either. The test page is `/lab/two`.
 
 ---
 

@@ -471,8 +471,7 @@ export default defineGame({
         tools.mode = mode;
         setMode();
         painted = 0;
-        from = strokes();
-        rounds = 0;
+        countAnew();
         circled = false;
         const told = settings.hinted.includes(mode) || inShow();
         telling = told
@@ -573,18 +572,25 @@ export default defineGame({
       // In a show the organiser's settings come back by themselves with every visitor.
       if (previous !== null && !inShow()) forgetPainter(game.style);
     });
-    /** The strokes of this picture, and the circles that bloomed in it. */
-    let [from, rounds] = [0, 0];
+    /** What was made since the last report: strokes, circles that bloomed, and seconds of painting. */
+    let [from, rounds, paintedFrom] = [0, 0, 0];
     const strokes = (): number => emitters.left.strokes + emitters.right.strokes;
+    const made = (): number => strokes() - from;
+    function countAnew(): void {
+      from = strokes();
+      rounds = 0;
+      paintedFrom = painted;
+    }
     game.onRoundEnd(() => {
-      const made = strokes() - from;
+      const seconds = painted - paintedFrom;
       game.report({
         mode: tools.mode,
         level: 'easy', // nothing here can be lost, and nothing gets harder
-        ended: painted > 0 ? 'done' : 'left',
-        score: made,
-        stats: { strokes: made, circles: rounds, painted: Math.round(painted) },
+        ended: seconds > 0 ? 'done' : 'left',
+        score: made(),
+        stats: { strokes: made(), circles: rounds, painted: Math.round(seconds) },
       });
+      countAnew(); // "Keep painting" and the next picture count only what is new
     });
     /** The kit starts afresh: another visitor, or "Start again". */
     game.onRoundStart(() => {
@@ -865,6 +871,7 @@ export default defineGame({
           ...{ stage, detail },
           clock: () => now,
           run: () => run,
+          made,
           ...{ show, event, changeEvent },
         },
       });

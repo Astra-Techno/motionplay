@@ -70,10 +70,10 @@ describe('two bodies on the way from the cameras', () => {
     );
   });
 
-  it('the phone message carries both, in about a kilobyte', () => {
+  it('the phone message carries both in a few hundred bytes', () => {
     const bodies = both(0).map((d) => ({ landmarks: d.landmarks, worldLandmarks: d.landmarks }));
     const packed = encodeTrack({ task: 'body', detections: bodies });
-    expect(trackDataBytes('body', 2, true)).toBeLessThan(1100);
+    expect(trackDataBytes('body', 2, true)).toBe(228); // the number in TWO_PLAYER_ARCHITECTURE.md
     const back = bodyDetectionsFromTrack({ task: 'body', w: 1280, h: 720, ...packed } as never, 0);
     expect(back).toHaveLength(2);
   });
