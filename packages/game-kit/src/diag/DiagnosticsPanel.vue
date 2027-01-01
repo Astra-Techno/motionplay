@@ -74,7 +74,7 @@ const r = computed(() => props.report);
         <template v-if="diag.processedHz === 0">Waiting for poses</template>
         <template v-else
           >{{ diag.backend === 'phone-direct' ? 'Direct' : 'Server relay' }} ·
-          {{ diag.orientation }}</template
+          {{ diag.videoWidth }}×{{ diag.videoHeight }} {{ diag.orientation }}</template
         >
       </dd>
       <dt>Delivery</dt>

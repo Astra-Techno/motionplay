@@ -35,7 +35,7 @@ const usual: ProfileOptions = {
     earlyTriggers: defaultBodyConfig.earlyTriggers,
     drawAheadMs: defaultBodyConfig.drawAheadMs,
   },
-  staleMs: 160,
+  staleMs: 120,
 };
 
 const PROFILES: Readonly<Record<TrackingProfile, ProfileOptions>> = {
@@ -49,7 +49,7 @@ const PROFILES: Readonly<Record<TrackingProfile, ProfileOptions>> = {
       earlyTriggers: true,
       drawAheadMs: 60,
     },
-    staleMs: 110,
+    staleMs: 90,
   },
   high_accuracy: {
     ...usual,

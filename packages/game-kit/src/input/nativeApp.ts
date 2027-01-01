@@ -639,7 +639,7 @@ export interface NativePipelineOptions {
 }
 
 const DELAY_WINDOW = 60;
-const STALE_MS = 160;
+const STALE_MS = 120;
 
 export function createNativePipeline(
   link: NativeLink,
