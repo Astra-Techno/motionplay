@@ -98,6 +98,58 @@ test('a well-formed but unknown token is rejected by the server as an invalid li
   await expect(page.getByTestId('camera-page')).toHaveAttribute('data-state', 'error');
 });
 
+test('a webcam that is pulled out in the game comes back without a reload', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    const w = window as unknown as { __tracks: MediaStreamTrack[]; __plugged: boolean };
+    w.__tracks = [];
+    w.__plugged = true;
+    navigator.mediaDevices.getUserMedia = async (c) => {
+      if (!w.__plugged) throw new DOMException('stubbed', 'NotFoundError');
+      const stream = await real(c);
+      w.__tracks.push(...stream.getVideoTracks());
+      return stream;
+    };
+  });
+  await page.goto('/play/skybound?source=webcam');
+  await expect(page.getByTestId('sky-start')).toBeVisible({ timeout: 60_000 });
+  const trouble = page.getByTestId('camera-trouble');
+  await expect(trouble).toHaveCount(0);
+  await page.evaluate(() => {
+    const w = window as unknown as { __tracks: MediaStreamTrack[]; __plugged: boolean };
+    w.__plugged = false;
+    const track = w.__tracks.at(-1)!;
+    track.stop();
+    track.dispatchEvent(new Event('ended')); // what the browser does for a pulled plug
+  });
+  await expect(trouble).toHaveAttribute('data-trouble', 'camera_stopped', { timeout: 2000 });
+  await expect(trouble).toContainText('The camera has stopped');
+  await expect(page.getByTestId('retry-camera')).toBeVisible();
+  await expect(page.getByTestId('status-error')).toHaveCount(0);
+
+  await page.evaluate(() => {
+    (window as unknown as { __plugged: boolean }).__plugged = true;
+    navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+  });
+  await expect(trouble).toHaveCount(0, { timeout: 10_000 });
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks.map((t) => t.readyState),
+    ),
+  ).toEqual(['ended', 'live']);
+  // The new picture is the one the page keeps.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (document.querySelector('.camera-sink video') as HTMLVideoElement | null)?.readyState ??
+          0,
+      ),
+    )
+    .toBeGreaterThanOrEqual(2);
+});
+
 test('desktop recovers from a lost signaling socket by itself and shows a QR code', async ({
   page,
 }) => {

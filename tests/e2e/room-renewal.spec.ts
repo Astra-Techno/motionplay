@@ -31,6 +31,10 @@ test('the phone stays away until the room expires: the game shows the new QR and
 }) => {
   test.setTimeout(150_000);
   const { desktopCtx, phoneCtx } = await contexts(browser);
+  const strangerCtx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    permissions: ['camera'],
+  });
   try {
     const desktop = await desktopCtx.newPage();
     const tokens = watchRoomTokens(desktop);
@@ -57,13 +61,14 @@ test('the phone stays away until the room expires: the game shows the new QR and
     await expect.poll(() => qr.getAttribute('src'), { timeout: 10_000 }).not.toBe(firstQr);
     await expect(desktop).toHaveURL(PLAY_URL); // still in the playground
 
-    // The old link is dead...
-    const stale = await phoneCtx.newPage();
+    // The old link is dead for any other phone... (the phone that was here has its own secret)
+    const stale = await strangerCtx.newPage();
     await stale.goto(cameraUrl);
     await expect(stale.getByTestId('camera-status')).not.toContainText('Connected');
     await expect(stale.getByTestId('camera-detail')).toContainText('Scan the new QR code', {
       timeout: 20_000,
     });
+    await expect(desktop.getByTestId('join-ask')).toHaveCount(0);
     await stale.close();
 
     // --- ...scanning the new code (same link the new QR encodes) brings the phone back
@@ -83,5 +88,6 @@ test('the phone stays away until the room expires: the game shows the new QR and
   } finally {
     await desktopCtx.close();
     await phoneCtx.close();
+    await strangerCtx.close();
   }
 });

@@ -17,6 +17,8 @@ import {
 import {
   PhoneNotReadyError,
   bodyDetectionsFromTrack,
+  LOCAL_KEEP_MS,
+  LOCAL_WAIT_MS,
   createPhonePipeline,
   handDetectionsFromTrack,
   type PhonePipelineLink,
@@ -343,6 +345,40 @@ describe('phone pipeline', () => {
     h.locals[0]!.emit(3);
     expect(h.frames.map((f) => f.frameId)).toEqual([1, 10, 3]);
     expect(h.locals).toHaveLength(1); // the same model is reused
+  });
+
+  it('lets its own model go once the phone tracks, and does not load it for a short drop', async () => {
+    const h = setup();
+    const provider = new FakeProvider();
+    h.link.setProvider(provider);
+    const started = h.pipeline.start();
+    provider.setStatus({ state: 'live' });
+    await started;
+    h.link.setTracking('running');
+    await h.advance(LOCAL_KEEP_MS - 100);
+    expect(h.locals[0]!.stopped).toBe(false);
+    await h.advance(200);
+    expect(h.locals[0]!.stopped).toBe(true);
+
+    // The phone drops and is back within a moment.
+    h.link.setTracking('off');
+    expect(h.pipeline.getMode()).toBe('video');
+    await h.advance(LOCAL_WAIT_MS - 500);
+    h.link.setTracking('running');
+    await h.advance(LOCAL_WAIT_MS * 2);
+    expect(h.locals).toHaveLength(1);
+
+    // It stays away: now the video is tracked here.
+    h.link.setTracking('off');
+    await h.advance(LOCAL_WAIT_MS + 100);
+    expect(h.locals).toHaveLength(2);
+    h.link.setTracking('running');
+    await h.advance(LOCAL_KEEP_MS + 100);
+    // It says that it cannot track any more: no reason to wait.
+    h.link.setTracking('unavailable');
+    expect(h.locals).toHaveLength(3);
+    h.pipeline.stop();
+    expect(h.locals[2]!.stopped).toBe(true);
   });
 
   it('gives up after 10 s with nothing from the phone', async () => {

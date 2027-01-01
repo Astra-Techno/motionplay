@@ -339,6 +339,70 @@ test('a dropped phone socket reconnects by itself and the playground gets the ca
   }
 });
 
+test('the game screen loses its socket: the phone stays; another phone needs a yes at the screen', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { desktopCtx, phoneCtx } = await contexts(browser);
+  const otherCtx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    permissions: ['camera'],
+  });
+  try {
+    const desktop = await newPage(desktopCtx);
+    await instrumentPhone(desktop); // counts this page's sockets as well
+    const cameraUrl = await pairLink(desktop);
+    const phone = await newPage(phoneCtx);
+    await phone.goto(cameraUrl);
+    await expectPlaygroundOnPhone(desktop);
+
+    const playground = desktop.getByTestId('playground');
+    await playground.evaluate((el) => {
+      const seen = ((window as unknown as { __phone: string[] }).__phone = [
+        el.getAttribute('data-phone') ?? '',
+      ]);
+      new MutationObserver(() => seen.push(el.getAttribute('data-phone') ?? '')).observe(el, {
+        attributeFilter: ['data-phone'],
+      });
+    });
+    await desktop.evaluate(() => {
+      (window as unknown as { __sockets: WebSocket[] }).__sockets.at(-1)!.close();
+    });
+    await expect(phone.getByTestId('link-note')).toContainText('coming back');
+    await expect.poll(async () => (await phoneCounts(desktop)).sockets).toBe(2);
+    await expect(phone.getByTestId('link-note')).toHaveCount(0);
+    await expect(phone.getByTestId('camera-status')).toContainText('Connected');
+    // Over the whole drop the game had its phone, and nobody had to scan.
+    expect(
+      await desktop.evaluate(() => (window as unknown as { __phone: string[] }).__phone),
+    ).toEqual(['live']);
+
+    const other = await newPage(otherCtx);
+    await other.goto(cameraUrl);
+    await expect(desktop.getByTestId('join-ask')).toBeVisible({ timeout: 20_000 });
+    await expect(other.getByTestId('link-note')).toContainText('Allow');
+    await desktop.getByTestId('join-refuse').click();
+    await expect(other.getByTestId('camera-status')).toContainText('declined');
+    await expect(desktop.getByTestId('join-ask')).toHaveCount(0);
+    await expect(playground).toHaveAttribute('data-phone', 'live');
+
+    await other.getByTestId('retry').click();
+    await desktop.getByTestId('join-allow').click({ timeout: 20_000 });
+    await expect(phone.getByTestId('camera-status')).toContainText('Another phone', {
+      timeout: 20_000,
+    });
+    await expect(other.getByTestId('camera-status')).toContainText('Connected', {
+      timeout: 20_000,
+    });
+    await expect(playground).toHaveAttribute('data-phone', 'live', { timeout: 30_000 });
+    for (const p of [desktop, phone, other]) expect(await cspViolations(p)).toEqual([]);
+  } finally {
+    await desktopCtx.close();
+    await phoneCtx.close();
+    await otherCtx.close();
+  }
+});
+
 test('screen lock: the phone restarts an ended camera by itself, or with one tap', async ({
   browser,
 }) => {
