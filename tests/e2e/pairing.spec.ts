@@ -290,9 +290,9 @@ test('"Find me again" keeps the run, "Change player" asks before it ends one', a
     await phone.start();
     await expect.poll(distance).toBeGreaterThan(5);
     // The player comes back in another shirt: they have to say that it is them.
+    const before = await distance();
     show(person(0.5, true, false));
     await expect(screen).toHaveAttribute('data-session', 'paused', { timeout: 5000 });
-    const before = await distance();
     await expect(page.getByTestId('body-hint')).toContainText('raise one hand');
     await page.getByTestId('find-player').click();
     await expect(page.getByTestId('body-hint')).toContainText('Is it you?');
