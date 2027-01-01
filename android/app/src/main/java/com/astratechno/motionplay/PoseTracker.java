@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.hardware.camera2.CameraCaptureSession;
 import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.TotalCaptureResult;
 import android.hardware.display.DisplayManager;
@@ -131,6 +132,9 @@ final class PoseTracker {
     private final AtomicBoolean painting = new AtomicBoolean();
     /** A game with a bat is on: look for what the players hold in every picture. */
     private volatile boolean bat;
+    /** Nobody uses the moves now (a phone whose TV is in the menu): look only now and then. */
+    private volatile boolean rest;
+    private static final long REST_GAP_MS = 500;
     final RollingStats batSearch = new RollingStats(90);
     /** The picture rate asked for, for the overlay. */
     volatile String steadyRate = "-";
@@ -165,6 +169,8 @@ final class PoseTracker {
     private final List<String> cameraNames = new ArrayList<>();
     private int cameraIndex;
     private volatile boolean running;
+    /** Main thread. Counts starts and stops: an answer to an earlier start comes too late. */
+    private int startCount;
 
     // Tracking thread only.
     private int poses = NUM_POSES;
@@ -175,6 +181,8 @@ final class PoseTracker {
     private int phaseFrames;
     private final BatFinder finder = new BatFinder();
     private boolean batWas;
+    /** Another view since the last picture: the room behind the bat is learned again. */
+    private final AtomicBoolean newView = new AtomicBoolean();
     private int darkLooks;
     private final int[] row = new int[32];
     private long healthMs;
@@ -207,10 +215,12 @@ final class PoseTracker {
     void start() {
         if (running) return;
         running = true;
+        int mine = ++startCount;
         listener.onStatus(PoseJson.status("starting", null, null, null));
         worker.execute(this::loadModel);
         ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(context);
         future.addListener(() -> {
+            if (mine != startCount) return; // stopped since, and perhaps started again
             try {
                 provider = future.get();
                 findCameras();
@@ -224,8 +234,13 @@ final class PoseTracker {
             } catch (Exception e) {
                 Log.e(TAG, "camera failed", e);
                 running = false;
-                listener.onStatus(PoseJson.status("error", "tracking_failed",
-                        "The camera could not be opened.", null));
+                // A cheap box may claim a camera it does not have; the camera part then fails.
+                boolean none = !cameraThere(context);
+                listener.onStatus(none
+                        ? PoseJson.status("error", "no_camera",
+                                "This device has no camera the app can use.", null)
+                        : PoseJson.status("error", "tracking_failed",
+                                "The camera could not be opened.", null));
             }
         }, ContextCompat.getMainExecutor(context));
     }
@@ -249,8 +264,28 @@ final class PoseTracker {
     /** Main thread. Closes the camera; the model stays loaded for the next game. */
     void stop() {
         running = false;
+        startCount++;
+        int unanswered = photoWanted;
+        photoWanted = 0; // the next game's first picture is not the answer to this
+        if (unanswered != 0) listener.onPhoto(PoseJson.photo(unanswered, null));
         if (provider != null) provider.unbindAll();
         camera = null;
+    }
+
+    /** Whether a camera is really there; asks for no permission. */
+    static boolean cameraThere(Context context) {
+        try {
+            CameraManager manager = context.getSystemService(CameraManager.class);
+            return manager != null && manager.getCameraIdList().length > 0;
+        } catch (Exception e) {
+            Log.w(TAG, "no list of cameras", e);
+            return false;
+        }
+    }
+
+    /** Any thread. Two pictures a second are enough for now, or all of them again. */
+    void rest(boolean on) {
+        rest = on;
     }
 
     /** Main thread. Next camera (external, front, back), if there is more than one. */
@@ -398,7 +433,7 @@ final class PoseTracker {
         boolean mirror = cameras.get(cameraIndex) != CameraSelector.DEFAULT_BACK_CAMERA;
         analysis.setAnalyzer(worker, image -> analyze(image, mirror));
         camera = provider.bindToLifecycle(owner, cameras.get(cameraIndex), analysis);
-        batWas = false; // another view: the room is learned again
+        newView.set(true);
         health.restart();
         askRate();
     }
@@ -535,9 +570,9 @@ final class PoseTracker {
     private void analyze(@NonNull ImageProxy image, boolean mirror) {
         try {
             if (!running || active == null) return;
-            long gap = health.leastGapMs();
+            long gap = rest ? REST_GAP_MS : health.leastGapMs();
             long arrivedMs = SystemClock.elapsedRealtime();
-            if (gap > 0 && arrivedMs < dueMs) return; // hot: an even, lower rate
+            if (gap > 0 && arrivedMs < dueMs) return; // hot, or resting: an even, lower rate
             dueMs = Math.max(dueMs, arrivedMs - gap) + gap;
             CaptureClock.Capture capture = CaptureClock.capture(
                     image.getImageInfo().getTimestamp(),
@@ -643,7 +678,7 @@ final class PoseTracker {
             return f;
         }
         try {
-            if (!batWas) finder.reset();
+            if (newView.getAndSet(false) || !batWas) finder.reset();
             batWas = true;
             long t0 = SystemClock.elapsedRealtimeNanos();
             finder.look(new BatFinder.Picture() {

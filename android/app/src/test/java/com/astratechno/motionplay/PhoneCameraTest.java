@@ -211,24 +211,27 @@ public class PhoneCameraTest {
 
     @Test
     public void qrPageOpensTheAppWithTheTvAddress() {
-        String html = LinkPage.html("192.168.1.23", 47821, "com.astratechno.motionplay.debug",
-                "Sony <TV>");
+        LinkPage.App app = new LinkPage.App("MotionPlay", "com.astratechno.motionplay.debug",
+                "https://example.com/motionplay.apk");
+        String html = LinkPage.html("192.168.1.23", 47821, app, "Sony <TV>");
         assertTrue(html.contains("intent://link?h=192.168.1.23&amp;p=47821#Intent;scheme=motionplay;"
                 + "package=com.astratechno.motionplay.debug;S.browser_fallback_url=https%3A%2F%2F"));
         assertTrue(html.contains("motionplay://link?h=192.168.1.23&amp;p=47821"));
         assertTrue(html.contains("Sony &lt;TV&gt;"));
         assertFalse(html.contains("<TV>"));
-        assertEquals("http://192.168.1.23:47821/", LinkPage.pageUrl("192.168.1.23", 47821));
+        assertTrue(html.contains("href=\"https://example.com/motionplay.apk\""));
+        assertEquals("http://192.168.1.23:47821/#k=abc",
+                LinkPage.pageUrl("192.168.1.23", 47821, "abc"));
     }
 
     @Test
     public void requestPathIsReadFromTheRequestLine() throws Exception {
         String req = "GET /?x=1 HTTP/1.1\r\nHost: 192.168.1.23:47821\r\n\r\n";
-        assertEquals("/?x=1", PhoneCameraHost.readRequestPath(
+        assertEquals("/?x=1", LinkServer.readRequestPath(
                 new ByteArrayInputStream(req.getBytes(StandardCharsets.US_ASCII))));
-        assertNull(PhoneCameraHost.readRequestPath(new ByteArrayInputStream(
+        assertNull(LinkServer.readRequestPath(new ByteArrayInputStream(
                 "POST / HTTP/1.1\r\n\r\n".getBytes(StandardCharsets.US_ASCII))));
-        assertNull(PhoneCameraHost.readRequestPath(new ByteArrayInputStream(new byte[0])));
+        assertNull(LinkServer.readRequestPath(new ByteArrayInputStream(new byte[0])));
     }
 
     /** The TV's message handling, without sockets (its answers are dropped). */
@@ -266,26 +269,33 @@ public class PhoneCameraTest {
     @Test
     public void tvTakesPosesOnlyFromThePhoneThatSaidHello() {
         Recorder r = new Recorder();
-        PhoneCameraHost host = new PhoneCameraHost("TV", "pkg", r);
+        LinkTest.Time time = new LinkTest.Time();
+        PhoneCameraHost host = new PhoneCameraHost("TV", new LinkPage.App("MotionPlay", "pkg", ""),
+                new Pairings(new LinkTest.Memory()), true, r, time);
         InetSocketAddress phone = new InetSocketAddress("192.168.1.50", 40000);
         InetSocketAddress other = new InetSocketAddress("192.168.1.51", 40000);
         PoseFrame f = new PoseFrame(5, 10_300, 20, 640, 480, new float[][] {body(0.5f)}, null);
 
-        host.handle(msg(LinkProtocol.pose(f)), phone, 10_000);
+        time.at(10_000);
+        host.open(msg(LinkProtocol.pose(f)), phone);
         assertTrue("no HELLO yet", r.poses.isEmpty());
 
-        host.handle(msg(LinkProtocol.hello("Phone")), phone, 10_000);
+        time.at(10_000);
+        host.open(msg(LinkProtocol.hello("Phone")), phone);
         assertEquals(Arrays.asList("connected"), r.states);
         assertEquals("Phone", host.phoneName());
         assertTrue(host.connected());
 
         // Phone clock 300 ms ahead; one fast round trip lines them up.
-        host.handle(msg(LinkProtocol.pong(10_000, 10_302)), phone, 10_004);
+        time.at(10_004);
+        host.open(msg(LinkProtocol.pong(10_000, 10_302)), phone);
         assertNull("an older phone", r.health);
-        host.handle(msg(LinkProtocol.pong(10_010, 10_312,
-                new DeviceHealth.Reading(12, 90, true, 0, false))), phone, 10_014);
+        time.at(10_014);
+        host.open(msg(LinkProtocol.pong(10_010, 10_312,
+                new DeviceHealth.Reading(12, 90, true, 0, false))), phone);
         assertEquals(12, r.health.cameraFps);
-        host.handle(msg(LinkProtocol.pose(f)), phone, 10_040);
+        time.at(10_040);
+        host.open(msg(LinkProtocol.pose(f)), phone);
         assertEquals(1, r.poses.size());
         PoseFrame got = r.poses.get(0);
         assertEquals(10_000, got.captureEpochMs);
@@ -294,20 +304,25 @@ public class PhoneCameraTest {
         assertNull(got.bats);
 
         // Late (reordered) and foreign poses are dropped.
-        host.handle(msg(LinkProtocol.pose(new PoseFrame(4, 10_200, 20, 640, 480,
-                new float[0][], null))), phone, 10_050);
-        host.handle(msg(LinkProtocol.pose(new PoseFrame(6, 10_400, 20, 640, 480,
-                new float[0][], null))), other, 10_060);
+        time.at(10_050);
+        host.open(msg(LinkProtocol.pose(new PoseFrame(4, 10_200, 20, 640, 480,
+                new float[0][], null))), phone);
+        time.at(10_060);
+        host.open(msg(LinkProtocol.pose(new PoseFrame(6, 10_400, 20, 640, 480,
+                new float[0][], null))), other);
         assertEquals(1, r.poses.size());
-        host.handle(msg(LinkProtocol.pose(new PoseFrame(6, 10_400, 20, 640, 480,
-                new float[0][], null))), phone, 10_120);
+        time.at(10_120);
+        host.open(msg(LinkProtocol.pose(new PoseFrame(6, 10_400, 20, 640, 480,
+                new float[0][], null))), phone);
         assertEquals(2, r.poses.size());
         assertEquals(PhoneCameraHost.SEQ_BASE + 1, r.poses.get(1).seq);
 
-        host.handle(msg(LinkProtocol.status("permission_denied", "Allow the camera")), phone, 10_200);
+        time.at(10_200);
+        host.open(msg(LinkProtocol.status("permission_denied", "Allow the camera")), phone);
         assertEquals("permission_denied:Allow the camera", r.status);
 
-        host.handle(msg(LinkProtocol.bye()), phone, 10_300);
+        time.at(10_300);
+        host.open(msg(LinkProtocol.bye()), phone);
         assertFalse(host.connected());
         assertEquals(Arrays.asList("connected", "waiting"), r.states);
     }

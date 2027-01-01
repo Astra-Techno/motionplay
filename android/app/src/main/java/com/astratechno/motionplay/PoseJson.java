@@ -202,6 +202,32 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
+    /**
+     * The answer to the page's hello: which app this is and which messages it knows. restarted:
+     * null, or where the last page was when Android stopped it; it was shown anew since.
+     */
+    static String app(String id, String name, long build, boolean commercial, String[] can,
+            String restarted, boolean crashed, int times) {
+        StringBuilder sb = new StringBuilder(320);
+        sb.append("{\"t\":\"app\",\"v\":2,\"id\":");
+        appendString(sb, id);
+        appendField(sb, "name", name);
+        sb.append(",\"build\":").append(build).append(",\"commercial\":").append(commercial)
+                .append(",\"can\":[");
+        for (int i = 0; i < can.length; i++) {
+            if (i > 0) sb.append(',');
+            appendString(sb, can[i]);
+        }
+        sb.append(']');
+        if (restarted != null) {
+            sb.append(",\"restarted\":{\"path\":");
+            appendString(sb, restarted);
+            sb.append(",\"crashed\":").append(crashed).append(",\"times\":").append(times)
+                    .append('}');
+        }
+        return sb.append('}').toString();
+    }
+
     /** The phone lies flat, or stands up again. */
     public static String flat(boolean on) {
         return "{\"t\":\"flat\",\"on\":" + on + "}";
