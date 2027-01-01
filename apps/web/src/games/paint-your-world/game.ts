@@ -35,11 +35,13 @@ import { Sparks } from './render/sparks';
 import { createKeeper } from './gallery/actions';
 import {
   act,
+  forgetPainter,
   freshTools,
   idleActs,
   pointers,
   settings,
   stageHalf,
+  suitPainter,
   tools,
   view,
   type Screen,
@@ -298,6 +300,7 @@ export default defineGame({
       const round = circles[e.side].add(x, y, now * 1000);
       if (round && !tools.erase) {
         circled = true;
+        rounds++;
         if (run.circle) run.circle(round, e.side);
         else if (now >= e.blooms) blossom(e, round);
         sound.moment('circle');
@@ -468,6 +471,8 @@ export default defineGame({
         tools.mode = mode;
         setMode();
         painted = 0;
+        from = strokes();
+        rounds = 0;
         circled = false;
         const told = settings.hinted.includes(mode) || inShow();
         telling = told
@@ -555,6 +560,24 @@ export default defineGame({
       },
     } satisfies Partial<typeof act>);
 
+    suitPainter(game.style);
+    game.onPlayerChange(({ previous }) => {
+      // In a show the organiser's settings come back by themselves with every visitor.
+      if (previous !== null && !inShow()) forgetPainter(game.style);
+    });
+    /** The strokes of this picture, and the circles that bloomed in it. */
+    let [from, rounds] = [0, 0];
+    const strokes = (): number => emitters.left.strokes + emitters.right.strokes;
+    game.onRoundEnd(() => {
+      const made = strokes() - from;
+      game.report({
+        mode: tools.mode,
+        level: 'easy', // nothing here can be lost, and nothing gets harder
+        ended: painted > 0 ? 'done' : 'left',
+        score: made,
+        stats: { strokes: made, circles: rounds, painted: Math.round(painted) },
+      });
+    });
     /** The kit starts afresh: another visitor, or "Start again". */
     game.onRoundStart(() => {
       if (game.phase !== 'ready') return;

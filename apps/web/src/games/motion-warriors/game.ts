@@ -23,6 +23,7 @@
 import { defineAsyncComponent, watch } from 'vue';
 import {
   chooseLanguage,
+  chosenLanguage,
   createMoti,
   defineGame,
   exhibition,
@@ -209,12 +210,8 @@ export default defineGame({
       save = recordVenueSession(save);
       storeSave(save);
     }
-    if (save.settings.language === 'ta') {
-      // This game had a language of its own once; now it is the device's.
-      chooseLanguage('ta');
-      save = updateSettings(save, { language: 'en' });
-      storeSave(save);
-    }
+    // This game had a language of its own once; now it is the device's.
+    if (chosenLanguage.value === null && save.settings.language === 'ta') chooseLanguage('ta');
     /** A visitor's choices: in memory only, and gone with them. */
     let visitor = defaultSave().settings;
     const moti = createMoti({
