@@ -87,13 +87,17 @@ circle {
   }
 }
 /* The same time once more along the button's lower edge, for whoever looks there. */
+.frame::before,
 .frame::after {
   content: '';
   position: absolute;
   inset: auto 0 0;
-  height: max(6px, 1.3vmin);
+  height: max(6px, 1.5vmin);
+  background: #0a0c20;
+}
+.frame::after {
+  height: max(4px, 1.1vmin);
   background: var(--gold);
-  box-shadow: 0 0 0 2px #0a0c20;
   transform: scaleX(var(--done, 0));
   transform-origin: 0 50%;
 }
@@ -174,7 +178,8 @@ circle {
 .ask {
   position: absolute;
   left: 50%;
-  top: 4vh;
+  /* Below the buttons it speaks of. */
+  bottom: 5vh;
   width: max-content;
   max-width: 86vw;
   margin: 0;
@@ -191,12 +196,12 @@ circle {
 }
 .pausing {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  inset: 0;
   display: grid;
+  place-content: center;
   justify-items: center;
   gap: 0.6rem;
-  transform: translate(-50%, -50%);
+  text-align: center;
 }
 .pausing svg {
   width: 30vmin;
