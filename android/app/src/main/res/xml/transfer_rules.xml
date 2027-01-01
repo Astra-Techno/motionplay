@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later: moving to a new phone by cable may copy an app's files although it allows no
+     backup. The installation's number and its sign-in stay behind (TokenVault.java): the new phone is
+     another device, and could not open the sign-in anyway. Everything else moves as before. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="motionplay-account.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="motionplay-account.xml" />
+    </device-transfer>
+</data-extraction-rules>
