@@ -63,7 +63,7 @@
   gap: 0 22px;
   align-items: center;
 }
-/* Where a message goes the focus without being a field. */
+/* A heading or question that gets the focus so that it is read out: nothing there can be pressed. */
 .account-area [tabindex='-1']:focus-visible {
-  outline-offset: 6px;
+  outline: 0;
 }

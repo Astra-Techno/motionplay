@@ -33,7 +33,7 @@ const en = {
     privacy: 'Privacy policy',
     /** Google can speak for its own addresses only. Whether there is an account with it, we do not say. */
     prove:
-      'One more step: please prove with a code that {email} is yours. After that you can sign in with Google alone.',
+      'One more step: please prove with a code that {email} is yours. After that you can sign in with Google and need no code.',
   },
   code: {
     title: 'Enter the code',
@@ -328,7 +328,7 @@ const ta: AccountWords = {
     terms: 'பயன்பாட்டு விதிமுறைகள்',
     privacy: 'தனியுரிமைக் கொள்கை',
     prove:
-      'இன்னும் ஒரு படி: {email} உங்களுடையது என்பதை ஒரு குறியீட்டால் உறுதி செய்யுங்கள். அதன் பிறகு Google மூலம் மட்டுமே உள்நுழையலாம்.',
+      'இன்னும் ஒரு படி: {email} உங்களுடையது என்பதை ஒரு குறியீட்டால் உறுதி செய்யுங்கள். அதன் பிறகு Google மூலமே உள்நுழையலாம்; குறியீடு தேவைப்படாது.',
   },
   code: {
     title: 'குறியீட்டை உள்ளிடுங்கள்',
