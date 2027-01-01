@@ -46,6 +46,34 @@ Follow [`server/README.md`](server/README.md), part 2: database, private folder 
 Upload `assets/` first and the pages last: then nobody gets a page whose files are not there yet. Old files in
 `assets/` can stay for some days.
 
+## Automatic updates from GitHub
+
+`.github/workflows/deploy-website.yml` builds, packs and uploads by itself after every change of the website on
+`main`. It can do the first upload too. It stays off until it knows the hosting:
+
+1. **https:** in cPanel, "SSL/TLS Status", run AutoSSL for movenwow.com and wait for the padlock. The script
+   uploads nothing before that, because the website sends everybody to https.
+2. **Copy:** if the public folder holds something you want to keep, copy it. Files with the same name are replaced.
+3. **On GitHub:** Settings, Secrets and variables, Actions:
+
+   | Kind | Name | Value |
+   | --- | --- | --- |
+   | Secret | `HOSTING_FTP_USER` | the cPanel user name (its FTP starts in the home folder, which is needed) |
+   | Secret | `HOSTING_FTP_PASSWORD` | its password |
+   | Variable | `HOSTING_FTP_HOST` | the hosting's own server name, such as `peace.herosite.pro`. Not movenwow.com: the certificate would not fit |
+   | Variable | `HOSTING_PUBLIC_DIR` | only if the website is not in `public_html` |
+
+4. **First run:** Actions, "Deploy website", Run workflow. Then make `config.php` and the dashboard:
+   `server/README.md`, part 2, steps 2, 4, 6, 7 and 8.
+
+Good to know:
+
+- It deletes nothing on the hosting. A page that was taken out of the website has to be deleted there by hand.
+- A step of the tables still waits for the button in the dashboard. Export the database before you press it.
+- It builds with `site.config.ts`. Settings changed in the dashboard reach titles and link previews only when they
+  are written there too.
+- To stop it, delete the variable `HOSTING_FTP_HOST`. To go back, revert the change on `main`.
+
 ## Go back
 
 Put the two copied folders back. If the tables had a step, see [`server/README.md`](server/README.md), part 4:

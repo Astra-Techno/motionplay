@@ -1,0 +1,126 @@
+name: Deploy website
+
+# Builds the website and puts it on the hosting of movenwow.com after every change on main.
+# Setting it up: website/DEPLOYMENT_GUIDE.md, "Automatic updates from GitHub".
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      # The website shows parts of the games and uses their tracking.
+      - 'apps/web/src/games/brain-jump/**'
+      - 'apps/web/src/games/dance-twin/**'
+      - 'apps/web/src/games/*/cover.jpg'
+      - 'packages/game-kit/src/**'
+      - 'packages/motion-core/src/**'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-website.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway through an upload.
+concurrency:
+  group: deploy-website
+  cancel-in-progress: false
+
+env:
+  SITE: https://movenwow.com
+
+jobs:
+  deploy:
+    name: Build and upload
+    # Off until the owner sets the variable, so that main does not turn red before that.
+    if: github.ref == 'refs/heads/main' && vars.HOSTING_FTP_HOST != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      # Before anything is uploaded: the site sends everybody to https, so without a valid
+      # certificate nobody could open it.
+      - name: Check the settings and https
+        env:
+          FTP_USER: ${{ secrets.HOSTING_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.HOSTING_FTP_PASSWORD }}
+        run: |
+          if [ -z "$FTP_USER" ] || [ -z "$LFTP_PASSWORD" ]; then
+            echo "::error::HOSTING_FTP_USER or HOSTING_FTP_PASSWORD is missing (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          if ! curl -sS --retry 3 --max-time 30 -o /dev/null "$SITE/"; then
+            echo "::error::$SITE has no valid certificate yet. Turn on SSL in the hosting panel, then run this again."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:assets
+      - run: npx vitest run tests/unit/website.test.ts tests/unit/website-calculator.test.ts
+
+      - name: Build and pack
+        working-directory: website
+        run: |
+          npm run build
+          node server/bin/package.mjs
+
+      - name: Upload
+        working-directory: website/dist-package
+        env:
+          FTP_HOST: ${{ vars.HOSTING_FTP_HOST }}
+          FTP_USER: ${{ secrets.HOSTING_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.HOSTING_FTP_PASSWORD }}
+          PUBLIC_DIR: ${{ vars.HOSTING_PUBLIC_DIR || 'public_html' }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          hosting() {
+            lftp -c "
+              set cmd:fail-exit yes
+              set net:max-retries 5
+              set net:timeout 30
+              set ftp:ssl-force yes
+              set ftp:ssl-protect-data yes
+              set ssl:verify-certificate yes
+              set ssl:ca-file /etc/ssl/certs/ca-certificates.crt
+              set xfer:use-temp-file yes
+              open --env-password -u \"$FTP_USER\" \"$FTP_HOST\"
+              $1"
+          }
+
+          # cPanel writes the chosen PHP version into .htaccess. Ours replaces that file, so keep those lines.
+          mkdir ../before
+          hosting "cd \"$PUBLIC_DIR\"; mirror --no-recursion --include-glob .htaccess . ../before"
+          if [ -f ../before/.htaccess ]; then
+            sed -n '/^# php -- BEGIN cPanel/,/^# php -- END cPanel/p' ../before/.htaccess >> public/.htaccess
+          fi
+
+          # Nothing is ever deleted on the hosting, and config.php is not in the package.
+          # The pages go last: nobody gets a page whose files are not there yet. Files in assets/
+          # carry a code of their content in their name, so the same name and size is the same file.
+          hosting "
+            mirror -R --no-perms --overwrite --transfer-all site-private site-private
+            mirror -R --no-perms --overwrite --ignore-time --parallel=4 public/assets \"$PUBLIC_DIR/assets\"
+            mirror -R --no-perms --overwrite --transfer-all --parallel=4 --exclude ^assets/ public \"$PUBLIC_DIR\""
+
+      - name: Check the live website
+        working-directory: website/dist-package
+        run: |
+          curl -sS --fail --retry 3 --max-time 30 "$SITE/?build=$GITHUB_SHA" -o ../live.html
+          if ! cmp ../live.html public/index.html; then
+            echo "::error::$SITE does not show the page that was just uploaded. Is HOSTING_PUBLIC_DIR the right folder?"
+            exit 1
+          fi
+          for private in find.php .htaccess site-private/config.php; do
+            code=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$SITE/$private")
+            case "$code" in
+              403 | 404) ;;
+              *) echo "::error::$SITE/$private answers with $code. It must stay closed."; exit 1 ;;
+            esac
+          done
+          curl -sS --fail --max-time 30 -o /dev/null "$SITE/api/settings" ||
+            echo "::warning::/api/settings does not answer. Is site-private/config.php filled in and the setup done?"
