@@ -677,6 +677,67 @@ describe('createBodyTracking with several people', () => {
     },
   );
 
+  it('names the player in every frame, and says so to somebody beside the middle', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, {
+      pipeline: fake.pipeline,
+      playerLock: { protectPlayer: true, newId: () => 'p4' },
+    });
+    const frames: BodyFrame[] = [];
+    tracking.subscribe((f) => frames.push(f));
+    fake.send([person({ ...PLAYER, x: 0.1 })], 0);
+    expect(frames.at(-1)).toMatchObject({ playerId: null, state: { hint: 'move_to_middle' } });
+    expect(tracking.getState().hint).toBe('move_to_middle');
+    expect(tracking.tick(50).hint).toBe('move_to_middle');
+    fake.send([], 100);
+    expect(tracking.getState().hint).toBe('no_body');
+    let t = 200;
+    for (; t < 1700; t += STEP) fake.send([person(PLAYER, t)], t);
+    expect(frames.at(-1)).toMatchObject({
+      playerId: 'p4',
+      certainty: 'sure',
+      state: { hint: 'ok' },
+    });
+    tracking.lockPlayer();
+    for (const end = t + 600; t < end; t += STEP) fake.send([person({ ...PLAYER, x: 0.9 }, t)], t);
+    expect(frames.at(-1)).toMatchObject({ playerId: 'p4', certainty: 'unsure' });
+  });
+
+  it('measures the player again at the place where they raised a hand, without a false move', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, { pipeline: fake.pipeline });
+    const events: BodyFrame['events'][number][] = [];
+    tracking.subscribe((f) => events.push(...f.events));
+    let t = 0;
+    for (; t < 1500; t += STEP) fake.send([person(PLAYER, t)], t);
+    tracking.lockPlayer();
+    t += 2000;
+    const elsewhere = { ...PLAYER, x: 0.8 };
+    for (const end = t + 2000; t < end; t += STEP) fake.send([person(elsewhere, t)], t);
+    expect(tracking.getPlayerLock()).toMatchObject({ following: false, wait: true });
+    for (const end = t + 2000; t < end; t += STEP)
+      fake.send([person({ ...elsewhere, handUp: true }, t)], t);
+    expect(tracking.getPlayerLock()).toMatchObject({ certainty: 'sure', playerId: 'p1' });
+    expect(tracking.getState()).toMatchObject({ hint: 'ok', raised: 'left' });
+    expect(tracking.getState().sideways).toBeCloseTo(0);
+    expect(events).toEqual([]);
+  });
+
+  it('hands the player over and forgets them only when told', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, { pipeline: fake.pipeline });
+    for (let t = 0; t < 1500; t += STEP) fake.send([person(PLAYER, t)], t);
+    tracking.recentre();
+    expect(tracking.getPlayerLock()).toMatchObject({ following: false, playerId: 'p1' });
+    fake.send([person(PLAYER, 1600)], 1600);
+    expect(tracking.getPlayerLock()).toMatchObject({ following: true, playerId: 'p1' });
+    expect(tracking.exportPlayer()).toMatchObject({ id: 'p1' });
+    tracking.changePlayer();
+    expect(tracking.exportPlayer()).toBeNull();
+    fake.send([person(PLAYER, 1700)], 1700);
+    expect(tracking.getPlayerLock().playerId).toBe('p2');
+  });
+
   it('measures a new player from scratch when someone else takes over', () => {
     const fake = fakePipeline();
     const tracking = createBodyTracking(null, { pipeline: fake.pipeline });

@@ -239,6 +239,7 @@ export class PlayerLock {
 
   /** Nobody is followed until the next reading, but the player stays known ("Start again"). */
   release(): void {
+    this.identity = this.exportIdentity();
     this.unlock();
     this.leave();
   }
