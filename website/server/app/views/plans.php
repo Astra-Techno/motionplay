@@ -21,7 +21,7 @@ use Site\View;
     <h2>Limits</h2>
     <form method="post" class="grid">
       <?= View::form('plan-limits') ?>
-      <?php foreach (Plans::LIMITS as $k => $w): ?><?= View::field($k, $w, $limits[$k], ['type' => 'number', 'min' => 0, 'max' => 1000]) ?><?php endforeach ?>
+      <?php foreach (Plans::COUNTED as $k): ?><?= View::field($k, Plans::LIMITS[$k], $limits[$k], ['type' => 'number', 'min' => 0, 'max' => 1000]) ?><?php endforeach ?>
       <button class="button" type="submit">Save</button>
     </form>
     <p class="small">0 means no limit. Nobody loses what they have already: a limit only stops new ones.</p>

@@ -93,6 +93,11 @@ return [
             'triesPerAddressFromNetworkDay' => 15,
         ],
 
+        // How many days figures about the use of the games are kept: single events (15 to 400) and who was
+        // active on which day (62 to 800). The sums of each day stay. The privacy page on the website
+        // names both numbers: change them there first (website/src/content/legal/privacy.ts).
+        'figuresDays' => ['events' => 60, 'active' => 400],
+
         // The private key (a PEM file beside this one, outside the public folder) that signs what the app
         // may open without the internet. Empty: no such document. See OFFLINE_ACCESS.md.
         'offline_key' => '',

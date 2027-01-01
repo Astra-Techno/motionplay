@@ -152,5 +152,16 @@ Db::run("INSERT INTO usage_days (day, metric, part, amount) VALUES (?, 'events',
 Retention::run();
 same([1, 0], [$rows('usage_events', 'day = ?', [Settings::today(-60)]), $rows('usage_events', 'day < ?', [Settings::today(-60)])], 'events of 60 days are kept');
 same([1, 0], [$rows('usage_active', 'day = ?', [Settings::today(-400)]), $rows('usage_active', 'day < ?', [Settings::today(-400)])], 'who was active: 400 days');
+// The two numbers of days come from config.php, within what the figures need.
+$days = static function (mixed $is) use ($config, $folder): array {
+    file_put_contents("$folder/days.php", '<?php return ' . var_export(['accounts' => ['figuresDays' => $is]] + $config, true) . ';');
+    $do = 'require "' . __DIR__ . '/../../app/boot.php"; echo json_encode([Site\V1\Usage::rawDays(), Site\V1\Usage::activeDays()]);';
+    $p = proc_open([PHP_BINARY, '-r', $do], [1 => ['pipe', 'w']], $pipes, null, ['SITE_CONFIG' => "$folder/days.php"] + getenv());
+    return (array) json_decode((string) stream_get_contents($pipes[1]), true);
+};
+same([[30, 100], [60, 400], [15, 62], [400, 800], [60, 400]], [
+    $days(['events' => 30, 'active' => 100]), $days(null), $days(['events' => 0, 'active' => 1]), $days(['events' => 9999, 'active' => 9999]), $days(['events' => '', 'active' => false]),
+], 'how long is set in config.php; nothing said, or nonsense, deletes nothing early');
+same([60, 400], array_values((require __DIR__ . '/../../config.sample.php')['accounts']['figuresDays']), 'the sample says what holds without it');
 Usage::sum(Settings::today(-61));
 same(77, (int) Db::value("SELECT amount FROM usage_days WHERE day = ? AND metric = 'events'", [Settings::today(-61)]), 'the sums of a day without its events stay as they were');

@@ -85,7 +85,7 @@ foreach ($people as [$whoKind, $who, $kind, $age]) {
         $day = Settings::today(-$ago);
         $version = str_contains($kind, 'browser') ? '' : ($ago > 40 ? '1.0' : ($ago > 12 ? $one(['1.0', '1.1']) : $one(['1.1', '1.1', '1.2'])));
         $active[] = ['day' => $day, 'who_kind' => $whoKind, 'who' => $who, 'first_day' => $first, 'device_kind' => $kind, 'app_version' => $version];
-        if ($ago > V1\Usage::RAW) {
+        if ($ago > V1\Usage::rawDays()) {
             continue;
         }
         $add = static function (string $what, string $game = '', array $data = []) use (&$events, $id, $day, $whoKind, $who, $kind, $version): void {

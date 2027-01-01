@@ -341,6 +341,27 @@ $x = $byMail($player(), 'rani.test.one@gmail.com');
 $y = $byMail($player(), 'ranitestone+tv@googlemail.com');
 same([true, false, $x['customer']['id']], [$x['isNew'], $y['isNew'], $y['customer']['id']], 'dots and +words at Gmail make no second account');
 
+part('Only over https');
+$strict = ['allow_http' => false] + $on;
+$write($strict);
+usleep(100_000);
+$p = $player();
+same([403, 'https_only'], $p->no('GET', 'config'), 'nothing is answered over http, not even what is open to all');
+same([403, 'https_only'], $p->no('POST', 'auth/email/request', ['email' => $mail]), 'and no code is sent');
+// Behind a proxy that config.php knows, the proxy says how the visitor came.
+$by = static fn(string $how): Person => $p->who->ask('GET', '/api/v1/config', null, ['X-Forwarded-Proto' => $how] + $p->head());
+same([200, 403], [$by('https')->status, $by('http')->status], 'over https it is');
+$write(['address_header' => ''] + $strict);
+usleep(100_000);
+same(403, $by('https')->status, 'without such a proxy nobody is believed who only says so');
+$write($on);
+usleep(100_000);
+$p->who->ask('GET', '/api/v1/config', null, $p->head());
+same(['nosniff', 'no-referrer', "default-src 'none'; frame-ancestors 'none'", 'camera=(), microphone=(), geolocation=()', 'application/json; charset=utf-8'],
+    array_map(static fn($h) => $p->who->head[$h] ?? '', ['x-content-type-options', 'referrer-policy', 'content-security-policy', 'permissions-policy', 'content-type']), 'the headers of every answer');
+ok(!isset($p->who->head['x-powered-by']) && str_contains($p->who->head['vary'] ?? '', 'Origin'), 'nothing about the program, and no answer of one origin for another', $p->who->head);
+same('no-store', $player()->who->ask('GET', '/api/v1/account', null, $player()->head())->head['cache-control'] ?? '', 'what is about somebody is kept nowhere');
+
 part('The server\'s own log');
 $log = (string) file_get_contents("$folder/server.log");
 ok(!preg_match('/\b\d{6}\b/', (string) preg_replace('/^\[[^\]]+\]|:\d+/m', '', implode("\n", array_filter(explode("\n", $log), static fn($l) => str_contains($l, '[site]'))))), 'holds no code');

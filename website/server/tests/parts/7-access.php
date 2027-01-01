@@ -392,8 +392,11 @@ same('2027-07-31 18:30:00', Db::value("SELECT promo_until FROM games WHERE id = 
 
 part('The dashboard: plans, groups, settings');
 ok(!preg_match('/plan-(active|new)/', $desk->get('/admin/?p=plans')->body) && str_contains($desk->body, 'Not offered'), 'paid plans are only named');
-same(422, $desk->send('/admin/?p=plans', ['do' => 'plan-limits', 'players' => 'many', 'devices' => '0'])->status, 'a limit is a number');
-same([303, 6], [$desk->send('/admin/?p=plans', ['do' => 'plan-limits', 'players' => '6', 'devices' => '0'])->status, Plans::limit($ada, 'players')], 'a limit');
+same(422, $desk->send('/admin/?p=plans', ['do' => 'plan-limits', 'players' => 'many'])->status, 'a limit is a number');
+Plans::setLimits(['devices' => 4], $boss);
+ok(!str_contains($desk->get('/admin/?p=plans')->body, 'name="devices"') && str_contains($desk->body, 'name="players"'), 'a limit that nothing counts is not offered');
+same([303, 6], [$desk->send('/admin/?p=plans', ['do' => 'plan-limits', 'players' => '6'])->status, Plans::limit($ada, 'players')], 'a limit');
+same(4, Plans::limit($ada, 'devices'), 'and what the server keeps of the other one stays');
 Plans::setLimits(['players' => 0, 'devices' => 0], $boss);
 same([303, 0], [$desk->send('/admin/?p=plans', ['do' => 'plan-missing'])->status, Plans::without()], 'the missing plans');
 $cp = "/admin/?p=cohort&id=$hand";

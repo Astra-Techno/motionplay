@@ -16,15 +16,36 @@ use const Site\{DAY, HOUR};
  */
 final class Usage
 {
-    /** Days that raw events, and who was active on which day, are kept. */
-    public const RAW = 60;
-    public const ACTIVE = 400;
+    /** Days that raw events, and who was active on which day, are kept, unless config.php says otherwise. */
+    private const KEEP = ['events' => 60, 'active' => 400];
+    /** Events may come so many days late, and "back after 30 days" needs more than a month: no fewer. */
+    private const LEAST = ['events' => 15, 'active' => 62];
+    private const MOST = ['events' => 400, 'active' => 800];
     private const AHEAD = 300;
 
     /** @return list<array{0:string,1:string,2:callable}> */
     public static function routes(): array
     {
         return [['POST', 'analytics/batch', self::batch(...)]];
+    }
+
+    /** How many days single events are kept. */
+    public static function rawDays(): int
+    {
+        return self::days('events');
+    }
+
+    /** How many days it is known who was active. */
+    public static function activeDays(): int
+    {
+        return self::days('active');
+    }
+
+    private static function days(string $what): int
+    {
+        $days = Config::get("accounts.figuresDays.$what");
+        // Something that is no number is a slip, and must not delete anything early.
+        return is_int($days) ? min(self::MOST[$what], max(self::LEAST[$what], $days)) : self::KEEP[$what];
     }
 
     /** The team can switch all of it off for every app at once (remote settings). */
@@ -248,9 +269,9 @@ final class Usage
     {
         self::again(static fn() => Db::run("DELETE FROM usage_days WHERE day = ? AND metric = 'open'", [$day]));
         try {
-            $raw = $day >= Settings::today(-self::RAW);
+            $raw = $day >= Settings::today(-self::rawDays());
             $rows = $raw ? self::counted($day) : [];
-            $active = $day >= Settings::today(-self::ACTIVE)
+            $active = $day >= Settings::today(-self::activeDays())
                 ? Db::rows("SELECT 'active' AS metric, who_kind AS part, COUNT(*) AS amount FROM usage_active WHERE day = ? GROUP BY who_kind", [$day]) : null;
             self::again(static fn() => Db::together(static function () use ($day, $raw, $rows, $active): void {
                 if ($raw) {
@@ -318,8 +339,8 @@ final class Usage
         self::open([Settings::today(-1), Settings::today()]);
         self::settle();
         return [
-            'usage' => Db::run('DELETE FROM usage_events WHERE day < ?', [Settings::today(-self::RAW)])->rowCount(),
-            'active' => Db::run('DELETE FROM usage_active WHERE day < ?', [Settings::today(-self::ACTIVE)])->rowCount(),
+            'usage' => Db::run('DELETE FROM usage_events WHERE day < ?', [Settings::today(-self::rawDays())])->rowCount(),
+            'active' => Db::run('DELETE FROM usage_active WHERE day < ?', [Settings::today(-self::activeDays())])->rowCount(),
         ];
     }
 }

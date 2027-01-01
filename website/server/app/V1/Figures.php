@@ -135,7 +135,7 @@ final class Figures
     /** Was anybody active at all in this time, and are its lists still there? */
     private static function heardOf(string $from, string $to): bool
     {
-        return $from >= Settings::today(-Usage::ACTIVE)
+        return $from >= Settings::today(-Usage::activeDays())
             && Db::value('SELECT 1 FROM usage_active WHERE day BETWEEN ? AND ? LIMIT 1', [$from, $to]) !== null;
     }
 
@@ -176,7 +176,7 @@ final class Figures
     public static function retention(string $kind, int $after, string $from, string $to): ?array
     {
         $to = min($to, Settings::today(-1));
-        if ($from > $to || self::shift($from, -$after) < Settings::today(-Usage::ACTIVE)) {
+        if ($from > $to || self::shift($from, -$after) < Settings::today(-Usage::activeDays())) {
             return null;
         }
         $first = [self::shift($from, -$after), self::shift($to, -$after)];

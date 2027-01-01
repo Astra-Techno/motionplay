@@ -17,6 +17,8 @@ final class Plans
     ];
     /** What a plan may limit; 0: no limit. */
     public const LIMITS = ['players' => 'Players of a family', 'devices' => 'Devices signed in at the same time'];
+    /** Those that something really counts. Only they are shown: nothing counts signed-in devices yet. */
+    public const COUNTED = ['players'];
 
     /** Gives the free plan to a customer who has none. Again and again: nothing changes. No payment is thought of. */
     public static function assignFree(int $customer, string $source = 'registration'): void

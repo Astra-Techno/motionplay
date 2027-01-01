@@ -39,6 +39,8 @@ A family's players are not told apart in the events. Raw events have no running 
 | Who was active on which day (code, kind of device, version) | 400 days |
 | Sums of each day (`usage_days`), without anybody behind them | stay |
 
+Both numbers of days can be set in the private `config.php` (`accounts.figuresDays`): 15 to 400 for events, because they may come 14 days late, and 62 to 800 for who was active. The privacy page names them, so it has to change first. Nothing is sampled: a round makes about four events.
+
 `Retention` and `bin/tidy.php` do it. Every batch marks its days as open. The sums of an open day are made again by tidying up and before the page shows figures, so events that come up to 14 days late are in them. Making them again any number of times gives the same. A day whose events are deleted keeps its sums.
 
 ## What each figure means

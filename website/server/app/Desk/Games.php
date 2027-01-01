@@ -222,7 +222,7 @@ final class Games
 
             case 'plan-limits':
                 $limits = [];
-                foreach (array_keys(Plans::LIMITS) as $k) {
+                foreach (Plans::COUNTED as $k) {
                     $limits[$k] = ctype_digit($line($k)) ? (int) $line($k) : -1;
                 }
                 Plans::setLimits($limits, $user);

@@ -136,7 +136,7 @@ $gifts = array_filter(Grants::KINDS, static fn(string $k): bool => in_array($k, 
     <dl class="facts">
       <div><dt>Plan</dt><dd><?= $h($plan['name']) ?><?= $plan['source'] === '' ? ' (none written down, so the free one counts)' : '' ?></dd></div>
       <?php if ($plan['endsAt'] !== null): ?><div><dt>Until</dt><dd><?= View::day(Games::lastDay($plan['endsAt'])) ?></dd></div><?php endif ?>
-      <?php foreach (Plans::LIMITS as $k => $w): ?><div><dt><?= $w ?></dt><dd><?= $plan['limits'][$k] === 0 ? 'No limit' : 'At most ' . $plan['limits'][$k] ?></dd></div><?php endforeach ?>
+      <?php foreach (Plans::COUNTED as $k): ?><div><dt><?= Plans::LIMITS[$k] ?></dt><dd><?= $plan['limits'][$k] === 0 ? 'No limit' : 'At most ' . $plan['limits'][$k] ?></dd></div><?php endforeach ?>
       <div><dt>Groups</dt><dd><?php if ($groups === []): ?>None<?php endif ?><?php foreach ($groups as $i => $g): ?><?= $i ? ', ' : '' ?><a href="<?= $h(View::link('cohort', ['id' => $g['number']])) ?>"><?= $h($g['name']) ?></a><?php endforeach ?></dd></div>
     </dl>
   </section>

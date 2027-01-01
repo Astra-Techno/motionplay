@@ -73,7 +73,32 @@ final class Pages
             'spam' => Auth::may($user, 'all') ? (int) Db::value('SELECT COUNT(*) FROM enquiries WHERE spam = 1') : 0,
             'mailProblems' => Auth::may($user, 'mails') ? (int) Db::value("SELECT COUNT(*) FROM mails WHERE state = 'failed'") : 0,
             'hints' => Auth::may($user, 'settings') ? self::hints() : [],
+            'about' => self::about($user),
         ];
+    }
+
+    /**
+     * Two things that have no page of their own: where to look for them. Only what this person may open.
+     * @param array<string,mixed> $user @return array<string,list<array{0:string,1:string,2:string}>> what => words, link, what is there
+     */
+    private static function about(array $user): array
+    {
+        $may = static fn(array $list): array => array_values(array_map(
+            static fn(array $l): array => array_slice($l, 1),
+            array_filter($list, static fn(array $l): bool => $l[0] === '' || Auth::may($user, $l[0])),
+        ));
+        $out = [
+            'Security' => $may([
+                ['', 'Your account', View::link('account'), 'your second step and where you are signed in'],
+                ['people', 'People', View::link('people'), 'who has access, and as what'],
+                ['audit', 'Activity', View::link('audit'), 'who did what'],
+            ]),
+            'App versions' => $may([
+                ['figures', 'Figures', View::link('figures') . '#versions', 'which ones are in use'],
+                ['app-settings', 'App settings', View::link('app-settings'), 'the lowest one that may be used'],
+            ]),
+        ];
+        return array_filter($out);
     }
 
     /** What an owner still has to set. @return list<array{0:string,1:string}> words, link */

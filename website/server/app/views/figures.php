@@ -60,7 +60,7 @@ $pairs = ['Customers', 'Guest installations'];
         </tbody>
       </table>
     </section>
-    <section><h3><?= V1\Figures::WHAT['versions'][0] ?></h3><?= $f['versions'] === null ? $none : Chart::pairs($pairs, $version($f['versions'])) ?></section>
+    <section id="versions"><h3><?= V1\Figures::WHAT['versions'][0] ?></h3><?= $f['versions'] === null ? $none : Chart::pairs($pairs, $version($f['versions'])) ?></section>
     <section><h3><?= V1\Figures::WHAT['kinds'][0] ?></h3><?= $f['kinds'] === null ? $none : Chart::pairs($pairs, array_map(static fn($k, $v) => [$device[$k] ?? $k, $v['customer'], $v['install']], array_keys($f['kinds']), $f['kinds'])) ?></section>
   </div>
   <?= Figures::what(['day', 'week', 'month', 'guests', 'returning', 'returningGuests', 'daily', 'retention', 'versions', 'kinds']) ?>

@@ -143,7 +143,7 @@ gone; an owner can reset it for somebody else.
 | Sessions that are over | 90 days |
 | History of an account (sign-ins, devices) | 24 months |
 | Players, progress and rounds of an account | until the customer deletes the player or the account |
-| Single events of the use of the games | 60 days; who was active on which day, by a one-way code: 400 days; the sums of each day stay |
+| Single events of the use of the games | 60 days; who was active on which day, by a one-way code: 400 days; the sums of each day stay. Both numbers can be changed in `config.php` (`figuresDays`) |
 | Codes for counting how often somebody sent something | up to a day; a one-way code, no address |
 
 The privacy page has to say the same.
