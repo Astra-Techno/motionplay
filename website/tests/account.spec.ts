@@ -68,9 +68,9 @@ async function serve(
     } as Plain,
     devices: [
       { ...other, id: 'd-here', name: 'Chrome, Linux', kind: 'desktop-browser', current: true },
-      other,
+      { ...other }, // each test renames its own
     ],
-    players: [fox] as Plain[],
+    players: [{ ...fox }] as Plain[],
     asked: [] as Asked[],
     /** Everything the page asked another address for. */
     outside: [] as string[],
@@ -717,7 +717,7 @@ test('the account fits every width, in both languages, and can be pressed with a
 }) => {
   await serve(page, { signedIn: true });
   for (const path of ['/account/', '/ta/account/', '/account/delete/', '/ta/account/delete/'])
-    for (const width of [360, 390, 481, 661, 768, 901, 1024, 1311, 1440, 1512, 1920]) {
+    for (const width of [360, 390, 481, 560, 601, 661, 768, 901, 1024, 1311, 1440, 1512, 1920]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
       await expect(page.locator('[data-testid=players], [data-testid=deletion-in]')).toBeVisible();

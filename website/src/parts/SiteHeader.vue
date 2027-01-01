@@ -614,6 +614,12 @@ svg {
     display: none;
   }
 }
+/* The Tamil button is a third wider than the English one. */
+@media (max-width: 600px) {
+  :lang(ta) .right > .language {
+    display: none;
+  }
+}
 @media (max-width: 420px) {
   .bar {
     gap: 8px;

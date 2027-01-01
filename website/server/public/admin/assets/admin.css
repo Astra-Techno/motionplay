@@ -1363,6 +1363,11 @@ fieldset > .button {
   .bars th {
     max-width: 150px;
   }
+  /* Two lines of numbers stand beside it, so a long name has room to break. */
+  .bars.pairs th {
+    width: 150px;
+    white-space: normal;
+  }
   .paper table {
     font-size: 13px;
   }

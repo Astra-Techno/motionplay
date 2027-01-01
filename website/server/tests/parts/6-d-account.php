@@ -102,6 +102,7 @@ $whereIs = static function (array $words): array {
             }
         }
     }
+    sort($out); // each database lists its columns in an order of its own
     return array_values(array_unique($out));
 };
 same(['customer_deletions.public_id', 'mails.recipient'], array_values(array_filter($whereIs([$mail, $public, Customers::key($mail), Site\Config::sign('install', $p->install), Site\Config::sign('install', $tv->install)]))), 'in the whole database only the day of it and the goodbye are left');
