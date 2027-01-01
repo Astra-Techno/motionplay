@@ -52,6 +52,30 @@ export function accessReady(): Promise<void> {
   ]));
 }
 
+const CORNER_PX = 90;
+export const CORNER_MS = 3000;
+/**
+ * The way to the desk on a touch screen: a finger held in the top left corner for three seconds.
+ * Nothing is drawn there, and a short tap still reaches what lies under it.
+ */
+function holdCorner(held: () => void): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const inside = (e: PointerEvent): boolean => e.clientX < CORNER_PX && e.clientY < CORNER_PX;
+  const end = (): void => clearTimeout(timer);
+  const options = { capture: true, passive: true };
+  window.addEventListener(
+    'pointerdown',
+    (e) => {
+      end();
+      if (e.isPrimary && inside(e)) timer = setTimeout(held, CORNER_MS);
+    },
+    options,
+  );
+  window.addEventListener('pointermove', (e) => void (inside(e) || end()), options);
+  for (const event of ['pointerup', 'pointercancel'] as const)
+    window.addEventListener(event, end, options);
+}
+
 export function guardDesk(router: Router): void {
   router.beforeEach(async (to) => {
     if (OPEN.includes(String(to.name)) || !(studio.on || exhibition.on)) return true;
@@ -61,6 +85,11 @@ export function guardDesk(router: Router): void {
   const touched = (): void => shared?.touched();
   for (const event of ['keydown', 'pointerdown', 'pointermove'])
     window.addEventListener(event, touched, { capture: true, passive: true });
+  holdCorner(() => {
+    const at = router.currentRoute.value;
+    if (at.name === 'game' && (studio.on || visitorsOnly.value))
+      void router.push({ name: 'desk', query: { back: at.fullPath } });
+  });
   setInterval(() => {
     if (!shared) return; // nobody ever opened the desk here
     shared.tick();

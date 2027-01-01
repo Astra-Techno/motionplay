@@ -401,6 +401,17 @@ export function createDesk(options: DeskOptions = {}): DeskController {
     }
   }
 
+  let tidied = '';
+  /** Names that are old enough go by themselves: at the start, and each day a device stays on. */
+  async function forgetOld(): Promise<void> {
+    const today = dayOf(now());
+    if (settings.forgetDays <= 0 || tidied === today) return;
+    names = await forgetNames(backend, now() - settings.forgetDays * 86_400_000, false, now());
+    tidied = today;
+    renameAll(ledger, names);
+    show();
+  }
+
   /** A session is over: how well the game ran, and now and then a new snapshot. */
   function afterSession(): void {
     const d = diagnostics();
@@ -412,6 +423,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
         readingsPerSecond: d.session.readingsPerSecond?.avg ?? null,
         latencyMs: d.session.latencyEstimateMs?.avg ?? null,
       });
+    void inTurn(forgetOld).catch((error: unknown) => console.warn('[desk] names', error));
     void inTurn(snapshotNow).catch((error: unknown) => console.warn('[desk] snapshot', error));
   }
   async function snapshotNow(): Promise<void> {
@@ -502,11 +514,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
         });
         await flush().catch(() => undefined);
       }
-      if (settings.forgetDays > 0) {
-        names = await forgetNames(backend, now() - settings.forgetDays * 86_400_000, false, now());
-        renameAll(ledger, names);
-        show();
-      }
+      await forgetOld();
       await snapshotNow().catch((error: unknown) => console.warn('[desk] snapshot', error));
     } catch (error) {
       console.error('[desk] the log can not be read', error);

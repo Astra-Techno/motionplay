@@ -6,6 +6,9 @@ import { detectWebcam, gameRoute, loadLastSource } from '../input/cameraSource';
 import { quickSource } from '../input/cameraState';
 import { isNativeApp } from '../input/nativeApp';
 import { getActiveConnection } from '../transport/activeConnection';
+import { desk } from '../venue/controller';
+import { visitorsOnly } from '../venue/lock';
+import { studio } from '../venue/store';
 import { IdleReturn, type Place } from './idleReturn';
 import { rotationOf } from './settings';
 import { exhibition } from './store';
@@ -46,15 +49,20 @@ export function watchForIdle(router: Router, info: Pick<AppInfo, 'games'>): void
     const dt = Math.min(now - last, 2 * TICK_MS); // a sleeping computer waited for nobody
     last = now;
     const name = String(router.currentRoute.value.name ?? '');
-    const place: Place = name === 'home' ? 'home' : name === 'game' ? 'game' : 'elsewhere';
-    const left = idle.tick(place, exhibition.on && !NEVER.includes(name), dt);
+    // The desk's own door is what a locked station opens with, so it counts as its home screen; the
+    // desk itself is never taken away from whoever works there, nor is a second game opened.
+    const door = name === 'desk' && visitorsOnly.value && desk().view().game === null;
+    const on = exhibition.on || studio.on;
+    const place: Place = name === 'home' || door ? 'home' : name === 'game' ? 'game' : 'elsewhere';
+    const left = idle.tick(place, on && !NEVER.includes(name) && (name !== 'desk' || door), dt);
     returnIn.value = place === 'home' ? left : null;
     if (left !== 0 || looking) return;
     looking = true;
     void showStart(info)
       .then((to) => {
         // Meanwhile somebody may have pressed a button; without a camera it stays and looks again.
-        if (to && exhibition.on && router.currentRoute.value.name === name) void router.replace(to);
+        if (to && (exhibition.on || studio.on) && router.currentRoute.value.name === name)
+          void router.replace(to);
       })
       .finally(() => (looking = false));
   }, TICK_MS);

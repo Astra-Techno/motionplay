@@ -57,6 +57,7 @@ export const ta: Readonly<Record<TextKey, string>> = {
   'menu.nextGame': 'அடுத்த விளையாட்டு',
   'menu.exhibition': 'கண்காட்சி அமைப்பு',
   'menu.home': 'முகப்பு',
+  'menu.staff': 'ஊழியர்கள்',
   'menu.settings': 'அமைப்புகள்',
   'menu.changeCamera': 'கேமராவை மாற்று',
   'menu.changeControls': 'விளையாடும் முறையை மாற்று',

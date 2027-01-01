@@ -31,6 +31,19 @@ final class ClipName {
         return n.endsWith(ending) && n.length() > ending.length() ? n : "motionplay" + ending;
     }
 
+    /** A table or a copy of the studio's desk, or null: then it is no document. */
+    static String document(String mime) {
+        if (mime == null) return null;
+        if (mime.startsWith("text/csv")) return "text/csv";
+        return mime.startsWith("application/json") ? "application/json" : null;
+    }
+
+    static String safeDocument(String name, String mime) {
+        String ending = "text/csv".equals(mime) ? ".csv" : ".json";
+        String n = plain(name);
+        return n.endsWith(ending) && n.length() > ending.length() ? n : "motionplay" + ending;
+    }
+
     private static String plain(String name) {
         String n = name == null ? "" : name.replaceAll("[^A-Za-z0-9._-]", "-");
         if (n.length() > 60) n = n.substring(n.length() - 60);

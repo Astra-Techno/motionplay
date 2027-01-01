@@ -251,6 +251,7 @@ onMounted(() => {
         <div class="value" data-row>
           <span>{{ exhibition.on ? 'On' : 'Off' }}</span>
           <RouterLink to="/exhibition">Set it up</RouterLink>
+          <RouterLink to="/desk" data-testid="settings-desk">Studio desk</RouterLink>
         </div>
       </div>
       <div class="line">

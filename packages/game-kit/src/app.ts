@@ -17,6 +17,8 @@ import { watchForIdle } from './exhibition/showReturn';
 import { language } from './i18n';
 import { buildNumber } from './pages/rebuild';
 import { tidyPlayers } from './store/players';
+import { setDeskApp } from './venue/controller';
+import { guardDesk } from './venue/lock';
 import DemoSign from './venue/DemoSign.vue';
 
 export { BRAND } from './brand';
@@ -100,6 +102,12 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
         component: () => import('./pages/ExhibitionPage.vue'),
       },
       {
+        // The studio's desk: sessions, queue and money, behind a PIN.
+        path: '/desk',
+        name: 'desk',
+        component: () => import('./desk/DeskPage.vue'),
+      },
+      {
         path: '/update',
         name: 'update',
         component: () => import('./pages/UpdatePage.vue'),
@@ -139,6 +147,11 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
     ],
   });
   addMenuTransitions(router);
+  setDeskApp({
+    games: () => options.games.map((g) => ({ id: g.id, name: g.title })),
+    ...(options.version === undefined ? {} : { app: options.version }),
+  });
+  guardDesk(router);
   // Diagnostics (only with DIAG_LOG): where each navigation starts, ends or fails.
   router.beforeEach((to) => diagLog('nav_start', { to: to.path }));
   router.afterEach((to, _from, failure) =>

@@ -61,6 +61,7 @@ export const en = {
   'menu.nextGame': 'Next game',
   'menu.exhibition': 'Exhibition setup',
   'menu.home': 'Home',
+  'menu.staff': 'Staff',
   'menu.settings': 'Settings',
   'menu.changeCamera': 'Change camera',
   'menu.changeControls': 'Change controls',

@@ -95,7 +95,7 @@ public class MainActivity extends ComponentActivity
     /** What the page may ask of this app; told to it in the answer to its hello. */
     private static final String[] CAN = {"say", "listen", "hush", "linkStart", "linkState",
             "linkRelease", "tvCamera", "photo", "start", "stop", "warm", "busy", "bat", "people",
-            "profile", "view", "save", "store", "update", "report"};
+            "profile", "view", "save", "documents", "store", "update", "report"};
     /** Only the commercial app. */
     private static final String[] CAN_TOO = {"licence", "console"};
 
