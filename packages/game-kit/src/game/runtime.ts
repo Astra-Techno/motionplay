@@ -1,6 +1,6 @@
 /** Runs one game: rounds, score and callbacks. No DOM, Vue or Babylon; time comes in as durations. */
 import { GameSession, type BodyEvent, type BodyState, type SessionView } from '@mp/motion-core';
-import type { GameDefinition, PanelRow } from './types';
+import type { GameDefinition, PanelRow, PlayerChange } from './types';
 
 const MAX_FRAME_MS = 100;
 /** A start button pressed before the camera has the player counts this long. */
@@ -54,6 +54,8 @@ export class GameRuntime {
   private readonly anyFrames: FrameCallback[] = [];
   private readonly moves: MoveCallback[] = [];
   private readonly anyMoves: MoveCallback[] = [];
+  private readonly changes: ((change: PlayerChange) => void)[] = [];
+  private playerId: string | null = null;
   private readonly reported = new Set<unknown>();
 
   constructor(
@@ -106,6 +108,7 @@ export class GameRuntime {
   onAnyFrame = (cb: FrameCallback): void => void this.anyFrames.push(cb);
   onMove = (cb: MoveCallback): void => void this.moves.push(cb);
   onAnyMove = (cb: MoveCallback): void => void this.anyMoves.push(cb);
+  onPlayerChange = (cb: (change: PlayerChange) => void): void => void this.changes.push(cb);
 
   addScore = (points: number): void => {
     if (this.getView().phase === 'playing') this.points += points;
@@ -121,7 +124,7 @@ export class GameRuntime {
     this.marked = highlight;
   };
 
-  /** Every rendered frame. */
+  /** Every rendered frame. `protectTracking`: see `GameSession.update`. */
   tick(body: BodyState, dtMs: number, protectTracking = false): SessionView {
     this.body = body;
     const before = this.getView();
@@ -146,6 +149,14 @@ export class GameRuntime {
   private startWaitsMs = 0;
   requestStart(): void {
     if (this.getView().phase !== 'playing') this.startWaitsMs = START_WAITS_MS;
+  }
+
+  /** Who the camera follows now; the game hears of it when it is somebody else. */
+  setPlayer(id: string | null | undefined): void {
+    if (!id || id === this.playerId) return;
+    const previous = this.playerId;
+    this.playerId = id;
+    this.run(this.changes, { id, previous });
   }
 
   /** Stops a running round until the player comes back to it. */

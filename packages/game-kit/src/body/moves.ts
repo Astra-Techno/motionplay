@@ -1,6 +1,8 @@
 /** Names of the moves for the screen. */
 import type { BodyHint, BodyMove, BodyTrouble, SessionPhase } from '@mp/motion-core';
 
+import { playerWords } from '../player/words';
+
 export const MOVES = [
   { key: 'dodge-left', label: 'Dodge left' },
   { key: 'dodge-right', label: 'Dodge right' },
@@ -33,6 +35,8 @@ export function describeHint(hint: BodyHint): string {
   switch (hint) {
     case 'no_body':
       return 'Step into view with both shoulders and hips in the picture';
+    case 'move_to_middle':
+      return playerWords.toMiddle.en;
     case 'step_back':
       return 'Step back so the camera sees your whole body';
     case 'come_closer':

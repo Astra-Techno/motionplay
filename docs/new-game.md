@@ -44,6 +44,7 @@ export default defineGame({
 | `onFrame(fn)` | Every frame while playing: `(dtMs, player)`. Stops by itself while paused. |
 | `onMove(fn)` | Every move while playing. |
 | `onRoundEnd(fn)` | The round is over. |
+| `onPlayerChange(fn)` | The camera follows somebody new (`{ id, previous }`): never during a round, and not when the same player comes back. |
 | `onAnyFrame`, `onAnyMove` | Also between rounds. Effects only. |
 | `phase` | `ready`, `countdown`, `playing`, `paused` or `finished`. |
 | `addScore(n)`, `score` | Score, shown by the kit. Back to 0 at every new round. |
@@ -71,7 +72,7 @@ For a view with depth call `stage.usePerspective()`: things fly towards the play
 - `handMenu: true` in `info.ts`: the game has screens of its own that are worked with a resting hand, and calm sessions instead of rounds. A raised hand starts nothing, the overlay asks for the start (`@start`), and there is no 3-2-1. `@leave` goes back to the menu. Example: Paint Your World (`docs/paint-your-world/TECHNICAL_ARCHITECTURE.md`).
 - `ownPicture: true` in `info.ts`: the game draws its whole picture with GLSL programs of its own. It runs on WebGL2 everywhere, and the kit adds no bloom, glow or colour pass.
 - `descriptionTa` in `info.ts`: the menu's line on a device whose language is Tamil.
-- `autoResume: true` next to `roundSeconds`: a round that paused because the camera lost the player goes on by itself (after 3-2-1) once they are back. The game says so on its own pause screen.
+- `autoResume: true` next to `roundSeconds`: a round that paused because the camera lost the player goes on by itself (after 3-2-1) once they are surely back; somewhere else than before, or when it may be another person, they raise a hand. The game says so on its own pause screen.
 - Own screens with buttons: `useRemoteRows` moves the TV remote's focus over them (see "The TV remote" in `docs/architecture.md`). A key the game itself uses while a round runs must be taken with `preventDefault` in a capture listener: every arrow and OK that nobody takes goes to the game's menu. Speaking: `createMoti` with the game's lines (`docs/moti-voice.md`), never the device's voice directly.
 - Only use models with a licence that allows commercial use (best: CC0), and add them to `THIRD_PARTY_NOTICES.md`.
 

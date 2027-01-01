@@ -93,7 +93,7 @@ final class PoseTracker {
     /** How often the picture's brightness and the device's heat are looked at. */
     private static final long HEALTH_EVERY_MS = 500;
     /** Minimum interval between solo torso-colour samples (2+ bodies sample every frame). */
-    private static final long APPEARANCE_SOLO_MS = 500;
+    private static final long APPEARANCE_SOLO_MS = 100;
     private long appearanceMs = -APPEARANCE_SOLO_MS;
     private static final String PREFS = "motionplay";
 

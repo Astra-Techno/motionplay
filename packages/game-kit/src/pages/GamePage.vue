@@ -67,6 +67,16 @@ import { createBodyLog, feetVisible } from '../diag/bodyLog';
 import { diagLog, isRemoteLogOn } from '../diag/remoteLog';
 import { useAppInfo } from '../game/registry';
 import { GameRuntime, NO_BODY } from '../game/runtime';
+import {
+  keepPlayer,
+  keptPlayer,
+  newPlayerId,
+  onPlayerReset,
+  resetPlayer,
+  type PlayerResetReason,
+} from '../player/store';
+import { playerWords, type PlayerLine } from '../player/words';
+import '../player/player.css';
 import { createSounds } from '../game/sounds';
 import type { Game, GameDefinition, PanelRow } from '../game/types';
 
@@ -166,25 +176,39 @@ const prompt = computed(() =>
     ? describePhase(round.value.phase, keyboard !== null)
     : null,
 );
+const inRound = computed(() => ['countdown', 'playing', 'paused'].includes(round.value.phase));
+/** The round waits for its player while somebody is in view who is not surely them. */
 const missingPlayer = computed(
   () =>
     round.value.phase === 'paused' &&
     hint.value === 'no_body' &&
     people.value?.locked &&
-    !people.value.following &&
+    people.value.certainty !== 'sure' &&
     people.value.people > 0,
 );
+/** The hints about who the player is, in both languages. */
+const playerLine = computed((): PlayerLine | null => {
+  if (shownHint.value === 'move_to_middle') return playerWords.toMiddle;
+  if (!missingPlayer.value) return null;
+  if (people.value?.finding)
+    return people.value.finding === 'looking' ? playerWords.looking : playerWords.raiseHand;
+  return people.value?.people === 1 ? playerWords.comeBack : playerWords.stepAside;
+});
 const hintText = computed(() => {
   if (state.value !== 'running' || phoneDown.value) return '';
   if (phoneLink.value?.state === 'lost')
     return 'The phone camera stopped. Keep MotionPlay open on the phone, on the same Wi-Fi as the TV.';
-  if (missingPlayer.value)
-    return people.value?.people === 1
-      ? 'Paused · Return to your starting spot or choose Find me again.'
-      : 'Paused · Let the other person step aside, then return to your spot.';
+  if (missingPlayer.value && playerLine.value) return playerLine.value.en;
   if (autoResume && overlay.value && round.value.phase === 'paused') return '';
   return describeHint(shownHint.value);
 });
+const changeLine = computed(() =>
+  changeAsked.value ? playerWords.changeSure : playerWords.changePlayer,
+);
+/** The games' own screens know five hints: this one is "nobody in the middle" to them. */
+const overlayHint = computed(() =>
+  shownHint.value === 'move_to_middle' ? 'no_body' : shownHint.value,
+);
 
 /** The bar and the reason beside every "hold still". */
 const help = shallowRef<CameraHelp>(noCameraHelp);
@@ -339,14 +363,19 @@ function nextInShow(): void {
   if (source && turn !== entry.id) void router.replace(gameRoute(turn, source));
 }
 /** The next visitor finds the game as if it had just been opened. */
-function freshStart(): void {
+const freshStart = (): void => resetPlayer('next_visitor');
+/** This session's player is gone: the round ends, and whoever comes is measured as somebody new. */
+const stopPlayerWatch = onPlayerReset((reason: PlayerResetReason) => {
+  if (reason === 'nobody_here') return; // found out while this game was opening
+  changeAsked.value = false;
   menuDone();
   controlsOpen.value = false;
-  camera?.recentre();
+  camera?.changePlayer();
+  diagLog('player_change', { game: entry.id, phase: round.value.phase, reason });
   if (!runtime) return;
   runtime.reset();
   showRound(runtime.getView());
-}
+});
 /** Nobody speaks on: the sound is off, or nobody is there to hear it. */
 function quietVoice(): void {
   getVoice().cancel();
@@ -366,7 +395,10 @@ function hold(on: boolean): void {
  * the game. Closing it goes on, after 3-2-1, as soon as the player is seen.
  */
 const menuPaused = ref(false);
+/** "Change player" was pressed once in a running round, which it would end. */
+const changeAsked = ref(false);
 watch(controlsOpen, (open) => {
+  changeAsked.value = false;
   if (keyboard || !runtime) return;
   if (!open) {
     if (menuPaused.value) goOn();
@@ -422,6 +454,8 @@ let runtime: GameRuntime | null = null;
 let cleanUp: (() => void) | null = null;
 let closeStudio: (() => void) | null = null;
 let camera: BodyCamera | null = null;
+/** Who the camera follows; the game hears of it once it is there. */
+let playerId: string | null = null;
 /** Picked by the game before or after the camera starts. */
 let battingSide: BodySide | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -452,7 +486,7 @@ watch([state, phoneLive, hint], ([st, live, h]) =>
  * and end screens someone else can take over (raise a hand, or step in once the player has left).
  */
 function applyPlayerLock(): void {
-  if (['countdown', 'playing', 'paused'].includes(round.value.phase)) camera?.lockPlayer();
+  if (inRound.value) camera?.lockPlayer();
   else camera?.unlockPlayer();
 }
 watch(
@@ -465,20 +499,31 @@ watch(
 );
 
 function onMove(e: BodyEvent): void {
-  if (
-    round.value.phase === 'playing' &&
-    (trackingInterrupted || protectedPlayerMissing(bodyState()))
-  )
+  if (round.value.phase === 'playing' && (trackingInterrupted || playerInDoubt(bodyState())))
     return;
   diagLog('move', { ...e, phase: round.value.phase });
   runtime?.move(e);
 }
 
 let trackingInterrupted = false;
-function protectedPlayerMissing(body: BodyState): boolean {
-  if (!entry.protectPlayer || keyboard || scripted) return false;
-  const lock = camera?.getPlayerLock();
-  return !!lock?.locked && (!lock.following || body.hint !== 'ok');
+/**
+ * In every game: while it is not sure that the camera follows the player, or they are measured
+ * again, the round stands still. No score, no time and no move counts, and after about a second it
+ * shows as paused. One missed reading is no doubt: the lock knows how long that may take.
+ */
+function playerInDoubt(body: BodyState): boolean {
+  return playerAway() || (!keyboard && !scripted && !!lockNow()?.locked && body.hint !== 'ok');
+}
+function playerAway(): boolean {
+  return !keyboard && !scripted && lockNow()?.wait === true;
+}
+const lockNow = (): PlayerLockView | undefined => camera?.getPlayerLock();
+
+/** Who the player is goes on to the next game, in the memory of this page only. */
+function remember(): void {
+  if (!camera || !source) return;
+  const inView = camera.getPlayerLock().people > 0;
+  keepPlayer(camera.exportPlayer(), source, inView, performance.now());
 }
 
 function errorMessage(err: unknown): string {
@@ -505,6 +550,7 @@ async function startCamera(): Promise<void> {
     cameraState.value = 'running';
     return;
   }
+  remember(); // a camera that starts again in the middle of a round still knows its player
   camera?.stop();
   const trackers = parseTrackers(route.query['trackers']);
   let c: BodyCamera;
@@ -516,6 +562,7 @@ async function startCamera(): Promise<void> {
       realBat: !show.on || exhibition.allowBat,
       dancing: entry.dancing === true,
       crowd: entry.crowd === true || show.on, // a hall is full of people who only watch
+      newPlayerId,
       delegate: parseDelegateMode(route.query['delegate']),
       ...(trackers ? { trackers } : {}),
     });
@@ -531,9 +578,13 @@ async function startCamera(): Promise<void> {
   phone.watch();
   camera = c;
   c.setBattingSide(battingSide);
+  const known = keptPlayer(source, performance.now());
+  if (known) c.restorePlayer(known);
   applyPlayerLock();
   cameraState.value = 'starting';
   c.subscribe((frame) => {
+    playerId = frame.playerId ?? playerId;
+    runtime?.setPlayer(playerId);
     setHint(scripted?.hint ?? frame.state.hint);
     readyProgress.value = frame.state.readyProgress;
     updateHelp(bodyState());
@@ -597,25 +648,6 @@ function attachVideo(c: BodyCamera): void {
 
 /** Back in view this long, a paused player goes on by themselves. */
 const AUTO_RESUME_MS = 1200;
-/** Alone in view but not taken for the player (they came back to another spot) this long: it is them. */
-const TAKE_BACK_MS = 2000;
-let strangerSince: number | null = null;
-/** Auto-resume games: a player who came back somewhere else is followed again without a button. */
-function welcomeBack(c: BodyCamera): void {
-  if (!autoResume || entry.protectPlayer || !missingPlayer.value || people.value?.people !== 1) {
-    strangerSince = null;
-    return;
-  }
-  const now = performance.now();
-  strangerSince ??= now;
-  if (now - strangerSince < TAKE_BACK_MS) return;
-  strangerSince = null;
-  c.recentre();
-  c.lockPlayer();
-  people.value = c.getPlayerLock();
-  diagLog('player_recentre', { game: entry.id, phase: round.value.phase, auto: true });
-}
-
 function updateHud(): void {
   if (!stage) return;
   recording.value = isRemoteLogOn();
@@ -632,7 +664,7 @@ function updateHud(): void {
   if (camera) {
     const snap = camera.getStatsSnapshot();
     people.value = camera.getPlayerLock();
-    welcomeBack(camera);
+    remember();
     const running = state.value === 'running';
     // Only this device's own camera shares its chip with the picture; a TV's phone does not.
     const own = snap.stats.native;
@@ -700,16 +732,30 @@ function showRound(view: typeof round.value): void {
   message.value = runtime.message;
 }
 
-/** The owner can deliberately recalibrate a lone player without losing the paused run. */
+/**
+ * "Find me again": the round stays as it is. Somebody who looks like the player is followed at
+ * once; anybody else is asked to raise a hand. Then it goes on after 3-2-1.
+ */
 function findPlayer(event: MouseEvent): void {
-  const lock = camera?.getPlayerLock();
-  if (!camera || !missingPlayer.value || !lock?.locked || lock.following || lock.people !== 1)
-    return;
+  if (!camera || !inRound.value) return;
   letGo(event);
-  camera.recentre();
-  camera.lockPlayer();
+  camera.findPlayer();
   people.value = camera.getPlayerLock();
-  diagLog('player_recentre', { game: entry.id, phase: round.value.phase });
+  diagLog('player_find', { game: entry.id, phase: round.value.phase });
+  const fromMenu = controlsOpen.value;
+  goOn();
+  if (fromMenu && event.detail === 0) void nextTick(leaveMenu);
+}
+
+/** "Change player": somebody else plays. A round that is running ends, so that is asked first. */
+function changePlayer(event: MouseEvent): void {
+  if (inRound.value && !changeAsked.value) {
+    changeAsked.value = true;
+    return;
+  }
+  letGo(event);
+  resetPlayer('change_player');
+  if (event.detail === 0) void nextTick(leaveMenu);
 }
 
 function recentre(event: MouseEvent): void {
@@ -767,6 +813,7 @@ async function startGame(s: Stage): Promise<void> {
     },
     onRoundStart: r.onRoundStart,
     onRoundEnd: r.onRoundEnd,
+    onPlayerChange: r.onPlayerChange,
     onFrame: r.onFrame,
     onAnyFrame: r.onAnyFrame,
     onMove: r.onMove,
@@ -808,6 +855,7 @@ async function startGame(s: Stage): Promise<void> {
   if (compactHud.value) showDiag.value = false;
   scoreLabel.value = definition.scoreName;
   runtime = r;
+  r.setPlayer(playerId);
   s.setLoading(false);
   s.onFrame((dtMs) => {
     // A shader compilation stall shouldn't consume a whole simulated start gesture.
@@ -818,10 +866,9 @@ async function startGame(s: Stage): Promise<void> {
     const noStart =
       show.closed.value ||
       ((startHeld.value || entry.handMenu === true) && r.getView().phase !== 'playing');
-    const missing = protectedPlayerMissing(body);
-    trackingInterrupted = missing && r.getView().phase === 'playing';
+    trackingInterrupted = r.getView().phase === 'playing' && playerInDoubt(body);
     const input =
-      missing && r.getView().phase === 'paused'
+      r.getView().phase === 'paused' && playerAway()
         ? { ...body, hint: 'no_body' as const, raised: null }
         : noStart
           ? { ...body, raised: null }
@@ -911,7 +958,7 @@ function leaveMenu(): void {
 watch(
   () => [
     state.value === 'error',
-    missingPlayer.value && people.value?.people === 1,
+    missingPlayer.value,
     round.value.phase === 'paused' && prompt.value !== null,
   ],
   () => {
@@ -1044,6 +1091,8 @@ onBeforeUnmount(() => {
   stopTest?.();
   if (!built.value) tellBusy(false);
   phone.stop();
+  stopPlayerWatch();
+  remember();
   camera?.stop();
   // The phone stays connected for the next game; "Change camera" ends it.
   cleanUp?.();
@@ -1085,7 +1134,7 @@ onBeforeUnmount(() => {
       :source="source"
       :phase="round.phase"
       :remaining="round.remainingMs"
-      :hint="shownHint"
+      :hint="overlayHint"
       :progress="readyProgress"
       :feet-hidden="feetHidden"
       :panel="panel"
@@ -1184,6 +1233,25 @@ onBeforeUnmount(() => {
         @click="toggleSound"
       >
         Sound: {{ muted ? 'off' : 'on' }}
+      </button>
+      <button
+        v-if="!keyboard && inRound"
+        class="small-button player-button"
+        type="button"
+        data-testid="menu-find-player"
+        @click="findPlayer"
+      >
+        {{ playerWords.findMe.en }} <span lang="ta">{{ playerWords.findMe.ta }}</span>
+      </button>
+      <button
+        v-if="!keyboard && !show.on"
+        class="small-button player-button"
+        type="button"
+        data-testid="change-player"
+        :data-asked="changeAsked"
+        @click="changePlayer"
+      >
+        {{ changeLine.en }} <span lang="ta">{{ changeLine.ta }}</span>
       </button>
       <button
         v-if="compactHud && source === 'phone'"
@@ -1415,14 +1483,17 @@ onBeforeUnmount(() => {
       role="status"
     >
       {{ hintText }}
+      <span v-if="playerLine && hintText === playerLine.en" class="player-line" lang="ta">{{
+        playerLine.ta
+      }}</span>
       <button
-        v-if="missingPlayer && people?.people === 1"
-        class="small-button"
+        v-if="missingPlayer"
+        class="small-button player-button"
         type="button"
         data-testid="find-player"
         @click="findPlayer"
       >
-        Find me again
+        {{ playerWords.findMe.en }} <span lang="ta">{{ playerWords.findMe.ta }}</span>
       </button>
       <CameraHelpView />
     </p>

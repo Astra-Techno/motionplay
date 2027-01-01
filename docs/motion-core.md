@@ -27,13 +27,15 @@ See [`architecture.md`](architecture.md) for the platform-wide data flow, stage 
 | `body/bodyMotion.ts` | Converts normalized body landmarks into mirrored torso-unit state and exactly-once moves (`dodge`, `jump`, `duck`, `punch`, `kick`, optional `swing`). |
 | `body/standStill.ts` | Resilient stand-still calibration tolerating slow, late, uneven, and shaky phones (`trouble: 'moving' \| 'hidden' \| 'slow'`). |
 | `body/playerLock.ts` | Single-player focus lock using shoulder position, velocity path cost, torso size, home-spot recovery, overlap holds, and optional torso colour signatures. |
+| `body/playerIdentity.ts` | `PlayerIdentity` (made-up id, shirt colour, size, build, spot) and what it learns from readings that surely show the player. |
+| `body/personMatch.ts` | How two bodies are compared; shared by both locks. |
 | `body/appearance.ts` | Pure, privacy-safe in-memory torso colour signature (8-bin hue histogram + chromaticity + neutral luminance) with `extractTorsoAppearance`, `blendAppearance`, `appearanceDistance`. |
 | `body/roiCrop.ts` | Dynamic aspect-preserving crop around a locked player (`computePlayerRoi`, `unmapDetectionFromRoi`, `RoiTracker`). Smoothly widens back to `FULL_ROI` when the player is temporarily lost. |
 | `body/multiPlayerLock.ts` | Optimal min-cost assignment lock for `1..4` simultaneous player slots with optional horizontal zones, raised-hand claiming, and torso colour matching. |
 | `body/skeleton.ts` | Camera-tilt-compensated 3D body skeleton for mirror-dance characters (`Dance Twin`, `Brain Jump`). |
 | `body/swing.ts`, `body/bat.ts` | Two-handed 3D cricket swing detector (adapts down to 2–8 Hz cameras) and real bat/stick tracking state. |
 | `body/session.ts` | Pure `GameSession` round state machine (`ready → countdown → playing → paused → finished`). |
-| `body/index.ts` | `createBodyTracking`: wires pipeline, optional `enrichDetections`, `PlayerLock`, `RoiTracker`, `BodyMotion`, and late-reading silence offset (`nowMs - lateMs`). |
+| `body/index.ts` | `createBodyTracking`: wires pipeline, `PlayerLock`, `RoiTracker`, `BodyMotion`, and late-reading silence offset (`nowMs - lateMs`). |
 | `oneEuro.ts`, `predict.ts` | Adaptive One Euro filters (`1D`/`2D`) and capped velocity look-ahead for hand aim. |
 
 ---
@@ -64,21 +66,14 @@ Key tunables in `packages/motion-core/src/body/config.ts`:
 - `FrameScheduler` preserves the crop's real pixel aspect ratio when resizing into the inference box and transparently unmaps returned landmarks back to full-frame `[0..1]`.
 - If the locked player disappears, `RoiTracker` holds the crop briefly (`expandAfterMs: 250 ms`) then smoothly expands back to `FULL_ROI` (`fullAfterMs: 900 ms`) so they can never get trapped outside the crop.
 
-### 2. Privacy-Safe Torso Appearance (`body/appearance.ts` + `game-kit/src/input/appearanceSampler.ts`)
-- `createBodyTracking` exposes an optional `enrichDetections(detections, arrivedMs)` hook run just before `PlayerLock.pick`, keeping `motion-core` completely DOM-free.
-- In `game-kit`, `TorsoAppearanceSampler` draws the live `<video>` element (local webcam or WebRTC phone-video fallback) onto a reused offscreen canvas (max side `160 px`, aspect preserved):
-  - **0 bodies**: skipped completely.
-  - **1 body**: sampled at most once per `500 ms` (adapts to lighting shifts at near-zero CPU cost).
-  - **2+ bodies**: sampled every frame for instant crossing/crowd disambiguation.
-  - **Privacy**: raw pixels live only inside the call in a reused RAM buffer; nothing is saved, logged, or uploaded.
-  - `recentre()` and `stop()` clear/dispose the sampler.
-- `PlayerLock` uses appearance distance (`appearanceWeight = 0.85`, `appearanceReject = 0.58`) to:
-  - reject clearly different-shirt bystanders during `atHome` recovery,
-  - disambiguate 2-body crossings and compete-cost matching,
-  - **never** drop a lone visible player solely for colour shift when no other candidate exists (protects against sudden room lighting changes).
+### 2. Privacy-Safe Torso Appearance (`body/appearance.ts`)
+- With `backendOptions.torsoColor`, `tracking/landmarkerTask.ts` reads 64 pixels of every body's shirt from the very picture the model saw (scaled to 96 px), in every reading. Webcam, phone video and the browser phone that tracks by itself all use this; the Android app does the same sums in `TorsoAppearance.java`. Both are checked against one file of numbers, `android/app/src/test/resources/torso-colours.txt`.
+- Hue bins and the line between grey and coloured are soft, so a small change of light is a small distance. `compareColour` answers `same`, `different`, `unclear` or `unknown`; no colour is `unknown`, never a match.
+- **Privacy**: the pixels live only inside the call, in a reused buffer; only 13 numbers leave it, in memory. Nothing is saved, logged or uploaded.
+- What `PlayerLock` does with it is in [`commercial-edition/PLAYER_LOCKING_DESIGN.md`](commercial-edition/PLAYER_LOCKING_DESIGN.md).
 
 ### 3. Multi-Player Focus Lock (`body/multiPlayerLock.ts`)
-- Pure `MultiPlayerLock` supports `1..4` independent player slots (`slots`), optional horizontal floor zones (`zones`), optional raised-hand claiming (`requireHandClaim`), torso colour matching, and exact min-cost partial assignment so crossing players keep their own slots.
+- Pure `MultiPlayerLock` supports `1..4` independent player slots (`slots`), optional horizontal floor zones (`zones`), optional raised-hand claiming (`requireHandClaim`), torso colour matching, and exact min-cost partial assignment so crossing players keep their own slots. It compares bodies with the same module and limits as `PlayerLock` (`body/personMatch.ts`), and each slot has a `playerId`.
 - Ready for future 2-player modes (the 5 existing games remain single-player today).
 
 ---
@@ -87,9 +82,9 @@ Key tunables in `packages/motion-core/src/body/config.ts`:
 
 | Input Path | `BodyMotion` Hardening | `PlayerLock` | `RoiTracker` | Live `appearance` Sampling |
 | --- | --- | --- | --- | --- |
-| Local webcam (`game-kit`) | Active | Active | Active (except `batting`) | Active (`TorsoAppearanceSampler`) |
-| Paired browser phone — video fallback | Active | Active | Active (except `batting`) | Active (`TorsoAppearanceSampler`) |
-| Paired browser phone — `track` messages | Active | Active | N/A (phone tracks) | Not yet (no video sent) |
+| Local webcam (`game-kit`) | Active | Active | Active (except `batting`) | Active (`torsoColor`) |
+| Paired browser phone — video fallback | Active | Active | Active (except `batting`) | Active (`torsoColor`) |
+| Paired browser phone — `track` messages | Active | Active | N/A (phone tracks) | Active (the phone sends the 13 numbers, when its page was opened with `torso=1`) |
 | Android native (`CameraX` + `PoseTracker.java`) | Active | Active | N/A (native tracks) | Active (`TorsoAppearance.java` → `nativeApp.ts`) |
 
 ---
@@ -100,6 +95,7 @@ Key tunables in `packages/motion-core/src/body/config.ts`:
 - `packages/motion-core/test/controllerFeel.test.ts` — dodge overshoot, slalom, jump landing duck, burst timestamp jitter, 7 Hz early triggers, blurry visibility gating, noisy depth-dip punch, rapid double punch, squat vs. kick
 - `packages/motion-core/test/focusLock.test.ts` — torso appearance separation, `PlayerLock` bystander rejection, ROI crop/unmap/auto-expand, `FrameScheduler` aspect-preserving crop, `MultiPlayerLock` 2-player zone claim & crossing
 - `tests/unit/allGamesMotion.test.ts` — all 5 existing games (`skybound`, `wall-volley`, `cricket`, `dance-twin`, `brain-jump`) driven through `BodyMotion` + `PlayerLock` + `RoiTracker` with exact `bodyCamera.ts` configs
-- `tests/unit/appearanceSampler.test.ts` — `TorsoAppearanceSampler` throttling, crowd override, unavailable video safety, reset, and disposal
+- `tests/unit/shirtColour.test.ts` — the shirt's sums against the file shared with the Android app, and small changes of light
+- `packages/motion-core/test/playerScenarios.test.ts` — made-up people in a made-up room (`fixtures/people.ts`): crossings, spectators, leaving and returning, at 7, 15 and 30 readings a second
 
 All thresholds remain first/synthetic-tuned values; physical webcam, phone, TV, Wi-Fi jitter, and live-crowd checks still require an on-device pass with `DIAG_LOG` (see `.agents/skills/motion-lag/SKILL.md`).
