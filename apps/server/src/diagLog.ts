@@ -1,9 +1,10 @@
 /**
  * Opt-in diagnostics log for owner device tests. Enabled only when the server is started with
  * DIAG_LOG=<file path> (relative to the repo root). Browsers POST small JSON records (numbers and states only — never video,
- * images, tokens, SDP or ICE); each record is appended as one JSON line with the server time.
+ * images, tokens, SDP or ICE); each record is appended as one JSON line with the server time, and
+ * without the sender's address. The file has a largest size.
  */
-import { appendFile, mkdir } from 'node:fs/promises';
+import { appendFile, mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import express, { type Express } from 'express';
 import { z } from 'zod';
@@ -11,6 +12,8 @@ import { REPO_ROOT } from './config.js';
 
 const MAX_RECORDS_PER_POST = 20;
 const MAX_POSTS_PER_SECOND_PER_IP = 8;
+/** The file stops growing here: a forgotten test server must not fill its disk. */
+export const MAX_LOG_BYTES = 50 * 1024 * 1024;
 
 const value = z.union([z.string().max(300), z.number(), z.boolean(), z.null()]);
 const record = z.object({
@@ -31,7 +34,12 @@ export function scrub(text: string): string {
     .replace(/v=0\r?\n[\s\S]*/g, '[sdp redacted]');
 }
 
-export function installDiagLog(app: Express, filePath: string | undefined, now = Date.now): void {
+export function installDiagLog(
+  app: Express,
+  filePath: string | undefined,
+  now = Date.now,
+  maxBytes = MAX_LOG_BYTES,
+): void {
   const enabled = Boolean(filePath);
   app.get('/api/diag', (_req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -57,12 +65,16 @@ export function installDiagLog(app: Express, filePath: string | undefined, now =
       return;
     }
     const at = new Date(now()).toISOString();
-    const lines = parsed.data.records
-      .map((r) => scrub(JSON.stringify({ at, ip, ...r })))
-      .join('\n');
+    const lines = parsed.data.records.map((r) => scrub(JSON.stringify({ at, ...r }))).join('\n');
     ready ??= mkdir(path.dirname(file), { recursive: true });
     void ready
-      .then(() => appendFile(file, lines + '\n'))
+      .then(async () => {
+        const size = await stat(file).then(
+          (s) => s.size,
+          () => 0, // not there yet
+        );
+        if (size + lines.length < maxBytes) await appendFile(file, lines + '\n');
+      })
       .catch((err: unknown) => console.error('diag log write failed', err));
     res.status(204).end();
   });

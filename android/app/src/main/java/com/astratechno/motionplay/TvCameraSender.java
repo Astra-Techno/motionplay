@@ -218,19 +218,25 @@ class TvCameraSender {
     private void go(Goal g) {
         g.sinceMs = time.steady();
         goal = g;
+        Line before = line;
         line = null;
         offered = null;
         pickByItself = false;
         tvName = g.name;
         state("connecting");
-        later();
+        later(() -> {
+            // The TV it was the camera of need not wait and wonder.
+            if (before != null) send(before.wrap(LinkProtocol.bye()), before.to);
+            safeTick();
+        });
     }
 
-    private void later() {
+    /** On the timer's thread: Android allows no sending on the main one. */
+    private void later(Runnable r) {
         ScheduledExecutorService t = timer;
-        if (t == null) return;
+        if (t == null) return; // not started; the first tick does the rest
         try {
-            t.execute(this::safeTick);
+            t.execute(r);
         } catch (RejectedExecutionException ignored) {
             // stopping
         }
