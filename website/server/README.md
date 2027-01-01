@@ -99,6 +99,8 @@ plus the headers written in `public/.htaccess`. This has not been tried.
 | Enquiries, demos, quotations | all | all | only those given to them |
 | Give to somebody, spam, export, e-mails, top 10 names | yes | yes | no |
 | Delete an enquiry, people, settings, activity log | yes | no | no |
+| Figures about the use of the games | yes | yes | no |
+| Announcements in the app | yes | no | no |
 
 New people get a link to choose their own password. It works once, for three days, and you pass it on
 yourself.
@@ -115,6 +117,8 @@ type an owner's e-mail and a new password. Empty the key again.
 | Mails that were sent | 90 days |
 | Scores with nicknames | 8 weeks |
 | Activity log, with the network address of the team | 24 months |
+| Players, progress and rounds of an account | until the customer deletes the player or the account |
+| Single events of the use of the games | 60 days; who was active on which day, by a one-way code: 400 days; the sums of each day stay |
 | Codes for counting how often somebody sent something | up to a day; a one-way code, no address |
 
 The privacy page has to say the same.
@@ -143,6 +147,11 @@ npm run dev                                       hands /api and /admin on to it
 ```
 
 (`config.php` here is kept out of git.)
+
+To look at the figures in the dashboard without players: `php server/bin/dev-figures.php` fills in
+invented ones (`clear` takes them out again). It runs only with `allow_http` and a database whose name ends
+in `_test` or `_dev`, every page of the dashboard then says "Invented test data", and it is not packed for
+the hosting.
 
 Tests: a real database, whose name has to end in `_test` because it is **emptied**. They start the server,
 play visitors, the team and attackers, and send mail only to a pretended mail server:

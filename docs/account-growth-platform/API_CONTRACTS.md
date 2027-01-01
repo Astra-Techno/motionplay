@@ -62,7 +62,7 @@ Session answer: `{isNew, customer, tokens?}`. `customer` as in `GET /account`.
 | | |
 | --- | --- |
 | `GET /profiles` | `items:[player]`, `most` (0: no limit), `avatars` |
-| `POST /profiles` `{id?,name,avatar,ageGroup?,lang?,difficulty?,access?}` | `201 {player}`. The same `id` twice is the same player. `409 too_many_players`. |
+| `POST /profiles` `{id?,name,avatar,ageGroup?,lang?,difficulty?,access?}` | `201 {player}`. The same `id` twice is the same player. `409 too_many_players` `{most}`: what the plan allows, never more than 50. |
 | `PATCH /profiles/{id}` | `{player}` |
 | `DELETE /profiles/{id}` | `{deleted:true}`: with its progress; rounds stay in the account's history without the player |
 
@@ -86,16 +86,16 @@ Session answer: `{isNew, customer, tokens?}`. `customer` as in `GET /account`.
 | | |
 | --- | --- |
 | `GET /progress?profile=<id>` | `{items:[{game,version,data,updatedAt}], achievements:[{game,code,at}]}` |
-| `POST /progress/sync` `{profile, items:[{game,data}], achievements:[{game,code,at}]}` | the same shape, joined. Joining rules and shared cases: `website/contracts/progress.json`. Sending the same thing again changes nothing. |
-| `POST /game-sessions` `{items:[{id,game,profile?,startedAt,endedAt,seconds,score?,result,difficulty?}]}` | `{kept, twice, refused:[{id,why}]}`. At most 50. |
+| `POST /progress/sync` `{profile, items:[{game,data}], achievements:[{game,code,at}]}` | the same shape, joined. Joining rules and shared cases: `website/contracts/progress.json`, more in [PROGRESS_SYNC.md](PROGRESS_SYNC.md). Sending the same thing again changes nothing. What could not be kept is named, the rest is kept: `refused:[{game,why}]` (left out when empty), `why`: `unknown_game`, `invalid`, `too_long`. A count of this device stands under its own `X-Install` value, in both directions. |
+| `POST /game-sessions` `{items:[{id,game,profile?,startedAt,endedAt,seconds,score?,result,difficulty?}]}` | `{kept, twice, refused:[{id,why}]}`. At most 50. `why`: `id`, `unknown_game`, `profile`, `time`, `too_old` (90 days), `seconds`, `score`, `result`, `difficulty`, `field`. What is refused will be refused again: drop it. |
 | `GET /game-sessions` | the customer's own history, a page |
 
 ## Usage and announcements
 
 | | |
 | --- | --- |
-| `POST /analytics/batch` `{consent:true, items:[{id,type,at,game?,data?,child?}]}` (open) | `{kept, twice, refused:[{id,why}]}`. Allowed types and fields: `website/contracts/usage.json`. With `child:true` nothing that points to an account or a device is kept. `403 analytics_off`, `403 no_consent`. |
-| `GET /announcements` (open) | `items:[{id,kind,title,words,critical,startsAt,endsAt}]` in the caller's language, already chosen for it |
+| `POST /analytics/batch` `{consent:true, items:[{id,type,at,game?,data?,child?}]}` (open) | `{kept, twice, refused:[{id,why}]}`. Allowed types and fields: `website/contracts/usage.json`. With `child:true` nothing that points to an account or a device is kept. `403 analytics_off`, `403 no_consent`. `why`: `id`, `type`, `time`, `too_old`, `too_many`, `game`, `data`, `child`, `field`: drop those. `401 sign_in` when somebody is signed in but the short token is over: refresh, then send again. |
+| `GET /announcements` (open) | `items:[{id,kind,title,words,critical,startsAt,endsAt}]` in the caller's language, already chosen for it, at most 5, critical ones first. `kind`: `game`, `update`, `maintenance`, `promotion`, `subscription`, `security` |
 
 ## Administration
 

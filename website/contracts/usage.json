@@ -1,5 +1,5 @@
 {
-  "about": "What a device may send about its use, after its people agreed. Anything that is not in this list is refused. Never pictures, sound, body points, names or places.",
+  "about": "What a device may send about its use, after its people agreed. Anything that is not in this list is refused. Never pictures, sound, body points, names or places. [a, b]: a number from a to b. `word`: a short name from our own code, a letter and then up to 39 letters, digits, _ . or -",
   "types": {
     "app_opened": { "game": false, "data": {} },
     "game_started": { "game": true, "data": { "difficulty": ["easy", "normal", "hard"], "input": ["camera", "phone", "keyboard"] } },
