@@ -17,6 +17,7 @@ import { watchForIdle } from './exhibition/showReturn';
 import { language } from './i18n';
 import { buildNumber } from './pages/rebuild';
 import { tidyPlayers } from './store/players';
+import DemoSign from './venue/DemoSign.vue';
 
 export { BRAND } from './brand';
 export { gamesFromFolders, type AppInfo } from './game/registry';
@@ -64,11 +65,13 @@ function addMenuTransitions(router: Router): void {
  */
 const Root = defineComponent(() => {
   const route = useRoute();
-  return () =>
+  return () => [
     h(RouterView, {
       key:
         route.name === 'game' ? `game-${String(route.params['id'])}-${buildNumber.value}` : 'page',
-    });
+    }),
+    h(DemoSign),
+  ];
 });
 
 /** Names and photos of another evening go soon after the start, and while the app stays open. */

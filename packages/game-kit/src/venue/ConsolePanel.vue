@@ -14,6 +14,10 @@ const qr = useQrDataUrl(() => s.url, 420);
 const address = computed(() => (s.url ? new URL(s.url).host : ''));
 const since = (at: number): string =>
   new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function words(p: ConsoleBridge['status']['phones'][number]): string {
+  const who = bridge.who(p.id);
+  return ` since ${since(p.since)}${who ? `, ${who.name} signed in` : ''}`;
+}
 </script>
 
 <template>
@@ -45,14 +49,15 @@ const since = (at: number): string =>
       <img v-if="qr" :src="qr" alt="Code to pair a phone" data-testid="console-qr" />
       <div>
         <p>Scan this with the phone’s camera. The code is good for one phone, and ten minutes.</p>
-        <p class="small">This TV: {{ address }}</p>
+        <p class="small">
+          This TV: <code>{{ address }}</code>
+        </p>
       </div>
     </div>
     <ul v-if="s.state !== 'off' && s.phones.length" aria-label="Paired phones">
       <li v-for="p in s.phones" :key="p.id">
         <span>
-          <b>{{ p.name }}</b> since {{ since(p.since) }}
-          <template v-if="bridge.who(p.id)">, {{ bridge.who(p.id)!.name }} signed in</template>
+          <b>{{ p.name }}</b>{{ words(p) }}
         </span>
         <button type="button" :aria-label="`End ${p.name}`" @click="bridge.end(p.id)">End</button>
       </li>

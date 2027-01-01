@@ -25,6 +25,8 @@ const now = ref(Date.now());
 const clock = setInterval(() => (now.value = Date.now()), 60_000);
 const words = computed(() => describeLicence(l, now.value));
 const codeQr = useQrDataUrl(() => l.code);
+/** On a narrow screen it breaks in the middle, and nowhere else. */
+const codeHalves = computed(() => (l.code ?? 'No code').match(/^.{10}|.+$/g) ?? []);
 const allowed = computed(() => FEATURES.map((f) => ({ id: f, on: allows(l, f) })));
 const gameNames = computed(() => {
   const { games: only } = l;
@@ -140,7 +142,9 @@ onBeforeUnmount(() => {
       <section class="code">
         <h2>This device</h2>
         <img v-if="codeQr" :src="codeQr" alt="The device code as a QR code" />
-        <p class="letters" data-testid="device-code">{{ l.code ?? 'No code' }}</p>
+        <p class="letters" data-testid="device-code">
+          <span v-for="half in codeHalves" :key="half">{{ half }}</span>
+        </p>
         <p class="small">
           Send this code when you ask for a licence.
           {{
@@ -203,7 +207,7 @@ onBeforeUnmount(() => {
 .parts {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto auto;
   align-content: center;
   gap: clamp(1rem, 3vh, 2.4rem) clamp(1.5rem, 5vw, 6rem);
   max-width: 78rem;
@@ -213,8 +217,16 @@ section {
   align-content: start;
   gap: 0.6em;
 }
+.parts section {
+  padding: 1.1em 1.3em;
+  background: rgb(14 6 38 / 0.72);
+  border-radius: 1.2rem;
+}
 .state {
   grid-row: span 2;
+}
+.letters span {
+  display: inline-block;
 }
 h2 {
   margin: 0;

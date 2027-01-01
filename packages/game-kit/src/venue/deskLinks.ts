@@ -3,15 +3,17 @@
  * first; without studio mode nothing here runs.
  */
 import { watch } from 'vue';
+import type { Store } from '../store/local';
 import { getNativeLink, type NativeLink } from '../input/nativeApp';
+import { createAccess } from './access';
 import { createConsoleBridge, type ConsoleBridge, type PinAnswer } from './consoleBridge';
 import type { DeskController } from './controller';
 import { can, licence } from './licence';
 
 export interface DeskLinksOptions {
   readonly desk: DeskController;
-  /** Looks at a PIN, with the desk's own waits after wrong ones, and signs nobody in at the TV. */
-  readonly checkPin: (pin: string) => Promise<PinAnswer>;
+  /** Looks at a PIN without signing anybody in at the TV (default: `checkPinOf(desk)`). */
+  readonly checkPin?: (pin: string) => Promise<PinAnswer>;
   readonly link?: NativeLink | null;
 }
 export interface DeskLinks {
@@ -20,8 +22,21 @@ export interface DeskLinks {
   stop(): void;
 }
 
+/**
+ * The desk's own PINs, with its waits after wrong ones and its notes in the trail. Each look is a
+ * sign-in of its own (`createAccess` reads what is kept), so a PIN typed on a phone never opens the
+ * desk on the TV to whoever stands there.
+ */
+export const checkPinOf =
+  (desk: DeskController, store?: Store | null) =>
+  (pin: string): Promise<PinAnswer> =>
+    createAccess({
+      note: (body, who) => desk.note(body, who),
+      ...(store === undefined ? {} : { store }),
+    }).signIn(pin);
+
 export function startDeskLinks(options: DeskLinksOptions): DeskLinks {
-  const { desk, checkPin, link = getNativeLink() } = options;
+  const { desk, checkPin = checkPinOf(desk), link = getNativeLink() } = options;
   const l = licence();
   const unwatch = watch(
     () => ({ state: l.state, until: l.until }),

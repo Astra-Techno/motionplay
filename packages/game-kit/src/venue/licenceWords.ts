@@ -44,6 +44,9 @@ const days = (n: number): string => (n === 1 ? '1 day' : `${n} days`);
 export const dayWords = (at: number): string =>
   new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
+/** A licence until midnight ends with the day before. */
+const lastDay = (until: number): string => dayWords(until - 1);
+
 /** One line for the settings page, and a title with a sentence for the licence's own page. */
 export function describeLicence(
   l: LicenceView,
@@ -65,9 +68,9 @@ export function describeLicence(
       };
     case 'ok':
       return {
-        line: l.until === null ? 'Valid' : `Valid until ${dayWords(l.until)}`,
+        line: l.until === null ? 'Valid' : `Valid until ${lastDay(l.until)}`,
         title: 'The licence is valid',
-        text: l.until === null ? 'It has no end.' : `Until ${dayWords(l.until)}.`,
+        text: l.until === null ? 'It has no end.' : `Until ${lastDay(l.until)}.`,
       };
     case 'grace':
       return {

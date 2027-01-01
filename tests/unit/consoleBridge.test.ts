@@ -24,7 +24,7 @@ async function setUp(allowed = true) {
   );
   const desk = createDesk({
     backend: () => Promise.resolve(memoryBackend()),
-    store: null,
+    store: { getItem: () => null, setItem: () => undefined },
     channel: null,
     now: () => now,
     games: () => [{ id: 'cricket', name: 'Cricket' }],
