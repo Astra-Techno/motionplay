@@ -16,6 +16,7 @@ import {
   type Unsubscribe,
 } from '@mp/motion-core';
 import type { TrackDetections, TrackTask } from '../../../shared/src/index';
+import { knownDelegate, rememberDelegate } from './delegateMemory';
 import { RemoteVideoFrameProvider } from './frameProvider';
 
 /** One tracking result, ready to encode. Times are the phone's performance.now. */
@@ -91,6 +92,7 @@ export function createPhoneTracker(torsoColor = false): PhoneTracker {
   let provider: RemoteVideoFrameProvider | null = null;
   let pipeline: DetectionPipeline<BodyDetection> | DetectionPipeline<HandDetection> | null = null;
   let stopped = false;
+  let model = '';
 
   function sourceSize(): { width: number; height: number } {
     const v = provider?.getPreviewElement();
@@ -105,7 +107,11 @@ export function createPhoneTracker(torsoColor = false): PhoneTracker {
     async start(task, stream): Promise<void> {
       if (stopped || pipeline) throw new Error('This tracker was already started.');
       provider = new RemoteVideoFrameProvider(stream);
-      const backendOptions = phoneBackendOptions(task, navigator.hardwareConcurrency);
+      model = `phone ${task}`;
+      const backendOptions = {
+        ...phoneBackendOptions(task, navigator.hardwareConcurrency),
+        ...knownDelegate(model),
+      };
       const config = defaultMotionConfig.tracking;
       if (task === 'body') {
         const p = createDetectionPipeline<BodyDetection>(provider, {
@@ -165,6 +171,7 @@ export function createPhoneTracker(torsoColor = false): PhoneTracker {
     stop(): void {
       if (stopped) return;
       stopped = true;
+      rememberDelegate(model, pipeline?.getStats().scheduler);
       pipeline?.stop();
       pipeline = null;
       provider?.stop();

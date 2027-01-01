@@ -25,6 +25,7 @@ import type { HostPairingSnapshot } from '../transport/session';
 import { diagLog } from '../diag/remoteLog';
 import { isNativeApp } from '../input/nativeApp';
 import { useAppInfo } from '../game/registry';
+import PhoneJoinAsk from './PhoneJoinAsk.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -356,7 +357,7 @@ onBeforeUnmount(() => {
           <span class="card-note">Try the game without a camera</span>
         </button>
       </div>
-      <p class="privacy">Camera video stays on your devices</p>
+      <p class="privacy">Camera pictures stay on your own devices</p>
       <RouterLink class="small-button" to="/" data-testid="setup-home">Home</RouterLink>
     </template>
 
@@ -368,16 +369,15 @@ onBeforeUnmount(() => {
 
         <template v-if="showLocalHelp">
           <p class="local-help" data-testid="loopback-note">
-            Open MotionPlay on this computer using its HTTPS network address. Choose the phone
-            again, then scan the code with your phone.
+            The address of this page works only on this computer, so a phone cannot open it. Open
+            MotionPlay here with the address that other devices use (it starts with https://), then
+            choose the phone again.
           </p>
           <details class="local-help">
-            <summary>How to set up HTTPS</summary>
+            <summary>I do not know that address</summary>
             <p>
-              Connect both devices to the same Wi-Fi. Set up a trusted certificate for this
-              computer’s private IP using <code>docs/phone-camera.md</code>. Run
-              <code>npm run build</code> and <code>npm start</code>, then open the HTTPS address
-              printed by the server.
+              The person who set up MotionPlay on this computer has it. Until then you can play with
+              this computer’s own camera.
             </p>
           </details>
           <button
@@ -434,7 +434,7 @@ onBeforeUnmount(() => {
           <p v-if="cameraHostIsLoopback" class="note">
             Local test only. This code works on this computer.
           </p>
-          <p v-else class="note">For video fallback, connect both devices to the same Wi-Fi.</p>
+          <p v-else class="note">It works best with both on the same Wi-Fi.</p>
         </template>
 
         <template v-if="state === 'streaming'">
@@ -453,11 +453,12 @@ onBeforeUnmount(() => {
         <template v-if="state === 'failed'">
           <p class="note" data-testid="pair-failed">
             <template v-if="snap?.failure?.code === 'signaling_closed'">
-              Check that the game server is running and reachable, then try again.
+              The game server does not answer. Check the internet and Wi-Fi of this screen, then try
+              again.
             </template>
             <template v-else-if="snap?.failure?.code === 'no_secure_address'">
-              The game server didn’t send the phone’s secure address, so the phone camera can’t open
-              from this page. Check that the server is running, then try again.
+              A phone camera can’t open from this page: the game server didn’t send a secure address
+              for it. Try again, or ask the person who set up the game.
             </template>
             <template v-else>
               Check that your phone and this computer are on the same Wi-Fi network, then try again.
@@ -468,6 +469,11 @@ onBeforeUnmount(() => {
           </button>
         </template>
 
+        <PhoneJoinAsk
+          v-if="snap?.joinAsk"
+          @allow="connection?.pairing.allowPhone()"
+          @refuse="connection?.pairing.refusePhone()"
+        />
         <button type="button" class="small-button" data-testid="pair-back" @click="back">
           Back
         </button>

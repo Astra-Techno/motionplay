@@ -1,4 +1,4 @@
-/** Body tracking on a real camera (webcam or the paired phone). Video stays on this device. */
+/** Body tracking on a real camera (webcam or the paired phone). Video stays on your own devices. */
 import {
   TrackingInitError,
   createBodyTracking,
@@ -17,6 +17,8 @@ import {
   type PlayerLockView,
 } from '@mp/motion-core';
 import { getActiveConnection } from '../transport/activeConnection';
+import { CameraRecovery, type CameraStatus } from './cameraRecovery';
+import { knownDelegate, rememberDelegate } from './delegateMemory';
 import { NoPhoneConnectionError, createFrameProvider, ownsProvider } from './createFrameProvider';
 import { EMPTY_HAND, type HandsSnapshot, type TrackingStatsView } from './handInput';
 import {
@@ -40,6 +42,22 @@ import {
 } from './webcamTracking';
 
 const TICK_MS = 100;
+/** The app's own camera: silent for this long counts as stopped (its model may load again). */
+const NATIVE_QUIET_MS = 4000;
+const NATIVE_RESTART_MS = 6000;
+
+/** The same few numbers for every camera, for the diagnostics panel; null where not known. */
+export interface CameraLinkStats {
+  /** Pictures a second the camera gives. */
+  readonly cameraFps: number | null;
+  /** To the paired phone and back, ms. */
+  readonly roundTripMs: number | null;
+  readonly route: 'direct' | 'server' | null;
+  /** How often the camera, or the link to the phone, was lost. */
+  readonly interruptions: number;
+  /** ms since the newest reading arrived; Infinity before the first. */
+  readonly readingAgeMs: number;
+}
 
 export interface BodyCamera {
   /** Rejects with WebcamTrackingError. */
@@ -48,6 +66,15 @@ export interface BodyCamera {
   stop(): void;
   subscribe(listener: (frame: BodyFrame) => void): () => void;
   getState(): BodyState;
+  /**
+   * The camera after it has started: `lost` when it ends, falls silent or fails, with tries of its
+   * own to get it back. The player, the lock and everything subscribed stay. A paired phone has the
+   * pairing for this, so there it is always `ok`.
+   */
+  getCameraStatus(): CameraStatus;
+  subscribeCameraStatus(listener: (status: CameraStatus) => void): () => void;
+  /** "Try again" while the camera is lost. */
+  retryCamera(): void;
   /** Measures the standing pose again; the player stays the same one. */
   recentre(): void;
   /** Forgets the player: the next person is a new one. */
@@ -67,6 +94,7 @@ export interface BodyCamera {
   unlockPlayer(): void;
   getPlayerLock(): PlayerLockView;
   getVideoElement(): HTMLVideoElement | null;
+  linkStats(): CameraLinkStats;
   /** Camera and tracker numbers in the shape the diagnostics panel reads. */
   getStatsSnapshot(): HandsSnapshot;
 }
@@ -85,12 +113,19 @@ export function createBodyCamera(
     protectPlayer?: boolean;
     /** Names a new player; without it each camera counts from p1. */
     newPlayerId?: () => string;
+    /** Nobody is there to press "Try again": a lost camera is looked for without end. */
+    unattended?: boolean;
   } = {},
 ): BodyCamera {
+  const delegateMode = options.delegate ?? 'auto';
+  // In the app one body takes ~31 ms on the owner's laptop: 17 results/s alone, 29 with two.
+  const parallelism = options.trackers ?? defaultTrackers(navigator.hardwareConcurrency);
+  const model = `body ${parallelism}`;
   const backendOptions = {
-    delegateMode: options.delegate ?? 'auto',
-    // In the app one body takes ~31 ms on the owner's laptop: 17 results/s alone, 29 with two.
-    parallelism: options.trackers ?? defaultTrackers(navigator.hardwareConcurrency),
+    delegateMode,
+    parallelism,
+    // Measured in an earlier game of this visit: no second test in the first seconds of play.
+    ...(delegateMode === 'auto' ? knownDelegate(model) : {}),
     // The shirt's coarse colour, read from the very picture the model saw, in every reading: the
     // live video has moved on by the time the result is here. The pixels go no farther.
     torsoColor: true,
@@ -156,8 +191,93 @@ export function createBodyCamera(
   let one = false;
   const followBat = options.batting === true && options.realBat !== false;
   const isStopped = (): boolean => stopped;
+  const hidden = (): boolean => typeof document !== 'undefined' && document.hidden;
+
+  const recovery = new CameraRecovery({
+    restart: () => (native ? native.restart() : reopen()),
+    codeOf: (err) => (err instanceof WebcamTrackingError ? err.code : 'unknown'),
+    forever: () => options.unattended === true,
+    hidden,
+  });
+  const watched: (() => void)[] = [];
+
+  /** The same provider with a new camera stream: the model and the player lock just wait. */
+  async function reopen(): Promise<void> {
+    provider?.stop();
+    try {
+      await provider?.start();
+    } catch (err) {
+      throw providerError(err);
+    }
+  }
+
+  function providerError(cause: unknown): WebcamTrackingError {
+    const status = provider?.getStatus();
+    return status?.state === 'error' && status.error
+      ? new WebcamTrackingError(mapCameraCode(status.error.code), status.error.message, { cause })
+      : new WebcamTrackingError('unknown', 'The camera could not be started.', { cause });
+  }
+
+  /** From the first picture on: what the camera says later. */
+  function watchCamera(): void {
+    if (native) {
+      watched.push(
+        native.subscribeTrouble((err) =>
+          err ? recovery.lost('error', err.code) : recovery.back(),
+        ),
+      );
+    } else if (owned && provider) {
+      watched.push(
+        provider.subscribeStatus((s) => {
+          if (s.state === 'live') recovery.back();
+          else if (s.state === 'ended') recovery.lost('ended');
+          else if (s.state === 'stalled' && !hidden()) recovery.lost('stalled');
+          else if (s.state === 'error')
+            recovery.lost('error', s.error ? mapCameraCode(s.error.code) : 'unknown');
+        }),
+      );
+      // The plug is back in: no need to wait for the next try.
+      const devices = navigator.mediaDevices as MediaDevices | undefined;
+      const plugged = (): void => recovery.retry();
+      devices?.addEventListener?.('devicechange', plugged);
+      watched.push(() => devices?.removeEventListener?.('devicechange', plugged));
+    }
+  }
+
+  let hiddenAt = -Infinity;
+  /** What nobody reports: a camera that fell silent while the page was hidden, or in the app. */
+  function watchSilence(now: number): void {
+    if (hidden()) hiddenAt = now;
+    if (now - hiddenAt < NATIVE_QUIET_MS) return; // pictures start again by themselves
+    if (owned && provider?.getStatus().state === 'stalled') recovery.lost('stalled');
+    if (!native) return;
+    // The app's poses come for every picture, also without a body in it.
+    if (native.quietMs() <= NATIVE_QUIET_MS) {
+      if (recovery.getStatus().reason === 'stalled') recovery.back();
+    } else if (native.getNativeStats()?.delegate !== 'phone') {
+      recovery.lost('stalled', null, NATIVE_RESTART_MS);
+    }
+  }
+
+  let readingAt = -Infinity;
+  const offReadings = tracking.subscribe(() => (readingAt = performance.now()));
+  function linkStats(): CameraLinkStats {
+    const remote = phone ? (getActiveConnection()?.linkStats() ?? null) : null;
+    const local = tracking.getStats().scheduler;
+    return {
+      cameraFps: local?.inputHz ?? remote?.cameraFps ?? null,
+      roundTripMs: remote?.roundTripMs ?? null,
+      route: remote?.route ?? null,
+      interruptions: remote?.interruptions ?? recovery.getStatus().interruptions,
+      readingAgeMs: performance.now() - readingAt,
+    };
+  }
 
   function release(): void {
+    recovery.stop();
+    offReadings();
+    for (const u of watched.splice(0)) u();
+    if (delegateMode === 'auto') rememberDelegate(model, tracking.getStats().scheduler);
     if (native && followBat) nativeLink?.send({ t: 'bat', on: false });
     if (timer) clearInterval(timer);
     timer = null;
@@ -231,17 +351,13 @@ export function createBodyCamera(
           if (provider) await provider.start();
         } catch (err) {
           if (!provider) throw err;
-          const status = provider.getStatus();
-          throw status.state === 'error' && status.error
-            ? new WebcamTrackingError(mapCameraCode(status.error.code), status.error.message, {
-                cause: err,
-              })
-            : new WebcamTrackingError('unknown', 'The camera could not be started.', {
-                cause: err,
-              });
+          throw providerError(err);
         }
         if (provider && !owned) await waitForLive(provider, PHONE_FIRST_FRAME_MS);
         if (isStopped()) return;
+        // The app keeps its tracker between games: one that had to look for one person only on a
+        // slow spell finds both again from here.
+        if (native) nativeLink?.send({ t: 'people', max: 2 });
         // The app also looks for a real bat then, on this device or on the phone it uses.
         if (native && followBat) nativeLink?.send({ t: 'bat', on: true });
         try {
@@ -264,7 +380,12 @@ export function createBodyCamera(
             { cause: err },
           );
         }
-        if (!isStopped()) timer = setInterval(() => tracking.tick(performance.now()), TICK_MS);
+        if (isStopped()) return;
+        watchCamera();
+        timer = setInterval(() => {
+          tracking.tick(performance.now());
+          watchSilence(performance.now());
+        }, TICK_MS);
       } catch (err) {
         if (isStopped()) return; // the page left while starting
         stopped = true;
@@ -279,6 +400,9 @@ export function createBodyCamera(
     },
     subscribe: (listener) => tracking.subscribe(listener),
     getState: () => tracking.getState(),
+    getCameraStatus: () => recovery.getStatus(),
+    subscribeCameraStatus: (listener) => recovery.subscribe(listener),
+    retryCamera: () => recovery.retry(),
     recentre: () => tracking.recentre(),
     changePlayer: () => tracking.changePlayer(),
     findPlayer: () => tracking.findPlayer(),
@@ -295,6 +419,7 @@ export function createBodyCamera(
     getPlayerLock: () => tracking.getPlayerLock(),
     // In phone mode the phone sends no video while it tracks: no preview then.
     getVideoElement: () => (phone?.getProvider() ?? provider)?.getPreviewElement() ?? null,
+    linkStats,
     getStatsSnapshot: () => ({ left: EMPTY_HAND, right: EMPTY_HAND, stats: stats() }),
   };
 }

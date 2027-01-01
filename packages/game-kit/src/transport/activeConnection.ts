@@ -10,11 +10,23 @@ import { createHostPeer } from './peer';
 import {
   PHONE_TRACKING_OFF,
   createHostPairing,
+  type HostLinkStats,
   type HostPairing,
   type PhoneTrackingInfo,
   type TrackRoute,
 } from './session';
 import { SignalingClient } from './signaling';
+
+/** Numbers about the paired phone (diagnostics, and telling troubles apart). */
+export interface LinkStats extends HostLinkStats {
+  /** ms since anything came from the phone, its video included; Infinity before that. */
+  readonly quietMs: number;
+  /** How often the phone was lost or fell silent since it was first paired. */
+  readonly interruptions: number;
+}
+
+/** A phone that is silent for this long counts as interrupted (it answers every second). */
+export const LINK_QUIET_MS = 1500;
 
 export interface ActiveConnection {
   readonly pairing: HostPairing;
@@ -42,6 +54,7 @@ export interface ActiveConnection {
   ): Unsubscribe;
   /** Asks the phone to run this model (null: video only). The game's own pipeline calls this. */
   requestTracking(task: TrackTask | null): void;
+  linkStats(): LinkStats;
 }
 
 /** What a newly paired phone is asked to track. The games read the body; the Playground asks for hands. */
@@ -144,10 +157,25 @@ function build(): ActiveConnection {
   const trackingListeners = new Set<(info: PhoneTrackingInfo) => void>();
   let tracking: PhoneTrackingInfo = PHONE_TRACKING_OFF;
   let live = false;
+  let pictureAt = -Infinity;
+  let offPictures: (() => void) | null = null;
+  let interruptions = 0;
+  let silent = false;
+  const quietMs = (): number =>
+    Math.min(pairing.linkStats().quietMs, performance.now() - pictureAt);
+  const quietTimer = setInterval(() => {
+    const now = live && quietMs() > LINK_QUIET_MS && Number.isFinite(quietMs());
+    if (now && !silent) interruptions++;
+    silent = now;
+  }, 500);
   const updateLive = (): void => {
     const next = providerStream !== null || tracking.state === 'running';
     if (next === live) return;
     live = next;
+    if (!next) {
+      if (!silent) interruptions++;
+      silent = false;
+    }
     for (const l of [...liveListeners]) l(next);
   };
   const emit = (): void => {
@@ -155,6 +183,8 @@ function build(): ActiveConnection {
   };
   const dropProvider = (): void => {
     if (!provider) return;
+    offPictures?.();
+    offPictures = null;
     provider.stop();
     provider = null;
     providerStream = null;
@@ -183,12 +213,20 @@ function build(): ActiveConnection {
       provider.setStream(stream);
     } else if (stream) {
       provider = new RemoteVideoFrameProvider(stream);
+      offPictures = provider.subscribe(() => (pictureAt = performance.now()));
       emit();
       provider.start().catch(() => undefined); // status carries the error
     }
     updateLive();
   });
+  // A page that is closed will not come back for its room: the phone should know at once.
+  const onLeave = (e: PageTransitionEvent): void => {
+    if (!e.persisted) pairing.dispose();
+  };
+  window.addEventListener('pagehide', onLeave);
   teardown = () => {
+    window.removeEventListener('pagehide', onLeave);
+    clearInterval(quietTimer);
     unsub();
     dropProvider();
     liveListeners.clear();
@@ -210,6 +248,7 @@ function build(): ActiveConnection {
       return pairing.subscribeTrack((message, via) => listener(message, performance.now(), via));
     },
     requestTracking: (task) => pairing.requestTracking(task),
+    linkStats: () => ({ ...pairing.linkStats(), quietMs: quietMs(), interruptions }),
     subscribeLive(listener) {
       liveListeners.add(listener);
       return () => {

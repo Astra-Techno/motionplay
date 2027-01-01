@@ -109,8 +109,13 @@ describe('TrackerShare', () => {
     expect(run(5, 350, 2500, share)).toBeNull(); // a hitch while loading
     expect(run(5, 350, 3500, share, 2750)).toBe(WAITING_FPS);
     expect(share.update({ hz: 20, delayMs: 100 }, false, 9000)).toBe(PLAYING_FPS);
-    expect(run(0, 0, 3500)).toBe(WAITING_FPS);
+    expect(run(1, 0, 3500)).toBe(WAITING_FPS);
     expect(LATE_READING_MS).toBeLessThan(400);
+  });
+  it('takes no readings at all for no data, not for a slow device', () => {
+    const share = new TrackerShare();
+    expect(run(0, 0, 20_000, share)).toBeNull(); // the camera is closed or starts again
+    expect(run(21, 120, 1000, share, 20_250)).toBeNull();
   });
   it('does not mistake a tablet that comes back from another app for a slow one', () => {
     const share = new TrackerShare();
@@ -211,7 +216,8 @@ describe('the game page inside the app', () => {
     const box = el.querySelector('.camera-sink')!;
     expect(box.classList.contains('setup-preview')).toBe(false);
     expect(sent).toContainEqual({ t: 'view', on: true });
-    expect(sent.map((m) => m['t'])).not.toContain('people'); // not slow yet
+    // Every start looks for two people again, whatever the last game had to settle for.
+    expect(sent.filter((m) => m['t'] === 'people')).toEqual([{ t: 'people', max: 2 }]);
     receive({ t: 'view', mirror: true, data: image });
     await nextTick();
     expect(box.classList.contains('setup-preview')).toBe(true);
@@ -223,7 +229,10 @@ describe('the game page inside the app', () => {
     }
     expect(giveWay).toHaveBeenCalledWith(WAITING_FPS);
     // And the app looks for one person only: said once.
-    expect(sent.filter((m) => m['t'] === 'people')).toEqual([{ t: 'people', max: 1 }]);
+    expect(sent.filter((m) => m['t'] === 'people')).toEqual([
+      { t: 'people', max: 2 },
+      { t: 'people', max: 1 },
+    ]);
     receive({ t: 'flat', on: true });
     await vi.advanceTimersByTimeAsync(300);
     expect(el.querySelector('[data-testid="camera-reason"]')!.textContent).toBe(

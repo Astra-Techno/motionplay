@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </nav>
-    <p class="privacy" data-testid="privacy-note">Camera stays on this device</p>
+    <p class="privacy" data-testid="privacy-note">Camera pictures stay on your own devices</p>
   </main>
 </template>
 

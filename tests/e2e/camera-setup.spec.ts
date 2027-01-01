@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { encodeMessage } from '../../packages/shared/src/index';
 
 /** Camera source picker (dev server project; Chromium fake camera is present unless stubbed). */
 
@@ -60,7 +61,7 @@ test('Skybound creates a room through Vite alone and explains local testing', as
   await expect(page.getByTestId('phone-pairing')).toHaveAttribute('data-status', 'waiting');
   const originResponse = await page.request.get('/api/pairing-origin');
   expect(await originResponse.json()).toEqual({ origin: null });
-  await expect(page.getByTestId('loopback-note')).toContainText('HTTPS');
+  await expect(page.getByTestId('loopback-note')).toContainText('https://');
   await expect(page.getByTestId('qr')).toHaveCount(0);
   await page.getByTestId('local-test').click();
   await expect(page.getByTestId('camera-url')).toContainText('/camera#token=');
@@ -124,8 +125,8 @@ test('a plain-HTTP LAN page without a secure phone address says so', async ({ pa
   await page.routeWebSocket('**/ws', (socket) =>
     socket.onMessage((text) => {
       if ((JSON.parse(String(text)) as { type: string }).type !== 'create_room') return;
-      const [roomId, token] = ['r'.repeat(22), 't'.repeat(21) + 'A'];
-      socket.send(JSON.stringify({ v: 2, type: 'room_created', roomId, token, ttlSeconds: 600 }));
+      const [roomId, token, resume] = ['r'.repeat(22), 't'.repeat(21) + 'A', 's'.repeat(21) + 'A'];
+      socket.send(encodeMessage({ type: 'room_created', roomId, token, resume, ttlSeconds: 600 }));
     }),
   );
   await page.goto('http://192.168.1.50:5180/play/setup');

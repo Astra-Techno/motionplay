@@ -30,6 +30,13 @@ import { TrackerShare } from '../stage/trackerShare';
 import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
 import { NoPhoneConnectionError } from '../input/createFrameProvider';
+import {
+  TROUBLE_WORDS,
+  cameraTrouble,
+  stopsPlay,
+  type CameraTrouble,
+} from '../input/cameraTrouble';
+import type { CameraStatus } from '../input/cameraRecovery';
 import { KeyboardBody, KEY_HELP } from '../input/keyboardBody';
 import {
   getNativeLink,
@@ -38,6 +45,7 @@ import {
   type PhoneLinkMessage,
 } from '../input/nativeApp';
 import PhoneCameraPanel from './PhoneCameraPanel.vue';
+import PhoneJoinAsk from './PhoneJoinAsk.vue';
 import { PHOTO_KEY, cropToJpeg, headBox } from '../body/photo';
 import { gameRoute, keyboardOffered, setupRoute, sourceHere } from '../input/cameraSource';
 import {
@@ -100,6 +108,8 @@ const phone = usePhoneLink(source === 'phone');
 const phoneLive = phone.live;
 const phoneVideo = phone.video;
 const phoneDown = phone.down;
+const serverDown = phone.serverDown;
+const phoneAsks = phone.joinAsk;
 const reconnectQr = useQrDataUrl(() => (phoneDown.value ? phone.reconnectUrl.value : null), 240);
 /** In the app on a device with no camera (a TV): a phone running the app can be the camera. */
 const phoneLink = shallowRef<PhoneLinkMessage | null>(null);
@@ -194,8 +204,55 @@ const playerLine = computed((): PlayerLine | null => {
     return people.value.finding === 'looking' ? playerWords.looking : playerWords.raiseHand;
   return people.value?.people === 1 ? playerWords.comeBack : playerWords.stepAside;
 });
+/** What keeps the moves from coming, once the game has its camera. */
+const trouble = ref<CameraTrouble | null>(null);
+function findTrouble(): void {
+  const c = camera;
+  if (!c || state.value !== 'running') {
+    trouble.value = null;
+    return;
+  }
+  const link = phone.stats();
+  trouble.value = cameraTrouble({
+    cameraLost: c.getCameraStatus().state === 'lost',
+    readingAgeMs: c.linkStats().readingAgeMs,
+    readingsPerSecond: c.getStatsSnapshot().stats.trackingHz,
+    phone: link && {
+      live: phoneLive.value,
+      quietMs: link.quietMs,
+      camera: link.phoneCamera,
+      serverUp: link.serverUp,
+    },
+  });
+}
+/** Said in the middle of the screen; the lost phone has its own card with the QR code. */
+const stopped = computed(() =>
+  stopsPlay(trouble.value) && !phoneDown.value ? TROUBLE_WORDS[trouble.value!] : null,
+);
+/** Worth a line between rounds, but the game goes on. */
+const notice = computed(
+  () =>
+    cameraProblem.value ||
+    (trouble.value && !stopsPlay(trouble.value) ? TROUBLE_WORDS[trouble.value].en : ''),
+);
+/** The camera went or came back by itself. The round waits, and keeps its score. */
+function onCameraStatus(c: BodyCamera, s: CameraStatus): void {
+  if (camera !== c) return;
+  diagLog('camera_status', { ...s });
+  findTrouble();
+  if (s.state === 'lost') {
+    if (runtime && ['countdown', 'playing'].includes(runtime.getView().phase)) {
+      runtime.pause();
+      showRound(runtime.getView());
+    }
+    return;
+  }
+  attachVideo(c); // a new picture element
+  viewOn = false; // the app forgets the wish for its picture with a new start
+}
 const hintText = computed(() => {
   if (state.value !== 'running' || phoneDown.value) return '';
+  if (stopped.value) return stopped.value.en;
   if (phoneLink.value?.state === 'lost')
     return 'The phone camera stopped. Keep MotionPlay open on the phone, on the same Wi-Fi as the TV.';
   if (missingPlayer.value && playerLine.value) return playerLine.value.en;
@@ -221,7 +278,7 @@ let stopTest: (() => void) | null = null;
 /** The app says so: a phone on its back films the ceiling. */
 const flat = ref(false);
 function updateHelp(body: BodyState): void {
-  const linked = phoneLink.value?.state !== 'lost' && !phoneDown.value; // else that is the reason
+  const linked = phoneLink.value?.state !== 'lost' && !phoneDown.value && !stopped.value; // else that is the reason
   const on = !keyboard && linked && state.value === 'running' && shownHint.value !== 'ok';
   const progress = on && body.hint === 'stand_still' ? body.readyProgress : null;
   const trouble = flat.value ? 'flat' : (body.trouble ?? null);
@@ -563,6 +620,7 @@ async function startCamera(): Promise<void> {
       dancing: entry.dancing === true,
       crowd: entry.crowd === true || show.on, // a hall is full of people who only watch
       newPlayerId,
+      unattended: show.on,
       delegate: parseDelegateMode(route.query['delegate']),
       ...(trackers ? { trackers } : {}),
     });
@@ -582,6 +640,7 @@ async function startCamera(): Promise<void> {
   if (known) c.restorePlayer(known);
   applyPlayerLock();
   cameraState.value = 'starting';
+  c.subscribeCameraStatus((s) => onCameraStatus(c, s));
   c.subscribe((frame) => {
     playerId = frame.playerId ?? playerId;
     runtime?.setPlayer(playerId);
@@ -654,6 +713,7 @@ function updateHud(): void {
   const body = bodyState();
   feetHidden.value = body.joints !== null && !feetVisible(body);
   if (!keyboard) setHint(body.hint); // also changes when results stop arriving
+  findTrouble();
   updateHelp(body);
   wantView(
     state.value === 'running' &&
@@ -958,6 +1018,7 @@ function leaveMenu(): void {
 watch(
   () => [
     state.value === 'error',
+    trouble.value === 'camera_stopped',
     missingPlayer.value,
     round.value.phase === 'paused' && prompt.value !== null,
   ],
@@ -1333,12 +1394,12 @@ onBeforeUnmount(() => {
     </div>
     <TrackingTest v-if="!keyboard && trackingTestShown && state === 'running'" :lines="testLines" />
     <p
-      v-if="cameraProblem && shownHint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
+      v-if="notice && shownHint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
       class="camera-notice"
       data-testid="camera-notice"
       role="status"
     >
-      {{ cameraProblem }}
+      {{ notice }}
     </p>
     <p v-if="round.phase === 'playing'" class="round-time" data-testid="round-time">
       <span class="time-value">{{ secondsLeft }}</span>
@@ -1437,7 +1498,11 @@ onBeforeUnmount(() => {
       </div>
     </Teleport>
     <section v-if="phoneDown" class="rescan" data-testid="phone-down" role="status">
-      <p>Phone disconnected &mdash; reconnecting…</p>
+      <template v-if="serverDown">
+        <p data-testid="server-down">{{ TROUBLE_WORDS.network.en }}</p>
+        <p lang="ta">{{ TROUBLE_WORDS.network.ta }}</p>
+      </template>
+      <p v-else>Phone disconnected &mdash; reconnecting…</p>
       <img
         v-if="reconnectQr"
         :src="reconnectQr"
@@ -1448,6 +1513,7 @@ onBeforeUnmount(() => {
       />
       <p class="rescan-note">Keep the camera page open on the phone, or scan this code again.</p>
     </section>
+    <PhoneJoinAsk v-if="phoneAsks" @allow="phone.allowPhone" @refuse="phone.refusePhone" />
     <p
       v-if="state === 'loading' || state === 'starting'"
       class="banner"
@@ -1472,6 +1538,25 @@ onBeforeUnmount(() => {
     <p v-else-if="state === 'error'" class="banner error" data-testid="status-error" role="alert">
       {{ errorText }}
       <button v-if="canRetry" class="small-button" data-testid="retry-button" @click="startCamera">
+        Try again
+      </button>
+    </p>
+    <p
+      v-else-if="state === 'running' && stopped"
+      class="banner"
+      data-testid="camera-trouble"
+      :data-trouble="trouble"
+      role="alert"
+    >
+      {{ stopped.en }}<br />
+      <span lang="ta">{{ stopped.ta }}</span>
+      <button
+        v-if="trouble === 'camera_stopped'"
+        class="small-button"
+        type="button"
+        data-testid="retry-camera"
+        @click="camera?.retryCamera()"
+      >
         Try again
       </button>
     </p>

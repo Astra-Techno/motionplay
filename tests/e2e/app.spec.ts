@@ -38,7 +38,9 @@ function collectErrors(page: Page): string[] {
 test('home renders and the button opens the playground', async ({ page }) => {
   await page.goto('/?renderer=webgl');
   await expect(page.getByTestId('home-title')).toHaveText('MotionPlay');
-  await expect(page.getByTestId('privacy-note')).toHaveText('Camera stays on this device');
+  await expect(page.getByTestId('privacy-note')).toHaveText(
+    'Camera pictures stay on your own devices',
+  );
   await page.getByTestId('game-skybound').click();
   await expect(page).toHaveURL(/\/play\/setup\?game=skybound$/);
   await expect(page.getByTestId('card-webcam')).toBeVisible();

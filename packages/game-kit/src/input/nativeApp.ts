@@ -610,6 +610,12 @@ export interface NativeTrackingStats {
 
 export interface NativePipeline extends DetectionPipeline<BodyDetection> {
   getNativeStats(): NativeTrackingStats | null;
+  /** An error the app reports after tracking had started, and null with the next pose. */
+  subscribeTrouble(listener: (error: WebcamTrackingError | null) => void): Unsubscribe;
+  /** ms since the last pose; Infinity before the first. */
+  quietMs(): number;
+  /** Closes the app's camera and opens it again; resolves with the next pose. */
+  restart(): Promise<void>;
 }
 
 export interface NativePipelineOptions {
@@ -647,6 +653,15 @@ export function createNativePipeline(
   let stopped = false;
   let starting: Promise<void> | null = null;
   let unsub: Unsubscribe | null = null;
+  let lastArrival = -Infinity;
+  let inTrouble = false;
+  let restarted: ((err: WebcamTrackingError | null) => void) | null = null;
+  const troubleListeners = new Set<(error: WebcamTrackingError | null) => void>();
+  function trouble(error: WebcamTrackingError | null): void {
+    if (!error && !inTrouble) return;
+    inTrouble = error !== null;
+    for (const l of [...troubleListeners]) l(error);
+  }
   let reportTimer: unknown = null;
 
   function onPose(m: Extract<NativeMessage, { t: 'pose' }>, arrival: number): void {
@@ -662,6 +677,9 @@ export function createNativePipeline(
     arrivals.push(arrival);
     while (arrivals.length > 0 && arrivals[0]! < arrival - 1000) arrivals.shift();
     lastPose = m;
+    lastArrival = arrival;
+    restarted?.(null);
+    trouble(null);
     const frame: DetectionFrame<BodyDetection> = {
       frameId: m.seq,
       sourceId: 'native',
@@ -727,12 +745,13 @@ export function createNativePipeline(
           // "running" only means the model is loaded: the first pose (sent for every
           // camera frame, with or without a body) shows that the camera works too.
           if (m.state === 'error') {
-            finish(
-              new WebcamTrackingError(
-                m.code ?? 'tracking_failed',
-                m.message ?? 'The app could not start body tracking.',
-              ),
+            const error = new WebcamTrackingError(
+              m.code ?? 'tracking_failed',
+              m.message ?? 'The app could not start body tracking.',
             );
+            if (!settled) finish(error);
+            else if (restarted) restarted(error);
+            else trouble(error);
           }
           return;
         }
@@ -764,7 +783,34 @@ export function createNativePipeline(
       reportTimer = null;
       unsub?.();
       listeners.clear();
+      troubleListeners.clear();
+      restarted?.(new WebcamTrackingError('unknown', 'Stopped.'));
       if (started) link.send({ t: 'stop' });
+    },
+    subscribeTrouble(listener) {
+      troubleListeners.add(listener);
+      return () => {
+        troubleListeners.delete(listener);
+      };
+    },
+    quietMs: () => now() - lastArrival,
+    restart(): Promise<void> {
+      if (stopped) return Promise.reject(new Error('tracking was stopped'));
+      return new Promise<void>((resolve, reject) => {
+        const timer = setTimer(
+          () => restarted?.(new WebcamTrackingError('tracking_failed', 'No pose came.')),
+          options.startTimeoutMs ?? NATIVE_START_TIMEOUT_MS,
+        );
+        restarted = (error) => {
+          restarted = null;
+          clearTimer(timer);
+          if (error) reject(error);
+          else resolve();
+        };
+        // The app takes "start" for done while it still counts as running.
+        link.send({ t: 'stop' });
+        link.send({ t: 'start', task: 'body' });
+      });
     },
     subscribe(listener) {
       listeners.add(listener);
