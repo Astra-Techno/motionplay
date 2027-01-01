@@ -13,6 +13,7 @@ export default defineInfo({
   // Made for halls and parties: people stand behind the dancer and wave.
   crowd: true,
   order: 2.5,
+  goals: async () => (await import('./goals')).default,
   suits: ['noJump', 'noSquat', 'seated'],
   cover,
   coverSmall,

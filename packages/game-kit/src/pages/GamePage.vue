@@ -95,6 +95,8 @@ import { createBodyLog, feetVisible } from '../diag/bodyLog';
 import { diagLog, isRemoteLogOn } from '../diag/remoteLog';
 import { useAppInfo } from '../game/registry';
 import { noteReport } from '../game/report';
+import RoundNews from '../progress/RoundNews.vue';
+import { loadGoals } from '../progress/live';
 import { GameRuntime, NO_BODY } from '../game/runtime';
 import {
   keepPlayer,
@@ -1199,6 +1201,7 @@ async function startGame(s: Stage): Promise<void> {
     return;
   }
   cleanUp = done ?? null;
+  if (!show.on) void loadGoals(games);
   overlay.value = definition.overlay;
   cardOnLeft.value = definition.cardOnLeft ?? false;
   compactHud.value = definition.compactHud ?? false;
@@ -1750,6 +1753,7 @@ onBeforeUnmount(() => {
     <p v-if="message && round.phase === 'playing'" class="game-message" data-testid="message">
       {{ message }}
     </p>
+    <RoundNews :game="entry.id" :finished="round.phase === 'finished'" />
     <section
       v-if="prompt && (!overlay || round.phase === 'countdown' || round.phase === 'paused')"
       class="round"

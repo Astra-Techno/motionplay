@@ -19,6 +19,7 @@ export default defineInfo({
     keys: ['cricket.board.v1'],
     load: async () => (await import('./players')).default,
   },
+  goals: async () => (await import('./goals')).default,
   suits: ['noJump', 'noSquat', 'slower'],
   cover,
   coverSmall,

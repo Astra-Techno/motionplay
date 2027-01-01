@@ -51,10 +51,19 @@ export const lights = [
   { id: 'leaf', from: 5_000, hex: '#9dff8a' },
   { id: 'flame', from: 10_000, hex: '#ff9a3d' },
   { id: 'violet', from: 20_000, hex: '#b79bff' },
+  // Extras of an achievement (goals.ts): metres never bring them.
+  { id: 'pearl', from: Infinity, hex: '#ffe9f6', after: 'smooth' },
+  { id: 'mango', from: Infinity, hex: '#ffc21f', after: 'collector' },
 ] as const;
 export type LightId = (typeof lights)[number]['id'];
 export const lightsFor = (metres: number): readonly (typeof lights)[number][] =>
   lights.filter((l) => metres >= l.from);
+/** With the extras that this player has earned. */
+export const lightsOpen = (
+  metres: number,
+  earned: (extra: { readonly after: string }) => boolean,
+): readonly (typeof lights)[number][] =>
+  lights.filter((l) => metres >= l.from || ('after' in l && earned(l)));
 
 export const progressKey = 'skybound.progress.v1';
 export interface Progress {
@@ -74,7 +83,7 @@ export function loadProgress(store: Store): Progress {
     return {
       metres,
       done: missions.filter((m) => done.includes(m.id)).map((m) => m.id),
-      light: lightsFor(metres).find((l) => l.id === raw?.light)?.id ?? 'sky',
+      light: lightsOpen(metres, () => true).find((l) => l.id === raw?.light)?.id ?? 'sky',
     };
   } catch {
     return noProgress;

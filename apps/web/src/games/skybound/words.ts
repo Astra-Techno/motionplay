@@ -52,6 +52,8 @@ export const words = {
   leaf: { en: 'Leaf', ta: 'இலை' },
   flame: { en: 'Flame', ta: 'தீ' },
   violet: { en: 'Violet', ta: 'ஊதா' },
+  pearl: { en: 'Pearl', ta: 'முத்து' },
+  mango: { en: 'Mango', ta: 'மாம்பழம்' },
   newLight: { en: 'New rush light: {name}', ta: 'புது வேக ஒளி: {name}' },
   goals: { en: 'In one run', ta: 'ஒரே ஓட்டத்தில்' },
   goalcoins: { en: '{name} coins', ta: '{name} காசு' },

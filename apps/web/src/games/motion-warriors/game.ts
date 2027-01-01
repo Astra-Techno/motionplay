@@ -271,6 +271,8 @@ export default defineGame({
     let playedAt: Difficulty = ui.difficulty;
     let seed = 1;
     let motiSeed = 0;
+    /** Experience of the match that has just ended. */
+    let earned = 0;
     let cueUntilMs = 0;
     let messageUntilMs = 0;
     let lastHudSyncMs = 0;
@@ -404,6 +406,7 @@ export default defineGame({
         difficulty: ui.difficulty,
       };
       const xpBefore = save.career.xp;
+      earned = xpForMatch(result);
       save = (hall ? recordVisitorMatch : recordMatch)(save, {
         ...result,
         punchesThrown: thrown,
@@ -419,7 +422,7 @@ export default defineGame({
         screen: 'results',
         match,
         message: drawn ? t(lang(), 'draw') : won ? t(lang(), 'youWin') : t(lang(), 'youLose'),
-        xpEarned: xpForMatch(result),
+        xpEarned: earned,
         subtitle: unlockNote ? `Unlocked: ${unlockNote}` : '',
         cue: '',
       });
@@ -671,8 +674,10 @@ export default defineGame({
               blocked: match?.player.hitsBlocked ?? 0,
               perfectDodges: match?.player.perfectDodges ?? 0,
               bestCombo: match?.player.bestCombo ?? 0,
+              xp: left ? 0 : earned,
             },
       });
+      earned = 0;
       if (left) {
         // Kit ended the round (walked away): record nothing, back home.
         setUi({ screen: exhibition.on ? 'attract' : 'home', match: null, cue: '' });

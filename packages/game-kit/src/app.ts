@@ -18,6 +18,7 @@ import { APP_INFO, type AppInfo } from './game/registry';
 import { showStart, watchForIdle } from './exhibition/showReturn';
 import { language } from './i18n';
 import { buildNumber } from './pages/rebuild';
+import { watchRounds } from './progress/live';
 import { tidyPlayers } from './store/players';
 import { setDeskApp } from './venue/controller';
 import { guardDesk } from './venue/lock';
@@ -38,6 +39,7 @@ function addMenuTransitions(router: Router): void {
     'exhibition',
     'update',
     'licence',
+    'progress',
   ];
   const isMenu = (r: RouteLocationNormalized): boolean =>
     pages.includes(r.name) || String(r.name ?? '').startsWith('account');
@@ -149,6 +151,13 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
         component: () => import('./pages/LicencePage.vue'),
       },
       {
+        // What a player has reached (progress/): a visitor of a hall has nothing there.
+        path: '/progress',
+        name: 'progress',
+        component: () => import('./pages/ProgressPage.vue'),
+        beforeEnter: () => (exhibition.on ? '/' : true),
+      },
+      {
         path: '/play/setup',
         name: 'setup',
         component: () => import('./pages/CameraSetupPage.vue'),
@@ -224,6 +233,7 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
   void initRemoteLog(location.pathname.startsWith('/camera') ? 'phone' : 'desktop');
   watchStudio(router, () => showStart(options));
   watchForIdle(router, options);
+  watchRounds(options.games);
   const tidy = (): void => void tidyPlayers(options.games, Date.now());
   setTimeout(tidy, TIDY_FIRST_MS);
   setInterval(tidy, TIDY_EVERY_MS);

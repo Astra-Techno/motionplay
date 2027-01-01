@@ -21,6 +21,7 @@ export default defineInfo({
     keys: ['skybound.party.v1', 'skybound.party.photos.v1', 'skybound.progress.v1', ...bestKeys],
     load: async () => (await import('./players')).default,
   },
+  goals: async () => (await import('./goals')).default,
   suits: ['noJump', 'noSquat', 'seated', 'slower'],
   cover,
   coverSmall,
