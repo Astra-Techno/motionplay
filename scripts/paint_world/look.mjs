@@ -87,8 +87,8 @@ if (parts.includes('brushes')) {
     for (let i = 0; i < names.length; i++) {
       p.tools.brush = names[i];
       p.tools.width = 0.7;
-      const [x, y] = [-0.72 + (i % 5) * 0.36, 0.62 - Math.floor(i / 5) * 0.62];
-      const hand = (t) => [x - 0.11 + t * 0.28, y + 0.12 * Math.sin(t * 8)];
+      const [x, y] = [-0.78 + (i % 5) * 0.34, 0.6 - Math.floor(i / 5) * 0.6];
+      const hand = (t) => [x - 0.11 + t * 0.3, y + 0.12 * Math.sin(t * 8)];
       await window.__draw(21, null, hand);
       await window.__idle(6);
     }
@@ -114,7 +114,7 @@ if (parts.includes('screens'))
       await window.__draw(40, null, (t) => [0.6 * Math.cos(t * 3), 0.5 * Math.sin(t * 3)]);
       await window.__idle(5);
     });
-    for (const panel of ['tools', 'brush', 'symmetry', 'clear']) {
+    for (const panel of ['tools', 'brush', 'clear']) {
       await s.page.evaluate(async (panel) => {
         window.__paint.view.panel = panel;
         await window.__idle(6);

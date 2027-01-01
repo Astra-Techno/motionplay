@@ -15,6 +15,7 @@ import { HandGlide } from './core/follow';
 import { CircleFinder, Hold, PenControl, Still } from './core/gestures';
 import { HINT, HintRun, hints } from './core/hints';
 import { HandsReader, PX, ReachFinder, noHands, reachBoxes, sides } from './core/hands';
+import { forgetHands } from './core/newPainter';
 import { colourAt, hueAt, resolvePalette } from './core/palettes';
 import { GROUND_SWAY, REACH, Sway } from './core/planes';
 import type { PaletteId, StrokeStyle } from './core/types';
@@ -563,12 +564,7 @@ export default defineGame({
     game.onPlayerChange(({ previous }) => {
       // Nobody goes on with somebody else's line, nor with their brush held down.
       liftAll();
-      reader.reset();
-      for (const side of sides) {
-        glides[side].reset();
-        circles[side].reset();
-      }
-      pens.reset();
+      forgetHands({ reader, pens, glides, circles });
       // In a show the organiser's settings come back by themselves with every visitor.
       if (previous !== null && !inShow()) forgetPainter(game.style);
     });

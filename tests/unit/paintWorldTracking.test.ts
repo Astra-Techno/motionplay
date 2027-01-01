@@ -7,6 +7,12 @@ import type { BodyState } from '@mp/game-kit';
 import { createBodyTracking, type BodyDetection } from '@mp/motion-core';
 import { StrokeSampler } from '../../apps/web/src/games/paint-your-world/core/sampler';
 import { BLUE, RED, bodyOf, seeded, seen } from '../../packages/motion-core/test/fixtures/people';
+import {
+  CircleFinder,
+  PenControl,
+  type PenSettings,
+} from '../../apps/web/src/games/paint-your-world/core/gestures';
+import { forgetHands } from '../../apps/web/src/games/paint-your-world/core/newPainter';
 import { HandGlide } from '../../apps/web/src/games/paint-your-world/core/follow';
 import {
   HandsReader,
@@ -311,5 +317,36 @@ describe('no line that nobody painted', () => {
     expect(lines.length).toBeGreaterThan(0);
     // The painter's hand never moved, so nothing on the canvas may be longer than a dot.
     expect(Math.max(...lines.map(long))).toBeLessThan(0.6);
+  });
+
+  it("a new painter starts with the brush up, not on the last one's line", () => {
+    const hands = {
+      reader: new HandsReader(),
+      pens: new PenControl(),
+      glides: { left: new HandGlide(), right: new HandGlide() },
+      circles: { left: new CircleFinder(), right: new CircleFinder() },
+    };
+    const gesture: PenSettings = {
+      ...{ activation: 'gesture', hand: 'right', both: false, single: false },
+    };
+    // The first one raised the left hand once: since then the right one paints.
+    const go = (from: number, ms: number, seen: (t: number) => Seen) => {
+      let painted = false;
+      let first: { x: number } | null = null;
+      for (let t = from; t < from + ms; t += 33) {
+        const h = hands.reader.update(body(t, seen(t)), t);
+        painted = hands.pens.update(h, gesture, 33).right;
+        const goal = h.right.active ? { x: h.right.u, y: h.right.v } : null;
+        first ??= hands.glides.right.update(goal, t, 33);
+      }
+      return { painted, first };
+    };
+    go(0, 900, () => ({ left: [-0.3, -0.8], right: [0.6, 0] }));
+    expect(go(900, 1200, () => ({ left: [-0.4, 1], right: [0.6, 0] })).painted).toBe(true);
+    forgetHands(hands);
+    // The next one is seen at once, with the hand somewhere else.
+    const next = go(2100, 1500, () => ({ left: [-0.4, 1], right: [-0.1, 0] }));
+    expect(next.painted).toBe(false);
+    expect(next.first!.x).toBeLessThan(-0.2); // where their hand is, not on the way there
   });
 });
