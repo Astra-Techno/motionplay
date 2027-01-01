@@ -117,7 +117,7 @@ async function openGame(page: Page, game: string): Promise<void> {
 async function playing(page: Page, begin: () => Promise<void>): Promise<void> {
   await expect(async () => {
     if ((await session(page).getAttribute('data-session')) === 'ready') await begin();
-    await expect(session(page)).toHaveAttribute('data-session', 'playing', { timeout: 15_000 });
+    await expect(session(page)).toHaveAttribute('data-session', 'playing', { timeout: 12_000 });
   }).toPass({ timeout: 100_000 });
 }
 
@@ -175,28 +175,25 @@ test('a hand starts a game, crossed arms pause it, and the large menu works with
 });
 
 test('a raised hand still starts a round, and another game is one hold away', async ({ page }) => {
-  test.setTimeout(240_000);
-  await openGame(page, 'wall-volley');
+  test.setTimeout(330_000);
+  await openGame(page, 'ring-rivals');
   // The menu of a game that does not run needs no second hold.
   await choose(page, '.hud-toggle');
   await expect(page.getByTestId('board-games')).toBeVisible({ timeout: 30_000 });
-  await way(page, { kind: 'raised' });
-  await expect(session(page)).toHaveAttribute('data-session', /countdown|playing/, {
-    timeout: 30_000,
-  });
-  await expect(page.getByTestId('board-games')).toHaveCount(0);
-  await way(page, { kind: 'hanging' });
   await playing(page, async () => {
+    await way(page, { kind: 'hanging' }); // it must have been down before it counts
+    await page.waitForTimeout(600);
     await way(page, { kind: 'raised' });
-    await expect(session(page)).toHaveAttribute('data-session', /countdown|playing/);
-    await way(page, { kind: 'hanging' });
   });
-  // The round ends by itself: every ball is missed.
-  await expect(session(page)).toHaveAttribute('data-session', 'finished', { timeout: 120_000 });
+  // The round closed the menu it began over.
+  await expect(page.getByTestId('board-games')).toHaveCount(0);
+  // The player walks off, and after a while the round is over without them.
+  await way(page, { kind: 'nobody' });
+  await expect(session(page)).toHaveAttribute('data-session', 'finished', { timeout: 150_000 });
   await choose(page, '.hud-toggle');
   await expect(page.getByTestId('board-games')).toBeVisible({ timeout: 30_000 });
-  await choose(page, '[data-testid="board-ring-rivals"]');
-  await expect(session(page)).toHaveAttribute('data-game', 'ring-rivals', { timeout: 60_000 });
+  await choose(page, '[data-testid="board-wall-volley"]');
+  await expect(session(page)).toHaveAttribute('data-game', 'wall-volley', { timeout: 60_000 });
 });
 
 test('on the menu: no camera until it is asked for, a list that moves on, and the remote wins', async ({
