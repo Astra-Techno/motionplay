@@ -3,6 +3,8 @@
 CREATE TABLE games (
   id VARCHAR(40) CHARACTER SET ascii NOT NULL PRIMARY KEY,
   name VARCHAR(60) NOT NULL,
+  -- Empty: the same name in Tamil.
+  name_ta VARCHAR(120) NOT NULL DEFAULT '',
   slug VARCHAR(60) CHARACTER SET ascii NOT NULL,
   about_en VARCHAR(300) NOT NULL DEFAULT '',
   about_ta VARCHAR(600) NOT NULL DEFAULT '',
@@ -156,15 +158,15 @@ CREATE TABLE app_config (
   CONSTRAINT app_config_by FOREIGN KEY (made_by) REFERENCES users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO games (id, name, slug, about_en, category, position, created_at, updated_at) VALUES
-  ('motion-warriors', 'Motion Warriors', 'motion-warriors', 'One-to-one fighting with your whole body: punch, block, duck and unleash your power.', 'gaming', 15, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
-  ('skybound', 'Skybound', 'skybound', 'Race across a broken jungle bridge. Change lanes, leap across gaps and slide under gates.', 'gaming', 18, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
-  ('wall-volley', 'Wall Volley', 'wall-volley', 'Keep a volleyball rally going against the wall: set, bump, smash and dig.', 'gaming', 19, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
-  ('dance-twin', 'Dance Twin', 'dance-twin', 'Your cartoon twin copies every move you make.', 'entertainment', 25, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
-  ('cricket', 'Six Ball Challenge', 'six-ball-challenge', 'Cricket in your room: hold a light bat, a stick or nothing at all, and swing.', 'gaming', 30, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
-  ('paint-your-world', 'Paint Your World', 'paint-your-world', 'Turn your movements into digital artwork, using only your hands.', 'relaxation', 31, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
-  ('brain-jump', 'Brain Jump', 'brain-jump', 'Moti asks in Tamil or English. Step to the right answer and raise your hand.', 'learning', 40, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
-  ('ring-rivals', 'Ring Rivals', 'ring-rivals', 'Box against a robot: duck and step aside when its glove glows, then punch.', 'gaming', 41, UTC_TIMESTAMP(), UTC_TIMESTAMP());
+INSERT INTO games (id, name, slug, about_en, about_ta, category, position, created_at, updated_at) VALUES
+  ('motion-warriors', 'Motion Warriors', 'motion-warriors', 'One-to-one fighting with your whole body: punch, block, duck and unleash your power.', 'உங்கள் முழு உடலால் ஒருவருக்கு ஒருவர் மோதல்: குத்துங்கள், தடுங்கள், குனியுங்கள், உங்கள் சக்தியை வெளிப்படுத்துங்கள்.', 'gaming', 15, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+  ('skybound', 'Skybound', 'skybound', 'Race across a broken jungle bridge. Change lanes, leap across gaps and slide under gates.', 'உடைந்த காட்டுப் பாலத்தில் ஓடுங்கள். பாதை மாறுங்கள், இடைவெளிகளைத் தாண்டுங்கள், வாயில்களுக்குக் கீழே குனிந்து செல்லுங்கள்.', 'gaming', 18, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+  ('wall-volley', 'Wall Volley', 'wall-volley', 'Keep a volleyball rally going against the wall: set, bump, smash and dig.', 'சுவரில் பந்தை அடித்து ஆட்டத்தைத் தொடருங்கள். பந்து கீழே விழாமல் பார்த்துக்கொள்ளுங்கள்.', 'gaming', 19, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+  ('dance-twin', 'Dance Twin', 'dance-twin', 'Your cartoon twin copies every move you make.', 'நீங்கள் ஆடுவதை எல்லாம் உங்கள் கார்ட்டூன் இரட்டையர் அப்படியே ஆடிக் காட்டும்.', 'entertainment', 25, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+  ('cricket', 'Six Ball Challenge', 'six-ball-challenge', 'Cricket in your room: hold a light bat, a stick or nothing at all, and swing.', 'உங்கள் அறையிலேயே கிரிக்கெட்: லேசான மட்டை, ஒரு குச்சி அல்லது வெறும் கையால் வீசி அடியுங்கள்.', 'gaming', 30, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+  ('paint-your-world', 'Paint Your World', 'paint-your-world', 'Turn your movements into digital artwork, using only your hands.', 'உங்கள் கை அசைவுகளை அழகான டிஜிட்டல் ஓவியமாக மாற்றுங்கள்.', 'relaxation', 31, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+  ('brain-jump', 'Brain Jump', 'brain-jump', 'Moti asks in Tamil or English. Step to the right answer and raise your hand.', 'மோட்டி தமிழிலோ ஆங்கிலத்திலோ கேள்வி கேட்கும். சரியான விடைப் பக்கம் நகர்ந்து கையை உயர்த்துங்கள்.', 'learning', 40, UTC_TIMESTAMP(), UTC_TIMESTAMP()),
+  ('ring-rivals', 'Ring Rivals', 'ring-rivals', 'Box against a robot: duck and step aside when its glove glows, then punch.', 'ஒரு ரோபோவுடன் குத்துச்சண்டை: அதன் கையுறை ஒளிரும்போது குனியுங்கள் அல்லது விலகுங்கள், பிறகு குத்துங்கள்.', 'gaming', 41, UTC_TIMESTAMP(), UTC_TIMESTAMP());
 
 INSERT INTO plans (code, name, kind, active, billing_required, all_games, config, created_at, updated_at) VALUES
   ('free', 'Free', 'free', 1, 0, 0, '{"price":0,"players":0,"devices":0}', UTC_TIMESTAMP(), UTC_TIMESTAMP());

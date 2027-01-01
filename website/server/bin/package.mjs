@@ -35,7 +35,9 @@ for (const part of ['app', 'migrations', 'bin', 'config.sample.php', 'README.md'
     filter: (f) => !f.endsWith('package.mjs'),
   });
 await mkdir(path.join(own, 'contracts'), { recursive: true });
-for (const one of ['enquiry.json', 'app.json'])
+// The cases are for the tests only.
+const contracts = (await readdir(path.join(website, 'contracts'))).filter((f) => f.endsWith('.json') && !f.endsWith('-cases.json'));
+for (const one of contracts)
   await cp(path.join(website, 'contracts', one), path.join(own, 'contracts', one));
 await writeFile(path.join(own, '.htaccess'), await readFile(path.join(server, 'app/.htaccess')));
 

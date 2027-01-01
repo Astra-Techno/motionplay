@@ -21,6 +21,12 @@ final class Contract
         return self::all('app')[$name];
     }
 
+    /** A whole contract, such as `access` or `app-settings`. @return array<string,mixed> */
+    public static function file(string $name): array
+    {
+        return self::all($name);
+    }
+
     public static function longest(string $field): int
     {
         return self::all()['longest'][$field];
