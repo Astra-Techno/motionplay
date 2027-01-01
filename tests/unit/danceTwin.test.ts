@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, type App } from 'vue';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { BodySkeleton, BodyState, Clip, Game } from '@mp/game-kit';
 import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
@@ -441,6 +442,13 @@ describe('Dance Twin, the game', () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(bytes() as ArrayBuffer)));
   });
 
+  it('keeps its party lights and the glow of its bulbs on a weak device (G17)', async () => {
+    const { stop, scene } = await start(true, true);
+    const lights = scene.meshes.filter((m) => /^dt (halos|far lights)/.test(m.name));
+    expect(lights.length).toBeGreaterThan(3);
+    for (const m of lights) expect((m as Mesh).getLODLevels()).toEqual([]);
+    stop();
+  });
   it(
     'copies before the round, lights the arches and ends by itself',
     { timeout: 60_000 },

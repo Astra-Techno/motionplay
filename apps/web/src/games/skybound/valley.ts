@@ -5,7 +5,7 @@ import { Material } from '@babylonjs/core/Materials/material';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
-import { addDistanceLOD, lodTierScale, type Stage } from '@mp/game-kit';
+import { addDistanceLOD, type Stage } from '@mp/game-kit';
 import landUrl from './art/land.bin?url';
 import rockUrl from './art/rock.webp';
 import mossUrl from './art/moss.webp';
@@ -13,7 +13,7 @@ import barkUrl from './art/bark.webp';
 import leavesUrl from './art/leaves.webp';
 import waterUrl from './art/water.webp';
 import fallUrl from './art/fall.webp';
-import { readLand, type LandKind, type LandPart } from './land';
+import { fogEnd, readLand, type LandKind, type LandPart } from './land';
 import { Breeze, MossyRock, Threads, RunningWater } from './surfaces';
 import { airOver, type Air } from './air';
 
@@ -81,11 +81,10 @@ export async function valley(stage: Stage, sky: Texture) {
     data.applyToMesh(m);
     m.hasVertexAlpha = part.kind === 'falls';
     // Formal LOD on top of the near/far swap: far trees and falls drop out
-    // entirely once fog has them, sooner on weaker tiers. Land and water
-    // stay, so the gorge never opens a hole. On high the distance is past
-    // the furthest section, so the picture is unchanged.
+    // entirely where the fog has them, on every tier the same. Land and
+    // water stay, so the gorge never opens a hole.
     if (part.level === 'far' && part.kind !== 'land' && part.kind !== 'water')
-      addDistanceLOD(m, null, 140 * lodTierScale(stage.getTier()));
+      addDistanceLOD(m, null, fogEnd);
     m.material = materials[part.kind];
     m.isPickable = false;
     m.setEnabled(false);

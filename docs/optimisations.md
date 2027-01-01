@@ -69,8 +69,9 @@ pass; **≈** = honest equivalent, reason given.
 2. Occlusion — ≈ sweep queries for large frozen meshes on low/lite; the
    moving, recycled valley uses distance windows instead (queries would lag).
 3. Batching — was: merged `Batch` props, instanced tiles/obstacles/coins.
-4. LOD — was valley/boardwalk near-far + now formal distance LOD on coins,
-   shade sheets, lamp glass/halos, far trees (distances beyond fog on high).
+4. LOD — was valley/boardwalk near-far + far trees and falls that drop out
+   where the fog ends, the same on every tier (coins, lamps and shade sheets
+   dropped out sooner on weak tiers for a while, in plain sight).
    Obstacles and jump/duck arrows never LOD out: they are gameplay cues.
 5. Impostors — ≈ sky plane, lamp halo quads, shade sheets, mist particles.
    Combined lamp halos are not billboarded: rotating around the tile origin
@@ -147,8 +148,8 @@ pass; **≈** = honest equivalent, reason given.
    visibility set was already there.
 3. Batching — was merged bulbs/cabinets/confetti; now speaker cones are one
    sphere + three instances, beams share one material.
-4. LOD — now tier-gated tessellation everywhere plus distance LOD on bulb
-   halos and far lights. The twin never LODs.
+4. LOD — now tier-gated tessellation everywhere, and fewer far lights
+   on low/lite. Halos and far lights never drop out: the hall looked switched off.
 5. Impostors — ≈ glow/halo/far-light cards are flat alpha-gradient sheets
    pre-turned to the fixed camera, batched per set. Per-card billboards
    would multiply draws; rotating a merged set would swing it.
