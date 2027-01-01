@@ -22,6 +22,8 @@ export * from './standStill';
 export * from './swing';
 export * from './bat';
 export * from './session';
+export * from './personMatch';
+export * from './playerIdentity';
 export * from './playerLock';
 export * from './multiPlayerLock';
 export { mapPoseResult, DEFAULT_BODY_MODEL_PATH } from './bodyLandmarker';

@@ -1,5 +1,5 @@
 # Shirt colours, worked out the same way in the browser and in the Android app. Both tests read this
-# file: packages/motion-core/test/appearance.test.ts and TorsoAppearanceTest.java.
+# file: tests/unit/shirtColour.test.ts and TorsoAppearanceTest.java.
 #
 # name | picture width and height, colour A, colour B, noise | left shoulder, right shoulder, left
 # hip, right hip (x y, in 128ths of the picture) | 8 hue bins, chroma r g b, grey share, its lightness

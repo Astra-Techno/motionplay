@@ -84,7 +84,7 @@ public class TorsoAppearanceTest {
         assertTrue(!without.contains("\"ap\":"));
     }
 
-    /** The browser's sums give the same numbers: packages/motion-core/test/appearance.test.ts. */
+    /** The browser's sums give the same numbers: tests/unit/shirtColour.test.ts. */
     @Test
     public void givesTheSameNumbersAsTheBrowser() throws Exception {
         InputStream file = getClass().getResourceAsStream("/torso-colours.txt");

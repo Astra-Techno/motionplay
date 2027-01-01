@@ -3,11 +3,26 @@
  * mode or multiple locked zones) with optimal min-cost assignment, optional horizontal zone
  * claiming, and optional torso colour matching.
  *
+ * Bodies are compared exactly as `PlayerLock` does it (`personMatch.ts`), so both have the same
+ * limits. No game uses this yet: it waits for the two-player test.
+ *
  * Pure; time comes with each frame. Zero extra dependencies.
  */
 import type { TimestampMs } from '../types';
-import { appearanceDistance, blendAppearance, type BodyAppearance } from './appearance';
-import { bodySignature, defaultPlayerLockConfig, type BodySignature, type PlayerLockConfig } from './playerLock';
+import { compareColour } from './appearance';
+import {
+  apart,
+  aspectOf,
+  bodySignature,
+  gateAfter,
+  looksCost,
+  pathCost,
+  sizeRatio,
+  trackPerson,
+  type PersonTrack,
+} from './personMatch';
+import { learnIdentity, newIdentity, type PlayerIdentity } from './playerIdentity';
+import { defaultPlayerLockConfig, type PlayerLockConfig } from './playerLock';
 import type { BodyDetection } from './types';
 
 export interface PlayerZone {
@@ -30,32 +45,16 @@ export interface SlotPick {
   readonly detection: BodyDetection | null;
   readonly switched: boolean;
   readonly following: boolean;
-}
-
-interface SlotTrack {
-  x: number;
-  y: number;
-  size: number;
-  vx: number;
-  vy: number;
-  seenAt: TimestampMs;
-  aspect: number;
-  appearance?: BodyAppearance;
+  /** The player of this slot; null until somebody took it. */
+  readonly playerId: string | null;
 }
 
 interface Candidate {
   readonly d: BodyDetection;
-  readonly s: BodySignature;
+  readonly s: NonNullable<ReturnType<typeof bodySignature>>;
   /** Normalized unmirrored midpoint X in [0..1], used for zone bounds. */
   readonly rawX: number;
 }
-
-const APPEARANCE_WEIGHT = 1.1;
-const APPEARANCE_REJECT = 0.6;
-const PREDICTION_MS = 250;
-
-const aspectOf = (d: BodyDetection): number =>
-  d.sourceHeight > 0 && d.sourceWidth > 0 ? d.sourceWidth / d.sourceHeight : 1;
 
 function inZone(rawX: number, zone: PlayerZone | undefined): boolean {
   if (!zone) return true;
@@ -66,7 +65,10 @@ function inZone(rawX: number, zone: PlayerZone | undefined): boolean {
  * Exact min-cost partial assignment for small slot counts (slots <= 4).
  * Each detection is assigned to at most one slot, and each slot gets at most one detection.
  */
-function assignOptimal(costMatrix: readonly (readonly number[])[], numCandidates: number): number[] {
+function assignOptimal(
+  costMatrix: readonly (readonly number[])[],
+  numCandidates: number,
+): number[] {
   const numSlots = costMatrix.length;
   const bestAssign = new Array<number>(numSlots).fill(-1);
   let bestScore = 0; // skipping a slot has cost 0; only finite negative-shifted costs beat skipping
@@ -105,8 +107,10 @@ function assignOptimal(costMatrix: readonly (readonly number[])[], numCandidates
 
 export class MultiPlayerLock {
   private readonly cfg: MultiPlayerLockConfig;
-  private readonly slots: Array<SlotTrack | null>;
+  private readonly slots: Array<PersonTrack | null>;
   private readonly claimSince: Array<TimestampMs | null>;
+  private readonly who: Array<PlayerIdentity | null>;
+  private ids = 0;
   private locked = false;
   private lastT = -Infinity;
 
@@ -117,8 +121,9 @@ export class MultiPlayerLock {
       ...config,
       slots: slotCount,
     };
-    this.slots = new Array<SlotTrack | null>(slotCount).fill(null);
+    this.slots = new Array<PersonTrack | null>(slotCount).fill(null);
     this.claimSince = new Array<TimestampMs | null>(slotCount).fill(null);
+    this.who = new Array<PlayerIdentity | null>(slotCount).fill(null);
   }
 
   lock(): void {
@@ -133,6 +138,7 @@ export class MultiPlayerLock {
 
   reset(): void {
     this.slots.fill(null);
+    this.who.fill(null);
     this.claimSince.fill(null);
     this.locked = false;
     this.lastT = -Infinity;
@@ -140,6 +146,10 @@ export class MultiPlayerLock {
 
   isLocked(): boolean {
     return this.locked;
+  }
+
+  getIdentity(slot: number): PlayerIdentity | null {
+    return this.who[slot] ?? null;
   }
 
   /** Picks one detection (or null) per player slot. */
@@ -151,6 +161,7 @@ export class MultiPlayerLock {
         detection: null,
         switched: false,
         following: s !== null && s.seenAt === this.lastT,
+        playerId: this.who[slot]?.id ?? null,
       }));
     }
     this.lastT = t;
@@ -171,9 +182,7 @@ export class MultiPlayerLock {
     for (let i = 0; i < numSlots; i++) {
       const f = this.slots[i];
       const zone = this.cfg.zones?.[i];
-      matrix.push(
-        candidates.map((cand) => (f ? this.matchCost(cand, f, zone, t) : Infinity)),
-      );
+      matrix.push(candidates.map((cand) => (f ? this.matchCost(cand, f, zone, t) : Infinity)));
     }
     const assigned = assignOptimal(matrix, candidates.length);
     const used = new Set<number>();
@@ -182,7 +191,7 @@ export class MultiPlayerLock {
       if (cIdx >= 0) {
         used.add(cIdx);
         picked[i] = candidates[cIdx]!;
-        this.slots[i] = this.updateTrack(this.slots[i] ?? null, candidates[cIdx]!, t);
+        this.follow(i, candidates[cIdx]!, t);
       }
     }
 
@@ -217,7 +226,9 @@ export class MultiPlayerLock {
         picked[i] = best.c;
         switched[i] = true;
         this.claimSince[i] = null;
-        this.slots[i] = this.updateTrack(null, best.c, t);
+        this.slots[i] = null;
+        this.who[i] = newIdentity(this.cfg.newId?.() ?? `p${++this.ids}`, best.c.s.size);
+        this.follow(i, best.c, t);
       }
     }
 
@@ -226,69 +237,31 @@ export class MultiPlayerLock {
       detection: cand?.d ?? null,
       switched: switched[slot]!,
       following: cand !== null,
+      playerId: this.who[slot]?.id ?? null,
     }));
   }
 
   private matchCost(
     cand: Candidate,
-    f: SlotTrack,
+    f: PersonTrack,
     zone: PlayerZone | undefined,
     t: TimestampMs,
   ): number {
-    const dt = t - f.seenAt;
-    const gate = Math.min(
-      this.cfg.followGate + (this.cfg.followSpeed * dt) / 1000,
-      Math.max(this.cfg.followGate, this.cfg.rejoinGate),
-    );
-    const dist = Math.hypot(cand.s.x - f.x, cand.s.y - f.y) / f.size;
-    if (dist > gate) return Infinity;
-    const sizeRatio = cand.s.size > f.size ? cand.s.size / f.size : f.size / cand.s.size;
-    if (sizeRatio > this.cfg.sizeRatio) return Infinity;
-
-    let colorDist = 0;
-    if (f.appearance && cand.d.appearance) {
-      colorDist = appearanceDistance(f.appearance, cand.d.appearance);
-      if (this.locked && colorDist > APPEARANCE_REJECT) return Infinity;
-    }
-
-    const predDt = dt <= PREDICTION_MS ? dt : 0;
-    const predDist =
-      Math.hypot(cand.s.x - (f.x + f.vx * predDt), cand.s.y - (f.y + f.vy * predDt)) / f.size;
+    if (apart(cand.s, f, f.size) > gateAfter(this.cfg, t - f.seenAt)) return Infinity;
+    if (sizeRatio(cand.s.size, f.size) > this.cfg.sizeRatio) return Infinity;
+    if (this.locked && compareColour(f.appearance, cand.d.appearance) === 'different')
+      return Infinity;
     const zonePenalty = zone && !inZone(cand.rawX, zone) ? 0.5 : 0;
-    return (
-      Math.min(dist, predDist) +
-      Math.abs(cand.s.size - f.size) / f.size +
-      colorDist * APPEARANCE_WEIGHT +
-      zonePenalty
-    );
+    return pathCost(cand.s, f, t, this.cfg.rejoinGate, true) + looksCost(cand, f) + zonePenalty;
   }
 
-  private updateTrack(f: SlotTrack | null, { d, s }: Candidate, t: TimestampMs): SlotTrack {
-    const aspect = aspectOf(d);
-    if (!f || Math.abs(aspect / f.aspect - 1) > 0.02) {
-      return {
-        x: s.x,
-        y: s.y,
-        size: s.size,
-        vx: 0,
-        vy: 0,
-        seenAt: t,
-        aspect,
-        ...(d.appearance ? { appearance: d.appearance } : {}),
-      };
-    }
-    const dt = t - f.seenAt;
-    const k = 1 - Math.exp(-dt / this.cfg.sizeTauMs);
-    f.vx = dt > 0 && dt <= PREDICTION_MS ? (s.x - f.x) / dt : 0;
-    f.vy = dt > 0 && dt <= PREDICTION_MS ? (s.y - f.y) / dt : 0;
-    f.size += (s.size - f.size) * k;
-    f.x = s.x;
-    f.y = s.y;
-    f.aspect = aspect;
-    f.seenAt = t;
-    if (d.appearance) {
-      f.appearance = f.appearance ? blendAppearance(f.appearance, d.appearance) : d.appearance;
-    }
-    return f;
+  private follow(slot: number, cand: Candidate, t: TimestampMs): void {
+    const before = this.slots[slot] ?? null;
+    const dt = before ? t - before.seenAt : 0;
+    const now = trackPerson(before, cand, t, this.cfg.sizeTauMs);
+    const who = learnIdentity(this.who[slot]!, cand.d, dt, this.cfg.minVisibility);
+    if (who.appearance) now.appearance = who.appearance;
+    this.slots[slot] = now;
+    this.who[slot] = { ...who, size: now.size, home: { x: now.x, y: now.y, aspect: now.aspect } };
   }
 }

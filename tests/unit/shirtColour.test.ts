@@ -8,10 +8,10 @@ import {
   type BodyAppearance,
   type BodyDetection,
   type PixelFrame,
-} from '../src';
+} from '@mp/motion-core';
 
 const ROWS = readFileSync(
-  new URL('../../../android/app/src/test/resources/torso-colours.txt', import.meta.url),
+  new URL('../../android/app/src/test/resources/torso-colours.txt', import.meta.url),
   'utf8',
 )
   .split('\n')
