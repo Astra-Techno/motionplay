@@ -3,6 +3,7 @@
  * end. Before some questions Moti shows the answer first. Nobody is ever out, nothing is timed, and a round always reaches its end: after two wrong
  * answers Moti shows the right board and the child goes there. Pure; time comes from the caller.
  */
+import type { PlayStyle } from '@mp/game-kit';
 import { remembers, showsFirst, type Asked } from './content';
 import type { Lane } from './choose';
 
@@ -30,6 +31,10 @@ export interface Result {
   /** Passed over by the grown-up with the remote. */
   readonly skipped: boolean;
 }
+
+/** Who asked for a calmer pace or for more time looks at "remember it" for longer. */
+export const longLook = (s: Pick<PlayStyle, 'slower' | 'longerWindows'>): boolean =>
+  s.slower || s.longerWindows;
 
 export class Lesson {
   step: Step = 'practice';

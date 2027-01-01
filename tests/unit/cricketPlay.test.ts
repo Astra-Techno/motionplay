@@ -83,6 +83,8 @@ describe('what somebody asked for in all games', () => {
     expect(freshPlay({ ...defaultStyle, level: 'advanced', slower: true })).toBe('slow');
     freshPlay({ ...defaultStyle, level: 'adaptive', longerWindows: true });
     expect(play).toMatchObject({ assist: true, follows: true });
+    freshPlay({ ...defaultStyle, biggerTargets: true });
+    expect(play).toMatchObject({ assist: true, follows: false });
     expect(new Set(lists).size).toBe(8);
     expect(listOf('slow', false, false)).toBe('slow');
     expect([levelOf('fast', false), levelOf('fast', true)]).toEqual(['advanced', 'adaptive']);

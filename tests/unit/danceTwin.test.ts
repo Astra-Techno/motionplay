@@ -685,6 +685,28 @@ describe('a dance to join in with', () => {
     expect(r.joined).toBe(0);
   });
 
+  it('gives more room to who asked for bigger targets or more time, and no gift to hanging arms', () => {
+    const star = poseOf(moves.star.step);
+    // The arms sink from the star to hanging: the roomy rule still counts some way further down.
+    const { right, left } = moves.star.step;
+    const sink = (arm: NonNullable<Step['right']>, k: number): Step['right'] =>
+      [0, 1].map((i) =>
+        arm[i]!.map((v, axis) => v * (1 - k) + (axis === 1 ? -k : 0)),
+      ) as unknown as Step['right'];
+    const lowest = (roomy: boolean): number => {
+      let k = 0;
+      while (k < 1) {
+        const pose = poseOf({ ...moves.star.step, right: sink(right!, k), left: sink(left!, k) });
+        if (!joins(star, pose, 'normal', roomy)) break;
+        k += 0.02;
+      }
+      return k;
+    };
+    expect(lowest(true)).toBeGreaterThan(lowest(false) + 0.03);
+    expect(lowest(true)).toBeLessThan(0.95);
+    expect(joins(star, stand, 'easy', true)).toBe(false);
+  });
+
   it('can be joined from a chair: the legs do not matter', () => {
     for (const { step } of Object.values(moves)) {
       const sitting: Step = { ...step, rightLeg: undefined, leftLeg: undefined };

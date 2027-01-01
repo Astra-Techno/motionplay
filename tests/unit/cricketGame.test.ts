@@ -34,6 +34,7 @@ const { play } = await import('../../apps/web/src/games/cricket/play');
 const { settings } = await import('../../apps/web/src/games/cricket/settings');
 const { flightMs, runUpMs } = await import('../../apps/web/src/games/cricket/over');
 const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
+const { choosePlayer, profiles } = await import('../../packages/game-kit/src/profiles/store');
 const { default: CricketHUD } = await import('../../apps/web/src/games/cricket/CricketHUD.vue');
 
 let clock = 1000;
@@ -275,6 +276,17 @@ describe('Six Ball Challenge', () => {
     tick(5000);
     expect(hud.delay).toBe(90);
     stop();
+  });
+
+  it('forgets the hand and the ball when another player was chosen in the menu', async () => {
+    settings.pace = 'fast';
+    settings.hand = 'left';
+    (await start(true)).stop();
+    expect([settings.hand, settings.pace]).toEqual(['left', 'fast']);
+    choosePlayer(profiles.add({ name: 'Zoom Zoom', avatar: 'rocket', age: 'adults' })!);
+    (await start(true)).stop();
+    expect([settings.hand, settings.pace]).toEqual(['auto', 'slow']);
+    profiles.forget();
   });
 
   it("keeps nothing a hall's visitor chose (G10)", async () => {
