@@ -14,7 +14,7 @@ const words = {
   edit: { en: 'Change players', ta: 'வீரர்களை மாற்று' },
   editDone: { en: 'Done', ta: 'முடிந்தது' },
   toGames: { en: 'To the games', ta: 'விளையாட்டுகளுக்கு' },
-  playsNow: { en: 'Plays now', ta: 'இப்போது விளையாடுகிறார்' },
+  playsNow: { en: 'Plays now', ta: 'இப்போது இவர்' },
   note: {
     en: 'Players stay on this device. No sign-in, and nothing is sent.',
     ta: 'வீரர்கள் இந்தச் சாதனத்திலேயே இருப்பார்கள். உள்நுழைவு இல்லை, எதுவும் அனுப்பப்படாது.',

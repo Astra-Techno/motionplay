@@ -92,7 +92,16 @@ So no list mixes rounds that follow the player with rounds of a fixed level.
 - Beside Play: how hard, the camera choice, and the game played last. In a studio with a running session that card shows the minutes left.
 - On phones the card of the last game is left out; "Recently Played" has it too.
 
-SPEED
+Speed of the built app, before and after, on a busy computer without a graphics card, 1280x720, processor slowed four times, the middle of 15 runs in turns (least to most in brackets):
+
+| | Before | After |
+| --- | --- | --- |
+| First picture | 1468 ms (1040 to 1864) | 1380 ms (1092 to 1780) |
+| Play has the ring and can be pressed | 1380 ms (938 to 1675) | 1311 ms (990 to 1702) |
+| Code of the first visit, packed | 870 KB in 109 files | 887 KB in 117 files |
+| Pictures of the first visit | 934 KB, 9 files | 799 KB, 6 files |
+
+An earlier series of 11 runs gave 1029 and 1116 ms. So the two are equally fast within what this computer can tell. No game's code is loaded by the menu (`app.spec.ts` checks it). Nothing was measured on a TV.
 
 Not tried on a TV, with a real remote or with a real hand. The Tamil words of the menu, the players' pages and three games' descriptions have been read by no Tamil reader.
 

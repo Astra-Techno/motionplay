@@ -427,6 +427,7 @@ header {
 }
 .card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.4em;
   justify-items: center;
   align-content: start;
@@ -454,10 +455,10 @@ header {
 }
 .card strong {
   max-width: 100%;
-  overflow: hidden;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .card small {
   font-size: max(0.75em, var(--least));
@@ -561,6 +562,7 @@ footer,
   outline: var(--ring, 3px) solid transparent;
   outline-offset: 3px;
 }
+.tabs .done,
 .actions .done {
   color: #1c0b3d;
   background: #ffd23f;
@@ -586,6 +588,9 @@ footer,
   }
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .card {
+    font-size: clamp(0.95rem, 2.6vw, 1.9rem);
   }
 }
 </style>
