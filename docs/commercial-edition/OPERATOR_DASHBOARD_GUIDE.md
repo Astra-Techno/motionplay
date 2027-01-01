@@ -49,6 +49,7 @@ Only real play uses paid time. While the camera does not see the player, in a me
 | | Operator | Owner |
 | --- | --- | --- |
 | Sessions, queue, emergency stop | yes | yes |
+| Free extra time, with a reason in the record | yes | yes |
 | Confirm a payment, put a wrong method right | yes | yes |
 | Give money back | up to the limit | up to what was paid |
 | Discounts, free sessions | only if set to "All staff" | yes, unless set to "Nobody" |

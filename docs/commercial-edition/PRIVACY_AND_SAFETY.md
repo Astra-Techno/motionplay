@@ -20,7 +20,7 @@ Free text is the one place where a name could slip in: a reason, a note of a pay
 
 ## Forgetting
 
-- By itself: names and greetings older than the chosen number of days go at every start of the app.
+- By itself: names and greetings older than the chosen number of days go at every start of the app, and once a day while it stays on.
 - **Delete all names now** (Settings, Privacy): every name, greeting and visit code at once.
 - **Forget this player**: everything kept under one visit code.
 - Copies and tables that you saved are yours to delete. A copy holds no names; the sessions, payments and rounds tables can, until the names are deleted.

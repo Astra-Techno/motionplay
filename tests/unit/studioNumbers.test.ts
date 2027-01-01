@@ -211,6 +211,16 @@ describe('tables', () => {
 });
 
 describe('forgetting', () => {
+  it('goes on by itself on a device that is never switched off', async () => {
+    const { desk, play, time } = await station('Hall', 'H');
+    desk.change({ forgetDays: 7 });
+    await play('Kite', 'cash', 600_000);
+    time.now += 9 * 86_400_000;
+    await play('Deer', 'cash', 600_000);
+    await desk.settled();
+    expect([...desk.state.value.sessions.values()].map((s) => s.alias)).toEqual(['', 'Deer']);
+  });
+
   it('takes the names away for good and leaves the numbers', async () => {
     const { backend, desk, open, play, time } = await station('Hall', 'H');
     await play('Kite', 'cash', 600_000, { visitCode: 'KITE7', greeting: 'Happy birthday, Kite!' });
