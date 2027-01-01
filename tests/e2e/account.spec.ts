@@ -360,7 +360,8 @@ test.describe('signed in', () => {
     await expect(usage.locator('[aria-pressed=true]')).toHaveText('Yes');
     expect(server.customer).toMatchObject({ name: 'The Kumars', country: 'IN', analytics: true });
     await page.getByTestId('sign-out').click();
-    await expect.poll(() => server.signedIn).toBe(false);
+    await expect(page.getByTestId('sign-in')).toBeVisible();
+    expect(server.signedIn).toBe(false);
     await page.goto('/');
     await expect(page.getByTestId('account-chip')).toHaveText('Sign in');
   });

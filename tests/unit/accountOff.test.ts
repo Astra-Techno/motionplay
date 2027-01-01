@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { accountConfig, checkApi, readConfig } from '../../packages/game-kit/src/account/config';
 import {
   accountsShown,
+  beforeCamera,
   beforeGame,
   lookForAccounts,
 } from '../../packages/game-kit/src/account/door';
@@ -59,6 +60,7 @@ describe('without an address for accounts', () => {
     try {
       if (accountConfig.api === '') {
         expect(beforeGame('cricket', '/play/cricket')).toBe(true); // at once, not a promise
+        expect(beforeCamera('cricket')).toBe(true);
         expect(await lookForAccounts()).toBe(false);
         expect(accountsShown.value).toBe(false);
       }

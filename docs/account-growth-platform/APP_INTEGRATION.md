@@ -25,7 +25,7 @@ A server that cannot be reached is never a sign-out. In the browser one renewal 
 
 ## May this game open?
 
-`gate.ts` is asked at two places: the route to a game and the menu. In this order:
+`gate.ts` is asked at three places: the menu, the choice of a camera for a game, and the route to a game. In this order:
 
 1. the server's newest answer in this run of the app;
 2. the signed offline document and the last settings and games, decided by `decide.ts`, the twin of `website/server/app/V1/Decide.php` (shared cases: `website/contracts/access-cases.json`);
@@ -110,7 +110,7 @@ The page waits 30 seconds for an answer and five minutes for Google's window, th
 | `/account/players` | signed in | who plays; add, change, remove; the question about the guest's records |
 | `/account` | signed in | name, language, country, plan |
 | `/account/devices` | signed in | rename, sign out |
-| `/account/privacy` | all | usage figures, news by mail, sign out here and everywhere |
+| `/account/privacy` | all | usage figures, news by mail, sign out here and everywhere (then the sign-in page) |
 | `/account/delete` | signed in | what goes and what stays, then a code |
 | `/account/closed/<game>` | all | why a game does not open |
 

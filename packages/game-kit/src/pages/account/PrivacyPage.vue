@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** What may be counted and sent, and the ways out. Guests find their own yes or no here as well. */
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAccountPage } from '../../account/useAccountPage';
 import { vFitScreen } from '../../composables/fitScreen';
@@ -9,7 +9,7 @@ import { setupRoute } from '../../input/cameraSource';
 import MenuBackdrop from '../MenuBackdrop.vue';
 import OptionRow from '../OptionRow.vue';
 
-const { account, state, lang, t, working, trouble, run } = useAccountPage(false);
+const { account, state, router, lang, t, working, trouble, run } = useAccountPage(false);
 
 /** '' as long as nobody was asked: then nothing is counted. */
 type YesNo = 'yes' | 'no' | '';
@@ -39,6 +39,14 @@ async function everywhere(): Promise<void> {
   if (!sure.value) sure.value = true;
   else if (!(await run(() => account.signOut(true)))) sure.value = false;
 }
+// Signed out, here or from elsewhere: as on every other page of the account, that page says so. The
+// pressed button is gone with the account, and a remote would be left without its ring.
+watch(
+  () => state.signedIn,
+  (signedIn) => {
+    if (!signedIn) void router.replace('/account/sign-in');
+  },
+);
 </script>
 
 <template>

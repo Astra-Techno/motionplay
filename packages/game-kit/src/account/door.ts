@@ -48,14 +48,27 @@ function kept(key: string): boolean {
     return false;
   }
 }
+const accountsPossible = (): boolean =>
+  isNativeApp() ? there.value || kept(KEYS.hints) : accountConfig.api !== '';
+
+/**
+ * Before the camera is chosen for a game: one that rests says so here, and not only after somebody has
+ * fetched a phone and scanned a code.
+ */
+export function beforeCamera(game: string): true | Promise<true | string> {
+  if (exhibition.on || !accountsPossible()) return true;
+  return import('./main')
+    .then((m) => m.closedAddress(game))
+    .then((address) => address ?? true)
+    .catch(() => true); // the game itself is asked again, and says what went wrong
+}
 
 /**
  * Before a game opens. Without accounts the answer is there at once and nothing is loaded. In a hall
  * the visitors' records are kept apart from the family's, if this device has any.
  */
 export function beforeGame(game: string, address: string): true | Promise<boolean | string> {
-  const possible = isNativeApp() ? there.value || kept(KEYS.hints) : accountConfig.api !== '';
-  if (!possible || (exhibition.on && !kept(KEYS.records))) return true;
+  if (!accountsPossible() || (exhibition.on && !kept(KEYS.records))) return true;
   return import('./main')
     .then((m) => m.enterGame(game, address))
     .catch((err: unknown) => {

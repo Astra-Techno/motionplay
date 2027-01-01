@@ -13,6 +13,9 @@ const asked: { what: string; body: Fields }[] = [];
 let signedIn = false;
 let analytics: boolean | null = null;
 let offline = false;
+let resting: string[] = [];
+/** Where the app is now. */
+let where = (): string => '';
 const customer = (): Fields => ({
   id: '55555555-5555-4555-8555-555555555555',
   email: 'family@example.org',
@@ -33,7 +36,12 @@ function answer(what: string, body: Fields): Fields | number {
     case 'GET /announcements':
       return { items: [] };
     case 'GET /entitlements':
-      return { games: {}, document: null };
+      return {
+        games: Object.fromEntries(
+          resting.map((id) => [id, { allowed: false, code: 'disabled', detail: 'switched_off' }]),
+        ),
+        document: null,
+      };
     case 'POST /analytics/batch':
       return { kept: 1 };
     case 'POST /auth/refresh':
@@ -46,6 +54,9 @@ function answer(what: string, body: Fields): Fields | number {
       return { customer: customer() };
     case 'GET /account':
       return { customer: customer() };
+    case 'POST /auth/logout':
+      signedIn = false;
+      return {};
     case 'GET /profiles':
       return { items: [{ id: ANU, name: 'Anu', avatar: 'fox', access: {} }], most: 0 };
     case 'POST /progress/sync':
@@ -84,6 +95,7 @@ async function open(page: Component, props: Fields = {}): Promise<void> {
     ],
   });
   await router.push('/');
+  where = () => router.currentRoute.value.path;
   const app = createApp({ render: () => h(RouterView) });
   app.use(router);
   app.provide(kit.info.APP_INFO, {
@@ -128,6 +140,7 @@ beforeEach(async () => {
   localStorage.clear();
   asked.length = 0;
   signedIn = offline = false;
+  resting = [];
   analytics = null;
   const listen = window.addEventListener.bind(window);
   vi.spyOn(window, 'addEventListener').mockImplementation(
@@ -324,5 +337,55 @@ describe('the pages', () => {
     expect(at('achievements')!.getAttribute('aria-label')).toBe('Achievements: 1');
     expect(at('achieved')!.textContent).toBe('Anu has achieved: First robot beaten');
     expect(warned).toEqual([]);
+  });
+});
+
+describe('the ways between the pages', () => {
+  const page = {
+    devices: () => import('../../packages/game-kit/src/pages/account/DevicesPage.vue'),
+    privacy: () => import('../../packages/game-kit/src/pages/account/PrivacyPage.vue'),
+  };
+  const asSignedIn = (): void =>
+    localStorage.setItem(KEYS.hints, JSON.stringify({ signedIn: true, lang: 'en' }));
+
+  it('signed out from elsewhere while the page was still loading: to the sign-in page', async () => {
+    asSignedIn();
+    const { account } = (await kit.main.openAccount())!;
+    expect(account.state.signedIn).toBe(true); // as the route was asked
+    // The server is quicker than the page.
+    await vi.waitFor(() => expect(account.state.signedIn).toBe(false));
+    await open((await page.devices()).default);
+    expect(where()).toBe('/account/sign-in');
+  });
+
+  it('signing out on the privacy page leads to the sign-in page, and a guest stays', async () => {
+    signedIn = true;
+    asSignedIn();
+    await kit.main.openAccount();
+    await open((await page.privacy()).default);
+    offline = true;
+    at('sign-out')!.click();
+    await calm();
+    expect(at('privacy-trouble')!.textContent).toContain('can’t be reached');
+    expect(where()).toBe('/');
+    offline = false;
+    at('sign-out')!.click();
+    await calm();
+    expect(asked.some((a) => a.what === 'POST /auth/logout')).toBe(true);
+    expect(where()).toBe('/account/sign-in');
+
+    await open((await page.privacy()).default);
+    expect(where()).toBe('/');
+  });
+
+  it('a game that rests says so before anybody is asked for a camera', async () => {
+    resting = ['cricket'];
+    await kit.main.openAccount();
+    await calm();
+    expect(await kit.door.beforeCamera('cricket')).toBe('/account/closed/cricket');
+    expect(await kit.door.beforeCamera('skybound')).toBe(true);
+    expect(await kit.door.beforeGame('cricket', '/play/cricket')).toBe('/account/closed/cricket');
+    await kit.show.changeExhibition({ on: true });
+    expect(kit.door.beforeCamera('cricket')).toBe(true);
   });
 });

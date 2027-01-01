@@ -39,13 +39,15 @@ export function useAccountPage(needsAccount: boolean) {
     remote.focusPrimary();
     void account.look();
   });
-  // Signed out from another device, or the organiser opened the hall.
+  // Signed out from another device, or the organiser opened the hall. Also right at the start: the
+  // server may have said so while this page was still being loaded.
   watch(
     () => [state.signedIn, exhibition.on] as const,
     ([signedIn, hall]) => {
       if (hall) void router.replace('/');
       else if (needsAccount && !signedIn) void router.replace('/account/sign-in');
     },
+    { immediate: true },
   );
   return { ...here, state, router, root, remote, lang, t, working, error, trouble, run };
 }

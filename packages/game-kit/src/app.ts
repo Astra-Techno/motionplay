@@ -12,7 +12,7 @@ import {
 } from 'vue-router';
 import { diagLog, initRemoteLog } from './diag/remoteLog';
 import { isNativeApp } from './input/nativeApp';
-import { accountsShown, beforeGame, lookForAccounts } from './account/door';
+import { accountsShown, beforeCamera, beforeGame, lookForAccounts } from './account/door';
 import { exhibition } from './exhibition/store';
 import { APP_INFO, type AppInfo } from './game/registry';
 
@@ -112,6 +112,11 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
         path: '/play/setup',
         name: 'setup',
         component: () => import('./pages/CameraSetupPage.vue'),
+        // With `change` it is the camera that somebody is after, not the game.
+        beforeEnter: ({ query }) => {
+          const game = query['game'];
+          return query['change'] || typeof game !== 'string' ? true : beforeCamera(game);
+        },
       },
       {
         path: '/play/:id',

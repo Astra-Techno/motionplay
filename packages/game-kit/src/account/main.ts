@@ -196,13 +196,23 @@ function makeRoom(address: string): boolean {
   return !changed;
 }
 
+const closedAt = (account: Account, game: string): string | null =>
+  account.mayPlay(game).allowed ? null : `/account/closed/${game}`;
+
+/** Where somebody learns why this game does not open; null: it does. */
+export async function closedAddress(game: string): Promise<string | null> {
+  const one = await openAccount();
+  return one && closedAt(one.account, game);
+}
+
 /** See door.ts. An address sends the player there instead; false: this page is being loaded again. */
 export async function enterGame(game: string, address: string): Promise<boolean | string> {
   if (exhibition.on) return makeRoom(address);
   const one = await openAccount();
   if (!one) return true;
   const { account } = one;
-  if (!account.mayPlay(game).allowed) return `/account/closed/${game}`;
+  const closed = closedAt(account, game);
+  if (closed) return closed;
   if (account.mustReload()) {
     location.assign(address);
     return false;
