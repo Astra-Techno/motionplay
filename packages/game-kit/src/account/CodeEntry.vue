@@ -91,6 +91,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
             type="button"
             :aria-label="key === '<' ? deleteLabel : undefined"
             :data-primary="key === '5' ? '' : undefined"
+            :data-row-here="key === '0' ? '' : undefined"
             :data-testid="`pad-${key === '<' ? 'delete' : key}`"
             @click="press(key)"
           >

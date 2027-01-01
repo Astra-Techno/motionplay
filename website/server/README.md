@@ -189,3 +189,15 @@ TEST_DB_PORT=3306 TEST_DB_NAME=site_test TEST_DB_USER=site TEST_DB_PASSWORD=... 
 
 `TEST_PARTS='6-'` in front runs only the setup and the files of `tests/parts` that begin so. Those that start
 with 6 play players, thieves and a pretended Google; those with 9 need all parts before them.
+
+In a real browser, with the app, this website, the dashboard, mails in files and a pretended Google
+(`tests/accounts`; the database is emptied as well, and `.github/workflows/accounts.yml` runs the same):
+
+```
+node tests/accounts/build.mjs
+TEST_DB_NAME=site_test TEST_DB_PASSWORD=... npx playwright test -c tests/accounts --project=whole
+```
+
+Other projects: `team` (what the dashboard changes for players), `pictures-app`, `pictures-website` and
+`pictures-dashboard` (into `reports/accounts/pictures`). `node tests/accounts/servers.mjs` only starts it all, to
+click through by hand: the codes are in the files of `reports/accounts/server/mails`.
