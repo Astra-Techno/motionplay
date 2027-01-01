@@ -7,6 +7,11 @@ interface DownloadText {
     button: string;
     preview: string;
     version: string;
+    /** In front of the day, as in the app's own update page; then the clock it is meant in. */
+    made: string;
+    clock: string;
+    /** While no version can be read: still true, because the address is that of the newest build. */
+    newest: string;
     file: string;
     from: string;
     /** The size changes with each build, so only the kind of file is named. */
@@ -54,6 +59,9 @@ export const download: Local<DownloadText> = {
       button: 'Download the app',
       preview: 'Preview build for evaluation',
       version: 'Version',
+      made: 'Made on',
+      clock: 'India time',
+      newest: 'The button always gives you the newest version.',
       file: 'File',
       from: 'Downloaded from',
       kind: 'Android package (APK)',
@@ -184,6 +192,9 @@ export const download: Local<DownloadText> = {
       button: 'செயலியைப் பதிவிறக்க',
       preview: 'மதிப்பிட்டுப் பார்ப்பதற்கான முன்னோட்டப் பதிப்பு',
       version: 'பதிப்பு',
+      made: 'உருவாக்கப்பட்டது:',
+      clock: 'இந்திய நேரம்',
+      newest: 'இந்தப் பொத்தான் எப்போதும் புதிய பதிப்பையே தரும்.',
       file: 'கோப்பு',
       from: 'பதிவிறக்கும் தளம்',
       kind: 'Android தொகுப்பு (APK)',

@@ -14,6 +14,9 @@ val ownApp = learning || ringRivals
 // app everyone gets; every other build says it is a test app and can always go back to that one.
 val buildTime = providers.gradleProperty("buildTime").orNull?.toLong() ?: 0L
 val mainBuild = providers.gradleProperty("mainBuild").isPresent
+// The version people see, such as 1.4: main's workflow counts it (scripts/app-version.sh). A test app
+// has none, and nothing compares it.
+val appVersion = providers.gradleProperty("appVersion").orNull?.takeIf { mainBuild } ?: "test"
 // The release page and file the button installs from. The learning and the boxing app
 // have none: they are other apps.
 val updateTag = if (ownApp) "" else providers.gradleProperty("updateTag").orNull ?: "android-latest"
@@ -30,7 +33,7 @@ android {
         // Always 1: Android refuses to install a lower number, and a test app or an older app must
         // still install over a newer one (the way back before a party). BUILD tells them apart.
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = appVersion
         buildConfigField("long", "BUILD", "${buildTime}L")
         buildConfigField("boolean", "MAIN_BUILD", "$mainBuild")
         buildConfigField("String", "UPDATE_TAG", "\"$updateTag\"")

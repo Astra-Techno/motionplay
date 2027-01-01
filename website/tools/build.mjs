@@ -17,6 +17,20 @@ if (given > 0)
   process.env.SITE_SETTINGS = JSON.stringify(
     JSON.parse(await readFile(process.argv[given + 1], 'utf8')),
   );
+if (mine) {
+  // No server will tell this copy which build of the app is the newest: it keeps today's.
+  const { about } = JSON.parse(await readFile(path.join(root, 'contracts/app.json'), 'utf8'));
+  const text = await fetch(about).then(
+    (r) => (r.ok ? r.text() : ''),
+    () => '',
+  );
+  const [build, size] = ['build', 'size'].map((n) =>
+    Number(new RegExp(`^${n}=(\\d+)`, 'm').exec(text)?.[1]),
+  );
+  const version = /^version=(\d+\.\d+)\s*$/m.exec(text)?.[1] ?? null;
+  if (build && size) process.env.SITE_APP_BUILD = JSON.stringify({ build, size, version });
+  else console.warn('The version of the app could not be read: this copy shows none.');
+}
 await copyTracking();
 await build({
   configFile,

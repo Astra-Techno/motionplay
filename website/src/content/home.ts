@@ -95,6 +95,8 @@ interface HomeText {
     live: string;
     liveText: string;
     all: string;
+    app: string;
+    version: string;
   };
   readonly partners: {
     title: string;
@@ -318,6 +320,8 @@ export const home: Local<HomeText> = {
       live: 'Start the live demonstration',
       liveText: 'Needs a computer or phone with a camera.',
       all: 'More live demonstrations',
+      app: 'Download the Android app',
+      version: 'Version',
     },
     partners: {
       title: 'Let’s build the future of interactive entertainment.',
@@ -558,6 +562,8 @@ export const home: Local<HomeText> = {
       live: 'நேரடி டெமோவைத் தொடங்க',
       liveText: 'கேமரா உள்ள கணினி அல்லது ஃபோன் தேவை.',
       all: 'மேலும் நேரடி டெமோக்கள்',
+      app: 'Android செயலியைப் பதிவிறக்க',
+      version: 'பதிப்பு',
     },
     partners: {
       title: 'ஊடாடும் பொழுதுபோக்கின் எதிர்காலத்தைச் சேர்ந்து உருவாக்குவோம்.',

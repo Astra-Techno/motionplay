@@ -53,6 +53,8 @@ final class Settings
             'quotes' => [
                 'prefix' => 'QUO', 'seller' => '', 'taxName' => 'GST', 'taxRate' => 0, 'days' => 30, 'terms' => '',
             ],
+            // Not the owner's: what AppVersion last read.
+            'appVersion' => [],
             'top10' => ['blocked' => [], 'check' => false, 'keepWeeks' => 8],
         ];
     }
