@@ -1,3 +1,4 @@
+import { watch } from 'vue';
 import {
   defineGame,
   exhibition,
@@ -8,10 +9,21 @@ import {
 } from '@mp/game-kit';
 import { arena } from './arena';
 import { loadHall } from './hall';
-import { Rally, courtX, courtHalf, type Effect, type Vec } from './rally';
+import { Rally, courtX, courtHalf, type Effect, type Shot, type Vec } from './rally';
 import { NO_POSE, measure, readPose, shotsOf, type PoseRead } from './poses';
 import { BodyCheck } from './bodyCheck';
-import { Pace } from './pace';
+import { Pace, firstPace } from './pace';
+import {
+  ArmWatch,
+  bestKeyOf,
+  calmOf,
+  extraOf,
+  freshPlay,
+  paceOf,
+  play,
+  secondsOf,
+  wishesOf,
+} from './play';
 import { actions, hud, loadBest, saveBest } from './hud';
 import { ReadingAge } from './age';
 import { Announcer } from './announcer';
@@ -99,7 +111,31 @@ export default defineGame({
     const body = game.cameraControls === true;
     const [person, hallLook] = await Promise.all([loadPlayer(), loadHall(game.stage)]);
     const view = arena(game.stage, { person, hall: hallLook });
-    let best = hall ? 0 : loadBest();
+    freshPlay(game.style);
+    /** Easier balls than usual: a list of its own. */
+    const easier = () => {
+      const s = game.style;
+      const other = s.noSquat || s.seated || s.slower || s.biggerTargets || s.longerWindows;
+      return play.gentle || other;
+    };
+    const listOf = () => bestKeyOf(play.way, play.level, easier());
+    const bests = new Map<string, number>();
+    const bestIn = (list: string): number => {
+      if (!bests.has(list)) bests.set(list, hall ? 0 : loadBest(list));
+      return bests.get(list)!;
+    };
+    /** The list of the round that runs, and the best on it. */
+    let list = listOf();
+    let best = bestIn(list);
+    let arms = new ArmWatch();
+    /** The hand of the last swing: only the kit's moves know it. */
+    let swung: 'left' | 'right' = 'right';
+    let armsMs = 0;
+    function tellArms(what: 'useLeft' | 'useRight' | 'rest') {
+      hud.arms = what;
+      armsMs = 3500;
+      voice.say(what === 'rest' ? 'restArms' : what, { level: 'call' });
+    }
     // ---- The voice.
     const deviceVoice = getVoice();
     const speaker = createSpeaker({
@@ -152,6 +188,12 @@ export default defineGame({
       lastImpact = now;
       hud.impact++;
     };
+    function played(shot: Shot) {
+      // With easy arms the limits stay the easy ones: reaching far once asks for nothing more.
+      if (!play.gentle) fitting.played(shot);
+      const more = play.gentle && shot === 'smash' ? arms.swing(swung) : null;
+      if (more) tellArms(more === 'left' ? 'useLeft' : 'useRight');
+    }
     const sound = (effect: Effect, at?: Vec) => {
       view.signal(effect, at);
       if (!practice) {
@@ -164,7 +206,7 @@ export default defineGame({
       if (practice) practice.signal(effect);
       else {
         if ((effect === 'hit' || effect === 'perfect' || effect === 'smash') && r.lastShot)
-          fitting.played(r.lastShot);
+          played(r.lastShot);
         coach?.signal(effect);
         if (game.phase === 'playing') guide.signal(effect, r, best, coach?.hint);
       }
@@ -243,7 +285,7 @@ export default defineGame({
       hud.rally = r.rally;
       hud.best = Math.max(best, r.bestRally);
       hud.lives = r.lives;
-      hud.left = Math.max(0, Math.ceil(leftMs / 1000));
+      hud.left = Number.isFinite(leftMs) ? Math.max(0, Math.ceil(leftMs / 1000)) : null;
       hud.lesson = practice?.lesson ?? null;
       hud.lessonNumber = practice?.number ?? 0;
       hud.check = check?.step ?? null;
@@ -266,14 +308,17 @@ export default defineGame({
     function newRally() {
       check = practice = coach = null;
       smashed = false;
-      r = new Rally(game.random, sound);
+      const wishes = wishesOf(game.style, play.gentle);
+      r = new Rally(game.random, sound, { ...wishes, endless: play.way !== 'rally' });
       if (!practiceNext) coach = new Coach(r, known, (shot) => fitting.reopen(shot));
       r.tempo = pace.tempo;
       guide.startRound();
-      leftMs = roundSeconds * 1000;
+      leftMs = secondsOf[play.way] * 1000;
     }
     /** In a hall and in a team battle somebody else plays next: nothing is kept about them. */
     const kept = () => !hall && hud.team === null;
+    /** Turns and teams are played with the long rally; the other ways are for whoever stands there. */
+    const usual = () => play.way === 'rally';
     function startCheck() {
       checkNext = false;
       let good = false;
@@ -314,10 +359,12 @@ export default defineGame({
       report();
     }
     actions.practise = () => void (practiseMs = practiceWaitsMs);
+    actions.stopFree = () => void (stopNow = true);
     actions.skipPractice = () => (dance ?? check ?? practice)?.skip();
     /** The rally is over: with a camera the player dances before the results come. */
     function endRally() {
-      if (!body || !settings.music || !settings.dance) return game.finish();
+      // A short challenge is for a queue, and practice has danced enough.
+      if (!usual() || !body || !settings.music || !settings.dance) return game.finish();
       danceX = r.x;
       dance = new Dance({
         mark: (mark) => {
@@ -424,7 +471,9 @@ export default defineGame({
     }
 
     game.onPlayerChange(({ previous }) => {
-      if (previous !== null) forgetNameless();
+      if (previous === null) return;
+      forgetNameless();
+      freshPlay(game.style);
     });
     game.onRoundStart(() => {
       farewell++;
@@ -433,7 +482,13 @@ export default defineGame({
       wasPaused = false;
       if (settings.turns && !current.value) addPlayer();
       hud.player = settings.turns ? current.value : '';
-      if (settings.teams) {
+      hud.way = play.way;
+      hud.arms = null;
+      stopNow = false;
+      arms = new ArmWatch();
+      list = listOf();
+      best = bestIn(list);
+      if (settings.teams && usual()) {
         if (isOver(battleState.data)) commitBattle(newBattle);
         hud.team = teamUp(battleState.data);
         hud.teamRound = roundOf(battleState.data);
@@ -445,11 +500,16 @@ export default defineGame({
       const about = kept() ? knownAbout(hud.player) : { fit: null, moves: [] };
       known = hud.team === null || teamIsNew(hud.team) ? about.moves : allMoves;
       fitting = new Fitting(about.fit, about.moves);
-      pace = kept() ? new Pace(paceFor(hud.player)) : new Pace();
+      // A battle is the same for both teams; else the chosen speed, or the player's own.
+      const last = kept() ? paceFor(hud.player) : firstPace;
+      pace =
+        hud.team === null ? paceOf(play.level, last, calmOf(game.style, play.gentle)) : new Pace();
       reset();
+      if (play.way.startsWith('quick') && !practiceNext) voice.say('quickGo', { level: 'call' });
     });
     game.onMove((m) => {
       if (m.type === 'punch') {
+        swung = m.hand;
         r.show('smash');
         return;
       }
@@ -476,8 +536,11 @@ export default defineGame({
         keyPose.dig = keyShow;
       }
     });
+    /** The stop button of a practice without an end. */
+    let stopNow = false;
     game.onFrame((ms, player) => {
       now += ms;
+      if (armsMs > 0 && (armsMs -= ms) <= 0) hud.arms = null;
       if (dance) {
         danceFrame(dance, ms, player);
         return;
@@ -536,17 +599,18 @@ export default defineGame({
       }
       // The ball goes to where the character's hands are drawn: the player's own hands.
       r.hands = view.hands();
-      r.extraLate = body ? age.extra : 0;
+      r.extraLate = (body ? age.extra : 0) + extraOf(game.style);
       r.advance(dt);
       if (practice) practice.advance(ms / 1000);
       else {
         leftMs -= ms;
         guide.time(leftMs / 1000);
+        if (play.gentle && arms.advance(ms / 1000)) tellArms('rest');
       }
       if (r.score > game.score) game.addScore(r.score - game.score);
       view.draw(r, dt, pose, body ? player : null);
       report();
-      if (r.done || leftMs <= 0) endRally();
+      if (r.done || leftMs <= 0 || stopNow) endRally();
     });
     game.onAnyFrame((ms, player) => {
       const phase = game.phase;
@@ -615,35 +679,70 @@ export default defineGame({
     game.onRoundEnd(() => {
       // A round without a single ball played says nothing about the player.
       // In a hall the next one may be a small child: nobody's speed is handed on.
-      if (r.hits > 0 && kept()) keepProfile(hud.player, { pace: pace.next });
-      if (coach && r.hits > 0 && kept())
+      if (r.hits > 0 && kept() && play.level === 'adaptive' && !easier())
+        keepProfile(hud.player, { pace: pace.next });
+      if (coach && r.hits > 0 && kept() && !play.gentle)
         keepProfile(hud.player, { fit: fitting.fit, moves: coach.known });
       check = practice = coach = null;
       dance = null;
       game.band.play(null);
       report();
-      const beaten = r.bestRally > best;
+      game.report({
+        mode: hud.team !== null ? 'teams' : play.way,
+        level: hud.team !== null ? 'adaptive' : play.level,
+        ended: play.way === 'free' ? 'practice' : r.hits === 0 ? 'failed' : 'done',
+        score: game.score,
+        stats: {
+          hits: r.hits,
+          bestRally: r.bestRally,
+          perfects: r.perfects,
+          smashes: r.smashes,
+          targets: r.targetsHit,
+          partyHits: r.partyHits,
+          level: r.level,
+          danceStar: +hud.danceStar,
+          gentle: +easier(),
+        },
+      });
+      // Practice sets no record: it can go on for an hour.
+      const beaten = play.way !== 'free' && r.bestRally > best;
       if (hud.team !== null) commitBattle(addRound(battleState.data, r.score, Date.now()));
-      else if (settings.turns) recordTurn(r.bestRally, r.score);
+      else if (settings.turns && usual()) recordTurn(r.bestRally, r.score);
       if (settings.voice !== 'off') void sayResult(beaten);
       if (beaten) {
         best = r.bestRally;
+        bests.set(list, best);
         hud.newBest = true;
-        if (!hall) saveBest(best);
+        if (!hall) saveBest(list, best);
       }
       hud.best = best;
       game.playSound('win', { volume: 0.55 });
     });
+    /** The start screen shows the best of what is chosen on it. */
+    const stopChoice = watch(
+      [play, () => ({ ...game.style })],
+      ([, style], [, old]) => {
+        if (style.level !== old?.level) play.level = style.level ?? 'adaptive';
+        if (game.phase === 'ready') hud.best = bestIn(listOf());
+      },
+      { flush: 'sync' },
+    );
     hud.best = best;
     report();
     view.draw(r, 0, NO_POSE, null, true);
     return () => {
+      stopChoice();
       if (hall) Object.assign(settings, chosen);
       game.band.play(null);
       asking++;
       farewell++;
       speaker.stop();
-      actions.practise = actions.skipPractice = actions.askName = actions.tryVoice = () => {};
+      actions.practise =
+        actions.stopFree =
+        actions.skipPractice =
+        actions.askName =
+        actions.tryVoice =
+          () => {};
     };
   },
 });
