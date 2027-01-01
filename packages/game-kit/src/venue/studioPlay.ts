@@ -256,8 +256,8 @@ export class StudioPlay {
     this.clock.save();
   }
 
-  /** Paid time only: what was played over the end is a present. */
-  private billed(): number {
+  /** Paid time only: what was played over the end is a present, also when more is bought then. */
+  billed(): number {
     const { budgetMs } = this.clock.clock.toState();
     return Math.round(budgetMs === null ? this.playedMs : Math.min(this.playedMs, budgetMs));
   }

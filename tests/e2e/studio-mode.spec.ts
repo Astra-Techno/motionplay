@@ -16,6 +16,9 @@ import { focused, person, TV_KEYS } from './helpers/tv';
 
 /** Commercial Studio Mode from the players' side: made-up players, and the operator's own orders. */
 
+/** The arrows move the ring by themselves, as in Android's web view on a TV. */
+test.use({ launchOptions: { args: [TV_KEYS] } });
+
 const time = (page: Page) => page.getByTestId('time-left');
 const played = async (page: Page): Promise<number> => (await station(page)).session!.playedMs;
 /** The welcome, and then this game with a raised hand or a press. */
@@ -26,6 +29,17 @@ async function choose(page: Page, id: string): Promise<void> {
   await stage(page, 'play');
   await expect(page.getByTestId('playground')).toHaveAttribute('data-game', id);
   await ready(page);
+}
+
+/** Round after round, until the time is used up in the middle of one. */
+async function playOver(page: Page): Promise<void> {
+  const level = () => time(page).getAttribute('data-level');
+  const now = () => page.getByTestId('playground').getAttribute('data-session');
+  await play(page);
+  await expect(async () => {
+    if ((await now()) === 'finished') await play(page);
+    expect(await level()).toBe('over');
+  }).toPass({ timeout: 200_000, intervals: [500] });
 }
 
 test('nobody plays without a session, unless the studio lets them try', async ({ page }) => {
@@ -105,10 +119,10 @@ test('a paid minute over two games, a lost player and a reload', async ({ page }
   await expect(page.getByTestId('studio-welcome')).toHaveCount(0);
 
   // The time is over in the middle of a round: it goes on to its own end, and nothing new begins.
-  await play(page);
-  await expect(time(page)).toHaveAttribute('data-level', 'over', { timeout: 120_000 });
-  if ((await page.getByTestId('playground').getAttribute('data-session')) === 'playing')
-    await expect(page.getByTestId('show-say')).toContainText('Your time is up');
+  await playOver(page);
+  await expect(page.getByTestId('show-say')).toContainText('Your time is up');
+  await phase(page, 'playing'); // not cut
+  await person(page, 'standing');
   await phase(page, 'finished', 120_000);
   await stage(page, 'done', 20_000);
   await expect(page.getByTestId('studio-done')).toContainText('Thank you, Anu!');
@@ -221,7 +235,6 @@ test('an emergency stops everything until the staff go on; a new player keeps th
 });
 
 test.describe('with a remote or a raised hand only', () => {
-  test.use({ launchOptions: { args: [TV_KEYS] } });
   test('welcome, easier rules, choice, pause and another game', async ({ page }) => {
     test.setTimeout(240_000);
     await studioApp(page, { studio: { games: ['cricket', 'dance-twin', 'skybound'] } });
@@ -232,7 +245,7 @@ test.describe('with a remote or a raised hand only', () => {
     await at('studio-begin');
     await page.keyboard.press('Enter');
     await at('choose-cricket');
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft'); // it is the last card
     const second = (await focused(page))!;
     expect(second).toMatch(/^choose-(skybound|dance-twin)$/);
     await page.keyboard.press('ArrowDown');
@@ -249,7 +262,6 @@ test.describe('with a remote or a raised hand only', () => {
     await page.waitForTimeout(800);
     await person(page, 'hand up');
     await stage(page, 'play');
-    await person(page, 'standing');
     await expect(page.getByTestId('playground')).toHaveAttribute(
       'data-game',
       /skybound|dance-twin/,

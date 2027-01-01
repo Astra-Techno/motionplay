@@ -454,7 +454,7 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
       station.live({
         ...now,
         sessionId: current?.id ?? null,
-        playedMs: play.playedMs,
+        playedMs: play.billed(),
         waiting: waiting ? [waiting] : [],
       });
     },
