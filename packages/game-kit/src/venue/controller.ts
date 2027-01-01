@@ -9,7 +9,7 @@
 import { ref, shallowRef, type Ref } from 'vue';
 import { exportDiagnostics, type DiagnosticsExport } from '../diag/collector';
 import { dayOf } from '../exhibition/tally';
-import { createStore, defaultStore, type LocalStore, type Store } from '../store/local';
+import { createStore, type LocalStore, type Store } from '../store/local';
 import { bestBackend, isEntry, memoryBackend, type DeskBackend, type DeskEntry } from './backend';
 import { apply, emptyLedger, type Ledger } from './ledger';
 import {
@@ -27,6 +27,7 @@ import { decide } from './rules';
 import { Seqs } from './seqs';
 import { defaultStudio, sellable, STUDIO_KEY, studioSchema, type StudioSettings } from './settings';
 import { loadSnapshot, saveSnapshot, touchedDays } from './snapshot';
+import { studioStore } from './store';
 import type {
   CommandAnswer,
   DeskCommand,
@@ -106,7 +107,9 @@ export interface DeskChannel {
 }
 export interface DeskOptions {
   readonly backend?: () => Promise<DeskBackend>;
-  readonly store?: Store | null;
+  /** The device's shared settings, or a storage to read them from. */
+  readonly settings?: LocalStore<StudioSettings>;
+  readonly store?: Store;
   readonly now?: () => number;
   readonly id?: () => string;
   readonly games?: () => readonly { readonly id: string; readonly name: string }[];
@@ -157,12 +160,9 @@ export function createDesk(options: DeskOptions = {}): DeskController {
   const games = options.games ?? (() => []);
   const channel = options.channel ?? null;
   const diagnostics = options.diagnostics ?? exportDiagnostics;
-  const kept: LocalStore<StudioSettings> = createStore(
-    STUDIO_KEY,
-    studioSchema as never,
-    defaultStudio,
-    options.store === undefined ? defaultStore() : options.store,
-  );
+  const kept =
+    options.settings ??
+    createStore<StudioSettings>(STUDIO_KEY, studioSchema, defaultStudio, options.store ?? null);
   const settings = kept.state;
 
   let backend: DeskBackend = memoryBackend();
@@ -532,7 +532,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
 
   function view(): StationView {
     const l = live();
-    const { sessions: _, ...own } = state.value;
+    const own = state.value;
     const s = session();
     const names = games();
     const offered = settings.games.length
@@ -715,6 +715,7 @@ let shared: DeskController | null = null;
 /** The desk of this device. Opening it reads the events; nothing is read before. */
 export function desk(): DeskController {
   shared ??= createDesk({
+    settings: studioStore,
     games: () => about.games?.() ?? [],
     ...(about.app === undefined ? {} : { app: about.app }),
     channel:

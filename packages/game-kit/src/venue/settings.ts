@@ -25,6 +25,11 @@ export const studioSchema = z.object({
   /** Random, made once; never shown to a player. */
   stationId: z.string().max(40).catch(''),
   stationName: z.string().max(30).catch('Station 1'),
+  /** Names of the other stations whose files were added here. */
+  otherStations: z
+    .array(z.object({ id: z.string().max(64), name: z.string().max(30) }))
+    .max(50)
+    .catch([]),
   /** In front of the receipt numbers, so that two stations never use the same one. */
   stationCode: z
     .string()
@@ -60,6 +65,14 @@ export const studioSchema = z.object({
   forgetDays: z.number().int().min(0).max(365).catch(30),
 });
 export type StudioSettings = z.infer<typeof studioSchema>;
+
+export const stationName = (
+  settings: Pick<StudioSettings, 'stationId' | 'stationName' | 'otherStations'>,
+  id: string,
+): string =>
+  id === settings.stationId
+    ? settings.stationName
+    : (settings.otherStations.find((s) => s.id === id)?.name ?? id.slice(0, 8));
 
 const time = (minutes: number): SessionPackage => ({
   id: `m${minutes}`,
