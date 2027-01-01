@@ -23,6 +23,8 @@ import { forgetPlayers } from '../store/players';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
 import type { Talk } from '../voice/chatter';
+import { licence, licenceKnown } from '../venue/licence';
+import { describeLicence } from '../venue/licenceWords';
 import { voiceSettings } from '../voice/settings';
 import MenuBackdrop from './MenuBackdrop.vue';
 import OptionRow from './OptionRow.vue';
@@ -123,6 +125,11 @@ const app = computed(() => {
     button: 'Look for a new version',
   };
 });
+
+/** Only in a version that knows licences. */
+const licenceLine = computed(() =>
+  licenceKnown() ? describeLicence(licence(), Date.now()).line : null,
+);
 
 /** Names, photos, body limits and scores of everybody who played here; only on a second press. */
 const forget = ref<'ask' | 'sure' | 'done'>('ask');
@@ -272,6 +279,13 @@ onMounted(() => {
             {{ FORGET[forget] }}
           </button>
           <span class="small">Names, photos, body limits and every score list, in all games.</span>
+        </div>
+      </div>
+      <div v-if="licenceLine" class="line" data-testid="licence-row">
+        <span class="name">Licence</span>
+        <div class="value" data-row>
+          <span>{{ licenceLine }}</span>
+          <RouterLink to="/licence" data-testid="settings-licence">Look</RouterLink>
         </div>
       </div>
       <div v-if="app" class="line" data-testid="app-update">

@@ -34,6 +34,13 @@ val store = providers.gradleProperty("store").isPresent
 // (docs/commercial-edition/DEPLOYMENT_GUIDE.md). Not a secret. Empty, as now: no updates in the app.
 val updateKeys = providers.gradleProperty("updateKeys").orNull ?: ""
 
+// Licences (docs/commercial-edition/LICENSING_GUIDE.md): the public keys (base64, comma between) they
+// are signed with. Empty, as now: no licence is asked for, and nothing is limited. `licenceWithdrawn`
+// is the signed list of the ones taken back, `licenceServer` the https address that renews leases.
+val licenceKeys = if (commercial) providers.gradleProperty("licenceKeys").orNull ?: "" else ""
+val licenceWithdrawn = if (commercial) providers.gradleProperty("licenceWithdrawn").orNull ?: "" else ""
+val licenceServer = if (commercial) providers.gradleProperty("licenceServer").orNull ?: "" else ""
+
 val releases = "https://github.com/Astra-Techno/motionplay/releases/download"
 // The release page and file the button installs from. The learning and the boxing app
 // have none: they are other apps.
@@ -101,6 +108,9 @@ android {
         buildConfigField("boolean", "LINK_V1", "${!commercial}")
         buildConfigField("String", "CAMERA_APK_URL", "\"$cameraApk\"")
         buildConfigField("String", "UPDATE_KEYS", "\"$updateKeys\"")
+        buildConfigField("String", "LICENCE_KEYS", "\"$licenceKeys\"")
+        buildConfigField("String", "LICENCE_WITHDRAWN", "\"$licenceWithdrawn\"")
+        buildConfigField("String", "LICENCE_SERVER", "\"$licenceServer\"")
         buildConfigField("long", "BUILD", "${buildTime}L")
         buildConfigField("boolean", "MAIN_BUILD", "$mainBuild")
         buildConfigField("String", "UPDATE_TAG", "\"$updateTag\"")
@@ -162,6 +172,9 @@ android {
         sourceSets.getByName("debug").res.srcDir("src/commercial/res")
         sourceSets.getByName("release").res.srcDir("src/commercial/res")
     }
+    // The page for the operator's phone (ConsoleServer.java). Not under src/main/assets, which
+    // `npm run android:assets` makes anew each time.
+    if (commercial) sourceSets.getByName("main").assets.srcDir("src/console/assets")
     // Updater.java: the real one, or for app stores one that only says "off".
     sourceSets.getByName("main").java.srcDir(if (store) "src/store/java" else "src/site/java")
     if (store) {

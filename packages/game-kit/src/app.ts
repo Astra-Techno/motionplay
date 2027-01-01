@@ -20,6 +20,8 @@ import { tidyPlayers } from './store/players';
 import { setDeskApp } from './venue/controller';
 import { guardDesk } from './venue/lock';
 import { watchStudio } from './venue/studioMode';
+import { studio } from './venue/store';
+import DemoSign from './venue/DemoSign.vue';
 
 export { BRAND } from './brand';
 export { gamesFromFolders, type AppInfo } from './game/registry';
@@ -27,7 +29,14 @@ export type { GameDefinition, GameEntry, GameInfo } from './game/types';
 
 /** Menu and camera choice flow into each other; browsers without view transitions just switch. */
 function addMenuTransitions(router: Router): void {
-  const pages: readonly unknown[] = ['home', 'setup', 'settings', 'exhibition', 'update'];
+  const pages: readonly unknown[] = [
+    'home',
+    'setup',
+    'settings',
+    'exhibition',
+    'update',
+    'licence',
+  ];
   const isMenu = (r: RouteLocationNormalized): boolean => pages.includes(r.name);
   let shown: (() => void) | null = null;
   router.beforeResolve((to, from) => {
@@ -60,11 +69,13 @@ function addMenuTransitions(router: Router): void {
  */
 const Root = defineComponent(() => {
   const route = useRoute();
-  return () =>
+  return () => [
     h(RouterView, {
       key:
         route.name === 'game' ? `game-${String(route.params['id'])}-${buildNumber.value}` : 'page',
-    });
+    }),
+    h(DemoSign),
+  ];
 });
 
 /** Names and photos of another evening go soon after the start, and while the app stays open. */
@@ -102,6 +113,11 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
         path: '/update',
         name: 'update',
         component: () => import('./pages/UpdatePage.vue'),
+      },
+      {
+        path: '/licence',
+        name: 'licence',
+        component: () => import('./pages/LicencePage.vue'),
       },
       {
         path: '/play/setup',
@@ -152,6 +168,12 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
   const tidy = (): void => void tidyPlayers(options.games, Date.now());
   setTimeout(tidy, TIDY_FIRST_MS);
   setInterval(tidy, TIDY_EVERY_MS);
+  // The desk knows the licence, and answers the operator's phone, whatever page is open.
+  watch(
+    () => studio.on,
+    (on) => void (on && import('./venue/deskLinks').then((m) => m.deskLinks())),
+    { immediate: true },
+  );
   watch(language, (now) => (document.documentElement.lang = now), { immediate: true });
   createApp(Root).provide(APP_INFO, options).use(router).mount(selector);
 }
