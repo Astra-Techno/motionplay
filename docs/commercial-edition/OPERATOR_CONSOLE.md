@@ -61,8 +61,8 @@ their own.
   in the page's memory.
 - Another TV's page may read an answer (`Access-Control-Allow-Origin`) only when its message proved who
   it is.
-- Join it to the desk with `startDeskLinks({ desk: desk() })` (`venue/deskLinks.ts`), and show
-  `ConsolePanel.vue` with `links.console` to the owner.
+- `app.ts` joins it to the desk while studio mode is on (`venue/deskLinks.ts`), whatever page is open.
+  `<OperatorPhone />` (`venue/OperatorPhone.vue`) is the owner's part of it, for the desk's settings.
 - A later `targetSdk` may need Android's permission for the local network, here and for the phone
   camera.
 

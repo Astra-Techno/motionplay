@@ -7,7 +7,7 @@ import type { Store } from '../store/local';
 import { getNativeLink, type NativeLink } from '../input/nativeApp';
 import { createAccess } from './access';
 import { createConsoleBridge, type ConsoleBridge, type PinAnswer } from './consoleBridge';
-import type { DeskController } from './controller';
+import { desk as theDesk, type DeskController } from './controller';
 import { can, licence } from './licence';
 
 export interface DeskLinksOptions {
@@ -62,3 +62,7 @@ export function startDeskLinks(options: DeskLinksOptions): DeskLinks {
     },
   };
 }
+
+let shared: DeskLinks | null = null;
+/** The links of this page's own desk. `app.ts` opens them when studio mode is on. */
+export const deskLinks = (): DeskLinks => (shared ??= startDeskLinks({ desk: theDesk() }));

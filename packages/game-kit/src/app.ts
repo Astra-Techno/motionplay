@@ -19,6 +19,7 @@ import { buildNumber } from './pages/rebuild';
 import { tidyPlayers } from './store/players';
 import { setDeskApp } from './venue/controller';
 import { guardDesk } from './venue/lock';
+import { studio } from './venue/store';
 import DemoSign from './venue/DemoSign.vue';
 
 export { BRAND } from './brand';
@@ -165,6 +166,12 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
   const tidy = (): void => void tidyPlayers(options.games, Date.now());
   setTimeout(tidy, TIDY_FIRST_MS);
   setInterval(tidy, TIDY_EVERY_MS);
+  // The desk knows the licence, and answers the operator's phone, whatever page is open.
+  watch(
+    () => studio.on,
+    (on) => void (on && import('./venue/deskLinks').then((m) => m.deskLinks())),
+    { immediate: true },
+  );
   watch(language, (now) => (document.documentElement.lang = now), { immediate: true });
   createApp(Root).provide(APP_INFO, options).use(router).mount(selector);
 }
