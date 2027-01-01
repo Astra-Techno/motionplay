@@ -73,7 +73,7 @@ import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
 import { nextGame, rotationOf } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
 import { visitorsOnly } from '../venue/lock';
-import { studio as venue } from '../venue/store';
+import { studio as studioSettings } from '../venue/store';
 import { notePlayed } from '../game/recent';
 import { calmMoment } from '../venue/clock';
 import { getVoice } from '../input/voice';
@@ -1509,7 +1509,7 @@ onBeforeUnmount(() => {
         }}</RouterLink
       >
       <RouterLink
-        v-if="venue.on || visitorsOnly"
+        v-if="studioSettings.on || visitorsOnly"
         class="small-button"
         :to="{ name: 'desk', query: { back: route.fullPath } }"
         data-testid="staff-link"

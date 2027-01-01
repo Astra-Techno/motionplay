@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** How it is paid. A UPI payment shows the studio's own code, and is never believed by itself. */
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
 import { METHODS } from '../venue/numbers';
 import { upiLink } from '../venue/settings';
@@ -16,6 +16,9 @@ const link = computed(() =>
   method.value === 'upi' ? upiLink(settings, props.paise, props.note) : null,
 );
 const qr = useQrDataUrl(() => link.value, 360);
+/** On a low screen the code would begin under the edge. */
+const code = ref<HTMLElement | null>(null);
+watch(qr, (now) => now && code.value?.scrollIntoView({ block: 'nearest' }), { flush: 'post' });
 </script>
 
 <template>
@@ -42,7 +45,7 @@ const qr = useQrDataUrl(() => link.value, 360);
         {{ w('For nothing') }}
       </button>
     </div>
-    <div v-if="method === 'upi'" class="upi">
+    <div v-if="method === 'upi'" ref="code" class="upi">
       <img v-if="qr" :src="qr" :alt="w('UPI code of the studio')" data-testid="upi-qr" />
       <div>
         <template v-if="link">

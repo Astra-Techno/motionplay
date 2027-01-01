@@ -2,6 +2,7 @@ package com.astratechno.motionplay;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -133,5 +134,16 @@ public class HelpersTest {
         assertEquals("{\"t\":\"photo\",\"id\":2,\"data\":null}", PoseJson.photo(2, null));
         assertEquals("{\"t\":\"photo\",\"id\":5,\"data\":\"data:image/jpeg;base64,AAA=\"}",
                 PoseJson.photo(5, "data:image/jpeg;base64,AAA="));
+    }
+
+    @Test
+    public void tablesAndCopiesOfTheDeskAreDocumentsAndNotClips() {
+        assertEquals("text/csv", ClipName.document("text/csv;charset=utf-8"));
+        assertEquals("application/json", ClipName.document("application/json"));
+        assertNull(ClipName.document("video/webm"));
+        assertNull(ClipName.document(null));
+        assertEquals("sessions-2027-01-09.csv",
+                ClipName.safeDocument("sessions-2027-01-09.csv", "text/csv"));
+        assertEquals("motionplay.json", ClipName.safeDocument("../evil.apk", "application/json"));
     }
 }
