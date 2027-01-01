@@ -8,17 +8,40 @@ import type { Drawn } from './drawings';
 import { colourQuestions } from './questions/colours';
 import { englishQuestions } from './questions/english';
 import { numberQuestions } from './questions/numbers';
+import { memoryQuestions, puzzleQuestions } from './questions/puzzles';
 import { shapeQuestions } from './questions/shapes';
 import { tamilQuestions } from './questions/tamil';
 import { animalQuestions, foodQuestions, objectQuestions } from './questions/world';
-import type { Words } from './words';
+import type { Fit } from './fit';
+import type { SharedLine, Words } from './words';
 
 export type Topic =
-  'numbers' | 'english' | 'letters' | 'shapes' | 'colours' | 'food' | 'animals' | 'objects';
+  | 'numbers'
+  | 'english'
+  | 'letters'
+  | 'shapes'
+  | 'colours'
+  | 'food'
+  | 'animals'
+  | 'objects'
+  /** What comes next, and which one does not belong. */
+  | 'puzzles'
+  /** What stood where. */
+  | 'memory';
 /** Who a question is for: three to five years, five to seven, seven to ten. */
 export type Age = 'little' | 'middle' | 'big';
 export type Shape =
-  'circle' | 'triangle' | 'square' | 'star' | 'rectangle' | 'heart' | 'oval' | 'hexagon';
+  | 'circle'
+  | 'triangle'
+  | 'square'
+  | 'star'
+  | 'rectangle'
+  | 'heart'
+  | 'oval'
+  | 'hexagon'
+  | 'pentagon'
+  | 'diamond'
+  | 'moon';
 export type Colour =
   | 'red'
   | 'orange'
@@ -79,6 +102,10 @@ export type Picture =
   | { readonly kind: 'mix'; readonly colours: readonly [Colour, Colour] }
   /** A thing; its English word comes with the hint, with the letter or the word asked for marked. */
   | { readonly kind: 'abc'; readonly thing: Thing; readonly word: string }
+  /** A row that goes on by its own rule; the gap is at its end. */
+  | { readonly kind: 'row'; readonly row: readonly Answer[] }
+  /** What was on one of the slates, once they are turned over. */
+  | { readonly kind: 'seen'; readonly what: Answer }
   /** The shape itself, only with the hint. */
   | { readonly kind: 'shape'; readonly shape: Shape };
 
@@ -97,8 +124,14 @@ export interface Question {
   readonly say:
     | { readonly ask: Words; readonly yes: Words }
     /** Moti shows it first and says this; said again after "Yes!". */
-    | { readonly tell: Words; readonly find: Find };
+    | { readonly tell: Words; readonly find: Find }
+    /** Lines that many questions share. `look`: all three slates are shown first, then turned over. */
+    | { readonly look?: SharedLine; readonly ask: SharedLine; readonly yes: SharedLine };
 }
+/** Moti shows something before the question: the answer, or all three slates. */
+export const showsFirst = (q: Question): boolean => 'tell' in q.say || remembers(q);
+/** The slates are shown, then turned over. */
+export const remembers = (q: Question): boolean => q.topic === 'memory';
 
 /** Every question, in the order of their topics. */
 export const questions: readonly Question[] = [
@@ -110,9 +143,15 @@ export const questions: readonly Question[] = [
   ...foodQuestions,
   ...animalQuestions,
   ...objectQuestions,
+  ...puzzleQuestions,
+  ...memoryQuestions,
 ];
 
 const same = (a: Answer, b: Answer) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The row says the same two, three or four over and over, and has begun it a second time. */
+const repeats = (row: readonly Answer[]): boolean =>
+  [2, 3, 4].some((n) => row.length > n + 1 && row.every((a, i) => i < n || same(a, row[i - n]!)));
 
 /** Mistakes in the questions, in plain words; empty when all is well. */
 export function check(list: readonly Question[]): string[] {
@@ -130,7 +169,7 @@ export function check(list: readonly Question[]): string[] {
     });
     for (const words of 'tell' in q.say ? [q.say.tell] : [q.say.ask, q.say.yes])
       for (const language of ['en', 'ta'] as const)
-        if (!words[language].trim()) bad(`no words in ${language}`);
+        if (typeof words !== 'string' && !words[language].trim()) bad(`no words in ${language}`);
     const right = q.answers[q.right];
     const p = q.picture;
     if (p.kind === 'count' && right && 'text' in right) {
@@ -156,6 +195,12 @@ export function check(list: readonly Question[]): string[] {
     if (p.kind === 'abc' && right && 'text' in right)
       if (right.text !== p.word && right.text !== p.word[0]!.toUpperCase())
         bad('the word begins with another letter');
+    if (p.kind === 'row') {
+      const fits = q.answers.map((a) => repeats([...p.row, a]));
+      if (!fits[q.right]) bad('the row does not go on with the right one');
+      if (fits.filter(Boolean).length > 1) bad('the row can go on with two of them');
+    }
+    if (p.kind === 'seen' && !(right && same(right, p.what))) bad('asks for another slate');
     if (p.kind === 'shape' && !(right && 'shape' in right && right.shape === p.shape))
       bad('the hint shows another shape');
   }
@@ -171,11 +216,16 @@ export const topics: readonly Topic[] = [
   'food',
   'animals',
   'objects',
+  'puzzles',
+  'memory',
 ];
 export type Pick = Topic | 'mixed';
 export const picks: readonly Pick[] = ['mixed', ...topics];
 export const ages: readonly Age[] = ['little', 'middle', 'big'];
 export const perRound = 5;
+/** A short round, and a long one. */
+export const lengths = [perRound, 10] as const;
+export type Length = (typeof lengths)[number];
 
 /** One question as a round shows it. */
 export interface Asked {
@@ -200,6 +250,31 @@ export interface RoundPlan {
   readonly age?: Age | 'all';
   /** Topics that a mixed round leaves out. */
   readonly without?: readonly Topic[];
+  readonly length?: Length;
+  /** Easier or harder ones of that age; without it, any. */
+  readonly fit?: Fit;
+}
+
+/**
+ * How hard a question is for an age: 0 easy, 1 fair, 2 hard. One that younger children get too, or
+ * only the youngest, is easier; so is one where Moti shows the answer first to them.
+ */
+export function weight(q: Question, age: Age | 'all' = 'all'): 0 | 1 | 2 {
+  const from = Math.min(...q.ages.map((a) => ages.indexOf(a)));
+  const to = Math.max(...q.ages.map((a) => ages.indexOf(a)));
+  if (age === 'all') return Math.min(2, from) as 0 | 1 | 2;
+  if (age === 'big') return from as 0 | 1 | 2;
+  if (age === 'middle') return from === 0 ? 0 : to > 1 ? 2 : 1;
+  return 'tell' in q.say || to === 0 ? 0 : 1;
+}
+/** Easier: none of the hardest that age has in the topic. Harder: none of its easiest. */
+function suitable(pool: readonly Question[], age: Age | 'all', fit: Fit) {
+  const all = pool.map((q) => weight(q, age));
+  const [least, most] = [Math.min(...all), Math.max(...all)];
+  return (q: Question): boolean => {
+    if (fit === 'normal' || least === most) return true;
+    return fit === 'easy' ? weight(q, age) < most : weight(q, age) > least;
+  };
 }
 
 /** Hands out rounds; a question comes back only when the others of its topic have been used. */
@@ -213,35 +288,54 @@ export class Deck {
   ) {}
 
   round(plan: Pick | RoundPlan): Asked[] {
-    const { pick, age = 'all', without = [] } = typeof plan === 'string' ? { pick: plan } : plan;
+    const p: RoundPlan = typeof plan === 'string' ? { pick: plan } : plan;
+    const { pick, without = [], length = perRound } = p;
     const chosen =
-      pick === 'mixed' ? this.mix(without) : Array.from({ length: perRound }, () => pick);
-    const used = new Set<string>();
+      pick === 'mixed' ? this.mix(without, length) : Array.from({ length }, () => pick);
     const out: Asked[] = [];
-    let last = -1;
-    let before = -1;
-    for (const topic of chosen) {
-      const question = this.next(topic, age, used);
-      used.add(question.id);
-      let boards = shuffled([0, 1, 2], this.random);
-      // Never the same board three times running: standing still must not pay.
-      while (boards.indexOf(question.right) === last && last === before)
-        boards = shuffled([0, 1, 2], this.random);
-      before = last;
-      last = boards.indexOf(question.right);
-      out.push({ question, boards: boards as unknown as Asked['boards'] });
-    }
+    for (const topic of chosen) out.push(this.ask(topic, p, out));
     return out;
   }
 
+  /** Another question in place of one that was not asked yet, as easy or hard as `plan` says. */
+  instead(round: readonly Asked[], at: number, plan: RoundPlan): Asked {
+    const { topic } = round[at]!.question;
+    const key = `${topic} ${plan.age ?? 'all'}`;
+    // The one that goes back may come another time.
+    this.left.set(key, [...(this.left.get(key) ?? []), round[at]!.question]);
+    return this.ask(
+      topic,
+      plan,
+      round.slice(0, at),
+      round.slice(at + 1).map((a) => a.question.id),
+    );
+  }
+
+  /** The next question of a topic after those of `before`, with its boards mixed. */
+  private ask(
+    topic: Topic,
+    { age = 'all', fit = 'normal' }: RoundPlan,
+    before: readonly Asked[],
+    later: readonly string[] = [],
+  ): Asked {
+    const used = new Set([...before.map((a) => a.question.id), ...later]);
+    const question = this.next(topic, age, fit, used, before.at(-1)?.question.id);
+    const [x, y] = [before.at(-1), before.at(-2)].map((a) => a?.boards.indexOf(a.question.right));
+    let boards = shuffled([0, 1, 2], this.random);
+    // Never the same board three times running: standing still must not pay.
+    while (boards.indexOf(question.right) === x && x === y)
+      boards = shuffled([0, 1, 2], this.random);
+    return { question, boards: boards as unknown as Asked['boards'] };
+  }
+
   /** Something of everything: every topic has its turn before one comes again. */
-  private mix(without: readonly Topic[]): Topic[] {
+  private mix(without: readonly Topic[], length: number): Topic[] {
     const wanted = topics.filter((t) => !without.includes(t));
     const from = wanted.length ? wanted : topics;
     const out: Topic[] = [];
-    while (out.length < perRound) {
+    while (out.length < length) {
       if (!this.turns.some((t) => from.includes(t))) this.turns = shuffled(from, this.random);
-      // A topic comes twice in a round only when there are fewer than five.
+      // A topic comes twice in a round only when there are too few.
       const fresh = this.turns.findIndex((t) => from.includes(t) && !out.includes(t));
       if (fresh < 0 && out.length < from.length) {
         this.turns = shuffled(
@@ -255,21 +349,40 @@ export class Deck {
     return out;
   }
 
-  private next(topic: Topic, age: Age | 'all', used: ReadonlySet<string>): Question {
+  private next(
+    topic: Topic,
+    age: Age | 'all',
+    fit: Fit,
+    used: ReadonlySet<string>,
+    just?: string,
+  ): Question {
     const key = `${topic} ${age}`;
+    const pool = this.all.filter(
+      (q) => q.topic === topic && (age === 'all' || q.ages.includes(age)),
+    );
     let list = this.left.get(key) ?? [];
-    let at = list.findIndex((q) => !used.has(q.id));
+    const find = (test: (q: Question) => boolean) =>
+      list.findIndex((q) => !used.has(q.id) && test(q));
+    const suits = suitable(pool, age, fit);
+    let at = find(suits);
     if (at < 0) {
-      list = shuffled(
-        this.all.filter((q) => q.topic === topic && (age === 'all' || q.ages.includes(age))),
-        this.random,
-      );
-      this.left.set(key, list);
+      // Those that suit come round again sooner; without any, whatever is left.
+      const back = pool.filter((q) => !used.has(q.id) && !list.includes(q) && suits(q));
+      if (back.length) {
+        list = [...list, ...shuffled(back, this.random)];
+        at = list.length - back.length;
+      } else at = find(() => true);
+    }
+    if (at < 0) {
+      // Every one of them was asked in this round: again, but not the one just before.
+      if (list.length < 2) list = [...list, ...shuffled(pool, this.random)];
       at = Math.max(
         0,
-        list.findIndex((q) => !used.has(q.id)),
+        list.findIndex((q) => q.id !== just),
       );
     }
-    return list.splice(at, 1)[0]!;
+    const [question] = list.splice(at, 1);
+    this.left.set(key, list);
+    return question!;
   }
 }

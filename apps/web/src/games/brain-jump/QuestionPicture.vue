@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The picture beside a question. With `telling` and after a wrong answer it helps more: it counts, or shows the letter. */
 import { computed } from 'vue';
-import type { Question } from './content';
+import type { Answer, Question } from './content';
 import Thing from './ThingPicture.vue';
 
 const props = defineProps<{
@@ -32,13 +32,17 @@ const groups = computed(() => {
 /** Moti's line has the word already while the answer is told, and when it is found. */
 const told = computed(() => 'tell' in props.question.say);
 const help = computed(() => props.hinted || props.solved || props.telling);
+const rightOne = computed<Answer>(() => props.question.answers[props.question.right]);
 /** Many things stand in rows of five, which are easy to count. */
 const rows = computed(() => groups.value.length === 1 && groups.value[0]!.length > 5);
 const pace = computed(() => Math.min(0.45, 2.5 / groups.value.flat().length));
 const visible = computed(
   () =>
-    help.value ||
+    // What to remember is asked for only after the slates are turned over.
+    (p.value.kind === 'seen' && !props.telling) ||
+    (p.value.kind !== 'seen' && help.value) ||
     !(
+      p.value.kind === 'seen' ||
       p.value.kind === 'shape' ||
       p.value.kind === 'steps' ||
       ('onlyHint' in p.value && p.value.onlyHint === true)
@@ -92,6 +96,18 @@ const visible = computed(
         <span v-else class="gap" :class="{ solved }">{{ solved ? right : '?' }}</span>
       </template>
     </div>
+    <div v-else-if="p.kind === 'row'" class="row">
+      <template v-for="(a, i) in p.row" :key="i">
+        <Thing v-if="!('text' in a)" v-bind="a" />
+        <b v-else>{{ a.text }}</b>
+      </template>
+      <Thing v-if="solved && !('text' in rightOne)" v-bind="rightOne" class="found" />
+      <b v-else class="gap" :class="{ solved }">{{ solved ? right : '?' }}</b>
+    </div>
+    <template v-else-if="p.kind === 'seen'">
+      <Thing v-if="!('text' in p.what)" v-bind="p.what" class="alone" />
+      <b v-else class="what">{{ p.what.text }}</b>
+    </template>
     <div v-else-if="p.kind === 'word'" class="word">
       <Thing :thing="p.thing" />
       <!-- One piece, so that the letters join as they should. -->
@@ -129,6 +145,7 @@ const visible = computed(
 }
 .count,
 .line,
+.row,
 .word {
   display: flex;
   align-items: center;
@@ -190,6 +207,22 @@ const visible = computed(
   border-radius: 1em;
   background: #b9432b;
   rotate: -38deg;
+}
+.row {
+  gap: calc(0.5 * var(--u));
+  font-size: calc(4.1 * var(--u));
+}
+.row .thing {
+  width: calc(4.9 * var(--u));
+  height: calc(4.9 * var(--u));
+}
+.row .found {
+  border-radius: 20%;
+  outline: calc(0.3 * var(--u)) solid #1f7a4a;
+}
+.what {
+  font-size: calc(7 * var(--u));
+  line-height: 1.1;
 }
 .steps {
   display: grid;

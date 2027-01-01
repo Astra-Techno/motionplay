@@ -348,7 +348,7 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
       >
         <i aria-hidden="true"></i>{{ sign.text }}
       </p>
-      <div v-if="coming" class="pace-card" data-testid="cricket-speed">
+      <div v-if="coming && hud.way !== 'practice'" class="pace-card" data-testid="cricket-speed">
         <span>{{ paceNames[hud.pace] }} ball</span>
         <p>
           <strong>{{ kmh(flightMs[hud.pace]) }}</strong> km/h
@@ -830,6 +830,9 @@ h1 span {
   right: max(3.75 * var(--u), var(--menu-room));
   bottom: calc(2.2 * var(--u));
 }
+.stop .chip {
+  background: #16243af2;
+}
 .pace-card {
   right: max(3.75 * var(--u), var(--menu-room));
   bottom: calc(2.8 * var(--u));
@@ -1035,6 +1038,7 @@ h1 span {
 }
 .goal {
   margin-top: calc(0.9 * var(--u));
+  white-space: normal !important;
   font-size: calc(2.1 * var(--u)) !important;
   color: var(--gold);
 }

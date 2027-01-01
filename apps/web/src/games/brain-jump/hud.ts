@@ -1,12 +1,21 @@
 /** What the screens show, and what was picked on the title, remembered on this device. */
 import { reactive, watch } from 'vue';
-import { chooseLanguage, voiceSettings } from '@mp/game-kit';
+import {
+  changeStyle,
+  chooseLanguage,
+  playStyle,
+  voiceSettings,
+  type PlayLevel,
+} from '@mp/game-kit';
 import { holds, reaches, type Hold, type Lane, type Reach } from './choose';
 import {
   ages,
+  lengths,
+  perRound,
   picks,
   topics,
   type Age,
+  type Length,
   type Pick as Topics,
   type Question,
   type Topic,
@@ -35,6 +44,8 @@ export const hud = reactive({
   firstTry: 0,
   /** The last player has gone: the results make room for the title. */
   rested: false,
+  /** The child answers from a chair: picked here, or asked for in every game. */
+  sit: false,
   /** Moti can be heard in the picked language. */
   voice: true,
 });
@@ -60,6 +71,8 @@ export interface Settings {
   /** How far a step to a side board is, and how long the hand stays up. */
   reach: Reach;
   hold: Hold;
+  /** Questions in a round. */
+  length: Length;
 }
 const steps = Object.keys(reaches) as Reach[];
 const waits = Object.keys(holds) as Hold[];
@@ -90,6 +103,7 @@ export function loadSettings(storage: Store | null = device()): Settings {
     sit: raw?.sit === true,
     reach: steps.find((r) => r === raw?.reach) ?? 'normal',
     hold: waits.find((h) => h === raw?.hold) ?? 'normal',
+    length: lengths.find((l) => l === raw?.length) ?? perRound,
   };
 }
 export const settings = reactive<Settings>(loadSettings());
@@ -101,9 +115,20 @@ watch(
   { flush: 'sync' },
 );
 watch(() => settings.language, chooseLanguage, { flush: 'sync' });
+/** In a hall a visitor chooses for themselves only: what the grown-up set up stays in the storage. */
+let visitors = false;
+/** The next one finds the game as the grown-up left it. The language has its own rule. */
+export function forgetVisitor(): void {
+  if (visitors) Object.assign(settings, loadSettings(), { language: settings.language });
+}
+export function letVisitorsChoose(on: boolean): void {
+  if (!on) forgetVisitor();
+  visitors = on;
+}
 watch(
   settings,
   (s) => {
+    if (visitors) return;
     try {
       device()?.setItem(settingsKey, JSON.stringify(s));
     } catch {
@@ -119,10 +144,16 @@ export function change(what: Exclude<keyof Settings, 'without'>): void {
   else if (what === 'sit') settings.sit = !settings.sit;
   else if (what === 'age') settings.age = after(levels, settings.age);
   else if (what === 'reach') settings.reach = after(steps, settings.reach);
+  else if (what === 'length') settings.length = after(lengths, settings.length);
   else if (what === 'hold') settings.hold = after(waits, settings.hold);
   else settings.pick = after(picks, settings.pick);
 }
 const after = <T>(list: readonly T[], now: T): T => list[(list.indexOf(now) + 1) % list.length]!;
+/** How hard, shared with the other games. Nobody chose: the questions follow the child. */
+export const hardness = ['adaptive', 'easy', 'normal', 'advanced'] as const;
+export const levelNow = (level: PlayLevel | null = playStyle.level): PlayLevel =>
+  level ?? 'adaptive';
+export const changeLevel = (): void => void changeStyle({ level: after(hardness, levelNow()) });
 /** In or out of the mixed rounds; the last topic stays. */
 export function toggleTopic(topic: Topic): void {
   if (settings.without.includes(topic))
