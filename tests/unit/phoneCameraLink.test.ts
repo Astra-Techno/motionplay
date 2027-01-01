@@ -32,6 +32,8 @@ describe('phone camera link messages from the TV app', () => {
 
   it('keeps only home network addresses in the QR code', () => {
     expect(isHomeNetworkUrl('http://10.0.0.5:47821/')).toBe(true);
+    // The pairing secret stands after the '#', which a browser never sends.
+    expect(isHomeNetworkUrl('http://10.0.0.5:47821/#k=ABCDEFGHIJKLMNOPQRSTUV')).toBe(true);
     expect(isHomeNetworkUrl('http://172.20.1.2:5000/')).toBe(true);
     expect(isHomeNetworkUrl('https://192.168.1.23:47821/')).toBe(false);
     expect(isHomeNetworkUrl('http://example.com/')).toBe(false);
@@ -99,5 +101,34 @@ describe('phone camera panel on the TV', () => {
       'Galaxy is connected',
     );
     app.unmount();
+  });
+
+  it('lets the phone go from the settings, and only there', async () => {
+    const sent: unknown[] = [];
+    (window as unknown as Record<string, unknown>)['MotionPlayNative'] = {
+      postMessage: (m: string) => sent.push(JSON.parse(m)),
+      addEventListener: () => {},
+    };
+    const props = reactive<{ link: PhoneLinkMessage; closable: boolean }>({
+      link: { t: 'link', state: 'connected', phone: 'Galaxy' },
+      closable: false,
+    });
+    const el = document.createElement('div');
+    document.body.append(el);
+    const app = createApp({ render: () => h(PhoneCameraPanel, { ...props }) });
+    app.mount(el);
+    await nextTick();
+    const button = () => el.querySelector<HTMLButtonElement>('[data-testid="release-phone"]');
+    expect(button()).toBeNull();
+    props.closable = true;
+    await nextTick();
+    expect(button()!.textContent).toContain('Let Galaxy go');
+    button()!.click();
+    expect(sent).toContainEqual({ t: 'linkRelease' });
+    props.link = { t: 'link', state: 'waiting' };
+    await nextTick();
+    expect(button()).toBeNull();
+    app.unmount();
+    delete (window as unknown as Record<string, unknown>)['MotionPlayNative'];
   });
 });

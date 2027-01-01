@@ -297,5 +297,34 @@ describe('createNativePipeline', () => {
   });
 });
 
+describe('what the app says about itself', () => {
+  const app = {
+    t: 'app',
+    v: 2,
+    id: 'com.astratechno.motionplay.commercial.debug',
+    name: 'MotionPlay',
+    build: 1_798_800_000,
+    commercial: true,
+    can: ['say', 'store'],
+  };
+
+  it('is kept for the page, and is null with an older app', () => {
+    const native = fakeApp();
+    const link = createNativeLink(native.bridge, () => 0);
+    expect(link.appInfo?.()).toBeNull();
+    native.answer(app);
+    expect(link.appInfo?.()).toEqual(app);
+  });
+
+  it('says where the page was when Android stopped it, only for places in the app', () => {
+    const restarted = { path: '/play/skybound', crashed: true, times: 2 };
+    expect(parseNativeMessage({ ...app, restarted })).toMatchObject({ restarted });
+    for (const path of ['//evil.example/x', 'https://evil.example', 5]) {
+      expect(parseNativeMessage({ ...app, restarted: { ...restarted, path } })).toEqual(app);
+    }
+    expect(parseNativeMessage({ ...app, v: 'x' })).toBeNull();
+  });
+});
+
 // Keeps the message union exported for the app's tests.
 export type { NativeMessage };
