@@ -6,7 +6,6 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
-import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -153,37 +152,5 @@ final class LinkServer {
         String[] parts = first.split(" ");
         if (parts.length < 2 || !parts[0].equals("GET")) return null;
         return parts[1];
-    }
-
-    /** One time limit for all that is read, not a new one for each byte. */
-    private static final class InTime extends InputStream {
-        private final Socket socket;
-        private final InputStream in;
-        private final long untilNs;
-        private final byte[] buf = new byte[1024];
-        private int at;
-        private int have;
-
-        InTime(Socket socket, int ms) throws IOException {
-            this.socket = socket;
-            in = socket.getInputStream();
-            untilNs = System.nanoTime() + ms * 1_000_000L;
-        }
-
-        @Override
-        public int read() throws IOException {
-            if (at == have) {
-                long left = (untilNs - System.nanoTime()) / 1_000_000L;
-                if (left <= 0) throw new SocketTimeoutException();
-                socket.setSoTimeout((int) left);
-                have = in.read(buf);
-                at = 0;
-                if (have <= 0) {
-                    have = 0;
-                    return -1;
-                }
-            }
-            return buf[at++] & 0xff;
-        }
     }
 }
