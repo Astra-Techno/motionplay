@@ -63,6 +63,11 @@ test('camera play defaults to Easy, teaches the first dodge, and a crash costs o
   await page.keyboard.press('Enter');
   await expect(easy).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Enter');
+  // The first wall stands in a side lane: who only stands there runs past it at 66 m.
+  const metres = async () =>
+    Number(/(\d+) m/.exec(await page.locator('.sb').innerText())?.[1] ?? 0);
+  await expect.poll(metres, { timeout: 40_000 }).toBeGreaterThan(70);
+  await expect(page.locator('.sb .edge')).toBeHidden();
   const cue = page.getByTestId('sky-cue');
   await expect(cue).toHaveAttribute('data-timing', 'soon', { timeout: 12000 });
   await expect(cue).toContainText(/Step (left|right)/);
