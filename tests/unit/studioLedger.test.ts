@@ -332,7 +332,7 @@ describe('whatever is pressed in whatever order', () => {
           why: 'time_up',
           // Also a late or a broken note.
           playedMs: pick([played, 0, -50, Number.NaN]),
-        });
+        } as DeskEventBody);
       const before = t.session?.playedMs ?? 0;
       t.run(command, pick([owner, op, null]), played);
       if (t.session && t.session.id === s?.id)
