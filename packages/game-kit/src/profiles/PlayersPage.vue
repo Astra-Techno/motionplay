@@ -528,6 +528,10 @@ input:focus-visible {
   line-height: 1.3;
   opacity: 0.85;
 }
+footer,
+.list :deep(.option-note) {
+  font-size: max(0.82em, var(--least));
+}
 .lone {
   grid-column: 1;
 }

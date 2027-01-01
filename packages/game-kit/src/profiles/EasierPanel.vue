@@ -104,6 +104,9 @@ header p {
   gap: clamp(0.9rem, 4vh, 3rem);
   align-content: center;
 }
+.rows :deep(.option-note) {
+  font-size: max(0.82em, var(--least));
+}
 .quiet,
 .done {
   padding: 0.5em 1.3em 0.45em;
