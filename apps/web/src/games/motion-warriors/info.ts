@@ -17,6 +17,7 @@ export default defineInfo({
     keys: ['motion-warriors.save'],
     load: async () => (await import('./players')).default,
   },
+  suits: ['noJump', 'seated'],
   cover,
   coverSmall,
 });

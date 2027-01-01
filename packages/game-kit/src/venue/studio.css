@@ -1,0 +1,449 @@
+/* Calm and large: read from two to four metres. Nothing flashes, nothing shakes. */
+.studio {
+  --gold: #ffd23f;
+  --night: #0c0f26;
+  font-family: var(--text);
+  color: var(--ink);
+}
+.strip {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2vw;
+  height: var(--show-strip);
+  padding: 0 2.4vw;
+  font: 700 min(3.3vh, 2vw) / 1.15 var(--text);
+  background: #12103a;
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-width: 0;
+  white-space: nowrap;
+}
+.who img {
+  max-width: 14vw;
+  max-height: calc(var(--show-strip) * 0.7);
+}
+.studio-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+.who strong {
+  overflow: hidden;
+  padding: 0.28em 0.8em 0.2em;
+  text-overflow: ellipsis;
+  color: #1c0b3d;
+  background: #f4f6ff;
+  border-radius: 999px;
+}
+.say {
+  max-width: 46vw;
+  margin: 0;
+  font-size: 1.1em;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--gold);
+}
+.time {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 0.6em;
+  margin: 0;
+  white-space: nowrap;
+}
+.time small {
+  font-size: max(0.8em, 2.6vh);
+  opacity: 0.85;
+}
+.time b {
+  min-width: 2.6em;
+  padding: 0.16em 0.42em 0.06em;
+  font: 800 min(6.2vh, 3.6vw) / 1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border-radius: 0.3em;
+  transition:
+    color 1.5s ease,
+    background-color 1.5s ease;
+}
+.time[data-level='two'] b {
+  color: var(--gold);
+}
+.time[data-level='one'] b,
+.time[data-level='over'] b {
+  color: #1c0b3d;
+  background: var(--gold);
+}
+
+/* ---- The covering screens. */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2.6vh;
+  padding: 3vh 5vw;
+  font: 700 min(4.2vh, 2.7vw) / 1.25 var(--text);
+  text-align: center;
+  background: radial-gradient(120% 120% at 50% 0%, rgb(41 34 104 / 0.97), rgb(12 15 38 / 0.98) 62%);
+}
+.cover h1,
+.cover h2,
+.cover h3,
+.cover p {
+  max-width: 34ch;
+  margin: 0;
+  text-wrap: balance;
+}
+.cover h1 {
+  font: 800 min(11.5vh, 6.6vw) / 1.04 var(--display);
+  letter-spacing: -0.015em;
+}
+.cover h2 {
+  font: 800 min(8.2vh, 4.8vw) / 1.06 var(--display);
+}
+.cover h3 {
+  font: 700 1em/1.2 var(--text);
+  color: var(--gold);
+}
+.lead {
+  max-width: 44ch !important;
+  opacity: 0.92;
+}
+.greeting {
+  padding: 0.3em 1.1em 0.2em;
+  font: 800 min(6vh, 3.6vw) / 1.15 var(--display);
+  color: #1c0b3d;
+  background: var(--gold);
+  border-radius: 999px;
+}
+.ask,
+.more {
+  font-size: 1.12em;
+  color: var(--gold);
+}
+.logo {
+  max-width: 34vw;
+  max-height: 20vh;
+}
+.studio ul,
+.studio ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.packages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.6vh 1.6vw;
+}
+.packages li {
+  display: grid;
+  gap: 0.1em;
+  padding: 0.6em 1.3em 0.5em;
+  background: rgb(255 255 255 / 0.1);
+  border-radius: 0.7em;
+}
+.packages b {
+  font: 800 1.15em/1.15 var(--display);
+}
+.packages span {
+  color: var(--gold);
+}
+
+.boards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4vw;
+  width: min(80vw, 150vh);
+}
+.boards > div {
+  display: grid;
+  align-content: start;
+  gap: 1.4vh;
+}
+.boards ol {
+  display: grid;
+  gap: 1vh;
+}
+.boards li {
+  display: grid;
+  grid-template-columns: 1.4em 1fr auto;
+  align-items: baseline;
+  gap: 0.6em;
+  padding: 0.35em 0.9em 0.25em;
+  text-align: left;
+  background: rgb(255 255 255 / 0.09);
+  border-radius: 0.5em;
+}
+.boards li i {
+  font-style: normal;
+  opacity: 0.75;
+}
+.boards li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boards li b {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3vw;
+  width: min(86vw, 150vh);
+}
+.pictures li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1.6vh;
+}
+.pictures svg {
+  width: min(22vw, 34vh);
+  padding: 1.5vh;
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 1.2vw;
+}
+.pictures circle {
+  fill: var(--gold);
+}
+.pictures path {
+  fill: none;
+  stroke: #f4f6ff;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pictures path.thin {
+  stroke: #19d9ff;
+  stroke-width: 5;
+}
+
+.safe {
+  display: grid;
+  gap: 1.5vh;
+  counter-reset: rule;
+}
+.safe li {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.5em 1.1em 0.4em;
+  text-align: left;
+  background: rgb(255 255 255 / 0.09);
+  border-radius: 0.6em;
+}
+.safe li::before {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  content: '';
+  background: var(--gold);
+  border-radius: 50%;
+}
+.safe.small {
+  font-size: 0.84em;
+}
+
+.moments {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.6vh 1.4vw;
+}
+.moments li {
+  display: grid;
+  justify-items: center;
+  gap: 0.3em;
+  min-width: 9em;
+  padding: 0.7em 1.1em 0.55em;
+  background: rgb(255 255 255 / 0.1);
+  border-radius: 0.7em;
+}
+.moments b {
+  font: 800 1.9em/1 var(--display);
+  color: var(--gold);
+}
+.moments small {
+  font-size: max(0.72em, 2.6vh);
+}
+
+/* ---- Buttons and links. */
+.cover button,
+.other button,
+.staff {
+  padding: 0.5em 1.4em 0.4em;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  background: rgb(255 255 255 / 0.15);
+  border: 0;
+  border-radius: 999px;
+}
+.cover button[data-primary]:not(.card),
+.cover button[aria-pressed='true'] {
+  color: #1c0b3d;
+  background: var(--gold);
+}
+.studio button:focus-visible,
+.studio a:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 4px;
+}
+.cover [data-row] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1.6vh 1.6vw;
+}
+.staff {
+  font-size: 0.8em;
+  opacity: 0.9;
+}
+.stopped .staff[data-primary] {
+  color: #1c0b3d;
+  background: #f4f6ff;
+  opacity: 1;
+}
+
+.choose {
+  gap: 2vh;
+}
+.choose .cards {
+  display: grid;
+  grid-template-columns: repeat(var(--n), min(21vw, 40vh));
+  gap: 2vh 1.5vw;
+}
+.choose .card {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  padding: 0;
+  color: var(--ink);
+  text-align: left;
+  background: #1b1d44;
+  border-radius: 0.6em;
+  opacity: 0.68;
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease;
+}
+.choose .card.bright {
+  opacity: 1;
+  outline: 5px solid var(--gold);
+  outline-offset: 3px;
+  transform: scale(1.03);
+}
+.choose .card:focus-visible {
+  outline: 5px solid #fff;
+}
+.card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+.cards:not([data-many='true']) .card img {
+  aspect-ratio: 4 / 3;
+}
+.card strong {
+  overflow: hidden;
+  padding: 0.5em 0.7em 0.45em;
+  font: 700 min(3.3vh, 2vw) / 1.1 var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card .take {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1vh;
+  background: var(--gold);
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+.comfort {
+  font-size: max(0.72em, 2.7vh);
+}
+.comfort span {
+  opacity: 0.85;
+}
+
+.other {
+  position: absolute;
+  right: var(--menu-room);
+  bottom: 2.4vh;
+  z-index: 6;
+  font: 700 min(3.4vh, 2.1vw) / 1.2 var(--text);
+}
+.other button {
+  background: rgb(18 16 58 / 0.92);
+}
+
+/* The empty game: its name, over its own show. */
+.title {
+  position: absolute;
+  left: 4vw;
+  bottom: 5vh;
+  z-index: 5;
+  display: grid;
+  gap: 1vh;
+  max-width: 62vw;
+  padding: 2.4vh 2.2vw 2vh;
+  font: 700 min(3.7vh, 2.2vw) / 1.25 var(--text);
+  background: rgb(12 15 38 / 0.78);
+  border-radius: 1.2vw;
+}
+.title h1 {
+  margin: 0;
+  font: 800 min(9vh, 5.4vw) / 1 var(--display);
+}
+.title p {
+  margin: 0;
+}
+
+.calm-enter-active,
+.calm-leave-active {
+  transition: opacity 0.5s ease;
+}
+.calm-enter-from,
+.calm-leave-to {
+  opacity: 0;
+}
+/* A stop is there at once. */
+.stopped.calm-enter-active {
+  transition: none;
+}
+.stopped.calm-enter-from {
+  opacity: 1;
+}
+.stopped {
+  z-index: 20;
+  background: #10132e;
+}
+.studio.calm .card,
+.studio.calm .time b {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .choose .card,
+  .time b {
+    transition: none;
+  }
+}

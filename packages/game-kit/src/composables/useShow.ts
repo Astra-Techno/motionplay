@@ -1,5 +1,5 @@
-/** A game page in exhibition mode: whose turn it is, when the next game comes, and the day's numbers. */
-import { computed, ref, shallowRef } from 'vue';
+/** A game page in exhibition or studio mode: whose turn it is, what comes next, and the best scores. */
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import type { SessionPhase, SessionView } from '@mp/motion-core';
 import {
   Director,
@@ -8,28 +8,62 @@ import {
   type DirectorView,
 } from '../exhibition/director';
 import type { ExhibitionSettings } from '../exhibition/settings';
-import { exhibition } from '../exhibition/store';
-import { bestToday, noteGroup, noteRound } from '../exhibition/tally';
+import { exhibition, inStudio } from '../exhibition/store';
+import { noteGroup, noteRound } from '../exhibition/tally';
+import { onRoundReport } from '../game/report';
+import type { GameEntry } from '../game/types';
+import { SHOW_SECONDS } from '../venue/attract';
+import { boardRows, boardsOf, noteBoard, type BoardOf } from '../venue/boards';
 import { groupClock } from '../venue/playClock';
+import { listOf, useStudio, type StudioPage } from '../venue/useStudio';
 
 /** What a game decides by itself in a hall, in place of the organiser's page. */
 export type HallRules = Partial<Pick<ExhibitionSettings, 'sessionMinutes' | 'resetSeconds'>>;
 
-export function useShow(game: string) {
+export function useShow(entry: GameEntry, page: StudioPage) {
+  const game = entry.id;
   const on = exhibition.on;
+  /** Commercial Studio Mode: a game belongs to whoever has a session from the desk. */
+  const studio = inStudio() ? useStudio(entry, page) : null;
   let own: HallRules = {};
   const group = groupClock();
-  const director = new Director(() => ({ ...exhibition, ...own }), group.clock);
+  const director = new Director(
+    () => ({
+      ...exhibition,
+      ...own,
+      // Every slide of the studio is seen before the next game comes.
+      ...(studio && exhibition.demoSeconds
+        ? { demoSeconds: Math.max(exhibition.demoSeconds, SHOW_SECONDS) }
+        : {}),
+    }),
+    group.clock,
+  );
   const view = shallowRef<DirectorView>(director.view());
   /** The organiser stopped everything. */
   const held = ref(false);
-  const best = shallowRef<readonly number[]>(on ? bestToday(game, Date.now()) : []);
+  /** The list of the last round; before the first one here, the one played last today. */
+  let list: BoardOf | null = on ? (boardsOf(game, 'day', Date.now())[0] ?? null) : null;
+  const scores = (): readonly number[] =>
+    list ? boardRows(list, 'day', Date.now()).map((r) => r.score) : [];
+  const best = shallowRef<readonly number[]>(scores());
   /** The last round's place among today's best, and its own score: everybody sees how they did. */
   const place = ref<number | null>(null);
   const lastScore = ref<number | null>(null);
   let lastMs: number | null = null;
   let playingMs = 0;
   let round = -1;
+
+  // The game says what was played and how hard; rounds of another kind stand on another list.
+  const stopReports =
+    on && !studio
+      ? onRoundReport((report) => {
+          if (report.game !== game || report.ended === 'left') return;
+          list = listOf(report);
+          place.value = noteBoard({ ...report, ...list }, '', Date.now()).day;
+          best.value = scores();
+        })
+      : null;
+  onBeforeUnmount(() => stopReports?.());
 
   /** Whatever the director does, the clock, the day's numbers and the screen know it at once. */
   function follow<T>(act: () => T): T {
@@ -44,6 +78,7 @@ export function useShow(game: string) {
 
   return {
     on,
+    studio,
     setRules: (rules: HallRules) => void (own = rules),
     held,
     view,
@@ -54,6 +89,8 @@ export function useShow(game: string) {
     closed: computed(() => held.value || view.value.mode === 'goodbye'),
     /** Nobody can start here now. When the time is over a round that runs may still go on. */
     startClosed(phase: SessionPhase): boolean {
+      if (studio?.startClosed(phase)) return true;
+      if (studio?.busy) return held.value;
       if (held.value || view.value.mode === 'goodbye') return true;
       return on && group.clock.closing && (phase === 'ready' || phase === 'finished');
     },
@@ -65,7 +102,8 @@ export function useShow(game: string) {
       }
       if (!on || !playing) return;
       playingMs += Math.min(Math.max(0, dtMs), 1000);
-      group.tick(dtMs, true);
+      if (studio?.busy) studio.played(dtMs, true);
+      else group.tick(dtMs, true);
     },
     phaseChanged(phase: SessionPhase, before: SessionPhase, score: number): void {
       if (!on) return;
@@ -73,16 +111,20 @@ export function useShow(game: string) {
         place.value = null;
         lastScore.value = null;
       }
-      if (phase === 'playing') follow(() => director.begin());
+      if (phase === 'playing' && !studio?.busy) follow(() => director.begin());
       if (phase !== 'finished') return;
       lastScore.value = score;
-      place.value = noteRound(game, score, playingMs / 1000, Date.now());
-      best.value = bestToday(game, Date.now());
+      noteRound(game, score, playingMs / 1000, Date.now());
     },
     update(input: DirectorInput, nowMs: number): DirectorAction {
       const dt = lastMs === null ? 0 : nowMs - lastMs;
       lastMs = nowMs;
       if (!on || held.value) return 'none';
+      // A session of the desk has its own rules; a walk-up group from before is over.
+      if (studio?.busy) {
+        if (director.view().mode !== 'attract') follow(() => director.restart());
+        return 'none';
+      }
       return follow(() => director.update(input, dt));
     },
     restart(): void {

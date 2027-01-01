@@ -17,6 +17,7 @@ export default defineInfo({
   },
   // The test app made for this game opens with it (.github/workflows/android.yml).
   featured: import.meta.env.VITE_FEATURED === 'ring-rivals',
+  suits: ['noJump', 'noSquat', 'seated', 'slower'],
   cover,
   coverSmall,
 });

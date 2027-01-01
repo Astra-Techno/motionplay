@@ -77,7 +77,8 @@ export class StudioPlay {
   private notedMs = 0;
   private started = false;
   private endedByDesk = false;
-  private finishing = false;
+  /** Ended here. The desk writes that down a moment later; until then it still names the session. */
+  private gone: { readonly id: string; readonly budgetMs: number | null } | null = null;
 
   constructor(
     private readonly clock: StudioClock,
@@ -111,7 +112,10 @@ export class StudioPlay {
 
   /** The desk changed something, or this page is new. */
   sync(desk: DeskNow): StudioChange {
-    const next = desk.session?.state === 'ended' ? null : desk.session;
+    const { gone } = this;
+    const named = desk.session?.state === 'ended' ? null : desk.session;
+    const old = named && gone?.id === named.id && gone.budgetMs === named.budgetMs;
+    const next = old ? null : named;
     if (this.stopped && !desk.stopped) this.reason = this.told = null; // the desk wrote "goes on"
     this.stopped = desk.stopped;
     const was = this.session;
@@ -120,7 +124,6 @@ export class StudioPlay {
       // Ended at the desk. Somebody who played is thanked; nobody is kept for the others.
       const why = desk.session?.id === was.id ? desk.session.endReason : null;
       const thanks = this.playedMs > 0 && why !== 'emergency' && why !== 'moved' && why !== 'left';
-      if (this.finishing) return 'none'; // it was us who ended it
       const thanked = this.now === 'done';
       this.endedByDesk = true;
       this.clock.save();
@@ -132,8 +135,7 @@ export class StudioPlay {
     }
     if (was?.id === next.id && !this.endedByDesk) {
       this.session = next;
-      const more =
-        this.closing && (next.budgetMs === null || next.budgetMs > (was.budgetMs ?? 0));
+      const more = this.closing && (next.budgetMs === null || next.budgetMs > (was.budgetMs ?? 0));
       this.clock.setBudget(next.budgetMs);
       if (!more) return 'none';
       if (this.now === 'done') this.go('play');
@@ -235,11 +237,11 @@ export class StudioPlay {
   finish(why: 'time_up' | 'left'): void {
     const { session } = this;
     if (!session) return;
-    this.finishing = true;
-    if (!this.endedByDesk)
-      this.tell({ kind: 'session_ended', sessionId: session.id, why, playedMs: this.billed() });
-    this.finishing = false;
+    const told = this.endedByDesk;
+    const playedMs = this.billed();
+    this.gone = { id: session.id, budgetMs: session.budgetMs };
     this.clear();
+    if (!told) this.tell({ kind: 'session_ended', sessionId: session.id, why, playedMs });
   }
 
   /** The page goes away: another game, the desk's own page, or the app closes. */

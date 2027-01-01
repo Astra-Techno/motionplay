@@ -23,6 +23,7 @@ export default defineInfo({
   order: 3,
   // Its own test app opens with it (.github/workflows/paint-your-world.yml).
   featured: import.meta.env.VITE_FEATURED === 'paint-your-world',
+  suits: ['noJump', 'noSquat', 'seated', 'slower'],
   cover,
   coverSmall,
 });

@@ -81,6 +81,11 @@ export interface GameInfo {
   readonly players?: PlayerRecordsInfo;
   /** The shared words for how hard, as far as this game knows them (see `game.style`). */
   readonly levels?: readonly PlayLevel[];
+  /**
+   * What it can do without and still be the whole game: no jump, no squat, on a chair, at a calmer
+   * pace. A studio leaves a game out for a visitor whose wish is not on this list.
+   */
+  readonly suits?: readonly ('noJump' | 'noSquat' | 'seated' | 'slower')[];
   /** The menu opens with this game. */
   readonly featured?: boolean;
 }
