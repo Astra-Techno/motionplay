@@ -61,13 +61,18 @@ Upload `assets/` first and the pages last: then nobody gets a page whose files a
    | Secret | `HOSTING_FTP_USER` | the cPanel user name (its FTP starts in the home folder, which is needed) |
    | Secret | `HOSTING_FTP_PASSWORD` | its password |
    | Variable | `HOSTING_FTP_HOST` | the hosting's own server name, such as `peace.herosite.pro`. Not movenwow.com: the certificate would not fit |
-   | Variable | `HOSTING_PUBLIC_DIR` | only if the website is not in `public_html` |
+   | Variable | `HOSTING_PUBLIC_DIR` | the folder of movenwow.com, from the home folder: `public_html/movenwow` |
+   | Variable | `HOSTING_PRIVATE_DIR` | the private folder, outside `public_html`: `movenwow/site-private` |
+
+   Without both folders it stops: other websites live on the same hosting, so it never guesses.
 
 4. **First run:** Actions, "Deploy website", Run workflow. Then make `config.php` and the dashboard:
    `server/README.md`, part 2, steps 2, 4, 6, 7 and 8.
 
 Good to know:
 
+- `config.php` belongs into the private folder, here `/home/YOU/movenwow/site-private/`. The script writes
+  `site-private-is-here.php` into the public folder, so that the website finds it.
 - It deletes nothing on the hosting. A page that was taken out of the website has to be deleted there by hand.
 - A step of the tables still waits for the button in the dashboard. Export the database before you press it.
 - It builds with `site.config.ts`. Settings changed in the dashboard reach titles and link previews only when they

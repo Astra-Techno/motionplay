@@ -27,6 +27,9 @@ concurrency:
 
 env:
   SITE: https://movenwow.com
+  # Both from the home folder of the hosting, without a slash in front.
+  PUBLIC_DIR: ${{ vars.HOSTING_PUBLIC_DIR }}
+  PRIVATE_DIR: ${{ vars.HOSTING_PRIVATE_DIR }}
 
 jobs:
   deploy:
@@ -47,6 +50,13 @@ jobs:
             echo "::error::HOSTING_FTP_USER or HOSTING_FTP_PASSWORD is missing (Settings > Secrets and variables > Actions)."
             exit 1
           fi
+          # No folder is guessed: other websites live on the same hosting.
+          for dir in "$PUBLIC_DIR" "$PRIVATE_DIR"; do
+            if ! [[ "$dir" =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$ ]]; then
+              echo "::error::HOSTING_PUBLIC_DIR or HOSTING_PRIVATE_DIR is missing or not like public_html/movenwow."
+              exit 1
+            fi
+          done
           if ! curl -sS --retry 3 --max-time 30 -o /dev/null "$SITE/"; then
             echo "::error::$SITE has no valid certificate yet. Turn on SSL in the hosting panel, then run this again."
             exit 1
@@ -75,7 +85,6 @@ jobs:
           FTP_HOST: ${{ vars.HOSTING_FTP_HOST }}
           FTP_USER: ${{ secrets.HOSTING_FTP_USER }}
           LFTP_PASSWORD: ${{ secrets.HOSTING_FTP_PASSWORD }}
-          PUBLIC_DIR: ${{ vars.HOSTING_PUBLIC_DIR || 'public_html' }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
           hosting() {
@@ -99,11 +108,16 @@ jobs:
             sed -n '/^# php -- BEGIN cPanel/,/^# php -- END cPanel/p' ../before/.htaccess >> public/.htaccess
           fi
 
+          # Tells the website where its private folder is (server/public/find.php): up to the home folder, then down.
+          steps=$(tr '/' '\n' <<< "$PUBLIC_DIR" | wc -l)
+          echo "<?php return dirname(__DIR__, $steps) . '/$PRIVATE_DIR';" > public/site-private-is-here.php
+
           # Nothing is ever deleted on the hosting, and config.php is not in the package.
           # The pages go last: nobody gets a page whose files are not there yet. Files in assets/
           # carry a code of their content in their name, so the same name and size is the same file.
           hosting "
-            mirror -R --no-perms --overwrite --transfer-all site-private site-private
+            mkdir -p -f \"$PRIVATE_DIR\" || echo The private folder is there already.
+            mirror -R --no-perms --overwrite --transfer-all site-private \"$PRIVATE_DIR\"
             mirror -R --no-perms --overwrite --ignore-time --parallel=4 public/assets \"$PUBLIC_DIR/assets\"
             mirror -R --no-perms --overwrite --transfer-all --parallel=4 --exclude ^assets/ public \"$PUBLIC_DIR\""
 
@@ -115,7 +129,7 @@ jobs:
             echo "::error::$SITE does not show the page that was just uploaded. Is HOSTING_PUBLIC_DIR the right folder?"
             exit 1
           fi
-          for private in find.php .htaccess site-private/config.php; do
+          for private in find.php site-private-is-here.php .htaccess site-private/config.php; do
             code=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$SITE/$private")
             case "$code" in
               403 | 404) ;;
