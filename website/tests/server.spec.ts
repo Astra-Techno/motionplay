@@ -138,6 +138,30 @@ test('the weekly challenge asks the server', async ({ page }) => {
   expect(answers[0]).toBe(200);
 });
 
+test('accounts show only when config.php opens them', async ({ page, request }) => {
+  const said = (await (await request.get(server + '/api/settings')).json()) as {
+    accounts?: { on: boolean };
+  };
+  const faults: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && faults.push(m.text()));
+  await page.goto(server + '/account/');
+  if (!said.accounts?.on) {
+    await expect(page.getByTestId('account-off')).toBeVisible();
+    await expect(page.locator('a[href*="/account/"]')).toHaveCount(0);
+    expect((await request.get(server + '/api/v1/config')).status()).toBe(503);
+    expect(faults).toEqual([]);
+    return;
+  }
+  await expect(page.getByTestId('sign-in')).toBeVisible();
+  // Nobody is signed in: the two refusals that say so are the only ones.
+  await expect(page.getByTestId('sign-in-form')).toBeVisible();
+  expect(faults.filter((f) => !f.includes('401'))).toEqual([]);
+  await page.locator('#account-email').fill('nobody@example.com');
+  await page.getByTestId('send-code').click();
+  // With mail a code is on its way; without it the page says so.
+  await expect(page.locator('#account-code, #account-email-fault').first()).toBeVisible();
+});
+
 test('private parts stay shut, and other sites cannot send', async ({ request }) => {
   for (const p of ['/find.php', '/.htaccess', '/site-private/config.php', '/assets/'])
     expect([403, 404]).toContain((await request.get(server + p)).status());

@@ -1,5 +1,5 @@
 /** The brand, contact and other settings: baked in by the build, then freshened by the server. */
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 import { site } from '../site.config';
 import type { Lang, Local } from './i18n';
 
@@ -27,6 +27,8 @@ export interface SiteSettings {
   seo: { title: Local<string>; about: Local<string>; google: string };
   packages: Partial<Record<'station' | 'arena' | 'mega', Record<string, string>>>;
   clips: { file: string; poster: string; words: Local<string> }[];
+  /** Only the running server says that accounts are open: a built page never does. */
+  accounts: { on: boolean };
 }
 
 type Plain = Record<string, unknown>;
@@ -90,20 +92,31 @@ export function safe(s: SiteSettings): SiteSettings {
 }
 
 /** What the dashboard gave for this build (tools/build.mjs --settings), over site.config.ts. */
-const baked = (): SiteSettings => layOver(structuredClone(site), __SETTINGS__);
+const baked = (): SiteSettings => ({
+  ...layOver(structuredClone(site), __SETTINGS__),
+  accounts: { on: false },
+});
 
 export const settings: SiteSettings = reactive(safe(baked()));
+
+/** Whether the server has been asked yet, and whether it answered. */
+export const heard = ref<'asking' | 'yes' | 'no'>(__PRIVATE__ ? 'yes' : 'asking');
 
 /** Asks the server once. Without an answer the baked values stay, silently. */
 export async function freshen(): Promise<void> {
   if (__PRIVATE__) return;
+  heard.value = 'asking';
+  let answered = false;
   try {
     const answer = await fetch('/api/settings', { headers: { Accept: 'application/json' } });
     if (!answer.ok || !answer.headers.get('content-type')?.includes('json')) return;
     Object.assign(settings, safe(layOver(baked(), await answer.json())));
     paint();
+    answered = true;
   } catch {
     /* No server, or offline. */
+  } finally {
+    heard.value = answered ? 'yes' : 'no';
   }
 }
 /** Brand colours from the settings, over those in style.css. */

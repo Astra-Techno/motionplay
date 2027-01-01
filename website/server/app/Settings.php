@@ -119,6 +119,10 @@ final class Settings
         if (!isset($out['download']['url'])) {
             unset($out['download']);
         }
+        // The one thing from config.php: only then does the website show a way to sign in.
+        if (Config::get('accounts.on', false)) {
+            $out['accounts'] = ['on' => true];
+        }
         return (object) $out;
     }
 

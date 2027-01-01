@@ -19,6 +19,16 @@ export const companyMeta: Local<Metas> = {
       about:
         'Preview build of the Android app: what you need, how to install it on a TV and a phone, and how to connect the phone as the camera.',
     },
+    '/account/': {
+      title: 'Your account',
+      about:
+        'Sign in to see your players, devices and choices, or to download your data. All games can be played without an account.',
+    },
+    '/account/delete/': {
+      title: 'Delete your account',
+      about:
+        'How to delete a {brand} account, also without the app: what is deleted at once, what may stay and why, and the deletion itself with a code by email.',
+    },
     '/privacy/': {
       title: 'Privacy policy',
       about:
@@ -55,6 +65,16 @@ export const companyMeta: Local<Metas> = {
       title: 'டிவிக்கும் ஃபோனுக்குமான Android செயலி',
       about:
         'Android செயலியின் முன்னோட்டப் பதிப்பு: என்ன தேவை, டிவியிலும் ஃபோனிலும் எப்படி நிறுவுவது, ஃபோனைக் கேமராவாக எப்படி இணைப்பது.',
+    },
+    '/account/': {
+      title: 'உங்கள் கணக்கு',
+      about:
+        'விளையாடுபவர்கள், சாதனங்கள், உங்கள் தேர்வுகளைப் பார்க்கவும் உங்கள் தரவைப் பதிவிறக்கவும் உள்நுழையுங்கள். எல்லா விளையாட்டுகளையும் கணக்கு இல்லாமலே விளையாடலாம்.',
+    },
+    '/account/delete/': {
+      title: 'உங்கள் கணக்கை நீக்க',
+      about:
+        'செயலி இல்லாமலும் {brand} கணக்கை நீக்குவது எப்படி: உடனே நீக்கப்படுபவை, எது இருக்கும், ஏன்; மின்னஞ்சலில் வரும் குறியீட்டால் இங்கேயே நீக்கலாம்.',
     },
     '/privacy/': {
       title: 'தனியுரிமைக் கொள்கை',

@@ -96,6 +96,7 @@ interface HomeText {
     liveText: string;
     all: string;
     app: string;
+    free: string;
     version: string;
   };
   readonly partners: {
@@ -321,6 +322,7 @@ export const home: Local<HomeText> = {
       liveText: 'Needs a computer or phone with a camera.',
       all: 'More live demonstrations',
       app: 'Download the Android app',
+      free: 'All games are free to play. No card and no account needed.',
       version: 'Version',
     },
     partners: {
@@ -563,6 +565,7 @@ export const home: Local<HomeText> = {
       liveText: 'கேமரா உள்ள கணினி அல்லது ஃபோன் தேவை.',
       all: 'மேலும் நேரடி டெமோக்கள்',
       app: 'Android செயலியைப் பதிவிறக்க',
+      free: 'எல்லா விளையாட்டுகளையும் இலவசமாக விளையாடலாம். கார்டோ கணக்கோ தேவையில்லை.',
       version: 'பதிப்பு',
     },
     partners: {

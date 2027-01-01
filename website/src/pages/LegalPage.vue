@@ -122,7 +122,9 @@ const print = () => window.print();
                 }}</span>
               </div>
               <p v-else-if="'go' in b">
-                <RouterLink class="link" :to="to(b.go)">{{ b.text }}</RouterLink>
+                <RouterLink v-if="!b.account || settings.accounts.on" class="link" :to="to(b.go)">{{
+                  b.text
+                }}</RouterLink>
               </p>
               <p v-else-if="'reach' in b" class="reach">
                 <a

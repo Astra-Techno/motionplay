@@ -10,6 +10,8 @@ import { solutionTexts } from './content/solution';
 import { experienceIds, experiencePath } from './experiences';
 import { inLang, langs } from './i18n';
 import {
+  accountPath,
+  deletePath,
   demoIds,
   demoPath,
   paintPath,
@@ -76,6 +78,12 @@ const pages: readonly Page[] = [
     name: 'legal',
     component: () => import('./pages/LegalPage.vue'),
   },
+  { path: accountPath, name: 'account', component: () => import('./pages/AccountPage.vue') },
+  {
+    path: deletePath,
+    name: 'account-delete',
+    component: () => import('./pages/DeleteAccountPage.vue'),
+  },
   {
     path: '/demos/dance/',
     name: 'demo-dance',
@@ -133,6 +141,8 @@ export const addresses: readonly string[] = [
   '/camera-privacy/',
   '/terms/',
   '/safety/',
+  accountPath,
+  deletePath,
   ...demoIds.map(demoPath),
 ];
 

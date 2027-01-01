@@ -35,6 +35,8 @@
   well on slow phones; there is a way without the camera for each.
 - **Settings from the dashboard** change what pages show at once; titles, link previews and the search
   description change with the next build.
+- **Accounts:** the pages were written against the contract and a played server. Not tried: a real mailbox, Google's own
+  sign-in, password managers and phones that fill in a code. The email address of an account cannot be changed on the page.
 - **Dashboard:** English only, no second step at sign-in yet.
 - **Old browsers:** made for browsers from about 2023 on.
 

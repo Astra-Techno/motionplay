@@ -53,9 +53,9 @@ Session answer: `{isNew, customer, tokens?}`. `customer` as in `GET /account`.
 | `PATCH /account/devices/{id}` `{name}` | `{device}` |
 | `DELETE /account/devices/{id}` | signs that device out and takes it off the list |
 | `GET /account/history` | the last 50 security events `items:[{what,words,at}]` |
-| `GET /account/export` | everything kept about this customer |
-| `POST /account/delete/request` | sends a code to the account's address: as `/auth/email/request` |
-| `DELETE /account` `{challenge, code}` | `{deleted:true}`. Gone at once: see [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md). |
+| `GET /account/export` | `{export:{...}}`: everything kept about this customer |
+| `POST /account/delete/request` `{lang?, email?}` | sends a code to the account's address: as `/auth/email/request`. For somebody who is not signed in and no longer has the app, `email` says which address; the answer is the same whether it has an account or not. Without a session and without `email`: `401 sign_in`. |
+| `DELETE /account` `{challenge, code}` | `{deleted:true}`. Gone at once: see [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md). A code that was asked for with `email` is the proof by itself, without a session: `404 not_found` when the address has no account (only who can read that mailbox learns it), `403 suspended`. |
 
 ## Players of the family
 
