@@ -532,7 +532,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
 
   function view(): StationView {
     const l = live();
-    const { sessions: _, ...own } = state.value;
+    const own = state.value;
     const s = session();
     const names = games();
     const offered = settings.games.length

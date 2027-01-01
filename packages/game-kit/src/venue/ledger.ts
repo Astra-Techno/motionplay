@@ -160,8 +160,18 @@ export function apply(ledger: Ledger, event: DeskEvent): boolean {
       });
     }
     case 'round_played': {
-      const { kind: _, by: __, ...round } = event;
-      ledger.rounds.push(round);
+      const { sessionId, game, mode, level, score, seconds, ended, alias } = event;
+      ledger.rounds.push({
+        ...line,
+        sessionId,
+        game,
+        mode,
+        level,
+        score,
+        seconds,
+        ended,
+        alias,
+      });
       const s = event.sessionId === null ? undefined : ledger.sessions.get(event.sessionId);
       if (s && event.ended !== 'practice')
         edit(s.id, {
@@ -171,16 +181,16 @@ export function apply(ledger: Ledger, event: DeskEvent): boolean {
       return true;
     }
     case 'interruption': {
-      const { kind: _, by: __, ...rest } = event;
-      ledger.interruptions.push(rest);
+      const { sessionId, what, ms } = event;
+      ledger.interruptions.push({ ...line, sessionId, what, ms });
       const s = event.sessionId === null ? undefined : ledger.sessions.get(event.sessionId);
       if (s && (event.what === 'player_lost' || event.what === 'camera'))
         edit(s.id, { interruptions: s.interruptions + 1 });
       return true;
     }
     case 'performance': {
-      const { kind: _, by: __, ...rest } = event;
-      ledger.performance.push(rest);
+      const { game, renderFps, readingsPerSecond, latencyMs } = event;
+      ledger.performance.push({ ...line, game, renderFps, readingsPerSecond, latencyMs });
       return true;
     }
     case 'emergency':
