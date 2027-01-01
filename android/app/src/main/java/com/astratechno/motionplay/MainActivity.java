@@ -2,8 +2,11 @@ package com.astratechno.motionplay;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -28,6 +31,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -38,6 +42,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
@@ -86,13 +91,34 @@ public class MainActivity extends ComponentActivity
     static final String ORIGIN = "https://" + HOST;
     private static final String TAG = "MotionPlay";
 
+    /** What the page may ask of this app; told to it in the answer to its hello. */
+    private static final String[] CAN = {"say", "listen", "hush", "linkStart", "linkState",
+            "linkRelease", "tvCamera", "photo", "start", "stop", "warm", "busy", "bat", "people",
+            "view", "save", "store", "update", "report"};
+
+    private FrameLayout root;
+    /** Null while the games can't be shown: a notice stands in its place. */
     private WebView web;
+    private NoticePanel notice;
+    private final RestartGuard restarts = new RestartGuard();
+    /** The page's path in the app, as the player sees it now. */
+    private String path = "/";
+    /** Where the page was when Android stopped it, until the new one has been told; or null. */
+    private String restartedAt;
+    private boolean restartedByCrash;
+    /** The drawing part was stopped while the app was in the background: show it on return. */
+    private boolean webOwed;
+    private boolean inFront;
     /** The test numbers (hidden by default) and, on a device with a camera, its two buttons. */
     private TextView overlay;
     private LinearLayout overlayBox;
     private View cameraButtons;
     private static final String PREFS = "motionplay";
     private static final String SHOW_STATS = "showStats";
+    // Kept for when Android closes the app in the background.
+    private static final String CAMERA_MODE = "cameraMode";
+    private static final String TV_HOST = "tvHost";
+    private static final String TV_PORT = "tvPort";
     private boolean statsShown;
     private PoseTracker tracker;
     private Voice voice;
@@ -108,6 +134,8 @@ public class MainActivity extends ComponentActivity
     private volatile boolean startWanted;
     /** The page's game follows a bat: this device's camera, or the phone's, looks for it. */
     private boolean batWanted;
+    /** How many people the page's game looks for. */
+    private int peopleWanted = PoseTracker.NUM_POSES;
     /** The page shows a small picture of this device's camera. */
     private boolean viewWanted;
     private int viewSide;
@@ -116,6 +144,7 @@ public class MainActivity extends ComponentActivity
     private ValueCallback<Uri[]> fileWanted;
     private ClipSaver clips;
     private Updater updater;
+    private NativeStore store;
 
     /** A phone that lies flat cannot see the player: the page says so. Main thread. */
     private final FlatCheck flatCheck = new FlatCheck();
@@ -134,10 +163,16 @@ public class MainActivity extends ComponentActivity
 
     // TV side: a phone as the camera.
     private PhoneCameraHost host;
+    /** This device waits for a phone whenever the app is on the screen. */
+    private boolean hostWanted;
+    private Pairings phones;
     private WifiManager.MulticastLock multicastLock;
     private String phoneNote = "";
     // Phone side: camera mode for a TV.
     private TvCameraSender sender;
+    private Pairings tvs;
+    /** What the TV wants of this phone now, LinkProtocol.WISH_*. */
+    private int tvWishes;
     private volatile boolean cameraMode;
     private CameraPanel cameraPanel;
     /** Whether the phone's camera really works, for the camera screen. */
@@ -164,7 +199,8 @@ public class MainActivity extends ComponentActivity
                     cameraDenied();
                 } else {
                     sendStatus(PoseJson.status("error", "permission_denied",
-                            "MotionPlay needs the camera to see your moves.", null));
+                            BuildConfig.PRODUCT_NAME + " needs the camera to see your moves.",
+                            null));
                 }
             });
 
@@ -188,7 +224,6 @@ public class MainActivity extends ComponentActivity
                 else voice.listenDenied(id);
             });
 
-    @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -197,17 +232,119 @@ public class MainActivity extends ComponentActivity
         voice = new Voice(this, main, this::sendToPage);
         clips = new ClipSaver(this, this::sendToPage);
         updater = new Updater(this, main, this::sendToPage);
+        store = new NativeStore(this);
+        phones = pairings("phones");
+        tvs = pairings("tvs");
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
-        web = new WebView(this);
-        root.addView(web, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         buildOverlay(root);
         buildCameraPanel(root);
         setContentView(root);
         hideSystemBars();
 
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (cameraMode) leaveCameraMode();
+                else if (web != null && web.canGoBack()) web.goBack();
+                else finish();
+            }
+        });
+
+        if (canShowWeb()) {
+            buildWeb();
+            // Android may have closed the app before it could keep the page: then from the start.
+            if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) {
+                web.loadUrl(ORIGIN + "/");
+            }
+        }
+        main.postDelayed(this::refreshOverlay, 500);
+
+        // A TV has no camera: be ready for a phone right away, so a phone can find it.
+        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+            hostWanted = true; // from onStart on
+        }
+        if (savedInstanceState == null) handleIntent(getIntent());
+        else comeBackAsCamera(savedInstanceState);
+    }
+
+    private Pairings pairings(String kind) {
+        SharedPreferences prefs = getSharedPreferences("motionplay-link", MODE_PRIVATE);
+        return new Pairings(new Pairings.Store() {
+            @Override
+            public String read() {
+                return prefs.getString(kind, null);
+            }
+
+            @SuppressLint("ApplySharedPref") // a TV box may be unplugged the next moment
+            @Override
+            public void write(String text) {
+                prefs.edit().putString(kind, text).commit();
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- the games' web view
+
+    /** False, with a notice on the screen, when this device can't show the games. */
+    private boolean canShowWeb() {
+        String agent = null;
+        boolean bridge = false;
+        try {
+            agent = WebSettings.getDefaultUserAgent(this); // throws without a WebView
+            bridge = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER);
+        } catch (Throwable e) {
+            Log.e(TAG, "no WebView", e);
+        }
+        String problem = WebViewCheck.problem(agent, bridge);
+        if (problem == null) return true;
+        showNotice(new NoticePanel(this, "The games can't start on this device yet",
+                WebViewCheck.words(problem, WebViewCheck.version(agent), BuildConfig.PRODUCT_NAME))
+                .button("Update", this::openWebViewUpdate)
+                .button("Try again", this::recreate));
+        return false;
+    }
+
+    private void openWebViewUpdate() {
+        String id = "com.google.android.webview";
+        try {
+            PackageInfo now = WebViewCompat.getCurrentWebViewPackage(this);
+            if (now != null) id = now.packageName;
+        } catch (Throwable e) {
+            Log.w(TAG, "which WebView?", e);
+        }
+        for (String address : new String[] {"market://details?id=" + id,
+                "https://play.google.com/store/apps/details?id=" + id}) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
+                return;
+            } catch (Exception e) {
+                Log.w(TAG, "can't open " + address, e);
+            }
+        }
+        Toast.makeText(this, "There is no app store on this device.", Toast.LENGTH_LONG).show();
+    }
+
+    /** Under the overlay and the camera screen. */
+    private void showNotice(NoticePanel panel) {
+        hideNotice();
+        notice = panel;
+        root.addView(panel, 0, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private void hideNotice() {
+        if (notice != null) root.removeView(notice);
+        notice = null;
+    }
+
+    /** Main thread. A new web view under everything else, with nothing loaded yet. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private void buildWeb() {
+        web = new WebView(this);
+        root.addView(web, 0, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true); // chrome://inspect on a computer
         }
@@ -240,6 +377,20 @@ public class MainActivity extends ComponentActivity
                 }
                 return true;
             }
+
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                Uri u = url == null ? null : Uri.parse(url);
+                if (view == web && u != null && HOST.equals(u.getHost()) && u.getPath() != null) {
+                    path = u.getPath();
+                }
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                webGone(view, detail.didCrash());
+                return true; // the app stays; without this Android would close it
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -267,31 +418,77 @@ public class MainActivity extends ComponentActivity
                 return true;
             }
         });
-
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            WebViewCompat.addWebMessageListener(web, "MotionPlayNative",
-                    Collections.singleton(ORIGIN), this::onPageMessage);
+        // canShowWeb() made sure that this WebView has it.
+        WebViewCompat.addWebMessageListener(web, "MotionPlayNative",
+                Collections.singleton(ORIGIN), this::onPageMessage);
+        if (cameraMode) {
+            web.onPause();
+            web.setVisibility(View.INVISIBLE);
         } else {
-            Log.e(TAG, "This WebView is too old for native tracking; update Android System WebView.");
+            web.requestFocus();
         }
+    }
 
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (cameraMode) leaveCameraMode();
-                else if (web.canGoBack()) web.goBack();
-                else finish();
-            }
-        });
+    /**
+     * Main thread. Android stopped the part that draws the games: no memory left, or a crash in
+     * the graphics driver. The app goes on: a new web view, the page again, and the page is told.
+     */
+    private void webGone(WebView view, boolean crashed) {
+        Log.e(TAG, "the web view's process " + (crashed ? "crashed" : "was stopped") + " at " + path);
+        if (view != web) { // one already replaced
+            view.destroy();
+            return;
+        }
+        page = null;
+        pendingPose.set(null);
+        fileWanted = null;
+        root.removeView(view);
+        view.destroy();
+        web = null;
+        voice.hush();
+        startWanted = false;
+        viewWanted = false;
+        batWanted = false;
+        peopleWanted = PoseTracker.NUM_POSES;
+        followTilt();
+        if (!cameraMode) {
+            tracker.showView(false);
+            tracker.followBat(false);
+            tracker.stop();
+        }
+        if (host != null) {
+            host.wantBat(false);
+            host.wantRest(true);
+        }
+        restartedAt = path;
+        restartedByCrash = crashed;
+        switch (restarts.ended(SystemClock.elapsedRealtime())) {
+            case WAIT:
+                showNotice(new NoticePanel(this, "The games stopped",
+                        "This device may be short of memory. Close other apps, or switch the "
+                                + "device off and on, then start again.")
+                        .button("Start again", () -> {
+                            restarts.again();
+                            path = "/";
+                            showWebAgain();
+                        }));
+                break;
+            case START_PAGE:
+                path = "/";
+                main.post(this::showWebAgain);
+                break;
+            default:
+                main.post(this::showWebAgain);
+        }
+    }
 
-        if (savedInstanceState == null) web.loadUrl(ORIGIN + "/");
-        else web.restoreState(savedInstanceState);
-        web.requestFocus();
-        main.postDelayed(this::refreshOverlay, 500);
-
-        // A TV has no camera: be ready for a phone right away, so a phone can find it.
-        if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) startHost();
-        handleIntent(getIntent());
+    private void showWebAgain() {
+        if (web != null) return;
+        webOwed = !inFront;
+        if (webOwed) return; // in the background the memory is better left to others
+        hideNotice();
+        buildWeb();
+        web.loadUrl(ORIGIN + path);
     }
 
     @Override
@@ -301,7 +498,11 @@ public class MainActivity extends ComponentActivity
         handleIntent(intent);
     }
 
-    /** motionplay://link?h=192.168.1.23&p=47821 from the TV's QR code page: camera mode. */
+    /**
+     * motionplay://link?h=192.168.1.23&p=47821&k=SECRET from the TV's QR code page: camera mode.
+     * Any page on the web can open such an address, so one without the secret connects only to a
+     * TV this phone knows; an older TV's (no secret) is asked about first.
+     */
     private void handleIntent(Intent intent) {
         Uri data = intent == null ? null : intent.getData();
         if (data == null || !LinkPage.SCHEME.equals(data.getScheme())
@@ -313,24 +514,72 @@ public class MainActivity extends ComponentActivity
         } catch (NumberFormatException e) {
             p = 0;
         }
-        if (LinkPage.isPrivateIpv4(h) && LinkPage.validPort(p)) enterCameraMode(h, p);
-        else enterCameraMode(null, 0);
+        if (!LinkPage.isPrivateIpv4(h) || !LinkPage.validPort(p)) {
+            enterCameraMode();
+            return;
+        }
+        // Opened again from the list of recent apps: that code was used up long ago.
+        boolean old = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        String secret = old ? null : data.getQueryParameter("k");
+        if (secret != null || old || !BuildConfig.LINK_V1) {
+            connectTo(h, p, secret);
+            return;
+        }
+        int port = p;
+        new AlertDialog.Builder(this)
+                .setMessage("Use this phone as the camera for the TV at " + h + "?")
+                .setPositiveButton("Yes", (d, w) -> connectTo(h, port, null))
+                .setNegativeButton("No", null)
+                .show();
+    }
+
+    /** Android closed the app while this phone was a TV's camera: on with it. */
+    private void comeBackAsCamera(Bundle saved) {
+        if (!saved.getBoolean(CAMERA_MODE)) return;
+        String h = saved.getString(TV_HOST);
+        int p = saved.getInt(TV_PORT);
+        if (LinkPage.isPrivateIpv4(h) && LinkPage.validPort(p)) connectTo(h, p, null);
+        else enterCameraMode();
     }
 
     @Override
     protected void onSaveInstanceState(@NonNull Bundle out) {
         super.onSaveInstanceState(out);
-        web.saveState(out);
+        if (web != null) web.saveState(out);
+        out.putBoolean(CAMERA_MODE, cameraMode);
+        TvCameraSender s = sender;
+        if (s != null) {
+            out.putString(TV_HOST, s.goalHost());
+            out.putInt(TV_PORT, s.goalPort());
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (hostWanted) {
+            startHost();
+            sendLinkState();
+        }
+    }
+
+    /** In standby or behind another app this device needs no phone: nothing stays open. */
+    @Override
+    protected void onStop() {
+        stopHost();
+        super.onStop();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        inFront = true;
         hideSystemBars();
+        if (webOwed) showWebAgain();
         tracker.health.paused(false);
         updater.resumed(startWanted || cameraMode);
         if (!cameraMode) {
-            web.onResume();
+            if (web != null) web.onResume();
             return;
         }
         // Back from another app or the settings: the camera opens again, or is now allowed.
@@ -347,9 +596,10 @@ public class MainActivity extends ComponentActivity
 
     @Override
     protected void onPause() {
+        inFront = false;
         voice.hush();
         tracker.health.paused(true); // Android closes the camera: a TV that waits for it is told
-        web.onPause();
+        if (web != null) web.onPause();
         super.onPause();
     }
 
@@ -357,19 +607,20 @@ public class MainActivity extends ComponentActivity
     protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
         startWanted = false;
+        page = null;
         followTilt();
         stopSender();
-        if (host != null) {
-            PhoneCameraHost h = host;
-            host = null;
-            new Thread(h::stop).start(); // says goodbye to the phone off the main thread
-        }
-        if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
+        stopHost();
         tracker.release();
         voice.release();
         clips.release();
         updater.release();
-        web.destroy();
+        store.release();
+        if (web != null) {
+            root.removeView(web);
+            web.destroy();
+            web = null;
+        }
         super.onDestroy();
     }
 
@@ -385,6 +636,10 @@ public class MainActivity extends ComponentActivity
             switch (m.optString("t")) {
                 case "hello":
                     page = reply; // one answer channel per loaded page
+                    sendToPage(PoseJson.app(getPackageName(), BuildConfig.PRODUCT_NAME,
+                            BuildConfig.BUILD, BuildConfig.COMMERCIAL, CAN, restartedAt,
+                            restartedByCrash, restarts.total()));
+                    restartedAt = null;
                     voice.announce();
                     break;
                 case "say":
@@ -401,15 +656,22 @@ public class MainActivity extends ComponentActivity
                     break;
                 case "linkStart":
                     page = reply;
+                    hostWanted = true;
                     startHost();
                     sendLinkState();
+                    break;
+                case "linkRelease":
+                    page = reply;
+                    if (host != null) host.release();
+                    phoneNote = "";
+                    sendLinkState(); // with a new code
                     break;
                 case "linkState":
                     page = reply;
                     sendLinkState(); // only when this device waits for a phone
                     break;
                 case "tvCamera":
-                    enterCameraMode(null, 0);
+                    enterCameraMode();
                     break;
                 case "photo":
                     page = reply;
@@ -420,7 +682,11 @@ public class MainActivity extends ComponentActivity
                     page = reply;
                     startWanted = true;
                     updater.pause(); // the Wi-Fi may carry the phone's moves now
+                    if (host != null) host.wantRest(false);
                     if (cameraMode) break; // the camera works for the TV now
+                    // Each game begins with everybody; a slow device may ask for fewer later.
+                    peopleWanted = PoseTracker.NUM_POSES;
+                    tracker.lookFor(peopleWanted);
                     if (usingPhone()) {
                         tracker.stop();
                         sendStatus(PoseJson.status("running", null, null, "phone"));
@@ -444,7 +710,8 @@ public class MainActivity extends ComponentActivity
                     if (host != null) host.wantBat(batWanted);
                     break;
                 case "people":
-                    if (!cameraMode) tracker.lookFor(m.optInt("max", PoseTracker.NUM_POSES));
+                    peopleWanted = m.optInt("max", PoseTracker.NUM_POSES);
+                    if (!cameraMode) tracker.lookFor(peopleWanted);
                     break;
                 case "view":
                     page = reply;
@@ -458,12 +725,17 @@ public class MainActivity extends ComponentActivity
                     viewWanted = false;
                     tracker.showView(false);
                     followTilt();
+                    if (host != null) host.wantRest(true);
                     if (!cameraMode) tracker.stop();
                     break;
                 case "save":
                     page = reply;
                     clips.part(m.optInt("id"), m.optInt("part"), m.optString("data"),
                             m.optBoolean("last"), m.optString("name"), m.optString("mime"));
+                    break;
+                case "store":
+                    page = reply;
+                    store(m);
                     break;
                 case "update":
                     page = reply;
@@ -483,6 +755,14 @@ public class MainActivity extends ComponentActivity
         } catch (Exception e) {
             Log.w(TAG, "bad page message", e);
         }
+    }
+
+    /** The app's own storage, for the page (see StoreRules for what it may). */
+    private void store(JSONObject m) {
+        int id = m.optInt("id");
+        store.ask(m.optString("op"), m.optString("ns"), m.isNull("key") ? null : m.optString("key"),
+                m.isNull("value") ? null : m.optString("value"), true,
+                (ok, value, code) -> sendToPage(PoseJson.stored(id, ok, value, code)));
     }
 
     /** Listens to how the phone lies only while a game uses this device's own camera. */
@@ -510,6 +790,10 @@ public class MainActivity extends ComponentActivity
     private void startTracking() {
         if (cameraAllowed()) {
             tracker.start();
+        } else if (!cameraMode && !PoseTracker.cameraThere(this)) {
+            // A TV that waits for a phone: there is nothing to allow.
+            sendStatus(PoseJson.status("error", "no_camera",
+                    "This device has no camera the app can use.", null));
         } else {
             if (cameraMode) cameraHealth.denied(); // until they tap Allow
             cameraPermission.launch(Manifest.permission.CAMERA);
@@ -595,9 +879,11 @@ public class MainActivity extends ComponentActivity
     private void startHost() {
         if (host != null && host.isRunning()) return;
         String cameraApp = getString(R.string.camera_app_id);
-        host = new PhoneCameraHost(
-                deviceName(), cameraApp.isEmpty() ? getPackageName() : cameraApp, this);
+        LinkPage.App app = new LinkPage.App(BuildConfig.PRODUCT_NAME,
+                cameraApp.isEmpty() ? getPackageName() : cameraApp, BuildConfig.CAMERA_APK_URL);
+        host = new PhoneCameraHost(deviceName(), app, phones, BuildConfig.LINK_V1, this);
         host.wantBat(batWanted);
+        host.wantRest(!startWanted);
         try {
             host.start();
         } catch (Exception e) {
@@ -618,6 +904,14 @@ public class MainActivity extends ComponentActivity
         }
     }
 
+    private void stopHost() {
+        PhoneCameraHost h = host;
+        host = null;
+        if (h != null) h.stop(); // it says goodbye to the phone on a thread of its own
+        if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
+        multicastLock = null;
+    }
+
     /** The link's state for the page: the QR code's address while waiting. */
     private void sendLinkState() {
         PhoneCameraHost h = host;
@@ -629,7 +923,7 @@ public class MainActivity extends ComponentActivity
                     "Connect the TV to your home Wi-Fi or network cable."));
             return;
         }
-        String url = address == null ? null : LinkPage.pageUrl(address, h.pagePort());
+        String url = address == null ? null : LinkPage.pageUrl(address, h.pagePort(), h.secret());
         sendToPage(PoseJson.link(state, url, address, deviceName(), h.phoneName(), phoneNote));
     }
 
@@ -689,7 +983,7 @@ public class MainActivity extends ComponentActivity
             // not on every device
         }
         if (name == null || name.trim().isEmpty()) name = Build.MODEL;
-        return name == null ? "MotionPlay" : name.trim();
+        return name == null ? BuildConfig.PRODUCT_NAME : name.trim();
     }
 
     /** This device's address on the home network, or null. */
@@ -712,16 +1006,29 @@ public class MainActivity extends ComponentActivity
 
     // ---------------------------------------------------------------- phone: camera mode
 
-    private void enterCameraMode(String tvHost, int tvPort) {
+    /** To the TV at this address. secret: from its QR code, or null. */
+    private void connectTo(String tvHost, int tvPort, String secret) {
+        enterCameraMode();
+        TvCameraSender s = sender;
+        if (s == null) return;
+        linkNote = "";
+        s.connect(tvHost, tvPort, secret);
+        renderCameraPanel();
+    }
+
+    private void enterCameraMode() {
         if (!cameraMode) {
             cameraMode = true;
             linkNote = "";
             cameraStarting();
-            web.onPause();
-            web.setVisibility(View.INVISIBLE); // not drawn again under each camera picture
+            if (web != null) {
+                web.onPause();
+                web.setVisibility(View.INVISIBLE); // not drawn again under each camera picture
+            }
             cameraPanel.showTvs(null, cameraActions);
             cameraPanel.setVisibility(View.VISIBLE);
-            sender = new TvCameraSender(deviceName(), this);
+            tvWishes = 0;
+            sender = new TvCameraSender(deviceName(), tvs, BuildConfig.LINK_V1, this);
             try {
                 sender.start();
             } catch (Exception e) {
@@ -740,12 +1047,6 @@ public class MainActivity extends ComponentActivity
             followTilt();
             startTracking();
         }
-        TvCameraSender s = sender;
-        if (s == null) return;
-        if (tvHost != null) {
-            linkNote = "";
-            s.connect(tvHost, tvPort);
-        }
         renderCameraPanel();
     }
 
@@ -754,14 +1055,18 @@ public class MainActivity extends ComponentActivity
         cameraMode = false;
         stopSender();
         tracker.stop();
+        tracker.rest(false);
         tracker.followBat(batWanted);
+        tracker.lookFor(peopleWanted);
         tracker.showView(viewWanted, viewSide, viewEveryMs);
         followTilt();
         cameraPanel.setVisibility(View.GONE);
         cameraPanel.preview.clear();
-        web.setVisibility(View.VISIBLE);
-        web.onResume();
-        web.requestFocus();
+        if (web != null) {
+            web.setVisibility(View.VISIBLE);
+            web.onResume();
+            web.requestFocus();
+        }
         if (startWanted) startTracking(); // a game was open on this phone
     }
 
@@ -796,7 +1101,11 @@ public class MainActivity extends ComponentActivity
 
         @Override
         public void useTv(TvCameraSender.Tv tv) {
-            enterCameraMode(tv.host, tv.port);
+            TvCameraSender s = sender;
+            if (s == null) return;
+            linkNote = "";
+            s.connect(tv);
+            renderCameraPanel();
         }
     };
 
@@ -810,7 +1119,7 @@ public class MainActivity extends ComponentActivity
     private void retryCamera() {
         if (sender == null) { // the Wi-Fi part failed: start all of it again
             leaveCameraMode();
-            enterCameraMode(null, 0);
+            enterCameraMode();
             return;
         }
         boolean denied = cameraHealth.state(SystemClock.elapsedRealtime())
@@ -859,28 +1168,34 @@ public class MainActivity extends ComponentActivity
     }
 
     @Override
-    public void onTvsFound(List<TvCameraSender.Tv> tvs) {
+    public void onTvsFound(List<TvCameraSender.Tv> found) {
         main.post(() -> {
-            if (!cameraMode) return;
-            cameraPanel.showTvs(tvs, cameraActions);
-            // One TV on the Wi-Fi: no need to ask which.
-            TvCameraSender s = sender;
-            if (tvs.size() == 1 && s != null && "searching".equals(s.state())) {
-                enterCameraMode(tvs.get(0).host, tvs.get(0).port);
-            }
+            if (cameraMode) cameraPanel.showTvs(found, cameraActions);
         });
     }
 
     @Override
     public void onSenderState(String state, String tvName) {
-        main.post(this::renderCameraPanel);
+        main.post(() -> {
+            followWishes();
+            renderCameraPanel();
+        });
     }
 
     @Override
-    public void onBatWanted(boolean on) {
+    public void onWishes(int wishes) {
         main.post(() -> {
-            if (cameraMode) tracker.followBat(on);
+            tvWishes = wishes;
+            followWishes();
         });
+    }
+
+    /** Main thread. The phone also rests while its TV is away: it may be in standby all night. */
+    private void followWishes() {
+        TvCameraSender s = sender;
+        if (!cameraMode || s == null) return;
+        tracker.followBat((tvWishes & LinkProtocol.WISH_BAT) != 0);
+        tracker.rest((tvWishes & LinkProtocol.WISH_REST) != 0 || "lost".equals(s.state()));
     }
 
     /** Main thread. On every change, and twice a second (a camera that stops says nothing). */
@@ -894,33 +1209,14 @@ public class MainActivity extends ComponentActivity
                 cameraHealth.message());
         TvCameraSender s = sender;
         String state = s == null ? "off" : s.state();
-        String tv = s == null || s.tvName().isEmpty() ? "the TV" : s.tvName();
-        String text;
-        String detail = "";
-        switch (state) {
-            case "connecting":
-                text = "Connecting to the TV…";
-                break;
-            case "connected":
-                text = (cameraOn ? "Sending your moves to " : "Connected to ") + tv
-                        + ". Keep this screen open.";
-                detail = !cameraOn || !statsShown ? "" : String.format(Locale.ROOT, "%s · %s · %d moves/s sent",
-                        tracker.cameraName, tracker.delegate.toUpperCase(Locale.ROOT),
-                        s.sent.perSecond(System.currentTimeMillis()));
-                break;
-            case "lost":
-                text = "Lost " + tv + ". Keep MotionPlay open on the TV and both on the same Wi-Fi. "
-                        + "Trying again…";
-                break;
-            case "off":
-                text = "Not connected to a TV.";
-                break;
-            default:
-                text = "Looking for MotionPlay on a TV on this Wi-Fi…";
-        }
-        boolean searching = "searching".equals(state);
-        if (searching && !linkNote.isEmpty()) text = linkNote;
-        cameraPanel.showLink(text, detail, searching);
+        String text = SenderWords.link(state, s == null ? "" : s.tvName(), cameraOn,
+                BuildConfig.PRODUCT_NAME);
+        String detail = !"connected".equals(state) || !cameraOn || !statsShown ? ""
+                : String.format(Locale.ROOT, "%s · %s · %d moves/s sent", tracker.cameraName,
+                        tracker.delegate.toUpperCase(Locale.ROOT), s.posesPerSecond());
+        boolean choosing = SenderWords.choosing(state);
+        if (choosing && !linkNote.isEmpty()) text = linkNote;
+        cameraPanel.showLink(text, detail, choosing);
     }
 
     private void connectTyped(String address) {
@@ -941,7 +1237,7 @@ public class MainActivity extends ComponentActivity
             renderCameraPanel();
             return;
         }
-        enterCameraMode(h, p);
+        connectTo(h, p, null);
     }
 
     private void buildCameraPanel(FrameLayout root) {
@@ -968,7 +1264,8 @@ public class MainActivity extends ComponentActivity
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
-        if (cameraMode) return super.dispatchKeyEvent(e); // the camera screen's own buttons
+        // The camera screen and a notice have buttons of their own.
+        if (cameraMode || web == null) return super.dispatchKeyEvent(e);
         if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_BUTTON_A) {
             // TV remotes' OK button: the games listen for Enter.
             KeyEvent enter = new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(),
@@ -1012,7 +1309,7 @@ public class MainActivity extends ComponentActivity
         buttons.addView(smallButton("Hide", v -> toggleOverlay()));
         buttons.addView(smallButton("Camera", v -> tracker.switchCamera()));
         if (hasCamera) {
-            buttons.addView(smallButton("TV camera", v -> enterCameraMode(null, 0)));
+            buttons.addView(smallButton("TV camera", v -> enterCameraMode()));
         }
         overlayBox.addView(buttons);
 
@@ -1025,7 +1322,7 @@ public class MainActivity extends ComponentActivity
         LinearLayout plain = new LinearLayout(this);
         if (hasCamera) {
             for (TextView b : new TextView[] {
-                    smallButton("Use as TV camera", v -> enterCameraMode(null, 0)),
+                    smallButton("Use as TV camera", v -> enterCameraMode()),
                     smallButton("Switch camera", v -> tracker.switchCamera())}) {
                 b.setOnLongClickListener(v -> {
                     toggleOverlay();
@@ -1118,7 +1415,7 @@ public class MainActivity extends ComponentActivity
         PhoneCameraHost h = host;
         if (h != null) {
             sb.append(String.format(Locale.ROOT, "%nphone camera %s %s  poses/s %d  clock %+d ms  rtt %d ms",
-                    h.state(), h.phoneName(), h.poses.perSecond(System.currentTimeMillis()),
+                    h.state(), h.phoneName(), h.posesPerSecond(),
                     h.clockOffsetMs(), h.roundTripMs()));
         }
         overlay.setText(sb);

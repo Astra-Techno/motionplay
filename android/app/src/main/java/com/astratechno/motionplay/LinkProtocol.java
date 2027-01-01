@@ -18,8 +18,13 @@ import java.nio.charset.StandardCharsets;
  *   TV -> phone       PING   t0 (TV clock), wishes  every half second; also "still here"
  *   phone -> TV       PONG   t0, t1 (phone clock) for ClockSync, and how the phone is doing
  *   phone -> TV       STATUS code, message       the phone's camera or model failed
+ *   TV -> phone       BUSY   tv name              another phone is the camera
  *   either            BYE
  * </pre>
+ *
+ * This is version 1, which anybody on the same Wi-Fi can speak. Version 2 (LinkV2) proves first
+ * who is talking, then carries these same packets sealed (LinkSession). Which builds still take
+ * version 1 in the open is a build setting.
  *
  * What was added later stands at the end of a packet: an older app reads up to there and leaves
  * the rest, and a newer one notices that it is missing.
@@ -33,6 +38,8 @@ final class LinkProtocol {
     /** UDP port for poses and discovery, and TCP port of the QR code's page, on the TV. */
     static final int PORT = 47821;
     static final int MAX_PACKET = 1500;
+    /** The most that goes through the Wi-Fi in one piece (1500, less the IP and UDP heads). */
+    static final int MAX_SENT = 1472;
     static final int MAX_BODIES = 4;
     static final int MAX_NAME_BYTES = 60;
     /** Body points are sent as Int16: value * SCALE, so +-3.27 in image units or metres. */
@@ -47,9 +54,17 @@ final class LinkProtocol {
     static final byte PONG = 7;
     static final byte STATUS = 8;
     static final byte BYE = 9;
+    /** TV to phone: another phone is the camera now. Older apps do not know it and leave it. */
+    static final byte BUSY = 10;
+    /** Phone to TV: the first sealed packet of version 2, which proves the phone has the key. */
+    static final byte READY = 11;
 
     /** PING's wishes: please also look for the bat. */
     static final int WISH_BAT = 1;
+    /** PING's wishes: no game is on, so look only now and then (the phone stays cooler). */
+    static final int WISH_REST = 2;
+    /** In a BYE of the TV: somebody let this phone go on purpose, so it must not come back. */
+    private static final byte RELEASED = 1;
     /** Before the bats at the end of a POSE. */
     private static final byte BATS = 'B';
     /** Optional torso colour summaries after the body points and any bats. */
@@ -71,6 +86,8 @@ final class LinkProtocol {
         long t0;
         long t1;
         int wishes;
+        /** With a BYE: the TV let this phone go. */
+        boolean released;
         String code = "";
         String text = "";
         PoseFrame pose;
@@ -141,6 +158,20 @@ final class LinkProtocol {
         return head(BYE, 0).array();
     }
 
+    static byte[] bye(boolean released) {
+        return released ? head(BYE, 1).put(RELEASED).array() : bye();
+    }
+
+    static byte[] busy(String tvName) {
+        ByteBuffer b = head(BUSY, 1 + MAX_NAME_BYTES);
+        putString(b, tvName);
+        return done(b);
+    }
+
+    static byte[] ready() {
+        return head(READY, 0).array();
+    }
+
     static byte[] pose(PoseFrame f) {
         int n = Math.min(f.bodies.length, MAX_BODIES);
         boolean world = f.world != null && f.world.length == f.bodies.length;
@@ -149,7 +180,7 @@ final class LinkProtocol {
                 + (bats ? 1 + n * BatFinder.VALUES * 2 : 0);
         int colourBytes = 1 + n * (1 + TorsoAppearance.VALUES);
         boolean colour = n > 0 && f.appearances != null && f.appearances.length == f.bodies.length
-                && 4 + bytes + colourBytes <= MAX_PACKET;
+                && 4 + bytes + colourBytes + LinkSession.EXTRA <= MAX_SENT;
         ByteBuffer b = head(POSE, bytes + (colour ? colourBytes : 0));
         b.putInt((int) f.seq);
         b.putLong(f.captureEpochMs);
@@ -189,7 +220,10 @@ final class LinkProtocol {
         try {
             switch (m.type) {
                 case FIND:
+                case READY:
+                    break;
                 case BYE:
+                    m.released = b.hasRemaining() && b.get() == RELEASED;
                     break;
                 case HERE:
                     m.port = b.getShort() & 0xffff;
@@ -197,6 +231,7 @@ final class LinkProtocol {
                     break;
                 case HELLO:
                 case WELCOME:
+                case BUSY:
                     m.name = getString(b);
                     break;
                 case PING:
@@ -308,7 +343,7 @@ final class LinkProtocol {
         b.put(bytes, 0, len);
     }
 
-    private static String getString(ByteBuffer b) {
+    static String getString(ByteBuffer b) {
         int len = b.get() & 0xff;
         if (len > MAX_NAME_BYTES) throw new IllegalArgumentException("name too long");
         byte[] bytes = new byte[len];

@@ -6,7 +6,8 @@
     <!-- A phone as the TV's camera: find the TV on the home Wi-Fi and send it the moves. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- Party mode asks each player's name out loud; only the recognised text is used. -->
+    <!-- Party mode asks each player's name out loud. The device's own speech service listens, and
+         it may send the sound to its maker (Google on most devices); the app gets only the text. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -25,19 +26,24 @@
 
     <!-- Phones, tablets and TV boxes (a USB camera, no touch screen) can all install it. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- The permissions above would otherwise demand these, and hide the app from TVs. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
         android:allowBackup="false"
+        android:appCategory="game"
         android:banner="@drawable/banner"
         android:hardwareAccelerated="true"
         android:icon="@drawable/ic_launcher"
-        android:label="@string/app_name"
+        android:label="${appName}"
         android:theme="@style/Theme.MotionPlay">
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|smallestScreenSize|uiMode"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|smallestScreenSize|uiMode|density|colorMode|touchscreen|fontScale|locale|layoutDirection"
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape">

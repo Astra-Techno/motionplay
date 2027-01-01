@@ -3,11 +3,12 @@
  * Shown by the Android app on a device without a camera (a TV): use a phone as the camera.
  * The phone runs the MotionPlay app too; scanning the QR code opens it in camera mode for this
  * TV, and it sends only the tracked moves over the home Wi-Fi. Works with the remote alone:
- * the only control is Try again, which looks for a camera on the TV once more.
+ * the only control is Try again, which looks for a camera on the TV once more. From the settings
+ * the operator can also let the phone go, so that another one can take its place.
  */
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
-import type { PhoneLinkMessage } from '../input/nativeApp';
+import { getNativeLink, type PhoneLinkMessage } from '../input/nativeApp';
 import { phoneLinkStatus } from './phoneLinkStatus';
 
 const props = defineProps<{
@@ -20,6 +21,8 @@ const emit = defineEmits<{ retry: []; close: [] }>();
 const qr = useQrDataUrl(() => (props.link?.state === 'off' ? null : props.link?.url), 300);
 const status = computed(() => phoneLinkStatus(props.link));
 const retry = ref<HTMLButtonElement | null>(null);
+/** Another phone can't take the TV while one is the camera: the operator frees it here. */
+const letGo = (): void => getNativeLink()?.send({ t: 'linkRelease' });
 
 onMounted(() => {
   // The remote's OK works at once.
@@ -33,6 +36,7 @@ onMounted(() => {
     role="dialog"
     aria-labelledby="phone-panel-title"
     data-testid="phone-camera-panel"
+    :data-remote-only="closable ? '' : undefined"
   >
     <div class="code">
       <img
@@ -68,15 +72,26 @@ onMounted(() => {
       >
         {{ status }}
       </p>
-      <button
-        ref="retry"
-        type="button"
-        class="small-button"
-        data-testid="retry-button"
-        @click="closable ? emit('close') : emit('retry')"
-      >
-        {{ closable ? 'Close' : "Try the TV's camera again" }}
-      </button>
+      <div :data-row="closable ? '' : undefined" class="controls">
+        <button
+          ref="retry"
+          type="button"
+          class="small-button"
+          data-testid="retry-button"
+          @click="closable ? emit('close') : emit('retry')"
+        >
+          {{ closable ? 'Close' : "Try the TV's camera again" }}
+        </button>
+        <button
+          v-if="closable && link?.phone && link.state !== 'waiting'"
+          type="button"
+          class="small-button"
+          data-testid="release-phone"
+          @click="letGo"
+        >
+          Let {{ link.phone }} go
+        </button>
+      </div>
     </div>
   </section>
 </template>
@@ -146,6 +161,12 @@ ol {
   font-size: 1.2rem;
   font-weight: 700;
   color: var(--cyan);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
 
 .status[data-state='lost'],

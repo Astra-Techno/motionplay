@@ -24,34 +24,29 @@ on:
 permissions:
   contents: read
 
-# One main build at a time: two at once would take the same version, or the older one could end up on
-# the release page. Everything else runs side by side as before.
+# Two quick pushes to a branch finish in their order: an older build never replaces a newer one, two
+# main builds never take the same version, and an APK never stands beside another build's file.
 concurrency:
-  group: android-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  group: android-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   apk:
     name: Debug APK
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write # only the two release steps below write
     timeout-minutes: 40
+    outputs:
+      build_time: ${{ steps.web.outputs.build_time }}
+      version: ${{ steps.version.outputs.version }}
     env:
       # The learning branch builds an app of its own, which sits beside MotionPlay on a device.
       LEARNING: ${{ github.event_name == 'push' && github.ref_name == 'claude/brain-jump-tgseer' && '-Plearning' || '' }}
-      # The StartupTN release candidate has a download of its own (owner's plan, 2026-12-27).
-      CANDIDATE: ${{ github.event_name == 'push' && github.ref_name == 'claude/startuptn-release-is16oo' && 'yes' || '' }}
-      # Skybound's real-looking scenery has a download of its own (owner request 2026-12-27).
-      SKYBOUND: ${{ github.event_name == 'push' && github.ref_name == 'claude/skybound-real-look-kz89id' && 'yes' || '' }}
-      # All the parts of the end of December joined in one test app (owner's ask, 2026-12-28).
-      TOGETHER: ${{ github.event_name == 'push' && github.ref_name == 'claude/motionplay-together-1798409578' && 'yes' || '' }}
-      # Skybound's explorer runner has a download of its own (owner's ask, 2026-12-28).
-      EXPLORER: ${{ github.event_name == 'push' && github.ref_name == 'claude/skybound-explorer' && 'yes' || '' }}
       # The boxing game is tried in an app of its own beside MotionPlay (owner's ask, 2026-12-29).
       RINGRIVALS: ${{ github.event_name == 'push' && github.ref_name == 'claude/project-thread-sgwg0r' && '-PringRivals' || '' }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # nothing that runs here could write to the repository
 
       - uses: actions/setup-node@v5
         with:
@@ -66,6 +61,7 @@ jobs:
       # Only main's app has a version people see: 1.0, 1.1 and so on (owner's choice, 2027-01-01).
       # When the release page cannot be read, the build stops here rather than begin again at 1.0.
       - name: The version of this build
+        id: version
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -85,14 +81,20 @@ jobs:
           fi
           version=$(scripts/app-version.sh "$GITHUB_SHA" "$notes" "$file")
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "::notice title=Version::$version"
 
       - name: Web games
+        id: web
         run: |
           npm ci
           npm run setup:assets
+          # The body model must be the very file the repository names (sha256).
+          node scripts/fetch-assets.mjs --check
           # The Update button compares builds by this time (android/app/build.gradle.kts).
-          echo "BUILD_TIME=$(date -u +%s)" >> "$GITHUB_ENV"
+          now=$(date -u +%s)
+          echo "BUILD_TIME=$now" >> "$GITHUB_ENV"
+          echo "build_time=$now" >> "$GITHUB_OUTPUT"
           # Shown in the app's settings, so a test can say which build it tested.
           VITE_FEATURED="${RINGRIVALS:+ring-rivals}" VITE_BUILD="${APP_VERSION:+$APP_VERSION, }$(date -u +%Y-%m-%d) ${GITHUB_SHA::7}" npm run build
           npm run android:assets
@@ -126,168 +128,123 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Every main build also replaces the APK on one public release page, so the phone can
-      # download the .apk itself (Actions artifacts always come as a zip). Owner OK 2026-12-23.
-      - name: Publish the APK on the release page
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: android-latest
+  # A job of its own, so that no package's scripts ever run with the right to write. It runs nothing
+  # from the repository, only GitHub's own command. Each branch has one page and one file:
+  #   main                                     android-latest     motionplay-debug.apk, -version.txt
+  #   claude/brain-jump-tgseer                 android-learning   motionplay-learning.apk
+  #   claude/project-thread-sgwg0r             android-ring-rivals motionplay-ring-rivals.apk
+  #   claude/startuptn-release-is16oo          android-startuptn  motionplay-startuptn.apk
+  #   claude/skybound-real-look-kz89id         android-skybound   motionplay-skybound.apk
+  #   claude/motionplay-together-1798409578    android-together   motionplay-together.apk
+  #   claude/skybound-explorer                 android-explorer   motionplay-explorer.apk
+  #   every other claude/ branch               android-preview    motionplay-preview.apk
+  # android-latest is what the Update button in the app reads; a page without motionplay-version.txt
+  # is never offered by it. (Owner's OKs: 2026-12-23, 2026-12-27, 2026-12-28.)
+  publish:
+    name: Publish the APK
+    needs: apk
+    if: github.event_name == 'push' && github.ref_name != 'claude/update-button-9kk36e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write # the release pages
+      actions: read # to see whether the checks passed
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      # Everybody's Update button offers main's app, so it must have passed every check first.
+      - name: Wait for the checks of this commit
+        if: github.ref == 'refs/heads/main'
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-debug.apk
-          # app-version.sh reads the first words and the commit again at the next build.
-          notes="Version $APP_VERSION. Debug build of the MotionPlay Android app from commit ${GITHUB_SHA::7}. Install motionplay-debug.apk on an Android phone. Replaced by every build of main."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-            gh release edit "$TAG" --notes "$notes"
-          else
-            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (latest debug build)" --notes "$notes"
-          fi
-          # What the Update button in the app reads. Without this file no app finds an update.
-          scripts/update-file.sh motionplay-debug.apk "$BUILD_TIME" "$APP_VERSION" > motionplay-version.txt
-          gh release upload "$TAG" motionplay-debug.apk motionplay-version.txt --clobber
-          echo "::notice title=APK release::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-debug.apk"
+          for i in $(seq 160); do
+            run=$(gh run list --workflow checks.yml --commit "$GITHUB_SHA" --event push --limit 1 \
+              --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"' || true)
+            case "$run" in
+              "completed success") echo "The checks passed."; exit 0 ;;
+              "completed "*) echo "::error::Not published: the checks ended with ${run#completed }"; exit 1 ;;
+            esac
+            if [ "$i" -gt 20 ] && { [ -z "$run" ] || [ "$run" = "null null" ]; }; then
+              echo "::error::Not published: no checks ran for this commit"; exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::Not published: the checks took too long"; exit 1
 
-      # A pushed work branch (a pull request's) gets its own test download, so a build can be
-      # tried on the phone before merging without replacing main's android-latest APK.
-      - name: Publish a preview APK for this branch
-        if: github.event_name == 'push' && github.ref != 'refs/heads/main' && env.LEARNING == '' && env.CANDIDATE == '' && env.SKYBOUND == '' && env.TOGETHER == '' && env.EXPLORER == '' && env.RINGRIVALS == '' && github.ref_name != 'claude/update-button-9kk36e'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: android-preview
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-preview.apk
-          notes="Preview (not merged) debug build of the MotionPlay Android app from branch $BRANCH, commit ${GITHUB_SHA::7}. Install motionplay-preview.apk to try it; it installs over the main build and back. Replaced by the next preview build."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-            gh release edit "$TAG" --notes "$notes"
-          else
-            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (preview of a pull request)" --notes "$notes"
-          fi
-          gh release upload "$TAG" motionplay-preview.apk --clobber
-          echo "::notice title=Preview APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-preview.apk"
+      - uses: actions/download-artifact@v5
+        with:
+          name: motionplay-debug-apk
 
-      # The learning test app has a download of its own: it replaces neither main's APK nor a preview.
-      - name: Publish the learning test app
-        if: github.event_name == 'push' && env.LEARNING != ''
+      - name: Publish it on this branch's page
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: android-learning
+          BUILD_TIME: ${{ needs.apk.outputs.build_time }}
+          APP_VERSION: ${{ needs.apk.outputs.version }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-learning.apk
-          id=$(unzip -p motionplay-learning.apk AndroidManifest.xml | tr -d '\0' | grep -ao 'com.astratechno.motionplay.learning.debug' | head -1)
-          test -n "$id" || { echo "::error::This APK would replace MotionPlay"; exit 1; }
-          notes="Test build (not merged) of MotionPlay Learning from commit ${GITHUB_SHA::7}. It installs beside MotionPlay and does not replace it. Replaced by the next learning build."
+          set -eu
+          commit=${GITHUB_SHA::7}
+          over="it installs over the main build and back."
+          id=com.astratechno.motionplay.debug
+          case "$BRANCH" in
+            main)
+              TAG=android-latest APK=motionplay-debug.apk
+              title="MotionPlay Android (latest debug build)"
+              # app-version.sh reads the first words and the commit again at the next build.
+              notes="Version $APP_VERSION. Debug build of the MotionPlay Android app from commit $commit. Install $APK on an Android phone. Replaced by every build of main." ;;
+            claude/brain-jump-tgseer)
+              TAG=android-learning APK=motionplay-learning.apk
+              id=com.astratechno.motionplay.learning.debug
+              title="MotionPlay Learning for Android (test)"
+              notes="Test build (not merged) of MotionPlay Learning from commit $commit. It installs beside MotionPlay and does not replace it. Replaced by the next learning build." ;;
+            claude/project-thread-sgwg0r)
+              TAG=android-ring-rivals APK=motionplay-ring-rivals.apk
+              id=com.astratechno.motionplay.ringrivals.debug
+              title="MotionPlay Ring Rivals for Android (test)"
+              notes="Test build (not merged) of MotionPlay with the boxing game Ring Rivals, from commit $commit. It installs beside MotionPlay and does not replace it. Replaced by the next Ring Rivals build." ;;
+            claude/startuptn-release-is16oo)
+              TAG=android-startuptn APK=motionplay-startuptn.apk
+              title="MotionPlay Android (StartupTN release candidate)"
+              notes="Release candidate (not merged) of MotionPlay for StartupTN from commit $commit. Install $APK; $over Replaced by the next candidate." ;;
+            claude/skybound-real-look-kz89id)
+              TAG=android-skybound APK=motionplay-skybound.apk
+              title="MotionPlay Android (Skybound's new look, test)"
+              notes="Test build (not merged) of MotionPlay with Skybound's new scenery from commit $commit. Install $APK; $over Replaced by the next test build." ;;
+            claude/motionplay-together-1798409578)
+              TAG=android-together APK=motionplay-together.apk
+              title="MotionPlay Android (all new parts, test)"
+              notes="Test build (not merged) of MotionPlay with every new part joined, from commit $commit. Install $APK; $over Replaced by the next test build." ;;
+            claude/skybound-explorer)
+              TAG=android-explorer APK=motionplay-explorer.apk
+              title="MotionPlay Android (Skybound's explorer, test)"
+              notes="Test build (not merged) of MotionPlay with the explorer who runs in Skybound, from commit $commit. Install $APK; $over Replaced by the next test build." ;;
+            claude/*)
+              TAG=android-preview APK=motionplay-preview.apk
+              title="MotionPlay Android (preview of a pull request)"
+              notes="Preview (not merged) debug build of the MotionPlay Android app from branch $BRANCH, commit $commit. Install $APK to try it; $over Replaced by the next preview build." ;;
+            *) echo "::error::No page for $BRANCH"; exit 1 ;;
+          esac
+          mv app-debug.apk "$APK"
+          # An app with another id would sit beside MotionPlay, or replace what it must not.
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          is=$("$aapt2" dump packagename "$APK")
+          test "$is" = "$id" || { echo "::error::This APK is $is, not $id"; exit 1; }
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Learning for Android (test)" --notes "$notes"
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "$title" --notes "$notes"
           fi
-          gh release upload "$TAG" motionplay-learning.apk --clobber
-          echo "::notice title=Learning APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-learning.apk"
-
-      # The boxing game's test app: beside MotionPlay, with a download of its own.
-      - name: Publish the Ring Rivals test app
-        if: github.event_name == 'push' && env.RINGRIVALS != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: android-ring-rivals
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-ring-rivals.apk
-          id=$(unzip -p motionplay-ring-rivals.apk AndroidManifest.xml | tr -d '\0' | grep -ao 'com.astratechno.motionplay.ringrivals.debug' | head -1)
-          test -n "$id" || { echo "::error::This APK would replace MotionPlay"; exit 1; }
-          notes="Test build (not merged) of MotionPlay with the boxing game Ring Rivals, from commit ${GITHUB_SHA::7}. It installs beside MotionPlay and does not replace it. Replaced by the next Ring Rivals build."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-            gh release edit "$TAG" --notes "$notes"
+          if [ "$TAG" = android-latest ]; then
+            # What the Update button reads (the same lines as scripts/update-file.sh). Without this
+            # file no app finds an update.
+            {
+              echo "build=$BUILD_TIME"
+              echo "size=$(stat -c %s "$APK")"
+              echo "sha256=$(sha256sum "$APK" | cut -d' ' -f1)"
+              echo "version=$APP_VERSION"
+            } > motionplay-version.txt
+            gh release upload "$TAG" "$APK" motionplay-version.txt --clobber
           else
-            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Ring Rivals for Android (test)" --notes "$notes"
+            gh release upload "$TAG" "$APK" --clobber
           fi
-          gh release upload "$TAG" motionplay-ring-rivals.apk --clobber
-          echo "::notice title=Ring Rivals APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-ring-rivals.apk"
-
-      # The StartupTN release candidate: the same app id and key as main's app, so it installs over
-      # it and back, but a download of its own. It replaces neither main's APK, a preview nor the
-      # learning app.
-      - name: Publish the StartupTN release candidate
-        if: github.event_name == 'push' && env.CANDIDATE != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: android-startuptn
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-startuptn.apk
-          notes="Release candidate (not merged) of MotionPlay for StartupTN from commit ${GITHUB_SHA::7}. Install motionplay-startuptn.apk; it installs over the main build and back. Replaced by the next candidate."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-            gh release edit "$TAG" --notes "$notes"
-          else
-            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (StartupTN release candidate)" --notes "$notes"
-          fi
-          gh release upload "$TAG" motionplay-startuptn.apk --clobber
-          echo "::notice title=StartupTN APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-startuptn.apk"
-
-      # Skybound's new look: installs over the main app and back, with a download of its own. It
-      # replaces neither main's APK, a preview, the learning app nor the StartupTN candidate.
-      - name: Publish the Skybound look test app
-        if: github.event_name == 'push' && env.SKYBOUND != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: android-skybound
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-skybound.apk
-          notes="Test build (not merged) of MotionPlay with Skybound's new scenery from commit ${GITHUB_SHA::7}. Install motionplay-skybound.apk; it installs over the main build and back. Replaced by the next test build."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-            gh release edit "$TAG" --notes "$notes"
-          else
-            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (Skybound's new look, test)" --notes "$notes"
-          fi
-          gh release upload "$TAG" motionplay-skybound.apk --clobber
-          echo "::notice title=Skybound APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-skybound.apk"
-
-      # Every new part in one app, on a page of its own: it replaces no other download.
-      - name: Publish the joined test app
-        if: github.event_name == 'push' && env.TOGETHER != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: android-together
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-together.apk
-          notes="Test build (not merged) of MotionPlay with every new part joined, from commit ${GITHUB_SHA::7}. Install motionplay-together.apk; it installs over the main build and back. Replaced by the next test build."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-            gh release edit "$TAG" --notes "$notes"
-          else
-            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (all new parts, test)" --notes "$notes"
-          fi
-          gh release upload "$TAG" motionplay-together.apk --clobber
-          echo "::notice title=Joined APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-together.apk"
-
-      # The explorer who runs in Skybound: installs over the main app and back. It replaces no other
-      # download, and has no version file, so no Update button ever offers it.
-      - name: Publish the explorer test app
-        if: github.event_name == 'push' && env.EXPLORER != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: android-explorer
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-explorer.apk
-          notes="Test build (not merged) of MotionPlay with the explorer who runs in Skybound, from commit ${GITHUB_SHA::7}. Install motionplay-explorer.apk; it installs over the main build and back. Replaced by the next test build."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-            gh release edit "$TAG" --notes "$notes"
-          else
-            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (Skybound's explorer, test)" --notes "$notes"
-          fi
-          gh release upload "$TAG" motionplay-explorer.apk --clobber
-          echo "::notice title=Explorer APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-explorer.apk"
+          echo "::notice title=APK release::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$APK"

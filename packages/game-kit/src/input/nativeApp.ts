@@ -23,9 +23,15 @@
  *                {"t":"save","id","part","data","last","name","mime"}  a clip or a picture for
  *                                               the gallery, in parts of base64
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
+ *                {"t":"linkRelease"}             let the phone that is the camera go; it must scan again
+ *                {"t":"store","id","op","ns","key"?,"value"?}   the app's own storage (store/native.ts)
  *                {"t":"update","do"}            the Update button: look, lookNow, get, install, allow
  *                                               or stop (see update/words.ts and Updater.java)
- *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
+ *   app -> page  {"t":"app","v","id","name","build","commercial","can":[...],"restarted"?}
+ *                     the answer to hello (not from older apps): which messages the app knows, and
+ *                     when Android stopped the last page, where it was
+ *                {"t":"stored","id","ok","value"?,"code"?}   the answer to "store"
+ *                {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
  *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...],
  *                 "bat":[[handle x,y, tip x,y, sure]...]}  only after "bat" on; sure -1: the room
  *                                               behind that player is not known yet
@@ -123,7 +129,38 @@ export type NativeMessage =
   | { readonly t: 'flat'; readonly on: boolean }
   | ({ readonly t: 'health' } & CameraHealth)
   | UpdateMessage
-  | PhoneLinkMessage;
+  | PhoneLinkMessage
+  | NativeAppMessage
+  | StoredMessage;
+
+/** Which app this page runs in, and what it can do (its answer to hello). */
+export interface NativeAppMessage {
+  readonly t: 'app';
+  readonly v: number;
+  readonly id: string;
+  readonly name: string;
+  /** When it was built, seconds; 0: by hand. */
+  readonly build: number;
+  readonly commercial: boolean;
+  /** The messages it understands. */
+  readonly can: readonly string[];
+  /** Android stopped the last page (no memory left, or a crash), and the app opened this one. */
+  readonly restarted?: {
+    readonly path: string;
+    readonly crashed: boolean;
+    /** How often since the app was started. */
+    readonly times: number;
+  };
+}
+
+/** The app's answer to one "store" message (see store/native.ts). */
+export interface StoredMessage {
+  readonly t: 'stored';
+  readonly id: number;
+  readonly ok: boolean;
+  readonly value?: string;
+  readonly code?: string;
+}
 
 const UPDATE_STATES = [
   'off',
@@ -328,6 +365,45 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
       ...(problem ? { problem } : {}),
     };
   }
+  if (o['t'] === 'app') {
+    const { v, id, name, build, can, restarted } = o;
+    if (!isNum(v) || typeof id !== 'string') return null;
+    const was =
+      typeof restarted === 'object' && restarted !== null
+        ? (restarted as Record<string, unknown>)
+        : null;
+    const path = was?.['path'];
+    return {
+      t: 'app',
+      v,
+      id,
+      name: shortText(name, 60) ?? '',
+      build: isNum(build) ? build : 0,
+      commercial: o['commercial'] === true,
+      can: Array.isArray(can) ? can.filter((c): c is string => typeof c === 'string') : [],
+      // Only a place in this app.
+      ...(was && typeof path === 'string' && /^\/(?!\/)/.test(path)
+        ? {
+            restarted: {
+              path: path.slice(0, 200),
+              crashed: was['crashed'] === true,
+              times: isNum(was['times']) ? was['times'] : 1,
+            },
+          }
+        : {}),
+    };
+  }
+  if (o['t'] === 'stored') {
+    const { id, value, code } = o;
+    if (!isNum(id)) return null;
+    return {
+      t: 'stored',
+      id,
+      ok: o['ok'] === true,
+      ...(typeof value === 'string' ? { value } : {}),
+      ...(typeof code === 'string' ? { code: code.slice(0, 40) } : {}),
+    };
+  }
   if (o['t'] === 'photo') {
     const { id, data } = o;
     if (!isNum(id)) return null;
@@ -466,6 +542,8 @@ export const isNativeApp = (): boolean => getNativeBridge() !== null;
 export interface NativeLink {
   send(message: Record<string, unknown>): void;
   subscribe(listener: (message: NativeMessage, arrivalMs: number) => void): Unsubscribe;
+  /** What the app said about itself; null before it did, and always with an older app. */
+  appInfo?(): NativeAppMessage | null;
 }
 
 let sharedLink: NativeLink | null = null;
@@ -481,10 +559,12 @@ export function getNativeLink(): NativeLink | null {
 
 export function createNativeLink(bridge: NativeBridgeLike, now: () => number): NativeLink {
   const listeners = new Set<(message: NativeMessage, arrivalMs: number) => void>();
+  let info: NativeAppMessage | null = null;
   const onMessage = (event: { data: unknown }): void => {
     const arrival = now();
     const message = parseNativeMessage(event.data);
     if (!message) return;
+    if (message.t === 'app') info = message;
     for (const l of [...listeners]) l(message, arrival);
   };
   if (typeof bridge.addEventListener === 'function') bridge.addEventListener('message', onMessage);
@@ -499,6 +579,7 @@ export function createNativeLink(bridge: NativeBridgeLike, now: () => number): N
   send({ t: 'hello', v: NATIVE_PROTOCOL_VERSION });
   return {
     send,
+    appInfo: () => info,
     subscribe(listener) {
       listeners.add(listener);
       return () => {

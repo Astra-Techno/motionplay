@@ -1,0 +1,149 @@
+name: Commercial test app
+
+# The Commercial Edition's test app, from its own branch only, on a download page of its own. It
+# sits beside MotionPlay on a device and replaces no other download. Three jobs: the checks, the
+# build (which may only read), and the publishing (which may write, and runs nothing of ours).
+on:
+  push:
+    branches: ['feature/commercial-edition-v1-fp7utw']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Two quick pushes finish in their order, and never mix.
+concurrency:
+  group: commercial-test
+  cancel-in-progress: false
+
+env:
+  BRANCH: feature/commercial-edition-v1-fp7utw
+  TAG: android-commercial-test
+  APK: motionplay-commercial.apk
+  APP_ID: com.astratechno.motionplay.commercial.debug
+
+jobs:
+  checks:
+    name: Lint, types and unit tests
+    if: github.ref == 'refs/heads/feature/commercial-edition-v1-fp7utw'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  build:
+    name: Web games and APK
+    if: github.ref == 'refs/heads/feature/commercial-edition-v1-fp7utw'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false # no step here could write to the repository
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Web games
+        run: |
+          npm ci
+          npm run setup:assets
+          # The body model must be the very file the repository names (sha256).
+          node scripts/fetch-assets.mjs --check
+          echo "BUILD_TIME=$(date -u +%s)" >> "$GITHUB_ENV"
+          VITE_BUILD="$(date -u +%Y-%m-%d) ${GITHUB_SHA::7}" npm run build
+          npm run android:assets
+
+      - name: Build and test the app
+        working-directory: android
+        run: |
+          set +e
+          ./gradlew --no-daemon --stacktrace -Pcommercial -PbuildTime=$BUILD_TIME assembleDebug testDebugUnitTest 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            msg=$(grep -E '^e: |error:|What went wrong|Could not|> ' build.log | grep -v '^> Task' | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Android build failed::$msg"
+          fi
+          exit $status
+
+      - name: Is it the right app?
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          id=$("$aapt2" dump packagename "$APK")
+          test "$id" = "$APP_ID" || { echo "::error::This APK is $id, not $APP_ID"; exit 1; }
+          echo "::notice title=APK::$id, $(du -h "$APK" | cut -f1), $(sha256sum "$APK" | cut -c1-16)"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: motionplay-commercial-apk
+          path: ${{ env.APK }}
+          if-no-files-found: error
+          retention-days: 30
+
+      # Builds that nobody publishes yet must not rot: the app for a store, which must not be able
+      # to install apps, and a release without a key, which must stop and say why.
+      - name: The store build and the release guard
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon -Pcommercial -Pstore -PbuildTime=$BUILD_TIME assembleDebug
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump xmltree --file AndroidManifest.xml app/build/outputs/apk/debug/app-debug.apk > manifest.txt
+          if grep -E 'REQUEST_INSTALL_PACKAGES|FileProvider' manifest.txt; then
+            echo "::error::The store build can still install apps"; exit 1
+          fi
+          grep -q 'android.permission.CAMERA' manifest.txt # the dump can be read at all
+          if ./gradlew --no-daemon -Pcommercial -PbuildTime=$BUILD_TIME preReleaseBuild > release.log 2>&1; then
+            echo "::error::A release without a key was not stopped"; exit 1
+          fi
+          grep 'No key to sign the release with' release.log
+
+  publish:
+    name: Test download
+    needs: [checks, build]
+    if: github.ref == 'refs/heads/feature/commercial-edition-v1-fp7utw'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # its own release page; this job runs no code of the repository
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: motionplay-commercial-apk
+      - name: Publish the commercial test app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          # A slip above must never replace the app everybody gets.
+          test "$TAG" = android-commercial-test || { echo "::error::Not this page: $TAG"; exit 1; }
+          test "$GITHUB_REF" = "refs/heads/$BRANCH" || { echo "::error::Not this branch"; exit 1; }
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          id=$("$aapt2" dump packagename "$APK")
+          test "$id" = com.astratechno.motionplay.commercial.debug || { echo "::error::Not this app: $id"; exit 1; }
+          notes="Test build (not merged, not for customers: signed with the public test key) of MotionPlay's Commercial Edition from commit ${GITHUB_SHA::7}. Install $APK on the TV and on the phone; it installs beside MotionPlay and does not replace it. Replaced by the next test build."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "MotionPlay Commercial Edition (test)" --notes "$notes"
+          fi
+          gh release upload "$TAG" "$APK" --clobber
+          echo "::notice title=Commercial test APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$APK"

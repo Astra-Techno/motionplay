@@ -47,7 +47,26 @@ looks for a TV by itself may otherwise find that one.
 The boxing branch does the same with `./gradlew -PringRivals`: **Ring Rivals (test)**,
 `com.astratechno.motionplay.ringrivals.debug`, `motionplay-ring-rivals.apk` on the
 `android-ring-rivals` release page (see `docs/ring-rivals.md`).
-All builds are signed with the same test key (`android/app/debug.keystore`, the standard
+
+### Builds
+
+| Property | What it builds |
+| --- | --- |
+| none | The free app, as above |
+| `-Plearning`, `-PringRivals`, `-PpaintWorld` | The learning, boxing and painting test apps |
+| `-Pcommercial` | The Commercial Edition: id `com.astratechno.motionplay.commercial` (`.debug` for the test build), name **MotionPlay Commercial (test)**, blue icon. Its phone link takes only phones that scanned the TV's code, so **both devices need this app**. Every build has a higher version number (minutes since 2026) |
+| `-Pcommercial … assembleRelease` | The one to sell, signed with the owner's own key; stops with the reason when something is missing. See `docs/commercial-edition/DEPLOYMENT_GUIDE.md` |
+| `-Pstore` (with any of them) | For app stores: no Update button, no permission to install apps |
+
+The product's name stands in `android/gradle.properties` (`productName`); only the folder for
+saved clips, Movies/MotionPlay, has its own.
+`.github/workflows/commercial.yml` builds the commercial test app from its own branch and puts
+`motionplay-commercial.apk` on the `android-commercial-test` page. In this workflow and in `android.yml` one job
+builds, with no right to write, and another one publishes; `android-latest` waits for the **Checks** of the
+same commit. The Gradle download has no pinned checksum yet: take `distributionSha256Sum` from
+gradle.org/release-checksums and add it to `gradle-wrapper.properties`.
+
+All test builds are signed with the same test key (`android/app/debug.keystore`, the standard
 Android debug key settings; it is not a secret), so a new build installs over the last one.
 Builds made before 2026-12-23 09:00 UTC used a different key each time: uninstall such a
 build once before installing a newer one.
@@ -105,21 +124,76 @@ the phone. `CameraHealth.java` decides the sign (unit tested), `CameraPanel.java
 `CameraPreviewView.java` draw the screen. `moves/s sent` is on it only while the test numbers are switched on.
 
 Without scanning: open the app on the phone and tap **Use as TV camera** at the
-bottom left. It finds the TVs on the Wi-Fi (and connects at once when there is only one);
-or type the address the TV shows.
+bottom left. A phone that was this TV's camera before connects by itself, also when the TV has
+another address now. Otherwise it waits a moment for all TVs to answer and shows them; the free app
+takes a single one at once, as before. Or type the address the TV shows. The commercial app connects
+only to a TV whose code was scanned once.
+
+**One phone at a time.** While a phone is connected no other one can take its place: a second phone
+says **already uses another phone as its camera**. A phone that went silent keeps its place for ten
+seconds; only somebody who scans the code on the TV can take over sooner. To change phones, open
+**Settings → Use another phone** on the TV and press **Let (phone) go**. The phone that was let go
+must scan again.
 
 How it works (`PhoneCameraHost.java` on the TV, `TvCameraSender.java` on the phone,
-`LinkProtocol.java`): the TV listens on UDP and TCP port 47821. The phone sends one UDP
-packet per tracked frame (Int16 points, about 1.1 kB for two bodies with world points);
+`LinkProtocol.java`, `LinkV2.java`, `LinkSession.java`): the TV listens on UDP and TCP port 47821. The
+phone sends one UDP packet per tracked frame (Int16 points, about 1.1 kB for two bodies with world points);
 lost packets are not resent, the next pose replaces them. The TV pings the phone every half
 second; the round trips line up the two clocks (`ClockSync.java`), so the game's
 camera-to-game delay includes the Wi-Fi. The TCP port serves only the QR code's page, which
-opens the app with `motionplay://link?h=<TV address>&p=<port>` (or offers the download).
+opens the app with `motionplay://link?h=<TV address>&p=<port>&k=<secret>` (or offers the download).
+
+**Who may be the camera** (link version 2). The code on the TV holds a random secret after the `#`, a
+part of an address that a browser keeps to itself, so it never goes over the Wi-Fi. Phone and TV prove
+to each other that they have it (HMAC-SHA256) and make new keys for every connection (HKDF); from then
+on each packet is encrypted and signed (AES-GCM) with a counter. Somebody else on the Wi-Fi can't
+read the body points, send moves, disconnect the phone or repeat what they recorded. The secret works
+for one phone; then the TV shows a new one. Both sides keep the key made from it (`Pairings.java`, in
+the app's private files), which is why reconnecting needs no scanning. Limits: the small page itself
+comes over plain http, so somebody who can change traffic on that Wi-Fi could swap it while a phone
+loads it; and everybody can see that a MotionPlay TV is there. The free app also still speaks the
+older version 1, without any proof, for phones and TVs with an older app; the commercial app does not.
+
+While the TV shows its menu the phone looks only twice a second, and it rests too while its TV is
+away. In standby the TV closes its ports; the phone comes back by itself.
 The TV's test numbers show `phone camera <state> <phone> poses/s, clock offset, rtt`.
 
 Not with the phone camera yet: party photos of the players (the photo comes from the TV's
 own camera), and choosing which camera on the phone (the order is USB, front, back;
 **Switch camera** on the phone's screen).
+
+## When something goes wrong on the TV
+
+- **The games' process dies** (no memory, a graphics driver crash): the app stays, shows the same page
+  again and tells it `restarted`. A second time within two minutes it opens the menu, a third time it
+  waits for a person (`RestartGuard.java`).
+- **Android System WebView is missing or older than 92:** a screen says so, with the version and an
+  **Update** button, instead of a black picture (`WebViewCheck.java`). Such a phone can still be a TV's
+  camera.
+- **Android closed the app in the background:** the page comes back, and a phone that was a TV's camera
+  is one again.
+- **No camera:** a TV without one never asks for the camera permission; the code for the phone appears.
+
+None of this has been seen on a real device yet.
+
+## What the page and the app say to each other
+
+The messages are listed at the top of `packages/game-kit/src/input/nativeApp.ts`. The app answers the
+page's `hello` with `app`: its id, build, and in `can` the messages it understands, so a page can ask
+before it uses one. Older apps do not answer.
+
+**Storage that survives pulling the plug** (`NativeStore.java`, `StoreRules.java`; for the page
+`packages/game-kit/src/store/native.ts`): a small SQLite database, answered only after the data is on
+the disk. `put`, `get`, `del` and `list` by name and key, up to 256 kB a value. Names that begin with
+`log.` can only be added to; each entry carries the hash of the one before (`LedgerChain.java`), so a
+changed or missing one shows. What belongs to `licence`, `money` and `native` is written by the app
+only. A file that can't be read is put aside, not deleted. "Clear data" and uninstalling delete it all.
+
+**What the page may load:** only files in the app. It gets the same Content-Security-Policy as from
+the server (`WebAssetHandler.java`).
+
+**Voice and privacy:** the device's own speech service listens to the spoken names. On most devices
+that is Google's, and it may send the sound to Google. For a venue, tell people or leave it off.
 
 ## The test numbers
 
@@ -162,7 +236,10 @@ smooth; under 15 poses/s will feel late on fast moves.
   (`packages/game-kit/src/input/cameraHealth.ts`).
 - The quicker of GPU and CPU is remembered for this install of the app, and a clearly slower one is
   given up early.
-- A phone that lost its TV looks for it by name when the TV's address changed.
+- A phone that lost its TV looks for it by the TV's own number when its address changed (by name when
+  the TV has an older app).
+- The TV's clock may jump when it gets the time from the internet: silence is measured with a clock
+  that never does, and the two clocks are then compared anew.
 
 Tested with numbers in unit tests. **Not confirmed on a real device.**
 
@@ -198,7 +275,7 @@ settings stay.
   download stops when a game opens the camera or the phone becomes a TV's camera.
 - **Once by hand:** an app without the button can't get it by the button.
 
-`Updater.java` is the Android side, `UpdateDownload.java` and `UpdateInfo.java` the tested parts
+`Updater.java` (in `src/site/`; `src/store/` has one that only says "off") is the Android side, `UpdateDownload.java` and `UpdateInfo.java` the tested parts
 without Android, `packages/game-kit/src/update/` the words. The workflow **Update button** presses
 it with a remote's keys on emulators with Android 15 and 16 (`scripts/try-update.mjs`), against a
 release page of its own, `android-update`.
@@ -219,4 +296,4 @@ needed from Android 10 on.
 - The web version's phone pairing (QR code to a phone browser through the MotionPlay server)
   is hidden in the app. The app pairs app to app instead (see "A phone as the TV's camera").
 - Only ARM phones and boxes (arm64-v8a, armeabi-v7a); x86 emulators are left out to keep the APK small.
-- The WebView must support `WEB_MESSAGE_LISTENER` (Android System WebView 82 or newer).
+- The WebView must be version 92 or newer.
