@@ -42,7 +42,7 @@ export default defineGoals({
       id: 'smooth',
       name: { en: 'Smooth as silk', ta: 'பட்டு போல' },
       text: {
-        en: 'Get past 8 obstacles without a stumble before them',
+        en: 'Get past 8 obstacles with one stumble at most',
         ta: 'ஒரு முறைக்கு மேல் தடுமாறாமல் 8 தடைகளைக் கடந்து செல்லுங்கள்',
       },
       need: { stat: 'clears', n: 8, once: true, atMost: { stat: 'stumbles', n: 1 } },

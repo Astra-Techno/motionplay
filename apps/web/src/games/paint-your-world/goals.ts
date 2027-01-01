@@ -98,7 +98,7 @@ export default defineGoals({
       id: 'brushes',
       span: 'day',
       minutes: 3,
-      text: { en: 'Use 3 brushes in one picture', ta: 'ஒரே ஓவியத்தில் 3 தூரிகைகளைப் பயன்படுத்துங்கள்' },
+      text: { en: 'Use 3 brushes in one picture', ta: 'ஒரே ஓவியத்தை 3 தூரிகைகளால் வரையுங்கள்' },
       need: { stat: 'brushes', n: 3, once: true },
     },
     {

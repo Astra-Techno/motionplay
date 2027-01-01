@@ -40,7 +40,7 @@ const shown = computed(() => goalsHere() && today.value.length > 0);
 
 <style scoped>
 .home-today {
-  font-size: clamp(0.8rem, 1.05vw, 1.4rem);
+  font-size: clamp(0.85rem, 1.3vw, 1.7rem);
 }
 header {
   display: flex;
@@ -62,12 +62,15 @@ h3 {
   color: #ffe38a;
 }
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13em, 1fr));
+  display: flex;
   gap: 0.7em;
+}
+.cards > .offer {
+  flex: 1 1 0;
 }
 .more {
   display: grid;
+  flex: none;
   place-items: center;
   padding: 0.6em 1em;
   font-weight: 800;
@@ -80,5 +83,19 @@ h3 {
 }
 .more:focus-visible {
   outline-color: #fff;
+}
+@media (orientation: portrait) {
+  header {
+    flex-direction: column;
+  }
+  .cards {
+    flex-direction: column;
+    gap: 0.5em;
+  }
+  .cards > .offer {
+    flex: none;
+    grid-template-columns: 26% 1fr;
+    height: 6.4em;
+  }
 }
 </style>

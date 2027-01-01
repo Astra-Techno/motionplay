@@ -33,7 +33,7 @@ const words = {
   },
   count: { en: '{n} of {of}', ta: '{of} இல் {n}' },
   plain: { en: 'Plain', ta: 'சாதாரணம்' },
-  menuColour: { en: 'Colour of the menu pages', ta: 'பட்டிப் பக்கங்களின் நிறம்' },
+  menuColour: { en: 'Colour of the menu pages', ta: 'மெனு பக்கங்களின் நிறம்' },
   frame: { en: 'Ring around your picture', ta: 'உங்கள் படத்தைச் சுற்றிய வளையம்' },
   inGames: { en: 'In the games', ta: 'விளையாட்டுகளில்' },
   inUse: { en: 'In use', ta: 'பயன்பாட்டில்' },

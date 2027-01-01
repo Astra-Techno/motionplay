@@ -43,7 +43,7 @@ const counts = computed(() => props.card.of > 1 && !props.card.offer.need.once);
 <style scoped>
 .offer {
   display: grid;
-  grid-template-columns: 38% 1fr;
+  grid-template-columns: 34% 1fr;
   min-width: 0;
   overflow: hidden;
   color: var(--ink);
@@ -101,6 +101,7 @@ small {
 strong {
   font-weight: 800;
   line-height: 1.2;
+  overflow-wrap: anywhere;
   text-wrap: balance;
 }
 .state {

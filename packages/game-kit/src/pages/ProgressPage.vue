@@ -351,7 +351,8 @@ onMounted(() => remote.focusPrimary());
           <li v-for="x in gameExtras" :key="x.id" :class="{ open: x.open }">
             <i class="menu" :style="{ '--c': x.colour }" aria-hidden="true"></i>
             <span
-              >{{ x.name }} · {{ x.game }}
+              >{{ x.name }}
+              <small>{{ x.game }}</small>
               <small>{{ x.open ? g('chooseInGame') : x.how }}</small></span
             >
           </li>
@@ -421,6 +422,10 @@ onMounted(() => remote.focusPrimary());
     calc(max(clamp(0.8rem, 2.6vh, 2rem), env(safe-area-inset-bottom)) + var(--app-buttons, 0px))
     max(4.5vw, env(safe-area-inset-left));
   font: 600 clamp(0.95rem, 1.35vw, 1.75rem) / 1.3 var(--text);
+}
+/* Much to read here: the picture behind it steps back further than on the other pages. */
+.progress-page :deep(.menu-backdrop) {
+  opacity: 0.45;
 }
 header {
   display: flex;
@@ -635,6 +640,18 @@ a:focus-visible {
   background: #a5f0b4;
   border-color: #a5f0b4;
 }
+/* A tick, so that it does not take the colour to see it. */
+.path .done i::after,
+.small-goals .done i::after {
+  display: block;
+  width: 0.2em;
+  height: 0.42em;
+  margin: -0.02em auto 0;
+  content: '';
+  border: solid #123a1d;
+  border-width: 0 0.14em 0.14em 0;
+  transform: rotate(42deg);
+}
 .path .done::before {
   background: #a5f0b4;
 }
@@ -820,8 +837,12 @@ td small {
     flex-basis: 100%;
     order: 2;
   }
+  .tabs {
+    gap: 0;
+    font-size: 0.9em;
+  }
   .tabs button {
-    padding-inline: 0.7em;
+    padding-inline: 0.6em;
   }
   .offers {
     grid-template-columns: 1fr;
