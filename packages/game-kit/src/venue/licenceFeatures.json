@@ -1,0 +1,59 @@
+{
+  "names": [
+    "studio_sessions",
+    "billing",
+    "queue",
+    "leaderboards",
+    "branding",
+    "operator_console",
+    "multi_station",
+    "analytics_export",
+    "school_classes",
+    "event_personalisation"
+  ],
+  "kinds": {
+    "demo": [
+      "studio_sessions",
+      "billing",
+      "queue",
+      "leaderboards",
+      "branding",
+      "operator_console",
+      "multi_station",
+      "analytics_export",
+      "school_classes",
+      "event_personalisation"
+    ],
+    "studio": [
+      "studio_sessions",
+      "billing",
+      "queue",
+      "leaderboards",
+      "branding",
+      "operator_console",
+      "analytics_export",
+      "event_personalisation"
+    ],
+    "school": ["studio_sessions", "leaderboards", "analytics_export", "school_classes"],
+    "event": [
+      "studio_sessions",
+      "queue",
+      "leaderboards",
+      "branding",
+      "operator_console",
+      "analytics_export",
+      "event_personalisation"
+    ],
+    "gaming_centre": [
+      "studio_sessions",
+      "billing",
+      "queue",
+      "leaderboards",
+      "branding",
+      "operator_console",
+      "multi_station",
+      "analytics_export",
+      "event_personalisation"
+    ]
+  }
+}
