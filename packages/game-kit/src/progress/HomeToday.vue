@@ -24,14 +24,19 @@ const shown = computed(() => goalsHere() && today.value.length > 0);
 </script>
 
 <template>
-  <section v-if="shown" class="home-today" data-testid="home-today" :aria-label="g('today')">
+  <section
+    v-if="shown || moti"
+    class="home-today"
+    data-testid="home-today"
+    :aria-label="g('today')"
+  >
     <header>
-      <h3>{{ g('challenges') }}</h3>
+      <h3 v-if="shown">{{ g('challenges') }}</h3>
       <p v-if="moti" class="moti" :lang="voiceSettings.language" data-testid="home-moti">
         <b>Moti</b> {{ moti }}
       </p>
     </header>
-    <div class="cards" data-row>
+    <div v-if="shown" class="cards" data-row>
       <OfferCard v-for="c in today" :key="c.offer.key" :card="c" />
       <RouterLink class="more" to="/progress" data-testid="goals-link">{{ g('title') }}</RouterLink>
     </div>

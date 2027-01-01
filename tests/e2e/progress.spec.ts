@@ -93,14 +93,37 @@ test('switched off in the settings nothing is counted; Tamil words on the page',
 });
 
 test('a hall has no goals: no page, and nothing of a visitor is kept', async ({ page }) => {
-  test.setTimeout(170_000);
-  await page.goto('/');
-  await page.evaluate(async () => {
-    localStorage.setItem('motionplay.exhibition.v1', JSON.stringify({ on: true }));
-  });
+  // A crash does not end a run in a hall, so the round is told to the app as a game tells it.
+  const overOf = (way: string) =>
+    page.evaluate(
+      async ({ path, way }) => {
+        const { noteReport } = (await import(/* @vite-ignore */ path)) as {
+          noteReport(r: object): void;
+        };
+        const stats = { runs: 12, balls: 6 };
+        noteReport({
+          game: 'cricket',
+          mode: way,
+          level: 'easy',
+          ended: 'done',
+          score: 12,
+          seconds: 60,
+          stats,
+        });
+        await new Promise((done) => setTimeout(done, 1500));
+      },
+      { path: `/@fs${process.cwd()}/packages/game-kit/src/game/report.ts`, way },
+    );
+  await page.goto('/progress');
+  await overOf('six');
+  expect(await book(page)).toContain('b.six.easy');
+
+  await page.evaluate(() =>
+    localStorage.setItem('motionplay.exhibition.v1', JSON.stringify({ on: true })),
+  );
   await page.goto('/progress');
   await expect(page).not.toHaveURL(/progress/);
-  await oneRun(page);
-  await expect(page.getByTestId('round-news')).toHaveCount(0);
-  expect(await book(page)).not.toContain('first-run');
+  await overOf('chase');
+  expect(await book(page)).not.toContain('b.chase.easy');
+  expect(await book(page)).toContain('b.six.easy'); // the family's own stay
 });

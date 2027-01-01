@@ -53,6 +53,8 @@ This repository is public, so anybody can download a recording that is pushed he
 - **Language** in the settings is one choice for Moti and for the messages on the screen, in all five games. The language buttons of Brain Jump and Wall Volley change the same setting; Wall Volley's can also switch its voice off. What was chosen in one game before is taken over when it is clear.
 - A pause, the organiser's stop and a hidden page end everything that is being said and what waits behind it (`hushAll`).
 
+- **Around the games** Moti is a companion of the kit: see [MOTI_COMPANION.md](commercial-edition/MOTI_COMPANION.md). He fills silences, and a game's own line ends his.
+
 ## In a game
 
 ```ts
