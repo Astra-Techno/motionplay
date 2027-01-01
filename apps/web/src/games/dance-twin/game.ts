@@ -251,7 +251,10 @@ export default defineGame({
       mood = still = 0;
       hud.stars = 0;
       hud.rested = reported = false;
-      routine = hud.way === 'free' ? null : new Routine(hud.way, levelOf(game.style), roundBeats);
+      const { biggerTargets, longerWindows } = game.style;
+      const roomy = biggerTargets || longerWindows;
+      routine =
+        hud.way === 'free' ? null : new Routine(hud.way, levelOf(game.style), roundBeats, roomy);
       missed = 0;
       Object.assign(hud, { follows: routine !== null, move: null, next: null, count: 0 });
       hud.marks = routine ? routine.marks : [];

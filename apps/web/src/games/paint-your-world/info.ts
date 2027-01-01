@@ -7,9 +7,8 @@ export default defineInfo({
   category: 'relaxation',
   shelves: ['creativity', 'relaxation', 'family'],
   description:
-    'Transform your movements into breathtaking digital artwork. Paint with light, create galaxies, grow magical gardens and design beautiful patterns using only your hands.',
-  descriptionTa:
-    'உங்கள் அசைவுகளை அழகிய டிஜிட்டல் ஓவியமாக மாற்றுங்கள். வெறும் கைகளால் ஒளியில் வரையுங்கள், விண்மீன் மண்டலங்களை உருவாக்குங்கள், மாயத் தோட்டங்களை வளர்த்து, அழகிய கோலங்களை வடிவமையுங்கள்.',
+    'Paint with light, create galaxies, grow magical gardens and design beautiful patterns using only your hands.',
+  descriptionTa: 'வெறும் கைகளால் ஒளியில் வரையுங்கள்: விண்மீன் மண்டலங்கள், மாயத் தோட்டங்கள், அழகிய கோலங்கள்.',
   // Calm sessions with screens of their own, worked with a hand: no raised hand, no 3-2-1.
   handMenu: true,
   autoResume: true,

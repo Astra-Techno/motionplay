@@ -66,12 +66,12 @@ const paceOfLevel: Readonly<Record<PlayLevel, Pace>> = {
   advanced: 'fast',
   adaptive: 'slow',
 };
-type Wishes = Pick<PlayStyle, 'level' | 'slower' | 'longerWindows'>;
+type Wishes = Pick<PlayStyle, 'level' | 'slower' | 'longerWindows' | 'biggerTargets'>;
 /** Everything from the start; the ball the player's style asks for, or null to leave it. */
 export function freshPlay(style: Wishes): Pace | null {
   Object.assign(play, {
     way: 'six',
-    assist: style.longerWindows,
+    assist: style.longerWindows || style.biggerTargets,
     follows: style.level === 'adaptive',
     cup: null,
   });

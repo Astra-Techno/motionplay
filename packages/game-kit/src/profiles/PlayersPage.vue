@@ -213,7 +213,7 @@ watch(
           </RouterLink>
         </div>
       </header>
-      <div class="list people">
+      <div class="list people" :class="{ many: cards.length > 1 }">
         <div v-for="(row, i) in cards" :key="i" class="cards" data-row>
           <button
             v-for="c in row"
@@ -323,6 +323,7 @@ watch(
             :options="ages"
           />
           <template v-if="suggestsCalm(form.now.age)">
+            <p class="small lone">{{ w('seniorsNote') }}</p>
             <TickRow
               :label="w('easier')"
               :options="CALM.map((value) => ({ value, label: easierName(value) }))"
@@ -330,7 +331,6 @@ watch(
               testid="calm"
               @tick="(c) => restyle({ [c]: !form.now?.style[c] })"
             />
-            <p class="small lone">{{ w('seniorsNote') }}</p>
           </template>
         </template>
         <template v-else>
@@ -404,10 +404,10 @@ header {
   flex-wrap: wrap;
 }
 .named {
-  flex: 1 1 0;
+  flex: 1 1 min(14rem, 60vw);
   min-width: 0;
   overflow: hidden;
-  line-height: 1.2;
+  line-height: 1.45; /* Tamil letters reach lower */
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -415,10 +415,9 @@ header {
   font-size: clamp(3rem, 6vw, 7rem);
 }
 .list {
-  gap: clamp(0.7rem, 2.6vh, 2rem);
-  width: min(100%, 72rem);
-}
-.people {
+  --line-columns: minmax(6.5rem, 0.24fr) 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.7rem, 2.8vh, 2.2rem);
   width: 100%;
 }
 .cards {
@@ -444,8 +443,11 @@ header {
   outline-offset: 3px;
 }
 .card svg {
-  width: clamp(3.4rem, min(9vw, 17vh), 11rem);
+  width: clamp(3.4rem, min(11vw, var(--face, 24vh)), 14rem);
   height: auto;
+}
+.many {
+  --face: 15vh;
 }
 .card.here {
   background: rgb(255 210 63 / 0.2);
@@ -526,6 +528,9 @@ input:focus-visible {
   line-height: 1.3;
   opacity: 0.85;
 }
+.lone {
+  grid-column: 1;
+}
 .lone,
 .lead,
 .sure {
@@ -540,6 +545,7 @@ input:focus-visible {
   gap: 0.7rem;
 }
 .quiet,
+.tabs .done,
 .actions .done {
   padding: 0.5em 1.4em 0.45em;
   font: inherit;

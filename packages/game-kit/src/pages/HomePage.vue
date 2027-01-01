@@ -182,9 +182,6 @@ const goOn = computed(() => {
   const g = games.value.find((x) => x.id === recent.value[0]);
   return g && g.id !== chosenId.value ? { game: g, text: hw('again') } : null;
 });
-const playWords = computed(() =>
-  recent.value.includes(chosenId.value) ? hw('again') : t('home.play'),
-);
 
 /** Never in exhibition mode: visitors stand before this screen. */
 const update = useUpdate();
@@ -361,7 +358,7 @@ onBeforeUnmount(() => {
             data-row-here
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
-            {{ playWords }}
+            {{ t('home.play') }}
           </RouterLink>
           <button
             v-if="!exhibition.on"

@@ -66,8 +66,8 @@ const words = {
   soft: { en: 'Soft', ta: 'மெதுவாக' },
   standard: { en: 'The game decides', ta: 'விளையாட்டே முடிவு செய்யும்' },
   done: { en: 'Done', ta: 'முடிந்தது' },
-  reset: { en: 'As at the start', ta: 'தொடக்கத்தில் இருந்தபடி' },
-  forWhom: { en: 'For {name}', ta: '{name} அவர்களுக்கு' },
+  reset: { en: 'As at the start', ta: 'தொடக்க நிலை' },
+  forWhom: { en: 'For {name}', ta: '{name}' },
 } as const;
 export type ProfileWord = keyof typeof words;
 export const w = (key: ProfileWord, name = ''): string =>

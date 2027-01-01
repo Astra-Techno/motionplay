@@ -98,7 +98,7 @@ export default defineGame({
         // The questions still to come, each from its own topic.
         for (let i = at; i < round.length; i++) round[i] = deck.instead(round, i, { ...plan, fit });
       };
-      return new Lesson(round, game.random, coming, game.style.slower);
+      return new Lesson(round, game.random, coming, game.style.slower || game.style.longerWindows);
     }
     let lesson = newLesson();
     const chooser = new Chooser();

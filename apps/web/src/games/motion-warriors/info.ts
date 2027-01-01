@@ -18,7 +18,8 @@ export default defineInfo({
     keys: ['motion-warriors.save'],
     load: async () => (await import('./players')).default,
   },
-  suits: ['noJump', 'seated'],
+  // Blocking and stepping aside answer every blow; nobody has to duck.
+  suits: ['noJump', 'noSquat', 'seated', 'slower'],
   cover,
   coverSmall,
 });

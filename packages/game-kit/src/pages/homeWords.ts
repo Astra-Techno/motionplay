@@ -7,7 +7,7 @@ const shelves: Readonly<Record<AnyShelf, Pair>> = {
   quick: { en: 'Quick Play', ta: 'உடனே விளையாடு' },
   recent: { en: 'Recently Played', ta: 'அண்மையில் ஆடியவை' },
   challenges: { en: 'Challenges', ta: 'சவால்கள்' },
-  sports: { en: 'Sports', ta: 'விளையாட்டு' },
+  sports: { en: 'Sports', ta: 'ஸ்போர்ட்ஸ்' },
   adventure: { en: 'Adventure', ta: 'சாகசம்' },
   learning: { en: 'Learning', ta: 'கற்றல்' },
   dance: { en: 'Dance & Entertainment', ta: 'நடனம், பொழுதுபோக்கு' },
@@ -24,7 +24,6 @@ const words = {
   exhibition: { en: 'Exhibition', ta: 'கண்காட்சி' },
   exhibitionOn: { en: 'Exhibition is on', ta: 'கண்காட்சி நடக்கிறது' },
   showIn: { en: 'The show goes on in {n} s', ta: 'காட்சி {n} நொடியில் தொடரும்' },
-  games: { en: 'Games', ta: 'விளையாட்டுகள்' },
   kinds: { en: 'Kinds of games', ta: 'விளையாட்டு வகைகள்' },
   none: {
     en: 'No game is open here at the moment.',

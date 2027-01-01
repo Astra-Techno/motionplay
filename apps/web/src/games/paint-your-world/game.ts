@@ -1,7 +1,7 @@
 /** Paint Your World: hands in the air, light on the canvas. This file only puts the parts together. */
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { defineGame, type BodySide } from '@mp/game-kit';
+import { defineGame, newPlayerIn, type BodySide } from '@mp/game-kit';
 import PaintHUD from './PaintHUD.vue';
 import atlasUrl from './art/atlas.webp';
 import atlasSmallUrl from './art/atlas-small.webp';
@@ -35,6 +35,7 @@ import { Sparks } from './render/sparks';
 import { createKeeper } from './gallery/actions';
 import {
   act,
+  anotherPainter,
   forgetPainter,
   freshTools,
   idleActs,
@@ -560,7 +561,9 @@ export default defineGame({
       },
     } satisfies Partial<typeof act>);
 
-    suitPainter(game.style);
+    // The reach, the hand and the chair of one player are not the next one's.
+    if (newPlayerIn('paint-your-world')) anotherPainter(game.style);
+    else suitPainter(game.style);
     game.onPlayerChange(({ previous }) => {
       // In a show the organiser's settings come back by themselves with every visitor.
       if (previous !== null && !inShow()) forgetPainter(game.style);

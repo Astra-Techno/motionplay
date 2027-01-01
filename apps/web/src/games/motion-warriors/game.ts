@@ -28,6 +28,7 @@ import {
   defineGame,
   exhibition,
   language,
+  newPlayerIn,
   readClips,
   sharedVoice,
 } from '@mp/game-kit';
@@ -217,6 +218,11 @@ export default defineGame({
     if (hall) {
       save = recordVenueSession(save);
       storeSave(save);
+    } else if (newPlayerIn('motion-warriors')) {
+      // How hard, and the chair, were the last player's. The career belongs to the device, as before.
+      const { difficulty, seated } = defaultSave().settings;
+      save = updateSettings(save, { difficulty, seated });
+      storeSave(save);
     }
     // This game had a language of its own once; now it is the device's.
     if (chosenLanguage.value === null && save.settings.language === 'ta') chooseLanguage('ta');
@@ -353,7 +359,8 @@ export default defineGame({
       buildFighters();
       seed += 1;
       playedAt = ui.difficulty;
-      ai = createAi(ui.difficulty, seed * 7919);
+      const { slower, longerWindows } = game.style;
+      ai = { ...createAi(ui.difficulty, seed * 7919), ease: { slower, longerWindows } };
       game.setLevel(ROUND_LEVEL[ui.difficulty]);
       engine = createGestureEngine({ seated: ui.seated });
       match = createMatch(ui.playerFighter, ui.rivalFighter, now);
@@ -519,7 +526,9 @@ export default defineGame({
     const gestureAction = (g: GestureKind): FighterAction => g;
 
     const advanceTutorial = (now: number) => {
-      const step = ui.tutorialStep + 1;
+      let step = ui.tutorialStep + 1;
+      // Nobody has to bend their knees to get through the practice.
+      if (GESTURE_ORDER[step] === 'duck' && game.style.noSquat) step += 1;
       game.playSound('ui-select', { volume: ui.sfxVolume });
       if (step >= GESTURE_ORDER.length) {
         tutorialActive = false;

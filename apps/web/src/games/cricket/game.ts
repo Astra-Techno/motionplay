@@ -4,6 +4,7 @@ import {
   createMoti,
   defineGame,
   exhibition,
+  newPlayerIn,
   stillToday,
   type BatLook,
   type BodySide,
@@ -154,6 +155,8 @@ export default defineGame({
       if (pace) settings.pace = pace;
       if (game.style.hand !== 'auto') settings.hand = game.style.hand;
     }
+    // The hand and the ball that were chosen here belong to whoever played last.
+    if (newPlayerIn('cricket')) forgetPlayer();
     suit();
     /** Practice ends with its button only. */
     let stopNow = false;

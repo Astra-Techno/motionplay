@@ -66,7 +66,9 @@ function key(e: KeyboardEvent): void {
   position: absolute;
   inset: 0;
   z-index: 3;
-  background: rgb(8 6 32 / 0.94);
+  background:
+    radial-gradient(80% 75% at 85% 0, #2c2f78 0, transparent 70%),
+    radial-gradient(80% 75% at 8% 100%, #57224f 0, transparent 70%), #110e30;
 }
 .sheet {
   display: grid;
@@ -78,7 +80,7 @@ function key(e: KeyboardEvent): void {
     calc(max(clamp(0.8rem, 4vh, 3rem), env(safe-area-inset-bottom)) + var(--app-buttons, 0px))
     max(6vw, env(safe-area-inset-left));
   overflow: hidden;
-  font: 700 clamp(1rem, 1.6vw, 1.95rem) / 1.3 var(--text);
+  font: 700 clamp(1rem, 1.75vw, 2.1rem) / 1.3 var(--text);
 }
 header {
   display: flex;
@@ -96,7 +98,9 @@ header p {
   color: #ffd23f;
 }
 .rows {
+  --line-columns: minmax(6.5rem, 0.24fr) 1fr;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(0.9rem, 4vh, 3rem);
   align-content: center;
 }
