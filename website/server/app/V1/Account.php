@@ -98,6 +98,10 @@ final class Account
         if ($set !== []) {
             Db::update('customers', (int) $c['id'], $set + ['updated_at' => Db::now()]);
         }
+        if (($set['analytics'] ?? null) === false && class_exists(Usage::class) && method_exists(Usage::class, 'forget')) {
+            // A no also counts for what was there before.
+            Usage::forget((int) $c['id']);
+        }
         return self::show();
     }
 

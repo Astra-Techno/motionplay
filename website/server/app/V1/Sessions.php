@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Site\V1;
 
-use Site\{Config, Db, Text};
+use Site\{Config, Db, Refused, Text};
 
 use const Site\{DAY};
 
@@ -214,5 +214,11 @@ final class Sessions
             Cookies::drop();
         }
         Caller::forget();
+    }
+
+    /** The session of whoever asks, or a refusal. @return array<string,mixed> */
+    public static function need(): array
+    {
+        return Caller::session() ?? throw new Refused(401, 'sign_in');
     }
 }

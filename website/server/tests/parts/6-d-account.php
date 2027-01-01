@@ -16,8 +16,9 @@ foreach ([['name' => 5], ['name' => str_repeat('x', 61)], ['lang' => 'fr'], ['co
     $x = $p->ask('PATCH', 'account', $wrongOne);
     same([422, [array_key_first($wrongOne)]], [$x['_'], array_keys($x['fields'])], 'refused: ' . json_encode($wrongOne));
 }
+$accessVersion = Db::value('SELECT access_version FROM customers WHERE id = ?', [$id]);
 $p->ask('PATCH', 'account', ['email' => 'owner@example.test', 'status' => 'x', 'id' => 1, 'access_version' => 99, 'plan' => 'all']);
-same([$mail, 'active', 1], array_values(Db::row('SELECT email, status, access_version FROM customers WHERE id = ?', [$id])), 'what nobody may change is not even looked at');
+same([$mail, 'active', $accessVersion], array_values(Db::row('SELECT email, status, access_version FROM customers WHERE id = ?', [$id])), 'what nobody may change is not even looked at');
 same([401, 'sign_in'], $player()->no('PATCH', 'account', ['name' => 'x']), 'not without signing in');
 same([405, 'method'], $p->no('POST', 'account'), 'nor in another way');
 
@@ -65,6 +66,14 @@ $e = $p->ask('GET', 'account/export')['export'];
 same([$mail, 3, 'Anu', ['seated' => true], ['best' => 5], 'six', 60], [$e['account']['email'], count($e['devices']), $e['players'][0]['name'], $e['players'][0]['access'], $e['progress'][0]['data'], $e['achievements'][0]['code'], $e['rounds'][0]['seconds']], 'everything about them');
 ok(!preg_match('/hash|protected|secret|[0-9a-f]{64}/', json_encode($e)), 'without codes of ours');
 ok(!str_contains(json_encode($e), (string) Db::value('SELECT email FROM customers WHERE id <> ? LIMIT 1', [$id])), 'and nobody else');
+
+if (class_exists(Site\V1\Usage::class)) {
+    // That part has tests of its own; here only that saying no and deleting reach it.
+    Db::insert('usage_events', ['event_id' => Id::make(), 'kind' => 'app_open', 'who_kind' => 'customer', 'who' => Site\V1\Usage::customer($id), 'day' => gmdate('Y-m-d'), 'occurred_at' => Db::now(), 'received_at' => Db::now()]);
+    same(1, count($p->ask('GET', 'account/export')['export']['usage']), 'figures are given out too');
+    $p->ask('PATCH', 'account', ['analytics' => false]);
+    same([0, 1], [$rows('usage_events', 'who = ?', [Site\V1\Usage::customer($id)]), $rows('usage_events', "kind = 'app_open' AND who = ''")], 'after a no nothing points to them');
+}
 
 part('Deleting the account');
 same([401, 'sign_in'], $player()->no('POST', 'account/delete/request'), 'not without signing in');

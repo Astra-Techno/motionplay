@@ -37,5 +37,6 @@ array_map('unlink', glob("$folder/google*") ?: []);
 foreach (['customers', 'customer_deletions', 'customer_challenges', 'limits', 'app_config WHERE version > 1'] as $table) {
     Db::run("DELETE FROM $table");
 }
+Db::pdo()->exec('ALTER TABLE app_config AUTO_INCREMENT = 2');
 $write($config);
 usleep(100_000);

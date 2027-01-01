@@ -92,6 +92,7 @@ return [
         // The private key (a PEM file beside this one, outside the public folder) that signs what the app
         // may open without the internet. Empty: no such document. See OFFLINE_ACCESS.md.
         'offline_key' => '',
+        'offline_days' => 30, // how long such a document is good
     ],
 
     // Only for trying it on your own computer without https.
