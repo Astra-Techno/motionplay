@@ -101,6 +101,21 @@ Without a session `/entitlements` answers for a guest: `plan` and `document` are
 
 ## Administration
 
-For the team: the dashboard's own session (cookie), its form token in `X-Form-Token`, the role, and the second step. Players' sessions never open these. The dashboard's pages and these endpoints use the same functions.
+For the team: the dashboard's own session (cookie), the role, the second step, and for every change the form token of that session in `X-Form-Token` (each form of the dashboard has it as `t`). `X-Client` is not needed. Players' sessions never open these. The dashboard's pages and these endpoints use the same functions.
 
-`GET /admin/customers`, `GET|PATCH /admin/customers/{id}`, `GET /admin/games`, `PATCH /admin/games/{id}`, `GET /admin/plans`, `GET /admin/analytics?from=&to=`, `GET|PATCH /admin/settings`, `GET /admin/audit-logs`.
+They answer only on the dashboard's own address: the cookie is for that host alone, and a page of any other address is refused, also one that is listed in `accounts.origins`, also for reading. Exporting and deleting a customer are in the dashboard only.
+
+Refused, in this order: `403 other_site`, `401 team_sign_in`, `403 form_token`, `403 role`, `403 second_step`. Then, beside the usual codes: `422 invalid` and `404 not_found` may carry `words`, a sentence for the person; `409 changed` (somebody else was faster; the present state comes along); `409 confirm` (the change takes something away: show what, then send the same again with `sure`). A field that is not known is refused, not left out.
+
+| | Right | |
+| --- | --- | --- |
+| `GET /admin/customers` | `customers` | a page (`per` at most 100) of `{id,email,name,status,createdAt,lastLoginAt,lastSeenAt,providers,plan,badges,onTv}`. `?find=` (part of an e-mail, a name or a customer number), `status=active\|suspended`, `provider=google\|email`, `plan=<code>` (the one that holds now; without any it is `free`), `cohort=<code>`, `tv=1` (signed in on a TV now), `from=`, `to=` (days of registration in the owner's time zone), `sort=new\|old\|seen\|name\|email`. A filter that cannot be read: `422`. |
+| `GET /admin/customers/{id}` | `customers` | `{customer, providers:[{provider,email,linkedAt,lastUsedAt}], devices:[{id,name,kind,os,version,firstSeenAt,lastSeenAt,removedAt,signedIn}], plan, access:{on,games,features}, grants:[{id,type,resource,words,kind,state,group,note,by,startsAt,endsAt,revokedAt}], groups, badges, players, play, team:[{at,who,what,group,words}], events:[{what,words,at}]}`. `players` is a number, never names or ages. `access.on` is the device that the decisions were made for (the last one used), or `null`. `play`: `{agreed:"yes",rounds,completed,seconds,lastAt,games}`, or only `{agreed:"no\|never\|off"}`. `state`: `now`, `later`, `over`, `back`. |
+| `PATCH /admin/customers/{id}` | `customers-change` | `{why, ...}` and exactly one of `status:"suspended"\|"active"`, `endSessions:true`, `removeDevice:"<device id>"`, `give:{type,resource?,kind,startsAt?,endsAt}`, `takeBack:<grant id>`. `why` is always needed: 200 letters, no e-mail address. `kind`: `complimentary`, `promotional` or `early_access`; `endsAt` is needed. Answer: as GET. |
+| `GET /admin/games` | `games` | `items`: every game as it can be changed (`name, nameTa, aboutEn, aboutTa, enabled, access, early, promoUntil, minVersion, devices, status, order`), with its `stamp` |
+| `PATCH /admin/games/{id}` | `games` | `{stamp, sure?, ...fields}`: `{changed, game}`. Takes the game away from somebody: `409 confirm` `{effect:{loses,customers,of,kinds,older,code}}`; send it again with `sure` set to that `code`. |
+| `GET /admin/plans` | `games` | `{items:[{code,name,kind,active,billingRequired,allGames,games,limits,customers}], withoutPlan}` |
+| `GET /admin/analytics?from=&to=` | `figures` | `{collecting, figures}`, as on the page Figures; without days the last seven. `null` means no data yet. |
+| `GET /admin/settings` | `app-settings` | `{version, settings, locked, signIn, history}` |
+| `PATCH /admin/settings` | `app-settings` | `{version, settings:{...}, note?, sure?}`, as GET. Takes something away: `409 confirm` `{taken:["..."]}`; send it again with `sure:true`. |
+| `GET /admin/audit-logs` | `audit` | a page of `{id,at,who,what,about,words}`, the newest first, without network addresses |

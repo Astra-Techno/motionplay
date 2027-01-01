@@ -110,7 +110,11 @@ plus the headers written in `public/.htaccess`. This has not been tried.
 | Give to somebody, spam, export, e-mails, top 10 names | yes | yes | no |
 | Delete an enquiry, people, settings, activity log | yes | no | no |
 | Figures about the use of the games | yes | yes | no |
-| Announcements in the app | yes | no | no |
+| Customers, games, plans, groups, app settings, announcements | yes | no | no |
+
+What each of the pages about players and games does, and what to do on the first day:
+[ADMIN_GUIDE.md](../../docs/account-growth-platform/ADMIN_GUIDE.md). The tables behind them:
+[DATABASE_SCHEMA.md](../../docs/account-growth-platform/DATABASE_SCHEMA.md).
 
 New people get a link to choose their own password. It works once, for three days, and you pass it on
 yourself.
@@ -184,4 +188,4 @@ TEST_DB_PORT=3306 TEST_DB_NAME=site_test TEST_DB_USER=site TEST_DB_PASSWORD=... 
 ```
 
 `TEST_PARTS='6-'` in front runs only the setup and the files of `tests/parts` that begin so. Those that start
-with 6 play players, thieves and a pretended Google.
+with 6 play players, thieves and a pretended Google; those with 9 need all parts before them.

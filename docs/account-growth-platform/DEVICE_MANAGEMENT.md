@@ -18,6 +18,8 @@ Not kept: network address, place, serial number, other apps.
 
 **Taking one off** ends its sessions at once and hides it. Its next request is refused; the app then asks for a new sign-in. The installation is not blocked: with a new code or Google it can sign in again, and the customer gets a mail as for a new device. To keep somebody out who can read the customer's mail, the mailbox has to be made safe first.
 
+**The team** can take one off too, or sign a customer out everywhere (dashboard, Customers), always with a reason. It is in the activity log and in the customer's own history; the device's name is not in the log.
+
 **A new device** is told by mail, with its kind and the time. Names that a device gives itself are not in the mail.
 
 **Offline.** A device that was taken off keeps what it has on it until it is online again. What it may still open until then: [OFFLINE_ACCESS.md](OFFLINE_ACCESS.md).
