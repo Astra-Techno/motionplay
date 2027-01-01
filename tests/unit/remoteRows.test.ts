@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, ref, type App } from 'vue';
 import { useRemoteRows } from '../../packages/game-kit/src/composables/useRemoteRows';
 
@@ -111,5 +111,34 @@ describe('a TV remote on a game screen', () => {
     expect(at()).toBe('close');
     key('ArrowRight');
     expect(at()).toBe('clear');
+  });
+  it('goes over to the nearest row of the part beside it, and not to one that stands below', () => {
+    mount();
+    const box = (id: string, x: number, y: number) =>
+      `<div data-row data-box="${x} ${y}"><button id="${id}" data-box="${x} ${y}"></button></div>`;
+    const sides = (x: number) =>
+      `<div data-side data-box="0 0">${box('a', 0, 0)}${box('b', 0, 50)}</div>
+       <div data-side data-box="${x} 0">${box('c', x, 0)}${box('d', x, 60)}${box('e', x, 200)}</div>`;
+    const place = vi.spyOn(Element.prototype, 'getBoundingClientRect');
+    place.mockImplementation(function (this: Element) {
+      const [x = 0, y = 0] = (this.getAttribute('data-box') ?? '').split(' ').map(Number);
+      return { left: x, right: x + 90, top: y, height: 20 } as DOMRect;
+    });
+    const root = document.querySelector('#app > div')!;
+    root.innerHTML = sides(100);
+    focus('b');
+    key('ArrowRight');
+    expect(at()).toBe('d');
+    key('ArrowRight');
+    expect(at()).toBe('d');
+    key('ArrowLeft');
+    expect(at()).toBe('b');
+    root.innerHTML = sides(0);
+    focus('b');
+    key('ArrowRight');
+    expect(at()).toBe('b');
+    key('ArrowDown');
+    expect(at()).toBe('c');
+    place.mockRestore();
   });
 });

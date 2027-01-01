@@ -95,7 +95,8 @@ final class Leads
     /** A date as a form sends it, or null. */
     public static function day(mixed $v): ?string
     {
-        $d = is_string($v) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $v) : false;
+        // The shape first: what is no text at all (a zero byte) would stop the function itself.
+        $d = is_string($v) && preg_match('/^\d{4}-\d\d-\d\d$/D', $v) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $v) : false;
         return $d && $d->format('Y-m-d') === $v && (int) $d->format('Y') >= 2000 && (int) $d->format('Y') < 2100 ? $v : null;
     }
 

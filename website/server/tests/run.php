@@ -194,7 +194,12 @@ $new = static function () use (&$n): Person {
 $rows = static fn(string $table, string $where = '1 = 1', array $v = []): int => (int) Db::value("SELECT COUNT(*) FROM $table WHERE $where", $v);
 $mails = static fn(): array => is_file("$folder/mails") ? array_map(static fn($l) => json_decode($l, true), file("$folder/mails")) : [];
 
+// TEST_PARTS='6-' runs only the setup and the files whose names match, while working on one of them.
+$only = getenv('TEST_PARTS') ?: '';
 foreach (glob(__DIR__ . '/parts/*.php') as $file) {
+    if ($only !== '' && !preg_match("#/(1-|$only)[^/]*$#", $file)) {
+        continue;
+    }
     require $file;
 }
 

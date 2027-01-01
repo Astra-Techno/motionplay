@@ -1,0 +1,4 @@
+{
+  "about": "The games of the app, by the names of their folders in apps/web/src/games. tests/unit/gameCatalogue.test.ts holds the two together; the server's table `games` starts with the same list.",
+  "ids": ["motion-warriors", "skybound", "wall-volley", "dance-twin", "cricket", "paint-your-world", "brain-jump", "ring-rivals"]
+}

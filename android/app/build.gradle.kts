@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -83,6 +84,34 @@ val signing = Properties().apply {
 val signLater = providers.gradleProperty("signLater").isPresent
 val hasReleaseKey = signing.getProperty("MOTIONPLAY_KEYSTORE")?.let { rootProject.file(it).exists() } ?: false
 
+// Accounts (Account.java): the server's address and Google's number for the website, both public,
+// from config/accounts.json. An empty address: no accounts, and the app is as it was before.
+// `-PaccountsApi=` and `-PgoogleWebClientId=` put others in their place for a test. AccountConfig.java
+// has the same rules and its tests. Only a test build may speak to this very computer without https.
+val accounts = providers.fileContents(rootProject.layout.projectDirectory.file("../config/accounts.json"))
+    .asText.orNull?.let { JsonSlurper().parseText(it) as Map<*, *> } ?: emptyMap<Any, Any>()
+val accountsTest = providers.gradleProperty("accountsApi").orNull
+val accountsApi = (accountsTest ?: accounts["api"]?.toString() ?: "").trim().removeSuffix("/")
+val accountsHere = accountsTest != null &&
+    Regex("http://(10\\.0\\.2\\.2|127\\.0\\.0\\.1|localhost)(:[0-9]{2,5})?(/[a-z0-9-]+)*/v1").matches(accountsApi)
+val accountsSafe = Regex(
+    "https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(/[a-z0-9-]+)*/v1"
+).matches(accountsApi)
+if (accountsApi.isNotEmpty() && !accountsSafe && !accountsHere) {
+    throw GradleException(
+        "The accounts address must look like https://api.example.com/v1 (config/accounts.json): $accountsApi"
+    )
+}
+// Google knows the main app by its id and key. The test apps and the commercial app are others to it, so
+// they offer the e-mail code only.
+val googleWebClientId = if (ownApp || commercial || providers.gradleProperty("paintWorld").isPresent) "" else
+    (providers.gradleProperty("googleWebClientId").orNull ?: accounts["googleWebClientId"]?.toString() ?: "").trim()
+if (googleWebClientId.isNotEmpty() &&
+    !Regex("[0-9]+-[a-z0-9]+\\.apps\\.googleusercontent\\.com").matches(googleWebClientId)
+) {
+    throw GradleException("This is no Google client id for a website: $googleWebClientId")
+}
+
 android {
     namespace = "com.astratechno.motionplay"
     compileSdk = 36
@@ -115,6 +144,8 @@ android {
         buildConfigField("boolean", "MAIN_BUILD", "$mainBuild")
         buildConfigField("String", "UPDATE_TAG", "\"$updateTag\"")
         buildConfigField("String", "UPDATE_FILE", "\"$updateFile\"")
+        buildConfigField("String", "ACCOUNTS_API", "\"$accountsApi\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         // Phones and ARM TV boxes. Leaving out x86 keeps MediaPipe's native code out twice.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -182,6 +213,8 @@ android {
         sourceSets.getByName("debug").manifest.srcFile("src/store/AndroidManifest.xml")
         sourceSets.getByName("release").manifest.srcFile("src/store/AndroidManifest.xml")
     }
+    // Android refuses http unless the app says so. Only a test against this computer does.
+    if (accountsHere) sourceSets.getByName("debug").manifest.srcFile("src/accountstest/AndroidManifest.xml")
 
     // Compressed native libraries that Android unpacks on install: the most widely accepted
     // layout for sideloaded APKs, and a smaller download.
@@ -226,6 +259,10 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.6.2")
     implementation("androidx.camera:camera-lifecycle:1.6.2")
     implementation("com.google.mediapipe:tasks-vision:1.2.3")
+    // "Sign in with Google" the way Android does it (GoogleSignIn.java). Touched only when pressed.
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     testImplementation("junit:junit:4.13.2")
 }
 

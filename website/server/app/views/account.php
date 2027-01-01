@@ -1,4 +1,4 @@
-<?php use Site\{Auth, View}; ?>
+<?php use Site\{Auth, Desk\Step, View}; ?>
 <div class="head"><div><h1>Your account</h1><p class="sub"><?= View::h($user['email']) ?></p></div></div>
 <div class="two">
   <section>
@@ -18,5 +18,15 @@
     </ul>
     <?php if (count($sessions) > 1): ?><form method="post"><?= View::form('end-sessions') ?><button class="button quiet" type="submit">Sign out everywhere else</button></form><?php endif ?>
     <p class="small">You are signed out after two hours without a click, and after twelve hours in any case.</p>
+  </section>
+  <section>
+    <h2>Second step</h2>
+    <?php if (Step::isOn((int) $user['id'])): ?>
+      <p>On: pages about customers and the apps ask for a code from your phone once in each session.</p>
+      <p><a class="button quiet" href="?p=step">Spare codes, or take it away</a></p>
+    <?php else: ?>
+      <p>Not set up. Pages about customers and the apps need a code from an app on your phone.</p>
+      <p><a class="button quiet" href="?p=step">Set it up</a></p>
+    <?php endif ?>
   </section>
 </div>

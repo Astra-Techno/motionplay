@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** The station right now: who plays, how long still, and the few big things staff do about it. */
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { changeComfort, comfort, COMFORTS, takeComfort, type Comfort } from '../venue/comfort';
 import { sellable } from '../venue/settings';
 import type { PayMethod, QueueEntry } from '../venue/types';
 import DeskAsk from './DeskAsk.vue';
@@ -97,6 +98,24 @@ function confirm() {
     ),
   );
 }
+/** What this player's body should not have to do. It goes with the session. */
+const COMFORT_WORDS: Readonly<Record<Comfort, string>> = {
+  seated: 'Plays seated',
+  noJump: 'No jumping',
+  noSquat: 'No squatting',
+  slower: 'Slower',
+  calmEffects: 'Calm pictures',
+};
+function wish(which: Comfort): void {
+  if (!s.value) return;
+  takeComfort(s.value.id);
+  changeComfort({ [which]: !comfort[which] });
+}
+watch(
+  () => s.value?.id,
+  (id) => id && takeComfort(id),
+  { immediate: true },
+);
 const CAMERA = { ok: 'good', starting: 'wait', lost: 'stop', off: 'off' } as const;
 </script>
 
@@ -122,7 +141,7 @@ const CAMERA = { ok: 'good', starting: 'wait', lost: 'stop', off: 'off' } as con
               ok: 'valid',
               grace: 'ended, a few days are left',
               ended: 'ended, demonstrations only',
-              demo: 'demonstrations only',
+              demo: 'trial days, everything works',
             }[view.licence.state],
           )
         }}
@@ -219,6 +238,21 @@ const CAMERA = { ok: 'good', starting: 'wait', lost: 'stop', off: 'off' } as con
           {{ w('+ Time') }}
         </button>
         <button type="button" data-testid="now-end" @click="open('end')">{{ w('End') }}</button>
+      </div>
+      <div class="field">
+        <span class="label">{{ w('Make it easier for this player') }}</span>
+        <div class="chips" data-row role="group" :aria-label="w('Make it easier for this player')">
+          <button
+            v-for="c in COMFORTS"
+            :key="c"
+            type="button"
+            :aria-pressed="comfort[c]"
+            :data-testid="`comfort-${c}`"
+            @click="wish(c)"
+          >
+            {{ w(COMFORT_WORDS[c]) }}
+          </button>
+        </div>
       </div>
     </section>
 

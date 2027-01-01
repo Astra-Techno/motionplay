@@ -9,6 +9,7 @@ import { vFitScreen } from '../composables/fitScreen';
 import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { showTrackingTest, trackingTestShown } from '../composables/useTrackingTest';
+import { accountsShown, lookForAccounts } from '../account/door';
 import { exhibition } from '../exhibition/store';
 import { chooseLanguage, chosenLanguage } from '../i18n';
 import { isNativeApp } from '../input/nativeApp';
@@ -147,6 +148,13 @@ const FORGET = {
   done: 'Everybody is forgotten',
 } as const;
 
+/** Two short pages: one long list would be too small to read on a phone. */
+const TABS = [
+  ['general', 'General'],
+  ['players', 'Moti and players'],
+] as const;
+const tab = ref<(typeof TABS)[number][0]>('general');
+
 const route = useRoute();
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, {
@@ -160,6 +168,7 @@ onMounted(() => {
   if (control) control.focus({ preventScroll: true });
   else remote.focusPrimary();
   askUpdate('look');
+  void lookForAccounts();
 });
 </script>
 
@@ -168,135 +177,161 @@ onMounted(() => {
     <MenuBackdrop />
     <header data-row>
       <h1>Settings</h1>
+      <div class="tabs">
+        <button
+          v-for="[id, name] in TABS"
+          :key="id"
+          type="button"
+          class="tab"
+          :aria-pressed="tab === id"
+          :data-testid="`settings-tab-${id}`"
+          @click="tab = id"
+        >
+          {{ name }}
+        </button>
+      </div>
       <RouterLink class="done" to="/" data-testid="settings-done" data-primary>Done</RouterLink>
     </header>
     <div class="list">
-      <div id="camera" class="line" :class="{ asked: route.hash === '#camera' }">
-        <span class="name">Camera</span>
-        <div class="value" data-row>
-          <span data-testid="settings-camera">{{ camera.text }}</span>
-          <button v-if="link" type="button" data-testid="show-code" @click="showCode">
-            {{ link.state === 'connected' ? 'Use another phone' : 'Connect a phone' }}
-          </button>
-          <RouterLink v-else-if="!inApp && games[0]" :to="setupRoute(games[0].id, true)">
-            Choose a camera
-          </RouterLink>
+      <template v-if="tab === 'general'">
+        <div id="camera" class="line" :class="{ asked: route.hash === '#camera' }">
+          <span class="name">Camera</span>
+          <div class="value" data-row>
+            <span data-testid="settings-camera">{{ camera.text }}</span>
+            <button v-if="link" type="button" data-testid="show-code" @click="showCode">
+              {{ link.state === 'connected' ? 'Use another phone' : 'Connect a phone' }}
+            </button>
+            <RouterLink v-else-if="!inApp && games[0]" :to="setupRoute(games[0].id, true)">
+              Choose a camera
+            </RouterLink>
+          </div>
         </div>
-      </div>
-      <OptionRow
-        v-model="graphics"
-        label="Picture"
-        testid="graphics"
-        :note="graphicsNote"
-        :options="[
-          { value: 'auto', label: 'Auto', testid: 'graphics-auto' },
-          { value: 'tv', label: 'TV (smooth)', testid: 'graphics-tv' },
-          { value: 'full', label: 'Full detail', testid: 'graphics-full' },
-        ]"
-      />
-      <OptionRow v-model="sound" label="Sound" testid="sound" :options="ON_OFF" />
-      <OptionRow
-        v-model="chosen"
-        label="Language"
-        testid="language"
-        :note="languageNote"
-        :options="[
-          { value: 'ta', label: 'தமிழ்', testid: 'language-ta' },
-          { value: 'en', label: 'English', testid: 'language-en' },
-        ]"
-      />
-      <OptionRow
-        v-model="motiVolume"
-        label="Moti's voice"
-        testid="moti-volume"
-        :options="[
-          { value: 1, label: 'Loud' },
-          { value: 0.5, label: 'Soft' },
-          { value: 0, label: 'Off' },
-        ]"
-      />
-      <OptionRow
-        v-model="talk"
-        label="Moti talks"
-        testid="moti-talk"
-        note="In every game. Warnings, the end of the time and the thank-you are always said."
-        :options="[
-          { value: 'much', label: 'Much' },
-          { value: 'normal', label: 'Normal' },
-          { value: 'little', label: 'Little' },
-          { value: 'off', label: 'Only what must be' },
-        ]"
-      />
-      <OptionRow
-        v-model="subtitles"
-        label="Show Moti's words"
-        testid="subtitles"
-        :options="ON_OFF"
-      />
-      <OptionRow
-        v-model="profile"
-        label="Camera tracking"
-        testid="tracking-profile"
-        :note="PROFILE_NOTES[profile]"
-        :options="[
-          { value: 'auto', label: 'Automatic' },
-          { value: 'balanced', label: 'Balanced' },
-          { value: 'low_latency', label: 'Low delay' },
-          { value: 'high_accuracy', label: 'Accurate' },
-          { value: 'low_device', label: 'Light' },
-        ]"
-      />
-      <OptionRow
-        v-model="posture"
-        label="Players"
-        testid="posture"
-        note="Automatic sees whether somebody sits. Seated players need smaller moves, and no jump or squat."
-        :options="[
-          { value: 'auto', label: 'Automatic' },
-          { value: 'standing', label: 'Standing' },
-          { value: 'seated', label: 'Seated' },
-        ]"
-      />
-      <OptionRow
-        v-model="test"
-        label="Tracking test numbers"
-        testid="tracking-setting"
-        note="For whoever runs the evening: how fast the camera, the body model and the picture are, over every game."
-        :options="ON_OFF"
-      />
-      <div class="line">
-        <span class="name">Exhibition</span>
-        <div class="value" data-row>
-          <span>{{ exhibition.on ? 'On' : 'Off' }}</span>
-          <RouterLink to="/exhibition">Set it up</RouterLink>
-          <RouterLink to="/desk" data-testid="settings-desk">Studio desk</RouterLink>
+        <OptionRow
+          v-model="graphics"
+          label="Picture"
+          testid="graphics"
+          :note="graphicsNote"
+          :options="[
+            { value: 'auto', label: 'Auto', testid: 'graphics-auto' },
+            { value: 'tv', label: 'TV (smooth)', testid: 'graphics-tv' },
+            { value: 'full', label: 'Full detail', testid: 'graphics-full' },
+          ]"
+        />
+        <OptionRow v-model="sound" label="Sound" testid="sound" :options="ON_OFF" />
+        <OptionRow
+          v-model="chosen"
+          label="Language"
+          testid="language"
+          :note="languageNote"
+          :options="[
+            { value: 'ta', label: 'தமிழ்', testid: 'language-ta' },
+            { value: 'en', label: 'English', testid: 'language-en' },
+          ]"
+        />
+        <div class="line">
+          <span class="name">Exhibition</span>
+          <div class="value" data-row>
+            <span>{{ exhibition.on ? 'On' : 'Off' }}</span>
+            <RouterLink to="/exhibition">Set it up</RouterLink>
+            <RouterLink to="/desk" data-testid="settings-desk">Studio desk</RouterLink>
+          </div>
         </div>
-      </div>
-      <div class="line">
-        <span class="name">Saved players</span>
-        <div class="value" data-row>
-          <button type="button" data-testid="forget-players" @click="forgetAll">
-            {{ FORGET[forget] }}
-          </button>
-          <span class="small">Names, photos, body limits and every score list, in all games.</span>
+        <div v-if="licenceLine" class="line" data-testid="licence-row">
+          <span class="name">Licence</span>
+          <div class="value" data-row>
+            <span>{{ licenceLine }}</span>
+            <RouterLink to="/licence" data-testid="settings-licence">Look</RouterLink>
+          </div>
         </div>
-      </div>
-      <div v-if="licenceLine" class="line" data-testid="licence-row">
-        <span class="name">Licence</span>
-        <div class="value" data-row>
-          <span>{{ licenceLine }}</span>
-          <RouterLink to="/licence" data-testid="settings-licence">Look</RouterLink>
+        <div v-if="accountsShown" class="line" data-testid="settings-account">
+          <span class="name">Account</span>
+          <div class="value" data-row>
+            <RouterLink to="/account">Account and players</RouterLink>
+            <RouterLink to="/account/privacy">Privacy</RouterLink>
+          </div>
         </div>
-      </div>
-      <div v-if="app" class="line" data-testid="app-update">
-        <span class="name">App</span>
-        <div class="value" data-row>
-          <span v-if="app.text">{{ app.text }}</span>
-          <RouterLink to="/update" :class="{ new: update?.newer }" data-testid="settings-update">
-            {{ app.button }}
-          </RouterLink>
+        <div v-if="app" class="line" data-testid="app-update">
+          <span class="name">App</span>
+          <div class="value" data-row>
+            <span v-if="app.text">{{ app.text }}</span>
+            <RouterLink to="/update" :class="{ new: update?.newer }" data-testid="settings-update">
+              {{ app.button }}
+            </RouterLink>
+          </div>
         </div>
-      </div>
+      </template>
+      <template v-else>
+        <OptionRow
+          v-model="motiVolume"
+          label="Moti's voice"
+          testid="moti-volume"
+          :options="[
+            { value: 1, label: 'Loud' },
+            { value: 0.5, label: 'Soft' },
+            { value: 0, label: 'Off' },
+          ]"
+        />
+        <OptionRow
+          v-model="talk"
+          label="Moti talks"
+          testid="moti-talk"
+          note="In every game. Warnings, the end of the time and the thank-you are always said."
+          :options="[
+            { value: 'much', label: 'Much' },
+            { value: 'normal', label: 'Normal' },
+            { value: 'little', label: 'Little' },
+            { value: 'off', label: 'Only what must be' },
+          ]"
+        />
+        <OptionRow
+          v-model="subtitles"
+          label="Show Moti's words"
+          testid="subtitles"
+          :options="ON_OFF"
+        />
+        <OptionRow
+          v-model="profile"
+          label="Camera tracking"
+          testid="tracking-profile"
+          :note="PROFILE_NOTES[profile]"
+          :options="[
+            { value: 'auto', label: 'Automatic' },
+            { value: 'balanced', label: 'Balanced' },
+            { value: 'low_latency', label: 'Low delay' },
+            { value: 'high_accuracy', label: 'Accurate' },
+            { value: 'low_device', label: 'Light' },
+          ]"
+        />
+        <OptionRow
+          v-model="posture"
+          label="Players"
+          testid="posture"
+          note="Automatic sees whether somebody sits. Seated players need smaller moves, and no jump or squat."
+          :options="[
+            { value: 'auto', label: 'Automatic' },
+            { value: 'standing', label: 'Standing' },
+            { value: 'seated', label: 'Seated' },
+          ]"
+        />
+        <OptionRow
+          v-model="test"
+          label="Tracking test numbers"
+          testid="tracking-setting"
+          note="For whoever runs the evening: how fast the camera, the body model and the picture are, over every game."
+          :options="ON_OFF"
+        />
+        <div class="line">
+          <span class="name">Saved players</span>
+          <div class="value" data-row>
+            <button type="button" data-testid="forget-players" @click="forgetAll">
+              {{ FORGET[forget] }}
+            </button>
+            <span class="small"
+              >Names, photos, body limits and every score list, in all games.</span
+            >
+          </div>
+        </div>
+      </template>
     </div>
     <footer>
       <p>

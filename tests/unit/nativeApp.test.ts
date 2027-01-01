@@ -328,3 +328,61 @@ describe('what the app says about itself', () => {
 
 // Keeps the message union exported for the app's tests.
 export type { NativeMessage };
+
+describe('account messages of the app', () => {
+  const INSTALL = '33333333-3333-4333-8333-333333333333';
+  const ready = {
+    t: 'account',
+    state: 'ready',
+    on: true,
+    google: true,
+    signedIn: false,
+    install: INSTALL,
+    device: { kind: 'android-tv', name: 'Sony BRAVIA', os: 'Android 12' },
+    version: '1.4',
+  };
+  it('reads what the app says about itself', () => {
+    expect(parseNativeMessage(ready)).toEqual(ready);
+    expect(parseNativeMessage({ ...ready, version: 'test', device: { kind: 'fridge' } })).toEqual({
+      ...ready,
+      version: '',
+      device: { kind: 'other', name: '', os: '' },
+    });
+  });
+  it('without accounts nothing else counts; with them the installation has to have a number', () => {
+    expect(parseNativeMessage({ t: 'account', state: 'ready', on: false, signedIn: true })).toEqual(
+      {
+        ...ready,
+        on: false,
+        google: false,
+        install: '',
+        device: { kind: 'other', name: '', os: '' },
+        version: '',
+      },
+    );
+    expect(parseNativeMessage({ ...ready, install: 'x' })).toBeNull();
+  });
+  it('reads answers and problems, and nothing in between', () => {
+    const answer = { t: 'account', id: 4, status: 200, body: { ok: true } };
+    expect(parseNativeMessage(JSON.stringify(answer))).toEqual(answer);
+    expect(parseNativeMessage({ t: 'account', id: 4, problem: 'offline' })).toEqual({
+      t: 'account',
+      id: 4,
+      problem: 'offline',
+    });
+    for (const bad of [
+      { t: 'account' },
+      { t: 'account', id: 'x', status: 200, body: {} },
+      { t: 'account', id: 4, status: 99, body: {} },
+      { t: 'account', id: 4, status: 200, body: [] },
+      { t: 'account', id: 4, problem: 'strange' },
+      { t: 'account', state: 'strange', id: 4, problem: 'offline' },
+    ])
+      expect(parseNativeMessage(bad)).toBeNull();
+  });
+  it('reads that somebody is signed out', () => {
+    const out = { t: 'account', state: 'signedOut' };
+    expect(parseNativeMessage({ ...out, why: 'device' })).toEqual({ ...out, why: 'device' });
+    expect(parseNativeMessage({ ...out, why: '<b>' })).toEqual({ ...out, why: '' });
+  });
+});

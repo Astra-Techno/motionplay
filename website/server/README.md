@@ -56,10 +56,21 @@ and an e-mail account of the site's own domain, set who is told under Settings, 
 a test mail". An enquiry is always written into the database first. A mail that fails is tried five
 times in about 15 hours, stays visible under E-mails, and can be sent again.
 
+### Accounts of the people who play
+
+Off at first (`accounts.on` in `config.php`), and then nobody sees anything of them. Before you switch them
+on, read [EMAIL_OTP_SETUP.md](../../docs/account-growth-platform/EMAIL_OTP_SETUP.md) and
+[GOOGLE_SIGNIN_SETUP.md](../../docs/account-growth-platform/GOOGLE_SIGNIN_SETUP.md). Signing in with Google
+needs the PHP extensions `curl` and `openssl`.
+
+Values can also come from a file `.env` beside `config.php`, or from the hosting's environment: copy
+`.env.example`. The environment goes before `.env`, and that goes before `config.php`.
+
 ### Regular work (cron)
 
 Not needed, but good: every 10 minutes `php /home/YOU/site-private/bin/tidy.php`. It sends waiting mails
-and deletes what is too old. Without it, both happen now and then when somebody visits.
+and deletes what is too old. When the server noted an error, it also writes one mail a day to the owners. Without
+it, all this happens now and then when somebody visits.
 
 ### nginx instead of Apache or LiteSpeed
 
@@ -99,12 +110,23 @@ plus the headers written in `public/.htaccess`. This has not been tried.
 | Enquiries, demos, quotations | all | all | only those given to them |
 | Give to somebody, spam, export, e-mails, top 10 names | yes | yes | no |
 | Delete an enquiry, people, settings, activity log | yes | no | no |
+| Figures about the use of the games | yes | yes | no |
+| Customers, games, plans, groups, app settings, announcements | yes | no | no |
+
+What each of the pages about players and games does, and what to do on the first day:
+[ADMIN_GUIDE.md](../../docs/account-growth-platform/ADMIN_GUIDE.md). The tables behind them:
+[DATABASE_SCHEMA.md](../../docs/account-growth-platform/DATABASE_SCHEMA.md).
 
 New people get a link to choose their own password. It works once, for three days, and you pass it on
 yourself.
 
 **Nobody can sign in any more?** Write a new `setup_key` into `config.php`, open `/admin/?p=setup`, and
-type an owner's e-mail and a new password. Empty the key again.
+type an owner's e-mail and a new password. Empty the key again. This also takes that owner's second step away.
+
+**The second step.** Pages about customers and the apps need a code from an authenticator app on the phone,
+once in each session. Each person sets it up under "Your account"; until then those pages lead there.
+Whoever has it also needs it for the page People and for the settings. Eight spare codes, shown once, help when the phone is
+gone; an owner can reset it for somebody else.
 
 ## 6. What is kept, and for how long
 
@@ -115,6 +137,14 @@ type an owner's e-mail and a new password. Empty the key again.
 | Mails that were sent | 90 days |
 | Scores with nicknames | 8 weeks |
 | Activity log, with the network address of the team | 24 months |
+| Accounts of players, with everything in them | until they delete it; then at once |
+| The goodbye mail after that, with the address | 7 days |
+| That an account was deleted: its random number, the two days, and by whom | for good; nothing about the person |
+| Sign-in codes that were begun | 1 day |
+| Sessions that are over | 90 days |
+| History of an account (sign-ins, devices) | 24 months |
+| Players, progress and rounds of an account | until the customer deletes the player or the account |
+| Single events of the use of the games | 60 days; who was active on which day, by a one-way code: 400 days; the sums of each day stay. Both numbers can be changed in `config.php` (`figuresDays`) |
 | Codes for counting how often somebody sent something | up to a day; a one-way code, no address |
 
 The privacy page has to say the same.
@@ -131,7 +161,7 @@ The privacy page has to say the same.
 - **Weekly challenge:** the server gives out rounds and counts the points from the stars themselves. A
   number cannot be made up any more, and a round counts once. Still, the game runs on the player's
   device: somebody who writes a program can hand in a perfect round. **Good for fun, not for prizes.**
-- **No second step at sign-in** (a code from an app) yet.
+- **Accounts:** see AUTHENTICATION_ARCHITECTURE.md and SESSION_SECURITY.md in `docs/account-growth-platform`.
 
 ## 8. Working on it
 
@@ -144,9 +174,35 @@ npm run dev                                       hands /api and /admin on to it
 
 (`config.php` here is kept out of git.)
 
+Signing in by e-mail without a mail account: `'how' => 'file'` and a `'folder'` under `mail` in your own
+`config.php`. Each mail is then a file there, with the real code in it. It works only with `allow_http`.
+To look at the figures in the dashboard without players: `php server/bin/dev-figures.php` fills in
+invented ones (`clear` takes them out again). It runs only with `allow_http` and a database whose name ends
+in `_test` or `_dev`, every page of the dashboard then says "Invented test data", and it is not packed for
+the hosting.
+
+With many people in it: `php server/bin/dev-speed.php fill` makes 20,000 customers and 500,000 events in an empty
+database of that kind, and `time http://127.0.0.1:8090/api/v1` measures what the dashboard and the apps ask for.
+What came out: [SERVER_SPEED.md](../../docs/account-growth-platform/SERVER_SPEED.md).
+
 Tests: a real database, whose name has to end in `_test` because it is **emptied**. They start the server,
 play visitors, the team and attackers, and send mail only to a pretended mail server:
 
 ```
 TEST_DB_PORT=3306 TEST_DB_NAME=site_test TEST_DB_USER=site TEST_DB_PASSWORD=... php server/tests/run.php
 ```
+
+`TEST_PARTS='6-'` in front runs only the setup and the files of `tests/parts` that begin so. Those that start
+with 6 play players, thieves and a pretended Google; those with 9 need all parts before them.
+
+In a real browser, with the app, this website, the dashboard, mails in files and a pretended Google
+(`tests/accounts`; the database is emptied as well, and `.github/workflows/accounts.yml` runs the same):
+
+```
+node tests/accounts/build.mjs
+TEST_DB_NAME=site_test TEST_DB_PASSWORD=... npx playwright test -c tests/accounts --project=whole
+```
+
+Other projects: `team` (what the dashboard changes for players), `pictures-app`, `pictures-website` and
+`pictures-dashboard` (into `reports/accounts/pictures`). `node tests/accounts/servers.mjs` only starts it all, to
+click through by hand: the codes are in the files of `reports/accounts/server/mails`.

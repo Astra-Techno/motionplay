@@ -16,7 +16,7 @@ import java.util.Map;
  * to hide, for each direction. Nothing is written down: a restart of the app ends every pairing.
  *
  * Pure Java, thread safe, unit tested. What this protects from, and what not, is in
- * docs/commercial-edition/OPERATOR_CONSOLE.md.
+ * docs/commercial-edition/OPERATOR_DASHBOARD_GUIDE.md.
  */
 final class ConsolePhones {
     static final int MOST = 6;

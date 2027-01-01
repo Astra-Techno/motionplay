@@ -2,8 +2,9 @@
  * A TV remote (or the arrow keys) on a game's own screens: Up and Down move between rows marked
  * `data-row`, Left and Right inside a row, OK presses the focused button. The button marked
  * `data-primary` is where the focus starts. A row entered from above or below goes to its button
- * marked `data-row-here`, else to the one in the same place. A panel marked `data-remote-only`
- * keeps the remote to itself while it is open.
+ * marked `data-row-here`, else to the one in the same place. Where two parts marked `data-side` stand
+ * beside each other, Left and Right at the end of a row go over to the nearest row of the other one.
+ * A panel marked `data-remote-only` keeps the remote to itself while it is open.
  */
 import { nextTick, onBeforeUnmount, onMounted, onUpdated, type Ref } from 'vue';
 import { nothingFocused } from './remoteFocus';
@@ -19,6 +20,32 @@ function staysInText(box: HTMLInputElement, key: string): boolean {
   if (key === 'ArrowLeft') return box.selectionStart !== 0 || box.selectionEnd !== 0;
   if (key === 'ArrowRight') return box.selectionEnd !== box.value.length;
   return true;
+}
+
+/** The nearest row of the part that stands beside this one, if one does. */
+function across(from: HTMLElement, back: boolean): HTMLElement | null {
+  const side = from.closest<HTMLElement>('[data-side]');
+  const other = back ? side?.previousElementSibling : side?.nextElementSibling;
+  if (!side || !(other instanceof HTMLElement) || other.dataset['side'] === undefined) return null;
+  const [here, there] = [side.getBoundingClientRect(), other.getBoundingClientRect()];
+  // On a phone the parts stand one below the other.
+  if (back ? there.right > here.left : there.left < here.right) return null;
+  const middle = (el: HTMLElement): number => {
+    const r = el.getBoundingClientRect();
+    return r.top + r.height / 2;
+  };
+  const at = middle(from);
+  let best: HTMLElement | null = null;
+  let far = Infinity;
+  for (const row of other.querySelectorAll<HTMLElement>('[data-row]')) {
+    const all = Array.from(row.querySelectorAll<HTMLElement>(FOCUSABLE));
+    const to =
+      all.find((el) => el.dataset['rowHere'] !== undefined) ??
+      (back ? all[all.length - 1] : all[0]);
+    const d = Math.abs(middle(row) - at);
+    if (to && d < far) [best, far] = [to, d];
+  }
+  return best;
 }
 
 export function useRemoteRows(
@@ -75,7 +102,9 @@ export function useRemoteRows(
       case 'ArrowLeft':
       case 'ArrowRight': {
         const row = rows[r];
-        next = row ? row[clamp(c + (e.key === 'ArrowLeft' ? -1 : 1), row.length - 1)] : primary();
+        const back = e.key === 'ArrowLeft';
+        next = row ? row[clamp(c + (back ? -1 : 1), row.length - 1)] : primary();
+        if (row && next === current) next = across(next as HTMLElement, back) ?? next;
         break;
       }
       case 'Enter':
@@ -88,7 +117,8 @@ export function useRemoteRows(
     }
     e.preventDefault();
     e.stopPropagation();
-    next?.focus({ preventScroll: true });
+    // Only a page that scrolls by itself may move: the others would slide out of their window.
+    next?.focus({ preventScroll: getComputedStyle(el).overflowY !== 'auto' });
   }
   /** The control of this screen that had the focus last. */
   let last: Element | null = null;

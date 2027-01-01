@@ -43,7 +43,7 @@ const id = useId();
 <style scoped>
 .option-row {
   display: grid;
-  grid-template-columns: minmax(8rem, 0.62fr) 1fr;
+  grid-template-columns: var(--line-columns, minmax(8rem, 0.62fr) 1fr);
   align-items: center;
   gap: 0.25rem 1rem;
 }
@@ -64,7 +64,7 @@ button {
   background: rgb(255 255 255 / 0.12);
   border: 0;
   border-radius: 999px;
-  outline: 3px solid transparent;
+  outline: var(--ring, 3px) solid transparent;
   outline-offset: 3px;
 }
 button[aria-pressed='true'] {
@@ -75,7 +75,7 @@ button:focus-visible {
   outline-color: #fff;
 }
 .option-note {
-  grid-column: 2;
+  grid-column: var(--note-column, 2);
   margin: 0;
   font-size: 0.82em;
   line-height: 1.3;

@@ -7,6 +7,10 @@
  * with CSS `zoom` until it fits. Zoom keeps every control in the layout, so taps, the remote's
  * focus and screen readers keep working, and nothing is ever cut off. A TV or laptop screen that
  * already fits is left at full size.
+ *
+ * A page that may be longer than a phone says so in its CSS: `--fit-least: 1` (it is not shrunk, and
+ * scrolls by itself). The ring around the chosen button is given a little more for every shrinking,
+ * so that it stays at least 3 px wide: take it as `var(--ring, 3px)`.
  */
 import type { Directive } from 'vue';
 
@@ -48,17 +52,32 @@ export function overflows(el: HTMLElement): boolean {
   return false;
 }
 
+/**
+ * A browser cuts the width of a ring down to whole pixels of the screen, after the zoom: 3 px at 0.99
+ * are drawn as 2. The small extra keeps it above that edge.
+ */
+export const ringWidth = (scale: number): string => `${(3.2 / scale).toFixed(2)}px`;
+
 function setScale(el: HTMLElement, scale: number): void {
   el.style.setProperty('zoom', scale === 1 ? '' : String(scale));
+  el.style.setProperty('--ring', scale === 1 ? '' : ringWidth(scale));
 }
+
+/** The smallest scale this page's own CSS allows at the window's size of now; 0: it says nothing. */
+const leastOf = (el: HTMLElement): number =>
+  Number.parseFloat(getComputedStyle(el).getPropertyValue('--fit-least')) || 0;
 
 /** Shrinks `el` just enough that nothing spills out of it. Returns the scale used. */
 export function fitElement(el: HTMLElement, min = MIN_FIT_SCALE): number {
   if (!el.isConnected || el.clientHeight === 0 || el.clientWidth === 0) return 1;
-  const scale = largestFit((s) => {
-    setScale(el, s);
-    return !overflows(el);
-  }, min);
+  const least = Math.max(min, leastOf(el));
+  const scale =
+    least >= 1
+      ? 1
+      : largestFit((s) => {
+          setScale(el, s);
+          return !overflows(el);
+        }, least);
   setScale(el, scale);
   el.dataset['fitScale'] = String(scale);
   return scale;
@@ -91,7 +110,9 @@ export function watchFit(el: HTMLElement, min = MIN_FIT_SCALE): Fitter {
   // Pictures (a QR code, a cover) change size when they load.
   el.addEventListener('load', refit, true);
   window.addEventListener('resize', refit);
+  // A font can come long after the page: the Tamil letters only load with the first Tamil words.
   void document.fonts?.ready.then(refit);
+  document.fonts?.addEventListener?.('loadingdone', refit);
   refit();
   const stop = (): void => {
     if (frame) cancelAnimationFrame(frame);
@@ -99,6 +120,7 @@ export function watchFit(el: HTMLElement, min = MIN_FIT_SCALE): Fitter {
     changes.disconnect();
     el.removeEventListener('load', refit, true);
     window.removeEventListener('resize', refit);
+    document.fonts?.removeEventListener?.('loadingdone', refit);
   };
   return { stop, refit };
 }

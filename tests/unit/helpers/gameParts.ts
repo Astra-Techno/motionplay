@@ -8,6 +8,7 @@ export function gameParts(r: GameRuntime) {
   return {
     onPlayerChange: r.onPlayerChange,
     report: r.report,
+    setLevel: r.setLevel,
     style: testStyle as Readonly<PlayStyle>,
   } satisfies Partial<Game>;
 }

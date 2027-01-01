@@ -28,6 +28,10 @@ AddType application/vnd.android.package-archive .apk
   RewriteCond %{HTTP:X-Forwarded-Proto} =https
   RewriteRule ^ - [E=secure:1]
 
+  # PHP does not get this header by itself everywhere; the app signs in with it.
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule ^ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
   # No hidden files (.git, .env), and none of the server's own parts by name.
   RewriteRule (^|/)\.(?!well-known) - [F]
   RewriteRule ^(find|site-private-is-here)\.php$ - [F]
@@ -35,13 +39,15 @@ AddType application/vnd.android.package-archive .apk
   # /api/enquiries and the others are one program.
   RewriteRule ^api/index\.php - [L]
   RewriteRule ^api(/.*)?$ api/index.php [L]
+  # On an address of its own, such as api.example.com, the accounts' part is /v1/...
+  RewriteRule ^v1/ api/index.php [L]
 </IfModule>
 
 # If a private folder is ever put inside the public one by mistake, it stays shut.
 <IfModule mod_alias.c>
   RedirectMatch 404 (?i)/site-private(/|$)
 </IfModule>
-<FilesMatch "(?i)(^|\.)(sql|sample\.php|md|log|lock|bak|old|zip|env)$">
+<FilesMatch "(?i)(^|\.)(sql|sample\.php|md|log|lock|bak|old|zip|pem|key|env(\..*)?)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -49,7 +55,7 @@ AddType application/vnd.android.package-archive .apk
 
 # Written without <If>, which some LiteSpeed servers do not know.
 <IfModule mod_setenvif.c>
-  SetEnvIf Request_URI "^/(admin|api)(/|$)" own_headers
+  SetEnvIf Request_URI "^/(admin|api|v1)(/|$)" own_headers
   SetEnvIf Request_URI "^/assets/" for_ever
 </IfModule>
 <IfModule mod_headers.c>

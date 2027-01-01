@@ -26,6 +26,16 @@ interface DownloadText {
     open: string;
     list: readonly string[];
   };
+  readonly free: {
+    title: string;
+    lead: string;
+    rows: readonly Row[];
+    /** Only while the server has accounts on. */
+    account: Row;
+    go: string;
+    /** So that nobody takes it for a business. */
+    business: string;
+  };
   readonly needs: { title: string; rows: readonly Row[] };
   readonly install: {
     title: string;
@@ -83,6 +93,25 @@ export const download: Local<DownloadText> = {
         'Many TVs have no Tamil voice. Tamil lines are then only shown.',
         'The Tamil texts and the learning questions have not yet been reviewed by a teacher.',
       ],
+    },
+    free: {
+      title: 'Free to play',
+      lead: 'Download the app, open it and play.',
+      rows: [
+        [
+          'All games',
+          'Every game in the app is free. There is no subscription and nothing to buy.',
+        ],
+        ['No card', 'The app does not ask for a card or any other payment details.'],
+        ['No account needed', 'You can play every game without signing in.'],
+      ],
+      account: [
+        'An account is optional',
+        'It is free as well, and keeps your players and their progress together on all your devices.',
+      ],
+      go: 'Open an account',
+      business:
+        'This is about playing. Earning money with the app needs our written agreement first.',
     },
     needs: {
       title: 'What you need',
@@ -216,6 +245,25 @@ export const download: Local<DownloadText> = {
         'பல டிவிகளில் தமிழ்க் குரல் இல்லை. அப்போது தமிழ் வரிகள் திரையில் மட்டுமே தோன்றும்.',
         'தமிழ் உரைகளையும் கற்றல் கேள்விகளையும் இன்னும் ஓர் ஆசிரியர் சரிபார்க்கவில்லை.',
       ],
+    },
+    free: {
+      title: 'விளையாடுவது இலவசம்',
+      lead: 'செயலியைப் பதிவிறக்கி, திறந்து, விளையாடுங்கள்.',
+      rows: [
+        [
+          'எல்லா விளையாட்டுகளும்',
+          'செயலியில் உள்ள ஒவ்வொரு விளையாட்டும் இலவசம். சந்தா இல்லை; வாங்க வேண்டியது எதுவும் இல்லை.',
+        ],
+        ['கார்டு தேவையில்லை', 'கார்டு அல்லது வேறு கட்டண விவரங்களைச் செயலி கேட்பதில்லை.'],
+        ['கணக்கு தேவையில்லை', 'உள்நுழையாமலே எல்லா விளையாட்டுகளையும் விளையாடலாம்.'],
+      ],
+      account: [
+        'விரும்பினால் ஒரு கணக்கு',
+        'அதுவும் இலவசம். வீட்டில் விளையாடுபவர்களையும் அவர்களின் முன்னேற்றத்தையும் எல்லாச் சாதனங்களிலும் ஒன்றாக வைத்திருக்கும்.',
+      ],
+      go: 'கணக்கு தொடங்க',
+      business:
+        'இது விளையாடுபவர்களுக்கானது. செயலியைக் கொண்டு பணம் ஈட்ட, எங்கள் எழுத்துப்பூர்வ சம்மதம் முதலில் தேவை.',
     },
     needs: {
       title: 'உங்களுக்குத் தேவையானவை',

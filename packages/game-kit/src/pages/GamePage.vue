@@ -74,6 +74,7 @@ import { nextGame } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
 import { visitorsOnly } from '../venue/lock';
 import { studio as studioSettings } from '../venue/store';
+import { gameNotes, gameOpened, type Controls } from '../account/hooks';
 import { notePlayed } from '../game/recent';
 import { calmMoment } from '../venue/clock';
 import StudioLayer from '../venue/StudioLayer.vue';
@@ -125,6 +126,16 @@ function mountPreview(el: HTMLElement | null): void {
 const keyboard = source === 'keyboard' ? new KeyboardBody(onMove) : null;
 /** Inside the Android app, which tracks the camera itself. */
 const inApp = isNativeApp();
+// Nobody listens to these notes while there are no accounts.
+const openedAt = performance.now();
+gameOpened(entry.id);
+/** A phone is the camera: of this page, or of the TV's app. */
+const controls = (): Controls =>
+  source === 'keyboard'
+    ? 'keyboard'
+    : source === 'phone' || phoneLink.value?.state === 'connected'
+      ? 'phone'
+      : 'camera';
 const phone = usePhoneLink(source === 'phone');
 const phoneLive = phone.live;
 const phoneVideo = phone.video;
@@ -874,6 +885,7 @@ async function startCamera(): Promise<void> {
   }
   phone.watch();
   camera = c;
+  const askedAt = performance.now();
   c.setBattingSide(battingSide);
   const known = keptPlayer(source, performance.now());
   if (known) c.restorePlayer(known);
@@ -899,9 +911,12 @@ async function startCamera(): Promise<void> {
     if (disposed || camera !== c) return;
     attachVideo(c);
     cameraState.value = 'running';
+    gameNotes.camera(entry.id, controls(), performance.now() - askedAt, null);
   } catch (err) {
     if (disposed || camera !== c) return;
     errorText.value = errorMessage(err);
+    const why = err instanceof WebcamTrackingError ? err.code : 'unknown';
+    gameNotes.camera(entry.id, controls(), performance.now() - askedAt, why);
     if (inApp && err instanceof WebcamTrackingError && err.code === 'no_camera') offerPhone();
     cameraState.value = 'error';
   }
@@ -1042,6 +1057,10 @@ function showRound(view: typeof round.value): void {
   if (view.phase !== round.value.phase) {
     show.phaseChanged(view.phase, round.value.phase, runtime.score);
     if (view.phase === 'playing' && !show.on) notePlayed(entry.id);
+    const { phase } = round.value;
+    const alone = hint.value === 'no_body';
+    const { score, level } = runtime;
+    gameNotes.phase(entry.id, view.phase, phase, score, alone, controls(), diag.value, level);
   }
   round.value = view;
   score.value = runtime.score;
@@ -1095,6 +1114,10 @@ async function startGame(s: Stage): Promise<void> {
   if (disposed) return; // somebody left while the code was on its way
   const r = new GameRuntime(definition, {
     seed: Date.now(),
+    onError(err) {
+      console.error(`[game] ${entry.id}`, err);
+      gameNotes.error('game', 'in_play');
+    },
     instantKeyboard: !!keyboard && entry.instantKeyboard,
     ...(autoResume || (entry.protectPlayer && !keyboard) ? { autoResumeMs: AUTO_RESUME_MS } : {}),
     ...(entry.handMenu ? { calm: true } : {}),
@@ -1160,6 +1183,7 @@ async function startGame(s: Stage): Promise<void> {
       return sounds.muted;
     },
     random: r.random,
+    setLevel: r.setLevel,
     setPanel: r.setPanel,
     showMessage: r.showMessage,
     playSound: sounds.play,
@@ -1397,6 +1421,7 @@ onMounted(async () => {
     stage = s;
   } catch (err) {
     console.error('[game] stage failed', err);
+    if (!disposed) gameNotes.error('stage', 'not_started');
     fail('error.view');
     return;
   }
@@ -1404,12 +1429,14 @@ onMounted(async () => {
     await startGame(stage);
   } catch (err) {
     console.error(`[game] ${entry.id} failed to start`, err);
+    if (!disposed) gameNotes.error('game', 'not_started');
     fail('error.game');
     return;
   }
   if (disposed) return;
   built.value = true;
   builtWell();
+  gameNotes.loaded(entry.id, performance.now() - openedAt);
   tellBusy(false);
   void stage.whenDrawn(COVER_MOST_MS).then(() => (covered.value = false));
   if (import.meta.env.DEV && route.query['e2e'] === '1') {
@@ -1446,6 +1473,7 @@ onBeforeUnmount(() => {
   disposed = true;
   runtime?.leave();
   venue?.dispose();
+  gameNotes.left(entry.id, score.value);
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', onBlur);

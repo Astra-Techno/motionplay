@@ -15,6 +15,10 @@ final class Actions
     {
         $id = (int) (is_scalar($in['id'] ?? null) ? $in['id'] : 0);
         $line = static fn(string $k): string => Text::line($in[$k] ?? '');
+        if ($part = Admin::partOf('ACTIONS', $do)) {
+            $part::run($do, $user, $in, $q);
+            return;
+        }
         switch ($do) {
             case 'sign-out':
                 Audit::add($user, 'signed out');
@@ -318,6 +322,8 @@ final class Actions
                 $id = (int) $there['id'];
                 Db::update('users', $id, ['role' => 'owner', 'active' => 1]);
                 Auth::endSessions($id);
+                // Whoever can write files here gets in, also when the phone with the codes is gone.
+                Desk\Step::clear($id);
             }
             Auth::setPassword($id, self::secret($in, 'new'));
             Audit::add(self::person($id), $there === null ? 'set up as owner' : 'got in again with the setup key');

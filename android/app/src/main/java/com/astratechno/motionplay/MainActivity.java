@@ -26,9 +26,11 @@ import android.provider.Settings;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
@@ -152,6 +154,9 @@ public class MainActivity extends ComponentActivity
     private volatile Licensing licensing;
     /** The operator's phone; null in the free app. Main thread. */
     private Console console;
+    private Account account;
+    /** OK went down in a text field: what follows of that press belongs to the field too. */
+    private boolean okTypes;
 
     /** A phone that lies flat cannot see the player: the page says so. Main thread. */
     private final FlatCheck flatCheck = new FlatCheck();
@@ -247,6 +252,7 @@ public class MainActivity extends ComponentActivity
         }
         phones = pairings("phones");
         tvs = pairings("tvs");
+        account = new Account(this, main);
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -635,6 +641,7 @@ public class MainActivity extends ComponentActivity
         if (console != null) console.off();
         if (licensing != null) licensing.release();
         store.release();
+        account.release();
         if (web != null) {
             root.removeView(web);
             web.destroy();
@@ -770,6 +777,9 @@ public class MainActivity extends ComponentActivity
                 case "update":
                     page = reply;
                     updater.ask(m.optString("do"), startWanted || cameraMode);
+                    break;
+                case "account":
+                    account.ask(data, reply, reply::postMessage); // answers go to this page only
                     break;
                 case "report":
                     gameFps = m.optInt("fps", -1);
@@ -1355,7 +1365,14 @@ public class MainActivity extends ComponentActivity
         int code = e.getKeyCode();
         // The camera screen and a notice have buttons of their own.
         if (cameraMode || web == null) return super.dispatchKeyEvent(e);
-        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_BUTTON_A) {
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_BUTTON_A;
+        if (ok || remoteEnter(e)) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                okTypes = web.isFocused() && web.onCheckIsTextEditor();
+            }
+            if (okTypes) return openKeyboard(e);
+        }
+        if (ok) {
             // TV remotes' OK button: the games listen for Enter.
             KeyEvent enter = new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(),
                     KeyEvent.KEYCODE_ENTER, e.getRepeatCount(), e.getMetaState());
@@ -1370,6 +1387,28 @@ public class MainActivity extends ComponentActivity
             return true;
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    /** The OK key of some TV boxes' remotes says Enter. So does a real keyboard, which has letters. */
+    private static boolean remoteEnter(KeyEvent e) {
+        InputDevice from = e.getKeyCode() == KeyEvent.KEYCODE_ENTER ? e.getDevice() : null;
+        return from != null && !from.isVirtual()
+                && from.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC;
+    }
+
+    /**
+     * OK in a text field opens the keyboard, as everywhere on a TV. Enter would send the form. The
+     * WebView does it by itself for the remote's own OK key, when the key comes up, and the page
+     * hears nothing of it; asking Android too does no harm and helps where the WebView does not.
+     */
+    private boolean openKeyboard(KeyEvent e) {
+        boolean used = web.dispatchKeyEvent(new KeyEvent(e.getDownTime(), e.getEventTime(),
+                e.getAction(), KeyEvent.KEYCODE_DPAD_CENTER, e.getRepeatCount(), e.getMetaState()));
+        if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) {
+            InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+            if (keyboard != null) keyboard.showSoftInput(web, 0);
+        }
+        return used;
     }
 
     // ---------------------------------------------------------------- overlay

@@ -24,6 +24,24 @@ function play(r: GameRuntime): void {
 }
 
 describe('GameRuntime', () => {
+  it('a level holds for its round only: the next one says its own, or has none', () => {
+    const r = new GameRuntime({ roundSeconds: 5 });
+    const levels = ['hard'] as const;
+    let rounds = 0;
+    r.onRoundStart(() => {
+      if (levels[rounds]) r.setLevel(levels[rounds]!);
+      rounds++;
+    });
+    expect(r.level).toBeNull();
+    play(r);
+    expect(r.level).toBe('hard');
+    run(r, OK, 6000);
+    expect(r.getView().phase).toBe('finished');
+    expect(r.level).toBe('hard'); // the round that ended is still told with it
+    play(r);
+    expect([rounds, r.level]).toEqual([2, null]);
+  });
+
   it('runs frames and scoring only while playing, and starts each round fresh', () => {
     const r = new GameRuntime({ roundSeconds: 5 });
     const log: string[] = [];

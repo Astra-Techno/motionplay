@@ -316,7 +316,7 @@ export default defineGame({
       }
       if (phase === 'ready' || (phase === 'finished' && hud.rested)) {
         // Somebody steps in front of the camera: Moti says hello, once.
-        if (seen && quiet > helloAgain) void speaker.say('hello');
+        if (seen && quiet > helloAgain && voiceSettings.talk !== 'off') void speaker.say('hello');
         quiet = seen ? 0 : quiet + dt;
       } else quiet = 0;
 

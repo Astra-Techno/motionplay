@@ -26,10 +26,10 @@ export const site: SiteSettings = {
     place: { en: 'Sivakasi, Tamil Nadu, India', ta: 'சிவகாசி, தமிழ்நாடு, இந்தியா' },
   },
   contact: {
-    email: '',
-    phone: '',
+    email: 'gjmat28@gmail.com',
+    phone: '+91 99944 39081',
     /** With the country code, digits only, for example '919876543210'. Empty: no WhatsApp button. */
-    whatsapp: '',
+    whatsapp: '919994439081',
   },
   social: { linkedin: '', youtube: '', instagram: '', facebook: '', x: '' },
   currency: 'INR',
@@ -56,4 +56,6 @@ export const site: SiteSettings = {
    * for a child, a parent. Empty: recordings of the games themselves.
    */
   clips: [],
+  /** Stays off here: `accounts.on` in the server's config.php opens accounts on the website. */
+  accounts: { on: false },
 };

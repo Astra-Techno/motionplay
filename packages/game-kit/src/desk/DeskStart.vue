@@ -42,7 +42,7 @@ const discount = computed(() => (lessOpen.value && less.value ? toPaise(less.val
 const due = computed(() => Math.max(0, (chosen.value?.pricePaise ?? 0) - (discount.value ?? 0)));
 watch(packageId, () => (said.value = null));
 
-const licensed = computed(() => !['ended', 'demo'].includes(view.value.licence.state));
+const licensed = computed(() => view.value.licence.state !== 'ended');
 async function start(seen: boolean): Promise<void> {
   const p = chosen.value;
   if (!p) return;

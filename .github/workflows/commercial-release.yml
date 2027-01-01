@@ -69,10 +69,16 @@ jobs:
         working-directory: android
         env:
           UPDATE_KEYS: ${{ vars.COMMERCIAL_UPDATE_KEYS }}
+          # Empty: an app that asks for no licence (docs/commercial-edition/LICENSING_GUIDE.md).
+          LICENCE_KEYS: ${{ vars.COMMERCIAL_LICENCE_KEYS }}
+          LICENCE_WITHDRAWN: ${{ vars.COMMERCIAL_LICENCE_WITHDRAWN }}
+          LICENCE_SERVER: ${{ vars.COMMERCIAL_LICENCE_SERVER }}
         run: |
           test -n "$UPDATE_KEYS" || { echo "::error::The variable COMMERCIAL_UPDATE_KEYS is empty"; exit 1; }
           ./gradlew --no-daemon --stacktrace -Pcommercial -PmainBuild -PsignLater \
-            -PupdateKeys="$UPDATE_KEYS" -PbuildTime=$BUILD_TIME assembleRelease testDebugUnitTest
+            -PupdateKeys="$UPDATE_KEYS" -PlicenceKeys="$LICENCE_KEYS" \
+            -PlicenceWithdrawn="$LICENCE_WITHDRAWN" -PlicenceServer="$LICENCE_SERVER" \
+            -PbuildTime=$BUILD_TIME assembleRelease testDebugUnitTest
           cp app/build/outputs/apk/release/app-release-unsigned.apk ../unsigned.apk
       - uses: actions/upload-artifact@v5
         with:

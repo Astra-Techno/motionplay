@@ -3,29 +3,42 @@ declare(strict_types=1);
 
 namespace Site;
 
-/** One plain text mail, by the hosting's mail() or by SMTP. */
+/** One mail, plain or with a designed version beside it, by the hosting's mail() or by SMTP. */
 final class Mailer
 {
-    public static function send(string $to, string $subject, string $words, bool $answers = false): void
+    public static function send(string $to, string $subject, string $words, bool $answers = false, ?string $html = null): void
     {
+        if (Config::get('mail.how') === 'file') {
+            self::file($to, $subject, $words, $html);
+            return;
+        }
         $from = (string) Config::get('mail.from', '');
         if (!Text::isEmail($from) || !Text::isEmail($to)) {
             throw new MailProblem(Text::isEmail($to) ? '"from" in config.php is no e-mail address' : 'No e-mail address');
         }
         $head = [
-            'From' => self::word(Settings::brand()) . " <$from>",
+            'From' => self::word(Config::get('mail.name') ?: Settings::brand()) . " <$from>",
             'Date' => gmdate('r'),
             'Message-ID' => '<' . bin2hex(random_bytes(16)) . strrchr($from, '@') . '>',
             'MIME-Version' => '1.0',
-            'Content-Type' => 'text/plain; charset=utf-8',
-            'Content-Transfer-Encoding' => 'base64',
             'Auto-Submitted' => 'auto-generated',
         ];
         $reply = (string) Settings::get('contact.email');
         if ($answers && Text::isEmail($reply)) {
             $head['Reply-To'] = "<$reply>";
         }
-        $body = rtrim(chunk_split(base64_encode(str_replace("\n", "\r\n", $words)), 76, "\r\n"));
+        [$type, $body] = [['Content-Type' => 'text/plain; charset=utf-8', 'Content-Transfer-Encoding' => 'base64'], self::packed($words)];
+        if ($html !== null) {
+            // The last part is the one to show, for programs that can show it.
+            $cut = 'part-' . bin2hex(random_bytes(12));
+            $type = ['Content-Type' => "multipart/alternative; boundary=\"$cut\""];
+            $body = implode("\r\n", [
+                "--$cut", 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', $body,
+                "--$cut", 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', '', self::packed($html),
+                "--$cut--",
+            ]);
+        }
+        $head += $type;
         if (Config::get('mail.how') === 'mail') {
             if (!@mail($to, self::word($subject), $body, $head, '-f' . $from)) {
                 throw new MailProblem("The hosting's mail() refused it");
@@ -37,6 +50,26 @@ final class Mailer
             $lines .= "$name: $value\r\n";
         }
         self::smtp($from, $to, $lines . "\r\n" . $body);
+    }
+
+    private static function packed(string $text): string
+    {
+        return rtrim(chunk_split(base64_encode(str_replace("\n", "\r\n", $text)), 76, "\r\n"));
+    }
+
+    /** For working on one's own computer: the mails lie in a folder, to be opened in an editor and a browser. */
+    private static function file(string $to, string $subject, string $words, ?string $html): void
+    {
+        $folder = (string) Config::get('mail.folder', '');
+        // Whoever can read the folder can sign in as anybody, so never on a real website.
+        if (!Config::get('allow_http') || !is_dir($folder)) {
+            throw new MailProblem('Mails into a folder are only for one\'s own computer: allow_http, and mail.folder has to be there', true);
+        }
+        $name = $folder . '/' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(4));
+        file_put_contents("$name.txt", "To: $to\nSubject: $subject\n\n$words\n");
+        if ($html !== null) {
+            file_put_contents("$name.html", $html);
+        }
     }
 
     /** Words in a header: never a line end, and other scripts in the way mail wants them. */

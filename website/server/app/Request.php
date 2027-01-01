@@ -63,12 +63,12 @@ final class Request
      * The JSON object that was sent.
      * @return array<string,mixed>
      */
-    public static function json(int $most): array
+    public static function json(int $most, bool $checkOrigin = true): array
     {
         if (!str_starts_with(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'application/json')) {
             throw new Refused(415, 'json_only');
         }
-        if (!self::sameOrigin()) {
+        if ($checkOrigin && !self::sameOrigin()) {
             throw new Refused(403, 'other_site');
         }
         $raw = (string) file_get_contents('php://input', length: $most + 1);

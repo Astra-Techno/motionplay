@@ -31,7 +31,7 @@ import {
   readClips,
   sharedVoice,
 } from '@mp/game-kit';
-import type { BodyState, Game } from '@mp/game-kit';
+import type { BodyState, Game, RoundLevel } from '@mp/game-kit';
 import { ui, setUi, GESTURE_ORDER } from './ui';
 import type { UiAction } from './ui';
 import {
@@ -100,6 +100,14 @@ const ABANDON_MS = 10_000;
 const STOOD_STILL_MS = 300;
 /** Career ladder by rank index (hoisted: no per-match array allocation). */
 const CAREER_LADDER: readonly FighterId[] = ['cyber', 'agni', 'titan', 'cyber', 'titan', 'titan'];
+/** The five levels in the three words of the family's list of rounds. */
+const ROUND_LEVEL: Readonly<Record<Difficulty, RoundLevel>> = {
+  kids: 'easy',
+  beginner: 'easy',
+  normal: 'normal',
+  hard: 'hard',
+  master: 'hard',
+};
 const CAREER_DIFFS: readonly Difficulty[] = [
   'kids',
   'beginner',
@@ -346,6 +354,7 @@ export default defineGame({
       seed += 1;
       playedAt = ui.difficulty;
       ai = createAi(ui.difficulty, seed * 7919);
+      game.setLevel(ROUND_LEVEL[ui.difficulty]);
       engine = createGestureEngine({ seated: ui.seated });
       match = createMatch(ui.playerFighter, ui.rivalFighter, now);
       lastEventCount = 0;

@@ -1,6 +1,6 @@
 /** Starts a game app: menu, camera choice, phone camera page and one page per game. */
 import './zodConfig'; // must stay first
-import { createApp, defineComponent, h, nextTick, watch } from 'vue';
+import { createApp, defineComponent, h, nextTick, watch, type Component } from 'vue';
 import {
   RouterView,
   createRouter,
@@ -12,6 +12,8 @@ import {
 } from 'vue-router';
 import { diagLog, initRemoteLog } from './diag/remoteLog';
 import { isNativeApp } from './input/nativeApp';
+import { accountsShown, beforeCamera, beforeGame, lookForAccounts } from './account/door';
+import { exhibition } from './exhibition/store';
 import { APP_INFO, type AppInfo } from './game/registry';
 import { showStart, watchForIdle } from './exhibition/showReturn';
 import { language } from './i18n';
@@ -37,7 +39,8 @@ function addMenuTransitions(router: Router): void {
     'update',
     'licence',
   ];
-  const isMenu = (r: RouteLocationNormalized): boolean => pages.includes(r.name);
+  const isMenu = (r: RouteLocationNormalized): boolean =>
+    pages.includes(r.name) || String(r.name ?? '').startsWith('account');
   let shown: (() => void) | null = null;
   router.beforeResolve((to, from) => {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -61,6 +64,32 @@ function addMenuTransitions(router: Router): void {
       shown = null;
     });
   });
+}
+
+const notFound = (to: RouteLocationNormalized) => ({
+  name: 'not-found',
+  params: { pathMatch: to.path.slice(1).split('/') },
+});
+
+/** The account's pages (docs/account-growth-platform/APP_INTEGRATION.md). Without accounts they are not there. */
+function accountPage(
+  path: string,
+  name: string,
+  component: () => Promise<unknown>,
+  signedIn = false,
+): RouteRecordRaw {
+  return {
+    path,
+    name: `account-${name}`,
+    component: component as () => Promise<Component>,
+    async beforeEnter(to) {
+      const there = await lookForAccounts();
+      if (!there) return exhibition.on ? '/' : notFound(to);
+      const here = await (await import('./account/main')).openAccount();
+      if (!here || !accountsShown.value) return '/';
+      return !signedIn || here.account.state.signedIn || '/account/sign-in';
+    },
+  };
 }
 
 /**
@@ -123,17 +152,47 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
         path: '/play/setup',
         name: 'setup',
         component: () => import('./pages/CameraSetupPage.vue'),
+        // With `change` it is the camera that somebody is after, not the game.
+        beforeEnter: ({ query }) => {
+          const game = query['game'];
+          return query['change'] || typeof game !== 'string' ? true : beforeCamera(game);
+        },
       },
       {
         path: '/play/:id',
         name: 'game',
         component: () => import('./pages/GamePage.vue'),
         beforeEnter: (to) =>
-          options.games.some((g) => g.id === to.params['id']) || {
-            name: 'not-found',
-            params: { pathMatch: to.path.slice(1).split('/') },
-          },
+          options.games.some((g) => g.id === to.params['id'])
+            ? beforeGame(String(to.params['id']), to.fullPath)
+            : notFound(to),
       },
+      accountPage('/account', 'home', () => import('./pages/account/AccountPage.vue'), true),
+      accountPage('/account/sign-in', 'sign-in', () => import('./pages/account/SignInPage.vue')),
+      accountPage(
+        '/account/players',
+        'players',
+        () => import('./pages/account/PlayersPage.vue'),
+        true,
+      ),
+      accountPage(
+        '/account/devices',
+        'devices',
+        () => import('./pages/account/DevicesPage.vue'),
+        true,
+      ),
+      accountPage('/account/privacy', 'privacy', () => import('./pages/account/PrivacyPage.vue')),
+      accountPage(
+        '/account/delete',
+        'delete',
+        () => import('./pages/account/DeletePage.vue'),
+        true,
+      ),
+      accountPage(
+        '/account/closed/:game',
+        'closed',
+        () => import('./pages/account/ClosedPage.vue'),
+      ),
       {
         // The phone opens this from the QR code (see CAMERA_ROUTE in packages/shared).
         path: '/camera',

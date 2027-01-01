@@ -55,6 +55,10 @@ final class Settings
             ],
             // Not the owner's: what AppVersion last read.
             'appVersion' => [],
+            // Not the owner's either: the public keys that Google signs with (V1\GoogleKeys).
+            'googleKeys' => [],
+            // Not the owner's: bin/dev-figures.php has filled the tables with invented figures.
+            'inventedData' => false,
             'top10' => ['blocked' => [], 'check' => false, 'keepWeeks' => 8],
         ];
     }
@@ -118,6 +122,10 @@ final class Settings
         // Without an address of its own, whether the app is a preview is the website's to know.
         if (!isset($out['download']['url'])) {
             unset($out['download']);
+        }
+        // The one thing from config.php: only then does the website show a way to sign in.
+        if (Config::get('accounts.on', false)) {
+            $out['accounts'] = ['on' => true];
         }
         return (object) $out;
     }

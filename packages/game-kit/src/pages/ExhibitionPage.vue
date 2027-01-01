@@ -324,26 +324,6 @@ onMounted(() => remote.focusPrimary());
   gap: clamp(0.5rem, 1.5vh, 1.2rem);
   width: min(100%, 72rem);
 }
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.tab {
-  padding: 0.35em 1em 0.3em;
-  font: inherit;
-  color: var(--ink);
-  text-decoration: none;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 999px;
-  outline: 3px solid transparent;
-  outline-offset: 3px;
-}
-[aria-pressed='true'].tab {
-  background: rgb(255 255 255 / 0.18);
-}
 .value button[aria-pressed='true'] {
   color: #1c0b3d;
   background: #ffd23f;
@@ -380,8 +360,7 @@ input[type='text'] {
   opacity: 0;
 }
 .file:focus-within,
-input[type='text']:focus-visible,
-.tab:focus-visible {
+input[type='text']:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 3px;
 }

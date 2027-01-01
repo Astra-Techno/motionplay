@@ -62,7 +62,9 @@ The public halves, comma between them, are no secret:
 ./gradlew -Pcommercial -PlicenceKeys="PUBLIC1,PUBLIC2" …
 ```
 
-Only the commercial app takes them. For a browser version the same line goes into
+Only the commercial app takes them. For the releases that GitHub builds, put the same line into the
+repository variable `COMMERCIAL_LICENCE_KEYS` (and, when you need them, `COMMERCIAL_LICENCE_WITHDRAWN`
+and `COMMERCIAL_LICENCE_SERVER`). For a browser version the same line goes into
 `VITE_LICENCE_KEYS` before `npm run build`. The first start of such an app begins its 14 demo days,
 so **give a customer's device its licence before or soon after that update.**
 

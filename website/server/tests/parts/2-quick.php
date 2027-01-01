@@ -13,12 +13,16 @@ use Site\{Db, Labels, Limit, Mails, Migrations, Settings};
     $told = static fn(array $lead, string $kind): int => (int) Db::value('SELECT COUNT(*) FROM mails WHERE enquiry_id = ? AND kind = ?', [$lead['id'], $kind]);
 
     part('A version that waits for its step of the tables');
+    // The newer steps lie on top of it.
+    while (max(Migrations::done()) > 3) {
+        ok(Migrations::back() !== null, 'a newer step can be taken back');
+    }
     same('003_quick_enquiry.sql', Migrations::back(), 'the step can be taken back');
     $x = $new()->json('/api/enquiries', $quick(['setup' => 'mega']));
     same(201, $x->status, 'before the step a quick enquiry is still kept');
     ok(str_contains($events($get($x->answer()['reference']), 'created')[0], 'Mega'), 'with what the table has no room for in its history');
     same(201, $new()->json('/api/enquiries', enquiry())->status, 'and a detailed one too');
-    same(['003_quick_enquiry.sql'], Migrations::run(), 'then the step is run');
+    same('003_quick_enquiry.sql', Migrations::run()[0] ?? '', 'then the step is run, and the newer ones after it');
     same('full', $get($x->answer()['reference'])['form'], 'older enquiries count as the detailed form');
 
     part('Quick enquiry');

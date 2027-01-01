@@ -9,6 +9,7 @@ import { MOST_PACKAGES, upiIdOk, type StudioSettings } from '../venue/settings';
 import type { SessionPackage } from '../venue/types';
 import { voiceSettings } from '../voice/settings';
 import KeptInput from './KeptInput.vue';
+import OperatorPhone from '../venue/OperatorPhone.vue';
 import DeskStaff from './DeskStaff.vue';
 import { useDesk } from './useDesk';
 import { rupees, toPaise, w } from './words';
@@ -35,6 +36,15 @@ const moti = computed({
   get: () => voiceSettings.volume,
   set: (value) => void (voiceSettings.volume = value),
 });
+const talk = computed({
+  get: () => voiceSettings.talk,
+  set: (value) => void (voiceSettings.talk = value),
+});
+/** These two belong to the show on the big screen, and are kept with its settings. */
+const shown = (key: 'freePlay' | 'showPrices') =>
+  computed({ get: () => exhibition[key], set: (value) => changeExhibition({ [key]: value }) });
+const freePlay = shown('freePlay');
+const showPrices = shown('showPrices');
 const YES_NO = [
   { value: true, label: w('Yes') },
   { value: false, label: w('No') },
@@ -222,8 +232,7 @@ async function forgetOne(): Promise<void> {
       <label class="field"
         ><span class="label">{{ w('Letters in front of its receipts') }}</span>
         <span data-row
-          ><input
-            type="text"
+          ><KeptInput
             maxlength="6"
             :value="settings.stationCode"
             :disabled="state.lastReceipt > 0"
@@ -361,9 +370,36 @@ async function forgetOne(): Promise<void> {
         { value: 0, label: w('Off') },
       ]"
     />
+    <OptionRow
+      v-model="talk"
+      :label="w('Moti talks')"
+      testid="desk-talk"
+      :note="w('Warnings, the end of the time and the thank-you are always said.')"
+      :options="[
+        { value: 'much', label: w('Much') },
+        { value: 'normal', label: w('Normal') },
+        { value: 'little', label: w('Little') },
+        { value: 'off', label: w('Only what must be') },
+      ]"
+    />
+    <OptionRow
+      v-model="freePlay"
+      :label="w('Free play while nobody has a session')"
+      testid="desk-free-play"
+      :note="w('Anybody may try a game for a few minutes. It is never counted as a session.')"
+      :options="YES_NO"
+    />
+    <OptionRow
+      v-model="showPrices"
+      :label="w('Prices on the big screen')"
+      testid="desk-show-prices"
+      :options="YES_NO"
+    />
     <OptionRow v-model="queueOn" :label="w('Queue')" :options="YES_NO" />
     <OptionRow v-model="leaderboardOn" :label="w('Score lists on the screen')" :options="YES_NO" />
   </section>
+
+  <OperatorPhone />
 
   <section class="panel" data-testid="settings-privacy">
     <h2>{{ w('Privacy') }}</h2>

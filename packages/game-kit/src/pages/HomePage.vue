@@ -3,7 +3,7 @@
  * The launcher: the chosen game fills the screen, all games on shelves by category below. Made for
  * a TV remote first (arrows and OK), and for touch and a mouse.
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAppInfo } from '../game/registry';
 import { recentGames } from '../game/recent';
@@ -14,11 +14,15 @@ import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { gameRoute, keyboardOffered, setupRoute } from '../input/cameraSource';
 import { isNativeApp } from '../input/nativeApp';
+import { accountsShown, lookForAccounts } from '../account/door';
 import { returnIn } from '../exhibition/showReturn';
 import { exhibition, inStudio } from '../exhibition/store';
 import { t } from '../i18n';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
+
+/** Loaded only where there are accounts. */
+const HomeAccount = defineAsyncComponent(() => import('../account/HomeAccount.vue'));
 
 const { title, tagline, games } = useAppInfo();
 const shelves = shelvesOf(games);
@@ -93,6 +97,7 @@ const remote = useRemoteRows(root, { active: () => true, enterPresses: () => tru
 onMounted(() => {
   remote.focusPrimary();
   if (!exhibition.on) askUpdate('look');
+  void lookForAccounts();
 });
 onBeforeUnmount(() => {
   if (rest) clearTimeout(rest);
@@ -157,6 +162,7 @@ onBeforeUnmount(() => {
       >
         {{ newVersion }}
       </RouterLink>
+      <HomeAccount v-if="accountsShown" :game="chosenId" :title="chosen?.title ?? ''" />
     </header>
 
     <section v-if="chosen" class="chosen" data-testid="chosen-game">

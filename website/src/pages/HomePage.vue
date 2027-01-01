@@ -367,6 +367,7 @@ function worked(calculation: Calculation, model: Model) {
             <span v-if="newest?.version" class="small"
               >{{ t.action.version }} {{ newest.version }}</span
             >
+            <span class="small free" data-testid="home-free">{{ t.action.free }}</span>
           </p>
         </div>
       </div>
@@ -821,6 +822,9 @@ h2 {
   width: 100%;
   padding-top: 20px;
   border-top: 1px solid var(--line);
+}
+.action .free {
+  width: 100%;
 }
 .clips {
   display: grid;

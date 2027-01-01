@@ -112,6 +112,7 @@ test('"Forget all players" asks twice and leaves no name behind', async ({ page 
   });
   const kept = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
   await page.reload();
+  await page.getByTestId('settings-tab-players').click();
   await page.getByTestId('forget-players').click();
   expect(await kept()).toContain('Anu');
   await page.getByTestId('forget-players').click();

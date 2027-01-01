@@ -110,6 +110,9 @@ export interface GameDefinition {
   setup(game: Game): void | (() => void) | Promise<void | (() => void)>;
 }
 
+/** Of a game with more or fewer levels than three: the nearest. */
+export type RoundLevel = 'easy' | 'normal' | 'hard';
+
 /** Sounds every game has. */
 export type SoundName = 'good' | 'smash' | 'hit' | 'warn' | 'win' | 'tick' | 'go';
 
@@ -233,6 +236,11 @@ export interface Game {
   readonly band: Band;
   /** Free play, an own song, the camera's picture behind the figures and a clip of it. */
   readonly studio: Studio;
+  /**
+   * How hard this round is, for a game that has levels: say it in `onRoundStart`. Nobody sees it; it
+   * goes into the family's own list of rounds and, after a yes, into the figures. Null: no level.
+   */
+  setLevel(level: RoundLevel | null): void;
   /** Small table at the top right; `highlight` is the key of the row to mark. */
   setPanel(rows: readonly PanelRow[], highlight?: string): void;
 }

@@ -37,9 +37,14 @@ watch(
   left: 12px;
   z-index: 100;
   width: auto;
+  /* Only for the keyboard. Above the window alone is not enough: a picture of the whole page shows it. */
+  opacity: 0;
+  pointer-events: none;
 }
 .skip:focus {
   top: 10px;
+  opacity: 1;
+  pointer-events: auto;
 }
 main {
   outline: 0;

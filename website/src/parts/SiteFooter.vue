@@ -2,7 +2,14 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { langs, languages } from '../i18n';
-import { partnerIds, partnerPath, solutionIds, solutionPath } from '../nav';
+import {
+  accountPath,
+  deletePath,
+  partnerIds,
+  partnerPath,
+  solutionIds,
+  solutionPath,
+} from '../nav';
 import { companyName, inWords, settings } from '../settings';
 import { useSite } from '../site';
 import BrandMark from './BrandMark.vue';
@@ -31,6 +38,12 @@ const columns = computed(() => [
       ['/hardware/', ui.value.menu.hardware],
       ['/experiences/#demos', ui.value.foot.demos],
       ['/download/', ui.value.menu.download],
+      ...(settings.accounts.on
+        ? [
+            [accountPath, ui.value.menu.account],
+            [deletePath, ui.value.foot.deletion],
+          ]
+        : []),
     ],
   },
   {

@@ -137,7 +137,7 @@ export function decide(
   function shut(p: SessionPackage | undefined): CommandProblem | null {
     if (!p?.active) return 'unknown';
     if (!sellable(p)) return 'no_price';
-    return !p.demo && (ctx.licence === 'ended' || ctx.licence === 'demo') ? 'not_licensed' : null;
+    return !p.demo && ctx.licence === 'ended' ? 'not_licensed' : null;
   }
 
   switch (command.do) {
