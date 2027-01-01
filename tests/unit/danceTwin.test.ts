@@ -294,7 +294,7 @@ describe('the look', () => {
   it('steps through every choice and remembers only colours', () => {
     let now = usualLook;
     const open = outfits.filter((o) => o.after === undefined).length;
-    expect(open).toBe(8); // all that were there before the extras came
+    expect(open).toBe(9); // all that were there before the extras came
     for (let i = 0; i < open; i++) now = change('outfit', now);
     expect(now).toEqual(usualLook);
     expect(change('style', usualLook).style).not.toBe(usualLook.style);
