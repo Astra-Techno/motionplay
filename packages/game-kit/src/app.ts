@@ -22,6 +22,7 @@ import { tidyPlayers } from './store/players';
 import { setDeskApp } from './venue/controller';
 import { guardDesk } from './venue/lock';
 import { watchStudio } from './venue/studioMode';
+import { labOpen } from './lab/door';
 import { studio } from './venue/store';
 import DemoSign from './venue/DemoSign.vue';
 
@@ -147,6 +148,13 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
         path: '/licence',
         name: 'licence',
         component: () => import('./pages/LicencePage.vue'),
+      },
+      {
+        // A test for whoever works on the camera, not a game. Never in a studio or a hall.
+        path: '/lab/two',
+        name: 'lab-two',
+        component: () => import('./lab/TwoPlayersPage.vue'),
+        beforeEnter: () => labOpen() || '/',
       },
       {
         path: '/play/setup',

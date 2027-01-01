@@ -140,6 +140,10 @@ export function createBodyCamera(
     posture?: PostureChoice;
     /** Nobody is there to press "Try again": a lost camera is looked for without end. */
     unattended?: boolean;
+    /** Every body of every reading, before one player is chosen (two players, `lab/`). */
+    onBodies?: (bodies: readonly BodyDetection[], timestampMs: number, arrivedMs: number) => void;
+    /** How many people this page's own model looks for (2). The Android app finds two at most. */
+    people?: number;
   } = {},
 ): BodyCamera {
   const delegateMode = options.delegate ?? 'auto';
@@ -147,7 +151,10 @@ export function createBodyCamera(
   const parallelism = options.trackers ?? defaultTrackers(navigator.hardwareConcurrency);
   const model = `body ${parallelism}`;
   let profile = options.profile ?? 'balanced';
-  const settings = profileOptions(profile);
+  const chosen = profileOptions(profile);
+  const settings = options.people
+    ? { ...chosen, tracking: { ...chosen.tracking, numPoses: options.people } }
+    : chosen;
   const scheduler = { targetHz: settings.targetHz };
   let light: number | null = null;
   const backendOptions = {
@@ -218,6 +225,7 @@ export function createBodyCamera(
       ...(options.newPlayerId ? { newId: options.newPlayerId } : {}),
     },
     backendOptions,
+    ...(options.onBodies ? { onBodies: options.onBodies } : {}),
     ...(phone ? { pipeline: phone } : native ? { pipeline: native } : {}),
   });
   if (options.posture && options.posture !== 'auto') tracking.choosePosture(options.posture);

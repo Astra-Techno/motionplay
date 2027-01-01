@@ -11,6 +11,7 @@ import { useRemoteRows } from '../composables/useRemoteRows';
 import { showTrackingTest, trackingTestShown } from '../composables/useTrackingTest';
 import { accountsShown, lookForAccounts } from '../account/door';
 import { exhibition } from '../exhibition/store';
+import { labOpen } from '../lab/door';
 import { chooseLanguage, chosenLanguage } from '../i18n';
 import { isNativeApp } from '../input/nativeApp';
 import { setupRoute } from '../input/cameraSource';
@@ -320,6 +321,13 @@ onMounted(() => {
           note="For whoever runs the evening: how fast the camera, the body model and the picture are, over every game."
           :options="ON_OFF"
         />
+        <div v-if="test && labOpen()" class="line">
+          <span class="name">Test for two players</span>
+          <div class="value" data-row>
+            <RouterLink to="/lab/two" data-testid="settings-lab-two">Open the test</RouterLink>
+            <span class="small">Measures the camera with two people. Not a game.</span>
+          </div>
+        </div>
         <div class="line">
           <span class="name">Saved players</span>
           <div class="value" data-row>
