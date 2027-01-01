@@ -1210,6 +1210,18 @@ onBeforeUnmount(() => {
           keyboard ? 'Change controls' : inApp && !phoneLink ? 'Settings' : 'Change camera'
         }}</RouterLink
       >
+      <button class="small-button" type="button" data-testid="recentre" @click="recentre">
+        Start again
+      </button>
+      <button
+        class="small-button"
+        type="button"
+        data-testid="sound-button"
+        :aria-pressed="!muted"
+        @click="toggleSound"
+      >
+        Sound: {{ muted ? 'off' : 'on' }}
+      </button>
       <button
         v-if="!keyboard && inRound"
         class="small-button player-button"
@@ -1228,18 +1240,6 @@ onBeforeUnmount(() => {
         @click="changePlayer"
       >
         {{ changeLine.en }} <span lang="ta">{{ changeLine.ta }}</span>
-      </button>
-      <button class="small-button" type="button" data-testid="recentre" @click="recentre">
-        Start again
-      </button>
-      <button
-        class="small-button"
-        type="button"
-        data-testid="sound-button"
-        :aria-pressed="!muted"
-        @click="toggleSound"
-      >
-        Sound: {{ muted ? 'off' : 'on' }}
       </button>
       <button
         v-if="compactHud && source === 'phone'"
