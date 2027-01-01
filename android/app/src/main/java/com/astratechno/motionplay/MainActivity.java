@@ -67,6 +67,7 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -95,6 +96,8 @@ public class MainActivity extends ComponentActivity
     private static final String[] CAN = {"say", "listen", "hush", "linkStart", "linkState",
             "linkRelease", "tvCamera", "photo", "start", "stop", "warm", "busy", "bat", "people",
             "profile", "view", "save", "store", "update", "report"};
+    /** Only the commercial app. */
+    private static final String[] CAN_TOO = {"licence"};
 
     private FrameLayout root;
     /** Null while the games can't be shown: a notice stands in its place. */
@@ -145,6 +148,8 @@ public class MainActivity extends ComponentActivity
     private ClipSaver clips;
     private Updater updater;
     private NativeStore store;
+    /** Null in the free app. */
+    private volatile Licensing licensing;
 
     /** A phone that lies flat cannot see the player: the page says so. Main thread. */
     private final FlatCheck flatCheck = new FlatCheck();
@@ -233,6 +238,9 @@ public class MainActivity extends ComponentActivity
         clips = new ClipSaver(this, this::sendToPage);
         updater = new Updater(this, main, this::sendToPage);
         store = new NativeStore(this);
+        if (BuildConfig.COMMERCIAL) {
+            licensing = new Licensing(this, store, () -> sendLicence(""));
+        }
         phones = pairings("phones");
         tvs = pairings("tvs");
 
@@ -615,6 +623,7 @@ public class MainActivity extends ComponentActivity
         voice.release();
         clips.release();
         updater.release();
+        if (licensing != null) licensing.release();
         store.release();
         if (web != null) {
             root.removeView(web);
@@ -637,7 +646,7 @@ public class MainActivity extends ComponentActivity
                 case "hello":
                     page = reply; // one answer channel per loaded page
                     sendToPage(PoseJson.app(getPackageName(), BuildConfig.PRODUCT_NAME,
-                            BuildConfig.BUILD, BuildConfig.COMMERCIAL, CAN, restartedAt,
+                            BuildConfig.BUILD, BuildConfig.COMMERCIAL, can(), restartedAt,
                             restartedByCrash, restarts.total()));
                     restartedAt = null;
                     voice.announce();
@@ -740,6 +749,10 @@ public class MainActivity extends ComponentActivity
                     page = reply;
                     store(m);
                     break;
+                case "licence":
+                    page = reply;
+                    licence(m);
+                    break;
                 case "update":
                     page = reply;
                     updater.ask(m.optString("do"), startWanted || cameraMode);
@@ -766,6 +779,32 @@ public class MainActivity extends ComponentActivity
         store.ask(m.optString("op"), m.optString("ns"), m.isNull("key") ? null : m.optString("key"),
                 m.isNull("value") ? null : m.optString("value"), true,
                 (ok, value, code) -> sendToPage(PoseJson.stored(id, ok, value, code)));
+    }
+
+    private static String[] can() {
+        if (!BuildConfig.COMMERCIAL) return CAN;
+        String[] all = Arrays.copyOf(CAN, CAN.length + CAN_TOO.length);
+        System.arraycopy(CAN_TOO, 0, all, CAN.length, CAN_TOO.length);
+        return all;
+    }
+
+    /** What the licence allows, or a new one somebody pasted (see packages/game-kit venue/licence.ts). */
+    private void licence(JSONObject m) {
+        if (licensing == null) return;
+        if (!"use".equals(m.optString("do"))) {
+            sendLicence("");
+            return;
+        }
+        int id = m.optInt("id");
+        licensing.use(m.optString("text"), problem -> sendLicence(",\"id\":" + id
+                + (problem == null ? "" : ",\"problem\":\"" + problem + "\"")));
+    }
+
+    /** extra: more fields, beginning with a comma. Nothing is sent before the state is known. */
+    private void sendLicence(String extra) {
+        Licensing l = licensing;
+        String json = l == null ? null : l.json(extra);
+        if (json != null) sendToPage(json);
     }
 
     /** Listens to how the phone lies only while a game uses this device's own camera. */

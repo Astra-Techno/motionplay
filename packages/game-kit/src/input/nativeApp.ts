@@ -28,12 +28,18 @@
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
  *                {"t":"linkRelease"}             let the phone that is the camera go; it must scan again
  *                {"t":"store","id","op","ns","key"?,"value"?}   the app's own storage (store/native.ts)
+ *                {"t":"licence","do","id"?,"text"?}   look, or use (a licence text); only where the
+ *                                               app says "licence" (see venue/licence.ts)
  *                {"t":"update","do"}            the Update button: look, lookNow, get, install, allow
  *                                               or stop (see update/words.ts and Updater.java)
  *   app -> page  {"t":"app","v","id","name","build","commercial","can":[...],"restarted"?}
  *                     the answer to hello (not from older apps): which messages the app knows, and
  *                     when Android stopped the last page, where it was
  *                {"t":"stored","id","ok","value"?,"code"?}   the answer to "store"
+ *                {"t":"licence","state","code","until"?,"number"?,"kind"?,"holder"?,"stations"?,
+ *                 "features"?,"games"?,"next"?,"clockBack"?,"id"?,"problem"?}   what the licence
+ *                     allows now, after every change; "code" is the device's. id, problem: the
+ *                     answer to "use"; no problem: it was taken. Times are epoch ms
  *                {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
  *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...],
  *                 "bat":[[handle x,y, tip x,y, sure]...]}  only after "bat" on; sure -1: the room
@@ -69,6 +75,7 @@ import type {
 } from '@mp/motion-core';
 import { StaleGate } from '@mp/motion-core';
 import type { DetectionPipeline } from '@mp/motion-core';
+import type { LicenceKind, LicenceProblem, LicenceState } from '../venue/licenceCheck';
 import type { CameraHealth } from './cameraHealth';
 import { WebcamTrackingError, type WebcamTrackingErrorCode } from './webcamTracking';
 
@@ -135,7 +142,28 @@ export type NativeMessage =
   | UpdateMessage
   | PhoneLinkMessage
   | NativeAppMessage
+  | NativeLicenceMessage
   | StoredMessage;
+
+/** What the licence allows, as the app has checked it (LicenceStore.java). */
+export interface NativeLicenceMessage {
+  readonly t: 'licence';
+  readonly state: LicenceState;
+  readonly code: string;
+  readonly until?: number;
+  readonly number?: string;
+  readonly kind?: LicenceKind;
+  readonly holder?: string;
+  readonly stations?: number;
+  readonly features?: readonly string[];
+  /** Missing: all games. */
+  readonly games?: readonly string[];
+  readonly next?: { readonly number: string; readonly from: number };
+  readonly clockBack?: boolean;
+  /** The answer to one "use". */
+  readonly id?: number;
+  readonly problem?: LicenceProblem;
+}
 
 /** Which app this page runs in, and what it can do (its answer to hello). */
 export interface NativeAppMessage {
@@ -231,6 +259,11 @@ export function isHomeNetworkUrl(url: string): boolean {
     return false;
   }
 }
+
+const LICENCE_STATES = ['off', 'demo', 'ok', 'grace', 'ended'] as const;
+const LICENCE_KINDS = ['demo', 'studio', 'school', 'event', 'gaming_centre'] as const;
+const isTexts = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((t) => typeof t === 'string');
 
 function shortText(v: unknown, max = 120): string | undefined {
   return typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
@@ -406,6 +439,34 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
       ok: o['ok'] === true,
       ...(typeof value === 'string' ? { value } : {}),
       ...(typeof code === 'string' ? { code: code.slice(0, 40) } : {}),
+    };
+  }
+  if (o['t'] === 'licence') {
+    const state = LICENCE_STATES.find((s) => s === o['state']);
+    const code = shortText(o['code'], 30);
+    if (!state || !code) return null;
+    const { until, stations, features, games, next, id } = o;
+    const number = shortText(o['number'], 40);
+    const kind = LICENCE_KINDS.find((k) => k === o['kind']);
+    const holder = shortText(o['holder']);
+    const problem = shortText(o['problem'], 30) as LicenceProblem | undefined;
+    const from = (next as { from?: unknown } | undefined)?.from;
+    const later = shortText((next as { number?: unknown } | undefined)?.number, 40);
+    return {
+      t: 'licence',
+      state,
+      code,
+      ...(isNum(until) ? { until } : {}),
+      ...(number ? { number } : {}),
+      ...(kind ? { kind } : {}),
+      ...(holder ? { holder } : {}),
+      ...(isNum(stations) ? { stations } : {}),
+      ...(isTexts(features) ? { features } : {}),
+      ...(isTexts(games) ? { games } : {}),
+      ...(isNum(from) && later ? { next: { number: later, from } } : {}),
+      ...(o['clockBack'] === true ? { clockBack: true } : {}),
+      ...(isNum(id) ? { id } : {}),
+      ...(problem ? { problem } : {}),
     };
   }
   if (o['t'] === 'photo') {
