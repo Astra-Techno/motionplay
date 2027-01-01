@@ -20,8 +20,16 @@
  * at the new detail when a menu screen is showing. No Math.random:
  * gameplay randomness is the kit's seeded `game.random`.
  */
-import { defineAsyncComponent } from 'vue';
-import { createMoti, defineGame, exhibition, readClips, sharedVoice } from '@mp/game-kit';
+import { defineAsyncComponent, watch } from 'vue';
+import {
+  chooseLanguage,
+  createMoti,
+  defineGame,
+  exhibition,
+  language,
+  readClips,
+  sharedVoice,
+} from '@mp/game-kit';
 import type { BodyState, Game } from '@mp/game-kit';
 import { ui, setUi, GESTURE_ORDER } from './ui';
 import type { UiAction } from './ui';
@@ -53,7 +61,9 @@ import type { MotionEffects } from './effects';
 import { motiLine, motiLineKey, t, warriorVoiceLines, type MotiKind } from './i18n';
 import {
   loadSave,
+  defaultSave,
   recordMatch,
+  recordVisitorMatch,
   recordVenueSession,
   resetSave,
   storeSave,
@@ -61,6 +71,8 @@ import {
   type WarriorSave,
 } from './persistence';
 import {
+  difficultyFor,
+  levelOf,
   newlyUnlocked,
   rankForXp,
   recommendDifficulty,
@@ -81,6 +93,10 @@ const voiceClips = readClips(
 
 const TRAINING_SECONDS = 60;
 const ATTRACT_AFTER_MS = 45_000;
+/** A round nobody comes back to ends after this long, so that the next player can start. */
+const ABANDON_MS = 10_000;
+/** No frames for longer than this: the page stood still (a menu, the organiser), not the player. */
+const STOOD_STILL_MS = 300;
 /** Career ladder by rank index (hoisted: no per-match array allocation). */
 const CAREER_LADDER: readonly FighterId[] = ['cyber', 'agni', 'titan', 'cyber', 'titan', 'titan'];
 const CAREER_DIFFS: readonly Difficulty[] = [
@@ -187,8 +203,20 @@ export default defineGame({
       soundsReady = true;
     });
 
+    const hall = exhibition.on;
     let save: WarriorSave = loadSave();
-    if (exhibition.on) save = recordVenueSession(save);
+    if (hall) {
+      save = recordVenueSession(save);
+      storeSave(save);
+    }
+    if (save.settings.language === 'ta') {
+      // This game had a language of its own once; now it is the device's.
+      chooseLanguage('ta');
+      save = updateSettings(save, { language: 'en' });
+      storeSave(save);
+    }
+    /** A visitor's choices: in memory only, and gone with them. */
+    let visitor = defaultSave().settings;
     const moti = createMoti({
       lines: warriorVoiceLines,
       clips: voiceClips,
@@ -235,6 +263,7 @@ export default defineGame({
     let lastInputMs = performance.now();
     let lastEventCount = 0;
     let matchRecorded = false;
+    let playedAt: Difficulty = ui.difficulty;
     let seed = 1;
     let motiSeed = 0;
     let cueUntilMs = 0;
@@ -264,12 +293,15 @@ export default defineGame({
     };
     const syncSaveToUi = () => {
       const unlocks = unlocksForXp(save.career.xp);
+      const chosen = hall ? { ...save.settings, ...visitor } : save.settings;
+      const { level, seated, calmEffects } = game.style;
       setUi({
-        language: save.settings.language,
-        difficulty: save.settings.difficulty,
-        seated: save.settings.seated,
-        reducedFlash: save.settings.reducedFlash,
-        reducedMotion: save.settings.reducedMotion,
+        // One language for the whole device, chosen anywhere.
+        language: language.value,
+        difficulty: (level && difficultyFor(level)) ?? chosen.difficulty,
+        seated: chosen.seated || seated,
+        reducedFlash: chosen.reducedFlash || calmEffects,
+        reducedMotion: chosen.reducedMotion || calmEffects,
         musicVolume: save.settings.musicVolume,
         sfxVolume: save.settings.sfxVolume,
         voiceVolume: save.settings.voiceVolume,
@@ -280,6 +312,14 @@ export default defineGame({
       });
     };
     const persist = () => storeSave(save);
+    /** What a button changed: kept by the owner's device, or only for this visitor. */
+    const choose = (patch: Partial<WarriorSave['settings']>) => {
+      if (hall) visitor = { ...visitor, ...patch };
+      else {
+        save = updateSettings(save, patch);
+        persist();
+      }
+    };
     syncSaveToUi();
     buildFighters();
     setUi({ screen: exhibition.on ? 'attract' : 'home', match: null, message: '', cue: '' });
@@ -307,6 +347,7 @@ export default defineGame({
       }
       buildFighters();
       seed += 1;
+      playedAt = ui.difficulty;
       ai = createAi(ui.difficulty, seed * 7919);
       engine = createGestureEngine({ seated: ui.seated });
       match = createMatch(ui.playerFighter, ui.rivalFighter, now);
@@ -357,7 +398,7 @@ export default defineGame({
         difficulty: ui.difficulty,
       };
       const xpBefore = save.career.xp;
-      save = recordMatch(save, {
+      save = (hall ? recordVisitorMatch : recordMatch)(save, {
         ...result,
         punchesThrown: thrown,
         punchesLanded: match.player.hitsLanded,
@@ -521,8 +562,7 @@ export default defineGame({
           break;
         case 'difficulty':
           setUi({ difficulty: action.difficulty });
-          save = updateSettings(save, { difficulty: action.difficulty });
-          persist();
+          choose({ difficulty: action.difficulty });
           break;
         case 'begin-fight':
           (document.activeElement as HTMLElement | null)?.blur();
@@ -573,9 +613,11 @@ export default defineGame({
           break;
         case 'setting': {
           const patch: Record<string, unknown> = { [action.key]: action.value };
-          save = updateSettings(save, patch as never);
-          persist();
+          const { difficulty } = ui;
+          if (action.key === 'language') chooseLanguage(action.value === 'ta' ? 'ta' : 'en');
+          else choose(patch as never);
           syncSaveToUi();
+          setUi({ difficulty });
           if (action.key === 'seated') engine = createGestureEngine({ seated: ui.seated });
           if (action.key === 'reducedFlash') {
             effects.dispose();
@@ -584,6 +626,7 @@ export default defineGame({
           break;
         }
         case 'reset-progress':
+          if (hall) break; // not a visitor's to clear
           save = resetSave();
           persist();
           syncSaveToUi();
@@ -592,18 +635,59 @@ export default defineGame({
     };
 
     // ---- Round flow --------------------------------------------------
+    /** Training is over and its result is on the screen. */
+    let ended: number | null = null;
+    let pausedMs = 0;
+    /** When the last frame was drawn: what lies between two frames far apart was no play. */
+    let framedAt = performance.now();
     game.onRoundStart(() => {
       const now = performance.now();
       lastInputMs = now;
+      ended = null;
+      pausedMs = 0;
       if (mode === 'training' || ui.screen === 'training') startTraining(now);
       else if (!tutorialActive) startMatch(now);
     });
     game.onRoundEnd(() => {
-      if (ui.screen === 'fight' && match && match.phase !== 'match-end') {
+      const fighting = ui.screen === 'fight' || ui.screen === 'pause';
+      const left = fighting && !!match && match.phase !== 'match-end';
+      const trained = ended !== null;
+      game.report({
+        mode: trained ? 'training' : mode,
+        level: levelOf(playedAt),
+        ended: trained ? 'practice' : left || !match ? 'left' : 'done',
+        score: game.score,
+        stats: trained
+          ? { hits: trainingHits }
+          : {
+              won: +(match?.winner === 'player'),
+              hits: match?.player.hitsLanded ?? 0,
+              blocked: match?.player.hitsBlocked ?? 0,
+              perfectDodges: match?.player.perfectDodges ?? 0,
+              bestCombo: match?.player.bestCombo ?? 0,
+            },
+      });
+      if (left) {
         // Kit ended the round (walked away): record nothing, back home.
         setUi({ screen: exhibition.on ? 'attract' : 'home', match: null, cue: '' });
         match = null;
       }
+    });
+    game.onPlayerChange(({ previous }) => {
+      if (previous === null) return;
+      // Somebody else: no unfinished match, no choices and no results of the last player.
+      match = null;
+      tutorialActive = false;
+      trainingEndsAt = 0;
+      visitor = defaultSave().settings;
+      if (hall) {
+        mode = 'quick';
+        setUi({ mode, playerFighter: 'agni', rivalFighter: 'cyber' });
+      }
+      syncSaveToUi();
+      engine = createGestureEngine({ seated: ui.seated });
+      setUi({ screen: hall ? 'attract' : 'home', match: null, message: '', cue: '' });
+      buildFighters();
     });
 
     // ---- Music -------------------------------------------------------
@@ -658,8 +742,36 @@ export default defineGame({
     };
 
     // ---- Frame loop --------------------------------------------------
+    /**
+     * The match runs on the page's clock. While the page stood still, or the kit waits for the
+     * player, that time is taken out again: nobody comes back to a round that ran out meanwhile.
+     */
+    const waitWithPlayer = (now: number, dtMs: number) => {
+      const gap = now - framedAt;
+      const stood = gap > STOOD_STILL_MS ? gap : 0;
+      if (stood && match?.phase === 'fighting')
+        match = resumeMatch(pauseMatch(match, framedAt), now);
+      framedAt = now;
+      const waiting = game.phase === 'paused' || game.phase === 'countdown';
+      if (trainingEndsAt > 0) trainingEndsAt += stood || (waiting ? dtMs : 0);
+      pausedMs = game.cameraControls && game.phase === 'paused' ? pausedMs + dtMs : 0;
+      if (pausedMs > ABANDON_MS) {
+        pausedMs = 0;
+        game.finish();
+      }
+      // The kit paused the match, so the kit lets it go on: nobody has to press a button.
+      if (kitPaused && game.phase === 'playing') {
+        kitPaused = false;
+        if (['pause', 'fight'].includes(ui.screen) && match?.phase === 'paused') {
+          match = resumeMatch(match, now);
+          setUi({ screen: 'fight', match, trackingLost: false });
+        }
+      }
+    };
+    let kitPaused = false;
     game.onAnyFrame((dtMs, player) => {
       const now = performance.now();
+      waitWithPlayer(now, dtMs);
       syncMusic();
       syncDetailTier();
       arena.update(now, dtMs);
@@ -688,7 +800,14 @@ export default defineGame({
         }
       }
 
+      // Nobody is hit while the kit counts down.
+      if (game.phase === 'countdown' && ui.screen === 'fight' && match?.phase === 'fighting') {
+        kitPaused = true;
+        match = pauseMatch(match, now);
+        setUi({ match });
+      }
       if (game.phase === 'paused' && ui.screen === 'fight' && match?.phase === 'fighting') {
+        kitPaused = true;
         match = pauseMatch(match, now);
         setUi({ screen: 'pause', match, trackingLost: true });
       }
@@ -709,7 +828,12 @@ export default defineGame({
         if (lost && match && match.phase === 'fighting') {
           match = pauseMatch(match, now);
           setUi({ match, cue: t(lang(), 'standBack') });
-        } else if (!lost && match && match.phase === 'paused' && ui.screen === 'fight') {
+        } else if (
+          !lost &&
+          match?.phase === 'paused' &&
+          ui.screen === 'fight' &&
+          game.phase === 'playing'
+        ) {
           match = resumeMatch(match, now);
           setUi({ match, cue: '' });
         }
@@ -724,6 +848,7 @@ export default defineGame({
           tutorialGesture: null,
         });
         trainingEndsAt = 0;
+        ended = score;
         game.addScore(score);
         game.finish();
       }
@@ -821,7 +946,11 @@ export default defineGame({
     });
 
     // Recommended difficulty for returning players who never chose one.
-    if (save.stats.matches >= 3 && !exhibition.on) {
+    if (
+      save.stats.matches >= 3 &&
+      !exhibition.on &&
+      (game.style.level ?? 'adaptive') === 'adaptive'
+    ) {
       const rec = recommendDifficulty({
         matches: save.stats.matches,
         wins: save.career.wins,
@@ -831,7 +960,9 @@ export default defineGame({
       });
       setUi({ difficulty: rec });
     }
+    const stopLanguage = watch(language, syncSaveToUi, { flush: 'sync' });
     return () => {
+      stopLanguage();
       ui.onAction = null;
       game.band.play(null);
       arena.dispose();

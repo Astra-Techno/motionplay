@@ -7,9 +7,16 @@ export default defineInfo({
   category: 'gaming',
   description:
     'One-to-one fighting with your whole body: punch, block, duck and unleash your power. No controller, just you.',
+  descriptionTa:
+    'முழு உடலாலும் ஒருவருக்கு ஒருவர் சண்டை: குத்துங்கள், தடுங்கள், குனியுங்கள், சக்தியை விடுங்கள். கையில் எதுவும் வேண்டாம்.',
   // Children wander off: the game waits, and goes on by itself when they are back.
   autoResume: true,
   order: 1.5,
+  levels: ['easy', 'normal', 'advanced', 'adaptive'],
+  players: {
+    keys: ['motion-warriors.save'],
+    load: async () => (await import('./players')).default,
+  },
   cover,
   coverSmall,
 });

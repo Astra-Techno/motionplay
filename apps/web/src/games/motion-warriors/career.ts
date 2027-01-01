@@ -4,6 +4,7 @@
  * storage, Vue or Babylon — so every rule here is unit-tested directly.
  * Persistence (persistence.ts) stores what this module decides.
  */
+import type { PlayLevel } from '@mp/game-kit';
 import type { ArenaId, Difficulty, FighterId } from './types';
 
 export type RankId = 'rookie' | 'fighter' | 'warrior' | 'champion' | 'master' | 'legend';
@@ -149,6 +150,22 @@ export function newlyUnlocked(beforeXp: number, afterXp: number): Unlocks {
     costumes: fresh(after.costumes, before.costumes),
   };
 }
+
+/** The kit's shared words for how hard, and this game's own five steps. */
+const LEVELS: Readonly<Record<PlayLevel, Difficulty | null>> = {
+  easy: 'beginner',
+  normal: 'normal',
+  advanced: 'hard',
+  // Follows the results: see `recommendDifficulty`.
+  adaptive: null,
+};
+export const difficultyFor = (level: PlayLevel): Difficulty | null => LEVELS[level];
+export const levelOf = (difficulty: Difficulty): PlayLevel =>
+  difficulty === 'normal'
+    ? 'normal'
+    : difficulty === 'hard' || difficulty === 'master'
+      ? 'advanced'
+      : 'easy';
 
 export interface RecommendationStats {
   readonly matches: number;
