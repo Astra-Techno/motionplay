@@ -35,7 +35,12 @@ export async function studioApp(
         on: true,
         studioName: 'Marina Motion Studio',
         stationId: 'test-station',
-        packages: [at('m10', 10, 25000), at('m20', 20, 45000), at('m30', 30, 60000)],
+        packages: [
+          at('m1', 1, 5000),
+          at('m10', 10, 25000),
+          at('m20', 20, 45000),
+          at('m30', 30, 60000),
+        ],
         games: ['cricket', 'dance-twin'],
         ...over.studio,
       },
@@ -85,7 +90,10 @@ export const station = (page: Page): Promise<StationView> =>
 export const trail = (page: Page): Promise<string[]> =>
   page.evaluate(async (DESK) => {
     const { desk } = (await import(DESK)) as {
-      desk(): { settled(): Promise<void>; trail(d: string): Promise<{ kind: string; why?: string }[]> };
+      desk(): {
+        settled(): Promise<void>;
+        trail(d: string): Promise<{ kind: string; why?: string }[]>;
+      };
     };
     await desk().settled();
     const d = new Date();
@@ -93,12 +101,6 @@ export const trail = (page: Page): Promise<string[]> =>
     const day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
     return (await desk().trail(day)).map((e) => (e.why ? `${e.kind}:${e.why}` : e.kind));
   }, DESK);
-/** A short session: the package is as long as a test can wait. */
-export const short = (seconds: number) => ({
-  packages: [{ ...at('m10', 10, 25000) }],
-  seconds,
-});
-
 /** A hand goes up until the round begins; a hand counts only once it was down. */
 export async function play(page: Page): Promise<void> {
   await expect(async () => {

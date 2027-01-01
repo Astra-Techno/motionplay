@@ -1,17 +1,19 @@
 /** Commercial Studio Mode around the pages: which games are shown, and who brings a session its game. */
+import { watch } from 'vue';
 import type { Router } from 'vue-router';
 import { rotationOf } from '../exhibition/settings';
 import { changeExhibition, exhibition, inStudio } from '../exhibition/store';
 import type { AppInfo } from '../game/registry';
 import { desk, setDeskApp } from './controller';
+import { studio } from './store';
 
 /** The games shown in turn: what the studio offers, or what the organiser of a hall chose. */
 export const showRotation = (all: readonly string[]): readonly string[] =>
-  rotationOf(inStudio() ? { games: desk().settings.games } : exhibition, all);
+  rotationOf(inStudio() ? { games: studio.games } : exhibition, all);
 
 /** The desk has the one switch. The show follows it, with everything a hall has. */
 function follow(): void {
-  const { on } = desk().settings;
+  const { on } = studio;
   if (on && !inStudio()) changeExhibition({ on: true, mode: 'studio' });
   else if (!on && exhibition.mode === 'studio') changeExhibition({ on: false, mode: 'exhibition' });
 }
@@ -32,15 +34,23 @@ export function watchStudio(
     games: () => info.games.map((g) => ({ id: g.id, name: g.title })),
     ...(info.version === undefined ? {} : { app: info.version }),
   });
+  watch(() => studio.on, follow, { immediate: true, flush: 'sync' });
+  /** Only where it is a studio: anywhere else nothing of the desk is opened or read. */
+  watch(
+    () => studio.on,
+    (on) => on && bring(router, start),
+    { immediate: true },
+  );
+}
+
+let watching = false;
+function bring(router: Router, start: () => Promise<string | null>): void {
+  if (watching) return;
+  watching = true;
   const station = desk();
-  follow();
   let last: string | null = null;
-  void station.ready.then(() => {
-    follow();
-    last = station.session()?.id ?? null;
-  });
-  station.onChange((what) => {
-    if (what === 'settings') follow();
+  void station.ready.then(() => (last = station.session()?.id ?? null));
+  station.onChange(() => {
     const now = station.session()?.id ?? null;
     const begins = now !== null && now !== last;
     last = now;

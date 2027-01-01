@@ -5,7 +5,7 @@ import type { SessionPhase } from '@mp/motion-core';
 import { BRAND } from '../brand';
 import { t } from '../i18n';
 import type { DirectorView } from './director';
-import { desk } from '../venue/controller';
+import { studio } from '../venue/store';
 import { exhibition, inStudio } from './store';
 
 const props = defineProps<{
@@ -28,7 +28,7 @@ const props = defineProps<{
 const emit = defineEmits<{ goOn: []; nextVisitor: [] }>();
 
 const name = computed(
-  () => (inStudio() && desk().settings.studioName) || exhibition.eventName || BRAND.name,
+  () => (inStudio() && studio.studioName) || exhibition.eventName || BRAND.name,
 );
 const PLACES = ['show.place1', 'show.place2', 'show.place3'] as const;
 const placeText = computed(() => {

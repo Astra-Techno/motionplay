@@ -11,13 +11,14 @@ import { useRemoteRows } from '../composables/useRemoteRows';
 import { exhibition } from '../exhibition/store';
 import { useAppInfo } from '../game/registry';
 import type { GameEntry } from '../game/types';
-import { language, t, type TextKey } from '../i18n';
+import { inWords, language, t, type TextKey } from '../i18n';
 import { playStyle } from '../player/style';
 import { slideAt, timeSign } from './attract';
 import type { BoardOf, BoardRow } from './boards';
 import { changeComfort, comfort, COMFORTS } from './comfort';
 import { desk } from './controller';
 import StudioFeast from './StudioFeast.vue';
+import { SAFE_PLAY, SPECTATORS } from './safety';
 import type { StudioShow } from './useStudio';
 
 const props = defineProps<{
@@ -189,7 +190,6 @@ onBeforeUnmount(() => {
 });
 
 const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
-const SAFE = ['studio.safe1', 'studio.safe2', 'studio.safe3'] as const;
 </script>
 
 <template>
@@ -263,9 +263,9 @@ const SAFE = ['studio.safe1', 'studio.safe2', 'studio.safe3'] as const;
           <template v-else>
             <h2>{{ t('studio.safe') }}</h2>
             <ol class="safe">
-              <li v-for="key in SAFE" :key="key">{{ t(key) }}</li>
+              <li v-for="rule in SAFE_PLAY" :key="rule.en">{{ inWords(rule) }}</li>
             </ol>
-            <p class="lead">{{ t('studio.watchers') }}</p>
+            <p class="lead">{{ inWords(SPECTATORS) }}</p>
           </template>
         </section>
       </Transition>
@@ -278,7 +278,7 @@ const SAFE = ['studio.safe1', 'studio.safe2', 'studio.safe3'] as const;
         <p v-if="v.greeting" class="greeting" data-testid="studio-greeting">{{ v.greeting }}</p>
         <p class="lead">{{ yourTime }}</p>
         <ol class="safe small">
-          <li v-for="key in SAFE" :key="key">{{ t(key) }}</li>
+          <li v-for="rule in SAFE_PLAY" :key="rule.en">{{ inWords(rule) }}</li>
         </ol>
         <div data-row>
           <button type="button" data-primary data-testid="studio-begin" @click="studio.begin()">
