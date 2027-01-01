@@ -5,6 +5,7 @@ import { homeMeta } from './content/meta/home';
 import { productMeta } from './content/meta/product';
 import { inLang, langOf, langs, languages } from './i18n';
 import { shareImage } from './media';
+import { accountPath } from './nav';
 import { address, companyName, inWords, named, settings } from './settings';
 
 export interface Meta {
@@ -14,8 +15,8 @@ export interface Meta {
 /** By address, without the language. */
 export type Metas = Readonly<Record<string, Meta>>;
 
-/** Pages that nobody should find by searching: they are about one event. */
-const hidden = new Set(['/demos/party-page/']);
+/** Pages that nobody should find by searching: about one event, or only about the visitor. */
+const hidden = new Set(['/demos/party-page/', accountPath]);
 
 export function metaOf(path: string): Meta | undefined {
   const lang = langOf(path);

@@ -42,5 +42,9 @@ export function contactPath(
 ) {
   return `/contact/?kind=${kind}${solution ? `&solution=${solution}` : ''}${setup ? `&setup=${setup}` : ''}`;
 }
+/** The customer's account: links to it show only while the server has accounts on. */
+export const accountPath = '/account/';
+/** What a deletion removes, and the deletion: an app store asks for such an address. */
+export const deletePath = '/account/delete/';
 /** In testing: a page of its own beside the six experiences. */
 export const paintPath = '/experiences/paint-your-world/';

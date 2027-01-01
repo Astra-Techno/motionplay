@@ -35,6 +35,7 @@ node tools/speed.mjs /,/ta/                       how much a first visit loads
 | Texts of the pages                                                  | `src/content/`, both languages in one file                                          |
 | Menu, footer, form words                                            | `src/words/ui.ts`                                                                   |
 | Titles and descriptions for search engines                          | `src/content/meta/`                                                                 |
+| The customer's account: requests, words, parts                      | `src/account/`; what the server answers: `docs/account-growth-platform`             |
 | Texts of the live demonstrations                                    | `src/demos/words/`                                                                  |
 | Another language                                                    | a line in `src/i18n.ts`; the type check then lists every text that is missing       |
 | Another page                                                        | a view in `src/pages/`, a line in `src/router.ts`, its title in `src/content/meta/` |

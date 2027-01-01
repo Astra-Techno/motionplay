@@ -14,7 +14,8 @@ export type Block =
   | { readonly rows: readonly (readonly [string, string])[] }
   /** A text that others may take over, with a button that copies it. */
   | { readonly ready: { readonly title: string; readonly text: readonly string[] } }
-  | { readonly go: string; readonly text: string }
+  /** `account`: only while the server has accounts on. */
+  | { readonly go: string; readonly text: string; readonly account?: true }
   /** Who to write to: the address from the settings, or the form while there is none. */
   | { readonly reach: true }
   | {

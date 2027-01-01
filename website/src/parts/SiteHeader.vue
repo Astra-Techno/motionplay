@@ -5,7 +5,9 @@ import { RouterLink, useRoute } from 'vue-router';
 import { experienceIds, experiencePath, posterOf } from '../experiences';
 import { langs, languages } from '../i18n';
 import { picture } from '../media';
+import { remembered, signedInBefore } from '../account/before';
 import {
+  accountPath,
   contactPath,
   paintPath,
   partnerIds,
@@ -79,6 +81,10 @@ const panels = computed(() => ({
     more: [{ path: '/business/calculator/', name: ui.value.menu.calculator.name }],
   },
 }));
+/** There is no way to sign in until the server says that accounts are open. */
+const account = computed(() =>
+  settings.accounts.on ? ui.value.menu[signedInBefore.value ? 'account' : 'signIn'] : '',
+);
 const order: readonly Panel[] = ['solutions', 'experiences', 'business'];
 /** Entries without a panel. */
 const plain = ['technology', 'hardware', 'about'] as const;
@@ -132,6 +138,7 @@ watch(folded, (on) => {
     part.inert = on;
 });
 onMounted(() => {
+  remembered();
   scrolled();
   addEventListener('scroll', scrolled, { passive: true });
   document.addEventListener('pointerdown', outside);
@@ -151,7 +158,7 @@ onBeforeUnmount(() => {
 <template>
   <header
     ref="bar"
-    :class="{ solid: solid || open || folded }"
+    :class="{ solid: solid || open || folded, accounts: account }"
     @click="($event.target as Element).closest('a') && closeAll()"
     @focusout="
       !folded && $event.relatedTarget && outside({ target: $event.relatedTarget } as never)
@@ -191,6 +198,18 @@ onBeforeUnmount(() => {
           >{{ languages[l].label }}</RouterLink
         >
         <RouterLink class="download" :to="to('/download/')">{{ ui.menu.download }}</RouterLink>
+        <RouterLink
+          v-if="account"
+          class="account"
+          :to="to(accountPath)"
+          :title="account"
+          data-testid="sign-in"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6 8-6s8 2 8 6" />
+          </svg>
+          <span>{{ account }}</span>
+        </RouterLink>
         <RouterLink class="btn demo" :to="to(contactPath('demo'))" data-testid="demo">{{
           ui.menu.demo
         }}</RouterLink>
@@ -244,6 +263,13 @@ onBeforeUnmount(() => {
       <RouterLink v-for="p in plain" :key="p" :to="to(`/${p}/`)">{{ ui.menu[p] }}</RouterLink>
       <div class="foot">
         <RouterLink class="btn line" :to="to('/download/')">{{ ui.menu.download }}</RouterLink>
+        <RouterLink
+          v-if="account"
+          class="btn line"
+          :to="to(accountPath)"
+          data-testid="sign-in-menu"
+          >{{ account }}</RouterLink
+        >
         <p class="tongues">
           <RouterLink
             v-for="l in langs"
@@ -331,6 +357,20 @@ header {
 .right > a:not(.btn):hover {
   text-decoration: underline;
   text-underline-offset: 6px;
+}
+/* The word where there is room, the sign alone where there is not. */
+.right > .account {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-block: 0;
+}
+.account svg {
+  flex: none;
+  width: 22px;
 }
 .demo {
   width: auto;
@@ -513,6 +553,54 @@ svg {
   :lang(ta) .burger {
     display: block;
     margin-right: -9px;
+  }
+}
+/* With the account in the bar its other parts make room a little earlier. */
+@media (max-width: 900px), (min-width: 1311px) and (max-width: 1480px) {
+  .account span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 1760px) {
+  :lang(ta) .account span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (min-width: 1311px) and (max-width: 1560px) {
+  .accounts .download {
+    display: none;
+  }
+}
+@media (max-width: 1310px) {
+  .accounts :is(.wide, .panel) {
+    display: none;
+  }
+  .accounts .burger {
+    display: block;
+    margin-right: -9px;
+  }
+}
+@media (max-width: 1510px) {
+  :lang(ta) .accounts :is(.wide, .panel) {
+    display: none;
+  }
+  :lang(ta) .accounts .burger {
+    display: block;
+    margin-right: -9px;
+  }
+}
+@media (max-width: 660px) {
+  /* In the menu, where there is room. */
+  .right > .account {
+    display: none;
   }
 }
 @media (max-width: 760px) {

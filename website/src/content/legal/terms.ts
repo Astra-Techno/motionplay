@@ -8,6 +8,7 @@ export const terms: Local<LegalText> = {
     short: [
       'The website informs. It is not a binding offer.',
       'The preview app is free to try and is not a finished product.',
+      'You need no account to play. An account is free, and for adults.',
       'Taking money with the preview app needs our written agreement first.',
       'The calculator works with your figures. Its results are not a forecast.',
     ],
@@ -69,6 +70,27 @@ export const terms: Local<LegalText> = {
         ],
       },
       {
+        id: 'accounts',
+        title: 'Your account',
+        text: [
+          'You can play every game without an account. An account is optional and costs nothing, and we ask for no card. As long as accounts are not open yet, this part has no effect.',
+          'An account is for adults. If you are under 18, please ask a parent or guardian: they can open one and add you as a player. Whoever adds a child as a player confirms that they may decide this for the child.',
+          'Please:',
+          {
+            list: [
+              'use an email address that is your own, and keep your mailbox safe: whoever can read it can sign in',
+              'give a code for signing in to nobody. Our team never asks for it',
+              'use nicknames for players, and no names that insult somebody',
+              'tell us if you believe that somebody else is using your account',
+            ],
+          },
+          'You can sign in with a code by email or with Google. If you use Google, its own terms apply there.',
+          'We may pause an account that is used to harm others, to disturb the service or to break the law, and we tell you so by email. You can write to us if you disagree.',
+          'You can delete the account yourself at any time. We may end the account service. We then tell you by email early enough to download your data. Scores on your own devices stay there.',
+          { go: '/privacy/', text: 'What we keep and how long' },
+        ],
+      },
+      {
         id: 'safety',
         title: 'Playing safely',
         text: [
@@ -125,6 +147,7 @@ export const terms: Local<LegalText> = {
     short: [
       'இணையதளம் தகவலுக்கானது. அது கட்டுப்படுத்தும் விற்பனை முன்மொழிவு அல்ல.',
       'முன்னோட்டச் செயலியை இலவசமாகப் பயன்படுத்திப் பார்க்கலாம். அது முழுமை பெற்ற தயாரிப்பு அல்ல.',
+      'விளையாடக் கணக்கு தேவையில்லை. கணக்கு இலவசம்; பெரியவர்களுக்கானது.',
       'முன்னோட்டச் செயலியைக் கொண்டு பணம் வசூலிக்க, எங்கள் எழுத்துப்பூர்வ சம்மதம் முதலில் தேவை.',
       'கணிப்பான் உங்கள் எண்களைக் கொண்டு கணக்கிடுகிறது. அதன் முடிவுகள் முன்கணிப்பு அல்ல.',
     ],
@@ -183,6 +206,27 @@ export const terms: Local<LegalText> = {
           },
           'இது ஒரு சோதனைப் பதிப்பு. இதில் பிழைகள் இருக்கலாம்; அமைப்புகளும் புள்ளிகளும் அழியலாம்; சில சாதனங்களில் சரியாக இயங்காமல் போகலாம்; இது மாற்றப்படலாம் அல்லது நிறுத்தப்படலாம். எந்த அரசு அமைப்பும் செயலிக் கடையும் இதற்குச் சான்றளிக்கவில்லை. இது செயலிழந்தால் சேதமோ செலவோ ஏற்படக்கூடிய இடத்தில் இதை நம்பியிருக்க வேண்டாம்.',
           'முன்னோட்டச் செயலி இருக்கும் நிலையிலேயே உங்களுக்குத் தரப்படுகிறது. சட்டம் அனுமதிக்கும் அளவில், இதற்கு உத்தரவாதம் எதுவும் தரவில்லை. கட்டணத் தயாரிப்புகளுக்குச் சட்டமும் அவற்றின் ஒப்பந்தமும் தரும் உத்தரவாதம் உண்டு.',
+        ],
+      },
+      {
+        id: 'accounts',
+        title: 'உங்கள் கணக்கு',
+        text: [
+          'எல்லா விளையாட்டுகளையும் கணக்கு இல்லாமல் விளையாடலாம். கணக்கு விருப்பமானது; கட்டணம் இல்லை; கார்டு கேட்கமாட்டோம். கணக்குகள் தொடங்கப்படாத வரை இந்தப் பகுதி நடைமுறைக்கு வராது.',
+          'கணக்கு பெரியவர்களுக்கானது. நீங்கள் 18 வயதிற்குக் குறைவானவர் என்றால், பெற்றோரிடமோ பாதுகாவலரிடமோ கேளுங்கள்: அவர் கணக்கு தொடங்கி உங்களை அதில் சேர்க்கலாம். ஒரு குழந்தையைச் சேர்ப்பவர், அந்தக் குழந்தைக்காக முடிவு செய்யும் உரிமை தமக்கு உண்டு என்பதை உறுதி செய்கிறார்.',
+          'தயவுசெய்து:',
+          {
+            list: [
+              'உங்கள் சொந்த மின்னஞ்சல் முகவரியைப் பயன்படுத்துங்கள்; அஞ்சல் பெட்டியைப் பாதுகாப்பாக வைத்திருங்கள்: அதைப் படிக்கக்கூடியவர் உள்நுழையவும் முடியும்',
+              'உள்நுழைவுக் குறியீட்டை யாரிடமும் சொல்லாதீர்கள். எங்கள் குழு அதைக் கேட்பதே இல்லை',
+              'விளையாடுபவர்களுக்குப் புனைபெயர்களைப் பயன்படுத்துங்கள்; பிறரை அவமதிக்கும் பெயர்கள் வேண்டாம்',
+              'வேறு யாரோ உங்கள் கணக்கைப் பயன்படுத்துகிறார் என்று தோன்றினால் எங்களுக்குத் தெரிவியுங்கள்',
+            ],
+          },
+          'மின்னஞ்சலில் வரும் குறியீட்டாலோ Google மூலமோ உள்நுழையலாம். Google-ஐப் பயன்படுத்தினால், அங்கே அதன் விதிமுறைகள் பொருந்தும்.',
+          'பிறருக்குத் தீங்கு செய்யவோ, சேவைக்கு இடையூறு செய்யவோ, சட்டத்தை மீறவோ பயன்படுத்தப்படும் கணக்கை நாங்கள் நிறுத்தி வைக்கலாம்; அதை மின்னஞ்சலில் தெரிவிப்போம். உங்களுக்கு உடன்பாடு இல்லை என்றால் எங்களுக்கு எழுதலாம்.',
+          'எப்போது வேண்டுமானாலும் நீங்களே கணக்கை நீக்கலாம். கணக்குச் சேவையை நாங்கள் முடித்துக்கொள்ளவும் கூடும். அப்போது உங்கள் தரவைப் பதிவிறக்கப் போதிய நேரம் இருக்கும்படி முன்கூட்டியே மின்னஞ்சலில் தெரிவிப்போம். உங்கள் சொந்தச் சாதனங்களில் உள்ள புள்ளிகள் அங்கேயே இருக்கும்.',
+          { go: '/privacy/', text: 'எவற்றை எவ்வளவு காலம் சேமிக்கிறோம்' },
         ],
       },
       {

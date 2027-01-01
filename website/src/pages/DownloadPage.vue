@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { download } from '../content/download';
 import { madeOn, megabytes, useAppVersion } from '../lib/appVersion';
-import { contactPath } from '../nav';
+import { accountPath, contactPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FaqList from '../parts/FaqList.vue';
 import app from '../../contracts/app.json';
@@ -98,6 +98,33 @@ const facts = computed(() =>
           <RouterLink class="link" :to="to('/safety/')">{{ t.safety.go }}</RouterLink>
           <RouterLink class="link" :to="to('/camera-privacy/')">{{ t.safety.privacy }}</RouterLink>
           <RouterLink class="link" :to="to('/terms/')">{{ t.safety.terms }}</RouterLink>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec on-white" data-testid="free">
+      <div class="wrap cols">
+        <div class="c4 stack">
+          <h2 v-reveal>{{ t.free.title }}</h2>
+          <p class="lead">{{ t.free.lead }}</p>
+        </div>
+        <div class="end7 stack">
+          <dl class="needs free">
+            <div
+              v-for="[name, text] in [
+                ...t.free.rows,
+                ...(settings.accounts.on ? [t.free.account] : []),
+              ]"
+              :key="name"
+            >
+              <dt>{{ name }}</dt>
+              <dd class="quiet">{{ text }}</dd>
+            </div>
+          </dl>
+          <RouterLink v-if="settings.accounts.on" class="link" :to="to(accountPath)">{{
+            t.free.go
+          }}</RouterLink>
+          <p class="small">{{ t.free.business }}</p>
         </div>
       </div>
     </section>
@@ -271,6 +298,10 @@ h1 {
 }
 .needs div:last-child {
   border-bottom: 1px solid var(--line);
+}
+.needs.free {
+  grid-row: auto;
+  width: 100%;
 }
 .needs dt {
   font: 600 17px/1.4 var(--head);
