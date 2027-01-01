@@ -246,6 +246,9 @@ describe('camera', () => {
 
   it('no camera stays on after stop, whatever the order of events', async () => {
     // Every order of start, switch, stop and of the browser handing cameras over late or never.
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    };
     let seed = 7;
     const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let run = 0; run < 300; run++) {
@@ -274,13 +277,13 @@ describe('camera', () => {
         else if (r < 0.5) void cam.switchCamera().catch(() => undefined);
         else if (r < 0.65) cam.stop();
         else waiting.splice(Math.floor(random() * waiting.length), 1)[0]?.();
-        if (random() < 0.7) await new Promise((r2) => setTimeout(r2, 0));
+        if (random() < 0.7) await settle();
       }
       cam.stop();
-      await new Promise((r) => setTimeout(r, 0));
+      await settle();
       while (waiting.length > 0) {
         waiting.shift()!();
-        await new Promise((r) => setTimeout(r, 0));
+        await settle();
       }
       expect(on.size).toBe(0);
       expect(cam.getStream()).toBeNull();
