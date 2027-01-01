@@ -1,6 +1,7 @@
 /** Everything the account part says, in English and Tamil. Plain and short: most of it is read from a sofa. */
 import type { Lang } from './account';
 import type { AgeGroup, Avatar } from './players';
+import type { AchievementCode } from './progress/achievements';
 import type { Trouble } from './signIn';
 
 const words = {
@@ -19,6 +20,10 @@ const words = {
   privacyPolicy: ['Privacy', 'தனியுரிமை'],
   linksAt: ['To read them: {at}', 'படிக்க: {at}'],
   noAccount: ['Play without an account', 'கணக்கு இல்லாமல் விளையாடு'],
+  forAdults: [
+    'An account is for adults. Children play without one, or as players in yours.',
+    'கணக்கு பெரியவர்களுக்கானது. குழந்தைகள் கணக்கு இல்லாமலோ, உங்கள் கணக்கில் ஒருவராகவோ விளையாடலாம்.',
+  ],
   mustSignIn: ['Please sign in to play. It is free.', 'விளையாட உள்நுழையவும். இது இலவசம்.'],
   googleWaits: ['Choose your Google account…', 'உங்கள் Google கணக்கைத் தேர்ந்தெடுக்கவும்…'],
   cancel: ['Cancel', 'வேண்டாம்'],
@@ -62,6 +67,8 @@ const words = {
   whoPlays: ['Who is playing?', 'யார் விளையாடுகிறீர்கள்?'],
   guest: ['Guest', 'விருந்தினர்'],
   playsNow: ['Plays now', 'இப்போது விளையாடுகிறார்'],
+  achieved: ['{name} has achieved:', '{name} சாதித்தவை:'],
+  achievements: ['Achievements: {n}', 'சாதனைகள்: {n}'],
   addPlayer: ['Add a player', 'புதியவரைச் சேர்'],
   changePlayer: ['Change {name}', '{name}: மாற்று'],
   editPlayers: ['Change players', 'விவரங்களை மாற்று'],
@@ -111,6 +118,21 @@ const words = {
     'Which games are played, for how long, and how smoothly they run. Never pictures, sound, your movements or where you are.',
     'எந்த விளையாட்டு, எவ்வளவு நேரம், எவ்வளவு சீராக ஓடுகிறது என்பவை மட்டும். படம், ஒலி, உங்கள் அசைவுகள், நீங்கள் இருக்கும் இடம் ஒருபோதும் இல்லை.',
   ],
+  usageAsk: [
+    'May we see which games are played here, and how well they run? No pictures, no names.',
+    'இங்கே எந்த விளையாட்டுகள் விளையாடப்படுகின்றன, எவ்வளவு நன்றாக இயங்குகின்றன என்று நாங்கள் அறியலாமா? படங்கள் இல்லை, பெயர்கள் இல்லை.',
+  ],
+  pictures: ['Pictures and clips', 'படங்களும் வீடியோக்களும்'],
+  picturesNote: [
+    'They stay on this device and never come to us. Saved ones are in the gallery of the device, in the folder MotionPlay, or among the downloads of a browser; the others are in these games. You can delete them there.',
+    'அவை இந்தச் சாதனத்திலேயே இருக்கும்; எங்களிடம் வருவதே இல்லை. சேமித்தவை சாதனத்தின் கேலரியில் MotionPlay என்ற கோப்புறையில், அல்லது உலாவியின் பதிவிறக்கங்களில் இருக்கும்; மற்றவை இந்த விளையாட்டுகளில் இருக்கும். அங்கேயே அவற்றை நீக்கலாம்.',
+  ],
+  yourData: ['Your data', 'உங்கள் தரவு'],
+  yourDataNote: [
+    'On our website you can download everything we keep about your account in one file, and see its security history.',
+    'உங்கள் கணக்கைப் பற்றி நாங்கள் வைத்திருக்கும் அனைத்தையும் ஒரே கோப்பாக எங்கள் இணையதளத்தில் பதிவிறக்கலாம்; பாதுகாப்பு வரலாற்றையும் அங்கே பார்க்கலாம்.',
+  ],
+  onWebsite: ['To the website', 'இணையதளத்திற்கு'],
   news: ['News by e-mail', 'மின்னஞ்சலில் செய்திகள்'],
   newsNote: [
     'New games now and then. You can stop it here at any time.',
@@ -237,6 +259,10 @@ const troubles: Readonly<Record<Exclude<Trouble, ''>, readonly [string, string]>
   ],
 };
 const triesLeft = {
+  none: [
+    'This code is not right, and it can’t be tried again. Please ask for a new one.',
+    'இந்தக் குறியீடு சரியில்லை; இனி இதை முயல முடியாது. புதியதைக் கேட்கவும்.',
+  ],
   one: ['One try is left.', 'இன்னும் ஒரு முயற்சி உள்ளது.'],
   more: ['{n} tries are left.', 'இன்னும் {n} முயற்சிகள் உள்ளன.'],
 } as const;
@@ -250,6 +276,8 @@ export function troubleWords(
   const at = lang === 'ta' ? 1 : 0;
   const text = troubles[trouble][at].replace('{s}', String(more.seconds ?? 60));
   if (trouble !== 'code_wrong' || more.left === null || more.left === undefined) return text;
+  // The last try is gone with this one: only a new code helps.
+  if (more.left <= 0) return triesLeft.none[at];
   const left = (more.left === 1 ? triesLeft.one : triesLeft.more)[at];
   return `${text} ${left.replace('{n}', String(more.left))}`;
 }
@@ -301,6 +329,14 @@ export const ageNames: Pairs<AgeGroup> = {
   '8to12': ['8 to 12', '8 முதல் 12'],
   '13to17': ['13 to 17', '13 முதல் 17'],
   adult: ['18 and over', '18 மற்றும் மேல்'],
+};
+export const achievementNames: Pairs<AchievementCode> = {
+  'first-win': ['First fight won', 'முதல் வெற்றி'],
+  'ten-dodges': ['Ten perfect dodges', 'பத்து சரியான விலகல்கள்'],
+  'warrior-rank': ['Rank: Warrior', 'வீரர் நிலை'],
+  'first-robot': ['First robot beaten', 'முதல் ரோபோ வீழ்ந்தது'],
+  champion: ['Crown, the champion, beaten', 'சாம்பியன் Crown வீழ்ந்தது'],
+  'all-robots': ['All four robots beaten', 'நான்கு ரோபோக்களும் வீழ்ந்தன'],
 };
 export const inLang = (pair: readonly [string, string], lang: Lang): string =>
   pair[lang === 'ta' ? 1 : 0];

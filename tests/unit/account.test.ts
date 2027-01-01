@@ -133,6 +133,7 @@ const round = (over: object = {}) => ({
   score: 12,
   result: 'completed' as const,
   controls: 'camera' as const,
+  level: null,
   lost: 0,
   smoothness: null,
   ...over,
@@ -314,7 +315,7 @@ describe('the account of a device', () => {
     const { account } = device(s);
     await account.look();
     s.asked.length = 0;
-    account.listener.started('cricket', 'camera');
+    account.listener.started('cricket', 'camera', null);
     account.listener.ended(round());
     await account.send();
     expect(s.asked).toEqual([]);
@@ -356,6 +357,192 @@ describe('the account of a device', () => {
     expect(store.data.has(KEYS.usage)).toBe(false);
   });
 
+  it('a "no" holds at once, also without internet, and the server hears it later', async () => {
+    const s = server();
+    let analytics: boolean | null = true;
+    s.says['GET /account'] = () => fine({ customer: customer({ analytics }) });
+    s.says['PATCH /account'] = (b) => {
+      analytics = b['analytics'] as boolean;
+      return fine({ customer: customer({ analytics }) });
+    };
+    const d = device(s, signedIn());
+    await d.account.look();
+    d.account.noteOpened();
+    expect(d.store.data.has(KEYS.usage)).toBe(true);
+    s.offline();
+    expect(await d.account.change({ analytics: false })).toBe('offline');
+    expect(d.store.data.has(KEYS.usage)).toBe(false);
+    expect(d.account.state.customer!.analytics).toBe(false);
+    d.account.noteOpened();
+    // The app is closed and opened again before there is internet.
+    const later = d.make();
+    later.noteOpened();
+    expect(d.store.data.has(KEYS.usage)).toBe(false);
+    s.offline(false);
+    s.asked.length = 0;
+    await later.look(true);
+    await later.send();
+    expect(analytics).toBe(false);
+    expect(later.state.customer!.analytics).toBe(false);
+    expect(s.paths()).not.toContain('POST /analytics/batch');
+    // A yes after that is a yes again.
+    expect(await later.change({ analytics: true })).toBe('');
+    later.noteOpened();
+    expect(d.store.data.has(KEYS.usage)).toBe(true);
+  });
+
+  it('a guest’s "no" while figures are being sent: nothing more goes out', async () => {
+    const s = server();
+    const { account, store } = device(s);
+    account.setGuestUsage(true);
+    for (let i = 0; i < 120; i++) account.noteOpened();
+    s.says['POST /analytics/batch'] = () => {
+      account.setGuestUsage(false);
+      return fine({ kept: 50 });
+    };
+    await account.send();
+    expect(s.paths().filter((p) => p === 'POST /analytics/batch')).toHaveLength(1);
+    expect(store.data.has(KEYS.usage)).toBe(false);
+  });
+
+  it('asks a guest about figures once: after a finished round, and never again', async () => {
+    const s = server();
+    const d = device(s);
+    await d.account.look();
+    expect(d.account.mayAskUsage()).toBe(false);
+    d.account.listener.ended(round({ result: 'left' }));
+    expect(d.account.mayAskUsage()).toBe(false);
+    d.account.listener.ended(round());
+    expect(d.account.mayAskUsage()).toBe(true);
+    expect(d.make().mayAskUsage()).toBe(false); // not before the server has been asked
+    expect(await d.account.answerUsage(false)).toBe('');
+    expect(d.account.mayAskUsage()).toBe(false);
+    const later = d.make();
+    await later.look();
+    expect(later.mayAskUsage()).toBe(false);
+    expect(later.state.guestUsage).toBe(false);
+    // Somebody who signs in on this device after that "no" is not asked again either.
+    await later.enter({ customer: customer() });
+    await settled();
+    expect(later.mayAskUsage()).toBe(false);
+  });
+
+  it('asks an account once for all of its devices, and the answer goes to the server', async () => {
+    const s = server();
+    s.says['PATCH /account'] = (b) => fine({ customer: customer(b) });
+    const d = device(s, signedIn());
+    await d.account.look();
+    d.account.listener.ended(round());
+    expect(d.account.mayAskUsage()).toBe(true);
+    expect(await d.account.answerUsage(true)).toBe('');
+    expect(s.asked.find((a) => a.method === 'PATCH')!.body).toEqual({ analytics: true });
+    expect(d.account.mayAskUsage()).toBe(false);
+    s.says['GET /account'] = () => fine({ customer: customer({ analytics: false }) });
+    const tv = device(s, signedIn());
+    await tv.account.look();
+    tv.account.listener.ended(round());
+    expect(tv.account.mayAskUsage()).toBe(false);
+  });
+
+  it('never asks a child, a hall, or when an answer would change nothing', async () => {
+    const s = server();
+    s.says['GET /profiles'] = () =>
+      fine({ items: [player(ANU, 'Anu', '8to12'), player(BOB, 'Bob')], most: 0 });
+    const d = device(s, signedIn());
+    await d.account.look();
+    d.account.choosePlayer(BOB);
+    d.account.listener.ended(round());
+    expect(d.account.mayAskUsage()).toBe(true);
+    d.account.choosePlayer(ANU);
+    expect(d.account.mayAskUsage()).toBe(false);
+    d.account.choosePlayer(BOB);
+    d.on.hall = true;
+    expect(d.account.mayAskUsage()).toBe(false);
+    d.on.hall = false;
+    s.says['GET /config'] = () =>
+      fine({ settings: { ...builtInSettings, analytics_enabled: false } });
+    await d.account.look(true);
+    expect(d.account.mayAskUsage()).toBe(false);
+    s.says['GET /config'] = () => ({ problem: 'off' });
+    await d.account.look(true);
+    expect(d.account.mayAskUsage()).toBe(false);
+    // A round in a hall is nobody's first round.
+    const hall = device(server());
+    hall.on.hall = true;
+    hall.account.listener.ended(round());
+    expect(hall.account.state.played).toBe(false);
+  });
+
+  it('errors go out as a short word, each once, three at most until the next round', async () => {
+    const s = server();
+    const { account } = device(s);
+    account.listener.error('stage', 'not_started'); // nobody has said yes
+    account.setGuestUsage(true);
+    for (let i = 0; i < 100; i++) account.listener.error('game', 'type');
+    for (const code of ['range', 'wasm', 'network', 'other']) account.listener.error('page', code);
+    account.listener.started('cricket', 'camera', null);
+    account.listener.error('game', 'type');
+    await account.send();
+    const items = s.asked.find((a) => a.path === '/analytics/batch')!.body!['items'] as Fields[];
+    expect(items.map((i) => [i['type'], i['data']])).toEqual([
+      ['app_error', { where: 'game', code: 'type' }],
+      ['app_error', { where: 'page', code: 'range' }],
+      ['app_error', { where: 'page', code: 'wasm' }],
+      ['game_started', { input: 'camera' }],
+      ['app_error', { where: 'game', code: 'type' }],
+    ]);
+  });
+
+  it('a level goes along only where the game has one', async () => {
+    const s = server();
+    const { account } = device(s, signedIn());
+    s.says['GET /account'] = () => fine({ customer: customer({ analytics: true }) });
+    await account.look();
+    s.asked.length = 0;
+    account.listener.started('skybound', 'camera', 'easy');
+    account.listener.ended(round({ game: 'skybound', level: 'easy' }));
+    account.listener.started('cricket', 'camera', null);
+    account.listener.ended(round());
+    await account.send();
+    const of = (path: string) =>
+      s.asked.find((a) => a.path === path)!.body!['items'] as (Fields & { data: Fields })[];
+    expect(of('/game-sessions').map((r) => r['difficulty'])).toEqual(['easy', undefined]);
+    expect(of('/analytics/batch').map((e) => e.data['difficulty'])).toEqual([
+      'easy',
+      'easy',
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('achievements follow from what the games saved, and are sent once with their day', async () => {
+    const s = server();
+    const d = device(s, signedIn());
+    await d.account.look();
+    d.account.choosePlayer(ANU);
+    await settled();
+    d.store.setItem('motionplay.ring-rivals', '{"best":{"crown":90},"beaten":["crown"]}');
+    d.account.listener.ended(round({ game: 'ring-rivals' }));
+    expect(d.account.state.achieved[ANU]).toEqual([
+      'ring-rivals first-robot',
+      'ring-rivals champion',
+    ]);
+    s.asked.length = 0;
+    await d.account.send();
+    const sent = () => s.asked.filter((a) => a.path === '/progress/sync').map((a) => a.body!);
+    expect(sent()[0]!['achievements']).toEqual([
+      { game: 'ring-rivals', code: 'first-robot', at: '2027-01-10T00:00:00Z' },
+      { game: 'ring-rivals', code: 'champion', at: '2027-01-10T00:00:00Z' },
+    ]);
+    s.asked.length = 0;
+    s.clock.now += 86_400_000;
+    await d.account.send();
+    expect(sent()).toEqual([]);
+    expect(d.make().state.achieved[ANU]).toHaveLength(2); // also after a start without internet
+    d.account.choosePlayer(BOB);
+    expect(d.account.state.achieved[BOB]).toEqual([]);
+  });
+
   it('the team can switch usage figures off for everybody', async () => {
     const s = server();
     s.says['GET /config'] = () =>
@@ -378,7 +565,7 @@ describe('the account of a device', () => {
     d.on.hall = true;
     d.account.settle();
     d.store.setItem('wallvolley.rally.v1', '77');
-    d.account.listener.started('wall-volley', 'camera');
+    d.account.listener.started('wall-volley', 'camera', null);
     d.account.listener.ended(round({ game: 'wall-volley', score: 77 }));
     await d.account.look(true);
     await d.account.send();

@@ -4,6 +4,8 @@ import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAccountPage } from '../../account/useAccountPage';
 import { vFitScreen } from '../../composables/fitScreen';
+import { useAppInfo } from '../../game/registry';
+import { setupRoute } from '../../input/cameraSource';
 import MenuBackdrop from '../MenuBackdrop.vue';
 import OptionRow from '../OptionRow.vue';
 
@@ -28,6 +30,9 @@ const news = computed<YesNo>({
   get: () => say(state.customer?.marketing),
   set: (v) => void run(() => account.change({ marketing: v === 'yes' })),
 });
+/** Games that can keep pictures on this device: a party's photos, the studio's clips, paintings. */
+const KEEP_PICTURES = ['skybound', 'dance-twin', 'paint-your-world'];
+const withPictures = useAppInfo().games.filter((g) => KEEP_PICTURES.includes(g.id));
 /** Everywhere: only with a second press. */
 const sure = ref(false);
 async function everywhere(): Promise<void> {
@@ -64,6 +69,20 @@ async function everywhere(): Promise<void> {
         testid="usage"
         :options="options"
       />
+      <div class="line" data-testid="pictures-here">
+        <span class="name">{{ t('pictures') }}</span>
+        <div class="value" data-row>
+          <RouterLink
+            v-for="g in withPictures"
+            :key="g.id"
+            :to="setupRoute(g.id)"
+            :data-testid="`pictures-${g.id}`"
+          >
+            {{ g.title }}
+          </RouterLink>
+        </div>
+        <p class="note">{{ t('picturesNote') }}</p>
+      </div>
       <template v-if="state.signedIn">
         <OptionRow
           v-model="news"

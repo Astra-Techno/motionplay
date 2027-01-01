@@ -24,9 +24,9 @@ None of this has been read by a lawyer. What one has to decide is at the end.
 | Sign-ins, one-way codes of tokens | `customer_sessions`, `customer_tokens` | staying signed in, noticing a copied token | a sign-in ends after 30 days without use (browser) or 90 (app), after 365 at the latest; rests 90 days more |
 | Codes by email, visits to Google | `customer_challenges` | to prove an address | good for minutes, deleted a day after they end |
 | Security events | `customer_events` | the customer sees what happened | 24 months |
-| Players: nickname, character, age group, language, difficulty, aids | `players` | to play under a name of one's own; all but the first two are optional | until deleted |
+| Players: nickname, character, age group | `players` | to play under a name of one's own; the age group is optional. The table and the contract also have a language, a difficulty and aids; no page asks for them, because no game reads them yet | until deleted |
 | Progress, achievements | `player_progress`, `player_achievements` | the same scores on every device | until the player is deleted |
-| Rounds: game, time, length, score, result | `play_sessions` | the customer's own history | until the account is deleted; a deleted player's name goes off them |
+| Rounds: game, time, length, score, level (only in games that have one), result | `play_sessions` | the customer's own history | until the account is deleted; a deleted player's name goes off them |
 | Mails to customers (never one with a code) | `mails` | sending again, answering questions | 90 days |
 | Counters against misuse, with a one-way code of the network address | `limits` | limits for codes and sign-ins | at most a day |
 | Usage figures, only after a yes | `usage_events` | repairing what fails, seeing what is played | 60 days |
@@ -63,7 +63,7 @@ After a backup was put back, accounts that were deleted since are there again. T
 
 ## Consent
 
-- **Usage figures:** never asked means no. The app asks once and explains; the account page has the same choice. What may be sent is a closed list (`website/contracts/usage.json`); the server refuses anything else. The owner can switch all of it off at once (`analytics_enabled`).
+- **Usage figures:** never asked means no. The app asks once, on its menu, after the first round that was played to its end: never in a round, never in a hall, never while a player under 18 is chosen. Both answers look alike. The choice stays under Privacy in the app and on the account page. A "no" empties what waits on the device at once, also without internet; an account's "no" is told to the server as soon as it can be reached. What may be sent is a closed list (`website/contracts/usage.json`); the server refuses anything else. The owner can switch all of it off at once (`analytics_enabled`).
 - **News by email:** off until somebody ticks it. Mails that the account needs (codes, new sign-in, deletion) are not news and hold no advertising.
 - **Opening an account:** the sign-in form links to the terms and the privacy policy. There is no tick for them. Whether that is enough is for the lawyer.
 

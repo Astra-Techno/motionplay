@@ -1,6 +1,6 @@
 /** All words of the account page and the deletion page. `{...}` is filled in by `fill()`. */
 import type { Local } from '../i18n';
-import type { AccessNeed, AccountError, ageGroups, Avatar, difficulties, Provider } from './api';
+import type { AccountError, ageGroups, Avatar, Provider } from './api';
 
 type Row = readonly [string, string];
 
@@ -79,6 +79,8 @@ const en = {
     mail_failed: 'The email could not be sent. Please try again in a moment.',
     mail_off: 'Codes by email cannot be sent at the moment.',
     code_wrong: 'This code is not right. Tries left: {left}.',
+    code_wrong_last:
+      'This code is not right, and it cannot be tried again. Please ask for a new one.',
     code_wrong_plain: 'This code is not right. Please check it.',
     code_expired: 'This code has run out. Please ask for a new one.',
     code_used: 'This code was used already. Please ask for a new one.',
@@ -147,7 +149,7 @@ const en = {
       dragon: 'Dragon',
     } as Record<Avatar, string>,
     age: 'Age group',
-    ageNote: 'Optional. It helps the games to choose a fitting speed. We never ask for a birthday.',
+    ageNote: 'Optional. For an age group under 18 we keep even less. We never ask for a birthday.',
     ages: {
       under8: 'Under 8',
       '8to12': '8 to 12',
@@ -155,21 +157,6 @@ const en = {
       adult: 'Adult',
     } as Record<(typeof ageGroups)[number], string>,
     notSaid: 'Not told',
-    lang: 'Language in the games',
-    likeApp: 'As in the app',
-    difficulty: 'Difficulty',
-    byGame: 'As the game suggests',
-    difficulties: { easy: 'Easy', normal: 'Normal', hard: 'Hard' } as Record<
-      (typeof difficulties)[number],
-      string
-    >,
-    needs: 'Makes playing easier',
-    need: {
-      seated: 'Plays sitting down',
-      lessFlash: 'Less flashing',
-      lessMotion: 'Less movement on the screen',
-      bigText: 'Large text',
-    } as Record<AccessNeed, string>,
   },
   devices: {
     title: 'Devices',
@@ -375,6 +362,7 @@ const ta: AccountWords = {
     mail_failed: 'மின்னஞ்சலை அனுப்ப முடியவில்லை. சற்று நேரம் கழித்து மீண்டும் முயலவும்.',
     mail_off: 'இப்போது மின்னஞ்சலில் குறியீடு அனுப்ப முடியவில்லை.',
     code_wrong: 'இந்தக் குறியீடு சரியில்லை. மீதமுள்ள முயற்சிகள்: {left}.',
+    code_wrong_last: 'இந்தக் குறியீடு சரியில்லை; இனி இதை முயல முடியாது. புதியதைக் கேளுங்கள்.',
     code_wrong_plain: 'இந்தக் குறியீடு சரியில்லை. சரிபார்க்கவும்.',
     code_expired: 'இந்தக் குறியீட்டின் நேரம் முடிந்துவிட்டது. புதியதைக் கேளுங்கள்.',
     code_used: 'இந்தக் குறியீடு ஏற்கனவே பயன்படுத்தப்பட்டது. புதியதைக் கேளுங்கள்.',
@@ -444,7 +432,7 @@ const ta: AccountWords = {
     },
     age: 'வயதுப் பிரிவு',
     ageNote:
-      'விருப்பமானது. ஏற்ற வேகத்தைத் தேர்ந்தெடுக்க விளையாட்டுகளுக்கு உதவும். பிறந்த நாளை நாங்கள் கேட்பதே இல்லை.',
+      'விருப்பமானது. 18 வயதுக்கு உட்பட்டவர்களைப் பற்றி இன்னும் குறைவாகவே வைத்திருப்போம். பிறந்த நாளை நாங்கள் கேட்பதில்லை.',
     ages: {
       under8: '8 வயதிற்குக் கீழ்',
       '8to12': '8 முதல் 12',
@@ -452,18 +440,6 @@ const ta: AccountWords = {
       adult: 'பெரியவர்',
     },
     notSaid: 'சொல்லவில்லை',
-    lang: 'விளையாட்டுகளின் மொழி',
-    likeApp: 'செயலியில் உள்ளபடி',
-    difficulty: 'கடின நிலை',
-    byGame: 'விளையாட்டு பரிந்துரைப்பது',
-    difficulties: { easy: 'எளிது', normal: 'சாதாரணம்', hard: 'கடினம்' },
-    needs: 'விளையாடுவதை எளிதாக்க',
-    need: {
-      seated: 'உட்கார்ந்து விளையாடுபவர்',
-      lessFlash: 'குறைந்த ஒளி மின்னல்',
-      lessMotion: 'திரையில் குறைந்த அசைவு',
-      bigText: 'பெரிய எழுத்து',
-    },
   },
   devices: {
     title: 'சாதனங்கள்',
@@ -603,7 +579,12 @@ export function problemIn(w: AccountWords, err: AccountError): string {
   const p = w.problem;
   const { left, retryAfter = 0, fields } = err.more;
   if (err.code === 'code_wrong')
-    return left === undefined ? p.code_wrong_plain! : fill(p.code_wrong!, { left });
+    // The last try went with this one: only a new code helps.
+    return left !== undefined && left <= 0
+      ? p.code_wrong_last!
+      : left === undefined
+        ? p.code_wrong_plain!
+        : fill(p.code_wrong!, { left });
   if (err.code === 'rate_limited')
     return retryAfter > 90
       ? fill(p.rate_limited!, { minutes: Math.ceil(retryAfter / 60) })

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
- * The account's corner of the menu: who plays, one announcement, and why the chosen game does not
- * open when it does not. Small and calm: the games stay first.
+ * The account's corner of the menu: who plays, one announcement, why the chosen game does not open
+ * when it does not, and once the question about usage figures. Small and calm: the games stay first.
  */
-import { computed, onMounted, shallowRef, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import AvatarPicture from './AvatarPicture.vue';
 import { reason } from './decide';
 import { openAccount, type Here } from './main';
+import { nothingFocused } from '../composables/remoteFocus';
 import { word } from './words';
 
 const props = defineProps<{ game: string; title: string }>();
@@ -37,8 +38,26 @@ const closed = computed(() => {
 });
 
 const news = computed(() => (closed.value ? null : (state.value?.news ?? null)));
+/** The strip with the pressed button goes, and the ring of a remote with it: back to the games. */
+function backToGames(): void {
+  void nextTick(() => {
+    if (nothingFocused())
+      document.querySelector<HTMLElement>('[data-primary]')?.focus({ preventScroll: true });
+  });
+}
 function close(): void {
   if (news.value) account.value?.closeNews(news.value.id);
+  backToGames();
+}
+/** One thing at a time, and this one last. The answer counts at once; the strip does not wait for it. */
+const answeredNow = ref(false);
+const asks = computed(
+  () => !answeredNow.value && !closed.value && !news.value && account.value?.mayAskUsage() === true,
+);
+function answer(yes: boolean): void {
+  answeredNow.value = true;
+  void account.value?.answerUsage(yes);
+  backToGames();
 }
 
 onMounted(async () => {
@@ -84,6 +103,17 @@ watch(
       {{ word('close', lang) }}
     </button>
   </div>
+  <div v-if="asks" class="strip" :lang="lang" data-testid="usage-question" role="status">
+    <p>{{ word('usageAsk', lang) }}</p>
+    <div class="answers">
+      <button type="button" data-testid="usage-yes" @click="answer(true)">
+        {{ word('yes', lang) }}
+      </button>
+      <button type="button" data-testid="usage-no" @click="answer(false)">
+        {{ word('no', lang) }}
+      </button>
+    </div>
+  </div>
 </template>
 
 <style scoped>
@@ -125,6 +155,14 @@ watch(
 }
 .strip p {
   margin: 0;
+}
+.answers {
+  display: flex;
+  flex: none;
+  gap: 0.6em;
+}
+.answers button {
+  min-width: 5.2em;
 }
 .strip strong {
   color: #ffd23f;

@@ -49,6 +49,11 @@ describe('the words', () => {
       'This code is not right. One try is left.',
     );
     expect(troubleWords('code_wrong', 'en', { left: 3 })).toContain('3 tries');
+    for (const lang of ['en', 'ta'] as const) {
+      const last = troubleWords('code_wrong', lang, { left: 0 });
+      expect(last).not.toMatch(/0/);
+      expect(last).toContain(lang === 'en' ? 'ask for a new one' : 'புதியதைக் கேட்கவும்');
+    }
     expect(troubleWords('rate_limited', 'ta', { seconds: 12 })).toContain('12');
     expect(troubleWords(freshSignIn().trouble, 'en')).toBe('');
     expect(errorWords('a_new_error', 'en')).toBe(troubleWords('unavailable' as Trouble, 'en'));
@@ -127,6 +132,7 @@ describe('devices, pages and news', () => {
   });
   it('finds the terms beside the account server', () => {
     expect(pageOf('https://api.movenwow.com/v1', 'terms')).toBe('https://movenwow.com/terms/');
+    expect(pageOf('https://api.movenwow.com/v1', 'account')).toBe('https://movenwow.com/account/');
     expect(pageOf('https://movenwow.com/api/v1', 'privacy')).toBe('https://movenwow.com/privacy/');
     expect(spoken('https://movenwow.com/terms/')).toBe('movenwow.com/terms');
   });

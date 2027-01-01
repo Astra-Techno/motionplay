@@ -198,7 +198,7 @@ export function redact(text: string): string {
  * - worker-src 'self' blob:: bundled and blob workers (MediaPipe/Vite workers).
  * - connect-src 'self' + explicit ws(s) origins: fetch models and the signaling socket on the same host
  *   ('self' alone does not cover WebSocket in every browser); and the account server, once
- *   config/accounts.json names one.
+ *   config/accounts.json names one, or the one address that a test build was made with.
  * - img-src 'self' data: blob:: assets, inlined icons, canvas-derived images.
  * - media-src 'self' blob: mediastream:: audio/video assets and the remote camera MediaStream.
  * - style-src 'self': bundled CSS only. Vue `:style` bindings go through the CSSOM
@@ -226,11 +226,16 @@ export function buildCsp(allowedOrigins: ReadonlySet<string>, accounts = ''): st
   ].join('; ');
 }
 
+/** This very computer, for tests: the app takes the same (game-kit, account/config.ts). */
+const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/;
+
 /** The account server's origin out of config/accounts.json; '' when accounts are off. */
 export function accountsOrigin(json: string): string {
   try {
     const { api } = JSON.parse(json) as { api?: unknown };
-    return typeof api === 'string' && api.startsWith('https://') ? new URL(api).origin : '';
+    return typeof api === 'string' && (api.startsWith('https://') || LOCAL.test(api))
+      ? new URL(api).origin
+      : '';
   } catch {
     return '';
   }

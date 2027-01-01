@@ -22,6 +22,15 @@ async function toCode(page: Page): Promise<void> {
   await page.getByTestId('with-email').click();
   await expect(page.getByTestId('sign-in')).toHaveAttribute('data-step', 'code');
 }
+/** As after the first round that was played to its end. */
+async function playedARound(page: Page, lang = 'en'): Promise<void> {
+  await page.evaluate((l) => {
+    const key = 'motionplay.account.hints.v1';
+    const now = JSON.parse(localStorage.getItem(key) ?? '{}') as object;
+    localStorage.setItem(key, JSON.stringify({ lang: l, ...now, played: true }));
+  }, lang);
+  await page.reload();
+}
 async function signIn(page: Page): Promise<void> {
   await toCode(page);
   await page.getByTestId('code-field').fill(CODE);
@@ -67,6 +76,7 @@ test.describe('a guest', () => {
     expect(server.paths()).not.toContain('GET /account');
     await page.getByTestId('account-chip').click();
     await expect(page.getByTestId('all-free')).toContainText('No subscription. No credit card');
+    await expect(page.getByTestId('for-adults')).toContainText('for adults');
     await expect(page.getByTestId('with-google')).toHaveCount(0); // the server does not offer it
     await page.getByTestId('no-account').click();
     await expect(page.getByTestId('home')).toBeVisible();
@@ -81,6 +91,40 @@ test.describe('a guest', () => {
     await expect(page.getByTestId('account-chip')).toBeVisible();
     await page.goto('/play/cricket?source=keyboard&renderer=webgl');
     await expect(page.getByTestId('cricket-start')).toBeVisible({ timeout: 45_000 });
+  });
+
+  test('is asked once about usage figures, after the first finished round', async ({ page }) => {
+    const server = await new FakeAccounts().browser(page);
+    const figures = () =>
+      server.asked
+        .filter((a) => a.path === '/analytics/batch')
+        .flatMap((a) => a.body['items'] as { type: string }[])
+        .map((i) => i.type);
+    await page.goto('/');
+    await expect.poll(() => server.paths()).toContain('GET /announcements');
+    await expect(page.getByTestId('usage-question')).toHaveCount(0);
+    await playedARound(page);
+    const question = page.getByTestId('usage-question');
+    await expect(question).toContainText('No pictures, no names.');
+    await expect(page.getByTestId('play-button')).toBeFocused(); // the games stay first
+    // Neither answer is made easier than the other.
+    const looks = await question.locator('button').evaluateAll((all) =>
+      all.map((b) => {
+        const { color, backgroundColor, font } = getComputedStyle(b);
+        return { color, backgroundColor, font, width: b.getBoundingClientRect().width };
+      }),
+    );
+    expect(looks[1]).toEqual(looks[0]);
+    await page.getByTestId('usage-no').click();
+    await expect(question).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByTestId('account-chip')).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(question).toHaveCount(0);
+    await page.goto('/account/privacy');
+    await expect(page.getByTestId('usage').locator('[aria-pressed=true]')).toHaveText('No');
+    await expect(page.getByTestId('pictures-here')).toContainText('never come to us');
+    expect(figures()).toEqual([]);
   });
 
   test('reads everything in Tamil once they choose it', async ({ page }) => {
@@ -142,6 +186,10 @@ test.describe('signing in', () => {
     await code.fill('000000');
     await expect(trouble(page)).toContainText('4 tries are left');
     await expect(code).toHaveValue('');
+    server.says['POST /auth/email/verify'] = () => no(422, 'code_wrong', { left: 0 });
+    await code.fill('000000');
+    await expect(trouble(page)).toContainText('can’t be tried again');
+    await expect(trouble(page)).not.toContainText('0 tries');
     for (const [status, error, words] of [
       [410, 'code_expired', 'run out'],
       [410, 'code_used', 'used already'],
@@ -225,6 +273,52 @@ test.describe('signing in', () => {
 });
 
 test.describe('signed in', () => {
+  test('on a TV: the question about figures, and an address to read instead of a link', async ({
+    page,
+  }) => {
+    await page.setViewportSize(TV);
+    await tvApp(page, 'runs');
+    const server = await new FakeAccounts().app(page);
+    await page.goto('/');
+    await expect(page.getByTestId('account-chip')).toBeVisible();
+    await toCode(page);
+    await page.keyboard.type(CODE); // the number keys of a remote
+    await expect(page.getByTestId('players')).toBeVisible();
+    await page.goto('/');
+    await playedARound(page);
+    await expect(page.getByTestId('usage-question')).toBeVisible();
+    await walkAll(page);
+    await page.getByTestId('usage-yes').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('usage-question')).toHaveCount(0);
+    expect(server.customer['analytics']).toBe(true);
+    await expect.poll(() => focused(page)).toBe('play-button');
+    await page.goto('/account');
+    await expect(page.getByTestId('website-address')).toBeVisible();
+    await expect(page.getByTestId('website-link')).toHaveCount(0);
+    await walkAll(page);
+    await page.goto('/account/privacy');
+    await expect(page.getByTestId('mail-news')).toBeVisible();
+    await walkAll(page);
+  });
+
+  test('a career’s achievements stand with the player', async ({ page }) => {
+    const server = await new FakeAccounts().browser(page);
+    server.addPlayer('Anu');
+    await signIn(page);
+    await page.getByTestId('player-Anu').click();
+    await page.evaluate(() =>
+      localStorage.setItem('motionplay.ring-rivals', '{"best":{"crown":90},"beaten":["crown"]}'),
+    );
+    await page.goto('/');
+    await expect.poll(() => server.paths()).toContain('POST /progress/sync');
+    const sent = server.asked.find((a) => a.path === '/progress/sync')!.body['achievements'];
+    expect((sent as { code: string }[]).map((a) => a.code)).toEqual(['first-robot', 'champion']);
+    await page.goto('/account/players');
+    await expect(page.getByTestId('achieved')).toContainText('First robot beaten');
+    await expect(page.getByTestId('achievements')).toContainText('2');
+  });
+
   test('each player has records of their own, and a guest’s go to whom the family says', async ({
     page,
   }) => {
@@ -254,6 +348,7 @@ test.describe('signed in', () => {
     await page.getByTestId('account-name').fill('The Kumars');
     await page.getByTestId('account-save').click();
     await expect(page.getByTestId('account-save')).toHaveText('Saved');
+    await expect(page.getByTestId('website-link')).toHaveAttribute('href', /\/account\/$/);
     await page.getByTestId('account-country').click();
     await page.getByTestId('country-IN').click();
     await expect(page.getByTestId('account-country')).toHaveText('India');
@@ -435,6 +530,10 @@ test.describe('every screen fits, in both languages', () => {
           );
           expect(Number(scale ?? 1), `${name}: still readable`).toBeGreaterThanOrEqual(0.6);
         };
+        await page.goto('/');
+        await playedARound(page, lang);
+        await expect(page.getByTestId('usage-question')).toBeVisible();
+        await fits('the menu with a question');
         await page.goto('/account/sign-in');
         await expect(page.getByTestId('with-google')).toBeVisible();
         await fits('sign in');

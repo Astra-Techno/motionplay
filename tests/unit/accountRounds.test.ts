@@ -8,28 +8,32 @@ import {
   openedGames,
   roundRuns,
 } from '../../packages/game-kit/src/account/hooks';
+import type { RoundLevel } from '../../packages/game-kit/src/game/types';
+import { codeOf } from '../../packages/game-kit/src/account/errors';
 import { followRounds, type Round } from '../../packages/game-kit/src/account/rounds';
 
 function table() {
   const clock = { ms: 0, skew: 0 };
   const ended: Round[] = [];
   const started: string[] = [];
+  const errors: string[] = [];
   const notes = followRounds(
     {
-      started: (game) => void started.push(game),
+      started: (game, _c, level) => void started.push(level ? `${game} ${level}` : game),
       ended: (r) => void ended.push(r),
       loaded: () => undefined,
       camera: () => undefined,
+      error: (where, code) => void errors.push(`${where} ${code}`),
     },
     () => clock.ms,
     () => 1_000_000 + clock.ms + clock.skew,
   );
   let before: SessionPhase = 'ready';
-  const phase = (now: SessionPhase, score = 0, alone = false) => {
-    notes.phase('cricket', now, before, score, alone, 'camera', null);
+  const phase = (now: SessionPhase, score = 0, alone = false, level: RoundLevel | null = null) => {
+    notes.phase('cricket', now, before, score, alone, 'camera', null, level);
     before = now;
   };
-  return { clock, ended, started, notes, phase };
+  return { clock, ended, started, errors, notes, phase };
 }
 
 describe('rounds', () => {
@@ -54,6 +58,7 @@ describe('rounds', () => {
         score: 7,
         result: 'completed',
         controls: 'camera',
+        level: null,
         lost: 1,
         smoothness: null,
       },
@@ -73,6 +78,18 @@ describe('rounds', () => {
       ['left', 3],
     ]);
   });
+  it('keep the level they began with, and pass on what broke', () => {
+    const t = table();
+    t.phase('playing', 0, false, 'hard');
+    t.notes.error('game', 'in_play');
+    t.clock.ms += 5000;
+    t.phase('finished', 1); // the game has forgotten it by now
+    t.phase('ready');
+    t.phase('playing');
+    expect(t.started).toEqual(['cricket hard', 'cricket']);
+    expect(t.ended[0]!.level).toBe('hard');
+    expect(t.errors).toEqual(['game in_play']);
+  });
   it('a clock that is set back meanwhile does not turn a round around', () => {
     const t = table();
     t.phase('playing');
@@ -90,7 +107,7 @@ describe('the game page’s notes', () => {
     expect(openedGames().has('cricket')).toBe(true);
     expect(gameOnScreen()).toBe(true);
     const phase = (now: SessionPhase) =>
-      gameNotes.phase('cricket', now, 'ready', 0, false, 'camera', null);
+      gameNotes.phase('cricket', now, 'ready', 0, false, 'camera', null, null);
     const runs = (['countdown', 'playing', 'paused', 'finished', 'ready'] as const).map((p) => {
       phase(p);
       return roundRuns();
@@ -108,12 +125,32 @@ describe('the game page’s notes', () => {
       camera: (_g, c, _ms, failed) => void heard.push(`camera ${c} ${failed}`),
       phase: (_g, now) => void heard.push(now),
       left: () => void heard.push('left'),
+      error: (where, code) => void heard.push(`error ${where} ${code}`),
     });
     gameNotes.loaded('cricket', 900);
     gameNotes.camera('cricket', 'phone', 5, 'no_camera');
+    gameNotes.error('stage', 'not_started');
     gameNotes.left('cricket', 0);
     listenToGames(null);
     gameNotes.left('cricket', 0);
-    expect(heard).toEqual(['loaded cricket 900', 'camera phone no_camera', 'left']);
+    gameNotes.error('stage', 'not_started');
+    expect(heard).toEqual([
+      'loaded cricket 900',
+      'camera phone no_camera',
+      'error stage not_started',
+      'left',
+    ]);
+  });
+});
+
+describe('what went wrong', () => {
+  it('is a word from our own list, never what the message said', () => {
+    expect(codeOf(new TypeError('Anu is not a function'))).toBe('type');
+    expect(codeOf(new DOMException('full', 'QuotaExceededError'))).toBe('storage_full');
+    expect(codeOf(Object.assign(new Error('x'), { name: 'anu@example.org' }))).toBe('other');
+    expect(codeOf({ name: 'toString' })).toBe('other');
+    for (const odd of ['a text', 7, undefined]) expect(codeOf(odd)).toBe('other');
+    // Somebody left the page while something was still loading.
+    expect(codeOf(new DOMException('left', 'AbortError'))).toBeNull();
   });
 });

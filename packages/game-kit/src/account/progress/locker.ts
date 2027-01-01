@@ -7,7 +7,8 @@
  * other devices brought into the number that the game shows here; only what is above it was played on
  * this device. So a total that comes from the cloud is never counted again.
  */
-import { KEYS, fieldsOf, isFields, listOf, readJson, type Store } from '../keys';
+import { KEYS, fieldsOf, isFields, listOf, readJson, timeOf, type Store } from '../keys';
+import { reached } from './achievements';
 import type { Adapter, Records } from './adapters';
 import {
   clean,
@@ -35,10 +36,18 @@ interface Book {
   /** The choices as the games' storage held them last: only a change is a choice of this player. */
   ways: Record<string, Record<string, Choice>>;
   docs: Record<string, Docs>;
+  /** What each of them has achieved: game, code, and when it was first noticed. */
+  marks: Record<string, Record<string, Record<string, string>>>;
   /** Games of a player that the server has not seen in their newest form. */
   due: Record<string, string[]>;
   /** The question what to do with the guest's progress was answered. */
   asked: boolean;
+}
+
+export interface Mark {
+  readonly game: string;
+  readonly code: string;
+  readonly at: string;
 }
 
 export interface LockerOptions {
@@ -68,6 +77,10 @@ export interface Locker {
   /** The server has joined what was sent and answered with the result. */
   sent(owner: string, game: string, what: Doc, joined: Doc): void;
   docs(owner: string): Readonly<Docs>;
+  /** What they have achieved. */
+  marks(owner: string): readonly Mark[];
+  /** From the server: the earlier time counts. */
+  takeMarks(owner: string, marks: readonly Mark[]): void;
   /** The guest has made progress, and nobody has said yet whose it is. */
   hasQuestion(): boolean;
   /** `to` null: it stays with the guest. */
@@ -113,8 +126,13 @@ export function createLocker(o: LockerOptions): Locker {
         listOf(games).filter((g): g is string => typeof g === 'string'),
       ]),
     );
+    const marks: Book['marks'] = {};
+    for (const [owner, games] of Object.entries(fieldsOf(raw['marks'])))
+      for (const [game, codes] of Object.entries(fieldsOf(games)))
+        for (const [code, at] of Object.entries(fieldsOf(codes)))
+          if (timeOf(at) !== null) ((marks[owner] ??= {})[game] ??= {})[code] = at as string;
     const { owner, me, asked } = raw as { owner: string; me: string; asked?: unknown };
-    return { owner, me, base, ways, docs, due, asked: asked === true };
+    return { owner, me, base, ways, docs, marks, due, asked: asked === true };
   }
   function save(b: Book): void {
     const text = JSON.stringify({ v: 1, ...b });
@@ -126,6 +144,7 @@ export function createLocker(o: LockerOptions): Locker {
     base: {},
     ways: {},
     docs: {},
+    marks: {},
     due: {},
     asked: false,
   });
@@ -135,13 +154,34 @@ export function createLocker(o: LockerOptions): Locker {
   let mine: string | null = load()?.owner ?? null;
   const elsewhere = (b: Book): boolean => (mine ??= b.owner) !== b.owner;
 
+  function isDue(b: Book, owner: string, game: string): void {
+    if (isPlayer(owner) && !b.due[owner]?.includes(game))
+      b.due[owner] = [...(b.due[owner] ?? []), game];
+  }
+  function mark(b: Book, owner: string, game: string, code: string, at: string): boolean {
+    const codes = ((b.marks[owner] ??= {})[game] ??= {});
+    const before = codes[code];
+    if (before !== undefined && timeOf(before)! <= timeOf(at)!) return false;
+    codes[code] = at;
+    return before === undefined;
+  }
+  /** Something has changed in this document: is a new achievement in it? The server has to hear of it. */
+  function notice(b: Book, owner: string, game: string): void {
+    if (owner === HALL) return;
+    for (const code of reached(game, newest(b.docs[owner], game)))
+      if (b.marks[owner]?.[game]?.[code] === undefined) {
+        mark(b, owner, game, code, o.stamp());
+        isDue(b, owner, game);
+      }
+  }
+
   function put(b: Book, owner: string, game: string, doc: Doc): void {
     const before = newest(b.docs[owner], game);
     const after = join(before, doc);
     if (sameDoc(before, after)) return;
     b.docs[owner] = { ...b.docs[owner], [game]: after };
-    if (isPlayer(owner) && !b.due[owner]?.includes(game))
-      b.due[owner] = [...(b.due[owner] ?? []), game];
+    isDue(b, owner, game);
+    notice(b, owner, game);
   }
 
   /** The games' own numbers as a document of this device. */
@@ -235,6 +275,7 @@ export function createLocker(o: LockerOptions): Locker {
       b.docs[owner] = { ...b.docs[owner], [game]: after };
       // What the server has not: that is still to be sent.
       if (sameDoc(after, theirs)) b.due[owner] = (b.due[owner] ?? []).filter((g) => g !== game);
+      notice(b, owner, game);
       save(b);
     },
     due(owner) {
@@ -250,9 +291,20 @@ export function createLocker(o: LockerOptions): Locker {
       b.docs[owner] = { ...b.docs[owner], [game]: join(now, clean(joined)) };
       // Something may have been played while it was on its way.
       if (sameDoc(now, what)) b.due[owner] = (b.due[owner] ?? []).filter((g) => g !== game);
+      notice(b, owner, game);
       save(b);
     },
     docs: (owner) => load()?.docs[owner] ?? {},
+    marks: (owner) =>
+      Object.entries(load()?.marks[owner] ?? {}).flatMap(([game, codes]) =>
+        Object.entries(codes).map(([code, at]) => ({ game, code, at })),
+      ),
+    takeMarks(owner, marks) {
+      const b = load();
+      if (!b || !marks.length) return;
+      for (const m of marks) if (timeOf(m.at) !== null) mark(b, owner, m.game, m.code, m.at);
+      save(b);
+    },
     hasQuestion() {
       const b = load();
       if (b?.asked) return false;
@@ -268,6 +320,11 @@ export function createLocker(o: LockerOptions): Locker {
       gather(b);
       b.asked = true;
       if (to !== null) {
+        // What the guest achieved keeps its day.
+        for (const [game, codes] of Object.entries(b.marks[GUEST] ?? {}))
+          for (const [code, at] of Object.entries(codes))
+            if (mark(b, to, game, code, at)) isDue(b, to, game);
+        delete b.marks[GUEST];
         for (const [game, doc] of Object.entries(b.docs[GUEST] ?? {})) {
           const theirs = newest(b.docs[to], game);
           // Both were counted on this device: here they add up, where two readings would not.
@@ -290,6 +347,8 @@ export function createLocker(o: LockerOptions): Locker {
       if (!b || elsewhere(b)) return;
       gather(b);
       if (isPlayer(b.owner)) {
+        for (const [game, codes] of Object.entries(b.marks[b.owner] ?? {}))
+          for (const [code, at] of Object.entries(codes)) mark(b, GUEST, game, code, at);
         for (const [game, doc] of Object.entries(b.docs[b.owner] ?? {})) {
           const guest = newest(b.docs[GUEST], game);
           const count = Object.fromEntries(
@@ -306,6 +365,7 @@ export function createLocker(o: LockerOptions): Locker {
       b.docs = Object.fromEntries(
         Object.entries(b.docs).filter(([owner]) => owner === GUEST || owner === HALL),
       );
+      b.marks = Object.fromEntries(Object.entries(b.marks).filter(([owner]) => owner === GUEST));
       b.due = {};
       save(b);
     },
@@ -319,6 +379,7 @@ export function createLocker(o: LockerOptions): Locker {
         lay(b, () => true);
       }
       b.docs = Object.fromEntries(Object.entries(b.docs).filter(([owner]) => stays(owner)));
+      b.marks = Object.fromEntries(Object.entries(b.marks).filter(([owner]) => stays(owner)));
       b.due = Object.fromEntries(Object.entries(b.due).filter(([owner]) => stays(owner)));
       save(b);
     },

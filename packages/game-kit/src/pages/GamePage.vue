@@ -709,7 +709,8 @@ function showRound(view: typeof round.value): void {
     if (view.phase === 'playing' && !show.on) notePlayed(entry.id);
     const { phase } = round.value;
     const alone = hint.value === 'no_body';
-    gameNotes.phase(entry.id, view.phase, phase, runtime.score, alone, controls(), diag.value);
+    const { score, level } = runtime;
+    gameNotes.phase(entry.id, view.phase, phase, score, alone, controls(), diag.value, level);
   }
   round.value = view;
   score.value = runtime.score;
@@ -748,6 +749,10 @@ async function startGame(s: Stage): Promise<void> {
   const definition: GameDefinition = await entry.load();
   const r = new GameRuntime(definition, {
     seed: Date.now(),
+    onError(err) {
+      console.error(`[game] ${entry.id}`, err);
+      gameNotes.error('game', 'in_play');
+    },
     instantKeyboard: !!keyboard && entry.instantKeyboard,
     ...(autoResume || (entry.protectPlayer && !keyboard) ? { autoResumeMs: AUTO_RESUME_MS } : {}),
     ...(entry.handMenu ? { calm: true } : {}),
@@ -805,6 +810,7 @@ async function startGame(s: Stage): Promise<void> {
       return sounds.muted;
     },
     random: r.random,
+    setLevel: r.setLevel,
     setPanel: r.setPanel,
     showMessage: r.showMessage,
     playSound: sounds.play,
@@ -1003,6 +1009,7 @@ onMounted(async () => {
     stage = s;
   } catch (err) {
     console.error('[game] stage failed', err);
+    if (!disposed) gameNotes.error('stage', 'not_started');
     fail('Your browser could not start the 3D view.');
     return;
   }
@@ -1010,6 +1017,7 @@ onMounted(async () => {
     await startGame(stage);
   } catch (err) {
     console.error(`[game] ${entry.id} failed to start`, err);
+    if (!disposed) gameNotes.error('game', 'not_started');
     fail('This game could not start. Reload the page to try again.');
     return;
   }

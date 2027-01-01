@@ -3,6 +3,7 @@
  * and every call here ends at once. Nothing in this file waits, stores or sends.
  */
 import type { SessionPhase } from '@mp/motion-core';
+import type { RoundLevel } from '../game/types';
 
 export type Controls = 'camera' | 'phone' | 'keyboard';
 /** The picture and the camera as the diagnostics have them already. */
@@ -24,8 +25,11 @@ export interface GameNotes {
     alone: boolean,
     controls: Controls,
     smoothness: Smoothness | null,
+    level: RoundLevel | null,
   ): void;
   left(game: string, score: number): void;
+  /** The game did not open: its picture, or the game itself. */
+  error(where: 'stage' | 'game' | 'page', code: string): void;
 }
 
 let listener: GameNotes | null = null;
@@ -58,4 +62,5 @@ export const gameNotes: GameNotes = {
     running = onScreen = false;
     listener?.left(...a);
   },
+  error: (...a) => listener?.error(...a),
 };

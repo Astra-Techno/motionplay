@@ -15,7 +15,7 @@ import {
   type Player,
 } from '../../account/players';
 import { useAccountPage } from '../../account/useAccountPage';
-import { ageNames, avatarNames, inLang } from '../../account/words';
+import { achievementNames, ageNames, avatarNames, inLang } from '../../account/words';
 import { vFitScreen } from '../../composables/fitScreen';
 import MenuBackdrop from '../MenuBackdrop.vue';
 import OptionRow from '../OptionRow.vue';
@@ -27,6 +27,15 @@ function rowsOf<T>(list: readonly T[], n: number): T[][] {
   return Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 }
 type Card = Player | 'guest' | 'add';
+const achieved = (id: string): number => state.achieved[id]?.length ?? 0;
+/** What the one who plays now has achieved, in words. */
+const mine = computed(() => {
+  const p = state.players.find((x) => x.id === state.playerId);
+  const names = Object.entries(achievementNames)
+    .filter(([code]) => p && state.achieved[p.id]?.some((a) => a.endsWith(` ${code}`)))
+    .map(([, name]) => inLang(name, lang.value));
+  return p && names.length ? `${t('achieved', { name: p.name })} ${names.join(', ')}` : '';
+});
 const full = computed(() => state.mostPlayers > 0 && state.players.length >= state.mostPlayers);
 const editing = ref(false);
 const cards = computed(() =>
@@ -289,9 +298,17 @@ const ages = computed(() => [
             <AvatarPicture :avatar="c === 'guest' ? null : c.avatar" />
             <strong>{{ c === 'guest' ? t('guest') : c.name }}</strong>
             <small v-if="!editing && isHere(c)">{{ t('playsNow') }}</small>
+            <small
+              v-if="c !== 'guest' && achieved(c.id)"
+              role="img"
+              :aria-label="t('achievements', { n: achieved(c.id) })"
+              data-testid="achievements"
+              >★ {{ achieved(c.id) }}</small
+            >
           </template>
         </button>
       </div>
+      <p v-if="mine && !editing" class="lead" data-testid="achieved">{{ mine }}</p>
       <p v-if="full" class="lead">{{ t('mostPlayers') }}</p>
       <div v-if="state.players.length" class="actions" data-row>
         <button

@@ -33,9 +33,14 @@ import {
   type RateLimitOptions,
 } from './security.js';
 
-/** The same file that the web build was made with. */
-function accountsConfig(): string {
+/**
+ * The address of the account server that the web build was made with. A build for tests has its own
+ * (VITE_ACCOUNTS_API) and says so in a file beside its pages; all others took config/accounts.json.
+ */
+function accountsConfig(webDist: string): string {
+  const own = path.join(webDist, 'accounts-address.json');
   try {
+    if (existsSync(own)) return readFileSync(own, 'utf8');
     return readFileSync(new URL('../../../config/accounts.json', import.meta.url), 'utf8');
   } catch {
     return '';
@@ -135,7 +140,7 @@ export function createServer(
     // --- HTTP app -----------------------------------------------------------
     const app = express();
     app.disable('x-powered-by');
-    app.use(securityHeaders(allowedOrigins, accountsOrigin(accountsConfig())));
+    app.use(securityHeaders(allowedOrigins, accountsOrigin(accountsConfig(webDist))));
     app.get('/healthz', (_req, res) => {
       res.json({ ok: true });
     });

@@ -510,17 +510,18 @@ test.describe('the account', () => {
     await part.locator('#player-name').fill('Mina');
     await part.locator('#player-avatar').selectOption('owl');
     await part.locator('#player-age').selectOption({ label: 'Under 8' });
-    await part.getByLabel('Large text').check();
+    // No game reads a player's language, difficulty or aids yet, so nothing is promised.
+    await expect(part.locator('select')).toHaveCount(2);
+    await expect(part.locator('input[type=checkbox]')).toHaveCount(0);
     await part.getByRole('button', { name: 'Save' }).click();
     await expect(part).toContainText('Owl, Under 8');
     await expect(part.getByRole('button', { name: 'Add a player' })).toBeFocused();
     expect(s.of('POST /profiles')).toHaveLength(1);
-    expect(s.of('POST /profiles')[0]!.body).toMatchObject({
+    expect(s.of('POST /profiles')[0]!.body).toEqual({
+      id: expect.any(String),
       name: 'Mina',
       avatar: 'owl',
       ageGroup: 'under8',
-      lang: null,
-      access: { seated: false, lessFlash: false, lessMotion: false, bigText: true },
     });
     expect(s.of('POST /profiles')[0]!.body!.id).toMatch(/^[0-9a-f-]{36}$/);
 

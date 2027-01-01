@@ -9,7 +9,7 @@ Code: `packages/game-kit/src/account/` (rules and storage), `packages/game-kit/s
 - **Browser:** the address in the config decides. It has to be `https://` (or this very computer).
 - **Android app:** the page asks its native part once ("hello"); the answer decides. Without accounts the native part answers `on: false` and does nothing else.
 - **Tests and trial builds:** `VITE_ACCOUNTS_API=https://... npm run build`, or `window.__mpAccounts = { api }` before the page starts (development server only).
-- When the address is set, `apps/server` adds its origin to `connect-src`. Another web server that hosts the games has to do the same, and the account server has to list the games' origin under `accounts.origins`.
+- When the address is set, `apps/server` adds its origin to `connect-src`. A build with `VITE_ACCOUNTS_API` notes its address in `dist/accounts-address.json`, and the server allows that one instead; no other build has this file. Another web server that hosts the games has to do the same, and the account server has to list the games' origin under `accounts.origins`.
 - **Exhibition mode** counts as off: no account page, chip, announcement or question, and no round, figure or record goes to anybody.
 
 ## When it asks the server
@@ -59,13 +59,17 @@ The games keep one set of records on a device and know nothing about accounts. `
 
 Motion Warriors works out rank, unlocks, accuracy and defence from these numbers itself.
 
+### Achievements
+
+`progress/achievements.ts` works them out from the documents above, so the games know nothing of them: first fight won, ten perfect dodges, rank Warrior (Motion Warriors); first robot, Crown, all four robots (Ring Rivals). The day is when a device first noticed it; the server keeps the earliest. They stand with each player under "Who is playing?". A code never changes its meaning.
+
 ## What is kept on the device
 
 All under `motionplay.account.`; none of it signs anybody in, and no e-mail address is in it.
 
 | Key | What |
 | --- | --- |
-| `hints.v1` | signed in or not, language, active player, usage figures yes or no |
+| `hints.v1` | signed in or not, language, active player, usage figures yes or no, a "no" the server has not heard yet, whether a round was ever finished |
 | `install.v1` | the browser installation's random number (the app has its own) |
 | `server.v1` | last settings, games, offline document, latest known time |
 | `players.v1` | the players' names and pictures, for playing without internet |
@@ -76,9 +80,9 @@ All under `motionplay.account.`; none of it signs anybody in, and no e-mail addr
 
 ## Usage figures
 
-Only after a yes: of the account, or of the device for a guest (`/account/privacy`). Not asked yet means no. Allowed kinds and fields come from `website/contracts/usage.json`. For a player under 18 each event carries `child: true`. One summary of picture rate, camera readings and model time for each round, taken from the numbers the diagnostics have anyway.
+Only after a yes: of the account, or of the device for a guest. The menu asks once, after the first finished round (`mayAskUsage` in `account.ts` has all conditions); later the choice is under `/account/privacy`. Not asked yet means no. Whoever says no as a guest is not asked again on this device after signing in. Allowed kinds and fields come from `website/contracts/usage.json`. For a player under 18 each event carries `child: true`. One summary of picture rate, camera readings and model time for each round, taken from the numbers the diagnostics have anyway.
 
-`GamePage.vue` tells `hooks.ts` when a round changes, the camera starts or fails, the game is loaded and left. These are plain calls that end at once while nobody listens; there is none for each frame.
+`GamePage.vue` tells `hooks.ts` when a round changes, the camera starts or fails, the game is loaded and left. A game that has levels says which one a round has (`game.setLevel`). What breaks goes along as one word from `errors.ts` (never the message), three at most for each round. These are plain calls that end at once while nobody listens; there is none for each frame.
 
 ## Messages to the Android app
 
@@ -112,4 +116,4 @@ The page waits 30 seconds for an answer and five minutes for Google's window, th
 
 On a TV the code is typed on a number pad on the screen, and the address of the terms is written out, because there is no second window. The name and the mark come from `site.ts` and `BrandMark.vue`; terms and privacy are `/terms/` and `/privacy/` of the website beside the account server (`api.` in front of the host is left out).
 
-Not there yet: level and "made easier" (seated, less flashing ...) of a player are in the contract, but no game reads them, so no page offers them. Downloading one's own data is only on the server (`GET /account/export`).
+Not there yet: level and "made easier" (seated, less flashing ...) of a player are in the contract, but no game reads them, so no page offers them. Downloading one's own data and the security history are on the website's account page; `/account` leads there, on a TV with the address to read.

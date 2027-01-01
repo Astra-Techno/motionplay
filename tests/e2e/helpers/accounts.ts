@@ -214,7 +214,7 @@ export class FakeAccounts {
   /** In the Android app: its native part asks. Call it after `tvApp`, which makes the app. */
   async app(page: Page, device = 'android-tv'): Promise<this> {
     await nativePart(page, device, {
-      about: () => ({ signedIn: false, google: false }),
+      about: () => ({ signedIn: this.signedIn, google: false }),
       answer: (method, path, body) => this.answer(method, path, body),
     });
     return this;

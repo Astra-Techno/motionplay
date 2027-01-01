@@ -3,13 +3,15 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import type { Lang } from '../../account/account';
+import { accountConfig } from '../../account/config';
+import { pageOf, spoken } from '../../account/site';
 import { useAccountPage } from '../../account/useAccountPage';
 import { COUNTRIES, countryName } from '../../account/words';
 import { vFitScreen } from '../../composables/fitScreen';
 import MenuBackdrop from '../MenuBackdrop.vue';
 import OptionRow from '../OptionRow.vue';
 
-const { account, state, remote, lang, t, working, trouble, run } = useAccountPage(true);
+const { account, state, remote, tv, lang, t, working, trouble, run } = useAccountPage(true);
 
 const name = ref(state.customer?.name ?? '');
 const saved = ref(false);
@@ -46,6 +48,8 @@ const plan = computed(() => {
   const own = state.customer?.plan;
   return own && own !== 'Free' ? own : t('planFree');
 });
+/** The file with everything and the history are there. A TV has no window for it: the address is read. */
+const website = pageOf(accountConfig.api, 'account');
 const country = computed(() => state.customer?.country ?? '');
 </script>
 
@@ -147,6 +151,16 @@ const country = computed(() => state.customer?.country ?? '');
           </span>
           <span v-for="b in state.customer?.badges ?? []" :key="b" class="badge">{{ b }}</span>
         </div>
+      </div>
+      <div class="line" data-testid="your-data">
+        <span class="name">{{ t('yourData') }}</span>
+        <span v-if="tv" class="value" data-testid="website-address">{{ spoken(website) }}</span>
+        <div v-else class="value" data-row>
+          <a :href="website" target="_blank" rel="noopener noreferrer" data-testid="website-link">
+            {{ t('onWebsite') }}
+          </a>
+        </div>
+        <p class="note">{{ t('yourDataNote') }}</p>
       </div>
       <p v-if="trouble" class="trouble" role="alert" data-testid="account-trouble">{{ trouble }}</p>
       <div class="actions" data-row>

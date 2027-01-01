@@ -54,6 +54,7 @@ export default defineGame({
 | `loadSounds({ jump: url })` | Adds your own sounds (`.ogg`, imported with `?url`). |
 | `band.play(song)`, `band.energy`, `band.beat` | Music from single notes of loaded sounds: parts join as `energy` grows, and `beat` tells where the music is. `play(null)` stops it. |
 | `setMusic(url)` | Looping music; the kit makes it quieter between rounds. The player can switch all sound off (button or M). |
+| `setLevel(level)` | For a game with levels: `easy`, `normal` or `hard`, said in `onRoundStart`. Nobody sees it; it goes into the family's list of rounds. |
 | `setPanel(rows, key)` | Small table at the top right, for example lives. |
 | `studio` | Free dancing with an own song, and recording a clip (`docs/dance-twin.md`). Ask everybody in the picture first, every time. |
 | `muted` | The player has switched the sound off: stay silent when the game speaks by itself. |

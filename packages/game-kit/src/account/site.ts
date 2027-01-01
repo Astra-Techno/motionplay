@@ -10,7 +10,8 @@ export function siteOf(api: string): string {
     return '';
   }
 }
-export const pageOf = (api: string, page: 'terms' | 'privacy'): string => `${siteOf(api)}/${page}/`;
+export const pageOf = (api: string, page: 'terms' | 'privacy' | 'account'): string =>
+  `${siteOf(api)}/${page}/`;
 /** For reading from a TV and typing into a phone. */
 export const spoken = (address: string): string =>
   address.replace(/^https?:\/\//, '').replace(/\/$/, '');

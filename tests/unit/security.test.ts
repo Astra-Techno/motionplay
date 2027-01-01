@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROOM_TOKEN_REGEX } from '../../packages/shared/src/index';
@@ -122,6 +124,42 @@ describe('the account server in the CSP', () => {
     for (const bad of ['', '{nope', 'null', '{"api":"http://x.example/v1"}', '{"api":5}'])
       expect(accountsOrigin(bad)).toBe('');
     expect(buildCsp(origins, '')).toBe(buildCsp(origins));
+  });
+  it('may be this very computer, for tests, and no other address without https', () => {
+    expect(accountsOrigin('{"api":"http://127.0.0.1:8090/api/v1"}')).toBe('http://127.0.0.1:8090');
+    for (const bad of [
+      'http://localhost.evil.example/v1',
+      'http://10.0.0.5/v1',
+      'ws://localhost/v1',
+    ])
+      expect(accountsOrigin(JSON.stringify({ api: bad }))).toBe('');
+  });
+  it('is the one a test build was made with, and only there', async () => {
+    const policy = async (webDist: string): Promise<string> => {
+      const { createServer } = await import('../../apps/server/src/index');
+      const server = await createServer(loadConfig({ PORT: '0' }, { useDotEnv: false }), {
+        webDist,
+        diagLogPath: '',
+        logLine: () => undefined,
+      }).start();
+      try {
+        const answer = await fetch(`http://127.0.0.1:${server.port}/healthz`);
+        return answer.headers.get('content-security-policy')!;
+      } finally {
+        await server.close();
+      }
+    };
+    const [normal, test] = [0, 1].map(() => mkdtempSync(path.join(tmpdir(), 'mp-dist-')));
+    try {
+      const api = 'https://accounts.example.test/api/v1';
+      writeFileSync(path.join(test!, 'accounts-address.json'), JSON.stringify({ api }));
+      const ports = (csp: string) => csp.replace(/:\d+/g, ':0');
+      const [before, after] = [ports(await policy(normal!)), ports(await policy(test!))];
+      expect(before).not.toContain('example');
+      expect(after).toBe(before.replace(/(connect-src [^;]*)/, '$1 https://accounts.example.test'));
+    } finally {
+      for (const folder of [normal!, test!]) rmSync(folder, { recursive: true });
+    }
   });
   it('is one more address to connect to, nothing else', () => {
     const origin = accountsOrigin('{"api":"https://api.movenwow.com/v1"}');

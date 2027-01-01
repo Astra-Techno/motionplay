@@ -36,10 +36,7 @@ export interface Device {
   readonly current: boolean;
   readonly signedIn: boolean;
 }
-export const accessNeeds = ['seated', 'lessFlash', 'lessMotion', 'bigText'] as const;
-export type AccessNeed = (typeof accessNeeds)[number];
 export const ageGroups = ['under8', '8to12', '13to17', 'adult'] as const;
-export const difficulties = ['easy', 'normal', 'hard'] as const;
 export const avatars = [
   'fox',
   'tiger',
@@ -59,9 +56,6 @@ export interface PlayerAnswers {
   name: string;
   avatar: Avatar;
   ageGroup: (typeof ageGroups)[number] | null;
-  lang: string | null;
-  difficulty: (typeof difficulties)[number] | null;
-  access: Record<AccessNeed, boolean>;
 }
 export interface Player extends Readonly<PlayerAnswers> {
   readonly id: string;

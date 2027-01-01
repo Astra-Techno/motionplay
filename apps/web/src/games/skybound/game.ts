@@ -140,6 +140,7 @@ export default defineGame({
       partyState.results = false;
       tick = 0;
       reset();
+      game.setLevel(r.practice ? null : r.easy ? 'easy' : 'normal');
       moti.say('run', { level: 'call' });
     });
     game.onMove((m) => {

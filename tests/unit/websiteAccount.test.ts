@@ -317,6 +317,8 @@ describe('the words of the account', () => {
     const w = accountWords.en;
     const say = (code: string, more = {}) => problemIn(w, new AccountError(code, 400, more));
     expect(say('code_wrong', { left: 2 })).toContain('Tries left: 2');
+    expect(say('code_wrong', { left: 0 })).toBe(w.problem.code_wrong_last);
+    expect(accountWords.ta.problem.code_wrong_last).not.toContain('{');
     expect(say('code_wrong')).not.toContain('{');
     expect(say('rate_limited', { retryAfter: 600 })).toContain('10 minutes');
     expect(say('rate_limited', { retryAfter: 40 })).toContain('in a minute');

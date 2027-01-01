@@ -9,7 +9,7 @@ State: `02bb3aa`, January 1, 2027. What can be mended is in the list of gaps; th
 - **The server never ran on shared hosting**, on PHP 8.2 or on MySQL. It ran on PHP 8.3 and MariaDB 10.11.
 - **Speed before and after was not measured** at the time of writing.
 - **Tamil** was not read by a native speaker, and **no lawyer** has read the privacy policy and the terms.
-- The tables were tried with few rows.
+- The tables were tried with 20,000 invented customers and 500,000 events on one computer ([SERVER_SPEED.md](SERVER_SPEED.md)), not on shared hosting.
 
 ## By design
 
@@ -28,14 +28,13 @@ State: `02bb3aa`, January 1, 2027. What can be mended is in the list of gaps; th
 ## Prepared, but without effect today
 
 - Plans, subscriptions and licences: the structure is there, nothing can be bought, and subscriptions cannot be switched on.
-- "Devices signed in at the same time" in a plan: kept, not enforced.
-- A player's language, difficulty and "makes playing easier": kept, no game reads them.
-- Achievements: the server takes them, no game makes them.
+- "Devices signed in at the same time" in a plan: the server can keep a number, nothing counts it, and the dashboard does not show it.
+- A player's language, difficulty and "makes playing easier": the server can keep them, no page asks for them, because no game reads them.
 
 ## Figures that will stay empty for now
 
-- **Usage figures** count only people who said yes, and the app does not ask yet. There is only a switch under Privacy.
-- **Errors** are not sent by the app yet. An empty chart does not mean that there were none.
+- **Usage figures** count only people who said yes. The app asks once, after the first finished round.
+- **Errors** are only those that the app notices itself, three at most for each round, as one short word. An app that stops altogether cannot tell.
 
 ## Safety
 

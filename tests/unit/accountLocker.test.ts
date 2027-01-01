@@ -4,10 +4,15 @@ import {
   recordMatch,
   storeSave,
 } from '../../apps/web/src/games/motion-warriors/persistence';
+import { RANKS } from '../../apps/web/src/games/motion-warriors/career';
+import { RIVALS } from '../../apps/web/src/games/ring-rivals/rivals';
 import { KEYS } from '../../packages/game-kit/src/account/keys';
+import { ACHIEVEMENTS, reached } from '../../packages/game-kit/src/account/progress/achievements';
 import { ADAPTERS } from '../../packages/game-kit/src/account/progress/adapters';
 import { join, total, type Doc } from '../../packages/game-kit/src/account/progress/document';
 import { GUEST, HALL, createLocker } from '../../packages/game-kit/src/account/progress/locker';
+import { achievementNames } from '../../packages/game-kit/src/account/words';
+import games from '../../website/contracts/games.json';
 import { memory } from './helpers/accountStore';
 
 const ANU = '11111111-1111-4111-8111-111111111111';
@@ -284,5 +289,75 @@ describe('whose records the games have', () => {
       tv.locker.switchTo(GUEST);
       expect(tv.metres()).toBe(20);
     }
+  });
+});
+
+describe('achievements', () => {
+  const codes = (l: ReturnType<typeof device>['locker'], owner: string) =>
+    l.marks(owner).map((m) => m.code);
+
+  it('are those of the games themselves, each with a name the server takes', () => {
+    const all = Object.entries(ACHIEVEMENTS).flatMap(([game, rules]) => {
+      expect(games.ids).toContain(game);
+      return rules.map((r) => r.code as string);
+    });
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.sort()).toEqual(Object.keys(achievementNames).sort());
+    for (const code of all) expect(code).toMatch(/^[a-z0-9][a-z0-9_-]{0,39}$/); // Progress.php
+    const xp = (n: number): Doc => ({ count: { xp: { tv: n } } });
+    const warrior = RANKS.find((r) => r.id === 'warrior')!.xp;
+    expect(reached('motion-warriors', xp(warrior - 1))).toEqual([]);
+    expect(reached('motion-warriors', xp(warrior))).toEqual(['warrior-rank']);
+    expect(reached('ring-rivals', { set: { beaten: [...RIVALS] } })).toHaveLength(3);
+    expect(reached('ring-rivals', { set: { beaten: RIVALS.slice(0, 3) } })).toEqual([
+      'first-robot',
+    ]);
+    expect(reached('cricket', { best: { score: 99 } })).toEqual([]);
+    expect(reached('toString', {})).toEqual([]);
+  });
+
+  it('two devices together reach what neither has alone, and the earlier day counts', () => {
+    const [tv, phone] = [device('tv'), device('phone')];
+    for (const d of [tv, phone]) {
+      d.locker.switchTo(ANU);
+      d.fight(4); // four wins, 200 points
+      d.locker.collect();
+      expect(codes(d.locker, ANU)).toEqual(['first-win']);
+    }
+    tv.locker.sent(ANU, 'motion-warriors', {}, phone.locker.docs(ANU)['motion-warriors']!);
+    expect(codes(tv.locker, ANU)).toEqual(['first-win', 'warrior-rank']);
+    expect(tv.locker.due(ANU).map((i) => i.game)).toEqual(['motion-warriors']);
+    const mark = { game: 'motion-warriors', code: 'warrior-rank' };
+    const at = () => tv.locker.marks(ANU).find((m) => m.code === 'warrior-rank')!.at;
+    const before = at();
+    tv.locker.takeMarks(ANU, [{ ...mark, at: '2027-06-01T00:00:00Z' }]);
+    expect(at()).toBe(before);
+    tv.locker.takeMarks(ANU, [{ ...mark, at: '2026-12-31T00:00:00Z' }]);
+    expect(at()).toBe('2026-12-31T00:00:00Z');
+  });
+
+  it('a guest’s go along to the player they are given to; a hall has none', () => {
+    const tv = device('tv');
+    tv.locker.noteScore('cricket', 1);
+    tv.fight();
+    tv.locker.collect();
+    const day = tv.locker.marks(GUEST)[0]!.at;
+    tv.locker.answer(RAVI);
+    expect(tv.locker.marks(RAVI)).toEqual([
+      { game: 'motion-warriors', code: 'first-win', at: day },
+    ]);
+    expect(tv.locker.marks(GUEST)).toEqual([]);
+    tv.locker.switchTo(RAVI);
+    tv.locker.stayHere(); // the account is deleted
+    expect(tv.locker.marks(GUEST)).toHaveLength(1);
+    expect(tv.locker.marks(RAVI)).toEqual([]);
+    const hall = device('hall');
+    hall.locker.switchTo(ANU);
+    hall.locker.switchTo(HALL);
+    hall.fight();
+    hall.locker.collect();
+    expect(hall.locker.marks(HALL)).toEqual([]);
+    hall.locker.keepOnly([]);
+    expect(hall.locker.marks(ANU)).toEqual([]);
   });
 });

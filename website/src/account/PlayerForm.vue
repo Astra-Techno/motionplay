@@ -1,17 +1,11 @@
 <script setup lang="ts">
-/** A new player, or one that is changed. Nothing here says who somebody is. */
+/**
+ * A new player, or one that is changed. Nothing here says who somebody is. The server can also keep a
+ * language, a difficulty and aids; they are not asked for as long as no game reads them.
+ */
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
-import { langs, languages } from '../i18n';
 import { useSite } from '../site';
-import {
-  accessNeeds,
-  ageGroups,
-  avatars,
-  difficulties,
-  type AccountError,
-  type Player,
-  type PlayerAnswers,
-} from './api';
+import { ageGroups, avatars, type AccountError, type Player, type PlayerAnswers } from './api';
 import { accountWords, problemIn } from './words';
 
 const props = defineProps<{ player?: Player; busy: boolean; problem: AccountError | null }>();
@@ -22,14 +16,6 @@ const a = reactive<PlayerAnswers>({
   name: p?.name ?? '',
   avatar: p?.avatar ?? 'fox',
   ageGroup: p?.ageGroup ?? null,
-  lang: p?.lang ?? null,
-  difficulty: p?.difficulty ?? null,
-  access: {
-    seated: p?.access.seated ?? false,
-    lessFlash: p?.access.lessFlash ?? false,
-    lessMotion: p?.access.lessMotion ?? false,
-    bigText: p?.access.bigText ?? false,
-  },
 });
 const nick = ref<HTMLInputElement | null>(null);
 const empty = ref(false);
@@ -43,7 +29,7 @@ watch(fault, (f) => f && void nextTick(focus));
 function save() {
   const name = a.name.trim();
   empty.value = !name;
-  if (name) emit('save', { ...a, name, access: { ...a.access } });
+  if (name) emit('save', { ...a, name });
 }
 </script>
 
@@ -85,28 +71,6 @@ function save() {
       </select>
       <p id="player-age-note" class="small">{{ t.players.ageNote }}</p>
     </div>
-    <div class="field">
-      <label for="player-lang">{{ t.players.lang }}</label>
-      <select id="player-lang" v-model="a.lang">
-        <option :value="null">{{ t.players.likeApp }}</option>
-        <option v-for="l in langs" :key="l" :value="l" :lang="l">{{ languages[l].label }}</option>
-      </select>
-    </div>
-    <div class="field">
-      <label for="player-difficulty">{{ t.players.difficulty }}</label>
-      <select id="player-difficulty" v-model="a.difficulty">
-        <option :value="null">{{ t.players.byGame }}</option>
-        <option v-for="d in difficulties" :key="d" :value="d">
-          {{ t.players.difficulties[d] }}
-        </option>
-      </select>
-    </div>
-    <fieldset>
-      <legend>{{ t.players.needs }}</legend>
-      <label v-for="n in accessNeeds" :key="n" class="tick">
-        <input v-model="a.access[n]" type="checkbox" />{{ t.players.need[n] }}
-      </label>
-    </fieldset>
     <div class="ways">
       <button class="btn" type="submit" :aria-disabled="busy">
         {{ busy ? t.saving : t.save }}
@@ -119,11 +83,5 @@ function save() {
 <style scoped>
 .player {
   padding-block: 12px;
-}
-legend {
-  margin-bottom: 4px;
-  padding: 0;
-  font-weight: 600;
-  font-size: 15px;
 }
 </style>

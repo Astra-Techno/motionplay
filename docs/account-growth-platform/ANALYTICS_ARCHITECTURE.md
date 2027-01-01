@@ -4,7 +4,7 @@ Code: `website/server/app/V1/Usage.php` (taking, adding up, forgetting), `Figure
 
 ## What is collected, and what never
 
-Only the events in `usage.json`: the app was opened; a game was loaded, started, played to the end or left, with its seconds; the camera worked or why not; tracking was lost; frames per second; an error by its short name in our code. With each: the day and minute, the kind of device, the version of the app.
+Only the events in `usage.json`: the app was opened; a game was loaded, started, played to the end or left, with its seconds; the camera worked or why not; tracking was lost; frames per second; an error by its short name in our code; the level, in games that have one. With each: the day and minute, the kind of device, the version of the app.
 
 Anything else is refused by the server: an unknown type, an unknown field, a sentence where a short name belongs.
 

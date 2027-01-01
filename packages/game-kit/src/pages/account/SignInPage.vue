@@ -229,6 +229,7 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
         </div>
       </form>
       <p v-if="trouble" class="trouble" role="alert" data-testid="sign-in-trouble">{{ trouble }}</p>
+      <p v-if="!noWay" class="note" data-testid="for-adults">{{ t('forAdults') }}</p>
     </section>
 
     <section v-else class="ways">

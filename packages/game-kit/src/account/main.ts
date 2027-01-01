@@ -10,6 +10,7 @@ import { createAccount, type Account, type Lang } from './account';
 import { accountConfig } from './config';
 import { browserKind, browserName } from './device';
 import { accountsShown, appSaid, lookForAccounts } from './door';
+import { codeOf } from './errors';
 import { gameOnScreen, listenToGames, openedGames, roundRuns } from './hooks';
 import { KEYS, newId, safeStore, utc, type Fields } from './keys';
 import { ADAPTERS } from './progress/adapters';
@@ -144,6 +145,13 @@ function keepUp(account: Account): void {
       soon(1000);
     },
   });
+  // Whatever nobody caught: only which kind it was. Messages of other sites come without an error.
+  const broke = (reason: unknown): void => {
+    const code = reason ? codeOf(reason) : null;
+    if (code) account.listener.error(gameOnScreen() ? 'game' : 'page', code);
+  };
+  window.addEventListener('error', (e) => broke(e.error));
+  window.addEventListener('unhandledrejection', (e) => broke(e.reason));
   // Nothing of it is lost when the page goes: it is in the storage, and goes out the next time.
   setInterval(() => soon(0), EVERY_MS);
   document.addEventListener('visibilitychange', () => {

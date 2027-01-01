@@ -5,6 +5,7 @@
  */
 import type { AccountConfig } from './config';
 import { isDetail, say, type Decision, type GameFacts } from './decide';
+import { createErrorNotes } from './errors';
 import { checkGames, mayPlay } from './gate';
 import {
   KEYS,
@@ -79,6 +80,10 @@ export interface AccountState {
   lang: Lang;
   /** A guest's own choice on this device; null: never asked. */
   guestUsage: boolean | null;
+  /** A round was played to its end on this device: now the question about figures may come. */
+  played: boolean;
+  /** What each player has achieved, as `game code`. */
+  achieved: Readonly<Record<string, readonly string[]>>;
   /** This device has a guest's progress, and nobody has said whose it is. */
   question: boolean;
   /** Goes up whenever a game may have opened or closed. */
@@ -118,6 +123,7 @@ const AGAIN_MS = 60_000;
 const ROUNDS_DAYS = 90;
 const DAY = 86_400_000;
 
+const hard = (level: string | null): Fields => (level ? { difficulty: level } : {});
 const yesNo = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
 
 export function checkCustomer(raw: unknown): Customer | null {
@@ -185,6 +191,8 @@ export function createAccount(o: AccountOptions) {
   let looking: Promise<void> | null = null;
   /** What the account said about usage figures, for a start without internet. */
   let agreed = hints['agreed'] === true;
+  /** A "no" to figures that the server has not heard yet. Here it holds at once. */
+  let saidNo = hints['saidNo'] === true;
 
   const initial: AccountState = {
     ready: false,
@@ -202,6 +210,8 @@ export function createAccount(o: AccountOptions) {
     news: null,
     lang: hints['lang'] === 'ta' || hints['lang'] === 'en' ? hints['lang'] : o.deviceLang,
     guestUsage: yesNo(hints['usage']),
+    played: hints['played'] === true,
+    achieved: {},
     question: false,
     decided: 0,
   };
@@ -219,6 +229,8 @@ export function createAccount(o: AccountOptions) {
         player: state.playerId,
         usage: state.guestUsage,
         agreed,
+        ...(saidNo ? { saidNo } : {}),
+        ...(state.played ? { played: true } : {}),
       }),
     );
   function saveServer(): void {
@@ -267,6 +279,12 @@ export function createAccount(o: AccountOptions) {
   }
   settle();
   locker.bring();
+  function showAchieved(): void {
+    state.achieved = Object.fromEntries(
+      state.players.map((p) => [p.id, locker.marks(p.id).map((m) => `${m.game} ${m.code}`)]),
+    );
+  }
+  showAchieved();
 
   // ---- Things that wait for a good moment.
   const rounds = createQueue({
@@ -308,6 +326,7 @@ export function createAccount(o: AccountOptions) {
     );
     if (event) figures.add(event);
   }
+  const errors = createErrorNotes((where, code) => note('app_error', undefined, { where, code }));
 
   // ---- The server.
   function decidedAnew(): void {
@@ -338,8 +357,10 @@ export function createAccount(o: AccountOptions) {
   const begun = document ? checkDocument() : Promise.resolve();
 
   function takeCustomer(raw: unknown): void {
-    const customer = checkCustomer(raw);
-    if (!customer) return;
+    const heardOf = checkCustomer(raw);
+    if (!heardOf) return;
+    if (heardOf.analytics === false) saidNo = false;
+    const customer = saidNo ? { ...heardOf, analytics: false } : heardOf;
     state.customer = customer;
     state.suspended = false;
     state.signedOutWhy = '';
@@ -357,7 +378,7 @@ export function createAccount(o: AccountOptions) {
     state.players = [];
     state.playerId = null;
     state.question = false;
-    agreed = false;
+    agreed = saidNo = false;
     answers = null;
     document = null;
     paper = null;
@@ -390,6 +411,7 @@ export function createAccount(o: AccountOptions) {
     }
     locker.keepOnly(list.map((p) => p.id));
     savePlayers();
+    showAchieved();
     state.question = list.length > 0 && !o.hall() && locker.hasQuestion();
   }
 
@@ -419,6 +441,7 @@ export function createAccount(o: AccountOptions) {
       const a = await ask('GET', '/account');
       if (answered(a) && a.ok) takeCustomer(a.body['customer']);
       else if (errorOf(a) === 'suspended') state.suspended = true;
+      if (saidNo && state.customer) await tellNo();
       if (state.signedIn && !state.suspended) await loadPlayers();
     }
     const wasSignedIn = state.signedIn;
@@ -445,6 +468,7 @@ export function createAccount(o: AccountOptions) {
     if (p) {
       await sync.pull(p);
       await send();
+      showAchieved();
     }
   }
   /** Asks the server for what may have changed, at most every quarter of an hour and never in a round. */
@@ -469,13 +493,21 @@ export function createAccount(o: AccountOptions) {
   }
 
   const listener: RoundListener = {
-    started(game, controls) {
-      if (!o.hall()) note('game_started', game, { input: controls });
+    started(game, controls, level) {
+      errors.fresh();
+      if (!o.hall()) note('game_started', game, { input: controls, ...hard(level) });
     },
     ended(r: Round) {
       if (o.hall()) return;
-      if (r.result === 'completed') locker.noteScore(r.game, r.score);
+      if (r.result === 'completed') {
+        locker.noteScore(r.game, r.score);
+        if (!state.played) {
+          state.played = true;
+          saveHints();
+        }
+      }
       locker.collect();
+      showAchieved();
       if (state.signedIn && r.seconds > 0)
         rounds.add({
           id: newId(),
@@ -486,9 +518,11 @@ export function createAccount(o: AccountOptions) {
           seconds: r.seconds,
           score: r.score,
           result: r.result,
+          ...hard(r.level),
         });
       note(r.result === 'completed' ? 'game_completed' : 'game_left', r.game, {
         seconds: r.seconds,
+        ...hard(r.level),
       });
       if (r.lost) note('tracking_lost', r.game, { times: Math.min(1000, r.lost) });
       const s = r.smoothness;
@@ -505,6 +539,9 @@ export function createAccount(o: AccountOptions) {
       if (failed === null) note('camera_ok', game, { input: controls, ms: Math.round(ms) });
       else note('camera_failed', game, { input: controls, why: failed });
     },
+    error(where, code) {
+      if (mayCount()) errors.add(where, code);
+    },
   };
 
   const changed = async (a: Promise<Answer>): Promise<string> => {
@@ -513,6 +550,25 @@ export function createAccount(o: AccountOptions) {
       takeCustomer(answer.body['customer']);
     return errorOf(answer);
   };
+  const tellNo = (): Promise<string> => changed(ask('PATCH', '/account', { analytics: false }));
+  function change(fields: Fields): Promise<string> {
+    if ('analytics' in fields) {
+      saidNo = fields['analytics'] === false;
+      if (saidNo) {
+        // What waits here goes before anybody is asked, also without internet.
+        agreed = false;
+        figures.clear();
+        if (state.customer) state.customer = { ...state.customer, analytics: false };
+      }
+      saveHints();
+    }
+    return changed(ask('PATCH', '/account', fields));
+  }
+  function setGuestUsage(yes: boolean): void {
+    state.guestUsage = yes;
+    saveHints();
+    if (!yes) figures.clear();
+  }
 
   return {
     state,
@@ -565,11 +621,28 @@ export function createAccount(o: AccountOptions) {
       if (state.signedIn && state.customer?.lang !== lang)
         void changed(ask('PATCH', '/account', { lang }));
     },
-    change: (fields: Fields) => changed(ask('PATCH', '/account', fields)),
-    setGuestUsage(yes: boolean): void {
-      state.guestUsage = yes;
-      saveHints();
-      if (!yes) figures.clear();
+    change,
+    setGuestUsage,
+    /**
+     * May the menu ask about usage figures now? Once: a guest on this device, and the account on all of
+     * its devices, but not where the guest has just said no. Never a child, and only when a yes
+     * would count.
+     */
+    mayAskUsage: (): boolean =>
+      state.played &&
+      state.ready &&
+      !o.hall() &&
+      !state.off &&
+      !state.suspended &&
+      state.settings.analytics_enabled &&
+      !isChild(player()) &&
+      (state.signedIn
+        ? state.customer?.analytics === null && state.guestUsage !== false
+        : state.guestUsage === null),
+    answerUsage(yes: boolean): Promise<string> {
+      if (state.signedIn) return change({ analytics: yes });
+      setGuestUsage(yes);
+      return Promise.resolve('');
     },
     /** Before a game opens: does this page have somebody else's records in its memory? */
     mustReload(): boolean {
@@ -592,6 +665,7 @@ export function createAccount(o: AccountOptions) {
       locker.answer(id);
       touched(id !== null);
       state.question = false;
+      showAchieved();
       if (id) void sync.push(id);
     },
     async savePlayer(
@@ -630,6 +704,7 @@ export function createAccount(o: AccountOptions) {
     /** '' when it is done. Without the server nobody is signed out: its cookies are not ours to take. */
     async signOut(everywhere: boolean): Promise<string> {
       await send();
+      if (saidNo) await tellNo();
       const a = await ask('POST', everywhere ? '/auth/logout-all' : '/auth/logout', {});
       const error = errorOf(a);
       if (error && error !== 'sign_in') return error;
