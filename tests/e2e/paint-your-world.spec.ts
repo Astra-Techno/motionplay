@@ -317,16 +317,20 @@ test('with hands alone: start, both hands paint, palms open the tools, a brush, 
       [left, right] as const,
     );
   /** The right hand rests on a button until it was chosen. */
-  const restOn = async (id: string, chosen: () => Promise<boolean>) => {
+  const restOn = async (id: string, chosen: () => Promise<boolean>, stay?: () => Promise<void>) => {
     const { width, height } = page.viewportSize()!;
     await expect(async () => {
+      // Under load the choice may have come after the last look: then its button is gone already.
+      if (await chosen()) return;
       const b = (await page.getByTestId(id).boundingBox())!;
+      expect(b, `${id} is on the screen`).not.toBeNull();
       await hands('down', [
         ((b.x + b.width / 2) / width) * 2 - 1,
         1 - ((b.y + b.height / 2) / height) * 2,
       ]);
       await expect.poll(chosen, { timeout: 9000 }).toBe(true);
     }).toPass({ timeout: 40_000 });
+    if (stay) await stay();
     await hands('down', 'down');
   };
   const at = (key: 'screen' | 'panel', value: string) => () =>
@@ -335,7 +339,11 @@ test('with hands alone: start, both hands paint, palms open the tools, a brush, 
       [key, value] as const,
     );
 
-  await restOn('pw-start', at('screen', 'modes'));
+  // A hand that stays where "Start" was does not choose what the next screen has there.
+  await restOn('pw-start', at('screen', 'modes'), async () => {
+    await page.waitForTimeout(3000);
+    expect(await at('screen', 'modes')()).toBe(true);
+  });
   await restOn('pw-mode-free', at('screen', 'create'));
   await expect(page.getByTestId('playground')).toHaveAttribute('data-session', 'playing');
   await page.waitForTimeout(900);

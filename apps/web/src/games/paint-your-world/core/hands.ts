@@ -42,6 +42,15 @@ const SWAP_MS = 500;
 /** A hand counts once it was seen this long. */
 const APPEAR_MS = 110;
 const CONFIDENT = [0.5, 0.36] as const;
+/**
+ * The kit keeps a player's last joints for a moment when they are hidden or it is not sure who they
+ * are. Joints that are not new for this long (or two readings of a slow camera) say nothing any more:
+ * where the hand is next may be far away, and no line may join the two places.
+ */
+const OLD_MS = 230;
+/** Body units a second: quicker than an arm swings. Short trembles are no jump. */
+const FASTEST = 14;
+const JUMP = 0.7;
 
 export interface HandReading {
   /** Seen, sure enough, and not hanging at rest. */
@@ -94,6 +103,8 @@ interface Track {
   up: boolean;
   raised: boolean;
   at: { x: number; y: number } | null;
+  /** It was read far away all at once; the next reading tells whether the hand is really there. */
+  jumped: { x: number; y: number } | null;
 }
 const freshTrack = (): Track => ({
   seenSince: null,
@@ -102,6 +113,7 @@ const freshTrack = (): Track => ({
   up: false,
   raised: false,
   at: null,
+  jumped: null,
 });
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -119,12 +131,18 @@ export class HandsReader {
   private swapped = false;
   private swappedAt = 0;
   private reading: HandsReading = noHands;
+  private joints: BodyState['joints'] = null;
+  private newAt = -Infinity;
+  /** Usual time between two readings, ms. */
+  private gap = 40;
 
   reset(): void {
     this.tracks.left = freshTrack();
     this.tracks.right = freshTrack();
     this.together = this.sure = this.swapped = false;
     this.reading = noHands;
+    this.joints = null;
+    this.newAt = -Infinity;
   }
   get now(): HandsReading {
     return this.reading;
@@ -134,7 +152,15 @@ export class HandsReader {
   update(body: BodyState, nowMs: number): HandsReading {
     const j = body.hint === 'ok' ? body.joints : null;
     this.sure = latch(this.sure, body.confidence ?? 1, CONFIDENT[0], CONFIDENT[1]);
-    if (!j || !(j.leftShoulder.visible || j.rightShoulder.visible)) {
+    const fresh = j !== this.joints;
+    const since = nowMs - this.newAt;
+    if (fresh) {
+      this.joints = j;
+      this.newAt = nowMs;
+      if (since < 400) this.gap += (since - this.gap) * 0.2;
+    }
+    const old = !fresh && since > Math.max(OLD_MS, 2.2 * this.gap);
+    if (!j || old || !(j.leftShoulder.visible || j.rightShoulder.visible)) {
       this.lose(nowMs);
       return this.reading;
     }
@@ -154,9 +180,14 @@ export class HandsReader {
 
     const out = {} as Record<BodySide, HandReading>;
     for (const side of sides) {
-      const track = this.tracks[side];
       const p = from[side];
-      const good = p.ok && this.sure && Number.isFinite(p.x) && Number.isFinite(p.y);
+      const good =
+        p.ok &&
+        this.sure &&
+        Number.isFinite(p.x) &&
+        Number.isFinite(p.y) &&
+        !this.jumps(side, p, fresh ? Math.max(16, since) : null);
+      const track = this.tracks[side]; // a new one when the hand turned up somewhere else
       if (good) {
         track.seenSince ??= nowMs;
         track.lastSeen = nowMs;
@@ -191,6 +222,33 @@ export class HandsReader {
       timestampMs: body.timestampMs,
     };
     return this.reading;
+  }
+
+  /**
+   * A wrist that is suddenly far away is the model's mistake, or the hand was not followed in
+   * between. One such reading is left out; a second one there is the hand, and its line begins anew.
+   * `sinceMs`: since the reading before; null while there is no new one.
+   */
+  private jumps(
+    side: BodySide,
+    p: { readonly x: number; readonly y: number },
+    sinceMs: number | null,
+  ): boolean {
+    const track = this.tracks[side];
+    if (!track.at) return false;
+    if (sinceMs === null) return track.jumped !== null;
+    const far = (a: { x: number; y: number }): number => Math.hypot(p.x - a.x, p.y - a.y);
+    const way = far(track.at);
+    if (way < JUMP || (way / sinceMs) * 1000 < FASTEST) {
+      track.jumped = null;
+      return false;
+    }
+    if (track.jumped && far(track.jumped) < JUMP) {
+      this.tracks[side] = freshTrack();
+      return false;
+    }
+    track.jumped = { x: p.x, y: p.y };
+    return true;
   }
 
   private place(side: BodySide, at: { x: number; y: number }): { u: number; v: number } {

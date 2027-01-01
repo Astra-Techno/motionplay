@@ -562,6 +562,14 @@ export default defineGame({
 
     suitPainter(game.style);
     game.onPlayerChange(({ previous }) => {
+      // Nobody goes on with somebody else's line, nor with their brush held down.
+      liftAll();
+      reader.reset();
+      for (const side of sides) {
+        glides[side].reset();
+        circles[side].reset();
+      }
+      pens.reset();
       // In a show the organiser's settings come back by themselves with every visitor.
       if (previous !== null && !inShow()) forgetPainter(game.style);
     });

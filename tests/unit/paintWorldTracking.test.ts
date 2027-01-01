@@ -4,6 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { BodyState } from '@mp/game-kit';
+import { createBodyTracking, type BodyDetection } from '@mp/motion-core';
+import { StrokeSampler } from '../../apps/web/src/games/paint-your-world/core/sampler';
+import { BLUE, RED, bodyOf, seeded, seen } from '../../packages/motion-core/test/fixtures/people';
 import { HandGlide } from '../../apps/web/src/games/paint-your-world/core/follow';
 import {
   HandsReader,
@@ -171,5 +174,142 @@ describe('Paint Your World with an imperfect camera', () => {
     const out = play(reader, 3000, 30, (t) => ({ left: null, right: wave(t).right! }));
     expect(out.filter((r) => r.t > 300).every((r) => r.hands.right.active)).toBe(true);
     expect(out.some((r) => r.hands.together)).toBe(false);
+  });
+});
+
+/** What a brush makes of it: every line with its places, drawn 60 times a second. */
+const linesOf = (ms: number, perSecond: number, body: (t: number) => BodyState | null) => {
+  const reader = new HandsReader();
+  const glide = new HandGlide();
+  const lines: { x: number; y: number; t: number }[][] = [];
+  let open: StrokeSampler | null = null;
+  let now: BodyState | null = null;
+  let read = -Infinity;
+  for (let t = 0; t < ms; t += 1000 / 60) {
+    if (t - read >= 1000 / perSecond - 1) {
+      now = body(t) ?? now;
+      read = t;
+    }
+    if (!now) continue;
+    const { right, timestampMs } = reader.update(now, t);
+    const goal = right.active ? { x: right.u * 8, y: right.v * 4.5 } : null;
+    const at = glide.update(goal, timestampMs, 1000 / 60);
+    if (!at) {
+      open = null;
+      continue;
+    }
+    if (!open) {
+      open = new StrokeSampler();
+      lines.push([]);
+    }
+    if (!open.add(at.x, at.y, 0, t)) open = null;
+    else lines.at(-1)!.push({ ...at, t });
+  }
+  return lines;
+};
+const long = (line: readonly { x: number; y: number }[]): number =>
+  Math.max(...line.map((p) => p.x)) - Math.min(...line.map((p) => p.x));
+
+describe('no line that nobody painted', () => {
+  it.each([30, 15, 7])('a wrist that is read far away once leaves no mark, %i a second', (rate) => {
+    const step = 1000 / rate;
+    const lines = linesOf(3000, rate, (t) =>
+      body(t, {
+        left: null,
+        // Resting on the right; one reading is on the other side of the picture.
+        right: t > 1500 && t < 1500 + step * 0.99 ? [-2.2, 0] : [0.7, 0.1],
+      }),
+    );
+    expect(Math.max(...lines.filter((l) => l.length).map(long))).toBeLessThan(0.1);
+  });
+
+  it('a hand that is really somewhere else begins a new line there', () => {
+    const lines = linesOf(3000, 30, (t) =>
+      body(t, { left: null, right: t < 1500 ? [0.9, 0.1] : [-0.6, 0.1] }),
+    ).filter((l) => l.length);
+    expect(lines).toHaveLength(2);
+    expect(Math.max(...lines.map(long))).toBeLessThan(0.1);
+  });
+
+  it('a quick sweep of the arm stays one line', () => {
+    for (const rate of [30, 15]) {
+      const lines = linesOf(2500, rate, (t) =>
+        body(t, { left: null, right: [0.1 + 0.8 * Math.sin(t / 110), 0.1] }),
+      ).filter((l) => l.length);
+      expect(lines).toHaveLength(1);
+    }
+  });
+
+  it('joints that stay from before, because nobody is sure of the player, end the line', () => {
+    const still = body(0, { left: null, right: [0.8, 0] });
+    const after = (gap: number) =>
+      linesOf(3000, 30, (t) =>
+        t < 1000
+          ? { ...still, joints: { ...still.joints! } }
+          : t < 1000 + gap
+            ? null
+            : body(t, { left: null, right: [-0.3, 0] }),
+      ).filter((l) => l.length);
+    for (const gap of [300, 390, 1500]) {
+      expect(after(gap)).toHaveLength(2);
+      expect(Math.max(...after(gap).map(long))).toBeLessThan(0.1);
+    }
+  });
+
+  it('somebody steps in front of the painter: nothing is painted for them, and no line joins the two', () => {
+    const random = seeded(4);
+    let deliver: (r: {
+      detections: BodyDetection[];
+      timestampMs: number;
+      inferenceMs: number;
+    }) => void = () => undefined;
+    const tracking = createBodyTracking(null, {
+      motion: { mirror: false },
+      pipeline: {
+        start: async () => undefined,
+        stop: () => undefined,
+        subscribe: (l: typeof deliver) => {
+          deliver = l;
+          return () => undefined;
+        },
+        getStats: () => ({ scheduler: null, fallbackReason: null }),
+      } as never,
+    });
+    const ids = new Set<string | null | undefined>();
+    tracking.subscribe((f) => void ids.add(f.playerId));
+    const painter = { name: 'painter', x: -0.2, z: 2.6, height: 1.4, shirt: RED, handUp: false };
+    let passing = 0;
+    const lines = linesOf(8000, 15, (t) => {
+      if (t > 1900 && !tracking.getPlayerLock().locked) tracking.lockPlayer();
+      const people = [
+        painter,
+        ...(t > 3000 && t < 6000
+          ? [
+              {
+                ...painter,
+                name: 'passer',
+                shirt: BLUE,
+                z: 1.8,
+                x: -1.6 + ((t - 3000) / 3000) * 3.2,
+                handUp: true,
+              },
+            ]
+          : []),
+      ];
+      const bodies = seen(people).map((p) => {
+        const d = bodyOf(p, t, random);
+        if (p.name === 'passer') passing++;
+        // Both hold a hand out to the side, as painters do.
+        const wrist = { ...d.landmarks[16]!, x: d.landmarks[12]!.x - 0.06, y: d.landmarks[12]!.y };
+        return { ...d, landmarks: d.landmarks.map((l, i) => (i === 16 ? wrist : l)) };
+      });
+      deliver({ detections: bodies, timestampMs: t, inferenceMs: 20 });
+      return tracking.tick(t);
+    }).filter((l) => l.length > 3);
+    expect(passing).toBeGreaterThan(20);
+    expect([...ids].filter(Boolean)).toEqual(['p1']);
+    expect(lines.length).toBeGreaterThan(0);
+    // The painter's hand never moved, so nothing on the canvas may be longer than a dot.
+    expect(Math.max(...lines.map(long))).toBeLessThan(0.6);
   });
 });
