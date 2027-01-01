@@ -12,7 +12,7 @@ use Site\View;
     <?php foreach ($list as $g): $on = $g['enabled'] && $g['status'] !== 'retired'; ?>
       <tr<?= $on ? '' : ' class="off"' ?>>
         <td data-label="Place" class="n"><?= $g['order'] ?></td>
-        <td class="who"><a href="<?= View::h(View::link('game', ['id' => $g['id']])) ?>"><?= View::h($g['name']) ?></a><?= $g['status'] === 'released' ? '' : '<em class="tag">' . Catalogue::STATES[$g['status']] . '</em>' ?><?= $g['early'] ? '<em class="tag">Early access</em>' : '' ?></td>
+        <td class="who"><a href="<?= View::h(View::link('game', ['id' => $g['id']])) ?>"><?= View::h($g['name']) ?></a><?= $g['status'] === 'released' ? '' : '<em class="tag">' . Catalogue::STATES[$g['status']] . '</em>' ?> <?= $g['early'] ? '<em class="tag">Early access</em>' : '' ?></td>
         <td data-label="On"><?= $g['enabled'] ? 'On' : 'Off' ?></td>
         <td data-label="Marked"><?= Catalogue::ACCESS[$g['access']] ?></td>
         <td data-label="Devices"><?= $g['devices'] === [] ? 'All' : View::h(Games::kinds($g['devices'])) ?></td>
