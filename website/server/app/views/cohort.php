@@ -77,7 +77,7 @@ $states = ['now' => 'Counts now', 'later' => 'Begins later', 'over' => 'Over', '
         <tbody>
           <?php foreach ($members as $m): ?>
             <tr>
-              <td class="who"><b><?= View::h($names ? ($m['name'] !== '' ? $m['name'] : $m['email']) : $m['public_id']) ?></b><?= $names && $m['name'] !== '' ? '<span>' . View::h($m['email']) . '</span>' : '' ?></td>
+              <td class="who"><?= $names ? '<a href="' . View::h(View::link('customer', ['id' => $m['id']])) . '">' . View::h($m['name'] !== '' ? $m['name'] : $m['email']) . '</a>' : '<b>' . View::h($m['public_id']) . '</b>' ?><?= $names && $m['name'] !== '' ? '<span>' . View::h($m['email']) . '</span>' : '' ?></td>
               <td data-label="Account since"><?= View::ago($m['since']) ?></td>
               <td data-label="Came in"><?= $m['source'] === 'rule' ? 'By the rule' : 'By hand' ?></td>
               <td><form method="post" action="<?= View::h($page) ?>"><?= $hidden('cohort-remove') ?><input type="hidden" name="customer" value="<?= View::h($m['public_id']) ?>"><button class="button quiet" type="submit">Take out</button></form></td>

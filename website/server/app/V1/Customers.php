@@ -160,9 +160,9 @@ final class Customers
     }
 
     /** @param array<string,mixed> $by */
-    public static function restore(int $id, array $by): void
+    public static function restore(int $id, array $by, string $why = ''): void
     {
-        self::pause($id, 'active', '', $by);
+        self::pause($id, 'active', mb_substr(Text::line($why), 0, 200), $by);
     }
 
     /** @param array<string,mixed> $by */
@@ -176,7 +176,7 @@ final class Customers
             $off = $status === 'suspended';
             Db::run(
                 'UPDATE customers SET status = ?, status_why = ?, access_version = access_version + 1, updated_at = ? WHERE id = ?',
-                [$status, $why, Db::now(), $id],
+                [$status, $off ? $why : '', Db::now(), $id],
             );
             if ($off) {
                 Sessions::endAll($id, null, 'suspended');
@@ -188,12 +188,22 @@ final class Customers
     }
 
     /** Signs them out everywhere, for somebody who lost a device and writes to the team. @param array<string,mixed> $by */
-    public static function endSessions(int $id, array $by): void
+    public static function endSessions(int $id, array $by, string $why = ''): void
     {
         $customer = self::find($id);
         Sessions::endAll($id);
         Events::add($id, 'signed_out_all', 'Signed out on all devices by our team');
-        Audit::add($by, 'signed a customer out everywhere', 'customer ' . $customer['public_id']);
+        Audit::add($by, 'signed a customer out everywhere', 'customer ' . $customer['public_id'], $why);
+    }
+
+    /** Ends its sessions and takes it off the list. The same installation can sign in again, with a new proof. @param array<string,mixed> $device its row */
+    public static function dropDevice(array $device, string $byWhom = ''): void
+    {
+        Db::together(static function () use ($device, $byWhom): void {
+            Db::update('customer_devices', (int) $device['id'], ['revoked_at' => Db::now()]);
+            Sessions::endDevice((int) $device['id']);
+            Events::add((int) $device['customer_id'], 'device_removed', "A device was signed out and removed$byWhom" . ($device['name'] !== '' ? ': ' . $device['name'] : ''));
+        });
     }
 
     /**

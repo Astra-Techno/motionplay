@@ -147,17 +147,13 @@ final class Account
         return ['device' => self::device(['name' => $name] + $d)];
     }
 
-    /** Ends its sessions. The same installation can sign in again, with a new proof. @return array<string,mixed> */
+    /** @return array<string,mixed> */
     private static function dropDevice(string $id): array
     {
         Caller::body();
         $d = self::ownDevice($id);
         $current = self::device($d)['current'];
-        Db::together(static function () use ($d): void {
-            Db::update('customer_devices', (int) $d['id'], ['revoked_at' => Db::now()]);
-            Sessions::endDevice((int) $d['id']);
-            Events::add((int) $d['customer_id'], 'device_removed', 'A device was signed out and removed' . ($d['name'] !== '' ? ': ' . $d['name'] : ''));
-        });
+        Customers::dropDevice($d);
         if ($current && Caller::$client !== 'app') {
             Cookies::drop();
         }

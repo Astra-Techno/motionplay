@@ -52,15 +52,15 @@ final class Grants
                 'made_by' => $user['id'] ?? null, 'starts_at' => $starts, 'ends_at' => $ends, 'created_at' => Db::now(),
             ]);
             self::raise($to);
-            Audit::add($user, 'gave access', $about, "grant $id: $kind, $type" . ($resource !== '' ? " $resource" : '') . ", from $starts" . ($ends === null ? ', no end' : " to $ends"));
+            Audit::add($user, 'gave access', $about, "grant $id: $kind, $type" . ($resource !== '' ? " $resource" : '') . ", from $starts" . ($ends === null ? ', no end' : " to $ends") . ($text('note') === '' ? '' : '. ' . $text('note')));
             return $id;
         });
     }
 
     /** @param array<string,mixed> $user */
-    public static function revoke(int $id, array $user): void
+    public static function revoke(int $id, array $user, string $why = ''): void
     {
-        Db::together(static function () use ($id, $user): void {
+        Db::together(static function () use ($id, $user, $why): void {
             $g = Db::row('SELECT * FROM grants WHERE id = ? FOR UPDATE', [$id]) ?? throw new Refused(404, 'There is no such grant.');
             if ($g['revoked_at'] !== null) {
                 return;
@@ -68,7 +68,7 @@ final class Grants
             $to = $g['customer_id'] !== null ? ['customer' => (int) $g['customer_id']] : ['cohort' => (int) $g['cohort_id']];
             Db::update('grants', $id, ['revoked_at' => Db::now()]);
             self::raise($to);
-            Audit::add($user, 'took access back', self::about($to), "grant $id: {$g['kind']}, {$g['resource_type']} {$g['resource_id']}");
+            Audit::add($user, 'took access back', self::about($to), "grant $id: {$g['kind']}, {$g['resource_type']} {$g['resource_id']}" . ($why === '' ? '' : ". $why"));
         });
     }
 

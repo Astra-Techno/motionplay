@@ -61,27 +61,33 @@ final class Entitlements
         return Decide::feature(self::facts($customer), $feature)['allowed'];
     }
 
-    /** With the reason, in the caller's language. @param array<string,mixed>|int|null $customer @return array<string,mixed> */
-    public static function getAccessDecision(array|int|null $customer, string $resource, string $type = 'game', ?string $lang = null): array
+    /**
+     * With the reason, in the caller's language.
+     * @param array<string,mixed>|int|null $customer
+     * @param array{version:?string,device:string}|null $app another device than the one that asks
+     * @return array<string,mixed>
+     */
+    public static function getAccessDecision(array|int|null $customer, string $resource, string $type = 'game', ?string $lang = null, ?array $app = null): array
     {
-        $facts = self::facts($customer);
+        $facts = self::facts($customer, $app);
         return Decide::inWords($type === 'feature' ? Decide::feature($facts, $resource) : Decide::game($facts, $resource), $lang ?? Caller::$lang);
     }
 
     /**
      * Everything at once, as `GET /entitlements` gives it, without the document.
      * @param array<string,mixed>|int|null $customer
+     * @param array{version:?string,device:string}|null $app another device than the one that asks
      * @return array{version:string,plan:array{code:string,name:string}|null,games:array<string,array<string,mixed>>,features:array<string,array<string,mixed>>}
      */
-    public static function getEffectiveEntitlements(array|int|null $customer, ?string $lang = null): array
+    public static function getEffectiveEntitlements(array|int|null $customer, ?string $lang = null, ?array $app = null): array
     {
-        $facts = self::facts($customer);
+        $facts = self::facts($customer, $app);
         [$games, $features] = [[], []];
         foreach (array_keys($facts['games']) as $id) {
-            $games[$id] = self::getAccessDecision($customer, $id, 'game', $lang);
+            $games[$id] = self::getAccessDecision($customer, $id, 'game', $lang, $app);
         }
         foreach (self::FEATURES as $name) {
-            $features[$name] = self::getAccessDecision($customer, $name, 'feature', $lang);
+            $features[$name] = self::getAccessDecision($customer, $name, 'feature', $lang, $app);
         }
         $plan = $facts['who']['signedIn'] ? Plans::current((int) (is_array($customer) ? $customer['id'] : $customer)) : null;
         $all = ['plan' => $plan === null ? null : ['code' => $plan['code'], 'name' => $plan['name']], 'games' => $games, 'features' => $features];

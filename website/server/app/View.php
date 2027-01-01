@@ -150,8 +150,8 @@ final class View
         return "$out</tbody></table>";
     }
 
-    /** @param array<string,mixed> $q */
-    public static function pages(string $p, array $q, int $page, int $total, int $size): string
+    /** @param array<string,mixed> $q @param array{0:string,1:string} $words back and on */
+    public static function pages(string $p, array $q, int $page, int $total, int $size, array $words = ['Newer', 'Older']): string
     {
         $last = max(1, (int) ceil($total / $size));
         if ($last === 1) {
@@ -160,8 +160,8 @@ final class View
         $go = static fn(int $n, string $w, bool $on) => $on
             ? '<a class="button quiet" href="' . self::h(self::link($p, ['n' => $n] + $q)) . "\">$w</a>"
             : "<span class=\"button quiet off\" aria-hidden=\"true\">$w</span>";
-        return '<nav class="pages" aria-label="Pages">' . $go($page - 1, 'Newer', $page > 1)
-            . "<span>Page $page of $last</span>" . $go($page + 1, 'Older', $page < $last) . '</nav>';
+        return '<nav class="pages" aria-label="Pages">' . $go($page - 1, $words[0], $page > 1)
+            . "<span>Page $page of $last</span>" . $go($page + 1, $words[1], $page < $last) . '</nav>';
     }
 
     /** A file of the dashboard, asked for again after an update. */

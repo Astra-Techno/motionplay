@@ -196,7 +196,7 @@ final class Cohorts
     public static function members(int $id, int $from = 0, int $most = 25): array
     {
         return Db::rows(
-            'SELECT c.public_id, c.email, c.name, c.created_at AS since, m.source, m.created_at FROM cohort_members m JOIN customers c ON c.id = m.customer_id WHERE m.cohort_id = ? ORDER BY m.created_at DESC, c.id DESC LIMIT ? OFFSET ?',
+            'SELECT c.id, c.public_id, c.email, c.name, c.created_at AS since, m.source, m.created_at FROM cohort_members m JOIN customers c ON c.id = m.customer_id WHERE m.cohort_id = ? ORDER BY m.created_at DESC, c.id DESC LIMIT ? OFFSET ?',
             [$id, $most, $from],
         );
     }

@@ -17,4 +17,5 @@
   <symbol fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" id="switch" viewBox="0 0 24 24"><rect x="2.500" y="7" width="19" height="10" rx="5"/><circle cx="16.500" cy="12" r="2.200"/></symbol>
   <symbol fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" id="chart" viewBox="0 0 24 24"><path d="M4 4v16h16M8 15l4-5 3 3 5-7"/></symbol>
   <symbol fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" id="bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4"/></symbol>
+  <symbol fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" id="account" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM14 10h4M14 14h4M5.5 16c.3-1.7 1.4-2.5 3-2.5s2.7.8 3 2.5"/><circle cx="8.5" cy="10" r="1.7"/></symbol>
 </svg>

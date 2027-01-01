@@ -147,7 +147,7 @@ final class Admin
         if ($needs !== '' && !Auth::may(self::$user, $needs)) {
             throw new Refused(403, 'Your role does not include this page. Ask an owner.');
         }
-        if (self::wantsStep($needs) && !self::stepped()) {
+        if (self::wantsStep($needs) && !self::stepped(self::$user)) {
             self::go('step', ['to' => $p, 'id' => filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT) ?: null]);
             return;
         }
@@ -186,7 +186,7 @@ final class Admin
             Audit::add(self::$user, 'refused', $do);
             throw new Refused(403, 'Your role does not include this. Ask an owner.');
         }
-        if (self::wantsStep($needs) && !self::stepped()) {
+        if (self::wantsStep($needs) && !self::stepped(self::$user)) {
             self::go('step', ['to' => $p]);
             return;
         }
@@ -254,10 +254,10 @@ final class Admin
         return in_array($needs, self::STEP, true) || ($needs === 'people' && Desk\Step::isOn((int) self::$user['id']));
     }
 
-    /** The second step was done in this session, or the owner of the hosting has switched it off in config.php. */
-    private static function stepped(): bool
+    /** The second step was done in this session, or the owner of the hosting has switched it off in config.php. @param array<string,mixed> $user */
+    public static function stepped(array $user): bool
     {
-        return !Config::get('accounts.two_step', true) || (class_exists(Desk\Step::class) && Desk\Step::done(self::$user));
+        return !Config::get('accounts.two_step', true) || (class_exists(Desk\Step::class) && Desk\Step::done($user));
     }
 
     private static function checkForm(string $token): void

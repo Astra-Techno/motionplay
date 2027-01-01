@@ -113,7 +113,7 @@ final class Games
     }
 
     /** The end of a day in the owner's own time, as the contract writes times; '' is none. */
-    private static function dayEnd(string $day): ?string
+    public static function dayEnd(string $day): ?string
     {
         return $day === '' ? null : Id::time(Leads::utc(Leads::day($day) ?? throw new Refused(422, 'That is no date.'), 1));
     }

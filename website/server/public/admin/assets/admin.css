@@ -1407,3 +1407,21 @@ main > .effect {
 :disabled + span {
   color: var(--quiet);
 }
+
+/* One customer: what the team may do stands first, each behind its own line. */
+.deeds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 14px 26px;
+  align-items: start;
+  padding: 18px 20px;
+  background: #fff;
+  border-top: 2px solid var(--ink);
+}
+.deeds > p {
+  grid-column: 1 / -1;
+}
+.list details > form:not(.line) {
+  gap: 10px;
+  min-width: min(100%, 230px);
+}
