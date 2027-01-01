@@ -73,6 +73,52 @@ test('the settings are remembered and reachable with a remote', async ({ page })
   await expect(page.getByTestId('home')).toBeVisible();
 });
 
+test('one language for the words and for Moti, in every game, and the camera row', async ({
+  page,
+}) => {
+  await page.goto('/settings#camera');
+  await expect(page.getByRole('link', { name: 'Choose a camera' })).toBeFocused();
+  await expect(page.getByTestId('language-note')).toContainText('Not chosen yet');
+  await page.getByTestId('language-ta').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ta');
+  await page.goto('/');
+  await expect(page.getByTestId('play-button')).toContainText('விளையாடு');
+  // A game's own button changes the same setting.
+  await page.goto('/play/brain-jump?source=keyboard&renderer=webgl&graphics=tv');
+  await page.getByTestId('bj-language').click({ timeout: 60_000 });
+  await page.goto('/settings');
+  await expect(page.getByTestId('language-en')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('"Forget all players" asks twice and leaves no name behind', async ({ page }) => {
+  await page.goto('/settings');
+  await page.evaluate(() => {
+    const at = Date.now();
+    const wear = { shirt: 0, number: 1 };
+    const anu = { name: 'Anu', rally: 4, score: 40, rounds: 1, at, wear };
+    localStorage.setItem('wallvolley.turns.v1', JSON.stringify({ players: [anu], current: 'Anu' }));
+    localStorage.setItem(
+      'skybound.party.v1',
+      JSON.stringify({
+        entries: [{ id: 1, name: 'Anu', score: 9, metres: 9, coins: 1, at, photo: 1 }],
+        rounds: 1,
+        feedbackUrl: '',
+        nextId: 2,
+        photos: true,
+      }),
+    );
+    localStorage.setItem('skybound.party.photos.v1', '{"1":"data:image/jpeg;base64,AAAA"}');
+  });
+  const kept = () => page.evaluate(() => JSON.stringify({ ...localStorage }));
+  await page.reload();
+  await page.getByTestId('forget-players').click();
+  expect(await kept()).toContain('Anu');
+  await page.getByTestId('forget-players').click();
+  await expect(page.getByTestId('forget-players')).toContainText('forgotten');
+  expect(await kept()).not.toMatch(/Anu|base64/);
+});
+
 test('unknown route shows not found with a way home', async ({ page }) => {
   await page.goto('/nope');
   await expect(page.getByTestId('not-found')).toBeVisible();

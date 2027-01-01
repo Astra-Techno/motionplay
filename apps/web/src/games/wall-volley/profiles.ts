@@ -72,6 +72,12 @@ export function saveProfiles(storage: Store, all: Profiles): void {
   }
 }
 
+/** Only what is known about the player who gave no name. */
+export const nameless = (all: Profiles): Profiles => {
+  const one = all[keyOf('')];
+  return one ? { [keyOf('')]: one } : {};
+};
+
 export const profileOf = (all: Profiles, name: string): Profile =>
   all[keyOf(name)] ?? { fit: null, moves: [], pace: firstPace, at: 0 };
 export const fitOf = (all: Profiles, name: string): Fit => profileOf(all, name).fit ?? usualFit;

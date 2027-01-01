@@ -7,6 +7,7 @@
 import type { Voice } from '../input/voice';
 import type { PlayingClip } from './clip';
 import type { Said } from './announcer';
+import { speaks, spoken } from './hush';
 import {
   localeOf,
   saidText,
@@ -107,6 +108,7 @@ export function createVoiceBox<K extends string>(o: VoiceBoxOptions<K>) {
     if (chosen === 'off') return;
     const mine = run;
     talking = !o.muted();
+    speaks(stop);
     const language = status(chosen) === 'english' ? 'en' : chosen;
     for (const part of plan(said, language)) {
       const quiet = o.muted(); // the sound may be switched off in the middle
@@ -137,12 +139,14 @@ export function createVoiceBox<K extends string>(o: VoiceBoxOptions<K>) {
       stopClip = null;
     }
     talking = false;
+    spoken(stop);
     o.speaking?.(null);
   }
 
   function halt(device: boolean): void {
     run++;
     talking = false;
+    spoken(stop);
     stopClip?.();
     stopClip = null;
     endWait?.();

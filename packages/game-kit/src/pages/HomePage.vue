@@ -14,7 +14,9 @@ import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { gameRoute, keyboardOffered, setupRoute } from '../input/cameraSource';
 import { isNativeApp } from '../input/nativeApp';
+import { returnIn } from '../exhibition/showReturn';
 import { exhibition } from '../exhibition/store';
+import { t } from '../i18n';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
 
@@ -124,7 +126,13 @@ onBeforeUnmount(() => {
         to="/exhibition"
         data-testid="exhibition-link"
       >
-        {{ exhibition.on ? 'Exhibition is on' : 'Exhibition' }}
+        {{
+          !exhibition.on
+            ? 'Exhibition'
+            : returnIn === null
+              ? 'Exhibition is on'
+              : `The show goes on in ${returnIn} s`
+        }}
       </RouterLink>
       <RouterLink
         class="chip"
@@ -132,7 +140,7 @@ onBeforeUnmount(() => {
         data-testid="settings-link"
         :data-row-here="newVersion ? undefined : ''"
       >
-        Settings
+        {{ t('menu.settings') }}
       </RouterLink>
       <RouterLink
         v-if="newVersion"
@@ -161,7 +169,7 @@ onBeforeUnmount(() => {
           data-row-here
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
-          Play
+          {{ t('home.play') }}
         </RouterLink>
         <RouterLink
           v-if="quick && otherControls"
@@ -169,10 +177,10 @@ onBeforeUnmount(() => {
           :to="setupRoute(chosen.id, true)"
           data-testid="other-camera"
         >
-          {{ withKeyboard ? 'Camera or keyboard' : 'Change camera' }}
+          {{ t(withKeyboard ? 'home.controls' : 'menu.changeCamera') }}
         </RouterLink>
         <div v-if="recent.length" class="recents">
-          <span class="recent-label" aria-hidden="true">Played last</span>
+          <span class="recent-label" aria-hidden="true">{{ t('home.recent') }}</span>
           <RouterLink
             v-for="g in recent"
             :key="g.id"
@@ -196,7 +204,7 @@ onBeforeUnmount(() => {
         :style="{ '--n': s.games.length }"
         :data-testid="`shelf-${s.id}`"
       >
-        <h3>{{ s.label }}</h3>
+        <h3>{{ t(`home.${s.id}`) }}</h3>
         <div class="games">
           <RouterLink
             v-for="g in s.games"
@@ -276,7 +284,7 @@ onBeforeUnmount(() => {
 }
 .tagline {
   margin: 0 auto 0 0.6rem;
-  font-size: clamp(0.95rem, 1.3vw, 1.6rem);
+  font-size: max(0.95rem, 2.6vmin);
   opacity: 0.85;
 }
 .chip {
@@ -284,7 +292,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.5em;
   padding: 0.4em 1em 0.35em;
-  font-size: clamp(0.9rem, 1.2vw, 1.5rem);
+  font-size: max(0.9rem, 2.6vmin);
   font-weight: 700;
   color: var(--ink);
   text-decoration: none;
@@ -369,7 +377,7 @@ onBeforeUnmount(() => {
   margin-left: 1rem;
 }
 .recent-label {
-  font-size: clamp(0.85rem, 1.1vw, 1.4rem);
+  font-size: max(0.85rem, 2.6vmin);
   opacity: 0.85;
 }
 .recent {
@@ -402,7 +410,7 @@ onBeforeUnmount(() => {
 }
 .shelf h3 {
   margin: 0 0 0.5rem;
-  font-size: clamp(0.95rem, 1.25vw, 1.6rem);
+  font-size: max(0.95rem, 2.6vmin);
   font-weight: 700;
 }
 .games {
@@ -450,7 +458,7 @@ onBeforeUnmount(() => {
   outline-color: #fff;
 }
 .privacy {
-  font-size: clamp(0.8rem, 1vw, 1.2rem);
+  font-size: max(0.8rem, 2.6vmin);
   opacity: 0.85;
 }
 .rise {

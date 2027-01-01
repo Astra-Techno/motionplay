@@ -7,6 +7,7 @@ import { watch } from 'vue';
 import type { SessionPhase } from '@mp/motion-core';
 import { createBand, type Band } from './band';
 import type { PlayOptions, SoundFile, SoundName } from './types';
+import { readStored, writeStored } from '../store/storage';
 import { speakingNow } from '../voice/speaking';
 import smashUrl from '../../assets/sounds/smash.ogg?url';
 import winUrl from '../../assets/sounds/win.ogg?url';
@@ -69,21 +70,8 @@ export interface Sounds {
   dispose(): void;
 }
 
-export function readMuted(): boolean {
-  try {
-    return localStorage.getItem(MUTE_KEY) === '1';
-  } catch {
-    return false; // storage blocked
-  }
-}
-
-export function saveMuted(muted: boolean): void {
-  try {
-    localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
-  } catch {
-    /* blocked storage: remembering is optional */
-  }
-}
+export const readMuted = (): boolean => readStored(MUTE_KEY) === 1;
+export const saveMuted = (muted: boolean): void => void writeStored(MUTE_KEY, muted ? 1 : 0);
 
 export function createSounds(): Sounds {
   let muted = readMuted();

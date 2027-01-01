@@ -17,3 +17,4 @@ export { createVoiceBox, type VoiceBox, type VoiceBoxOptions, type VoiceStatus }
 export { createMoti, sharedVoice, type Moti } from './moti';
 export { mouthOpen, speakingNow } from './speaking';
 export { voiceSettings } from './settings';
+export { hushAll } from './hush';

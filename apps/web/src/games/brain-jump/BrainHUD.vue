@@ -311,14 +311,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
 </template>
 
 <style>
-/* The camera's picture stays clear of the title, as in the app. */
-[data-game='brain-jump'] .camera-sink.setup-preview {
-  inset: 0.75rem 0.75rem auto auto;
-  transform: none;
-  width: min(24vw, 36vh);
-  height: auto;
-  aspect-ratio: 4 / 3;
-}
 /* The kit's own timer and score are replaced by this overlay. */
 [data-game='brain-jump'] .round-time {
   display: none;

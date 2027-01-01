@@ -1,6 +1,14 @@
 /** Whose turn it is, shared by the game and its screens. Saved on this device only. */
 import { computed, reactive } from 'vue';
-import { loadProfiles, profileOf, saveProfiles, withProfile, type Profile } from './profiles';
+import {
+  fitDays,
+  loadProfiles,
+  nameless,
+  profileOf,
+  saveProfiles,
+  withProfile,
+  type Profile,
+} from './profiles';
 import { soloWear, type Wear } from './shirts';
 import { loadBattle, saveBattle, type Battle } from './teams';
 import {
@@ -10,6 +18,7 @@ import {
   finishTurn,
   join,
   loadTurns,
+  nightGapMs,
   noTurns,
   ranked,
   rename,
@@ -66,6 +75,26 @@ export function clearPlayers(): void {
   commit(noTurns);
   turnState.last = null;
   warm.clear();
+  // Their measured limits stand under their names, so they go with them. Whoever plays here without
+  // a name stays measured.
+  profiles = nameless(profiles);
+  saveProfiles(storage(), profiles);
+}
+/** Everybody, also the one who plays without a name. */
+export function forgetPlayers(): void {
+  clearPlayers();
+  profiles = {};
+  saveProfiles(storage(), profiles);
+}
+/** The names of another evening go, and limits measured too long ago to be used. */
+export function tidyPlayers(now: number): void {
+  const last = Math.max(0, ...turnState.data.players.map((p) => p.at));
+  // An old list is left out when the game opens, but it lay in the storage until now.
+  commit(last && now - last > nightGapMs ? noTurns : turnState.data);
+  profiles = Object.fromEntries(
+    Object.entries(profiles).filter(([, p]) => now - p.at <= fitDays * 86_400_000),
+  );
+  saveProfiles(storage(), profiles);
 }
 
 // ---- How each player moves ('' without turns): their body check and ball speed.

@@ -1,6 +1,6 @@
 /** Starts a game app: menu, camera choice, phone camera page and one page per game. */
 import './zodConfig'; // must stay first
-import { createApp, defineComponent, h, nextTick } from 'vue';
+import { createApp, defineComponent, h, nextTick, watch } from 'vue';
 import {
   RouterView,
   createRouter,
@@ -13,7 +13,12 @@ import {
 import { diagLog, initRemoteLog } from './diag/remoteLog';
 import { isNativeApp } from './input/nativeApp';
 import { APP_INFO, type AppInfo } from './game/registry';
+import { watchForIdle } from './exhibition/showReturn';
+import { language } from './i18n';
+import { buildNumber } from './pages/rebuild';
+import { tidyPlayers } from './store/players';
 
+export { BRAND } from './brand';
 export { gamesFromFolders, type AppInfo } from './game/registry';
 export type { GameDefinition, GameEntry, GameInfo } from './game/types';
 
@@ -46,12 +51,22 @@ function addMenuTransitions(router: Router): void {
   });
 }
 
-/** A new page for every game, also when one game follows another at the same address pattern. */
+/**
+ * A new page for every game, also when one game follows another at the same address pattern, and
+ * when a game that failed is built again.
+ */
 const Root = defineComponent(() => {
   const route = useRoute();
   return () =>
-    h(RouterView, { key: route.name === 'game' ? `game-${String(route.params['id'])}` : 'page' });
+    h(RouterView, {
+      key:
+        route.name === 'game' ? `game-${String(route.params['id'])}-${buildNumber.value}` : 'page',
+    });
 });
+
+/** Names and photos of another evening go soon after the start, and while the app stays open. */
+const TIDY_FIRST_MS = 4_000;
+const TIDY_EVERY_MS = 30 * 60_000;
 
 export interface GameAppOptions extends AppInfo {
   /** Additional pages of the app. */
@@ -118,5 +133,10 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
     diagLog('nav_error', { message: err instanceof Error ? err.message : String(err) }),
   );
   void initRemoteLog(location.pathname.startsWith('/camera') ? 'phone' : 'desktop');
+  watchForIdle(router, options);
+  const tidy = (): void => void tidyPlayers(options.games, Date.now());
+  setTimeout(tidy, TIDY_FIRST_MS);
+  setInterval(tidy, TIDY_EVERY_MS);
+  watch(language, (now) => (document.documentElement.lang = now), { immediate: true });
   createApp(Root).provide(APP_INFO, options).use(router).mount(selector);
 }

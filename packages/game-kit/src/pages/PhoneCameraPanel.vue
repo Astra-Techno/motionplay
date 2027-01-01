@@ -102,7 +102,7 @@ onMounted(() => {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(1100px, 94vw);
+  width: min(max(1100px, 72vw), 94vw);
   max-height: 94vh;
   display: flex;
   gap: 1.6rem;
@@ -139,26 +139,26 @@ onMounted(() => {
 
 h2 {
   margin: 0 0 0.6rem;
-  font-size: 1.6rem;
+  font-size: max(1.6rem, 3.4vmin);
   line-height: 1.2;
 }
 
 ol {
   margin: 0 0 0.6rem;
-  padding-left: 1.4rem;
-  font-size: 1.2rem;
+  padding-left: 1.4em;
+  font-size: max(1.2rem, 2.6vmin);
   line-height: 1.45;
 }
 
 .alt {
   margin: 0 0 0.6rem;
-  font-size: 1rem;
+  font-size: max(1rem, 2.6vmin);
   opacity: 0.85;
 }
 
 .status {
   margin: 0 0 0.8rem;
-  font-size: 1.2rem;
+  font-size: max(1.2rem, 2.6vmin);
   font-weight: 700;
   color: var(--cyan);
 }

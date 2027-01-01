@@ -13,6 +13,8 @@ const FOCUSABLE =
 
 /** In a text box Up and Down leave it, Left and Right only from its ends (a remote has no Tab). */
 function staysInText(box: HTMLInputElement, key: string): boolean {
+  // A file picker or a tick box holds no text: the arrows leave it as they leave a button.
+  if (!/^(text|search|url|tel|email|number|password)$/.test(box.type)) return false;
   if (key === 'ArrowUp' || key === 'ArrowDown') return false;
   if (key === 'ArrowLeft') return box.selectionStart !== 0 || box.selectionEnd !== 0;
   if (key === 'ArrowRight') return box.selectionEnd !== box.value.length;

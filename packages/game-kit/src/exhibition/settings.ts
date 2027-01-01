@@ -4,12 +4,13 @@
  */
 import '../zodConfig';
 import { z } from 'zod';
+import { defaultStore, readStored, repaired, writeStored, type Store } from '../store/storage';
 
 export const EXHIBITION_KEY = 'motionplay.exhibition.v1';
 /** A logo is kept as a small picture inside the settings. */
 export const MAX_LOGO_CHARS = 400_000;
 
-const schema = z.object({
+export const exhibitionSchema = z.object({
   on: z.boolean().catch(false),
   eventName: z.string().max(60).catch(''),
   logo: z
@@ -31,7 +32,7 @@ const schema = z.object({
   showBest: z.boolean().catch(true),
 });
 
-export type ExhibitionSettings = z.infer<typeof schema>;
+export type ExhibitionSettings = z.infer<typeof exhibitionSchema>;
 
 export const defaultExhibition: ExhibitionSettings = Object.freeze({
   on: false,
@@ -45,40 +46,16 @@ export const defaultExhibition: ExhibitionSettings = Object.freeze({
   showBest: true,
 });
 
-export interface Store {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
+export { defaultStore, type Store };
 
-export function defaultStore(): Store | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null; // storage blocked
-  }
-}
-
-export function loadExhibition(store: Store | null = defaultStore()): ExhibitionSettings {
-  try {
-    const parsed = schema.safeParse(JSON.parse(store?.getItem(EXHIBITION_KEY) ?? '{}'));
-    return parsed.success ? parsed.data : defaultExhibition;
-  } catch {
-    return defaultExhibition;
-  }
-}
+export const loadExhibition = (store: Store | null = defaultStore()): ExhibitionSettings =>
+  repaired(exhibitionSchema, readStored(EXHIBITION_KEY, store) ?? {}, defaultExhibition);
 
 /** False when it could not be kept (for example a logo too big for the storage). */
-export function saveExhibition(
+export const saveExhibition = (
   settings: ExhibitionSettings,
   store: Store | null = defaultStore(),
-): boolean {
-  try {
-    store?.setItem(EXHIBITION_KEY, JSON.stringify(settings));
-    return store !== null;
-  } catch {
-    return false;
-  }
-}
+): boolean => writeStored(EXHIBITION_KEY, settings, store);
 
 /** The games in turn: the chosen ones this app has, or all of them. */
 export function rotationOf(

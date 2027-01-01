@@ -7,7 +7,10 @@ import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { rotationOf, type ExhibitionSettings } from '../exhibition/settings';
 import { changeExhibition, exhibition } from '../exhibition/store';
-import { clearTally, dayOf, loadTally } from '../exhibition/tally';
+import { dayOf, loadTally } from '../exhibition/tally';
+import { BRAND } from '../brand';
+import { forgetPlayers } from '../store/players';
+import { groupClock } from '../venue/playClock';
 import { useAppInfo } from '../game/registry';
 import { shelvesOf } from '../game/shelves';
 import { gameRoute, setupRoute } from '../input/cameraSource';
@@ -57,15 +60,25 @@ async function onLogo(e: Event): Promise<void> {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
-  const logo = await pictureToLogo(file);
-  if (logo) keep({ logo });
-  else trouble.value = 'This picture could not be read. Try a PNG or JPG file.';
+  const made = await pictureToLogo(file);
+  if ('logo' in made) keep({ logo: made.logo });
+  else
+    trouble.value =
+      made.problem === 'too_big'
+        ? 'This picture is too big to keep here. Try a smaller or simpler one.'
+        : 'This picture could not be read. Try a PNG or JPG file.';
 }
 
 function begin(): void {
+  groupClock().stop(); // whoever played last: a new show begins with a new group
   keep({ on: true });
   const first = rotation.value[0]!;
   void router.push(quick.value ? gameRoute(first, quick.value) : setupRoute(first));
+}
+
+function end(): void {
+  groupClock().stop();
+  keep({ on: false });
 }
 
 // ---- The day's numbers.
@@ -100,8 +113,8 @@ function clear(): void {
     sure.value = true;
     return;
   }
-  clearTally();
-  days.value = loadTally();
+  // The games' own boards too: a hall that shows two different bests trusts neither.
+  void forgetPlayers(info.games).then(() => (days.value = loadTally()));
   sure.value = false;
 }
 
@@ -149,7 +162,7 @@ onMounted(() => remote.focusPrimary());
             type="text"
             maxlength="60"
             autocomplete="off"
-            placeholder="MotionPlay"
+            :placeholder="BRAND.name"
             :value="exhibition.eventName"
             data-testid="event-name-input"
             @input="onName"
@@ -187,7 +200,7 @@ onMounted(() => remote.focusPrimary());
       <OptionRow
         v-model="sessionMinutes"
         label="Time for each group"
-        note="A round is never cut: the next group is asked in when it ends."
+        note="Only time really played counts, also over several games. A round is never cut: when it has ended and its result was shown, the next group is asked in."
         :options="[2, 3, 5, 10, 0].map(minutes)"
       />
       <OptionRow
@@ -247,7 +260,9 @@ onMounted(() => remote.focusPrimary());
       </p>
       <div class="value" data-row>
         <button type="button" data-testid="clear-numbers" @click="clear">
-          {{ sure ? 'Press again to clear every number' : 'Clear the numbers' }}
+          {{
+            sure ? 'Press again: every number and every board of the games' : 'Clear the numbers'
+          }}
         </button>
       </div>
     </div>
@@ -257,12 +272,7 @@ onMounted(() => remote.focusPrimary());
       <p v-else>Only numbers are kept, on this device: no names, no pictures.</p>
       <div class="value" data-row>
         <span data-testid="exhibition-camera">{{ camera.text }}</span>
-        <button
-          v-if="exhibition.on"
-          type="button"
-          data-testid="exhibition-stop"
-          @click="keep({ on: false })"
-        >
+        <button v-if="exhibition.on" type="button" data-testid="exhibition-stop" @click="end">
           Switch exhibition off
         </button>
         <button

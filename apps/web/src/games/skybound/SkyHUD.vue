@@ -311,7 +311,6 @@ const charge = computed(() =>
   background: #052125dd;
   border: 1px solid #fff5c575;
   color: #fff3c7;
-  top: 4vh;
 }
 /* The whole warning must fit above the strip, including on a 360p display. */
 [data-game='skybound'] .position-guide.strip .pg-track {
@@ -730,7 +729,7 @@ kbd {
   font-size: calc(1.35 * var(--u));
 }
 .loot {
-  right: calc(3.5vw + clamp(36px, 6.4vh, 68px));
+  right: 2vw;
   top: 3.5%;
   padding: calc(0.52 * var(--u)) calc(1.15 * var(--u)) calc(0.79 * var(--u));
   border: 1px solid #fff1bd50;

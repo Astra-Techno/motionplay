@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /** The strip under a game in a hall: the event, what a visitor does next, and today's best. */
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { SessionPhase } from '@mp/motion-core';
+import { BRAND } from '../brand';
+import { t } from '../i18n';
 import type { DirectorView } from './director';
 import { exhibition } from './store';
 
@@ -15,55 +17,95 @@ const props = defineProps<{
   held: boolean;
   best: readonly number[];
   place: number | null;
+  /** What the last round brought. */
+  score: number | null;
   scoreName: string;
   keyboard: boolean;
   /** The game is started from its own screens, with a hand. */
   handMenu?: boolean;
 }>();
+const emit = defineEmits<{ goOn: []; nextVisitor: [] }>();
 
-const PLACE = ['', 'Best of the day!', 'Second best today!', 'Third best today!'];
-const placeText = computed(() =>
-  props.place === null ? '' : (PLACE[props.place] ?? `Number ${props.place} today!`),
-);
-const say = computed(() => {
-  if (props.view.mode === 'goodbye') return 'Thank you for playing! Next player, please.';
-  if (props.view.resetIn !== null) return `Come back within ${props.view.resetIn} seconds`;
-  if (props.phase === 'finished' && placeText.value) return placeText.value;
-  if (props.phase === 'playing' || props.phase === 'countdown') return '';
-  if (props.present && props.hint) return props.hint;
-  if (props.handMenu)
-    return props.present
-      ? 'Move your hands to begin'
-      : 'Step in front of the camera and lift your hands';
-  if (props.keyboard) return 'Press Enter to play';
-  return props.present
-    ? 'Raise one hand high to play'
-    : 'Step in front of the camera and raise one hand';
+const PLACES = ['show.place1', 'show.place2', 'show.place3'] as const;
+const placeText = computed(() => {
+  if (props.place === null) return '';
+  const key = PLACES[props.place - 1];
+  return key ? t(key) : t('show.placeN', { place: props.place });
 });
+const say = computed(() => {
+  const { view, phase } = props;
+  const playing = phase === 'playing' || phase === 'countdown';
+  if (view.mode === 'goodbye') return t('show.thanksNext');
+  if (view.resetIn !== null) return t('show.comeBack', { seconds: view.resetIn });
+  if (view.closing) return playing || phase === 'paused' ? t('show.lastRound') : t('show.timeUp');
+  if (phase === 'finished' && placeText.value) return placeText.value;
+  if (playing) return '';
+  if (props.present && props.hint) return props.hint;
+  if (props.handMenu) return t(props.present ? 'show.moveHands' : 'show.liftHands');
+  if (props.keyboard) return t('show.enter');
+  return t(props.present ? 'show.hand' : 'show.step');
+});
+
+/** The organiser's screen covers the menu, so its own button has the remote at once. */
+const goOnButton = ref<HTMLButtonElement | null>(null);
+const takeFocus = (): void => void nextTick(() => goOnButton.value?.focus({ preventScroll: true }));
+watch(
+  () => props.held,
+  (held) => held && takeFocus(),
+  { immediate: true },
+);
+/** A tap beside the buttons takes the ring away; the next key of the remote must find it again. */
+function onFocusOut(e: FocusEvent): void {
+  if (props.held && !e.relatedTarget) takeFocus();
+}
 </script>
 
 <template>
   <aside class="show-strip" data-testid="show-strip" :data-mode="view.mode">
     <div class="event">
       <img v-if="exhibition.logo" :src="exhibition.logo" alt="" />
-      <strong data-testid="event-name">{{ exhibition.eventName || 'MotionPlay' }}</strong>
+      <strong data-testid="event-name">{{ exhibition.eventName || BRAND.name }}</strong>
     </div>
     <p class="say" role="status" data-testid="show-say">{{ say }}</p>
     <p v-if="exhibition.showBest && best.length" class="best" data-testid="show-best">
-      Today’s best <b>{{ best[0] }}</b> <small>{{ scoreName }}</small>
+      {{ t('show.best') }} <b>{{ best[0] }}</b> <small>{{ scoreName }}</small>
     </p>
   </aside>
   <section v-if="view.mode === 'goodbye' && !held" class="goodbye" data-testid="goodbye">
-    <h1>Thank you for playing!</h1>
+    <h1>{{ t('show.thanks') }}</h1>
+    <p v-if="score !== null" class="own" data-testid="own-score">
+      {{ t('show.yourScore') }} <b>{{ score }}</b> <small>{{ scoreName }}</small>
+    </p>
     <p v-if="placeText">{{ placeText }}</p>
-    <ol v-if="exhibition.showBest && best.length" aria-label="Today’s best scores">
+    <ol v-if="exhibition.showBest && best.length" :aria-label="t('show.bestScores')">
       <li v-for="(b, i) in best" :key="i" :class="{ mine: place === i + 1 }">{{ b }}</li>
     </ol>
-    <p>Next player, please step in.</p>
+    <p>{{ t('show.next') }}</p>
   </section>
-  <section v-if="held" class="goodbye held" role="alert" data-testid="show-held">
-    <h1>One moment, please</h1>
-    <p>The game is paused.</p>
+  <section
+    v-if="held"
+    class="goodbye held"
+    role="alertdialog"
+    :aria-label="t('show.held')"
+    data-testid="show-held"
+    @focusout="onFocusOut"
+  >
+    <h1>{{ t('show.held') }}</h1>
+    <p>{{ t('show.heldNote') }}</p>
+    <div class="held-buttons">
+      <button
+        ref="goOnButton"
+        type="button"
+        class="main"
+        data-testid="held-go-on"
+        @click="emit('goOn')"
+      >
+        {{ t('menu.goOn') }}
+      </button>
+      <button type="button" data-testid="held-next-visitor" @click="emit('nextVisitor')">
+        {{ t('menu.nextVisitor') }}
+      </button>
+    </div>
   </section>
 </template>
 
@@ -147,7 +189,35 @@ const say = computed(() => {
   color: #1c0b3d;
   background: #ffd23f;
 }
+.own b {
+  font: 800 1.9em / 1 var(--display);
+  color: #ffd23f;
+}
 .held {
   background: rgb(8 6 32 / 0.94);
+}
+.held-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2vw;
+  margin-top: 2vh;
+}
+.held button {
+  padding: 0.5em 1.4em 0.42em;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  background: rgb(255 255 255 / 0.16);
+  border: 0;
+  border-radius: 999px;
+}
+.held button.main {
+  color: #1c0b3d;
+  background: #ffd23f;
+}
+.held button:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 4px;
 }
 </style>

@@ -7,27 +7,16 @@ import type { BodyFrame, BodyState } from '@mp/motion-core';
 import { CameraWatch, describeProblem } from '../input/cameraHealth';
 import type { DiagnosticsView } from '../input/diagnostics';
 import { percentiles, type NativeLink } from '../input/nativeApp';
+import { readStored, writeStored } from '../store/storage';
 import { describeNumbers, trackingNumbers } from '../input/trackingNumbers';
 
 const SHOW_KEY = 'motionplay.trackingTest.v1';
 const KEEP = 60;
 
-function readShown(): boolean {
-  try {
-    return localStorage.getItem(SHOW_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export const trackingTestShown = ref(readShown());
+export const trackingTestShown = ref(readStored(SHOW_KEY) === 1);
 export function showTrackingTest(on: boolean): void {
   trackingTestShown.value = on;
-  try {
-    localStorage.setItem(SHOW_KEY, on ? '1' : '0');
-  } catch {
-    /* blocked storage: remembering is optional */
-  }
+  writeStored(SHOW_KEY, on ? 1 : 0);
 }
 
 /** `comparable`: the readings' capture times are on this device's clock. */

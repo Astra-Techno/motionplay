@@ -11,6 +11,15 @@ export default defineInfo({
   // Children wander off: the game waits, and goes on by itself when they are back.
   autoResume: true,
   order: 1.9,
+  players: {
+    keys: [
+      'wallvolley.turns.v1',
+      'wallvolley.profiles.v1',
+      'wallvolley.teams.v1',
+      'wallvolley.rally.v1',
+    ],
+    load: async () => (await import('./players')).default,
+  },
   cover,
   coverSmall,
 });
