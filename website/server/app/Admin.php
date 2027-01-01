@@ -35,6 +35,37 @@ final class Admin
         'tables' => 'The tables are up to date.', 'tested' => 'The test mail has gone out.', 'chosen' => 'Your password is set. Sign in now.',
     ];
 
+    /**
+     * The parts about players and games bring their own pages, actions and menu lines (app/Desk/).
+     * Each has the constants PAGES, ACTIONS, SAID and MENU like the lists here, and `data` and `run`.
+     */
+    public const PARTS = [
+        Desk\Players::class, Desk\Games::class, Desk\News::class, Desk\Figures::class, Desk\Step::class,
+    ];
+    /** These hold people's personal data or change every app at once: a second step at the sign-in is needed. */
+    private const STEP = ['customers', 'customers-change', 'games', 'app-settings', 'news', 'figures'];
+
+    /** @return array<string,mixed> one list of all parts that are there, such as PAGES */
+    public static function ofParts(string $list): array
+    {
+        $out = [];
+        foreach (self::PARTS as $part) {
+            $out += class_exists($part) ? constant("$part::$list") : [];
+        }
+        return $out;
+    }
+
+    /** The part that has this page or action. */
+    public static function partOf(string $list, string $name): ?string
+    {
+        foreach (self::PARTS as $part) {
+            if (class_exists($part) && isset(constant("$part::$list")[$name])) {
+                return $part;
+            }
+        }
+        return null;
+    }
+
     /** @var array<string,mixed> */
     private static array $user = [];
     private static ?string $problem = null;
@@ -110,9 +141,13 @@ final class Admin
 
     private static function show(string $p, int $status = 200): void
     {
-        $needs = self::PAGES[$p] ?? throw new Refused(404, 'There is no such page.');
+        $needs = (self::PAGES + self::ofParts('PAGES'))[$p] ?? throw new Refused(404, 'There is no such page.');
         if ($needs !== '' && !Auth::may(self::$user, $needs)) {
             throw new Refused(403, 'Your role does not include this page. Ask an owner.');
+        }
+        if (in_array($needs, self::STEP, true) && !self::stepped()) {
+            self::go('step', ['to' => $p]);
+            return;
         }
         if (Migrations::open() !== [] && $p !== 'account') {
             $p = 'tables';
@@ -132,7 +167,7 @@ final class Admin
             return;
         }
         echo View::page('layout', $with + [
-            'body' => $body, 'p' => $p, 'said' => self::SAID[is_string($_GET['said'] ?? null) ? $_GET['said'] : ''] ?? null,
+            'body' => $body, 'p' => $p, 'said' => (self::SAID + self::ofParts('SAID'))[is_string($_GET['said'] ?? null) ? $_GET['said'] : ''] ?? null,
         ]);
         if ($p === 'overview') {
             After::answer();
@@ -144,10 +179,14 @@ final class Admin
     {
         $do = is_string($_POST['do'] ?? null) ? $_POST['do'] : '';
         self::checkForm(self::$user['form_token']);
-        $needs = self::ACTIONS[$do] ?? throw new Refused(404, 'There is no such action.');
+        $needs = (self::ACTIONS + self::ofParts('ACTIONS'))[$do] ?? throw new Refused(404, 'There is no such action.');
         if ($needs !== '' && !Auth::may(self::$user, $needs)) {
             Audit::add(self::$user, 'refused', $do);
             throw new Refused(403, 'Your role does not include this. Ask an owner.');
+        }
+        if (in_array($needs, self::STEP, true) && !self::stepped()) {
+            self::go('step');
+            return;
         }
         try {
             Actions::run($do, self::$user, $_POST, $_GET);
@@ -202,6 +241,12 @@ final class Admin
         $said = self::SAID[is_string($_GET['said'] ?? null) ? $_GET['said'] : ''] ?? null;
         echo View::page('outside', ['p' => $p, 'problem' => self::$problem, 'said' => $said,
             'body' => View::page($p, ['problem' => self::$problem])]);
+    }
+
+    /** The second step was done in this session, or the owner of the hosting has switched it off in config.php. */
+    private static function stepped(): bool
+    {
+        return !Config::get('accounts.two_step', true) || (class_exists(Desk\Step::class) && Desk\Step::done(self::$user));
     }
 
     private static function checkForm(string $token): void

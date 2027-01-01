@@ -15,6 +15,10 @@ final class Actions
     {
         $id = (int) (is_scalar($in['id'] ?? null) ? $in['id'] : 0);
         $line = static fn(string $k): string => Text::line($in[$k] ?? '');
+        if ($part = Admin::partOf('ACTIONS', $do)) {
+            $part::run($do, $user, $in, $q);
+            return;
+        }
         switch ($do) {
             case 'sign-out':
                 Audit::add($user, 'signed out');

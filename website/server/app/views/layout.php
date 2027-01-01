@@ -12,7 +12,11 @@ $menu = [
     ['settings', 'Settings', 'sliders', 'settings'],
     ['audit', 'Activity log', 'list', 'audit'],
 ];
-$here = ['lead' => 'leads', 'demo' => 'demos', 'quote' => 'quotes'][$p] ?? $p;
+// Lines of the parts about players and games: [page, words, icon, right, page it belongs under].
+foreach (Site\Admin::ofParts('MENU') as $one) {
+    $menu[] = $one;
+}
+$here = ['lead' => 'leads', 'demo' => 'demos', 'quote' => 'quotes'][$p] ?? Site\Admin::ofParts('UNDER')[$p] ?? $p;
 $titles = array_column($menu, 1, 0) + ['account' => 'Your account', 'tables' => 'Update'];
 ?>
 <!doctype html>

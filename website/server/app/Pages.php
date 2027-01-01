@@ -11,6 +11,9 @@ final class Pages
     {
         $id = (int) (is_scalar($q['id'] ?? null) ? $q['id'] : 0);
         $n = max(1, (int) (is_scalar($q['n'] ?? null) ? $q['n'] : 1));
+        if ($part = Admin::partOf('PAGES', $p)) {
+            return $part::data($p, $q, $user);
+        }
         return match ($p) {
             'overview' => self::overview($q, $user),
             'leads' => self::leads($q, $user, $n),
