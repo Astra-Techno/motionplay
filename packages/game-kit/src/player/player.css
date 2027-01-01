@@ -22,3 +22,16 @@
   margin: 0.8rem auto 0;
   font-size: clamp(1.2rem, 2.2vw, 2.4rem);
 }
+/* A short screen (a phone on its side): the menu in two columns, so its last buttons stay in view. */
+@media (max-height: 480px) {
+  .hud-toggle + .hud:not(.collapsed):has(.player-button) {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: start;
+    max-height: calc(96vh - 3rem);
+    overflow-y: auto;
+  }
+  .hud-toggle + .hud > :is(.hud-details, [data-asked='true']) {
+    grid-column: 1 / -1;
+  }
+}
