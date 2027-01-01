@@ -172,12 +172,7 @@ export const en = {
   'studio.homeChip': 'Studio is open',
   // ---- The home screen.
   'home.play': 'Play',
-  'home.recent': 'Played last',
   'home.controls': 'Camera or keyboard',
-  'home.gaming': 'Gaming',
-  'home.learning': 'Learning',
-  'home.entertainment': 'Entertainment',
-  'home.relaxation': 'Relaxation & Recreation',
 } as const;
 
 export type TextKey = keyof typeof en;

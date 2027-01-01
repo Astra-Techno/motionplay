@@ -4,8 +4,12 @@ import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Brain Jump',
   category: 'learning',
+  shelves: ['learning', 'family'],
   description:
     'Moti asks in Tamil or English. Step to the right answer and raise your hand: numbers, English and Tamil letters, first words, shapes and puzzles.',
+  // No Tamil reader has checked it yet.
+  descriptionTa:
+    'மோத்தி தமிழிலோ ஆங்கிலத்திலோ கேட்கும். சரியான பதிலின் பக்கம் நகர்ந்து கையை உயர்த்துங்கள்: எண்கள், எழுத்துகள், சொற்கள், வடிவங்கள், புதிர்கள்.',
   // Moti copies the child, who may stand at a side board for as long as they like.
   dancing: true,
   autoResume: true,

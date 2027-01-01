@@ -161,10 +161,5 @@ export const ta: Readonly<Record<TextKey, string>> = {
   'studio.level.comfort': 'எளிதாக்கியது',
   'studio.homeChip': 'ஸ்டுடியோ திறந்திருக்கிறது',
   'home.play': 'விளையாடு',
-  'home.recent': 'கடைசியாக விளையாடியவை',
   'home.controls': 'கேமரா அல்லது விசைப்பலகை',
-  'home.gaming': 'விளையாட்டுகள்',
-  'home.learning': 'கற்றல்',
-  'home.entertainment': 'பொழுதுபோக்கு',
-  'home.relaxation': 'அமைதி',
 };

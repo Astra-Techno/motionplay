@@ -5,6 +5,7 @@ import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Motion Warriors',
   category: 'gaming',
+  shelves: ['quick', 'adventure'],
   description:
     'One-to-one fighting with your whole body: punch, block, duck and unleash your power. No controller, just you.',
   descriptionTa:

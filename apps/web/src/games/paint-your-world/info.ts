@@ -5,6 +5,7 @@ import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Paint Your World',
   category: 'relaxation',
+  shelves: ['creativity', 'relaxation', 'family'],
   description:
     'Transform your movements into breathtaking digital artwork. Paint with light, create galaxies, grow magical gardens and design beautiful patterns using only your hands.',
   descriptionTa:

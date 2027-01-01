@@ -1,0 +1,546 @@
+/* The launcher. Landscape: the kinds of games in a column, the chosen game and its shelf beside it. */
+.home {
+  --pad: max(3.6vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  /* The height of a game's card: the same on every shelf, so that nothing jumps. */
+  --card: 27vh;
+  --gap: clamp(0.6rem, 1.9vh, 1.6rem);
+  display: grid;
+  grid-template:
+    'top top' auto
+    'kinds stage' minmax(0, 1fr)
+    'privacy privacy' auto / clamp(12rem, 18.5vw, 24rem) minmax(0, 1fr);
+  gap: var(--gap) clamp(1.2rem, 2.6vw, 3.4rem);
+  height: 100%;
+  overflow: hidden;
+  padding: max(clamp(0.9rem, 3.2vh, 2.6rem), env(safe-area-inset-top)) var(--pad)
+    calc(max(clamp(0.5rem, 1.7vh, 1.4rem), env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
+  font-family: var(--text);
+  background: #0a0d20;
+}
+/* Clips the slightly enlarged covers, which would otherwise count as spilling and shrink the menu. */
+.covers {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+}
+/* Only opacity and transform move, which a TV's chip does without painting again. */
+.cover {
+  opacity: 0;
+  view-transition-name: none;
+  transition: opacity 0.45s ease;
+}
+.cover.shown {
+  opacity: 1;
+  animation: wander 26s ease-in-out infinite alternate;
+  view-transition-name: menu-backdrop;
+}
+/* A slow walk past the picture: it starts where it stands, so a new one never jumps. */
+@keyframes wander {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1) translate(-2.2%, 1.2%);
+  }
+}
+.still .cover.shown {
+  animation: none;
+}
+.menu-shade {
+  background:
+    linear-gradient(90deg, rgb(8 6 32 / 0.9) 0, rgb(8 6 32 / 0.72) 24%, transparent 66%),
+    linear-gradient(0deg, rgb(8 6 32 / 0.94) 0, rgb(8 6 32 / 0.55) 30%, transparent 56%),
+    linear-gradient(180deg, rgb(8 6 32 / 0.6) 0, transparent 18%);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: top;
+  gap: 0.5rem 0.9rem;
+  align-items: center;
+}
+.brand {
+  margin: 0;
+  font: 800 clamp(1.5rem, 2.5vw, 3.2rem) / 1.1 var(--display);
+  letter-spacing: -0.01em;
+}
+.tagline {
+  margin: 0;
+  font-size: var(--least);
+  opacity: 0.85;
+}
+.chips {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.6rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+.chip {
+  display: inline-flex;
+  gap: 0.5em;
+  align-items: center;
+  min-height: 2.5em;
+  padding: 0.3em 1em 0.25em;
+  font: 700 var(--least) / 1.2 var(--text);
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  background: rgb(8 6 32 / 0.66);
+  border: 0;
+  border-radius: 999px;
+  outline: 3px solid transparent;
+  outline-offset: 3px;
+}
+.chip.on {
+  color: #1c0b3d;
+  background: #ffd23f;
+}
+.who {
+  padding-left: 0.3em;
+}
+/* Its place is there before the picture is. */
+.face {
+  flex: none;
+  width: 1.9em;
+  height: 1.9em;
+  font-size: inherit;
+}
+.face :deep(svg) {
+  width: 100%;
+  height: 100%;
+}
+.camera i {
+  width: 0.62em;
+  height: 0.62em;
+  background: #9aa3c7;
+  border-radius: 50%;
+}
+.camera[data-mark='ready'] i {
+  background: #3ddc84;
+}
+.camera[data-mark='needed'] i {
+  background: #ff9d3c;
+}
+
+.kinds {
+  display: flex;
+  flex-direction: column;
+  grid-area: kinds;
+  gap: clamp(0.15rem, 0.7vh, 0.6rem);
+  justify-content: center;
+  min-height: 0;
+}
+.kinds > div {
+  display: grid;
+  flex: 0 1 8.4vh;
+  min-height: 0;
+}
+.kind {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  padding: 0 0.8em 0 0.7em;
+  font: 700 clamp(1rem, 2.9vh, 2.1rem) / 1.12 var(--text);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 0.9em;
+  outline: 3px solid transparent;
+  outline-offset: 1px;
+}
+.kind svg {
+  color: #b9c2ec;
+}
+.kind[aria-pressed='true'] {
+  color: #1c0b3d;
+  background: #ffd23f;
+}
+.kind[aria-pressed='true'] svg {
+  color: inherit;
+}
+
+.stage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-area: stage;
+  gap: clamp(0.8rem, 2.6vh, 2.2rem);
+  min-width: 0;
+}
+.chosen {
+  align-self: end;
+  min-width: 0;
+}
+.chosen h2 {
+  max-width: 11em;
+  margin: 0;
+  font: 800 clamp(2.4rem, min(5.9vw, 11vh), 8.2rem) / 0.96 var(--display);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  text-shadow: 0 0.06em 0.3em rgb(8 6 32 / 0.6);
+}
+.chosen p {
+  max-width: 31em;
+  margin: 0.7em 0 1.1em;
+  font-size: clamp(1.05rem, min(1.75vw, 3.2vh), 2.4rem);
+  line-height: 1.35;
+  text-wrap: pretty;
+  text-shadow: 0 0.05em 0.4em rgb(8 6 32 / 0.85);
+}
+.none {
+  align-self: center;
+  margin: 0;
+  font: 800 clamp(1.4rem, 2.6vw, 3.2rem) / 1.3 var(--display);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem 0.9rem;
+  align-items: center;
+}
+.play,
+.hardness,
+.actions .other,
+.go-on {
+  min-height: 9vh;
+}
+.play {
+  display: inline-flex;
+  gap: 0.45em;
+  align-items: center;
+  padding: 0.3em 1.4em 0.25em 1.1em;
+  font: 800 clamp(1.4rem, 2.1vw, 2.8rem) / 1.2 var(--display);
+  color: #1c0b3d;
+  text-decoration: none;
+  white-space: nowrap;
+  background: #ffd23f;
+  border-radius: 999px;
+  outline: 4px solid transparent;
+  outline-offset: 5px;
+  transition: transform 0.14s ease;
+}
+.play svg {
+  width: 1em;
+  fill: currentcolor;
+}
+.play:hover,
+.play:focus-visible {
+  transform: scale(1.05);
+}
+.play:active {
+  transform: scale(0.97);
+}
+.hardness {
+  display: inline-grid;
+  gap: 0;
+  align-content: center;
+  padding-inline: 1.3em;
+  text-align: left;
+}
+small {
+  font-size: var(--least);
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 0.85;
+}
+.go-on {
+  display: inline-flex;
+  gap: 0.7em;
+  align-items: center;
+  padding: 0.35em 1.1em 0.35em 0.35em;
+  font: 700 var(--least) / 1.2 var(--text);
+  color: var(--ink);
+  text-decoration: none;
+  background: rgb(8 6 32 / 0.66);
+  border-radius: 1em;
+  outline: 3px solid transparent;
+  outline-offset: 3px;
+}
+.go-on img {
+  flex: none;
+  width: auto;
+  height: 7.6vh;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.7em;
+}
+.go-on small {
+  display: block;
+  color: #ffd23f;
+  opacity: 1;
+}
+
+.shelf {
+  min-width: 0;
+  min-height: var(--card);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, calc(var(--card) * 16 / 9)));
+  gap: clamp(0.7rem, 1.2vw, 1.6rem);
+  height: var(--card);
+}
+.game {
+  position: relative;
+  overflow: hidden;
+  color: var(--ink);
+  text-decoration: none;
+  background: #26306b;
+  border-radius: 1.1rem;
+  outline: 4px solid transparent;
+  outline-offset: 4px;
+  transition: transform 0.18s ease;
+}
+.game img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 76% 50%; /* the hero, not the empty side */
+}
+.game strong {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 2.2em 0.75em 0.55em;
+  font-size: clamp(1rem, 1.5vw, 2rem);
+  font-weight: 700;
+  line-height: 1.12;
+  background: linear-gradient(transparent, rgb(8 6 32 / 0.9) 62%);
+}
+.game.picked {
+  outline-color: rgb(255 210 63 / 0.85);
+}
+.game:focus-visible {
+  transform: scale(1.05);
+}
+.chip:focus-visible,
+.play:focus-visible,
+.go-on:focus-visible,
+.kind:focus-visible,
+.game:focus-visible {
+  outline-color: #fff;
+}
+.privacy {
+  grid-area: privacy;
+  font-size: var(--least);
+  opacity: 0.8;
+}
+.rise {
+  animation: rise 0.28s ease-out backwards;
+}
+.late {
+  animation-delay: 0.05s;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem);
+  }
+}
+.still .rise {
+  animation: none;
+}
+
+/* Upright: the chosen game, the kinds in lines, then the cards, three to a line. */
+@media (orientation: portrait) {
+  .home {
+    --card: clamp(5rem, 13vh, 15rem);
+    grid-template:
+      'top' auto
+      'chosen' minmax(0, 1fr)
+      'kinds' auto
+      'shelf' auto
+      'privacy' auto / minmax(0, 1fr);
+  }
+  .menu-shade {
+    background: linear-gradient(
+      0deg,
+      rgb(8 6 32 / 0.95) 0,
+      rgb(8 6 32 / 0.72) 50%,
+      transparent 82%
+    );
+  }
+  .cover {
+    object-position: 78% 50%;
+  }
+  .chips {
+    justify-content: flex-start;
+  }
+  .stage {
+    display: contents;
+  }
+  .chosen {
+    grid-area: chosen;
+  }
+  .none {
+    grid-area: chosen;
+  }
+  .chosen h2 {
+    max-width: none;
+    font-size: min(12vw, 7vh);
+  }
+  .chosen p {
+    max-width: none;
+    margin: 0.5em 0 0.8em;
+    font-size: clamp(1rem, min(3.4vw, 2.4vh), 2.2rem);
+  }
+  .kinds {
+    flex-flow: row wrap;
+    justify-content: flex-start;
+  }
+  .kinds > div {
+    flex: none;
+  }
+  .kind {
+    min-height: 2.3em;
+    padding: 0.3em 0.85em 0.25em 0.6em;
+    font-size: clamp(0.9rem, min(3vw, 2.2vh), 1.8rem);
+    background: rgb(255 255 255 / 0.1);
+    border-radius: 999px;
+  }
+  .kind svg {
+    width: 1.25em;
+  }
+  .shelf {
+    grid-area: shelf;
+    min-height: calc(var(--card) * 2 + 0.6rem);
+  }
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: var(--card);
+    gap: 0.6rem;
+    align-content: start;
+    height: auto;
+  }
+  .play,
+  .hardness,
+  .actions .other,
+  .go-on {
+    min-height: clamp(2.75rem, 5.4vh, 6rem);
+  }
+  .go-on img {
+    height: clamp(2rem, 4.4vh, 5rem);
+  }
+}
+@media (orientation: portrait) and (max-width: 32rem) {
+  .home {
+    --gap: 0.6rem;
+  }
+  .tagline {
+    display: none;
+  }
+  .brand {
+    flex: 1 0 100%;
+  }
+  .chip {
+    min-height: 2.2em;
+    font-size: 0.9rem;
+  }
+  .chips,
+  .actions {
+    gap: 0.4rem;
+  }
+  .play {
+    font-size: 1.25rem;
+  }
+  .game {
+    border-radius: 0.8rem;
+  }
+  .game strong {
+    padding: 1.4em 0.5em 0.35em;
+    font-size: 0.85rem;
+  }
+  small,
+  .go-on,
+  .privacy {
+    font-size: 0.82rem;
+  }
+}
+/* A phone on its side: everything gets smaller, the order stays. */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .home {
+    --card: 25vh;
+    --gap: 0.35rem;
+    grid-template-columns: 10.5rem minmax(0, 1fr);
+    column-gap: 1rem;
+    padding-block: max(0.5rem, env(safe-area-inset-top))
+      calc(max(0.4rem, env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
+  }
+  .brand {
+    font-size: 1.3rem;
+  }
+  .tagline {
+    display: none;
+  }
+  .chip {
+    min-height: 2.1em;
+    font-size: 0.82rem;
+  }
+  .chips {
+    gap: 0.4rem;
+  }
+  .kind {
+    gap: 0.5em;
+    font-size: min(0.86rem, 3.6vh);
+  }
+  .kinds {
+    gap: 1px;
+  }
+  .stage {
+    gap: 0.6rem;
+  }
+  .chosen h2 {
+    max-width: none;
+    font-size: min(12.5vh, 5.6vw);
+  }
+  .chosen p {
+    max-width: 38rem;
+    margin: 0.35rem 0 0.55rem;
+    font-size: min(4.2vh, 1rem);
+    line-height: 1.28;
+  }
+  .actions {
+    gap: 0.5rem;
+  }
+  .play,
+  .hardness,
+  .actions .other,
+  .go-on {
+    min-height: 2.5rem;
+  }
+  .play {
+    font-size: min(6vh, 1.25rem);
+  }
+  .go-on img {
+    height: 2rem;
+  }
+  .game {
+    border-radius: 0.8rem;
+  }
+  .game strong {
+    padding: 1.4em 0.6em 0.3em;
+    font-size: 0.85rem;
+  }
+  small,
+  .go-on,
+  .privacy {
+    font-size: 0.74rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover,
+  .game,
+  .play {
+    transition: none;
+  }
+  .cover.shown,
+  .rise {
+    animation: none;
+  }
+}

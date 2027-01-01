@@ -1,111 +1,242 @@
 <script setup lang="ts">
 /**
- * The launcher: the chosen game fills the screen, all games on shelves by category below. Made for
- * a TV remote first (arrows and OK), and for touch and a mouse.
+ * The launcher, made for a sofa: the chosen game fills the screen, the kinds of games stand on the
+ * left and the games of one kind below, all on one page without scrolling. For a TV remote first
+ * (arrows and OK), and for touch, a mouse and a hand. No game's own code is loaded here.
  */
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  type Component,
+} from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAppInfo } from '../game/registry';
 import { recentGames } from '../game/recent';
-import { shelvesOf } from '../game/shelves';
+import { shelvesOf, type AnyShelf } from '../game/shelves';
 import type { GameEntry } from '../game/types';
 import { vFitScreen } from '../composables/fitScreen';
 import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { gameRoute, keyboardOffered, setupRoute } from '../input/cameraSource';
 import { isNativeApp } from '../input/nativeApp';
-import { accountsShown, lookForAccounts } from '../account/door';
+import { accountsShown } from '../account/door';
 import { returnIn } from '../exhibition/showReturn';
 import { exhibition, inStudio } from '../exhibition/store';
-import { t } from '../i18n';
+import { chosenLanguage, language, t } from '../i18n';
+import { playStyle } from '../player/style';
+import { easierCount } from '../profiles/core';
+import { currentPlayer, findPlayers, profiles } from '../profiles/store';
+import { easierName, levelName, w } from '../profiles/words';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
+import { desk } from '../venue/controller';
+import ShelfMark from './ShelfMark.vue';
+import { cameraWords, hw, shelfName } from './homeWords';
+import { useOffered } from './offered';
 
 /** Loaded only where there are accounts. */
 const HomeAccount = defineAsyncComponent(() => import('../account/HomeAccount.vue'));
+const AvatarPicture = defineAsyncComponent(() => import('../account/AvatarPicture.vue'));
+const EasierPanel = defineAsyncComponent(() => import('../profiles/EasierPanel.vue'));
+/**
+ * Parts of their own: today's challenges, and the switch for playing the menu by hand. Wherever such
+ * a file stands in the kit it is shown here; without it nothing is.
+ */
+const part = (found: Record<string, () => Promise<unknown>>): Component | null => {
+  const load = Object.values(found)[0] as (() => Promise<Component>) | undefined;
+  return load ? defineAsyncComponent(load) : null;
+};
+const HomeToday = part(import.meta.glob('../*/HomeToday.vue'));
+const HandsSwitch = part(import.meta.glob('../*/HandsSwitch.vue'));
 
-const { title, tagline, games } = useAppInfo();
-const shelves = shelvesOf(games);
-const inOrder = shelves.flatMap((s) => s.games);
+const { title, tagline, games: all } = useAppInfo();
+const games = useOffered(all);
 const { words: camera, quick } = useCameraState();
 /** The app has one camera and no keyboard: nothing to choose. */
 const otherControls = !isNativeApp();
 const withKeyboard = keyboardOffered();
 
-/** The game looked at last stays chosen when coming back from a game. */
+// What the last visitor played is not for the next one.
+const recent = computed(() => (exhibition.on ? [] : recentGames()));
+const shelves = computed(() =>
+  shelvesOf(games.value, {
+    recent: recent.value,
+    challenges: HomeToday !== null && !exhibition.on,
+  }),
+);
+
+/** The game and the shelf looked at last stay chosen when coming back from a game. */
 const LAST_KEY = 'motionplay.menuGame.v1';
-function readLast(): string | null {
+const SHELF_KEY = 'motionplay.menuShelf.v1';
+function read(key: string): string | null {
   try {
-    return sessionStorage.getItem(LAST_KEY);
+    return sessionStorage.getItem(key);
   } catch {
     return null; // storage blocked
   }
 }
-// What the last visitor played is not for the next one.
-const recent = (exhibition.on ? [] : recentGames())
-  .map((id) => games.find((g) => g.id === id))
-  .filter((g): g is GameEntry => !!g)
-  .slice(0, 3);
-const start =
-  [readLast(), recent[0]?.id, games.find((g) => g.featured)?.id, inOrder[0]?.id].find((id) =>
-    games.some((g) => g.id === id),
-  ) ?? '';
-const chosenId = ref(start);
-const chosen = computed(() => games.find((g) => g.id === chosenId.value));
+function keep(key: string, value: string): void {
+  try {
+    sessionStorage.setItem(key, value);
+  } catch {
+    /* remembering is optional */
+  }
+}
+const isOpen = (id: string | null | undefined): id is string =>
+  games.value.some((g) => g.id === id);
+const firstGame = (): string =>
+  [
+    read(LAST_KEY),
+    recent.value[0],
+    games.value.find((g) => g.featured)?.id,
+    shelves.value[0]?.games[0]?.id,
+  ].find(isOpen) ?? '';
+/** The shelf of before where the game is on it, else the first one that has it. */
+function shelfFor(id: string): AnyShelf {
+  const last = read(SHELF_KEY);
+  const has = shelves.value.filter((s) => s.games.some((g) => g.id === id));
+  return (
+    (has.find((s) => s.id === last) ?? has.find((s) => s.id !== 'recent') ?? has[0])?.id ?? 'quick'
+  );
+}
+const chosenId = ref(firstGame());
+const shelfId = ref<AnyShelf>(shelfFor(chosenId.value));
+const chosen = computed(() => games.value.find((g) => g.id === chosenId.value));
+const shelf = computed(
+  () => shelves.value.find((s) => s.id === shelfId.value) ?? shelves.value[0] ?? null,
+);
 const inTamil = computed(() =>
-  navigator.language.startsWith('ta') ? chosen.value?.descriptionTa : undefined,
+  language.value === 'ta' || (chosenLanguage.value === null && navigator.language.startsWith('ta'))
+    ? chosen.value?.descriptionTa
+    : undefined,
 );
 
 /** The big picture follows once the focus rests: a TV should not decode every one on the way. */
 const REST_MS = 140;
-const shownId = ref(start);
+const shownId = ref(chosenId.value);
 const before = ref('');
 let rest: ReturnType<typeof setTimeout> | null = null;
 /** Only the picture shown and the one it fades from are kept: each takes 8 MB on a TV. */
 const pictures = computed(() =>
-  games.filter((g) => g.cover && (g.id === shownId.value || g.id === before.value)),
+  games.value.filter((g) => g.cover && (g.id === shownId.value || g.id === before.value)),
+);
+/** Nothing moves for whoever asked for calm, on this device or for this player. */
+const still = computed(
+  () => playStyle.calmEffects || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+);
+const clip = computed(() =>
+  still.value ? undefined : games.value.find((g) => g.id === shownId.value)?.clip,
 );
 
 function choose(id: string): void {
   if (chosenId.value === id) return;
   chosenId.value = id;
-  try {
-    sessionStorage.setItem(LAST_KEY, id);
-  } catch {
-    /* remembering is optional */
-  }
+  keep(LAST_KEY, id);
   if (rest) clearTimeout(rest);
   rest = setTimeout(() => {
     before.value = shownId.value;
     shownId.value = id;
   }, REST_MS);
 }
+/** The game on the screen is always one of the shelf below it. */
+function show(id: AnyShelf): void {
+  shelfId.value = id;
+  keep(SHELF_KEY, id);
+  const on = shelf.value?.games ?? [];
+  if (on[0] && !on.some((g) => g.id === chosenId.value)) choose(on[0].id);
+}
+// A game was closed or opened while the menu stands there.
+watch(games, () => {
+  if (isOpen(chosenId.value)) return;
+  const id = firstGame();
+  if (id) {
+    choose(id);
+    shelfId.value = shelfFor(id);
+  } else chosenId.value = '';
+});
 
 /** Straight into the game when its camera is known; else the camera is chosen first. */
 const quickRoute = (g: GameEntry): string =>
   g.titleMenu ? `/play/${g.id}` : quick.value ? gameRoute(g.id, quick.value) : setupRoute(g.id);
 
+/** A game belongs to whoever has a session from the desk: this screen leads there. */
+const studioOpen = computed(inStudio);
+/** What to go on with: a studio's session that runs, or at home the game played last. */
+const goOn = computed(() => {
+  if (studioOpen.value) {
+    void desk().state.value; // the desk writes down what changes
+    const s = desk().session();
+    const g = games.value.find((x) => x.id === s?.games.at(-1));
+    if (!s || !g) return null;
+    const left = s.budgetMs === null ? null : Math.max(0, s.budgetMs - s.playedMs);
+    return {
+      game: g,
+      text: left === null ? hw('session') : hw('minutes', Math.ceil(left / 60_000)),
+    };
+  }
+  const g = games.value.find((x) => x.id === recent.value[0]);
+  return g && g.id !== chosenId.value ? { game: g, text: hw('again') } : null;
+});
+const playWords = computed(() =>
+  recent.value.includes(chosenId.value) ? hw('again') : t('home.play'),
+);
+
 /** Never in exhibition mode: visitors stand before this screen. */
 const update = useUpdate();
 const newVersion = computed(() => (exhibition.on ? null : updateNotice(update.value)));
 
-/** A game belongs to whoever has a session from the desk: this screen leads there. */
-const studioOpen = computed(inStudio);
+/** How hard, in a few words, for whoever plays now. */
+const easing = ref(false);
+const hardness = computed(() => {
+  const n = easierCount(playStyle);
+  const one = (['seated', 'slower', 'noJump', 'noSquat'] as const).find((e) => playStyle[e]);
+  return {
+    level: levelName(playStyle.level),
+    more: n ? (one ? easierName(one) : w('easier')) : '',
+  };
+});
+function closeEasing(): void {
+  easing.value = false;
+  void nextTick(() =>
+    root.value?.querySelector<HTMLElement>('[data-hardness]')?.focus({ preventScroll: true }),
+  );
+}
+
+/** On an upright screen the kinds stand in lines above the games, not in a column beside them. */
+const uprightNow = window.matchMedia('(orientation: portrait)');
+const upright = ref(uprightNow.matches);
+const turned = (): void => void (upright.value = uprightNow.matches);
 
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, { active: () => true, enterPresses: () => true });
+/** OK on a kind of games goes on to its games. */
+function enter(id: AnyShelf): void {
+  show(id);
+  void nextTick(() =>
+    root.value
+      ?.querySelector<HTMLElement>('.cards [data-row-here]')
+      ?.focus({ preventScroll: true }),
+  );
+}
 onMounted(() => {
   remote.focusPrimary();
   if (!exhibition.on) askUpdate('look');
-  void lookForAccounts();
+  void findPlayers();
+  uprightNow.addEventListener?.('change', turned);
 });
 onBeforeUnmount(() => {
   if (rest) clearTimeout(rest);
+  uprightNow.removeEventListener?.('change', turned);
 });
 </script>
 
 <template>
-  <main ref="root" v-fit-screen class="home menu-page" data-testid="home">
+  <main ref="root" v-fit-screen class="home menu-page" :class="{ still }" data-testid="home">
     <div class="covers" data-fit-ignore aria-hidden="true">
       <img
         v-for="g in pictures"
@@ -114,118 +245,187 @@ onBeforeUnmount(() => {
         :class="{ shown: g.id === shownId }"
         :src="g.cover"
         alt=""
+        decoding="async"
       />
+      <video
+        v-if="clip"
+        :key="clip"
+        class="menu-backdrop cover shown"
+        :src="clip"
+        muted
+        loop
+        autoplay
+        playsinline
+        data-testid="menu-clip"
+      ></video>
     </div>
     <div class="menu-shade" aria-hidden="true" data-fit-ignore></div>
 
     <header class="top" data-row>
       <h1 class="brand" data-testid="home-title">{{ title }}</h1>
-      <p class="tagline">{{ tagline }}</p>
-      <RouterLink
-        class="chip camera"
-        :data-mark="camera.mark"
-        to="/settings#camera"
-        data-testid="camera-state"
-      >
-        <i aria-hidden="true"></i>{{ camera.text }}
-      </RouterLink>
-      <RouterLink
-        class="chip"
-        :class="{ on: exhibition.on }"
-        :to="studioOpen ? '/desk' : '/exhibition'"
-        data-testid="exhibition-link"
-      >
-        {{
-          !exhibition.on
-            ? 'Exhibition'
-            : returnIn !== null
-              ? `The show goes on in ${returnIn} s`
-              : studioOpen
-                ? t('studio.homeChip')
-                : 'Exhibition is on'
-        }}
-      </RouterLink>
-      <RouterLink
-        class="chip"
-        to="/settings"
-        data-testid="settings-link"
-        :data-row-here="newVersion ? undefined : ''"
-      >
-        {{ t('menu.settings') }}
-      </RouterLink>
-      <RouterLink
-        v-if="newVersion"
-        class="chip on"
-        to="/update"
-        data-testid="update-link"
-        data-row-here
-      >
-        {{ newVersion }}
-      </RouterLink>
-      <HomeAccount v-if="accountsShown" :game="chosenId" :title="chosen?.title ?? ''" />
-    </header>
-
-    <section v-if="chosen" class="chosen" data-testid="chosen-game">
-      <div aria-live="polite">
-        <h2 :key="chosen.id" class="rise">{{ chosen.title }}</h2>
-        <p :key="`${chosen.id}-text`" class="rise late" :lang="inTamil ? 'ta' : undefined">
-          {{ inTamil ?? chosen.description }}
-        </p>
-      </div>
-      <div class="actions" data-row>
+      <p v-if="language === 'en'" class="tagline">{{ tagline }}</p>
+      <div class="chips">
+        <slot name="hands"><component :is="HandsSwitch" v-if="HandsSwitch" /></slot>
         <RouterLink
-          class="play"
-          :to="quickRoute(chosen)"
-          data-testid="play-button"
-          data-primary
+          v-if="!exhibition.on && !profiles.byAccount"
+          class="chip who"
+          to="/players"
+          :aria-label="`${w('title')} ${currentPlayer.name || w('guest')}`"
+          data-testid="player-chip"
+        >
+          <span class="face"><AvatarPicture :avatar="currentPlayer.avatar" /></span>
+          {{ currentPlayer.name || w('guest') }}
+        </RouterLink>
+        <HomeAccount v-if="accountsShown" :game="chosenId" :title="chosen?.title ?? ''" />
+        <RouterLink
+          class="chip camera"
+          :data-mark="camera.mark"
+          to="/settings#camera"
+          data-testid="camera-state"
+        >
+          <i aria-hidden="true"></i>{{ cameraWords(camera.text) }}
+        </RouterLink>
+        <RouterLink
+          class="chip"
+          :class="{ on: exhibition.on }"
+          :to="studioOpen ? '/desk' : '/exhibition'"
+          data-testid="exhibition-link"
+        >
+          {{
+            !exhibition.on
+              ? hw('exhibition')
+              : returnIn !== null
+                ? hw('showIn', returnIn)
+                : studioOpen
+                  ? t('studio.homeChip')
+                  : hw('exhibitionOn')
+          }}
+        </RouterLink>
+        <RouterLink
+          class="chip"
+          to="/settings"
+          data-testid="settings-link"
+          :data-row-here="newVersion ? undefined : ''"
+        >
+          {{ t('menu.settings') }}
+        </RouterLink>
+        <RouterLink
+          v-if="newVersion"
+          class="chip on"
+          to="/update"
+          data-testid="update-link"
           data-row-here
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
-          {{ t('home.play') }}
+          {{ newVersion }}
         </RouterLink>
-        <RouterLink
-          v-if="quick && otherControls"
-          class="chip other"
-          :to="setupRoute(chosen.id, true)"
-          data-testid="other-camera"
+      </div>
+    </header>
+
+    <nav
+      v-if="shelf"
+      class="kinds"
+      :aria-label="hw('kinds')"
+      :data-side="upright ? undefined : 'column'"
+      :data-row="upright ? '' : undefined"
+    >
+      <div v-for="s in shelves" :key="s.id" :data-row="upright ? undefined : ''">
+        <button
+          type="button"
+          class="kind"
+          :aria-pressed="s.id === shelf.id"
+          :data-side-here="s.id === shelf.id ? '' : undefined"
+          :data-row-here="s.id === shelf.id ? '' : undefined"
+          :data-testid="`kind-${s.id}`"
+          @focus="show(s.id)"
+          @click="enter(s.id)"
         >
-          {{ t(withKeyboard ? 'home.controls' : 'menu.changeCamera') }}
-        </RouterLink>
-        <div v-if="recent.length" class="recents">
-          <span class="recent-label" aria-hidden="true">{{ t('home.recent') }}</span>
+          <ShelfMark :id="s.id" /><span>{{ shelfName(s.id) }}</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="stage" :data-side="upright ? undefined : 'column'">
+      <section v-if="chosen" class="chosen" data-testid="chosen-game">
+        <div aria-live="polite">
+          <h2 :key="chosen.id" class="rise">{{ chosen.title }}</h2>
+          <p :key="`${chosen.id}-text`" class="rise late" :lang="inTamil ? 'ta' : undefined">
+            {{ inTamil ?? chosen.description }}
+          </p>
+        </div>
+        <div class="actions" data-row>
           <RouterLink
-            v-for="g in recent"
-            :key="g.id"
-            class="recent"
-            :to="quickRoute(g)"
-            :aria-label="`Play ${g.title} again`"
-            :data-testid="`recent-${g.id}`"
-            @click="choose(g.id)"
+            class="play"
+            :to="quickRoute(chosen)"
+            data-testid="play-button"
+            data-primary
+            data-row-here
           >
-            <img :src="g.coverSmall ?? g.cover" alt="" width="640" height="360" />
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
+            {{ playWords }}
+          </RouterLink>
+          <button
+            v-if="!exhibition.on"
+            type="button"
+            class="chip hardness"
+            data-hardness
+            data-testid="hardness"
+            @click="easing = true"
+          >
+            <small>{{ w('howHard') }}</small>
+            <span
+              >{{ hardness.level }}<template v-if="hardness.more"> · {{ hardness.more }}</template>
+            </span>
+          </button>
+          <RouterLink
+            v-if="quick && otherControls"
+            class="chip other"
+            :to="setupRoute(chosen.id, true)"
+            data-testid="other-camera"
+          >
+            {{ t(withKeyboard ? 'home.controls' : 'menu.changeCamera') }}
+          </RouterLink>
+          <RouterLink
+            v-if="goOn"
+            class="go-on"
+            :to="quickRoute(goOn.game)"
+            :data-game="goOn.game.id"
+            data-testid="go-on"
+            @click="choose(goOn.game.id)"
+          >
+            <img
+              :src="goOn.game.coverSmall ?? goOn.game.cover"
+              alt=""
+              width="640"
+              height="360"
+              decoding="async"
+            />
+            <span
+              ><small>{{ goOn.text }}</small
+              >{{ goOn.game.title }}</span
+            >
           </RouterLink>
         </div>
-      </div>
-    </section>
+      </section>
+      <p v-else class="none" data-testid="no-game">{{ hw('none') }}</p>
 
-    <nav class="shelves" aria-label="Games" data-row>
       <section
-        v-for="s in shelves"
-        :key="s.id"
+        v-if="shelf"
+        :key="shelf.id"
         class="shelf"
-        :style="{ '--n': s.games.length }"
-        :data-testid="`shelf-${s.id}`"
+        :aria-label="shelfName(shelf.id)"
+        :data-testid="`shelf-${shelf.id}`"
       >
-        <h3>{{ t(`home.${s.id}`) }}</h3>
-        <div class="games">
+        <component :is="HomeToday" v-if="shelf.id === 'challenges' && HomeToday" :games="games" />
+        <nav v-else class="cards" :style="{ '--n': shelf.games.length }" data-row>
           <RouterLink
-            v-for="g in s.games"
+            v-for="g in shelf.games"
             :key="g.id"
             class="game"
             :class="{ picked: g.id === chosenId }"
             :to="quickRoute(g)"
             :data-testid="`game-${g.id}`"
             :data-row-here="g.id === chosenId ? '' : undefined"
+            :data-side-here="g.id === chosenId ? '' : undefined"
             @focus="choose(g.id)"
             @pointerenter="choose(g.id)"
             @click="choose(g.id)"
@@ -236,415 +436,17 @@ onBeforeUnmount(() => {
               alt=""
               width="640"
               height="360"
+              loading="lazy"
+              decoding="async"
             />
             <strong>{{ g.title }}</strong>
           </RouterLink>
-        </div>
+        </nav>
       </section>
-    </nav>
-    <p class="privacy" data-testid="privacy-note">Camera pictures stay on your own devices</p>
+    </div>
+    <p class="privacy" data-testid="privacy-note">{{ hw('privacy') }}</p>
+    <EasierPanel v-if="easing" @close="closeEasing" />
   </main>
 </template>
 
-<style scoped>
-.home {
-  --pad: max(4.6vw, env(safe-area-inset-left), env(safe-area-inset-right));
-  display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  gap: clamp(0.6rem, 1.8vh, 1.5rem);
-  height: 100%;
-  overflow: hidden;
-  padding: max(clamp(1rem, 3.6vh, 2.8rem), env(safe-area-inset-top)) var(--pad)
-    calc(max(clamp(0.6rem, 2vh, 1.6rem), env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
-  font-family: var(--text);
-  background: #0a0d20;
-}
-/* Clips the slightly enlarged covers, which would otherwise count as spilling and shrink the menu. */
-.covers {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  overflow: hidden;
-}
-/* Only opacity and transform move, which a TV's chip does without painting again. */
-.cover {
-  opacity: 0;
-  view-transition-name: none;
-  transition: opacity 0.45s ease;
-}
-.cover.shown {
-  opacity: 1;
-  animation: drift 14s ease-out both;
-  view-transition-name: menu-backdrop;
-}
-@keyframes drift {
-  from {
-    transform: scale(1.07) translateX(-1%);
-  }
-}
-
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.7rem;
-}
-.brand {
-  margin: 0;
-  font: 800 clamp(1.5rem, 2.5vw, 2.8rem) / 1.1 var(--display);
-  letter-spacing: -0.01em;
-}
-.tagline {
-  margin: 0 auto 0 0.6rem;
-  font-size: max(0.95rem, 2.6vmin);
-  opacity: 0.85;
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5em;
-  padding: 0.4em 1em 0.35em;
-  font-size: max(0.9rem, 2.6vmin);
-  font-weight: 700;
-  color: var(--ink);
-  text-decoration: none;
-  white-space: nowrap;
-  background: rgb(8 6 32 / 0.62);
-  border-radius: 999px;
-  outline: 3px solid transparent;
-  outline-offset: 3px;
-}
-.chip.on {
-  color: #1c0b3d;
-  background: #ffd23f;
-}
-.camera i {
-  width: 0.62em;
-  height: 0.62em;
-  border-radius: 50%;
-  background: #9aa3c7;
-}
-.camera[data-mark='ready'] i {
-  background: #3ddc84;
-}
-.camera[data-mark='needed'] i {
-  background: #ff9d3c;
-}
-
-.chosen {
-  align-self: center;
-  min-width: 0;
-}
-.chosen h2 {
-  max-width: 62vw;
-  margin: 0;
-  font: 800 clamp(2.6rem, 6.8vw, 9.4rem) / 0.95 var(--display);
-  letter-spacing: -0.025em;
-  text-wrap: balance;
-  text-shadow: 0 0.06em 0.3em rgb(8 6 32 / 0.6);
-}
-.chosen p {
-  max-width: 48vw;
-  margin: 0.9rem 0 1.4rem;
-  font-size: clamp(1.1rem, 1.85vw, 2.5rem);
-  line-height: 1.35;
-  text-wrap: pretty;
-  text-shadow: 0 0.05em 0.4em rgb(8 6 32 / 0.8);
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.8rem 1rem;
-}
-.play {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45em;
-  padding: 0.5em 1.5em 0.45em 1.2em;
-  font: 800 clamp(1.4rem, 2.2vw, 2.9rem) / 1.2 var(--display);
-  color: #1c0b3d;
-  text-decoration: none;
-  background: #ffd23f;
-  border-radius: 999px;
-  outline: 4px solid transparent;
-  outline-offset: 5px;
-  transition: transform 0.14s ease;
-}
-.play svg {
-  width: 1em;
-  fill: currentcolor;
-}
-.play:hover,
-.play:focus-visible {
-  transform: scale(1.05);
-}
-.play:active {
-  transform: scale(0.97);
-}
-.recents {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-left: 1rem;
-}
-.recent-label {
-  font-size: max(0.85rem, 2.6vmin);
-  opacity: 0.85;
-}
-.recent {
-  flex: none;
-  width: clamp(4.4rem, 6.4vw, 8.5rem);
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 0.6rem;
-  outline: 3px solid transparent;
-  outline-offset: 3px;
-  transition: transform 0.14s ease;
-}
-.recent img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.recent:focus-visible {
-  transform: scale(1.12);
-}
-
-.shelves {
-  display: flex;
-  gap: clamp(1rem, 2.2vw, 2.6rem);
-}
-.shelf {
-  flex: var(--n) 1 0;
-  min-width: 0;
-}
-.shelf h3 {
-  margin: 0 0 0.5rem;
-  font-size: max(0.95rem, 2.6vmin);
-  font-weight: 700;
-}
-.games {
-  display: grid;
-  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  gap: clamp(0.7rem, 1.2vw, 1.5rem);
-}
-.game {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  color: var(--ink);
-  text-decoration: none;
-  background: #26306b;
-  border-radius: 1rem;
-  outline: 4px solid transparent;
-  outline-offset: 3px;
-  transition: transform 0.18s ease;
-}
-.game img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.game strong {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 1.8rem 0.9rem 0.5rem;
-  font-size: clamp(1rem, 1.5vw, 1.9rem);
-  font-weight: 700;
-  line-height: 1.1;
-  background: linear-gradient(transparent, rgb(8 6 32 / 0.88));
-}
-.game.picked {
-  outline-color: rgb(255 210 63 / 0.75);
-}
-.game:focus-visible {
-  transform: scale(1.045);
-}
-.chip:focus-visible,
-.play:focus-visible,
-.recent:focus-visible,
-.game:focus-visible {
-  outline-color: #fff;
-}
-.privacy {
-  font-size: max(0.8rem, 2.6vmin);
-  opacity: 0.85;
-}
-.rise {
-  animation: rise 0.28s ease-out backwards;
-}
-.late {
-  animation-delay: 0.05s;
-}
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.8rem);
-  }
-}
-
-/* Upright: Gaming's three cards, then the other shelves side by side. */
-@media (orientation: portrait) {
-  .cover {
-    object-position: 78% 50%; /* the hero, not the empty side */
-  }
-  .chosen {
-    align-self: end;
-  }
-  .chosen h2,
-  .chosen p {
-    max-width: none;
-  }
-  .shelves {
-    flex-wrap: wrap;
-  }
-  .shelf {
-    flex: 1 1 40%;
-  }
-  .shelf:first-child {
-    flex-basis: 100%;
-  }
-}
-@media (orientation: portrait) and (max-width: 32rem) {
-  .home {
-    gap: 0.7rem;
-  }
-  .tagline {
-    display: none;
-  }
-  .brand {
-    flex: 1 0 100%;
-  }
-  .chosen h2 {
-    font-size: min(12vw, 7vh);
-  }
-  .chosen p {
-    margin: 0.5rem 0 0.8rem;
-    font-size: min(4.6vw, 2.4vh);
-  }
-  .recents {
-    gap: 0.7rem;
-    margin-left: 0;
-  }
-  .shelves {
-    gap: 0.7rem;
-  }
-  .shelf h3 {
-    margin-bottom: 0.3rem;
-  }
-  .games {
-    gap: 0.5rem;
-  }
-  .game {
-    border-radius: 0.7rem;
-  }
-  .game strong {
-    padding: 1rem 0.45rem 0.3rem;
-    font-size: 0.85rem;
-  }
-}
-/* A phone on its side: the games move beside the chosen game, and everything gets smaller. */
-@media (orientation: landscape) and (max-height: 32rem) {
-  .home {
-    grid-template:
-      'top top' auto
-      'chosen shelves' 1fr
-      'privacy privacy' auto / minmax(0, 1fr) auto;
-    gap: 0.3rem 1.2rem;
-    padding-block: max(0.6rem, env(safe-area-inset-top))
-      calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
-  }
-  .top {
-    grid-area: top;
-  }
-  .brand {
-    font-size: 1.35rem;
-  }
-  .chip {
-    font-size: 0.82rem;
-  }
-  .tagline {
-    font-size: 0.85rem;
-  }
-  .chosen {
-    grid-area: chosen;
-    align-self: end;
-  }
-  .chosen h2 {
-    max-width: none;
-    font-size: min(14vh, 6.4vw);
-  }
-  .chosen p {
-    max-width: 30rem;
-    margin: 0.4rem 0 0.7rem;
-    font-size: min(4.6vh, 1.1rem);
-  }
-  .actions {
-    gap: 0.5rem 0.7rem;
-  }
-  .play {
-    font-size: min(6.6vh, 1.4rem);
-  }
-  .recents {
-    gap: 0.7rem;
-    margin-left: 0;
-  }
-  .recent {
-    width: 3.8rem;
-  }
-  .shelves {
-    display: grid;
-    grid-area: shelves;
-    grid-template-columns: repeat(3, min(14.5vw, 20vh * 16 / 9));
-    gap: 0.5rem 0.6rem;
-    align-items: end;
-    align-self: end;
-  }
-  .shelf:first-child {
-    grid-column: 1 / -1;
-  }
-  .shelf:first-child .games {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .shelf h3 {
-    margin: 0 0 0.15rem;
-    font-size: 0.75rem;
-  }
-  .games {
-    gap: 0.5rem 0.6rem;
-  }
-  .game {
-    border-radius: 0.7rem;
-  }
-  .game strong {
-    padding: 0.9rem 0.5rem 0.25rem;
-    font-size: 0.85rem;
-  }
-  .privacy {
-    grid-area: privacy;
-    margin: 0;
-    font-size: 0.72rem;
-  }
-}
-/* Very short: no room for the label beside the name. */
-@media (orientation: landscape) and (max-height: 23rem) {
-  .tagline {
-    visibility: hidden;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .cover,
-  .game,
-  .recent,
-  .play {
-    transition: none;
-  }
-  .cover.shown,
-  .rise {
-    animation: none;
-  }
-}
-</style>
+<style scoped src="./home.css"></style>
