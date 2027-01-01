@@ -197,7 +197,8 @@ export function redact(text: string): string {
  * - script-src 'self' 'wasm-unsafe-eval': app bundle plus WebAssembly (MediaPipe); no inline/eval JS.
  * - worker-src 'self' blob:: bundled and blob workers (MediaPipe/Vite workers).
  * - connect-src 'self' + explicit ws(s) origins: fetch models and the signaling socket on the same host
- *   ('self' alone does not cover WebSocket in every browser).
+ *   ('self' alone does not cover WebSocket in every browser); and the account server, once
+ *   config/accounts.json names one.
  * - img-src 'self' data: blob:: assets, inlined icons, canvas-derived images.
  * - media-src 'self' blob: mediastream:: audio/video assets and the remote camera MediaStream.
  * - style-src 'self': bundled CSS only. Vue `:style` bindings go through the CSSOM
@@ -205,7 +206,7 @@ export function redact(text: string): string {
  * - font-src 'self' data:, object-src 'none', base-uri 'none', frame-ancestors 'none', form-action 'self'.
  * Audited in T8.2 against the production build (pairing-prod e2e asserts zero violations).
  */
-export function buildCsp(allowedOrigins: ReadonlySet<string>): string {
+export function buildCsp(allowedOrigins: ReadonlySet<string>, accounts = ''): string {
   const wsOrigins = [...allowedOrigins]
     .filter((o) => !o.endsWith(':5180'))
     .map((o) => o.replace(/^https:/, 'wss:').replace(/^http:/, 'ws:'));
@@ -213,7 +214,7 @@ export function buildCsp(allowedOrigins: ReadonlySet<string>): string {
     "default-src 'self'",
     "script-src 'self' 'wasm-unsafe-eval'",
     "worker-src 'self' blob:",
-    `connect-src 'self' ${wsOrigins.join(' ')}`.trim(),
+    ["connect-src 'self'", ...wsOrigins, ...(accounts ? [accounts] : [])].join(' '),
     "img-src 'self' data: blob:",
     "media-src 'self' blob: mediastream:",
     "style-src 'self'",
@@ -225,8 +226,21 @@ export function buildCsp(allowedOrigins: ReadonlySet<string>): string {
   ].join('; ');
 }
 
-export function securityHeaders(allowedOrigins: ReadonlySet<string>): RequestHandler {
-  const csp = buildCsp(allowedOrigins);
+/** The account server's origin out of config/accounts.json; '' when accounts are off. */
+export function accountsOrigin(json: string): string {
+  try {
+    const { api } = JSON.parse(json) as { api?: unknown };
+    return typeof api === 'string' && api.startsWith('https://') ? new URL(api).origin : '';
+  } catch {
+    return '';
+  }
+}
+
+export function securityHeaders(
+  allowedOrigins: ReadonlySet<string>,
+  accounts = '',
+): RequestHandler {
+  const csp = buildCsp(allowedOrigins, accounts);
   return (_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');

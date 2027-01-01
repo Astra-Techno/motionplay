@@ -25,6 +25,11 @@
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
  *                {"t":"update","do"}            the Update button: look, lookNow, get, install, allow
  *                                               or stop (see update/words.ts and Updater.java)
+ *                {"t":"account","do":"hello"}   are there accounts here, and which device is this
+ *                {"t":"account","do":"call","id","method","path","body"?,"lang"}  ask the server;
+ *                                               the app adds the tokens, which this page never sees
+ *                {"t":"account","do":"google","id","link","lang"}  Android's own "Sign in with Google"
+ *                {"t":"account","do":"cancel","id"}
  *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
  *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...],
  *                 "bat":[[handle x,y, tip x,y, sure]...]}  only after "bat" on; sure -1: the room
@@ -44,6 +49,9 @@
  *                {"t":"link","state","url"?,"address"?,"tv"?,"phone"?,"note"?}
  *                     a phone as the camera (see PhoneCameraHost.java): "waiting" with the
  *                     QR code's url, "connected", "lost", or "off" (no home network)
+ *                {"t":"account","state":"ready","on","google","signedIn","install","device","version"}
+ *                {"t":"account","state":"signedOut","why"}
+ *                {"t":"account","id","status","body"} or {"t":"account","id","problem"}
  *
  * The app sends a pose message for every tracked camera frame, also with no body in it.
  * `cap` is the camera's capture time on the device's wall clock (epoch ms), so the page
@@ -59,6 +67,7 @@ import type {
   Unsubscribe,
 } from '@mp/motion-core';
 import type { DetectionPipeline } from '@mp/motion-core';
+import { APP_VERSION, DEVICE_KINDS, UUID, type DeviceKind } from '../account/shapes';
 import type { CameraHealth } from './cameraHealth';
 import { WebcamTrackingError, type WebcamTrackingErrorCode } from './webcamTracking';
 
@@ -123,7 +132,36 @@ export type NativeMessage =
   | { readonly t: 'flat'; readonly on: boolean }
   | ({ readonly t: 'health' } & CameraHealth)
   | UpdateMessage
-  | PhoneLinkMessage;
+  | PhoneLinkMessage
+  | AccountMessage;
+
+const ACCOUNT_PROBLEMS = ['offline', 'timeout', 'cancelled', 'no_google', 'failed'] as const;
+export type AccountProblem = (typeof ACCOUNT_PROBLEMS)[number];
+
+/** The app's answer to "hello": whether it has accounts, and how it names this device. */
+export interface AccountReady {
+  readonly t: 'account';
+  readonly state: 'ready';
+  readonly on: boolean;
+  /** Android's own Google sign-in works here. */
+  readonly google: boolean;
+  readonly signedIn: boolean;
+  /** The installation's own random number. */
+  readonly install: string;
+  readonly device: { readonly kind: DeviceKind; readonly name: string; readonly os: string };
+  /** '' in test builds. */
+  readonly version: string;
+}
+export type AccountMessage =
+  | AccountReady
+  | { readonly t: 'account'; readonly state: 'signedOut'; readonly why: string }
+  | {
+      readonly t: 'account';
+      readonly id: number;
+      readonly status: number;
+      readonly body: Readonly<Record<string, unknown>>;
+    }
+  | { readonly t: 'account'; readonly id: number; readonly problem: AccountProblem };
 
 const UPDATE_STATES = [
   'off',
@@ -217,6 +255,49 @@ const isBatArray = (v: unknown): v is number[] =>
 const APPEARANCE_VALUES = 13;
 const isAppearanceItem = (v: unknown): v is number[] | null =>
   v === null || (Array.isArray(v) && v.length === APPEARANCE_VALUES && v.every(isNum));
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+function parseAccount(o: Record<string, unknown>): AccountMessage | null {
+  if (o['state'] === 'ready') {
+    const { install, version } = o;
+    const device = isObject(o['device']) ? o['device'] : {};
+    const on = o['on'] === true;
+    const known = typeof install === 'string' && UUID.test(install);
+    if (on && !known) return null; // nothing works without the installation's number
+    return {
+      t: 'account',
+      state: 'ready',
+      on,
+      google: on && o['google'] === true,
+      signedIn: on && o['signedIn'] === true,
+      install: known ? install : '',
+      device: {
+        kind: DEVICE_KINDS.find((k) => k === device['kind']) ?? 'other',
+        name: shortText(device['name'], 60) ?? '',
+        os: shortText(device['os'], 40) ?? '',
+      },
+      version: typeof version === 'string' && APP_VERSION.test(version) ? version : '',
+    };
+  }
+  if (o['state'] === 'signedOut') {
+    const { why } = o;
+    return {
+      t: 'account',
+      state: 'signedOut',
+      why: typeof why === 'string' && /^[a-z_]{1,20}$/.test(why) ? why : '',
+    };
+  }
+  const { id, status, body } = o;
+  if (o['state'] !== undefined || !Number.isInteger(id)) return null;
+  const problem = ACCOUNT_PROBLEMS.find((p) => p === o['problem']);
+  if (problem) return { t: 'account', id: id as number, problem };
+  if (!Number.isInteger(status) || (status as number) < 100 || (status as number) > 599)
+    return null;
+  if (!isObject(body)) return null;
+  return { t: 'account', id: id as number, status: status as number, body };
+}
 
 /** One message from the app, or null when it is not one this page understands. */
 export function parseNativeMessage(raw: unknown): NativeMessage | null {
@@ -358,6 +439,7 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
     };
   }
   if (o['t'] === 'flat') return { t: 'flat', on: o['on'] === true };
+  if (o['t'] === 'account') return parseAccount(o);
   return null;
 }
 

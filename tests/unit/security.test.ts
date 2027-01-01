@@ -5,6 +5,7 @@ import { loadConfig, parseEnvFile, ConfigError } from '../../apps/server/src/con
 import {
   ConnectionLimiter,
   TokenBucket,
+  accountsOrigin,
   buildCsp,
   clientIp,
   computeAllowedOrigins,
@@ -111,6 +112,26 @@ describe('origins and CSP', () => {
     expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
     expect(csp).toContain('wss://10.0.0.2:9443');
     expect(csp).not.toContain("'unsafe-eval'");
+  });
+});
+
+describe('the account server in the CSP', () => {
+  const origins = computeAllowedOrigins({ mode: 'https', port: 9443, lanHost: '10.0.0.2' });
+  it('is not there while accounts are off', () => {
+    expect(accountsOrigin('{"api":""}')).toBe('');
+    for (const bad of ['', '{nope', 'null', '{"api":"http://x.example/v1"}', '{"api":5}'])
+      expect(accountsOrigin(bad)).toBe('');
+    expect(buildCsp(origins, '')).toBe(buildCsp(origins));
+  });
+  it('is one more address to connect to, nothing else', () => {
+    const origin = accountsOrigin('{"api":"https://api.movenwow.com/v1"}');
+    expect(origin).toBe('https://api.movenwow.com');
+    const [before, after] = [buildCsp(origins), buildCsp(origins, origin)].map((c) =>
+      c.split('; '),
+    );
+    const other = after!.filter((d) => !before!.includes(d));
+    expect(other).toHaveLength(1);
+    expect(other[0]).toMatch(/^connect-src .* https:\/\/api\.movenwow\.com$/);
   });
 });
 

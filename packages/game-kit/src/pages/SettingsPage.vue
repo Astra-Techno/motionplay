@@ -8,6 +8,7 @@ import { vFitScreen } from '../composables/fitScreen';
 import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { showTrackingTest, trackingTestShown } from '../composables/useTrackingTest';
+import { accountsShown, lookForAccounts } from '../account/door';
 import { exhibition } from '../exhibition/store';
 import { isNativeApp } from '../input/nativeApp';
 import { setupRoute } from '../input/cameraSource';
@@ -97,6 +98,7 @@ const remote = useRemoteRows(root, {
 onMounted(() => {
   remote.focusPrimary();
   askUpdate('look');
+  void lookForAccounts();
 });
 </script>
 
@@ -169,6 +171,13 @@ onMounted(() => {
         <div class="value" data-row>
           <span>{{ exhibition.on ? 'On' : 'Off' }}</span>
           <RouterLink to="/exhibition">Set it up</RouterLink>
+        </div>
+      </div>
+      <div v-if="accountsShown" class="line" data-testid="settings-account">
+        <span class="name">Account</span>
+        <div class="value" data-row>
+          <RouterLink to="/account">Account and players</RouterLink>
+          <RouterLink to="/account/privacy">Privacy</RouterLink>
         </div>
       </div>
       <div v-if="app" class="line" data-testid="app-update">
