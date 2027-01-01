@@ -21,6 +21,8 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Whether Google's own sign-in can work here (GoogleSignIn.java). -->
+        <package android:name="com.google.android.gms" />
     </queries>
 
     <!-- Phones, tablets and TV boxes (a USB camera, no touch screen) can all install it. -->
@@ -30,6 +32,7 @@
 
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/transfer_rules"
         android:banner="@drawable/banner"
         android:hardwareAccelerated="true"
         android:icon="@drawable/ic_launcher"

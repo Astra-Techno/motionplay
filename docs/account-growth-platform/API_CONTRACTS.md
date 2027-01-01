@@ -1,6 +1,6 @@
 # API contracts
 
-The account server is the PHP server in `website/server`. Its part for players answers under `/api/v1/...` on the website's own address, and under `/v1/...` on an address of its own (`https://api.movenwow.com/v1`). Code: `website/server/app/V1/`. The older endpoints (`/api/enquiries`, `/api/settings`, `/api/top10`, `/api/app`) are unchanged.
+The account server is the PHP server in `website/server`. Its part for players answers under `/api/v1/...` on the website's own address, and under `/v1/...` on an address of its own (`https://api.movenwow.com/v1`). Code: `website/server/app/V1/`. The apps know it from `api` in `config/accounts.json`, which is the address with its `/v1`. The older endpoints (`/api/enquiries`, `/api/settings`, `/api/top10`, `/api/app`) are unchanged.
 
 Everything answers `503 {"ok":false,"error":"accounts_off"}` until `accounts.on` is set in the private `config.php`.
 

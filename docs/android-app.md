@@ -210,6 +210,15 @@ sees only what was chosen. `ClipSaver.java` takes a finished clip from the page 
 into Movies/MotionPlay in the gallery; a clip that breaks off is deleted. No storage permission is
 needed from Android 10 on.
 
+## Accounts
+
+Off until `config/accounts.json` has the server's address; the app is then as it always was. With an address the native
+part talks to the account server for the page: it keeps the sign-in locked with a key of the Android Keystore, and the page
+inside the app never sees a token. Google's sign-in is Android's own sheet and is offered only where Google supports it; the
+e-mail code works everywhere. It acts only when the page asks. In a text field OK on the remote now opens the
+keyboard; in the games it is Enter, as before. Messages, set-up, the Google console and a test list:
+[account-growth-platform/ANDROID_AND_TV.md](account-growth-platform/ANDROID_AND_TV.md). **Not confirmed on a real device.**
+
 ## Limits
 
 - MediaPipe's Android API offers GPU and CPU only. NNAPI and NPU (the RK3588's NPU on the
