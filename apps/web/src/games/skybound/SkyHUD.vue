@@ -330,7 +330,6 @@ const charge = computed(() =>
             :data-testid="'sky-' + option.id"
             @click="selectMode(option.id)"
           >
-            <i aria-hidden="true">{{ mode === option.id ? '✓' : '' }}</i>
             <span
               >{{ w(option.id) }}<small>{{ w(`${option.id}Is`) }}</small></span
             >
@@ -675,9 +674,11 @@ kbd {
   box-shadow: none;
   height: 3.3em;
   font-size: 0.84em;
-  gap: 0.35em;
-  padding: 0 0.45em;
-  text-align: left;
+  padding: 0 0.3em;
+  justify-content: center;
+  text-align: center;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 /* Who runs: a small switch above the modes. */
 /* Three goals take the place of the first visit's explanation. */
@@ -750,13 +751,20 @@ kbd {
   color: #cfe0d6;
 }
 .intro .runners button {
-  min-width: 4.6em;
-  padding: 0.5em 0.8em;
+  min-width: 4.4em;
+  height: 2.5em;
+  padding: 0.45em 0.7em;
+  gap: 0;
+  justify-content: center;
+  text-transform: none;
+  letter-spacing: 0;
+  box-shadow: none;
   border: 1px solid #87b8a199;
   border-radius: 0.45em;
   background: #0b2f31b3;
   color: #f3f6ea;
   font: inherit;
+  font-size: 0.9em;
   font-weight: 700;
   cursor: pointer;
 }
@@ -768,17 +776,10 @@ kbd {
 .modes {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.6em;
+  /* A little wider than the text above, up to where the runner stands. */
+  width: calc(49 * var(--u));
+  gap: 0.5em;
   margin-bottom: 0.9em;
-}
-.intro button.practice i {
-  display: grid;
-  place-items: center;
-  width: 1.3em;
-  height: 1.3em;
-  border: max(1px, 0.1em) solid currentColor;
-  border-radius: 0.25em;
-  font-style: normal;
 }
 .practice small {
   display: block;
@@ -790,13 +791,11 @@ kbd {
 }
 .intro button.practice[aria-pressed='true'] {
   border-color: var(--gold);
-  color: var(--gold);
-  background: #173b33;
-}
-.intro button.practice[aria-pressed='true'] i {
-  background: var(--gold);
   color: var(--ink);
-  border-color: var(--gold);
+  background: var(--gold);
+}
+.intro button.practice[aria-pressed='true'] small {
+  color: var(--ink);
 }
 /* Fit every camera shape into the same slot so controls never move on rotation. */
 .view {
