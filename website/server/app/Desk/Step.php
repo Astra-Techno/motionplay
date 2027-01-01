@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Site\Desk;
 
-use Site\{Admin, Audit, Auth, Config, Db, Limit, Migrations, Refused, Settings, Text, View};
+use Site\{Admin, After, Audit, Auth, Config, Db, Limit, Mails, Migrations, Refused, Settings, Text, View};
 
 use const Site\{DAY, HOUR};
 
@@ -98,8 +98,14 @@ final class Step
                 }
                 self::pass($user);
                 Audit::add($user, 'set up the second step');
+                // Before it is set up, a password is all that a thief needs to do it in the person's place.
+                Mails::add(null, 'team', $user['email'], Settings::brand() . ': the second step was set up', implode("\n\n", [
+                    'A second step was set up for your sign-in to the dashboard: a code from an app on a phone.',
+                    'It was not you? Then somebody knows your password. Ask an owner at once to lock you out and to reset your second step.',
+                ]));
                 View::$typed = [];
                 Admin::showMade('step', implode("\n", $spare));
+                After::answer();
                 return;
 
             case 'step-off':

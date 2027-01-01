@@ -66,6 +66,6 @@ In the DNS of `movenwow.com` (many panels have a page "E-mail deliverability" th
 | it lands in spam | step 3, and `from` has to be an address of the same domain |
 | "too many" (`rate_limited`) on an event with one Wi-Fi | raise `perNetworkHour` under `accounts.codes` for that day |
 
-Mails to customers that are not codes (welcome, new device, and so on) are listed under E-mails in the dashboard, and sent again there when they failed. Codes are not listed, on purpose.
+Mails to customers that are not codes (welcome, new device, and so on) are listed under E-mails in the dashboard, and sent again there when they failed. Their addresses show only to owners, after the second step. Codes are not listed, on purpose.
 
 What the mails look like: open the files in [letters/](letters/) in a browser. Their data is made up.

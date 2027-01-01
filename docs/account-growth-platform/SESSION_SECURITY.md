@@ -26,7 +26,7 @@ A session is a family of pairs. Exchanging a refresh token makes a new pair. As 
 | Somebody copied a refresh token, and both use it | As soon as one has used a new pair, the other's is dead. When a dead one comes back, the session ends for both, the customer gets a mail, and it is in the history. |
 | A refresh token from a session that is over | `signed_out`, with the reason |
 
-Exchanges of one session wait for each other (a lock on its row), and the state is read after the wait.
+A session can be exchanged 120 times an hour; then `429 rate_limited`, which signs nobody out. Exchanges of one session wait for each other (a lock on its row), and the state is read after the wait.
 
 **What the 20 seconds cost.** A thief who uses a copied token within 20 seconds after the customer did gets a pair. But using it kills the customer's own pair, so the customer's next request shows the theft and ends both. Without the 20 seconds, people with two windows open would be signed out now and then for nothing.
 

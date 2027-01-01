@@ -122,6 +122,23 @@ ok(str_contains($thief->get('/admin/?p=step')->body, 'Code from the app'), 'the 
 Db::insert('migrations', $last);
 Db::run("DELETE FROM users WHERE email LIKE '%@staff.test'");
 
+part('Security: switches for trying it out, and a new second step');
+[$boss, $bid] = $staff('Uma', 'owner');
+ok(!str_contains($boss->get('/admin/')->body, 'allow_http') && !str_contains($boss->body, 'two_step'), 'nothing to say on one\'s own computer');
+$write(['accounts' => ['on' => true, 'two_step' => false]] + $config);
+usleep(100_000);
+$boss->ask('GET', '/admin/', null, ['Host' => 'www.site.test']);
+ok(str_contains($boss->body, 'allow_http') && str_contains($boss->body, 'two_step'), 'left on at a real address, the first page of the dashboard says so');
+$write($on);
+usleep(100_000);
+$boss->get('/admin/?p=step');
+preg_match('#<code>([A-Z2-7 ]+)</code>#', $boss->body, $k);
+preg_match('/name="sealed" value="([^"]+)"/', $boss->body, $s);
+$code = Site\Desk\Step::totp($from32($k[1] ?? ''), intdiv(time(), 30));
+same(200, $boss->ask('POST', '/admin/?p=step', ['do' => 'step-on', 't' => $token($boss), 'sealed' => $s[1] ?? '', 'code' => $code, 'old' => 'nine quiet rivers run'])->status, 'somebody sets up the second step');
+same(1, $rows('mails', "recipient = 'uma@staff.test' AND subject LIKE '%second step%'"), 'and the person hears of it by mail, in case it was a thief with their password');
+Db::run("DELETE FROM users WHERE email LIKE '%@staff.test'");
+
 part('Security: nothing stays longer than promised');
 $old = Db::now(-91 * 86400);
 foreach (['sent', 'failed', 'waiting'] as $state) {
