@@ -306,3 +306,25 @@ test('a TV remote reaches everything on the first page and comes back from a que
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('queue-add')).toBeVisible();
 });
+
+test('the desk in one window and a second one beside it tell the same', async ({
+  page,
+  context,
+}) => {
+  await ready(page);
+  const other = await context.newPage();
+  await other.goto('/desk');
+  await pin(other, OWNER);
+  await start(page, 'm10');
+  await page.getByTestId('start-go').click();
+  await expect(other.getByTestId('now-session')).toContainText('Blue Kite');
+  // Both at once: one of them looks again and follows; no entry is lost or written twice.
+  await Promise.all([page.getByTestId('now-pause').click(), other.getByTestId('now-stop').click()]);
+  for (const window of [page, other])
+    await expect(window.getByTestId('now-emergency')).toBeVisible();
+  await other.getByTestId('emergency-over').click();
+  await expect(page.getByTestId('now-emergency')).toHaveCount(0);
+  await page.getByTestId('tab-checks').click();
+  await page.getByTestId('checks-verify').click();
+  await expect(page.getByTestId('checks-whole')).toContainText('The record is whole');
+});

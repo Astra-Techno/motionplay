@@ -54,6 +54,9 @@ const inside = (value: unknown): string | null =>
   typeof value === 'string' && /^\/(?![/\\])/.test(value) ? value : null;
 const back = computed(() => inside(route.query['back']));
 function entered(): void {
+  // A browser that runs out of room throws away what nobody asked it to keep.
+  if (desk.storage() === 'indexeddb')
+    void (navigator.storage as StorageManager | undefined)?.persist?.().catch(() => undefined);
   const next = inside(route.query['next']);
   if (next && !next.startsWith('/desk')) void router.replace(next);
   else void nextTick(() => remote.focusPrimary());
@@ -84,8 +87,10 @@ onMounted(() => remote.focusPrimary());
 watch(open, () => void nextTick(() => remote.focusPrimary()));
 /** The remote moves the ring without moving the page: this brings it into the picture. */
 function onFocus(e: FocusEvent): void {
-  if (e.target instanceof HTMLElement)
-    e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const at = e.target;
+  // The two ends of a question are always in the picture.
+  if (at instanceof HTMLElement && !at.closest('.ask > header, .ask > footer'))
+    at.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 const TROUBLE = {
   not_saved:
@@ -131,9 +136,7 @@ const TROUBLE = {
           <RouterLink v-if="back" class="button" :to="back" data-testid="desk-back">{{
             w('Back to the game')
           }}</RouterLink>
-          <RouterLink class="button" to="/" data-testid="desk-home">{{
-            w('Home')
-          }}</RouterLink>
+          <RouterLink class="button" to="/" data-testid="desk-home">{{ w('Home') }}</RouterLink>
           <button type="button" data-testid="desk-lock" @click="access.signOut()">
             {{ w('Lock') }}
           </button>
