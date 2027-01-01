@@ -5,6 +5,7 @@
  */
 import '../zodConfig';
 import { z } from 'zod';
+import { isTvBrowser } from '../stage/graphics';
 import { isNativeApp } from './nativeApp';
 
 export type CameraChoice = 'webcam' | 'phone';
@@ -99,8 +100,9 @@ export function keyboardOffered(
   inApp: boolean = isNativeApp(),
   finePointer: boolean = typeof matchMedia !== 'function' ||
     matchMedia('(any-pointer: fine)').matches,
+  userAgent: string = typeof navigator === 'undefined' ? '' : navigator.userAgent,
 ): boolean {
-  return !inApp && finePointer;
+  return !inApp && finePointer && !isTvBrowser(userAgent);
 }
 
 /** The `source` query on this device: the keyboard only where it is offered, else null (ask). */

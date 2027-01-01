@@ -108,6 +108,11 @@ describe('playing with a keyboard', () => {
     expect(keyboardOffered(false, false)).toBe(false); // a phone's browser
     expect(keyboardOffered(true, true)).toBe(false); // the app, also with a mouse on the TV
   });
+  it('does not offer keyboard play to the 2026 LG Magic Remote pointer', () => {
+    const lg =
+      'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.6834.207 Safari/537.36 WebAppManager';
+    expect(keyboardOffered(false, true, lg)).toBe(false);
+  });
   it('is not opened from an old address where it is not offered', () => {
     expect(sourceHere('keyboard', true)).toBe('keyboard');
     expect(sourceHere('keyboard', false)).toBeNull();
