@@ -15,7 +15,7 @@ import { useRemoteRows } from '../composables/useRemoteRows';
 import { gameRoute, keyboardOffered, setupRoute } from '../input/cameraSource';
 import { isNativeApp } from '../input/nativeApp';
 import { returnIn } from '../exhibition/showReturn';
-import { exhibition } from '../exhibition/store';
+import { exhibition, inStudio } from '../exhibition/store';
 import { t } from '../i18n';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
@@ -37,7 +37,8 @@ function readLast(): string | null {
     return null; // storage blocked
   }
 }
-const recent = recentGames()
+// What the last visitor played is not for the next one.
+const recent = (exhibition.on ? [] : recentGames())
   .map((id) => games.find((g) => g.id === id))
   .filter((g): g is GameEntry => !!g)
   .slice(0, 3);
@@ -84,6 +85,9 @@ const quickRoute = (g: GameEntry): string =>
 const update = useUpdate();
 const newVersion = computed(() => (exhibition.on ? null : updateNotice(update.value)));
 
+/** A game belongs to whoever has a session from the desk: this screen leads there. */
+const studioOpen = computed(inStudio);
+
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, { active: () => true, enterPresses: () => true });
 onMounted(() => {
@@ -123,15 +127,17 @@ onBeforeUnmount(() => {
       <RouterLink
         class="chip"
         :class="{ on: exhibition.on }"
-        to="/exhibition"
+        :to="studioOpen ? '/studio' : '/exhibition'"
         data-testid="exhibition-link"
       >
         {{
           !exhibition.on
             ? 'Exhibition'
-            : returnIn === null
-              ? 'Exhibition is on'
-              : `The show goes on in ${returnIn} s`
+            : returnIn !== null
+              ? `The show goes on in ${returnIn} s`
+              : studioOpen
+                ? t('studio.homeChip')
+                : 'Exhibition is on'
         }}
       </RouterLink>
       <RouterLink
