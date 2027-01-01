@@ -5,7 +5,7 @@
 }
 .player-button span {
   display: block;
-  font-size: 0.72em;
+  font-size: max(0.72em, 2.6vh);
   font-weight: 500;
 }
 .player-button[data-asked='true'] {

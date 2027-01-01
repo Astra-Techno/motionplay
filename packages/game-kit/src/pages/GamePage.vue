@@ -326,7 +326,8 @@ function updateGuide(body: BodyState): void {
   const now = performance.now();
   const { phase } = round.value;
   const between = phase === 'ready' || phase === 'paused';
-  if (!camera || entry.handMenu || state.value !== 'running' || !between || phoneDown.value) {
+  const quiet = held.value || phoneDown.value || entry.handMenu === true;
+  if (!camera || quiet || state.value !== 'running' || !between) {
     guideOn.value = false;
     guideWanted = readySince = null;
     guide.clear();
