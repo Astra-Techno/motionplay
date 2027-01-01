@@ -3,22 +3,25 @@
 .playground.hands-on {
   --hand-target: 13.4vmin;
 }
-.hands-on:is([data-session='ready'], [data-session='paused'], [data-session='finished']) {
-  --menu-button: var(--hand-target);
-}
-.hands-on [data-primary]:is(button, a),
-.hands-on .round button,
-.hands-on .banner button {
-  min-height: var(--hand-target);
-  min-width: calc(var(--hand-target) * 1.6);
+/* A phone on its side has no room for it, and is worked with a finger. */
+@media (min-height: 481px) {
+  .hands-on:is([data-session='ready'], [data-session='paused'], [data-session='finished']) {
+    --menu-button: var(--hand-target);
+  }
+  .hands-on [data-primary]:is(button, a),
+  .hands-on .round button,
+  .hands-on .banner button {
+    min-height: var(--hand-target);
+    min-width: calc(var(--hand-target) * 1.6);
+  }
 }
 
 /* The menu a hand opened: large buttons in the middle of the screen, over a dark picture. */
-.hands-on .hud-toggle {
-  z-index: 9;
+.playground.hands-on .hud-toggle {
+  z-index: 10;
 }
 .hands-on .hud-toggle + .hud.board:not(.collapsed) {
-  z-index: 8;
+  z-index: 9;
   inset: 0;
   display: grid;
   grid-template: none;
@@ -27,6 +30,7 @@
   grid-auto-rows: max-content;
   /* Above the button that closes it, which keeps its corner. */
   align-content: start;
+  justify-items: stretch;
   gap: 2.4vmin;
   max-width: none;
   max-height: none;

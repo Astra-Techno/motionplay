@@ -47,6 +47,13 @@ const place = computed(() => {
   });
 });
 
+/** An open camera is always told: on the menu by its switch, on the pages behind it here. */
+const told = computed(() =>
+  menuCamera.state.value === 'on' && route.name !== 'home'
+    ? inWords(menuCamera.nobody.value ? handsWords.nobody : handsWords.point)
+    : '',
+);
+
 const hidden = ref(document.hidden);
 watch(
   () => place.value.menu && !hidden.value,
@@ -307,6 +314,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="hands-layer" :lang="language" data-testid="hands-layer">
     <div ref="sink" class="sink" aria-hidden="true"></div>
+    <p v-if="told" class="told" data-testid="hands-camera"><i aria-hidden="true"></i>{{ told }}</p>
     <div ref="frameBox" class="frame" aria-hidden="true"></div>
     <div ref="cursor" class="cursor" data-testid="hands-cursor" aria-hidden="true">
       <svg viewBox="-50 -50 100 100">

@@ -147,6 +147,30 @@ circle {
 .arrow[data-edge='up'] svg {
   transform: rotate(-90deg);
 }
+.told {
+  position: absolute;
+  left: 50%;
+  bottom: 1.4vh;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  width: max-content;
+  max-width: 80vw;
+  margin: 0;
+  padding: 0.3em 0.9em 0.26em;
+  font-size: max(0.9rem, 2.6vmin);
+  font-weight: 700;
+  color: #fff;
+  background: rgb(10 12 32 / 0.78);
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+.told i {
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: #3ddc84;
+}
 .ask {
   position: absolute;
   left: 50%;

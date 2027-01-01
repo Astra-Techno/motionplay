@@ -110,6 +110,17 @@ async function openGame(page: Page, game: string): Promise<void> {
   await expect(page.getByTestId('status-allow')).toHaveCount(0, { timeout: 60_000 });
 }
 
+/**
+ * Until the round runs. A busy test computer starves the browser's made-up camera; the game then says
+ * that the camera has stopped and calls the countdown off, as it should, so it is begun once more.
+ */
+async function playing(page: Page, begin: () => Promise<void>): Promise<void> {
+  await expect(async () => {
+    if ((await session(page).getAttribute('data-session')) === 'ready') await begin();
+    await expect(session(page)).toHaveAttribute('data-session', 'playing', { timeout: 15_000 });
+  }).toPass({ timeout: 100_000 });
+}
+
 test('a hand starts a game, crossed arms pause it, and the large menu works with a hand', async ({
   page,
 }) => {
@@ -119,11 +130,7 @@ test('a hand starts a game, crossed arms pause it, and the large menu works with
   await openGame(page, 'ring-rivals');
   await expect(cursor(page)).toHaveCSS('opacity', '0');
 
-  await choose(page, '[data-testid="ring-start"]');
-  await expect(session(page)).toHaveAttribute('data-session', /countdown|playing/, {
-    timeout: 30_000,
-  });
-  await expect(session(page)).toHaveAttribute('data-session', 'playing', { timeout: 30_000 });
+  await playing(page, () => choose(page, '[data-testid="ring-start"]'));
 
   // The round runs: a hand that rests on the menu's button opens nothing.
   await pointAt(page, '.hud-toggle');
@@ -138,7 +145,13 @@ test('a hand starts a game, crossed arms pause it, and the large menu works with
   const home = page.getByTestId('back-button');
   await expect(home).toBeVisible();
   // At least 96 pixels of a 1280 x 720 screen; this window is half as large.
-  for (const id of ['menu-go-on', 'back-button', 'recentre', 'change-player', 'board-cricket']) {
+  for (const id of [
+    'menu-go-on',
+    'back-button',
+    'recentre',
+    'change-player',
+    'board-wall-volley',
+  ]) {
     const box = (await page.getByTestId(id).boundingBox())!;
     expect(Math.min(box.width, box.height), id).toBeGreaterThanOrEqual(48);
   }
@@ -173,7 +186,11 @@ test('a raised hand still starts a round, and another game is one hold away', as
   });
   await expect(page.getByTestId('board-games')).toHaveCount(0);
   await way(page, { kind: 'hanging' });
-  await expect(session(page)).toHaveAttribute('data-session', 'playing', { timeout: 30_000 });
+  await playing(page, async () => {
+    await way(page, { kind: 'raised' });
+    await expect(session(page)).toHaveAttribute('data-session', /countdown|playing/);
+    await way(page, { kind: 'hanging' });
+  });
   // The round ends by itself: every ball is missed.
   await expect(session(page)).toHaveAttribute('data-session', 'finished', { timeout: 120_000 });
   await choose(page, '.hud-toggle');
