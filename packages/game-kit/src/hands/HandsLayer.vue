@@ -90,6 +90,7 @@ const mayOpen = (path: string): boolean => {
 };
 
 let targets: ReturnType<typeof pageTargets> = [];
+let list: ReturnType<typeof listAt> = null;
 let lookIn = 0;
 let awayFor = 0;
 let screen: unknown[] = [];
@@ -171,15 +172,12 @@ function step(dt: number, now: number): void {
   if (lookIn <= 0) {
     lookIn = LOOK_MS;
     targets = p.active ? pageTargets(mayOpen) : [];
+    list = p.active && !p.idle ? listAt(p.x, p.y) : null;
   }
   // The edge of a list first moves the list; once it ends there, its buttons can be pressed.
-  const list = p.active && !p.idle ? listAt(p.x, p.y) : null;
   const go = scroll.update(list?.edge ?? null, dt);
   arrow.value = list?.edge ?? null;
-  if (list && go) {
-    scrollList(list.el, go, calm());
-    lookIn = Math.min(lookIn, LOOK_MS);
-  }
+  if (list && go) scrollList(list.el, go, calm());
   const before = chooser.target;
   const c = chooser.update(p, list ? [] : targets, dt, playStyle.longerWindows || playStyle.slower);
   const at = chooser.target;

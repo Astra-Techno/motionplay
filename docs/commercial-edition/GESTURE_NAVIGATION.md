@@ -33,6 +33,8 @@ Every game was read for what it takes as a move:
 | Dance Twin | everything | switched off |
 | Paint Your World | hand-controlled screens of its own | the kit's hands stay out of it altogether |
 
+In a studio and in an exhibition the sign is off in every game: a visitor could stop the clock with it and keep the place. Staff pause at the desk or with the remote.
+
 Folded arms do not count: both forearms must point up, they must cross each other, and the player must face the screen. A left and right mixed up by the camera do not count either. A game switches the sign off with `pauseSign: false` in its `info.ts`.
 
 ## What prevents a press by mistake

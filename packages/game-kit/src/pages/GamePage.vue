@@ -662,7 +662,8 @@ function menuDone(): void {
 const handsOn = computed(
   () => handsSettings.on && source !== null && source !== 'keyboard' && !entry.handMenu,
 );
-const pauseSign = entry.pauseSign !== false;
+/** In a hall and in a studio a visitor has no pause: it would stop the clock they pay for. */
+const pauseSign = entry.pauseSign !== false && !show.on;
 /** A hand, or the arms crossed, opened the menu: it fills the screen with large buttons. */
 const board = ref(false);
 watch(controlsOpen, (open) => void (open || (board.value = false)));
