@@ -24,15 +24,20 @@ export const easyDistance = 800;
 export const easySpeed = 10;
 /** Easy: metres between obstacle rows (about four seconds at `easySpeed`). */
 export const easySpacing = 40;
+/**
+ * Easy: nothing stands on the road for over six seconds, and the first wall is in a side lane.
+ * Somebody who only watches sees how it goes before anything reaches them.
+ */
+export const easyFirst = 66;
 /** Party: length of one round in seconds; the run ends when the time is up. */
 export const partySeconds = 60;
-/** Party: a crash stops the runner this long, then they get up and run on. */
+/** Easy and Party: a crash stops the runner this long, then they get up and run on. */
 export const partyRecover = 1.15;
 /** Party: metres between obstacle rows (about three seconds at the starting pace). */
 export const partySpacing = 30;
 /** Party: the pace reached at the end of a round, starting from `easySpeed`. */
 export const partyTopSpeed = 12.5;
-/** Party: after a crash, obstacles this close ahead are taken away so the runner can restart. */
+/** After a crash, obstacles this close ahead are taken away so the runner can restart. */
 const partyClear = 8;
 /** Easy, body play: a slower phone camera may report a move this late and still be counted. */
 export const easyMaxLate = 0.2;
@@ -107,7 +112,7 @@ export class Run {
   private grace = 0;
   private lastClear = -1;
   private slideBuffer = 0;
-  /** Party crashes so far: each one costs the time spent getting up. */
+  /** Easy and Party: crashes so far. Each one costs the time spent getting up. */
   stumbles = 0;
   readonly easy: boolean;
   readonly party: boolean;
@@ -117,9 +122,10 @@ export class Run {
    * `practice` lays the same course without obstacles, at the starting speed: the coin trail
    * still bends between lanes and arcs over where the jumps would be.
    * `easy` (ignored with `practice`) keeps a few well-spaced simple obstacles at a slow steady
-   * pace, forgives near misses and late camera moves, and ends at a finish line.
+   * pace, forgives near misses and late camera moves, and ends at a finish line. A crash only
+   * stops the runner for a moment.
    * `party` (ignored with `practice`) plays the Easy course and its coaching for `partySeconds`,
-   * slowly speeding up, with no finish line; a crash only stops the runner for a moment.
+   * slowly speeding up, with no finish line.
    */
   constructor(
     private random: () => number,
@@ -131,7 +137,11 @@ export class Run {
   ) {
     this.party = party && !practice;
     this.easy = (easy || this.party) && !practice;
-    if (this.easy) this.speed = easySpeed;
+    if (this.easy) {
+      this.speed = easySpeed;
+      this.next = easyFirst;
+      this.route = this.random() < 0.5 ? -1 : 1;
+    }
     this.extend();
   }
   get score() {
@@ -140,7 +150,7 @@ export class Run {
   get done() {
     if (this.practice) return this.distance >= practiceDistance;
     if (this.party) return this.time >= partySeconds;
-    if (this.easy && !this.hit && this.distance >= easyDistance) return true;
+    if (this.easy) return !this.hit && this.distance >= easyDistance;
     return !!this.hit && this.hitTime >= 1.15;
   }
   /** Party: seconds left in the round. */
@@ -299,7 +309,7 @@ export class Run {
     this.push = clamp((this.x - object.x) * 0.65, 1) || (this.lane === 1 ? -1 : 1) * 0.55;
     this.signal(this.hit === 'gap' ? 'fall' : 'impact', object);
   }
-  /** Party: the runner gets up after a crash, with the way ahead cleared. */
+  /** Easy and Party: the runner gets up after a crash, with the way ahead cleared. */
   private recover() {
     for (let i = this.objects.length - 1; i >= 0; i--) {
       const o = this.objects[i]!;
@@ -319,7 +329,7 @@ export class Run {
     this.time += dt;
     if (this.hit) {
       this.hitTime += dt;
-      if (this.party && this.hitTime >= partyRecover) {
+      if (this.easy && this.hitTime >= partyRecover) {
         this.recover();
         return;
       }

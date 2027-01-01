@@ -167,7 +167,13 @@ const charge = computed(() =>
           double their value.
         </p>
         <p v-else-if="m.practice" class="copy">Well done! Try Easy for your first obstacles.</p>
-        <p v-else-if="easyDone" class="copy">Well done! Try Full for an endless run.</p>
+        <p v-else-if="easyDone" class="copy">
+          {{
+            Number(m.stumbles)
+              ? `You got up ${m.stumbles} ${m.stumbles === 1 ? 'time' : 'times'} and made it!`
+              : 'Well done! Not one fall. Try Full for an endless run.'
+          }}
+        </p>
         <p v-else class="copy">{{ message[String(m.hit)] }}</p>
         <div class="summary">
           <div v-if="body" class="view" data-testid="sky-view">

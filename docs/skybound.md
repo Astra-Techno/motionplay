@@ -4,7 +4,7 @@
 
 ## First run
 
-**Camera play** opens in Easy. Stand where the camera can see your shoulders and hips. Once the prompt changes, raise a hand to start. Step to the right when the first sentry approaches and stay there until the next cue. Step back to centre for the second sentry. Wait for the yellow **Now** prompt before jumping or squatting. You can use either orientation. Hold still briefly after rotating so the camera can measure your stance again.
+**Camera play** opens in Easy. Stand where the camera can see your shoulders and hips. Once the prompt changes, raise a hand to start. The first sentry stands in a side lane, so you can watch it go by. Step aside, as the cue says, for the next one. Wait for the yellow **Now** prompt before jumping or squatting. You can use either orientation. Hold still briefly after rotating so the camera can measure your stance again.
 
 **Keyboard play** opens in Full. Press **Enter**. Move right onto the first coin trail, jump at the log and slide under the low gate. Return to the centre for the pair of stone sentries. At the missing span, jump just before the edge. The coins show one possible line through the course.
 
@@ -24,7 +24,7 @@ The game ends at the first collision or fall. One metre earns a point, a coin ea
 On the title or results screen, choose a mode with a click, a tap or the arrow keys and Enter. On a TV remote, Up focuses the selected mode. Move left or right and press OK to select a mode, then OK again to start. A retry keeps your choice. Reloading restores the default for the input source.
 
 - **Practice** gives you 600 m of coins with no obstacles. It never sets a record.
-- **Easy** has one single wall, log or low gate every 40 m. Camera play stays at 10 m/s even during Sun Rush. The lane control tolerates small changes in stance. Moves can compensate for up to 200 ms of tracking delay. This is a limit in the simulation, not a measurement of your camera. Easy ends on a collision or at 800 m and keeps its own record in `skybound.easy.v1`.
+- **Easy** has one single wall, log or low gate every 40 m. Camera play stays at 10 m/s even during Sun Rush. The lane control tolerates small changes in stance. Moves can compensate for up to 200 ms of tracking delay. This is a limit in the simulation, not a measurement of your camera. A collision costs a little over a second, then the runner gets up with the way ahead cleared; Easy ends at 800 m and keeps its own record in `skybound.easy.v1`.
 - **Full** starts at 12 m/s and speeds up. It includes ravines, double walls and slaloms. Camera moves can compensate for up to 100 ms of tracking delay.
 
 ## What runs where
