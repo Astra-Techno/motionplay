@@ -1,6 +1,7 @@
 /** Moti's shared voice: what is said, when, in which voice, and what the mouth does. */
 import { describe, expect, it } from 'vitest';
 import { Announcer } from '../../packages/game-kit/src/voice/announcer';
+import { hushAll } from '../../packages/game-kit/src/voice/hush';
 import { envelopeOf, loudnessAt, syllables } from '../../packages/game-kit/src/voice/mouth';
 import { loadVoiceSettings } from '../../packages/game-kit/src/voice/settings';
 import type { SpeakingNow } from '../../packages/game-kit/src/voice/speaking';
@@ -46,6 +47,36 @@ function box(langs: string[], more: Partial<VoiceBoxOptions<Key>> = {}) {
   const say = (...keys: Key[]) => b.speak(keys.map((key) => ({ key, name: '' })));
   return { b, say, heard, shown, cancels: () => cancelled };
 }
+
+describe('a pause', () => {
+  it('ends what is said, its second line, and what waits behind it', async () => {
+    const ends: (() => void)[] = [];
+    const clips = { en: {}, ta: { hello: 'hello.mp3', six: 'six.mp3' } };
+    const v = box(['ta', 'en'], {
+      clips,
+      play: (url) => {
+        v.heard.push(url);
+        let end = (): void => undefined;
+        const done = new Promise<void>((resolve) => (end = resolve));
+        ends.push(end);
+        return { done, stop: end };
+      },
+    });
+    const announcer = new Announcer<Key>(v.b.speak, v.b.stop, () => 0);
+    announcer.say(['hello', 'six'], { level: 'must' });
+    announcer.say('apple', { level: 'call', waitMs: 9000 });
+    await tick();
+    expect(v.heard).toEqual(['hello.mp3']);
+    hushAll(); // the recording "ends", which must not be taken for the turn of the next line
+    await tick();
+    expect(v.heard).toEqual(['hello.mp3']);
+    expect(v.shown.at(-1)).toBeNull();
+    expect(announcer.busy).toBe(false);
+    announcer.say('six', { level: 'must' }); // after the pause it speaks as before
+    await tick();
+    expect(v.heard).toEqual(['hello.mp3', 'six.mp3']);
+  });
+});
 
 describe('the shared voice', () => {
   it('says what is meant for the ear and shows what is meant for the eye', async () => {

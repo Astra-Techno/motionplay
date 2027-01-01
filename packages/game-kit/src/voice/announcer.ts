@@ -3,6 +3,8 @@
  * dropped, because late advice about a ball is wrong advice. A line that is still right a moment
  * later may wait its turn. Pure: speaking and time come from outside.
  */
+import { speaks, spoken } from './hush';
+
 export interface Said<K extends string = string> {
   readonly key: K;
   readonly name: string;
@@ -74,19 +76,21 @@ export class Announcer<K extends string = string> {
     await this.start([{ key, name }], 'must');
   }
 
-  hush(): void {
+  readonly hush = (): void => {
+    spoken(this.hush);
     this.waiting = [];
     if (!this.busy) return;
     this.run++;
     this.speaking = null;
     this.current = null;
     this.stop();
-  }
+  };
 
   private async start(list: readonly Said<K>[], level: Level): Promise<void> {
     const run = ++this.run;
     this.speaking = level;
     this.current = list[0]!.key;
+    speaks(this.hush);
     const t = this.now();
     for (const s of list) this.lastAt.set(s.key, t);
     await this.speak(list).catch(() => undefined);
@@ -100,5 +104,6 @@ export class Announcer<K extends string = string> {
       void this.start(next.list, next.level);
       return;
     }
+    spoken(this.hush);
   }
 }

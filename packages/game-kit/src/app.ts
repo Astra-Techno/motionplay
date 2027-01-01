@@ -13,6 +13,7 @@ import {
 import { diagLog, initRemoteLog } from './diag/remoteLog';
 import { isNativeApp } from './input/nativeApp';
 import { APP_INFO, type AppInfo } from './game/registry';
+import { buildNumber } from './pages/rebuild';
 
 export { gamesFromFolders, type AppInfo } from './game/registry';
 export type { GameDefinition, GameEntry, GameInfo } from './game/types';
@@ -46,11 +47,17 @@ function addMenuTransitions(router: Router): void {
   });
 }
 
-/** A new page for every game, also when one game follows another at the same address pattern. */
+/**
+ * A new page for every game, also when one game follows another at the same address pattern, and
+ * when a game that failed is built again.
+ */
 const Root = defineComponent(() => {
   const route = useRoute();
   return () =>
-    h(RouterView, { key: route.name === 'game' ? `game-${String(route.params['id'])}` : 'page' });
+    h(RouterView, {
+      key:
+        route.name === 'game' ? `game-${String(route.params['id'])}-${buildNumber.value}` : 'page',
+    });
 });
 
 export interface GameAppOptions extends AppInfo {
