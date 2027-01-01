@@ -8,7 +8,7 @@ The examples use `movenwow.com`. Take the real values from your own panel.
 
 ## 1. A mail account for sending
 
-1. Hosting panel, "E-mail accounts", "Create": `no-reply@movenwow.com` with a long random password.
+1. Hosting panel, "E-mail accounts", "Create": `hello@movenwow.com` with a long random password.
 2. On the account's page open "Connect devices" (cPanel) or "Configuration" (hPanel). Write down the **outgoing server (SMTP)**, its **port** and whether it is **SSL/TLS (465)** or **STARTTLS (587)**.
 3. Look up how many mails an hour the hosting allows. Each sign-in by e-mail is one mail. If it is less than you expect on a busy day, use a mail service (for example Amazon SES, Brevo or Zoho ZeptoMail). It gives you the same four values: server, port, user, password.
 
@@ -19,13 +19,13 @@ In `site-private/config.php`:
 ```php
 'mail' => [
     'how' => 'smtp',
-    'from' => 'no-reply@movenwow.com',
+    'from' => 'hello@movenwow.com',
     'name' => '',                       // empty: the brand name from the dashboard
     'smtp' => [
         'host' => 'mail.movenwow.com',  // from step 1
         'port' => 465,
         'security' => 'tls',            // 465: 'tls', 587: 'starttls'
-        'user' => 'no-reply@movenwow.com',
+        'user' => 'hello@movenwow.com',
         'password' => '...',
     ],
 ],

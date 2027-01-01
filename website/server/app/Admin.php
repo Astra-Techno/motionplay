@@ -248,11 +248,12 @@ final class Admin
     /**
      * Somebody who has set up a second step also needs it for the page People. Otherwise a stolen password
      * would be enough to make a new owner, who then sets up a second step of their own. And for the
-     * settings: they say where the links in customers' mails lead to.
+     * settings: they say where the links in customers' mails lead to. And for the activity log: it holds the
+     * reasons for what was done with customers' accounts.
      */
     private static function wantsStep(string $needs): bool
     {
-        return in_array($needs, self::STEP, true) || (in_array($needs, ['people', 'settings'], true) && Desk\Step::isOn((int) self::$user['id']));
+        return in_array($needs, self::STEP, true) || (in_array($needs, ['people', 'settings', 'audit'], true) && Desk\Step::isOn((int) self::$user['id']));
     }
 
     /** The second step was done in this session, or the owner of the hosting has switched it off in config.php. @param array<string,mixed> $user */

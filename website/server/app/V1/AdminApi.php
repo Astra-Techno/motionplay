@@ -152,11 +152,12 @@ final class AdminApi
         $why = $in['why'] ?? '';
         $no = static fn(string $field): Refused => new Refused(422, 'invalid', [$field => 'invalid']);
         $v = $in[$deeds[0]];
+        $deeds[0] === 'give' && is_array($v) && self::only($v, ['type', 'resource', 'kind', 'startsAt', 'endsAt']);
         match ($deeds[0]) {
             'status' => is_string($v) && isset(CustomerBook::STATUS[$v]) ? CustomerBook::setStatus($n, $v, $why, $user) : throw $no('status'),
             'endSessions' => $v === true ? CustomerBook::signOut($n, $why, $user) : throw $no('endSessions'),
             'removeDevice' => Id::is($v) ? CustomerBook::removeDevice($n, $v, $why, $user) : throw $no('removeDevice'),
-            'give' => is_array($v) ? CustomerBook::give($n, array_intersect_key($v, array_flip(['type', 'resource', 'kind', 'startsAt', 'endsAt'])), $why, $user) : throw $no('give'),
+            'give' => is_array($v) ? CustomerBook::give($n, $v, $why, $user) : throw $no('give'),
             'takeBack' => is_int($v) ? CustomerBook::takeBack($n, $v, $why, $user) : throw $no('takeBack'),
         };
         // The customer hears of some of these by mail (Router::$after is set then).

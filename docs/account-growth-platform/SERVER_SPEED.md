@@ -65,4 +65,4 @@ The changes above made no difference here that is larger than the noise: these w
 
 ## Not measured
 
-Many requests at the same moment; signing in (its mail decides how long it takes); MySQL; PHP 8.2; real shared hosting. The activity log is searched without an index on the page of one customer: 2,014 lines took under 1 ms, but it is kept for 24 months.
+Many requests at the same moment; signing in (its mail decides how long it takes); the times on MySQL and PHP 8.2, where only the tests ran; real shared hosting. The activity log is searched without an index on the page of one customer: 2,014 lines took under 1 ms, but it is kept for 24 months.

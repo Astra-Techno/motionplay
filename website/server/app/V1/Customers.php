@@ -197,13 +197,20 @@ final class Customers
         Audit::add($by, 'signed a customer out everywhere', 'customer ' . $customer['public_id'], $why);
     }
 
-    /** Ends its sessions and takes it off the list. The same installation can sign in again, with a new proof. @param array<string,mixed> $device its row */
-    public static function dropDevice(array $device, string $byWhom = ''): void
+    /**
+     * Ends its sessions and takes it off the list. The same installation can sign in again, with a new proof.
+     * @param array<string,mixed> $device its row
+     * @return bool false: somebody else did it at the same moment
+     */
+    public static function dropDevice(array $device, string $byWhom = ''): bool
     {
-        Db::together(static function () use ($device, $byWhom): void {
-            Db::update('customer_devices', (int) $device['id'], ['revoked_at' => Db::now()]);
+        return Db::together(static function () use ($device, $byWhom): bool {
+            if (Db::run('UPDATE customer_devices SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL', [Db::now(), $device['id']])->rowCount() !== 1) {
+                return false;
+            }
             Sessions::endDevice((int) $device['id']);
             Events::add((int) $device['customer_id'], 'device_removed', "A device was signed out and removed$byWhom" . ($device['name'] !== '' ? ': ' . $device['name'] : ''));
+            return true;
         });
     }
 

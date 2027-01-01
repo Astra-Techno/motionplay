@@ -139,11 +139,10 @@ For the page:
 
 ## Not checked yet
 
-The Android build has not run with this (it has to fetch the three libraries), so the classes with Android in
-them are only compiled against hand-written stand-ins. Nothing was tried on a phone, a TV or an emulator, nor
-against the real server or Google. In particular:
+GitHub builds the debug APK with the three libraries and runs the tests without Android (38 for accounts). Nothing
+was tried on a phone, a TV or an emulator, nor against real Google. In particular:
 
-- whether the three libraries fit the app's other ones and compileSdk 36, and how much bigger the APK gets
+- how much bigger the APK gets
 - the Keystore on real TV boxes
 - Google's sheet, in landscape and over a running page
 - the keyboard with a real remote, and which part of the page it covers

@@ -1,6 +1,6 @@
 # Security review before the first release
 
-January 1, 2027, on branch `acc/access` (everything since `origin/main`). Done by an agent that had not written the code. It is no substitute for a test by an outside company, and nobody has tried the real Google, a real hosting or a real phone yet (see the end).
+In two parts, both by agents that had not written the code they looked at: January 1, 2027, everything up to `f3e42f4`; and January 2, on `68f3506`, what came after it (the section "Second part"). It is no substitute for a test by an outside company, and nobody has tried the real Google, a real hosting or a real phone yet (see the end).
 
 ## Method
 
@@ -61,6 +61,38 @@ No way was found to sign in as somebody else, to read another customer's data, o
 | `mail: file`, a pretended Google, `dev-figures` on a real hosting | each needs `allow_http` in `config.php`; `dev-figures` also a database named `_test` or `_dev`, and is not packed (test and read) |
 | Deleting | nothing of the person is left in any text column except the goodbye mail, 7 days (test) |
 
+## Second part: the customers' pages, the team's endpoints, and what came later
+
+Read and attacked: `app/Desk/Players.php`, `app/V1/CustomerBook.php`, `app/V1/AdminApi.php`, the pages `customers` and `customer`, and the later changes: the question about usage figures, `app_error`, `accounts.figuresDays`, and the address of the account server in the policy of `apps/server` (`accounts-address.json`). About 2000 requests with odd values went to the endpoints under `/admin/` and to both pages, and one kind of request eight times at once for each thing the team can do. The checks that stay are in `tests/parts/9-t-team.php`, `9-1-customers-desk.php`, `9-2-admin-api.php` and `tests/unit/security.test.ts`.
+
+**Found and fixed.** Each has a test that failed before.
+
+| # | Severity | What was wrong | What was done |
+| --- | --- | --- | --- |
+| 14 | medium | The page "Activity" opened with an owner's password alone, also where they have a second step. It holds the reasons for what was done with customers' accounts, and the network addresses of the team. The endpoint `/admin/audit-logs` asked for the step already. | The page asks for it as well, as "People" and the settings do. |
+| 15 | low | A zero byte in a day (`from=%00`) made the figures answer with an error of the server, in the page and in the endpoint. | It is no day. The same check holds for all dates that the dashboard takes. |
+| 16 | low | Two of the team who removed the same device at the same moment both heard that they did it, with two lines in the log and in the customer's history. | One does it, the other hears that it is gone. |
+| 17 | low | Unknown fields inside `give` (`customer`, `cohort`, `source`) were left out in silence, so a mistake looked like done. They never had an effect. | Refused by name, like everywhere else. |
+| 18 | low | An account address such as `https://*` in our own build file would have opened the app's policy to every address. It needs somebody who can write our files. | The name of the server has letters, digits, dots and dashes only. |
+
+**Tried, and held**
+
+| Attack | Result |
+| --- | --- |
+| Every address under `/admin/` and every button of the two pages: a stranger, a customer in the app and in a browser, an agent, a manager, an owner without the second step, another website, no form token, somebody else's | refused, nothing changed (test) |
+| A device, a present or a group's present of another customer | not there (test) |
+| Fields that nobody may set, two things in one request, a plain form in place of JSON | refused (test) |
+| Every change without a reason, with an address in the reason, or too long | refused; each change is in the log with who, whom and why, without an e-mail address (test) |
+| Pause, open, take back, delete, change a game, change the settings: eight at once | done once, one line in the log, one mail (test) |
+| Hostile words in 25 text columns of 12 tables | only words on 12 pages and in 6 endpoints (test) |
+| One-way codes, tokens, Google's number, network addresses, players' names and ages on the pages or in an answer | not there; the export has the players' names, because it is the customer's own file (test) |
+| Export | JSON only, so no formulas; a file to save, never shown; 30 an hour for each person of the team; in the log and in the customer's own history (test) |
+| Deleting | needs the account's address typed (test) |
+| Usage figures after "no", never asked, paused, in an exhibition, for a child | not asked, not sent, not taken (tests in `tests/unit/account.test.ts`, `8-3-usage.php`) |
+| `app_error` with a sentence, an address or a name as its code | the app knows a fixed list of words and never reads the message; the server takes one short word; at most three a round, 60 different ones a day in the sums (test and read) |
+| `figuresDays` as text, 0 or a million | the usual days, or the nearest allowed ones, so nothing is deleted early by a slip (test) |
+| `accounts-address.json` | written by a test build only, holds nothing but the public address, adds one address to `connect-src` and changes nothing else (test) |
+
 ## What remains
 
 Accepted or to be decided by the owner; none of them stops the release in this reviewer's eyes, except the first if it is ignored.
@@ -75,15 +107,16 @@ Accepted or to be decided by the owner; none of them stops the release in this r
 8. **An offline document stays good** until it ends, 30 days at most, also after a device was taken off or an account paused. In a browser both the document and the number of the device can be copied. While all games are free it gives nothing.
 9. **Campaign words are no secret.** Whoever opens an account with a word gets into its group, and gets what the group was given. Do not give something of value to a group by campaign alone.
 10. **Guests' usage figures can be made up.** Anybody can send figures as a guest: up to 1200 batches of 50 an hour from one network. They are numbers to look at, not to count on.
-11. **A child without an age group** counts as grown-up in the figures, and the history of rounds holds children's rounds under the player's name for the account's owner. Both are in PRIVACY_AND_SECURITY.md for the lawyer.
+11. **Looking is not written down.** Only changes and exports are in the activity log. Whoever has an owner's open browser, after the second step, can page through all customers (100 at a time) without a trace. Only owners can; the fewer there are, the better.
+12. **What is searched for stands in the address** of the page (`find=`), so the hosting's own access log can hold a customer's e-mail address. Set that log to be deleted after a few weeks.
+13. **A child without an age group** counts as grown-up in the figures, and the history of rounds holds children's rounds under the player's name for the account's owner. Both are in PRIVACY_AND_SECURITY.md for the lawyer.
 
 ## Not looked at, or not possible here
 
-- **`app/Desk/Players.php` and `app/V1/AdminApi.php`** were being written by somebody else and are not in this branch. To check when they come: the second step for every `/admin/...` address, the right `customers` and `customers-change`, escaping of names, marks against formulas in any CSV (`Export::cell`), limits for searching and exporting, and the activity log.
 - **Real Google:** its page, its keys, Android's sheet, and the settings in its console. Only the pretended one was used.
 - **Real LiteSpeed or Apache:** the rules of `.htaccess` were read, and the patterns tried on file names, but no such server ran. After uploading, open `/.env`, `/find.php`, `/site-private/`, `/site-private/config.php` and `/api/v1/config`; the first four have to be refused. Check there that `Authorization` reaches PHP.
 - **Real Android Keystore:** the vault was read only. The session's rules, the requests and the parts without Android ran on a computer (38 tests, with javac and JUnit, not with Gradle).
-- **Real browsers:** cookies with `__Host-`, `Secure` and `SameSite` were checked as headers, not in a browser over https.
-- **MySQL 5.7 and PHP 8.2:** not installed here.
+- **Real browsers over https:** the whole path runs in Chromium on GitHub, but over http on one computer. Cookies with `__Host-`, `Secure` and `SameSite` were checked as headers.
+- **MySQL and PHP 8.2:** not installed here, but GitHub runs the whole server suite on MySQL 5.7 and 8.0, MariaDB 10.3 and PHP 8.2. The checks of the second part have not run there yet.
 - **Timing** was measured on one computer with few requests. It shows no gross difference, not that there is none.
-- The games' packages from outside (npm, Gradle) were not searched for known holes.
+- The packages from outside were searched for known holes only with `npm audit`, in the first audit: `ws` 8.23.0 of the room server has one of high severity, which was there before this work (KNOWN_LIMITATIONS.md). Those of Gradle were not searched.

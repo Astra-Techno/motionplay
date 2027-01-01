@@ -76,7 +76,7 @@ After a backup was put back, accounts that were deleted since are there again. T
 
 ## What protects it
 
-Read in the code of this branch and of the branches for sign-in and figures on January 1, 2027. To be read again after they are joined.
+Attacked and tested, see [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
 
 - **No passwords.** Codes of six digits: good for 5 minutes, 5 tries, one use, only for the installation that asked; the next one after a minute. Limits for each address, installation and network. Only a one-way code made with the server's secret is kept, and the code stands in no log, no table and no answer.
 - **Google:** server to server with state, nonce and PKCE. No script, button or picture of Google's on our pages. An address that Google does not run itself has to be proved with a code before it opens an account that is there already.

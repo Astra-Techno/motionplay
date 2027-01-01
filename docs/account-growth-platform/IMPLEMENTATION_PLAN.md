@@ -1,6 +1,6 @@
 # How it was built
 
-Written from the code and the history of `feature/account-growth-platform-v1` up to `02bb3aa`, January 1, 2027. All of it is in draft pull request #51; nothing is merged and nothing is online.
+Written from the code and the history of `feature/account-growth-platform-v1` up to `68f3506`, January 2, 2027. All of it is in draft pull request #51; nothing is merged and nothing is online.
 
 ## Order of work
 
@@ -8,6 +8,8 @@ Written from the code and the history of `feature/account-growth-platform-v1` up
 2. `464360e`: room for new pages in the dashboard, behind a second step.
 3. Six parts side by side, each on a branch of its own: sign-in, access, players with progress and figures, website, app pages, Android.
 4. Joined; then mended until the build, the types and the unit tests were clean (`02bb3aa`).
+5. First audit, security review, the customers' pages and the team's endpoints (`53475d2`), then what the audit had missed: the question about figures, errors, levels, achievements (`4be68e5`).
+6. Real browsers, pictures, speed and five databases on GitHub (`1627982`); second security review and second audit ([SECURITY_REVIEW.md](SECURITY_REVIEW.md), [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)).
 
 ## Phases of the plan
 
@@ -16,8 +18,8 @@ Written from the code and the history of `feature/account-growth-platform-v1` up
 | **A Foundation** | Tables, sign-in by e-mail code and Google, sessions, Free Plan for every new and old customer | A real mailbox and a real Google project |
 | **B In the app** | Sign-in, players, account, devices, privacy, deletion; the Android part with its Keystore; guest play as before; the website's account pages | Real phones and TVs |
 | **C Access** | Catalogue of eight games, one decision for all, remote settings with history and way back, signed offline document, game access page, room for plans | Nothing that is needed while all is free |
-| **D Growth** | Players, progress that joins, figures with their page, announcements, groups and gifts for early customers | Asking for consent, sending errors, achievements. Customers' pages in the dashboard are being built |
-| **E Checks** | Unit tests, server tests, browser tests, Android build on GitHub | Security review, speed figures, pictures and real devices |
+| **D Growth** | Players, progress that joins, figures with their page, announcements, groups and gifts for early customers, one question about figures, errors, achievements in two games, customers' pages | A player's language, difficulty and aids: no game reads them |
+| **E Checks** | Unit tests, server tests on five databases, browser tests, whole-path tests, pictures, speed, two security reviews, two audits, Android build | The faults that the pictures showed, a second look at them, real devices |
 
 ## Decisions, and why
 
@@ -42,7 +44,7 @@ Written from the code and the history of `feature/account-growth-platform-v1` up
 | Risk | What is done about it |
 | --- | --- |
 | Mails are late or land in spam: then nobody gets in | EMAIL_OTP_SETUP.md; try with Gmail and Outlook before switching on; guests play on regardless |
-| The hosting is different (PHP 8.2, MySQL instead of MariaDB) | Written for both, tried on PHP 8.3 and MariaDB 10.11 only. Try on a copy first |
+| The hosting is different (PHP 8.2, MySQL instead of MariaDB) | Tests run on MySQL 5.7 and 8.0, MariaDB 10.3 and PHP 8.2. The hosting itself is untried: try on a copy first |
 | TVs without Google's services | They show the e-mail code only |
 | The Commercial Edition changes the same files | Decide the order; see REPOSITORY_AUDIT.md |
 | A new app goes to everybody with each merge to `main` | Accounts are off in it |
@@ -56,5 +58,5 @@ From the smallest step to the largest. Games work in each case.
 1. **Dashboard, App settings:** "Back to this one" brings back earlier settings.
 2. **`accounts.on` to `false`** in `config.php`: the website shows no account, the app lets everybody play. Nothing is deleted.
 3. **An app without the address:** empty `api` in `config/accounts.json` and build anew.
-4. **The code before:** put back the copied folders. The steps only add tables and columns with default values, so the older code should run with them (read, not tried).
+4. **The code before:** put back the copied folders. The steps only add tables and columns with default values, and the older server runs with them (tried on one computer: dashboard, settings, a new enquiry).
 5. **The tables before:** `php bin/tables.php back`, once for each of 007, 006, 005, 004. Do it before step 4, because the older code does not have those files. **This deletes all accounts and their progress.** Putting back a copy of the database is safer.

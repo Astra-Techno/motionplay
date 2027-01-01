@@ -69,7 +69,8 @@ Values can also come from a file `.env` beside `config.php`, or from the hosting
 ### Regular work (cron)
 
 Not needed, but good: every 10 minutes `php /home/YOU/site-private/bin/tidy.php`. It sends waiting mails
-and deletes what is too old. Without it, both happen now and then when somebody visits.
+and deletes what is too old. When the server noted an error, it also writes one mail a day to the owners. Without
+it, all this happens now and then when somebody visits.
 
 ### nginx instead of Apache or LiteSpeed
 

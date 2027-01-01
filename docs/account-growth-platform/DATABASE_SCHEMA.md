@@ -117,7 +117,7 @@ The server's secret is in the private `config.php`, not in the database. A copy 
 | `customer_tokens` | 30 days after they died, or with their session |
 | `customer_sessions` | 90 days after they ended |
 | `customer_events` | 24 months |
-| `mails` that were sent, or that were not to be sent | 90 days; the goodbye mail after a deletion 7 days. One that failed stays until somebody sends it again |
+| `mails` that were sent, or that were not to be sent | 90 days, and the goodbye mail after a deletion 7 days, both also when they never got out. One to the team or to an enquirer that failed stays until somebody sends it again |
 | `audit` (the team's activity log) | 24 months |
 | `usage_events` | 60 days |
 | `usage_active` | 400 days |

@@ -37,10 +37,12 @@
   description change with the next build.
 - **Accounts:** the pages were written against the contract and a played server. Not tried: a real mailbox, Google's own
   sign-in, password managers and phones that fill in a code. The email address of an account cannot be changed on the page.
-- **Dashboard:** English only, no second step at sign-in yet.
+- **Dashboard:** English only. The second step at sign-in guards the pages about customers, games and app settings; for
+  enquiries a password is enough.
 - **Old browsers:** made for browsers from about 2023 on.
 
 ## Prepared, not built
 
-Accounts, licences and device activation, subscriptions, online payment, remote management, analytics,
-distributor portal, content marketplace. The site names them as planned, without a date.
+Licences and device activation, subscriptions, online payment, remote management, distributor portal, content
+marketplace. The site names them as planned, without a date. Accounts and figures about play are built and switched
+off (`docs/account-growth-platform`).

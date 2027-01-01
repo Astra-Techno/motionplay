@@ -33,9 +33,9 @@ The state of `main` at `465a852` (January 1, 2027), from which `feature/account-
 
 ## Other work going on
 
-`feature/commercial-edition-v1-fp7utw` (studios, licences, billing) was merged into `main` in part and goes on. It starts at the same commit as this work. At the time of this audit, 14 files had been changed by both, and a trial merge clashed in eight:
+`feature/commercial-edition-v1-fp7utw` (studios, licences, billing) was merged into `main` in part and goes on. It starts at the same commit as this work. On January 2, 2027 a trial merge (nothing was kept) clashed in nine:
 
-`android/app/build.gradle.kts`, `AndroidManifest.xml`, `MainActivity.java`, `packages/game-kit/src/app.ts`, `input/nativeApp.ts`, `pages/GamePage.vue`, `pages/HomePage.vue`, `pages/SettingsPage.vue`.
+`android/app/build.gradle.kts`, `AndroidManifest.xml`, `MainActivity.java`, `packages/game-kit/src/app.ts`, `game/runtime.ts`, `input/nativeApp.ts`, `pages/GamePage.vue`, `pages/HomePage.vue`, `pages/SettingsPage.vue`.
 
 It had added no database step of its own yet. If it does, its numbers have to come after 007.
 
