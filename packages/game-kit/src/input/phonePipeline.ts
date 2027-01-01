@@ -33,6 +33,11 @@ export const PHONE_START_TIMEOUT_MS = 10_000;
 /** Longer while the phone says its model is still loading (a slow phone, a slow network). */
 export const PHONE_MODEL_LOAD_TIMEOUT_MS = 30_000;
 
+/** The phone tracks again for this long: the model on this device is let go. */
+export const LOCAL_KEEP_MS = 10_000;
+/** A phone that tracked and is gone usually comes back within seconds: wait before loading it. */
+export const LOCAL_WAIT_MS = 3000;
+
 const maxExtraDelayMs = 120;
 const routeSampleMs = 250;
 const maxRouteDriftMs = 60;
@@ -123,6 +128,10 @@ export function createPhonePipeline<D>(
   let local: DetectionPipeline<D> | null = null;
   let localProvider: FrameProvider | null = null;
   const localUnsubs: Unsubscribe[] = [];
+  let keepTimer: unknown = null;
+  let waitTimer: unknown = null;
+  /** The phone has tracked in this game. */
+  let phoneTracked = false;
   let provider: FrameProvider | null = link.getProvider();
   let lastSeq = -1;
   let delayed: DelayedRoute | null = null;
@@ -184,14 +193,45 @@ export function createPhonePipeline<D>(
     });
   }
 
+  function clearLocalTimers(): void {
+    if (keepTimer !== null) clearTimer(keepTimer);
+    if (waitTimer !== null) clearTimer(waitTimer);
+    keepTimer = waitTimer = null;
+  }
+
+  /** Loads the model here at once, or after a moment when the phone will probably be back. */
+  function wantLocal(): void {
+    if (keepTimer !== null) clearTimer(keepTimer);
+    keepTimer = null;
+    if (local || !phoneTracked || link.getTracking().state === 'unavailable') {
+      if (waitTimer !== null) clearTimer(waitTimer);
+      waitTimer = null;
+      ensureLocal();
+      return;
+    }
+    waitTimer ??= setTimer(() => {
+      waitTimer = null;
+      if (!stopped && mode === 'video') ensureLocal();
+    }, LOCAL_WAIT_MS);
+  }
+
   /** Picks the mode from the phone's state. Called on every change. */
   function evaluate(): void {
     if (stopped) return;
     if (phoneRunning()) {
       setMode('phone');
+      phoneTracked = true;
+      if (waitTimer !== null) clearTimer(waitTimer);
+      waitTimer = null;
+      if (local) {
+        keepTimer ??= setTimer(() => {
+          keepTimer = null;
+          if (mode === 'phone') dropLocal();
+        }, LOCAL_KEEP_MS);
+      }
     } else if (provider) {
       setMode('video');
-      if (started) ensureLocal();
+      if (started) wantLocal();
     } else {
       setMode('waiting');
     }
@@ -333,6 +373,7 @@ export function createPhonePipeline<D>(
       stopped = true;
       resolveReady = null;
       for (const u of unsubs.splice(0)) u();
+      clearLocalTimers();
       dropLocal();
       listeners.clear();
       modeListeners.clear();

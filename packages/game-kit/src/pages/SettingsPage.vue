@@ -182,7 +182,10 @@ onMounted(() => {
       </div>
     </div>
     <footer>
-      <p>Camera pictures stay on this device. No video is sent anywhere.</p>
+      <p>
+        Camera pictures stay on your own devices. A phone that cannot follow your moves itself sends
+        its video to the game screen, and nowhere else.
+      </p>
       <p v-if="version" data-testid="version">Version {{ version }}</p>
     </footer>
     <PhoneCameraPanel v-if="phoneCode" :link="link" closable @close="phoneCode = false" />
