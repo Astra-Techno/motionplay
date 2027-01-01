@@ -98,3 +98,48 @@ Checked for the same faults; these were found and fixed.
 - Older words on the screens of Wall Volley, Six Ball Challenge and Dance Twin, and some of Skybound's party mode, are English only (G13).
 - Moti's new lines are spoken by the device's voice, or only shown where it has none. They stand at the end of `docs/moti-voice-sets.md`, so the numbers on the first recording sheet stay right.
 - Nobody has looked at any of the new screens on a real TV.
+
+## Paint Your World (R18)
+
+An audit of the merged game against part 18: its code read, its tests run, and pictures looked at of all modes, brushes and the main screens (made by `node scripts/paint_world/look.mjs <folder>`). Everything with made-up hands on a computer without a graphics card.
+
+| Asked for | Found | How it was checked |
+| --- | --- | --- |
+| Free Paint, Living Art, Galaxy Creator, Magic Symmetry, Celebration Art | All five work, with both hands | Pictures; long test; browser tests for Free Paint, Magic Symmetry and Celebration Art |
+| Fifteen brushes | All fifteen draw, each in its own way | One picture with all of them; names in both languages |
+| Two hands, one hand | Work. One hand: holding it still lifts the brush and sets it down | Browser test with two hands; unit tests for one. Not with a person |
+| Undo, redo | Work, newest first, also for plants and planets; 14 (TV) to 40 steps | Browser tests, unit tests, 480 undos in the long test |
+| Clear asks first | Yes. The safe answer is the large one, and undo brings the picture back | Browser test, pictures in both languages |
+| Local gallery | Keeps, renames, removes, paints a picture again. Full: says so and throws nothing away. Off in a hall | Browser and unit tests |
+| Picture export, film | PNG and JPEG; the film has no camera picture in it | Browser tests. Not on a phone or TV |
+| Tamil and English | Every text in both. Two long Tamil words stand a few pixels over the edge of their buttons, on purpose, instead of being cut off. **No Tamil reader has checked any of it** | Pictures |
+| An event's own names and colours | Work: title, guests one after the other, colours, logo | Picture, browser tests, unit tests |
+| Slow devices | Four levels; the lowest has a smaller picture, short-lived effects and no deep canvas | Code, and the numbers in `docs/paint-your-world/PERFORMANCE_REPORT.md`. **Not on a real TV** |
+| Memory limits, long sessions | Nothing grows, see below | Long test |
+| Losing the player draws nothing | **Three faults, corrected**, see below | New unit tests that fail without the corrections |
+
+**Long test** (`node scripts/paint_world/soak.mjs 20`, faster than real time, highest level, nothing filled by the graphics chip): 795 strokes, 480 undos, 20 changes of mode with all brushes, places, menus, clear and lost hands.
+
+| After | Memory of the page | Textures | Pictures on the chip | Page nodes |
+| --- | --- | --- | --- | --- |
+| start | 16.0 MB | 20 | 38 MB | 369 |
+| 5 min, 224 strokes | 21.1 MB | 17 | 36 MB | 421 |
+| 10 min, 414 strokes | 22.0 MB | 17 | 36 MB | 421 |
+| 15 min, 575 strokes | 21.4 MB | 17 | 36 MB | 421 |
+| 20 min, 795 strokes | 21.5 MB | 17 | 36 MB | 420 |
+
+**Corrected**
+
+- **A wrist that the camera read far away for one picture drew a line across half the screen** and back. Now one such reading is left out. If the hand is really there, it begins a new line.
+- **A player hidden for a moment** (up to 0.4 s, also while it is not sure who they are) whose hand was somewhere else afterwards got a straight line between the two places. Now that is a new line. A quick sweep of the arm stays one line, also at 15 readings a second.
+- **Another player** went on with the brush as the last one left it: held down by their gesture, and with the line still open. Now every line ends and the brush is up.
+- **A hand that stayed where "Start" had been chose the next screen's card by itself** after a good second. Now a hand has to move a little after every choice.
+- The report at the end of a round counted the strokes of the picture before once more after "Keep painting" or "New picture".
+
+**The browser test "with hands alone"** that failed once under heavy load: partly the test, partly the game. The test waited for a button that had been chosen in the moment after its last look; it asks now whether the choice was made. Looking for that showed the fourth fault above, which has a browser test of its own. And the body model sometimes sees a person in the test camera's green picture; a made-up player no longer hears of that.
+
+**Open**
+
+- All of it on a phone, a TV and with people: `docs/paint-your-world/PHYSICAL_TEST_CHECKLIST.md`.
+- A shorter jump of the wrist can't be told from a quick movement, and is drawn: up to 0.7 torso lengths at 15 and more readings a second, up to about two at 7.
+- In Galaxy Creator and Living Art a jump may leave one puff or flower at the wrong place. Undo takes it back.
