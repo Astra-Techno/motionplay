@@ -16,13 +16,19 @@ test('motion warriors: select a fighter and fight with the keyboard', async ({ p
     timeout: 60_000,
   });
 
-  await page.getByRole('button', { name: /Quick Fight/i }).first().click();
+  await page
+    .getByRole('button', { name: /Quick Fight/i })
+    .first()
+    .click();
   await expect(page.getByRole('button', { name: /Begin Fight/i }).first()).toBeVisible();
   await expect(page.getByText('Agni').first()).toBeVisible();
   await expect(page.getByText('Cyber').first()).toBeVisible();
   await expect(page.getByText('Titan').first()).toBeVisible();
 
-  await page.getByRole('button', { name: /Begin Fight/i }).first().click();
+  await page
+    .getByRole('button', { name: /Begin Fight/i })
+    .first()
+    .click();
   await page.keyboard.down('Enter');
   await page.waitForTimeout(1_200);
   await page.keyboard.up('Enter');

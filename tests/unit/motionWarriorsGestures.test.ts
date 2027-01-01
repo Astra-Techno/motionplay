@@ -19,11 +19,7 @@ import type { GestureKind } from '../../apps/web/src/games/motion-warriors/types
 
 const P = FIXTURE_POSES;
 
-const at = (
-  timestampMs: number,
-  pose: FrameOverrides,
-  extra: FrameOverrides = {},
-): GestureFrame =>
+const at = (timestampMs: number, pose: FrameOverrides, extra: FrameOverrides = {}): GestureFrame =>
   makeFrame({
     ...pose,
     ...extra,
@@ -43,8 +39,7 @@ const runFrames = (
 const runFixture = (fixture: GestureFixture): GestureEvent[] =>
   runFrames(fixture.frames, fixture.options);
 
-const kinds = (events: readonly GestureEvent[]): GestureKind[] =>
-  events.map((event) => event.kind);
+const kinds = (events: readonly GestureEvent[]): GestureKind[] => events.map((event) => event.kind);
 
 const fixtureByName = (name: string): GestureFixture => {
   const found = GESTURE_FIXTURES.find((f) => f.name === name);
@@ -67,9 +62,7 @@ describe('gesture fixtures (synthetic replay)', () => {
 
   it('events carry the accepting frame time and confidence', () => {
     const events = runFixture(fixtureByName('punch-left from brief guard'));
-    expect(events).toEqual([
-      { kind: 'punch-left', atMs: 100, confidence: 0.95 },
-    ]);
+    expect(events).toEqual([{ kind: 'punch-left', atMs: 100, confidence: 0.95 }]);
   });
 });
 
@@ -174,10 +167,7 @@ describe('cooldowns', () => {
 
 describe('conflict resolution', () => {
   it('defence beats a simultaneous punch and the punch is not queued', () => {
-    for (const name of [
-      'duck beats simultaneous punch',
-      'dodge beats simultaneous punch',
-    ]) {
+    for (const name of ['duck beats simultaneous punch', 'dodge beats simultaneous punch']) {
       const events = runFixture(fixtureByName(name));
       expect(events).toHaveLength(1);
       expect(events[0]!.kind).not.toContain('punch');
@@ -185,23 +175,19 @@ describe('conflict resolution', () => {
   });
 
   it('power beats punch: a two-hand push is one power, no punches', () => {
-    expect(
-      kinds(runFixture(fixtureByName('power push from guard (beats punch)'))),
-    ).toEqual(['power']);
+    expect(kinds(runFixture(fixtureByName('power push from guard (beats punch)')))).toEqual([
+      'power',
+    ]);
   });
 
   it('charge cancels punch and guard/charge silhouettes stay distinct', () => {
     expect(
-      kinds(
-        runFixture(fixtureByName('fast two-hand raise to charge is not a punch')),
-      ),
+      kinds(runFixture(fixtureByName('fast two-hand raise to charge is not a punch'))),
     ).toEqual(['charge']);
     expect(kinds(runFixture(fixtureByName('guard at face height is not charge')))).toEqual([
       'guard',
     ]);
-    expect(kinds(runFixture(fixtureByName('charge above head is not guard')))).toEqual([
-      'charge',
-    ]);
+    expect(kinds(runFixture(fixtureByName('charge above head is not guard')))).toEqual(['charge']);
     expect(kinds(runFixture(fixtureByName('one hand up is not charge')))).toEqual([]);
   });
 
@@ -238,18 +224,12 @@ describe('conflict resolution', () => {
 
 describe('seated / low-impact thresholds', () => {
   it('small drop and lean count seated, not standing', () => {
-    expect(kinds(runFixture(fixtureByName('seated small head drop is a duck')))).toEqual([
-      'duck',
-    ]);
-    expect(
-      kinds(runFixture(fixtureByName('same small drop standing is not a duck'))),
-    ).toEqual([]);
+    expect(kinds(runFixture(fixtureByName('seated small head drop is a duck')))).toEqual(['duck']);
+    expect(kinds(runFixture(fixtureByName('same small drop standing is not a duck')))).toEqual([]);
     expect(kinds(runFixture(fixtureByName('seated small lean is a dodge')))).toEqual([
       'dodge-right',
     ]);
-    expect(
-      kinds(runFixture(fixtureByName('same small lean standing is not a dodge'))),
-    ).toEqual([]);
+    expect(kinds(runFixture(fixtureByName('same small lean standing is not a dodge')))).toEqual([]);
   });
 
   it('adjustable reach: a shorter punch counts with reachScale raised', () => {
@@ -289,9 +269,7 @@ describe('tracking loss safety', () => {
     expect(engine.isTracked()).toBe(true);
     expect(engine.isGuarding()).toBe(true);
     engine.push(at(50, P.punchLeftMid));
-    expect(
-      engine.push(at(100, P.punchLeft, { tracked: false, confidence: 0 })),
-    ).toEqual([]);
+    expect(engine.push(at(100, P.punchLeft, { tracked: false, confidence: 0 }))).toEqual([]);
     expect(engine.isTracked()).toBe(false);
     expect(engine.isGuarding()).toBe(false);
     expect(engine.isCharging()).toBe(false);
@@ -312,9 +290,7 @@ describe('tracking loss safety', () => {
     engine.push(at(50, P.punchLeftMid));
     expect(engine.push(at(100, P.punchLeft, { confidence: 0.1 }))).toEqual([]);
     expect(engine.isTracked()).toBe(false);
-    expect(
-      kinds(runFixture(fixtureByName('low confidence mid-punch emits nothing'))),
-    ).toEqual([]);
+    expect(kinds(runFixture(fixtureByName('low confidence mid-punch emits nothing')))).toEqual([]);
   });
 
   it('null joints are safe; body-unit defence still reads', () => {
@@ -360,18 +336,14 @@ describe('tracking loss safety', () => {
 describe('calibration', () => {
   it('defaults when there is nothing to measure', () => {
     expect(calibrate([])).toEqual(DEFAULT_CALIBRATION);
-    expect(
-      calibrate([at(0, P.guard, { tracked: false, confidence: 0 })]),
-    ).toEqual(DEFAULT_CALIBRATION);
+    expect(calibrate([at(0, P.guard, { tracked: false, confidence: 0 })])).toEqual(
+      DEFAULT_CALIBRATION,
+    );
     expect(createGestureEngine().calibration).toEqual(DEFAULT_CALIBRATION);
   });
 
   it('measures shoulder width, torso and guard wrist height', () => {
-    const calibration = calibrate([
-      at(0, P.guard),
-      at(100, P.guard),
-      at(200, P.guard),
-    ]);
+    const calibration = calibrate([at(0, P.guard), at(100, P.guard), at(200, P.guard)]);
     expect(calibration.shoulderWidth).toBeCloseTo(160);
     expect(calibration.torsoLength).toBeCloseTo(200);
     expect(calibration.guardWristY).toBeCloseTo(285);

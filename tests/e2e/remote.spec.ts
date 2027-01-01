@@ -10,6 +10,7 @@ const GAMES = {
   party: 'party-start',
   'wall-volley': 'wv-start',
   cricket: 'cricket-start',
+  'ring-rivals': 'ring-start',
   'brain-jump': 'bj-start',
   'dance-twin': 'dt-start',
 } as const;

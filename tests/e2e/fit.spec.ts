@@ -121,6 +121,13 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'Ring Rivals title',
+    open: async (page) => {
+      await page.goto('/play/ring-rivals?source=keyboard&renderer=webgl');
+      await expect(page.getByTestId('ring-start')).toBeVisible({ timeout: 30000 });
+    },
+  },
+  {
     name: 'Dance Twin title',
     open: async (page) => {
       await page.goto('/play/dance-twin?source=keyboard&renderer=webgl');

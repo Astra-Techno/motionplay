@@ -56,6 +56,13 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 - The stadium, the crowd and the grass (`art/stands.*`, `art/field.*`) are our own pictures, made in code and traced in Blender by `scripts/cricket/stadium/`; no photo or texture from elsewhere is in them.
 - The boards carry only MotionPlay's own name. The sounds in `sounds/` are our own; some others, and the ball's trail, are Wall Volley's, above. The menu covers are pictures of the game's own scene (2026-12-28).
 
+## Ring Rivals
+
+- The robots, gloves, ring, lamps, sounds (`art/*.bin`, `art/*.webp`, `sounds/`) and the menu picture are our own, made in code by `scripts/ring_rivals/`. The robots are our own designs and copy no known character.
+- The player is Wall Volley's (above) in another shirt. The spectators in the picture of the hall and the boxer on the menu picture are invented people, blended and dressed by `scripts/ring_rivals/crowd.py` from MakeHuman's core assets (body, skins, clothes, shoes, hair), CC0 1.0, npm package `ara3d-data` 1.4.0, as for Skybound's runner. Badges on clothes were left out.
+- The words are set in Anek Tamil, the same files as Six Ball Challenge's (above).
+- Whoosh, cheer, crowd, roar and groan are Wall Volley's and Six Ball Challenge's own sounds (above).
+
 ## Dance Twin
 
 - Fonts: Lilita One and the Latin letters of Anek Tamil Bold, the same unchanged files as above, copied with their licence files into `apps/web/src/games/dance-twin/art/fonts/`.
