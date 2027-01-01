@@ -5,6 +5,8 @@
  */
 import { clearTally } from '../exhibition/tally';
 import type { GameEntry } from '../game/types';
+import { clearBoards } from '../venue/boards';
+import { forgetMoments } from '../venue/moments';
 
 /** A game's `players.ts`. */
 export interface PlayerRecords {
@@ -35,9 +37,11 @@ const remove = (key: string): void => {
   }
 };
 
-/** Everybody, in every game, and the day's numbers. */
+/** Everybody, in every game, on the boards, and the day's numbers. */
 export async function forgetPlayers(games: readonly WithPlayers[]): Promise<void> {
   clearTally();
+  clearBoards();
+  forgetMoments();
   await Promise.all(
     games.map(async ({ id, players }) => {
       if (!players) return;

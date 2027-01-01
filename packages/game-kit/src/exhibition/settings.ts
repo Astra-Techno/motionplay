@@ -30,6 +30,15 @@ export const exhibitionSchema = z.object({
   /** A light bat or a stick in a full hall can hit somebody. */
   allowBat: z.boolean().catch(false),
   showBest: z.boolean().catch(true),
+  /**
+   * `studio`: Commercial Studio Mode. The same show, but a game belongs to whoever has a session
+   * from the desk (see `venue/`).
+   */
+  mode: z.enum(['exhibition', 'studio']).catch('exhibition'),
+  /** In a studio: anybody may try a game while nobody has a session, for `sessionMinutes`. */
+  freePlay: z.boolean().catch(false),
+  /** In a studio: the prices stand on the big screen beside the names of the packages. */
+  showPrices: z.boolean().catch(false),
 });
 
 export type ExhibitionSettings = z.infer<typeof exhibitionSchema>;
@@ -44,6 +53,9 @@ export const defaultExhibition: ExhibitionSettings = Object.freeze({
   resetSeconds: 12,
   allowBat: false,
   showBest: true,
+  mode: 'exhibition',
+  freePlay: false,
+  showPrices: false,
 });
 
 export { defaultStore, type Store };

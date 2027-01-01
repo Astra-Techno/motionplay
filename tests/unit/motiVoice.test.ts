@@ -253,14 +253,16 @@ describe('voice settings and lines', () => {
   it('ignore nonsense in the storage', () => {
     const read = (value: string | null) =>
       loadVoiceSettings({ getItem: () => value, setItem: () => undefined });
-    expect(read(null)).toEqual({ language: 'ta', volume: 1, subtitles: true });
+    expect(read(null)).toEqual({ language: 'ta', volume: 1, subtitles: true, talk: 'normal' });
     expect(read('{"language":"fr","volume":7,"subtitles":false}')).toEqual({
       language: 'ta',
       volume: 1,
       subtitles: false,
+      talk: 'normal',
     });
+    expect(read('{"talk":"little"}').talk).toBe('little');
     expect(read('{"language":"en","volume":0.5}').volume).toBe(0.5);
-    expect(read('{{')).toEqual({ language: 'ta', volume: 1, subtitles: true });
+    expect(read('{{')).toEqual({ language: 'ta', volume: 1, subtitles: true, talk: 'normal' });
   });
 
   it('have words in both languages, and Tamil in Tamil letters', () => {

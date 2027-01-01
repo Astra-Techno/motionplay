@@ -3,6 +3,7 @@
  * dropped, because late advice about a ball is wrong advice. A line that is still right a moment
  * later may wait its turn. Pure: speaking and time come from outside.
  */
+import { chatter } from './chatter';
 import { speaks, spoken } from './hush';
 
 export interface Said<K extends string = string> {
@@ -27,6 +28,9 @@ interface Waiting<K extends string> {
   readonly level: Level;
   readonly until: number;
 }
+/** Praise said this recently, among the last few lines, is not said again. */
+const FRESH_MS = 30_000;
+const LAST_FEW = 3;
 /** More than this many lines waiting would be a speech. */
 const MOST_WAITING = 2;
 
@@ -36,6 +40,8 @@ export class Announcer<K extends string = string> {
   private current: K | null = null;
   private readonly lastAt = new Map<K, number>();
   private waiting: Waiting<K>[] = [];
+  /** The first line of the last few things said, newest first. */
+  private latest: { readonly key: K; readonly at: number }[] = [];
 
   constructor(
     /** Speaks the lines one after another; resolves when done (or at once with no voice). */
@@ -55,7 +61,12 @@ export class Announcer<K extends string = string> {
     const level = options.level ?? 'praise';
     const t = this.now();
     const first = list[0]!;
-    if (options.gapMs && t - (this.lastAt.get(first) ?? -Infinity) < options.gapMs) return false;
+    const talk = chatter();
+    if (!talk.levels.includes(level)) return false;
+    const gapMs = (options.gapMs ?? 0) * (level === 'must' ? 1 : talk.gap);
+    if (gapMs && t - (this.lastAt.get(first) ?? -Infinity) < gapMs) return false;
+    if (level !== 'must' && t - (this.latest[0]?.at ?? -Infinity) < talk.quietMs) return false;
+    if (level === 'praise' && this.saidLately(first, t)) return false;
     const said = list.map((key) => ({ key, name: options.name ?? '' }));
     // Praise never interrupts; anything else replaces what is not more important.
     if (this.speaking !== null && (level === 'praise' || rank[level] < rank[this.speaking])) {
@@ -69,6 +80,12 @@ export class Announcer<K extends string = string> {
     }
     void this.start(said, level);
     return true;
+  }
+
+  /** Something else was said in between, and still it sounds like a record with a scratch. */
+  private saidLately(key: K, t: number): boolean {
+    const others = this.latest.some((l) => l.key !== key);
+    return others && this.latest.some((l) => l.key === key && t - l.at < FRESH_MS);
   }
 
   /** Says it and waits until it has been said (or was cut off). */
@@ -93,6 +110,7 @@ export class Announcer<K extends string = string> {
     speaks(this.hush);
     const t = this.now();
     for (const s of list) this.lastAt.set(s.key, t);
+    this.latest = [{ key: list[0]!.key, at: t }, ...this.latest].slice(0, LAST_FEW);
     await this.speak(list).catch(() => undefined);
     if (run !== this.run) return;
     this.speaking = null;

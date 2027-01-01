@@ -60,6 +60,25 @@ export class PlayClock {
     };
   }
 
+  /** Goes on with somebody whose time is written down elsewhere, such as a paid session. */
+  adopt(budgetMs: number | null, playedMs: number): void {
+    this.start(budgetMs);
+    this.state = { ...this.state, playedMs: Math.max(0, playedMs) };
+  }
+
+  /**
+   * The whole time they have now. More of it counts from now on: what was played over the old end
+   * was a present, and is not taken from the new time.
+   */
+  setBudget(budgetMs: number | null): void {
+    const before = this.state;
+    if (!before.running || before.budgetMs === budgetMs) return;
+    const more = before.budgetMs !== null && (budgetMs === null || budgetMs > before.budgetMs);
+    const playedMs = more ? Math.min(before.playedMs, before.budgetMs!) : before.playedMs;
+    const overMs = budgetMs === null || budgetMs > playedMs ? 0 : before.overMs;
+    this.state = { ...before, budgetMs, playedMs, overMs };
+  }
+
   /** The group has gone, or its time is over and it was told so. */
   stop(): void {
     this.waiting.clear();
@@ -112,6 +131,10 @@ export class PlayClock {
   }
   get playedMs(): number {
     return this.state.playedMs;
+  }
+  /** Played since the time was used up. */
+  get overMs(): number {
+    return this.state.overMs;
   }
   /** Null without an end, or while nobody has the clock. */
   get remainingMs(): number | null {
