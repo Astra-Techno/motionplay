@@ -69,7 +69,7 @@ All under `motionplay.account.`; none of it signs anybody in, and no e-mail addr
 
 | Key | What |
 | --- | --- |
-| `hints.v1` | signed in or not, language, active player, usage figures yes or no, a "no" the server has not heard yet, whether a round was ever finished |
+| `hints.v1` | signed in or not, language, active player, usage figures yes or no, a "no" the server has not heard yet, whether a round was ever finished, why the server ended the last session (paused, signed out from another device, protected) until the next sign-in |
 | `install.v1` | the browser installation's random number (the app has its own) |
 | `server.v1` | last settings, games, offline document, latest known time |
 | `players.v1` | the players' names and pictures, for playing without internet |

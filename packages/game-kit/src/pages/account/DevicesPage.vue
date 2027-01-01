@@ -5,7 +5,6 @@ import { RouterLink } from 'vue-router';
 import type { Device } from '../../account/account';
 import { useAccountPage } from '../../account/useAccountPage';
 import { vFitScreen } from '../../composables/fitScreen';
-import MenuBackdrop from '../MenuBackdrop.vue';
 
 const { root, account, remote, lang, t, working, trouble, run } = useAccountPage(true);
 const devices = shallowRef<readonly Device[] | null>(null);
@@ -58,7 +57,6 @@ const day = computed(
     :lang="lang"
     data-testid="devices"
   >
-    <MenuBackdrop />
     <header data-row>
       <h1>{{ t('devices') }}</h1>
       <RouterLink to="/account" class="done" data-primary data-testid="devices-done">

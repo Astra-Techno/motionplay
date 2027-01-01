@@ -313,6 +313,7 @@ header {
 }
 .wide {
   display: flex;
+  flex: none;
   align-items: center;
   gap: clamp(14px, 1.6vw, 32px);
 }
@@ -518,10 +519,13 @@ svg {
     display: none;
   }
 }
+/* Tamil words are longer: less air between them, and the sign alone for the account at every width. */
+:lang(ta) .wide {
+  gap: 18px;
+}
 :lang(ta) .wide :is(a, button) {
   font-size: 15px;
 }
-/* Tamil words are longer. */
 @media (max-width: 1760px) {
   :lang(ta) .download {
     display: none;
@@ -546,6 +550,11 @@ svg {
     display: block;
   }
 }
+@media (min-width: 1231px) {
+  :lang(ta) .bar {
+    gap: 28px;
+  }
+}
 @media (max-width: 1430px) {
   :lang(ta) :is(.wide, .panel) {
     display: none;
@@ -565,14 +574,12 @@ svg {
     clip-path: inset(50%);
   }
 }
-@media (max-width: 1760px) {
-  :lang(ta) .account span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+:lang(ta) .account span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 @media (min-width: 1311px) and (max-width: 1560px) {
   .accounts .download {

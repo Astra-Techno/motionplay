@@ -6,7 +6,7 @@ use Site\View;
 <div class="head"><h1>Games</h1></div>
 <?= View::page('games-tabs', ['on' => 'games']) ?>
 <?php if (!$settings['subscription_enabled']): ?><p class="said">Subscriptions are off. Every game that is on is free, also one that is marked premium. The mark is only a note for later, and no player sees it.</p><?php endif ?>
-<table class="list">
+<table class="list named">
   <thead><tr><th class="n">Place</th><th>Game</th><th>On</th><th>Marked</th><th>Devices</th><th>Least version</th><th>What it means now</th><th>Last changed</th></tr></thead>
   <tbody>
     <?php foreach ($list as $g): $on = $g['enabled'] && $g['status'] !== 'retired'; ?>

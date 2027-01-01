@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_FIT_SCALE, largestFit } from '../../packages/game-kit/src/composables/fitScreen';
+import {
+  MIN_FIT_SCALE,
+  largestFit,
+  ringWidth,
+} from '../../packages/game-kit/src/composables/fitScreen';
 
 describe('largestFit (shrinking a screen until it fits)', () => {
   it('keeps a screen that already fits at full size, after one check', () => {
@@ -24,5 +28,14 @@ describe('largestFit (shrinking a screen until it fits)', () => {
     let checks = 0;
     largestFit((s) => (checks++, s < 0.7));
     expect(checks).toBe(8);
+  });
+});
+
+describe('the ring around the chosen button', () => {
+  it('is at least three whole pixels wide on the screen, however much the page is shrunk', () => {
+    for (let scale = MIN_FIT_SCALE; scale < 1; scale += 0.001) {
+      const drawn = Math.floor(Number.parseFloat(ringWidth(scale)) * scale);
+      expect(drawn).toBeGreaterThanOrEqual(3);
+    }
   });
 });

@@ -36,6 +36,10 @@ State: `02bb3aa`, January 1, 2027. What can be mended is in the list of gaps; th
 - **Usage figures** count only people who said yes. The app asks once, after the first finished round.
 - **Errors** are only those that the app notices itself, three at most for each round, as one short word. An app that stops altogether cannot tell.
 
+## Pictures
+
+- **While a game rests, the pictures inside it cannot be opened one by one**: its gallery is a part of the running game. The page of the resting game says where they are, and that taking the app off the device or clearing the website's data deletes them.
+
 ## Safety
 
 - **The app's signing key is public** in the repository. Anybody can build an app that Android and Google take for ours. Not for a shop.

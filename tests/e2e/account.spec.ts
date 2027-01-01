@@ -512,6 +512,8 @@ test.describe('every screen fits, in both languages', () => {
           await page.waitForTimeout(150); // the fit follows with the next picture
           const spills = await page.evaluate(() => {
             const main = document.querySelector('main')!;
+            // An account page may be longer than a phone: it scrolls by itself, and never to the side.
+            const long = getComputedStyle(main).overflowY === 'auto';
             return Array.from(main.querySelectorAll<HTMLElement>('a, button, input, h1, p'))
               .filter((el) => !el.closest('[aria-hidden=true], .spoken'))
               .map((el) => ({ el, r: el.getBoundingClientRect() }))
@@ -519,17 +521,23 @@ test.describe('every screen fits, in both languages', () => {
                 ({ r }) =>
                   r.width > 0 &&
                   (r.left < -1 ||
-                    r.top < -1 ||
                     r.right > innerWidth + 1 ||
-                    r.bottom > innerHeight + 1),
+                    (!long && (r.top < -1 || r.bottom > innerHeight + 1))),
               )
               .map(({ el }) => el.dataset['testid'] ?? el.textContent!.trim().slice(0, 30));
           });
           expect(spills, name).toEqual([]);
-          const scale = await page.evaluate(
-            () => document.querySelector<HTMLElement>('main')!.dataset['fitScale'],
-          );
-          expect(Number(scale ?? 1), `${name}: still readable`).toBeGreaterThanOrEqual(0.6);
+          const { scale, long } = await page.evaluate(() => {
+            const main = document.querySelector<HTMLElement>('main')!;
+            return {
+              scale: Number(main.dataset['fitScale'] ?? 1),
+              long: getComputedStyle(main).overflowY === 'auto',
+            };
+          });
+          expect(scale, `${name}: still readable`).toBeGreaterThanOrEqual(0.6);
+          // Full size on a phone, and no scrolling anywhere else.
+          if (long) expect(scale, name).toBe(1);
+          if (size.width > 640 && size.height > 512) expect(long, name).toBe(false);
         };
         await page.goto('/');
         await playedARound(page, lang);

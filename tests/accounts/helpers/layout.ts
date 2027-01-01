@@ -66,10 +66,19 @@ export function findFaults({ fixed }: LayoutRules): string[] {
       at !== document.body &&
       at !== root &&
       (['auto', 'scroll'].includes(getComputedStyle(at).overflowX) || scrolls(at.parentElement));
+    /** On a phone a page of the app may be longer than the screen when it scrolls: then all of it can be reached. */
+    const reached = (at: Element | null): boolean =>
+      at !== null &&
+      at !== document.body &&
+      (['auto', 'scroll'].includes(getComputedStyle(at).overflowY) || reached(at.parentElement));
     if (!scrolls(el.parentElement)) {
       if (r.left < -1 || r.right > root.clientWidth + 1)
         faults.add(`outside the screen: ${name(el)}`);
-      else if (fixed && (r.top < -1 || r.bottom > window.innerHeight + 1))
+      else if (
+        fixed &&
+        (r.top < -1 || r.bottom > window.innerHeight + 1) &&
+        !reached(el.parentElement)
+      )
         faults.add(`above or below the screen: ${name(el)}`);
     }
     if (!own.length) continue;

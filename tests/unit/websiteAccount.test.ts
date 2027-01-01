@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import contractKinds from '../../website/contracts/devices.json';
 import {
@@ -13,6 +14,7 @@ import {
   type Around,
 } from '../../website/src/account/api';
 import { accountWords, fill, problemIn } from '../../website/src/account/words';
+import { word } from '../../packages/game-kit/src/account/words';
 
 interface Asked {
   readonly url: string;
@@ -348,4 +350,13 @@ describe('the website around the account', () => {
       expect(headLines(`${lang}/account/delete/`)).not.toContain('noindex');
     }
   });
+});
+
+it('the Google button looks and reads the same as in the app', () => {
+  const file = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+  expect(file('website/src/parts/GoogleMark.vue')).toBe(
+    file('packages/game-kit/src/account/GoogleMark.vue'),
+  );
+  for (const lang of ['en', 'ta'] as const)
+    expect(accountWords[lang].signIn.google).toBe(word('withGoogle', lang));
 });

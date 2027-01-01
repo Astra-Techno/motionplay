@@ -80,9 +80,10 @@ test('a code that is too old, and too many wrong ones', async ({ page }) => {
   await page.getByTestId('address-field').fill(other);
   await page.getByTestId('with-email').click();
   const right = await codeFor(other);
-  for (const left of [4, 3, 2, 1, 0]) {
+  // After the last try there is nothing left to count: the words ask for a new code.
+  for (const says of ['4 tries', '3 tries', '2 tries', 'One try', 'Please ask for a new one']) {
     await page.getByTestId('code-field').fill(anotherCode(right));
-    await expect(appTrouble(page)).toContainText(left === 1 ? 'One try' : `${left} tries`);
+    await expect(appTrouble(page)).toContainText(says);
   }
   await page.getByTestId('code-field').fill(right);
   await expect(appTrouble(page)).toContainText('too often');

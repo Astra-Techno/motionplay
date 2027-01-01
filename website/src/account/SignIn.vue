@@ -6,6 +6,7 @@ import { accountPath } from '../nav';
 import { inLang } from '../i18n';
 import { useSite } from '../site';
 import { googleLink, mailFits, type Back, type Challenge } from './api';
+import GoogleMark from '../parts/GoogleMark.vue';
 import CodeForm from './CodeForm.vue';
 import { account, client, entered, installNumber, thisDevice, useTask } from './session';
 import { accountWords, fill, problemIn } from './words';
@@ -101,7 +102,9 @@ async function change() {
       <p v-else>{{ t.signIn.about }}</p>
       <template v-if="account.google && !proof">
         <!-- A plain link: our server sends the browser on to Google, and this page loads nothing from there. -->
-        <a class="btn line google" :href="google" data-testid="google">{{ t.signIn.google }}</a>
+        <a class="btn line google" :href="google" data-testid="google"
+          ><GoogleMark />{{ t.signIn.google }}</a
+        >
         <p v-if="account.email" class="or">{{ t.signIn.or }}</p>
       </template>
       <p v-if="!account.email" class="note">{{ t.signIn.noMail }}</p>
@@ -157,6 +160,14 @@ h2 {
 .sign-in .form .btn {
   width: 100%;
   max-width: 520px;
+}
+.google {
+  gap: 12px;
+}
+.google svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 .or {
   color: var(--mute);

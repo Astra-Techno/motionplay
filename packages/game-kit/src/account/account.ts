@@ -120,6 +120,8 @@ export interface AccountOptions {
 export const FRESH_MS = 15 * 60_000;
 /** And after this long when it did not answer. */
 const AGAIN_MS = 60_000;
+/** Why the server ended a session: still said after the app was closed, until somebody signs in again. */
+const STILL_TOLD = ['suspended', 'reused', 'device'];
 const ROUNDS_DAYS = 90;
 const DAY = 86_400_000;
 
@@ -178,6 +180,7 @@ export function createAccount(o: AccountOptions) {
 
   // ---- What this device remembers.
   const hints = fieldsOf(readJson(store, KEYS.hints));
+  const hintedWhy = textOf(hints['why'], 20);
   const kept = fieldsOf(readJson(store, KEYS.server));
   let games: Record<string, GameFacts> = checkGames(kept['games']);
   let document = kept['document'];
@@ -199,7 +202,7 @@ export function createAccount(o: AccountOptions) {
     online: 'unknown',
     off: false,
     signedIn: o.signedIn ?? hints['signedIn'] === true,
-    signedOutWhy: '',
+    signedOutWhy: o.signedIn !== true && STILL_TOLD.includes(hintedWhy) ? hintedWhy : '',
     suspended: kept['suspended'] === true,
     customer: null,
     players: checkPlayers(readJson(store, KEYS.players)),
@@ -231,6 +234,7 @@ export function createAccount(o: AccountOptions) {
         agreed,
         ...(saidNo ? { saidNo } : {}),
         ...(state.played ? { played: true } : {}),
+        ...(STILL_TOLD.includes(state.signedOutWhy) ? { why: state.signedOutWhy } : {}),
       }),
     );
   function saveServer(): void {

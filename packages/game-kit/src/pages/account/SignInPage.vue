@@ -8,6 +8,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import BrandMark from '../../account/BrandMark.vue';
 import CodeEntry from '../../account/CodeEntry.vue';
+import GoogleMark from '../../account/GoogleMark.vue';
 import { accountConfig } from '../../account/config';
 import { appSaid } from '../../account/door';
 import { withDevice } from '../../account/main';
@@ -24,7 +25,6 @@ import { useAccountPage, useSeconds } from '../../account/useAccountPage';
 import { troubleWords, whyWords } from '../../account/words';
 import type { Fields } from '../../account/keys';
 import { vFitScreen } from '../../composables/fitScreen';
-import MenuBackdrop from '../MenuBackdrop.vue';
 
 const page = useAccountPage(false);
 const { account, state, native, install, tv, router, remote, lang, t } = page;
@@ -143,7 +143,6 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
     data-testid="sign-in"
     :data-step="s.step"
   >
-    <MenuBackdrop />
     <section class="welcome">
       <p class="brand"><BrandMark class="mark" />{{ BRAND }}</p>
       <p class="tagline">{{ t('tagline') }}</p>
@@ -157,7 +156,7 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
     <section v-if="s.step === 'address'" class="ways">
       <p v-if="account.mustSignIn()" class="lead">{{ t('mustSignIn') }}</p>
       <p v-if="noWay" class="lead" data-testid="no-way-in">{{ t('noWayIn') }}</p>
-      <div v-if="byGoogle" class="actions" data-row>
+      <div v-if="byGoogle" class="by-google" data-row>
         <button
           type="button"
           class="button google"
@@ -166,21 +165,7 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
           data-testid="with-google"
           @click="google"
         >
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <path
-              fill="#4285f4"
-              d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8a10 10 0 0 1-4.4 6.6v5.5h7.1C42.7 36.8 45 31.2 45 24.5z"
-            />
-            <path
-              fill="#34a853"
-              d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.9-12.3-9H4.4v5.7A22 22 0 0 0 24 46z"
-            />
-            <path fill="#fbbc05" d="M11.7 28.3a13 13 0 0 1 0-8.5v-5.7H4.4a22 22 0 0 0 0 19.8z" />
-            <path
-              fill="#ea4335"
-              d="M24 10.8c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3A22 22 0 0 0 4.4 14.1l7.3 5.7c1.8-5.2 6.6-9 12.3-9z"
-            />
-          </svg>
+          <GoogleMark />
           {{ atGoogle ? t('googleWaits') : t('withGoogle') }}
         </button>
         <button
@@ -193,6 +178,7 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
           {{ t('cancel') }}
         </button>
       </div>
+      <p v-if="byGoogle && state.waysIn.email" class="or">{{ t('or') }}</p>
       <form
         v-if="state.waysIn.email"
         class="by-mail"
@@ -270,7 +256,7 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
         <RouterLink
           v-if="!account.mustSignIn()"
           to="/"
-          class="button"
+          class="button no-account"
           :data-primary="noWay ? '' : undefined"
           data-testid="no-account"
         >
@@ -296,22 +282,22 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
         >
           தமிழ்
         </button>
-        <template v-if="!tv">
-          <span class="agree">{{ t('agree') }}</span>
-          <a
-            v-for="l in links"
-            :key="l.name"
-            class="button small"
-            :href="l.href"
-            target="_blank"
-            rel="noopener noreferrer"
-            :data-testid="`link-${l.name}`"
-          >
-            {{ t(l.name === 'terms' ? 'terms' : 'privacyPolicy') }}
-          </a>
-        </template>
       </div>
-      <p v-if="tv" class="agree">
+      <div v-if="!tv" class="actions" data-row>
+        <span class="agree">{{ t('agree') }}</span>
+        <a
+          v-for="l in links"
+          :key="l.name"
+          class="button small"
+          :href="l.href"
+          target="_blank"
+          rel="noopener noreferrer"
+          :data-testid="`link-${l.name}`"
+        >
+          {{ t(l.name === 'terms' ? 'terms' : 'privacyPolicy') }}
+        </a>
+      </div>
+      <p v-else class="agree">
         {{ t('agree') }} {{ t('terms') }}, {{ t('privacyPolicy') }}.
         {{ t('linksAt', { at: written }) }}
       </p>
@@ -322,22 +308,32 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
 <style scoped src="../settings.css"></style>
 <style scoped src="./account.css"></style>
 <style scoped>
+/* Words to the left, one calm column of ways in to the right; on an upright phone one below the other. */
 .sign-in {
-  grid-template: 'welcome ways' 1fr 'foot foot' auto / minmax(0, 1fr) minmax(0, 1.05fr);
+  grid-template:
+    'welcome ways' 1fr
+    'foot foot' auto / minmax(0, 1fr) minmax(0, 1fr);
   gap: clamp(1rem, 3vh, 2.5rem) clamp(1.5rem, 5vw, 5rem);
 }
 .welcome,
 .ways {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(0.6rem, 2.2vh, 1.5rem);
-  align-content: center;
   min-width: 0;
 }
 .welcome {
   grid-area: welcome;
+  align-content: center;
 }
 .ways {
   grid-area: ways;
+  align-self: center;
+  justify-self: end;
+  width: min(100%, 27em);
+  padding: clamp(1.1rem, 3.4vh, 2.6rem) clamp(1.1rem, 2.4vw, 2.8rem);
+  background: rgb(8 6 32 / 0.5);
+  border-radius: 1.5rem;
 }
 .brand {
   display: flex;
@@ -355,6 +351,7 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
 }
 .sign-in h1 {
   font-size: clamp(1.8rem, 4vw, 5rem);
+  overflow-wrap: break-word;
   text-wrap: balance;
 }
 .free {
@@ -364,23 +361,47 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
   opacity: 0.85;
   text-wrap: pretty;
 }
+.by-google,
 .by-mail {
   display: grid;
   gap: 0.6rem;
 }
 .by-mail input {
-  width: min(100%, 20em);
+  width: 100%;
+}
+.by-google .button,
+.by-mail .button {
+  justify-content: center;
+  width: 100%;
+  padding-block: 0.6em 0.55em;
+  text-align: center;
 }
 .google {
   color: #1f1f1f;
   background: #fff;
 }
 .google svg {
+  flex: none;
   width: 1.15em;
   height: 1.15em;
 }
 .google:focus-visible {
   outline-color: #ffd23f;
+}
+.or {
+  display: flex;
+  gap: 0.9em;
+  align-items: center;
+  margin: 0;
+  font-size: 0.9em;
+  opacity: 0.85;
+}
+.or::before,
+.or::after {
+  flex: 1;
+  height: 1px;
+  content: '';
+  background: rgb(255 255 255 / 0.3);
 }
 .button[aria-pressed='true'] {
   color: #1c0b3d;
@@ -390,13 +411,17 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
   padding-inline: 0.8em;
   background: rgb(255 255 255 / 0.1);
 }
-.agree {
-  margin-left: 0.4em;
-  opacity: 0.9;
-}
 footer {
   grid-area: foot;
+  gap: 0.6rem 1.5rem;
+  align-items: center;
   opacity: 1;
+}
+footer .actions {
+  gap: 0.5rem 0.7rem;
+}
+.agree {
+  opacity: 0.9;
 }
 @media (orientation: portrait) {
   .sign-in {
@@ -404,10 +429,29 @@ footer {
     align-content: start;
   }
   .ways {
-    align-content: start;
+    align-self: start;
+    justify-self: stretch;
+    width: min(100%, 30em);
+    padding: 0.4rem 0 0;
+    background: none;
+    border-radius: 0;
+    --code-width: 13em;
+  }
+}
+@media (orientation: portrait) and (max-width: 40rem) {
+  /* Playing without an account has a line of its own; the languages and the small print follow. */
+  .no-account {
+    justify-content: center;
+    width: 100%;
   }
 }
 @media (max-height: 32rem) {
+  .sign-in {
+    grid-template:
+      'welcome ways' auto
+      'foot foot' auto / minmax(0, 1fr) minmax(0, 1fr);
+    align-content: space-between;
+  }
   .sign-in h1 {
     font-size: 1.5rem;
   }

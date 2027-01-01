@@ -1,6 +1,16 @@
 /* The account pages: the settings' calm list (settings.css), with fields, notes and cards. */
 .account-page {
+  /* Never wider than the window: long words wrap inside it. */
+  grid-template-columns: minmax(0, 1fr);
   font-size: clamp(1rem, 1.5vw, 1.85rem);
+  /* A quiet ground in the brand's night colours: a game's picture has words of its own, which fight
+     with the headings. Plain gradients cost a slow TV nothing. */
+  background:
+    radial-gradient(90% 80% at 88% 4%, #2c2f78 0, transparent 70%),
+    radial-gradient(90% 80% at 6% 100%, #4a1d58 0, transparent 70%), #110e30;
+}
+header {
+  flex-wrap: wrap;
 }
 header .tabs {
   display: flex;
@@ -8,13 +18,15 @@ header .tabs {
   gap: 0.5rem;
 }
 .note {
-  grid-column: 2;
   max-width: 38em;
   margin: 0;
   font-size: 0.85em;
   line-height: 1.35;
   opacity: 0.85;
   text-wrap: pretty;
+}
+.line .note {
+  grid-column: var(--note-column, 2);
 }
 .lead {
   max-width: 38em;
@@ -38,8 +50,17 @@ input[type='email'] {
   background: rgb(8 6 32 / 0.72);
   border: 2px solid rgb(255 255 255 / 0.4);
   border-radius: 0.6em;
-  outline: 3px solid transparent;
+  outline: var(--ring, 3px) solid transparent;
   outline-offset: 3px;
+}
+/* Beside its button the field takes what is left. */
+.value > span {
+  overflow-wrap: anywhere;
+}
+.value input {
+  flex: 1 1 10em;
+  width: auto;
+  max-width: 17em;
 }
 input::placeholder {
   color: rgb(244 246 255 / 0.6);
@@ -57,7 +78,7 @@ input::placeholder {
   background: rgb(255 255 255 / 0.14);
   border: 0;
   border-radius: 999px;
-  outline: 3px solid transparent;
+  outline: var(--ring, 3px) solid transparent;
   outline-offset: 3px;
 }
 .button.main {
@@ -82,8 +103,38 @@ input:focus-visible,
   gap: 0.6rem 0.9rem;
   align-items: center;
 }
+/* A long list in two parts, each name above its choices: beside each other where the screen is wide. */
+.side {
+  --line-columns: minmax(0, 1fr);
+  --note-column: 1;
+  display: grid;
+  gap: inherit;
+  align-content: start;
+  min-width: 0;
+}
+@media (orientation: landscape) {
+  .list.sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(2rem, 6vw, 7rem);
+    width: 100%;
+  }
+}
+/* On a phone: names above their values, full size, and the page scrolls when it is longer. */
 @media (max-height: 32rem) {
   .account-page {
-    font-size: 0.9rem;
+    --fit-least: 1;
+    overflow: hidden auto;
+    font-size: 0.95rem;
+  }
+}
+@media (orientation: portrait) and (max-width: 40rem) {
+  .account-page {
+    --fit-least: 1;
+    --line-columns: minmax(0, 1fr);
+    --note-column: 1;
+    overflow: hidden auto;
+  }
+  .list {
+    gap: 1.25rem;
   }
 }

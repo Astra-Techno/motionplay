@@ -84,17 +84,17 @@ const calm = async (): Promise<void> => {
   await nextTick();
 };
 
-async function open(page: Component, props: Fields = {}): Promise<void> {
+async function open(page: Component, props: Fields = {}, path = '/'): Promise<void> {
   close();
   const host = document.body.appendChild(document.createElement('div'));
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', component: { render: () => h(page, props) } },
+      { path: '/:game?', component: { render: () => h(page, props) } },
       { path: '/:rest(.*)*', component: { render: () => h('p') } },
     ],
   });
-  await router.push('/');
+  await router.push(path);
   where = () => router.currentRoute.value.path;
   const app = createApp({ render: () => h(RouterView) });
   app.use(router);
@@ -283,6 +283,19 @@ describe('the pages', () => {
     expect(at('pictures-skybound')!.getAttribute('href')).toBe('/play/setup?game=skybound');
     expect(at('pictures-cricket')).toBeNull(); // keeps none
     expect(at('sign-out')).toBeNull();
+    expect(warned).toEqual([]);
+  });
+
+  it('a game that rests says where the pictures it has kept are, if it keeps any', async () => {
+    resting = ['skybound', 'cricket'];
+    await kit.main.openAccount();
+    await calm();
+    const page = (await import('../../packages/game-kit/src/pages/account/ClosedPage.vue')).default;
+    await open(page, {}, '/skybound');
+    expect(at('closed-pictures')!.textContent).toContain('stays on this device');
+    await open(page, {}, '/cricket');
+    expect(at('closed-reason')).not.toBeNull();
+    expect(at('closed-pictures')).toBeNull();
     expect(warned).toEqual([]);
   });
 

@@ -8,7 +8,6 @@ import { pageOf, spoken } from '../../account/site';
 import { useAccountPage } from '../../account/useAccountPage';
 import { COUNTRIES, countryName } from '../../account/words';
 import { vFitScreen } from '../../composables/fitScreen';
-import MenuBackdrop from '../MenuBackdrop.vue';
 import OptionRow from '../OptionRow.vue';
 
 const { account, state, remote, tv, lang, t, working, trouble, run } = useAccountPage(true);
@@ -61,7 +60,6 @@ const country = computed(() => state.customer?.country ?? '');
     :lang="lang"
     data-testid="account"
   >
-    <MenuBackdrop />
     <header data-row>
       <h1>{{ choosing ? t('country') : t('account') }}</h1>
       <button
@@ -101,78 +99,84 @@ const country = computed(() => state.customer?.country ?? '');
       </div>
       <p v-if="trouble" class="trouble" role="alert">{{ trouble }}</p>
     </div>
-    <div v-else class="list">
-      <div class="line">
-        <label class="name" for="account-name">{{ t('yourName') }}</label>
-        <form class="value" data-row @submit.prevent="saveName">
-          <input
-            id="account-name"
-            v-model="name"
-            type="text"
-            autocomplete="name"
-            maxlength="80"
-            enterkeyhint="done"
-            data-testid="account-name"
-            @input="saved = false"
-          />
-          <button type="submit" :aria-disabled="working" data-testid="account-save">
-            {{ saved ? t('saved') : t('save') }}
-          </button>
-        </form>
-      </div>
-      <div class="line">
-        <span class="name">{{ t('email') }}</span>
-        <div class="value">
-          <span data-testid="account-email">{{ state.customer?.email ?? '…' }}</span>
+    <div v-else class="list sides">
+      <div class="side" data-side>
+        <div class="line">
+          <label class="name" for="account-name">{{ t('yourName') }}</label>
+          <form class="value" data-row @submit.prevent="saveName">
+            <input
+              id="account-name"
+              v-model="name"
+              type="text"
+              autocomplete="name"
+              maxlength="80"
+              enterkeyhint="done"
+              data-testid="account-name"
+              @input="saved = false"
+            />
+            <button type="submit" :aria-disabled="working" data-testid="account-save">
+              {{ saved ? t('saved') : t('save') }}
+            </button>
+          </form>
+        </div>
+        <p v-if="trouble" class="trouble" role="alert" data-testid="account-trouble">
+          {{ trouble }}
+        </p>
+        <div class="line">
+          <span class="name">{{ t('email') }}</span>
+          <div class="value">
+            <span data-testid="account-email">{{ state.customer?.email ?? '…' }}</span>
+          </div>
+        </div>
+        <OptionRow
+          v-model="language"
+          :label="t('language')"
+          testid="account-language"
+          :options="[
+            { value: 'en', label: 'English', testid: 'account-en' },
+            { value: 'ta', label: 'தமிழ்', testid: 'account-ta' },
+          ]"
+        />
+        <div class="line">
+          <span class="name">{{ t('country') }}</span>
+          <div class="value" data-row>
+            <button type="button" data-testid="account-country" @click="choosing = true">
+              {{ country ? countryName(country, lang) : t('noCountry') }}
+            </button>
+          </div>
         </div>
       </div>
-      <OptionRow
-        v-model="language"
-        :label="t('language')"
-        testid="account-language"
-        :options="[
-          { value: 'en', label: 'English', testid: 'account-en' },
-          { value: 'ta', label: 'தமிழ்', testid: 'account-ta' },
-        ]"
-      />
-      <div class="line">
-        <span class="name">{{ t('country') }}</span>
-        <div class="value" data-row>
-          <button type="button" data-testid="account-country" @click="choosing = true">
-            {{ country ? countryName(country, lang) : t('noCountry') }}
-          </button>
+      <div class="side" data-side>
+        <div class="line">
+          <span class="name">{{ t('plan') }}</span>
+          <div class="value">
+            <span data-testid="account-plan">
+              {{ plan }}{{ state.settings.all_games_free ? `. ${t('planNote')}` : '' }}
+            </span>
+            <span v-for="b in state.customer?.badges ?? []" :key="b" class="badge">{{ b }}</span>
+          </div>
         </div>
-      </div>
-      <div class="line">
-        <span class="name">{{ t('plan') }}</span>
-        <div class="value">
-          <span data-testid="account-plan">
-            {{ plan }}{{ state.settings.all_games_free ? `. ${t('planNote')}` : '' }}
-          </span>
-          <span v-for="b in state.customer?.badges ?? []" :key="b" class="badge">{{ b }}</span>
+        <div class="line" data-testid="your-data">
+          <span class="name">{{ t('yourData') }}</span>
+          <span v-if="tv" class="value" data-testid="website-address">{{ spoken(website) }}</span>
+          <div v-else class="value" data-row>
+            <a :href="website" target="_blank" rel="noopener noreferrer" data-testid="website-link">
+              {{ t('onWebsite') }}
+            </a>
+          </div>
+          <p class="note">{{ t('yourDataNote') }}</p>
         </div>
-      </div>
-      <div class="line" data-testid="your-data">
-        <span class="name">{{ t('yourData') }}</span>
-        <span v-if="tv" class="value" data-testid="website-address">{{ spoken(website) }}</span>
-        <div v-else class="value" data-row>
-          <a :href="website" target="_blank" rel="noopener noreferrer" data-testid="website-link">
-            {{ t('onWebsite') }}
-          </a>
+        <div class="actions doors" data-row>
+          <RouterLink to="/account/players" class="button" data-testid="go-players">
+            {{ t('players') }}
+          </RouterLink>
+          <RouterLink to="/account/devices" class="button" data-testid="go-devices">
+            {{ t('devices') }}
+          </RouterLink>
+          <RouterLink to="/account/privacy" class="button" data-testid="go-privacy">
+            {{ t('privacy') }} · {{ t('signOut') }}
+          </RouterLink>
         </div>
-        <p class="note">{{ t('yourDataNote') }}</p>
-      </div>
-      <p v-if="trouble" class="trouble" role="alert" data-testid="account-trouble">{{ trouble }}</p>
-      <div class="actions" data-row>
-        <RouterLink to="/account/players" class="button" data-testid="go-players">
-          {{ t('players') }}
-        </RouterLink>
-        <RouterLink to="/account/devices" class="button" data-testid="go-devices">
-          {{ t('devices') }}
-        </RouterLink>
-        <RouterLink to="/account/privacy" class="button" data-testid="go-privacy">
-          {{ t('privacy') }} · {{ t('signOut') }}
-        </RouterLink>
       </div>
     </div>
     <footer>
@@ -195,6 +199,17 @@ const country = computed(() => state.customer?.country ?? '');
 .country-row .button {
   justify-content: center;
   text-align: center;
+}
+@media (orientation: portrait) and (max-width: 40rem) {
+  /* Three doors of the same width, one below the other. */
+  .doors {
+    display: grid;
+  }
+  .doors .button {
+    justify-content: center;
+    padding-block: 0.6em 0.55em;
+    text-align: center;
+  }
 }
 .badge {
   padding: 0.1em 0.8em 0.05em;

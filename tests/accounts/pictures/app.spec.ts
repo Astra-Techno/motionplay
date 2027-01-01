@@ -108,6 +108,9 @@ for (const size of [PHONE, WIDE, TABLET, TV, TV_BROWSER, DESKTOP])
       await toCode(paused);
       await type(await codeFor(paused));
       await expect(the('players')).toBeVisible();
+      // A request still under way would hear of it on this page, which then goes before it can keep the reason.
+      if (native) await native.calm(page);
+      else await page.waitForLoadState('networkidle');
       tool('suspend', paused);
       await page.goto(`${APP}/account/devices`);
       await expect(the('sign-in')).toBeVisible();

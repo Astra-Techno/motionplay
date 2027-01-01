@@ -48,6 +48,30 @@ export async function lendTamil(page: Page): Promise<void> {
   }, readFileSync(file).toString('base64'));
 }
 
+/** Only a phone may show a page that is longer than its screen. */
+const small = (page: Page): boolean => {
+  const { width, height } = page.viewportSize()!;
+  return width <= 640 || height <= 512;
+};
+/** How much further this page of the app scrolls by itself. */
+const beyond = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const main = document.querySelector('main');
+    return (
+      main !== null &&
+      getComputedStyle(main).overflowY === 'auto' &&
+      main.scrollHeight > main.clientHeight + 1
+    );
+  });
+/** Where it was before. */
+const toEnd = (page: Page, to: number): Promise<number> =>
+  page.evaluate((top) => {
+    const main = document.querySelector('main')!;
+    const before = main.scrollTop;
+    main.scrollTop = top;
+    return before;
+  }, to);
+
 /**
  * Takes the pictures of one walk, and looks at each page for words that are cut off or lie on each other and for things
  * outside the screen. A fault is written down and the walk goes on, so that every picture is there.
@@ -70,6 +94,7 @@ export function camera(
         () => document.querySelector<HTMLElement>('main')?.dataset['fitScale'],
       );
       if (Number(scale ?? 1) < 0.6) faults.push(`too small to read: made ${scale} of its size`);
+      if ((await beyond(page)) && !small(page)) faults.push('the page scrolls on a large screen');
     }
     for (const f of faults) info.annotations.push({ type: file, description: f });
     await page.screenshot({
@@ -77,6 +102,15 @@ export function camera(
       fullPage: whole,
       animations: 'disabled',
     });
+    // What a longer page has below the screen of a phone is looked at as well.
+    if (look === 'app' && (await beyond(page))) {
+      const back = await toEnd(page, 1e6);
+      await page.screenshot({
+        path: fileURLToPath(new URL(`pictures/${file.replace('.png', '-end.png')}`, OUT)),
+        animations: 'disabled',
+      });
+      await toEnd(page, back);
+    }
     expect.soft(faults, file).toEqual([]);
   };
 }

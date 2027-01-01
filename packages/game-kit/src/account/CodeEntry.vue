@@ -68,6 +68,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
       <input
         v-if="!pad"
         ref="field"
+        data-primary
         type="text"
         inputmode="numeric"
         autocomplete="one-time-code"
@@ -109,13 +110,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
   flex-wrap: wrap;
   gap: 1.2rem 2.4rem;
   align-items: center;
+  width: 100%;
 }
 .boxes {
   position: relative;
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 0.35em;
-  width: min(100%, 10.5em);
+  width: min(100%, var(--code-width, 10.5em));
   font: 800 1.9em / 1 var(--display);
 }
 .box {
@@ -148,7 +150,7 @@ input {
   background: transparent;
   border: 0;
   border-radius: 0.3em;
-  outline: 3px solid transparent;
+  outline: var(--ring, 3px) solid transparent;
   outline-offset: 5px;
 }
 input::selection {
@@ -181,7 +183,7 @@ input:focus-visible {
   background: rgb(255 255 255 / 0.14);
   border: 0;
   border-radius: 0.5em;
-  outline: 4px solid transparent;
+  outline: calc(var(--ring, 3px) + 1px) solid transparent;
   outline-offset: 3px;
 }
 .pad button:focus-visible {

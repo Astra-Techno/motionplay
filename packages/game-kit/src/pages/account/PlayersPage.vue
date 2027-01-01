@@ -17,7 +17,6 @@ import {
 import { useAccountPage } from '../../account/useAccountPage';
 import { achievementNames, ageNames, avatarNames, inLang } from '../../account/words';
 import { vFitScreen } from '../../composables/fitScreen';
-import MenuBackdrop from '../MenuBackdrop.vue';
 import OptionRow from '../OptionRow.vue';
 
 const { account, state, remote, lang, t, working, trouble, run } = useAccountPage(true);
@@ -140,7 +139,6 @@ const ages = computed(() => [
     :lang="lang"
     data-testid="players"
   >
-    <MenuBackdrop />
     <header>
       <h1>
         {{
@@ -250,7 +248,13 @@ const ages = computed(() => [
     <div v-else-if="state.question" class="list" data-testid="progress-question">
       <h2>{{ t('questionTitle') }}</h2>
       <p class="lead">{{ t('question') }}</p>
-      <div v-for="(row, i) in rowsOf(state.players, inRow)" :key="i" class="cards" data-row>
+      <div
+        v-for="(row, i) in rowsOf(state.players, inRow)"
+        :key="i"
+        class="cards"
+        :style="{ '--n': inRow }"
+        data-row
+      >
         <button
           v-for="p in row"
           :key="p.id"
@@ -260,7 +264,7 @@ const ages = computed(() => [
           :data-testid="`give-${p.name}`"
           @click="give(p.id)"
         >
-          <AvatarPicture :avatar="p.avatar" /><strong>{{ p.name }}</strong>
+          <AvatarPicture :avatar="p.avatar" /><strong class="whole">{{ p.name }}</strong>
         </button>
       </div>
       <div class="actions" data-row>
@@ -272,7 +276,7 @@ const ages = computed(() => [
 
     <div v-else class="list">
       <p v-if="!state.players.length" class="lead">{{ t('noPlayers') }}</p>
-      <div v-for="(row, i) in cards" :key="i" class="cards" data-row>
+      <div v-for="(row, i) in cards" :key="i" class="cards" :style="{ '--n': inRow }" data-row>
         <button
           v-for="c in row"
           :key="typeof c === 'string' ? c : c.id"
@@ -296,7 +300,7 @@ const ages = computed(() => [
           </template>
           <template v-else>
             <AvatarPicture :avatar="c === 'guest' ? null : c.avatar" />
-            <strong>{{ c === 'guest' ? t('guest') : c.name }}</strong>
+            <strong class="whole">{{ c === 'guest' ? t('guest') : c.name }}</strong>
             <small v-if="!editing && isHere(c)">{{ t('playsNow') }}</small>
             <small
               v-if="c !== 'guest' && achieved(c.id)"
@@ -334,29 +338,34 @@ const ages = computed(() => [
 .list {
   width: 100%;
 }
+/* Names stand near what they name, also on a wide TV. */
+form.list {
+  width: min(100%, 68rem);
+}
 h2 {
   margin: 0;
   font-size: 1.25em;
 }
+/* Places of the same width across the whole page, so that a name has as much room as there is. */
 .cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: clamp(0.7rem, 2vw, 2rem);
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 15rem));
+  gap: clamp(0.5rem, 1.6vw, 2rem);
 }
 .card {
   display: grid;
   gap: 0.45em;
   justify-items: center;
   align-content: start;
-  width: clamp(5.6rem, 13vw, 15rem);
-  padding: 0.6em 0.4em;
+  min-width: 0;
+  padding: 0.6em 0.1em;
   font: inherit;
   color: var(--ink);
   cursor: pointer;
   background: transparent;
   border: 0;
   border-radius: 1rem;
-  outline: 4px solid transparent;
+  outline: calc(var(--ring, 3px) + 1px) solid transparent;
   outline-offset: 2px;
 }
 .card svg {
@@ -370,8 +379,14 @@ h2 {
 }
 .card strong {
   max-width: 100%;
-  overflow-wrap: anywhere;
-  line-height: 1.15;
+  overflow-wrap: break-word;
+  line-height: 1.3;
+}
+/* A name is never broken inside the word; one that is longer than its place ends with dots. */
+.card .whole {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .card small {
   color: #ffd23f;
@@ -399,7 +414,7 @@ h2 {
   background: transparent;
   border: 0;
   border-radius: 50%;
-  outline: 4px solid transparent;
+  outline: calc(var(--ring, 3px) + 1px) solid transparent;
   outline-offset: 1px;
 }
 .picture svg {
@@ -413,10 +428,15 @@ h2 {
 .picture:focus-visible {
   outline-color: #fff;
 }
-@media (max-width: 30rem) {
+@media (orientation: portrait) and (max-width: 40rem) {
+  .card {
+    font-size: min(1em, 4.1vw);
+  }
+  .card svg {
+    width: min(4.8rem, 100% - 1rem);
+  }
   .picture-row {
-    grid-template-columns: repeat(6, minmax(0, 2.6rem));
-    gap: 0.3rem;
+    grid-template-columns: repeat(6, minmax(0, 3.4rem));
   }
 }
 @media (max-height: 32rem) {

@@ -24,6 +24,7 @@ export class RealTvApp {
   private tokens: Tokens | null = null;
   readonly install = randomUUID();
   offline = false;
+  private running = 0;
   /** Everything that the page inside the app was given. */
   readonly told: string[] = [];
 
@@ -32,12 +33,22 @@ export class RealTvApp {
     await nativePart(page, device, {
       about: () => ({ signedIn: this.tokens !== null, google: true, install: this.install }),
       answer: async (method, path, body, lang) => {
-        const reply = await this.answer({ device, lang }, method, path, body);
-        this.told.push(JSON.stringify(reply));
-        return reply;
+        this.running++;
+        try {
+          const reply = await this.answer({ device, lang }, method, path, body);
+          this.told.push(JSON.stringify(reply));
+          return reply;
+        } finally {
+          this.running--;
+        }
       },
     });
     return this;
+  }
+  /** The page has asked for nothing for a while: what happens next is not mixed up with what was on its way. */
+  async calm(page: Page): Promise<void> {
+    for (let quiet = 0; quiet < 4; quiet = this.running ? 0 : quiet + 1)
+      await page.waitForTimeout(150);
   }
   private async once(from: From, method: string, path: string, body: Body) {
     const hidden = method === 'PATCH' || method === 'DELETE';

@@ -3,11 +3,11 @@
 import { computed, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { reason } from '../../account/decide';
+import { KEEP_PICTURES } from '../../account/shapes';
 import { useAccountPage } from '../../account/useAccountPage';
 import { vFitScreen } from '../../composables/fitScreen';
 import { useAppInfo } from '../../game/registry';
 import { isNativeApp } from '../../input/nativeApp';
-import MenuBackdrop from '../MenuBackdrop.vue';
 
 const { account, state, router, lang, t } = useAccountPage(false);
 const id = String(useRoute().params['game'] ?? '');
@@ -22,6 +22,8 @@ const todo = computed(() => {
   if (decision.value.code === 'update_required') return isNativeApp() ? 'update' : 'reload';
   return 'other';
 });
+/** Its gallery is a part of the game, which does not run now: at least say where the pictures are. */
+const keeps = KEEP_PICTURES.includes(id);
 const reload = (): void => location.assign('/');
 watch(
   () => decision.value.allowed,
@@ -40,7 +42,6 @@ watch(
     data-testid="game-closed"
     :data-code="decision.code"
   >
-    <MenuBackdrop />
     <section>
       <h1>{{ title }}</h1>
       <p class="lead" data-testid="closed-reason">{{ reason(decision, lang) }}</p>
@@ -83,6 +84,7 @@ watch(
           {{ t('otherGames') }}
         </RouterLink>
       </div>
+      <p v-if="keeps" class="note" data-testid="closed-pictures">{{ t('closedPictures') }}</p>
     </section>
   </main>
 </template>

@@ -7,7 +7,6 @@ import { createSignIn, freshSignIn } from '../../account/signIn';
 import { useAccountPage, useSeconds } from '../../account/useAccountPage';
 import { troubleWords } from '../../account/words';
 import { vFitScreen } from '../../composables/fitScreen';
-import MenuBackdrop from '../MenuBackdrop.vue';
 
 const { account, state, router, remote, lang, t, tv } = useAccountPage(true);
 const now = useSeconds();
@@ -43,7 +42,6 @@ watch(
     data-testid="delete-account"
     :data-step="s.step"
   >
-    <MenuBackdrop />
     <header data-row>
       <h1>{{ t('deleteAccount') }}</h1>
       <RouterLink

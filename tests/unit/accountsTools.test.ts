@@ -90,6 +90,11 @@ describe('the look at a page', () => {
     const low = '<button data-at="10 340 100 40">Go</button>';
     expect(look(low)).toEqual([expect.stringContaining('above or below')]);
     expect(look(low, false)).toEqual([]);
+    // A page that scrolls by itself may be longer, never wider.
+    expect(look(`<main style="overflow-y: auto">${low}</main>`)).toEqual([]);
+    expect(
+      look('<main style="overflow-y: auto"><button data-at="600 10 100 40">Go</button></main>'),
+    ).toEqual([expect.stringContaining('outside the screen')]);
     expect(look('<p data-at="10 10 90 20">one</p><p data-at="50 18 90 20">two</p>')).toEqual([
       expect.stringContaining('text on text'),
     ]);

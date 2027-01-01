@@ -576,6 +576,16 @@ describe('the account of a device', () => {
     expect(d.store.getItem('wallvolley.rally.v1')).toBe('9');
   });
 
+  it('why the server ended a session is still said after the app was closed, until the next sign-in', async () => {
+    const s = server();
+    const d = device(s, signedIn());
+    d.account.signedOut('suspended');
+    expect(d.make().state).toMatchObject({ signedIn: false, signedOutWhy: 'suspended' });
+    await d.account.enter({ customer: customer() });
+    d.account.signedOut('deleted'); // that page was told once
+    expect(d.make().state).toMatchObject({ signedIn: false, signedOutWhy: '' });
+  });
+
   it('signed out from elsewhere in the middle of a game: the records change hands afterwards', async () => {
     const s = server();
     const d = device(s, signedIn());

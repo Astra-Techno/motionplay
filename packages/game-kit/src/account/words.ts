@@ -9,6 +9,7 @@ const words = {
   ready: ['Ready for some fun?', 'விளையாடத் தயாரா?'],
   oneAccount: ['One account. Endless entertainment.', 'ஒரே கணக்கு. முடிவில்லா மகிழ்ச்சி.'],
   withGoogle: ['Continue with Google', 'Google மூலம் தொடரவும்'],
+  or: ['or', 'அல்லது'],
   withEmail: ['Continue with Email', 'மின்னஞ்சல் மூலம் தொடரவும்'],
   emailLabel: ['Your e-mail address', 'உங்கள் மின்னஞ்சல் முகவரி'],
   allFree: [
@@ -66,7 +67,7 @@ const words = {
   players: ['Players', 'விளையாடுபவர்கள்'],
   whoPlays: ['Who is playing?', 'யார் விளையாடுகிறீர்கள்?'],
   guest: ['Guest', 'விருந்தினர்'],
-  playsNow: ['Plays now', 'இப்போது விளையாடுகிறார்'],
+  playsNow: ['Plays now', 'இப்போது இவர்'],
   achieved: ['{name} has achieved:', '{name} சாதித்தவை:'],
   achievements: ['Achievements: {n}', 'சாதனைகள்: {n}'],
   addPlayer: ['Add a player', 'புதியவரைச் சேர்'],
@@ -167,6 +168,10 @@ const words = {
   closedTitle: ['Not right now', 'இப்போது முடியாது'],
   update: ['Update the app', 'செயலியைப் புதுப்பி'],
   reload: ['Load the page again', 'பக்கத்தை மீண்டும் ஏற்று'],
+  closedPictures: [
+    'What this game has kept stays on this device and never comes to us. Once the game opens again, you can look at it there and delete it. Taking the app off this device, or clearing this website’s data in the browser, deletes it at once. What you saved is in the gallery, in the folder MotionPlay, or among the downloads of the browser.',
+    'இந்த விளையாட்டு வைத்திருப்பவை இந்தச் சாதனத்திலேயே இருக்கும்; எங்களிடம் வருவதே இல்லை. விளையாட்டு மீண்டும் திறந்ததும் அவற்றை அங்கே பார்க்கலாம், நீக்கலாம். செயலியை நீக்கினாலோ, உலாவியில் இந்த இணையதளத்தின் தரவை அழித்தாலோ அவை உடனே அழியும். நீங்கள் சேமித்தவை கேலரியில் MotionPlay கோப்புறையில், அல்லது உலாவியின் பதிவிறக்கங்களில் இருக்கும்.',
+  ],
   otherGames: ['Other games', 'மற்ற விளையாட்டுகள்'],
   accountPaused: ['Account paused', 'கணக்கு நிறுத்தப்பட்டுள்ளது'],
   noServer: [

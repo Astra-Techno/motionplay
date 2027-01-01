@@ -409,6 +409,7 @@ time {
 /* Forms */
 form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   justify-items: start;
 }
@@ -450,6 +451,7 @@ select {
   opacity: 1;
 }
 input[type='checkbox'] {
+  flex: none;
   width: 20px;
   height: 20px;
   min-height: 0;
@@ -964,6 +966,8 @@ main > section > .charts {
 .lead aside,
 .tell > section {
   display: grid;
+  /* Never wider than the page, whatever a part holds that somebody opens. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 30px;
   min-width: 0;
 }
@@ -1269,6 +1273,10 @@ fieldset > .button {
   .list td.who,
   .list td:not([data-label]) {
     display: block;
+  }
+  /* A number that stands first on a wide screen comes after the name here. */
+  .list.named .who {
+    order: -1;
   }
   .list td:not([data-label]):last-child {
     margin-top: 8px;
