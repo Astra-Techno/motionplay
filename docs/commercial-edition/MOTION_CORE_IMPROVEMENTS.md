@@ -97,3 +97,59 @@ The round trip runs the way the moves run: on the data channel when it is open, 
   table there is corrected, the code is unchanged.
 - In Skybound the app still goes down to one person on a very slow device (`followOne`), which makes crossings
   harder to tell apart. That is a choice between speed and certainty, and is left as it was.
+
+## Calibration, accuracy, profiles and diagnostics
+
+Covers R7, R8 and the code side of R9. `CALIBRATION_ENGINE.md` has the calibration, `PERFORMANCE_REPORT.md` the
+tables. All numbers are from made-up readings on a computer.
+
+### What was wrong, and is now better
+
+| Finding | Before | Now |
+|---|---|---|
+| A fast punch fell between two readings of a slow phone: its start was older than the window | 86 % found at 7 readings a second | 98 % |
+| A slow reach counted as a punch at 30 a second | about 17 false punches a minute | 1.2 |
+| A slow punch was counted twice at 15 a second (by the arm, then by the elbow) | 11 in 72 | 0 |
+| Small jumps, shallow squats, small leans (children, careful adults) | 46 %, 35 %, 22 % at 15 a second | all, after the first five |
+| Somebody who stepped nearer or farther kept the old body size for the whole round | wrong levels | new numbers after 1.2 s, without a pause |
+| "Step back" and "nobody there" took turns many times a second, with somebody too near | flicker | steady |
+| The app took poses up to 2 s old for the present | accepted | left out when they come much later than usual for this route |
+
+### Smoothing and looking ahead
+
+- One Euro filters loosen with speed as before. New: a joint the model is unsure of is calmed more **while it is slow**;
+  a fast one is never held back for it. A test compares a fast lean with and without the filter: one reading at most.
+- `player.drawn` has the joints for drawing, up to 60 ms ahead along their own path. A still joint is not moved, and one that
+  turns back starts from nothing. On a fast side-to-side movement the drawn hand is 15 to 30 % nearer to the true one
+  at 15 to 30 readings a second, and hardly at 7. Moves, scores and `player.joints` never use it (tested).
+  No game draws with it yet: use `player.drawn ?? player.joints` where hands or a figure are drawn.
+
+### Profiles
+
+Settings, **Camera tracking**. Pure: `packages/motion-core/src/trackingProfile.ts`.
+
+| Name | What it changes |
+|---|---|
+| Automatic (default) | Balanced. Light after 6 s under 11 readings a second with a model over 70 ms; back after 30 s over 13 with under 45 ms. Few readings from a quick model come from a dark room: then it stays balanced |
+| Balanced (`balanced`) | As it was |
+| Low delay (`low_latency`) | Looser smoothing, late readings dropped sooner, 60 ms look-ahead |
+| Accurate (`high_accuracy`) | Calmer, no early triggers, no look-ahead, the model must be 50 % sure instead of 30 % |
+| Light (`low_device`) | Pictures of 480x270, 15 readings a second, looser smoothing |
+
+Every profile looks for two people, so that the player is not mixed up.
+
+Where it reaches: the page's own part (smoothing, levels, late readings) counts for every camera. A phone in the browser gets
+the name with `track_request` (an optional field of protocol 3) and starts its model again. The Android app gets
+`{"t":"profile","name"}`; older apps ignore it. A change by "Automatic" touches the page's part at once and the model with
+the next camera start. Not reached: the model settings of an Android phone that serves a TV.
+
+### Recordings
+
+`MotionRecorder` and `parseRecording` (`body/recording.ts`): times and joint numbers as JSON, no picture, no colour, no name.
+Nothing records by itself. `node scripts/measure/motion-replay.ts` plays all movements with all profiles and writes the tables.
+A real recording can be played the same way with `replay()` in `packages/motion-core/test/replay/measure.ts`.
+
+### Open
+
+- The first real recordings (children, seated players, a dark room) should replace the made-up ones for tuning.
+- The Android code was not compiled here: this computer has no Android SDK.

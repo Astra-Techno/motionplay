@@ -9,7 +9,7 @@ import { person, tvApp } from './helpers/tv';
 const LEAST = 28;
 /** The kit's own words in a game; what a game draws itself is the game's business. */
 const KIT =
-  '.hud:not(.collapsed), .banner, .subtitle, .camera-notice, .round, .show-strip, .goodbye, .phone-panel, .rescan, .position-guide, .camera-help, .home, .setup';
+  '.hud:not(.collapsed), .banner, .subtitle, .camera-notice, .round, .show-strip, .goodbye, .phone-panel, .rescan, .position-guide, .camera-help, .calibration, .home, .setup';
 
 /** Words that are too small, as "words: 21 px" on a picture of 1080 lines. */
 const small = (page: Page): Promise<string[]> =>
@@ -38,9 +38,9 @@ const small = (page: Page): Promise<string[]> =>
 const covered = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const out: string[] = [];
-    const over = [...document.querySelectorAll('.camera-sink.setup-preview, .hud-toggle')].map(
-      (el) => ({ el, r: el.getBoundingClientRect() }),
-    );
+    const over = [
+      ...document.querySelectorAll('.camera-sink.setup-preview, .calibration.corner, .hud-toggle'),
+    ].map((el) => ({ el, r: el.getBoundingClientRect() }));
     const walk = document.createTreeWalker(
       document.querySelector('.playground')!,
       NodeFilter.SHOW_TEXT,
@@ -49,6 +49,7 @@ const covered = (page: Page): Promise<string[]> =>
       const text = walk.currentNode.textContent!.trim();
       const el = walk.currentNode.parentElement!;
       if (el.closest('.goodbye')) continue; // lies over everything
+      if (el.closest('.calibration')) continue; // the instruction stands on the picture itself
       if (!text || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
         continue;
       const range = document.createRange();
@@ -143,6 +144,7 @@ for (const size of [
         await person(page, 'nobody');
         await phase(page, 'paused');
         await picture(page);
+        await expect(page.getByTestId('calibration-advice')).toHaveText('Stand in the centre');
         await good(page, 'paused, nobody there');
       });
 

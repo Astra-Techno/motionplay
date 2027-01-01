@@ -81,7 +81,7 @@ test('scan and play: the phone pairs by itself and the playground runs on phone 
       timeout: 60_000,
     });
     await openGameMenu(desktop);
-    await desktop.getByTestId('tracking-details').click();
+    await desktop.getByTestId('tracking-test-button').click();
     await expect(desktop.getByTestId('diag-processed-hz')).toHaveText(/^[1-9]\d*$/, {
       timeout: 60_000,
     });
@@ -136,7 +136,7 @@ test('Skybound skips a stalled relay queue and reports the next live phone resul
     const loaded = page.getByTestId('sky-start');
     await expect(loaded).toBeVisible({ timeout: 55000 });
     await page.getByRole('button', { name: 'Game controls' }).click();
-    await page.getByTestId('tracking-details').click();
+    await page.getByTestId('tracking-test-button').click();
     const route = page.getByTestId('diag-phone-route');
     const delay = page.getByTestId('diag-phone-delay');
     const start = performance.now();
