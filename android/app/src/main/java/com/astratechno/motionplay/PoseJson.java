@@ -183,6 +183,15 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
+    /** The answer to a "store" message: after the data is on the disk, or why not (code). */
+    static String stored(int id, boolean ok, String value, String code) {
+        StringBuilder sb = new StringBuilder(value == null ? 64 : value.length() + 96);
+        sb.append("{\"t\":\"stored\",\"id\":").append(id).append(",\"ok\":").append(ok);
+        if (value != null) appendField(sb, "value", value);
+        if (code != null) appendField(sb, "code", code);
+        return sb.append('}').toString();
+    }
+
     /**
      * The Update button: this app's build and, when the release page has an app to offer, that
      * one's build and size, and how much of it is here. Builds are the time they were made, in

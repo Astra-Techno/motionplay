@@ -94,7 +94,7 @@ public class MainActivity extends ComponentActivity
     /** What the page may ask of this app; told to it in the answer to its hello. */
     private static final String[] CAN = {"say", "listen", "hush", "linkStart", "linkState",
             "linkRelease", "tvCamera", "photo", "start", "stop", "warm", "busy", "bat", "people",
-            "view", "save", "update", "report"};
+            "view", "save", "store", "update", "report"};
 
     private FrameLayout root;
     /** Null while the games can't be shown: a notice stands in its place. */
@@ -144,6 +144,7 @@ public class MainActivity extends ComponentActivity
     private ValueCallback<Uri[]> fileWanted;
     private ClipSaver clips;
     private Updater updater;
+    private NativeStore store;
 
     /** A phone that lies flat cannot see the player: the page says so. Main thread. */
     private final FlatCheck flatCheck = new FlatCheck();
@@ -231,6 +232,7 @@ public class MainActivity extends ComponentActivity
         voice = new Voice(this, main, this::sendToPage);
         clips = new ClipSaver(this, this::sendToPage);
         updater = new Updater(this, main, this::sendToPage);
+        store = new NativeStore(this);
         phones = pairings("phones");
         tvs = pairings("tvs");
 
@@ -613,6 +615,7 @@ public class MainActivity extends ComponentActivity
         voice.release();
         clips.release();
         updater.release();
+        store.release();
         if (web != null) {
             root.removeView(web);
             web.destroy();
@@ -730,6 +733,10 @@ public class MainActivity extends ComponentActivity
                     clips.part(m.optInt("id"), m.optInt("part"), m.optString("data"),
                             m.optBoolean("last"), m.optString("name"), m.optString("mime"));
                     break;
+                case "store":
+                    page = reply;
+                    store(m);
+                    break;
                 case "update":
                     page = reply;
                     updater.ask(m.optString("do"), startWanted || cameraMode);
@@ -748,6 +755,14 @@ public class MainActivity extends ComponentActivity
         } catch (Exception e) {
             Log.w(TAG, "bad page message", e);
         }
+    }
+
+    /** The app's own storage, for the page (see StoreRules for what it may). */
+    private void store(JSONObject m) {
+        int id = m.optInt("id");
+        store.ask(m.optString("op"), m.optString("ns"), m.isNull("key") ? null : m.optString("key"),
+                m.isNull("value") ? null : m.optString("value"), true,
+                (ok, value, code) -> sendToPage(PoseJson.stored(id, ok, value, code)));
     }
 
     /** Listens to how the phone lies only while a game uses this device's own camera. */
