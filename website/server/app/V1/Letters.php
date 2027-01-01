@@ -211,7 +211,7 @@ final class Letters
         }
         $rows .= implode('', array_map($p, $after));
         if ($link !== '') {
-            $rows .= $row("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td style=\"border-radius:6px;background-color:$accent\"><a href=\"" . $h($link) . "\" style=\"display:inline-block;padding:12px 22px;$font;font-size:16px;font-weight:600;color:$on;text-decoration:none\">" . $h($open) . '</a></td></tr></table>', '8px 32px 20px');
+            $rows .= $row("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr><td style=\"border-radius:6px;background-color:$accent;mso-padding-alt:12px 22px\"><a href=\"" . $h($link) . "\" style=\"display:inline-block;padding:12px 22px;$font;font-size:16px;font-weight:600;color:$on;text-decoration:none\">" . $h($open) . '</a></td></tr></table>', '8px 32px 20px');
         }
         $brand = $h(Settings::brand());
         $foot = $h($foot);

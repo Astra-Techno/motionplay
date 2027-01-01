@@ -29,13 +29,13 @@ Lists: `?page=1&per=50` gives `{"items":[...],"page":1,"per":50,"total":120}`.
 
 | | |
 | --- | --- |
-| `POST /auth/email/request` `{email, lang, link?}` | `{challenge, email, expiresIn, resendIn, digits:6}`. The same answer whether the address has an account or not. `503 mail_failed`, `503 mail_off`, `503 maintenance`. |
-| `POST /auth/email/verify` `{challenge, code, device?, campaign?}` | the **session answer**. `422 code_wrong` `{left}`, `410 code_expired`, `410 code_used`, `429 too_many_tries`, `403 suspended`, `403 registration_closed`. Only the installation that asked can finish. |
-| `POST /auth/google/start` `{}` (app) | `{nonce, expiresIn}`: once, for this installation |
+| `POST /auth/email/request` `{email, lang, link?}` | `{challenge, email, expiresIn, resendIn, digits:6}`. The same answer whether the address has an account or not. `503 mail_failed`, `503 mail_off`, `503 maintenance`. A second one within a minute: `429 rate_limited` with `retryAfter`. |
+| `POST /auth/email/verify` `{challenge, code, device?, campaign?}` | the **session answer**. `422 code_wrong` `{left}`, `410 code_expired`, `410 code_used`, `429 too_many_tries`, `403 suspended`, `403 registration_closed`. Only the installation that asked can finish: for another one the code is `code_expired`. |
+| `POST /auth/google/start` `{}` (app) | `{nonce, expiresIn}`: once, for this installation. `503 google_off`, `503 maintenance`. |
 | `POST /auth/google` `{idToken, device?, campaign?}` (app) | the session answer. `401 google_refused`. `409 prove_email` `{email, link}`: this address has to be proved with a code first; send `link` along with `/auth/email/request`. |
-| `GET /auth/google/web?return=<address>&install=<uuid>&lang=` | sends the browser to Google (state, nonce, PKCE). `return` has to be an address of our own. |
+| `GET /auth/google/web?return=<address>&install=<uuid>&lang=&campaign=` | sends the browser to Google (state, nonce, PKCE). `return` has to be an address of our own, a path or a whole one; anything else is `422 invalid`. Google not set up, or maintenance: back at once with `#signin=refused`. |
 | `GET /auth/google/callback` | Google comes back here; then to `return` with `#signin=ok`, `#signin=refused`, `#signin=cancelled`, `#signin=closed`, `#signin=suspended` or `#signin=prove_email&email=..&link=..` |
-| `POST /auth/refresh` `{refresh?}` | app: `{tokens}`; web: new cookies. `401 signed_out` `{why}`: `gone`, `old`, `out`, `all`, `device`, `reused`, `suspended`, `deleted`, `again` |
+| `POST /auth/refresh` `{refresh?}` | app: `{tokens}`; web: new cookies. `401 signed_out` `{why}`: `gone` (also after the account was deleted: nothing of it is left to say more), `old`, `out`, `all`, `device`, `reused`, `suspended`, `again` |
 | `POST /auth/logout` `{refresh?}` | this device |
 | `POST /auth/logout-all` `{keepThis?}` | every device |
 
@@ -47,13 +47,13 @@ Session answer: `{isNew, customer, tokens?}`. `customer` as in `GET /account`.
 
 | | |
 | --- | --- |
-| `GET /account` | `{customer:{id,email,name,picture,lang,country,marketing,analytics,createdAt,lastLoginAt,status,providers:["email","google"],plan:{code,name},badges:["Founding Member"]}, device:{id}}`. `marketing` and `analytics` are `null` until asked. |
-| `PATCH /account` `{name?,lang?,country?,marketing?,analytics?,picture?:null}` | as GET |
+| `GET /account` | `{customer:{id,email,name,picture,lang,country,marketing,analytics,createdAt,lastLoginAt,status,providers:["email","google"],plan:{code,name},badges:["Founding Member"]}, device:{id}}`. `marketing` and `analytics` are `null` until asked, `picture` is `null` without one. |
+| `PATCH /account` `{name?,lang?,country?,marketing?,analytics?,picture?:null}` | as GET. `country`: two capital letters or empty. |
 | `GET /account/devices` | `items:[{id,name,kind,os,version,firstSeenAt,lastSeenAt,current,signedIn}]` |
 | `PATCH /account/devices/{id}` `{name}` | `{device}` |
 | `DELETE /account/devices/{id}` | signs that device out and takes it off the list |
-| `GET /account/history` | the last 50 security events `items:[{what,words,at}]` |
-| `GET /account/export` | everything kept about this customer |
+| `GET /account/history` | the last 50 security events `items:[{what,words,at}]`. `what`: `registered`, `signed_in`, `linked_email`, `linked_google`, `device_removed`, `signed_out_all`, `token_reused`, `suspended`, `restored`, `exported`; `words` are English |
+| `GET /account/export` | `{export:{...}}`: everything kept about this customer |
 | `POST /account/delete/request` | sends a code to the account's address: as `/auth/email/request` |
 | `DELETE /account` `{challenge, code}` | `{deleted:true}`. Gone at once: see [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md). |
 
