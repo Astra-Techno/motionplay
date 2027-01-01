@@ -14,7 +14,7 @@ The phone computes it from the frame used for pose detection. Only the summary t
 with the landmarks. The camera frame used to compute it stays on the phone. Update both
 ends of the Android app link to use the same matching cue there.
 
-Use this when the computer has no webcam, or you simply prefer the phone. By default the phone tracks the player itself and sends only the moves (see below). Phones that cannot track stream their camera to the computer over Wi-Fi instead (WebRTC, no cloud), and tracking runs on the computer. Video never leaves your network.
+Use this when the computer has no webcam, or you simply prefer the phone. By default the phone tracks the player itself and sends only the moves (see below). Phones that cannot track stream their camera to the computer over Wi-Fi instead (WebRTC, no cloud), and tracking runs on the computer. Video never leaves your own devices and your network.
 
 ## Tracking on the phone (default)
 
@@ -32,11 +32,19 @@ The phone shows "Tracking your moves on this phone. No video is sent." Phones th
 to sending video (the old path below), which needs the same Wi-Fi:
 
 - the model does not load, or the browser cannot read camera frames (no tracker);
-- after a 2 s warm-up the phone tracks fewer than 5 results per second ("too slow"; a smart TV tracking the video itself is slower still).
+- after a 2 s warm-up the phone tracks fewer than 5 results per second ("too slow"; a smart TV tracking the video itself is slower still);
+- later, when it falls below that for about 10 s (a hot phone), or gives no result for 5 s. A later game asks it again after a rest.
 
 If the direct video link fails while the phone is tracking, nothing changes: tracking keeps going over the
 server. Message rate is limited on the server (35 per second, bursts of 50, extra messages dropped quietly),
 only the paired phone may send them, and only to its own computer.
+
+## When something drops
+
+Nobody has to scan again when the game screen's or the phone's connection blinks, or when the server starts
+again. The phone is known by a secret of its own. Another phone that scans the code while one is connected,
+or within two minutes after it dropped, gets in only when somebody at the screen chooses **Allow**. Details:
+[commercial-edition/MOTION_CORE_IMPROVEMENTS.md](commercial-edition/MOTION_CORE_IMPROVEMENTS.md#pairing-and-recovery-browser).
 
 Not yet verified on real phones: tracking speed on phones, delay across networks, and whether the phone's
 camera orientation matches the video path in every case.
@@ -91,7 +99,11 @@ Vite starts its own signaling server on a private loopback port and forwards `/w
 - "Phone camera needs a secure page": the host page was opened over plain HTTP on a LAN address. Open the `https://` address instead.
 - Pairing fails or the phone says it cannot reach the game (video fallback only): the phone and computer must be on the same Wi-Fi (not a guest network or mobile data), and the firewall must allow the port.
 - The camera asks again after a screen lock: tap **Tap to resume camera** on the phone; the link stays valid.
-- Phone drops mid-play: the playground keeps running and shows the QR code again; scan it or reopen the phone page.
+- Phone drops mid-play: the round waits with its score and shows the QR code again. The phone comes back by itself while its page is open; otherwise scan again with the same phone.
+- "Another phone wants to be the camera": somebody else scanned the code. **Allow** changes the camera to that phone, **No, keep ours** sends it away.
+- The phone says "Ask at the game screen": choose **Allow** there.
+- "The camera has stopped": plug the webcam in again. The game finds it by itself; **Try again** looks at once.
+- After an update of the server, an open page can say that versions differ: reload it.
 - The phone camera only works while the camera page stays open on the phone.
 
 Real-phone pairing has only been tested with Chromium's fake camera in automated tests.
