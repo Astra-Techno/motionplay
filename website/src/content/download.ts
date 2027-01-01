@@ -53,7 +53,7 @@ export const download: Local<DownloadText> = {
   en: {
     hero: {
       title: 'The Android app for TV and phone',
-      lead: 'One app holds all six experiences. On the TV it shows the game, on the phone it becomes the camera.',
+      lead: 'One app holds all the experiences. On the TV it shows the game, on the phone it becomes the camera.',
     },
     get: {
       button: 'Download the app',
@@ -186,7 +186,7 @@ export const download: Local<DownloadText> = {
   ta: {
     hero: {
       title: 'டிவிக்கும் ஃபோனுக்குமான Android செயலி',
-      lead: 'ஆறு அனுபவங்களும் ஒரே செயலியில். டிவியில் அது விளையாட்டைக் காட்டுகிறது; ஃபோனில் அதுவே கேமராவாகிறது.',
+      lead: 'எல்லா அனுபவங்களும் ஒரே செயலியில். டிவியில் அது விளையாட்டைக் காட்டுகிறது; ஃபோனில் அதுவே கேமராவாகிறது.',
     },
     get: {
       button: 'செயலியைப் பதிவிறக்க',
