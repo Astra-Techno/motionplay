@@ -78,6 +78,7 @@ describe('a hand that stays after a choice', () => {
 
   it('does not choose what the next screen has at the same place, until it moves', () => {
     const clicked: string[] = [];
+    const mode = element('mode', box(590, 310), clicked);
     let shown = [element('start', box(600, 300), clicked)];
     const root = {
       getBoundingClientRect: () => screen,
@@ -89,7 +90,7 @@ describe('a hand that stays after a choice', () => {
       Object.assign(pointers.right, { active: true, painting: false, x, y });
       for (let t = 0; t < ms; t += 20) {
         buttons.frame(20);
-        if (clicked.length === 1) shown = [element('mode', box(590, 310), clicked)];
+        if (clicked.length === 1) shown = [mode];
       }
     };
     rest(650, 350, 1500);

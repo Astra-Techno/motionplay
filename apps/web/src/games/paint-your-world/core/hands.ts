@@ -43,11 +43,12 @@ const SWAP_MS = 500;
 const APPEAR_MS = 110;
 const CONFIDENT = [0.5, 0.36] as const;
 /**
- * The kit keeps a player's last joints for a moment when they are hidden or it is not sure who they
- * are. Joints that are not new for this long (or two readings of a slow camera) say nothing any more:
- * where the hand is next may be far away, and no line may join the two places.
+ * The kit keeps a player's last joints for a moment while they are hidden, or while it is not sure
+ * who they are. After so long without new ones (ms, or two readings of a slow camera) a hand that is
+ * this far away (body units) was not followed on its way: no line may join the two places.
  */
 const OLD_MS = 230;
+const AWAY = 0.35;
 /** Body units a second: quicker than an arm swings. Short trembles are no jump. */
 const FASTEST = 14;
 const JUMP = 0.7;
@@ -159,8 +160,7 @@ export class HandsReader {
       this.newAt = nowMs;
       if (since < 400) this.gap += (since - this.gap) * 0.2;
     }
-    const old = !fresh && since > Math.max(OLD_MS, 2.2 * this.gap);
-    if (!j || old || !(j.leftShoulder.visible || j.rightShoulder.visible)) {
+    if (!j || !(j.leftShoulder.visible || j.rightShoulder.visible)) {
       this.lose(nowMs);
       return this.reading;
     }
@@ -239,6 +239,10 @@ export class HandsReader {
     if (sinceMs === null) return track.jumped !== null;
     const far = (a: { x: number; y: number }): number => Math.hypot(p.x - a.x, p.y - a.y);
     const way = far(track.at);
+    if (sinceMs > Math.max(OLD_MS, 2.2 * this.gap) && way > AWAY) {
+      this.tracks[side] = freshTrack();
+      return false;
+    }
     if (way < JUMP || (way / sinceMs) * 1000 < FASTEST) {
       track.jumped = null;
       return false;
