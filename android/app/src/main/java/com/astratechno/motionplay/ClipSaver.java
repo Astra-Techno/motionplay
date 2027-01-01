@@ -21,7 +21,8 @@ import java.util.concurrent.Executors;
 
 /**
  * Keeps a clip the player recorded and asked to save: the page sends it in parts, and it goes into
- * the device's own gallery (Movies/MotionPlay). A picture goes the same way to Pictures/MotionPlay.
+ * the device's own gallery (Movies/MotionPlay). A picture goes the same way to Pictures/MotionPlay,
+ * a table or a copy of the studio's desk to Download/MotionPlay.
  * Nothing is sent anywhere. A clip that is not finished leaves nothing behind.
  */
 final class ClipSaver {
@@ -87,7 +88,11 @@ final class ClipSaver {
         out.close();
         out = null;
         String image = ClipName.image(mime);
-        String where = image != null
+        String document = ClipName.document(mime);
+        String where = document != null
+                ? keep(ClipName.safeDocument(name, document), document,
+                        Environment.DIRECTORY_DOWNLOADS, ClipSaver::downloads)
+                : image != null
                 ? keep(ClipName.safeImage(name, image), image, Environment.DIRECTORY_PICTURES,
                         MediaStore.Images.Media::getContentUri)
                 : keep(ClipName.safe(name), ClipName.video(mime), Environment.DIRECTORY_MOVIES,
@@ -99,6 +104,13 @@ final class ClipSaver {
     /** The gallery's own list for this kind of file, on a volume of the device. */
     private interface Shelf {
         Uri on(String volume);
+    }
+
+    /** Only asked on Android 10 and later; before, a file goes to the app's own folder. */
+    private static Uri downloads(String volume) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                ? MediaStore.Downloads.getContentUri(volume)
+                : Uri.EMPTY;
     }
 
     private String keep(String name, String mime, String folder, Shelf shelf) throws IOException {

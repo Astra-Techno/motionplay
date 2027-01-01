@@ -4,7 +4,7 @@
  * comes next, and the calm screens before, between and after the rounds.
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import type { SessionPhase } from '@mp/motion-core';
 import { BRAND } from '../brand';
 import { useRemoteRows } from '../composables/useRemoteRows';
@@ -37,6 +37,9 @@ const props = defineProps<{
 }>();
 
 const station = desk();
+/** Behind a PIN; the way back leads to this game. */
+const route = useRoute();
+const staffDoor = computed(() => ({ name: 'desk', query: { back: route.fullPath } }));
 const { games } = useAppInfo();
 const { view } = props.studio;
 const v = computed(() => view.value);
@@ -382,7 +385,7 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
             {{ t('menu.goOn') }}
           </button>
           <p v-else class="lead">{{ t('studio.staffGoesOn') }}</p>
-          <RouterLink class="staff" to="/studio" data-testid="studio-staff">{{
+          <RouterLink class="staff" :to="staffDoor" data-testid="studio-staff">{{
             t('studio.desk')
           }}</RouterLink>
         </div>
@@ -400,7 +403,7 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
         <h1>{{ t('studio.stop') }}</h1>
         <p class="lead">{{ t('studio.stopNote') }}</p>
         <div data-row>
-          <RouterLink class="staff" to="/studio" data-primary data-testid="studio-staff">{{
+          <RouterLink class="staff" :to="staffDoor" data-primary data-testid="studio-staff">{{
             t('studio.stopStaff')
           }}</RouterLink>
         </div>

@@ -72,6 +72,8 @@ import { nothingFocused, onScreen } from '../composables/remoteFocus';
 import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
 import { nextGame } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
+import { visitorsOnly } from '../venue/lock';
+import { studio as studioSettings } from '../venue/store';
 import { notePlayed } from '../game/recent';
 import { calmMoment } from '../venue/clock';
 import StudioLayer from '../venue/StudioLayer.vue';
@@ -1223,6 +1225,8 @@ function onKey(e: KeyboardEvent): void {
 /** The organiser's keys; a remote's Play/Pause stops everything too. */
 function showKey(e: KeyboardEvent): boolean {
   if (venue) return studioKey(e);
+  // Where staff have PINs the letters are theirs alone; a stop from the remote is for everybody.
+  if (visitorsOnly.value && e.code.startsWith('Key')) return false;
   if (e.code === 'KeyP' || e.key === 'MediaPlayPause' || e.key === 'MediaPause') {
     if (held.value) goOn();
     else hold(true);
@@ -1234,7 +1238,8 @@ function showKey(e: KeyboardEvent): boolean {
 
 /** In a studio the next visitor comes from the desk. What was stopped there goes on there. */
 function studioKey(e: KeyboardEvent): boolean {
-  if (e.code !== 'KeyP' && e.key !== 'MediaPlayPause' && e.key !== 'MediaPause') return false;
+  const letter = e.code === 'KeyP' && !visitorsOnly.value;
+  if (!letter && e.key !== 'MediaPlayPause' && e.key !== 'MediaPause') return false;
   if (venue!.view.value.stopped === 'no') venue!.pause();
   else venue!.resume();
   return true;
@@ -1574,15 +1579,13 @@ onBeforeUnmount(() => {
         >
           {{ t('studio.other') }}
         </button>
-        <RouterLink class="small-button" to="/studio" data-testid="studio-desk">{{
-          t('studio.desk')
-        }}</RouterLink>
       </template>
       <template v-else-if="show.on">
         <button class="small-button stop" type="button" data-testid="show-hold" @click="hold(true)">
           {{ t('menu.pauseAll') }}
         </button>
         <button
+          v-if="!visitorsOnly"
           class="small-button"
           type="button"
           data-testid="show-next-visitor"
@@ -1591,7 +1594,7 @@ onBeforeUnmount(() => {
           {{ t('menu.nextVisitor') }}
         </button>
         <button
-          v-if="turn !== entry.id"
+          v-if="turn !== entry.id && !visitorsOnly"
           class="small-button"
           type="button"
           data-testid="show-next-game"
@@ -1599,12 +1602,15 @@ onBeforeUnmount(() => {
         >
           {{ t('menu.nextGame') }}
         </button>
-        <RouterLink class="small-button" to="/exhibition">{{ t('menu.exhibition') }}</RouterLink>
+        <RouterLink v-if="!visitorsOnly" class="small-button" to="/exhibition">{{
+          t('menu.exhibition')
+        }}</RouterLink>
       </template>
-      <RouterLink class="small-button" to="/" data-testid="back-button">{{
+      <RouterLink v-if="!visitorsOnly" class="small-button" to="/" data-testid="back-button">{{
         t('menu.home')
       }}</RouterLink>
       <RouterLink
+        v-if="!visitorsOnly"
         class="small-button"
         :to="inApp ? '/settings#camera' : setupRoute(entry.id, true)"
         data-testid="change-camera"
@@ -1617,6 +1623,13 @@ onBeforeUnmount(() => {
                 : 'menu.changeCamera',
           )
         }}</RouterLink
+      >
+      <RouterLink
+        v-if="studioSettings.on || visitorsOnly"
+        class="small-button"
+        :to="{ name: 'desk', query: { back: route.fullPath } }"
+        data-testid="staff-link"
+        >{{ t('menu.staff') }}</RouterLink
       >
       <button class="small-button" type="button" data-testid="recentre" @click="recentre">
         {{ t('menu.again') }}

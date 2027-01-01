@@ -8,6 +8,7 @@ import type { SessionPhase } from '@mp/motion-core';
 import { createBand, type Band } from './band';
 import type { PlayOptions, SoundFile, SoundName } from './types';
 import { readStored, writeStored } from '../store/storage';
+import { studio } from '../venue/store';
 import { speakingNow } from '../voice/speaking';
 import smashUrl from '../../assets/sounds/smash.ogg?url';
 import winUrl from '../../assets/sounds/win.ogg?url';
@@ -25,6 +26,8 @@ const BUILT_IN: Readonly<Partial<Record<SoundName, string>>> = {
 const MUTE_KEY = 'motionplay.muted.v1';
 /** Room for several sounds at the same moment. */
 const MASTER_LEVEL = 0.8;
+/** A studio sets how loud its games are at the desk. */
+const level = (): number => MASTER_LEVEL * (studio.on ? studio.musicVolume : 1);
 const SOUND_LEVEL = 0.9;
 /** Below the effects, so the calls are always heard. */
 const MUSIC_LEVEL = 0.42;
@@ -102,7 +105,7 @@ export function createSounds(): Sounds {
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -10;
     limiter.ratio.value = 12;
-    master.gain.value = muted ? 0 : MASTER_LEVEL;
+    master.gain.value = muted ? 0 : level();
     musicGain.gain.value = 0;
     musicTone.type = 'lowpass';
     musicTone.frequency.value = MIX.ready[1];
@@ -298,7 +301,7 @@ export function createSounds(): Sounds {
     setMuted(next): void {
       muted = next;
       if (ctx && master)
-        master.gain.setTargetAtTime(muted ? 0 : MASTER_LEVEL, ctx.currentTime, 0.03);
+        master.gain.setTargetAtTime(muted ? 0 : level(), ctx.currentTime, 0.03);
       saveMuted(muted);
     },
     setHeld(next): void {

@@ -3,8 +3,7 @@ import { watch } from 'vue';
 import type { Router } from 'vue-router';
 import { rotationOf } from '../exhibition/settings';
 import { changeExhibition, exhibition, inStudio } from '../exhibition/store';
-import type { AppInfo } from '../game/registry';
-import { desk, setDeskApp } from './controller';
+import { desk } from './controller';
 import { studio } from './store';
 
 /** The games shown in turn: what the studio offers, or what the organiser of a hall chose. */
@@ -18,22 +17,17 @@ function follow(): void {
   else if (!on && exhibition.mode === 'studio') changeExhibition({ on: false, mode: 'exhibition' });
 }
 
-/** A phone that is the camera, and the page that pairs it, must not be sent away. */
-const NEVER = ['camera', 'setup', 'game'];
+/**
+ * A phone that is the camera, and the page that pairs it, must not be sent away. Nor is the desk's
+ * own page: somebody works there, perhaps with the code for a payment, and it has a button for it.
+ */
+const NEVER = ['camera', 'setup', 'game', 'desk'];
 
 /**
- * A session that begins on the desk's own page, or an order from a phone, brings this screen to a
+ * A session that begins on an operator's phone or in the desk's own window brings this screen to a
  * game. Another window that shows the game already does it itself.
  */
-export function watchStudio(
-  router: Router,
-  info: Pick<AppInfo, 'games' | 'version'>,
-  start: () => Promise<string | null>,
-): void {
-  setDeskApp({
-    games: () => info.games.map((g) => ({ id: g.id, name: g.title })),
-    ...(info.version === undefined ? {} : { app: info.version }),
-  });
+export function watchStudio(router: Router, start: () => Promise<string | null>): void {
   watch(() => studio.on, follow, { immediate: true, flush: 'sync' });
   /** Only where it is a studio: anywhere else nothing of the desk is opened or read. */
   watch(

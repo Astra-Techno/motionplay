@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
       <RouterLink
         class="chip"
         :class="{ on: exhibition.on }"
-        :to="studioOpen ? '/studio' : '/exhibition'"
+        :to="studioOpen ? '/desk' : '/exhibition'"
         data-testid="exhibition-link"
       >
         {{
