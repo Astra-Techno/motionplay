@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { watch } from 'vue';
 import type { BodyEvent, BodyState, Game } from '@mp/game-kit';
 import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
 import ringGame from '../../apps/web/src/games/ring-rivals/game';
@@ -25,7 +26,7 @@ import {
 } from '../../apps/web/src/games/ring-rivals/pose';
 import { RIVALS, type RivalId } from '../../apps/web/src/games/ring-rivals/rivals';
 import { readRecords, withResult } from '../../apps/web/src/games/ring-rivals/store';
-import { gameParts, noteTo } from './helpers/gameParts';
+import { freshParts, gameParts, noteTo, reports, testStyle } from './helpers/gameParts';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
 const games = resolve(__dirname, '../../apps/web/src/games');
@@ -218,6 +219,9 @@ async function fight(rival: RivalId, moves: boolean, low = true) {
   return { r, seen, meshes: stage.scene.meshes.length };
 }
 
+const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
+const { ringWords } = await import('../../apps/web/src/games/ring-rivals/words');
+
 describe('Ring Rivals', () => {
   it('is won by ducking and punching: a knockout, stars, a record', async () => {
     for (const rival of ['tinker', 'crown'] as const) {
@@ -257,5 +261,65 @@ describe('Ring Rivals', () => {
     expect(r.getView().phase).not.toBe('playing');
     expect(hud.result).toBeNull();
     stop();
+  });
+
+  it("winds the robot's blow up again after a pause, so nobody comes back into a glove", async () => {
+    const { r, stop } = await start(true);
+    r.requestStart();
+    for (let i = 0; i < 2000 && hud.cue === null; i++) r.tick(standing, 16);
+    while (hud.phase !== 'strike') r.tick(standing, 16);
+    for (let i = 0; i < 60; i++) r.tick(NO_BODY, 16);
+    expect(r.getView().phase).toBe('paused');
+    while (r.getView().phase !== 'playing') r.tick(standing, 16);
+    const energy = hud.you;
+    r.tick(standing, 16);
+    expect(hud.phase).toBe('windup');
+    for (let i = 0; i < 60; i++) r.tick(standing, 16);
+    expect([hud.phase, hud.you]).toEqual(['windup', energy]);
+    stop();
+  });
+
+  it('forgets the last player, and keeps nothing of a hall', async () => {
+    changeExhibition({ on: true });
+    const { r, stop } = await start(true);
+    r.setPlayer('p1');
+    hud.rival = 'crown';
+    hud.records = { best: { crown: 900 }, beaten: ['crown'] };
+    r.setPlayer('p2');
+    expect([hud.rival, hud.records.beaten]).toEqual(['tinker', []]);
+    stop();
+    changeExhibition({ on: false });
+    expect(localStorage.getItem('motionplay.ring-rivals')).toBeNull();
+  });
+
+  it('leaves out the moves a player cannot do, and keeps no record of that fight', async () => {
+    Object.assign(testStyle, { noJump: true, noSquat: true });
+    const cues = new Set<string>();
+    const stopWatch = watch(
+      () => hud.cue,
+      (cue) => cue && cues.add(cue),
+      { flush: 'sync' },
+    );
+    await fight('crown', true);
+    stopWatch();
+    expect([...cues]).toEqual(['dodge']);
+    expect(hud.result!.won).toBe(true);
+    expect(hud.records.best.crown).toBeUndefined();
+    expect(hud.records.beaten).toContain('crown');
+    expect(reports.at(-1)).toMatchObject({
+      mode: 'crown',
+      level: 'advanced',
+      ended: 'done',
+      stats: { gentle: 1, won: 1 },
+    });
+    freshParts();
+  });
+
+  it('speaks English and Tamil with the same gaps to fill', () => {
+    const gaps = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    for (const [key, line] of Object.entries(ringWords)) {
+      expect(gaps(line.ta), key).toEqual(gaps(line.en));
+      expect(line.ta, key).toMatch(/[\u0b80-\u0bff]|^\+/);
+    }
   });
 });

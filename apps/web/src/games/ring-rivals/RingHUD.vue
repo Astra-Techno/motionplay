@@ -1,9 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { CameraHelp, useCameraHelp, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import {
+  CameraHelp,
+  language,
+  playStyle,
+  useCameraHelp,
+  useRemoteRows,
+  vFitScreen,
+} from '@mp/game-kit';
 import { fullPower, rounds } from './fight';
 import { hud } from './hud';
-import { RIVALS, nextRival, rivals, type Answer, type RivalId } from './rivals';
+import { RIVALS, nextRival, rivals, suited, type Answer, type RivalId } from './rivals';
+import { w, type RingWord } from './words';
 
 const props = defineProps<{
   phase: string;
@@ -25,11 +33,23 @@ const waiting = computed(() => body.value && props.phase === 'paused');
 const foe = computed(() => rivals[hud.rival]);
 const next = computed(() => (hud.result?.won ? nextRival(hud.rival) : null));
 
-const cues: Readonly<Record<Answer, readonly [word: string, how: string]>> = {
-  duck: ['DUCK', 'under the hook'],
-  dodge: ['STEP ASIDE', 'left or right'],
-  jump: ['JUMP', 'over the sweep'],
+const cues: Readonly<Record<Answer, readonly [word: RingWord, how: RingWord]>> = {
+  duck: ['duck', 'duckHow'],
+  dodge: ['dodge', 'dodgeHow'],
+  jump: ['jump', 'jumpHow'],
 };
+/** How the robot goes easier on this player, in words; '' when it fights as always. */
+const wishes = computed(() => {
+  const s = playStyle;
+  if (!suited(foe.value, s)) return '';
+  const jumps = foe.value.blows.sweep > 0 && (s.noJump || s.seated);
+  const what = [
+    jumps && w('noJump'),
+    (s.noSquat || s.seated) && w('noSquat'),
+    (s.slower || s.longerWindows) && w('calmer'),
+  ].filter(Boolean);
+  return w('gentle', { what: what.join(', ') });
+});
 const cue = computed(() => (playing.value && hud.cue ? cues[hud.cue] : null));
 const clock = computed(() => `0:${String(Math.max(0, hud.left)).padStart(2, '0')}`);
 const percent = (v: number) => `${Math.round(v * 100)}%`;
@@ -49,19 +69,19 @@ onBeforeUnmount(() => clearTimeout(changing));
 const find = computed(() => {
   switch (hint.value) {
     case 'stand_still':
-      return 'Hold still';
+      return w('holdStill');
     case 'step_back':
-      return 'Step back so I see your hips';
+      return w('stepBack');
     case 'come_closer':
-      return 'Come a little closer';
+      return w('closer');
     case 'ok':
       return '';
     default:
-      return 'Step into the picture';
+      return w('stepIn');
   }
 });
 const help = useCameraHelp();
-const call = computed(() => find.value || 'Hold one hand up high to start');
+const call = computed(() => find.value || w('raise'));
 const crowded = computed(() => body.value && !help.value.reason && (props.people ?? 0) > 1);
 
 function pick(id: RivalId) {
@@ -81,12 +101,18 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
 </script>
 
 <template>
-  <div ref="root" class="rr" :class="{ menu: title, scored: over }" data-testid="ring-hud">
+  <div
+    ref="root"
+    class="rr"
+    :lang="language"
+    :class="{ menu: title, scored: over }"
+    data-testid="ring-hud"
+  >
     <div v-if="title" v-fit-screen class="fit-box">
       <section class="card" data-testid="ring-title">
         <h1>RING <span>RIVALS</span></h1>
-        <p class="lead">A glove glows: get out of its way. Then punch!</p>
-        <div class="rivals" data-row role="group" aria-label="Choose a robot">
+        <p class="lead">{{ w('lead') }}</p>
+        <div class="rivals" data-row role="group" :aria-label="w('choose')">
           <button
             v-for="id in RIVALS"
             :key="id"
@@ -102,21 +128,21 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
             <span class="level" :aria-label="`Level ${rivals[id].level} of 4`">
               <i v-for="n in 4" :key="n" :class="{ full: n <= rivals[id].level }"></i>
             </span>
-            <small>{{ hud.records.beaten.includes(id) ? 'Beaten' : 'New' }}</small>
+            <small>{{ hud.records.beaten.includes(id) ? w('beaten') : w('fresh') }}</small>
           </button>
         </div>
         <p class="line">
-          {{ foe.line }}
+          {{ w(`${foe.id}Line`) }}
           <template v-if="hud.records.best[hud.rival]">
-            Best: <strong>{{ hud.records.best[hud.rival] }}</strong>
+            {{ w('best') }} <strong>{{ hud.records.best[hud.rival] }}</strong>
           </template>
         </p>
         <template v-if="body">
           <p class="next" data-testid="ring-next">{{ call }}</p>
           <CameraHelp class="tell" />
-          <p v-if="crowded" class="tell">Only the boxer in the picture, please.</p>
+          <p v-if="crowded" class="tell">{{ w('onlyBoxer') }}</p>
         </template>
-        <p v-else class="tell">Arrow keys duck, dodge and jump. F punches, K kicks.</p>
+        <p v-else class="tell">{{ w('keys') }}</p>
         <div class="chips" data-row>
           <button
             type="button"
@@ -125,10 +151,11 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
             data-testid="ring-start"
             @click="emit('start')"
           >
-            Fight {{ foe.name }}
+            {{ w('fight', { name: foe.name }) }}
           </button>
         </div>
-        <p class="safe">Two metres free around you. Punch the air only.</p>
+        <p v-if="wishes" class="tell" data-testid="ring-gentle">{{ wishes }}</p>
+        <p class="safe">{{ w('safe') }}</p>
       </section>
     </div>
 
@@ -136,7 +163,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
       <div class="top" data-testid="ring-bars">
         <div class="side you">
           <p>
-            <b>YOU</b><span data-testid="ring-score">{{ hud.score }}</span>
+            <b>{{ w('you') }}</b><span data-testid="ring-score">{{ hud.score }}</span>
           </p>
           <div class="bar" :class="{ low: hud.you < 0.3 }">
             <i :style="{ width: percent(hud.you) }"></i>
@@ -144,7 +171,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
         </div>
         <div class="clock">
           <strong data-testid="ring-clock">{{ clock }}</strong>
-          <span>Round {{ hud.round }} of {{ rounds }}</span>
+          <span>{{ w('roundOf', { n: hud.round, all: rounds }) }}</span>
         </div>
         <div class="side foe" :style="{ '--c': foe.colour }">
           <p>
@@ -154,7 +181,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
         </div>
       </div>
       <div class="meter" :class="{ ready }" data-testid="ring-meter">
-        <span>{{ ready ? 'Power punch ready!' : 'Power punch' }}</span>
+        <span>{{ w(ready ? 'powerReady' : 'powerMeter') }}</span>
         <div><i v-for="n in fullPower" :key="n" :class="{ full: n <= hud.meter }"></i></div>
       </div>
     </template>
@@ -166,7 +193,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
           <path v-else-if="hud.cue === 'jump'" d="M12 20V6M5.5 11.5 12 5l6.5 6.5" />
           <path v-else d="M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5" />
         </svg>
-        <b>{{ cue[0] }}</b><span>{{ cue[1] }}</span>
+        <b>{{ w(cue[0]) }}</b><span>{{ w(cue[1]) }}</span>
       </div>
     </Transition>
     <Transition name="pop">
@@ -182,37 +209,31 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
     </Transition>
 
     <section v-if="playing && hud.phase === 'break'" class="rest" data-testid="ring-break">
-      <b>Round {{ hud.round }} done</b>
+      <b>{{ w('roundDone', { n: hud.round }) }}</b>
       <p>
-        {{
-          hud.you >= hud.robot
-            ? 'You are ahead. Breathe, and shake your arms out.'
-            : `${foe.name} is ahead. Wait until it misses, then punch.`
-        }}
+        {{ hud.you >= hud.robot ? w('ahead') : w('behind', { name: foe.name }) }}
       </p>
-      <small>Next round in {{ hud.rest }}</small>
+      <small>{{ w('nextIn', { n: hud.rest }) }}</small>
     </section>
 
     <section v-if="waiting" class="rest" data-testid="ring-paused">
-      <b>Paused</b>
-      <p>{{ find || 'Get ready' }}</p>
+      <b>{{ w('paused') }}</b>
+      <p>{{ find || w('getReady') }}</p>
       <CameraHelp class="tell" />
-      <small>It goes on by itself.</small>
+      <small>{{ w('goesOn') }}</small>
     </section>
 
     <div v-if="over && hud.result" v-fit-screen class="fit-box">
       <section class="card" data-testid="ring-results">
-        <h1 v-if="hud.result.won">YOU <span>WIN!</span></h1>
-        <h1 v-else class="small">{{ foe.name.toUpperCase() }} WINS</h1>
+        <h1 v-if="hud.result.won">
+          <span>{{ w('youWin') }}</span>
+        </h1>
+        <h1 v-else class="small">{{ w('itWins', { name: foe.name.toUpperCase() }) }}</h1>
         <p class="lead">
           <template v-if="hud.result.won">
-            {{
-              hud.result.knockout
-                ? `Knockout! ${foe.name} switched off.`
-                : 'More energy left at the bell.'
-            }}
+            {{ hud.result.knockout ? w('wonOut', { name: foe.name }) : w('wonBell') }}
           </template>
-          <template v-else>So close. Move first when the glove glows, then punch.</template>
+          <template v-else>{{ w('lost') }}</template>
         </p>
         <p v-if="hud.result.won" class="stars" :aria-label="`${hud.result.stars} of 3 stars`">
           <svg v-for="n in 3" :key="n" viewBox="0 0 24 24" :class="{ full: n <= hud.result.stars }">
@@ -221,17 +242,17 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
         </p>
         <ul class="sums">
           <li class="big">
-            <strong>{{ hud.result.score }}</strong>{{ hud.top ? 'New best!' : 'points' }}
+            <strong>{{ hud.result.score }}</strong>{{ w(hud.top ? 'newBest' : 'points') }}
           </li>
           <li>
-            <strong>{{ hud.result.landed }}</strong>clean hits
+            <strong>{{ hud.result.landed }}</strong>{{ w('clean') }}
           </li>
           <li>
             <strong>{{ hud.result.avoided }}/{{ hud.result.attacks }}</strong
-            >got away
+            >{{ w('away') }}
           </li>
           <li>
-            <strong>{{ hud.result.bestRun }}</strong>best run
+            <strong>{{ hud.result.bestRun }}</strong>{{ w('bestRun') }}
           </li>
         </ul>
         <div class="chips" data-row>
@@ -243,7 +264,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
             data-testid="ring-next-rival"
             @click="again(next)"
           >
-            Fight {{ rivals[next].name }}
+            {{ w('fight', { name: rivals[next].name }) }}
           </button>
           <button
             type="button"
@@ -253,13 +274,13 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
             data-testid="ring-again"
             @click="again(hud.rival)"
           >
-            Again
+            {{ w('again') }}
           </button>
           <button type="button" class="chip" data-testid="ring-choose" @click="hud.result = null">
-            Other robot
+            {{ w('other') }}
           </button>
         </div>
-        <p v-if="body" class="tell">Or hold one hand up high to fight {{ foe.name }} again.</p>
+        <p v-if="body" class="tell">{{ w('orHand', { name: foe.name }) }}</p>
       </section>
     </div>
   </div>
@@ -281,9 +302,14 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
   src: url('../cricket/fonts/AnekTamil-Bold-latin.woff2') format('woff2');
   font-display: swap;
 }
+@font-face {
+  font-family: 'RR Tamil';
+  src: url('../cricket/fonts/AnekTamil-Bold-tamil.woff2') format('woff2');
+  font-display: swap;
+}
 .rr {
   --u: min(1vw, 1.78vh);
-  --display: 'RR Display', 'Arial Black', sans-serif;
+  --display: 'RR Display', 'RR Tamil', 'Arial Black', sans-serif;
   --red: #ff4238;
   --gold: #ffc531;
   --ink: #070d20;
