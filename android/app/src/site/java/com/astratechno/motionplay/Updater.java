@@ -54,8 +54,19 @@ final class Updater {
     private static final int READ_MS = 20_000;
     private static final String APK = "application/vnd.android.package-archive";
 
-    private static final String PAGE = "https://github.com/Astra-Techno/motionplay/releases/download/"
-            + BuildConfig.UPDATE_TAG + "/";
+    private static final String PAGES =
+            "https://github.com/Astra-Techno/motionplay/releases/download/";
+    /**
+     * The sold app believes only signed news (UpdateNews). Its public keys come with the build;
+     * without them, as long as the owner has made none, it has no updates of its own.
+     */
+    private static final boolean SIGNED =
+            BuildConfig.COMMERCIAL && !BuildConfig.UPDATE_KEYS.isEmpty();
+    private static final String CHANNEL = "channel";
+    private static final String HIGHEST = "highestVersion";
+    private static final String NEWEST = "newestNews";
+    private static final String KNOWN_VERSION = "knownVersion";
+    private static final String KNOWN_URL = "knownUrl";
 
     private final Activity activity;
     private final Handler main;
@@ -63,7 +74,7 @@ final class Updater {
     private final SharedPreferences prefs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final File folder;
-    private final boolean on = !BuildConfig.UPDATE_TAG.isEmpty();
+    private final boolean on = SIGNED || !BuildConfig.UPDATE_TAG.isEmpty();
     private final boolean test = !BuildConfig.MAIN_BUILD;
 
     /** none, looking, getting, checking, ready, allow, installer. */
@@ -119,6 +130,13 @@ final class Updater {
             case "stop":
                 pause();
                 break;
+            case "beta": // a device of ours that tries the next version first, or no longer
+            case "stable":
+                if (SIGNED && !busy() && !what.equals(channel())) {
+                    prefs.edit().putString(CHANNEL, what).apply();
+                    look(null);
+                }
+                break;
             default:
                 break;
         }
@@ -170,8 +188,12 @@ final class Updater {
             UpdateInfo found = null;
             String why = null;
             try {
-                found = UpdateInfo.parse(d.text(new URL(PAGE + "motionplay-version.txt"), 4096));
+                found = SIGNED ? news(d)
+                        : UpdateInfo.parse(d.text(new URL(page() + "motionplay-version.txt"), 4096));
                 if (found == null) why = "page";
+            } catch (UpdateNews.Refused e) {
+                Log.w(TAG, "update news refused: " + e.getMessage());
+                if (!e.older) why = "page"; // older: this device already has more than that
             } catch (UpdateDownload.NotThere e) {
                 why = "page";
             } catch (IOException e) {
@@ -193,6 +215,30 @@ final class Updater {
                 tell();
             });
         });
+    }
+
+    private String channel() {
+        return "beta".equals(prefs.getString(CHANNEL, null)) ? "beta" : "stable";
+    }
+
+    private String page() {
+        return PAGES + (SIGNED ? "android-commercial-" + channel() : BuildConfig.UPDATE_TAG) + "/";
+    }
+
+    /** Worker. The signed news on this device's channel, and what must be remembered of it. */
+    private UpdateInfo news(UpdateDownload d) throws IOException, UpdateNews.Refused {
+        byte[] json = d.bytes(new URL(page() + "update.json"), UpdateNews.MOST_BYTES);
+        byte[] signature = d.bytes(new URL(page() + "update.json.sig"), 512);
+        // A box may not know the time yet: it is at least as late as what was seen before.
+        long now = Math.max(System.currentTimeMillis() / 1000,
+                Math.max(BuildConfig.BUILD, prefs.getLong(NEWEST, 0)));
+        long highest = Math.max(BuildConfig.VERSION_CODE, prefs.getLong(HIGHEST, 0));
+        UpdateNews n = UpdateNews.read(json, signature, BuildConfig.UPDATE_KEYS,
+                activity.getPackageName(), channel(), now, highest);
+        prefs.edit().putLong(HIGHEST, n.versionCode).putLong(NEWEST, n.issuedAt)
+                .putLong(KNOWN_VERSION, n.versionCode).putString(KNOWN_URL, n.url.toString())
+                .apply();
+        return n.info;
     }
 
     /** Always looks first: the page may hold a newer app than the one this device knows. */
@@ -220,7 +266,8 @@ final class Updater {
             String why = null;
             try {
                 if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("no folder");
-                d.file(new URL(PAGE + BuildConfig.UPDATE_FILE), info, part, to, bytes -> {
+                String from = SIGNED ? prefs.getString(KNOWN_URL, "") : page() + BuildConfig.UPDATE_FILE;
+                d.file(new URL(from), info, part, to, bytes -> {
                     long now = SystemClock.elapsedRealtime();
                     if (now - told[0] < TELL_EVERY_MS) return;
                     told[0] = now;
@@ -347,7 +394,7 @@ final class Updater {
 
     /** The main app is offered when it is newer, and always to someone on a test app. */
     private boolean offered(UpdateInfo info) {
-        return on && info.build != BuildConfig.BUILD && (test || info.newerThan(BuildConfig.BUILD));
+        return on && info != null && info.build != BuildConfig.BUILD && (test || info.newerThan(BuildConfig.BUILD));
     }
 
     private boolean busy() {
@@ -386,6 +433,7 @@ final class Updater {
         try {
             PackageInfo there = signed(pm, file);
             if (there == null || !activity.getPackageName().equals(there.packageName)) return false;
+            if (SIGNED && version(there) != prefs.getLong(KNOWN_VERSION, -1)) return false;
             Set<Signature> a = keys(there);
             Set<Signature> b = keys(signed(pm, null));
             return !a.isEmpty() && a.equals(b);
@@ -393,6 +441,11 @@ final class Updater {
             Log.w(TAG, "the update can't be checked", e);
             return false;
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static long version(PackageInfo p) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? p.getLongVersionCode() : p.versionCode;
     }
 
     @SuppressWarnings("deprecation") // the newer flag reads no key from a file on some Android 9s

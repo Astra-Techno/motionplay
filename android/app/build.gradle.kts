@@ -24,27 +24,25 @@ require(!(learning && commercial)) { "Choose one of -Plearning and -Pcommercial.
 // `-Pstore` leaves out everything about installing its own updates: app stores do that themselves.
 val store = providers.gradleProperty("store").isPresent
 
-// Where sold devices look for updates: "beta" or "stable" (docs/commercial-edition/
-// DEPLOYMENT_GUIDE.md). Empty, as now, means no updates from inside the app.
-val channel = providers.gradleProperty("channel").orNull ?: ""
-require(channel in listOf("", "beta", "stable")) { "-Pchannel is beta or stable." }
-// The public keys (base64, comma between) that signed update news must match. Not a secret.
+// The public keys (base64, comma between) that the commercial app's signed update news must match
+// (docs/commercial-edition/DEPLOYMENT_GUIDE.md). Not a secret. Empty, as now: no updates in the app.
 val updateKeys = providers.gradleProperty("updateKeys").orNull ?: ""
 
 val releases = "https://github.com/Astra-Techno/motionplay/releases/download"
 // The release page and file the button installs from. The learning app has none: it is another app.
 val updateTag = when {
-    learning || store -> ""
-    commercial -> if (channel.isEmpty()) "" else "android-commercial-$channel"
+    learning || store || commercial -> ""
     else -> providers.gradleProperty("updateTag").orNull ?: "android-latest"
 }
 val updateFile = providers.gradleProperty("updateFile").orNull
     ?: if (commercial) "motionplay-commercial.apk" else "motionplay-debug.apk"
+// Sold devices get updates from the "stable" page, this branch's test app stands on its own.
+val commercialPage = if (updateKeys.isEmpty()) "android-commercial-test" else "android-commercial-stable"
 // What the TV's QR code page offers a phone without the app. It must be an app that this TV's link
 // takes: a commercial TV needs the commercial app on the phone. Empty: the phone's app store.
 val cameraApk = when {
     store -> ""
-    commercial -> "$releases/android-commercial-${channel.ifEmpty { "test" }}/motionplay-commercial.apk"
+    commercial -> "$releases/$commercialPage/motionplay-commercial.apk"
     else -> "$releases/android-latest/motionplay-debug.apk"
 }
 
@@ -66,6 +64,9 @@ val signing = Properties().apply {
         if (!value.isNullOrEmpty()) setProperty(name, value)
     }
 }
+// The release workflow builds without the key and signs in a job of its own, where no package's
+// scripts run: `-PsignLater`.
+val signLater = providers.gradleProperty("signLater").isPresent
 val hasReleaseKey = signing.getProperty("MOTIONPLAY_KEYSTORE")?.let { rootProject.file(it).exists() } ?: false
 
 android {
@@ -91,7 +92,6 @@ android {
         // Version 1 of the phone link has no proof of who is talking: only where older apps are about.
         buildConfigField("boolean", "LINK_V1", "${!commercial}")
         buildConfigField("String", "CAMERA_APK_URL", "\"$cameraApk\"")
-        buildConfigField("String", "CHANNEL", "\"$channel\"")
         buildConfigField("String", "UPDATE_KEYS", "\"$updateKeys\"")
         buildConfigField("long", "BUILD", "${buildTime}L")
         buildConfigField("boolean", "MAIN_BUILD", "$mainBuild")
@@ -204,7 +204,7 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
     val problem = when {
         !commercial -> "Only the commercial app has a release build: add -Pcommercial."
         buildTime <= 0L -> "A release needs its time: add -PbuildTime=\$(date -u +%s)."
-        !hasReleaseKey -> "No key to sign the release with. Set MOTIONPLAY_KEYSTORE (the key file), " +
+        !hasReleaseKey && !signLater -> "No key to sign the release with. Set MOTIONPLAY_KEYSTORE (the key file), " +
             "MOTIONPLAY_KEYSTORE_PASSWORD, MOTIONPLAY_KEY_ALIAS and MOTIONPLAY_KEY_PASSWORD, or put " +
             "them into android/release-signing.properties. " +
             "See docs/commercial-edition/DEPLOYMENT_GUIDE.md."
