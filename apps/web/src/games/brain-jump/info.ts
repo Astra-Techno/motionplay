@@ -12,6 +12,11 @@ export default defineInfo({
   // Made for classrooms and halls: other children stand behind and wave.
   crowd: true,
   levels: ['adaptive', 'easy', 'normal', 'advanced'],
+  // The class page: counts only, without names.
+  players: {
+    keys: ['brainjump.class.v1'],
+    load: async () => (await import('./players')).default,
+  },
   order: 4,
   cover,
   coverSmall,
