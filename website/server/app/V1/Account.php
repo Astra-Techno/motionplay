@@ -181,10 +181,18 @@ final class Account
         return ['export' => Customers::export($id)];
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * Somebody who no longer has the app, or any session, names the address instead. Nobody looks whether it
+     * has an account: the answer is the same, and only the mailbox gets the code.
+     * @return array<string,mixed>
+     */
     private static function deleteAsk(): array
     {
-        Caller::body();
+        $in = Caller::body();
+        if (Caller::session() === null && array_key_exists('email', $in)) {
+            $email = Customers::address($in['email']) ?? throw new Refused(422, 'invalid', ['email' => 'invalid']);
+            return Codes::send('delete_code', $email, ($in['lang'] ?? Caller::$lang) === 'ta' ? 'ta' : 'en');
+        }
         $c = Caller::customer();
         return Codes::send('delete_code', $c['email'], $c['lang'], [], (int) $c['id']);
     }
@@ -193,8 +201,18 @@ final class Account
     private static function delete(): array
     {
         $in = Caller::body();
-        $id = (int) Caller::customer()['id'];
-        Codes::check('delete_code', $in['challenge'] ?? null, $in['code'] ?? null, $id);
+        if (Caller::session() === null && !Caller::hasTokens()) {
+            // The code is the whole proof: it went to the address of the account.
+            $proof = Codes::check('delete_code', $in['challenge'] ?? null, $in['code'] ?? null);
+            $c = Db::row('SELECT id, status FROM customers WHERE email_key = ?', [$proof['email_key']]) ?? throw new Refused(404, 'not_found');
+            if ($c['status'] !== 'active') {
+                throw new Refused(403, 'suspended');
+            }
+            $id = (int) $c['id'];
+        } else {
+            $id = (int) Caller::customer()['id'];
+            Codes::check('delete_code', $in['challenge'] ?? null, $in['code'] ?? null, $id);
+        }
         Customers::delete($id, 'self');
         if (Caller::$client !== 'app') {
             Cookies::drop();

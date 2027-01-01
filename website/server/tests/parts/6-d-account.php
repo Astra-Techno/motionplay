@@ -159,3 +159,16 @@ Settings::save('brand', $brand);
 $m1 = Db::insert('mails', ['kind' => 'team', 'recipient' => 'team@example.test', 'subject' => 'x', 'words' => 'plain only', 'state' => 'waiting', 'next_at' => Db::now(-5), 'created_at' => Db::now()]);
 Mails::sendDue(50);
 ok(!str_contains($lastMail('team@example.test')['data'], 'multipart') && str_contains(base64_decode(explode("\r\n\r\n", $lastMail('team@example.test')['data'], 2)[1]), 'plain only'), 'mails about enquiries stay plain');
+
+part('Deleting without the app');
+$gone = 'gone' . random_int(1, 1 << 30) . '@example.test';
+$x = $byMail($player(), $gone);
+$away = $player('web');
+$d = $away->ask('POST', 'account/delete/request', ['email' => strtoupper($gone), 'lang' => 'en']);
+$n1 = $away->ask('POST', 'account/delete/request', ['email' => 'nobody-' . $gone, 'lang' => 'en']);
+same([200, array_keys($d)], [$n1['_'], array_keys($n1)], 'the answer does not tell which address has an account');
+same([404, 'not_found'], $away->no('DELETE', 'account', ['challenge' => $n1['challenge'], 'code' => $codeFor('nobody-' . $gone)]), 'only who reads the mailbox learns that there is none');
+same([422, 'invalid'], $player('web')->no('POST', 'account/delete/request', ['email' => 'no address']), 'no address');
+same([422, 'code_wrong'], $away->no('DELETE', 'account', ['challenge' => $d['challenge'], 'code' => $wrongCode($codeFor(strtoupper($gone)))]), 'a wrong code deletes nothing');
+same([410, 'code_expired'], $player('web')->no('DELETE', 'account', ['challenge' => $d['challenge'], 'code' => $codeFor(strtoupper($gone))]), 'nor does the right one on another device');
+same([200, 0], [$away->ask('DELETE', 'account', ['challenge' => $d['challenge'], 'code' => $codeFor(strtoupper($gone))])['_'], $rows('customers', 'email = ?', [$gone])], 'the right one deletes the account');
