@@ -12,43 +12,40 @@ export interface PixelFrame {
   readonly height: number;
 }
 
-/** Compact shirt/torso colour signature: 8-bin hue histogram + chromaticity + neutral share. */
+/** Compact shirt/torso colour signature: 8 soft hue bins + chromaticity + neutral share. */
 export interface BodyAppearance {
-  /** Normalized 8-bin hue histogram for saturated pixels (sums to 1 when chromatic pixels exist). */
+  /** Hue histogram of the coloured pixels (sums to 1, or all 0 without any); bin 0 is red. */
   readonly hueBins: readonly number[];
-  /** Mean chromaticity (r, g, b divided by r+g+b), lighting-tolerant. */
+  /** Mean chromaticity (r, g, b divided by r+g+b) of the coloured pixels, lighting-tolerant. */
   readonly chroma: readonly [number, number, number];
-  /** Share of low-saturation pixels (white / grey / black shirts), 0..1. */
+  /** Share of grey (white / grey / black), 0..1; a pale pixel counts partly. */
   readonly neutralShare: number;
-  /** Mean luminance of low-saturation pixels (0..1), to tell black shirts from white shirts. */
+  /** Mean lightness of that grey share (0..1), to tell black shirts from white shirts. */
   readonly neutralLuma: number;
   /** Number of pixels sampled. */
   readonly samples: number;
 }
 
 const HUE_BINS = 8;
-const MIN_SATURATION = 0.2;
 const GRID_X = 8;
 const GRID_Y = 8;
 const MIN_VISIBILITY = 0.4;
+/** Below this saturation a pixel counts as grey, above `COLOURED` as coloured, between as both. */
+const GREY = 0.05;
+const COLOURED = 0.45;
+/** The colour of a nearly black pixel is noise: it counts from this brightness on (0..255)... */
+const DARK = 20;
+/** ...and in full from here. */
+const BRIGHT = 70;
 
-/** Converts 0..255 RGB to { hue in [0,1), sat in [0,1], luma in [0,1] }. */
-function rgbToHslQuick(r: number, g: number, b: number): { h: number; s: number; l: number } {
-  const rn = r / 255;
-  const gn = g / 255;
-  const bn = b / 255;
-  const max = Math.max(rn, gn, bn);
-  const min = Math.min(rn, gn, bn);
-  const delta = max - min;
-  const l = (max + min) / 2;
-  const s = max > 0 ? delta / max : 0; // HSV saturation separates pastel/vivid shirts better in dim rooms
-  let h = 0;
-  if (delta > 1e-5) {
-    if (max === rn) h = ((gn - bn) / delta + (gn < bn ? 6 : 0)) / 6;
-    else if (max === gn) h = ((bn - rn) / delta + 2) / 6;
-    else h = ((rn - gn) / delta + 4) / 6;
-  }
-  return { h, s, l };
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/** Hue 0..1 of an RGB colour. */
+function hueOf(r: number, g: number, b: number, max: number, delta: number): number {
+  if (delta <= 0) return 0;
+  if (max === r) return ((g - b) / delta + (g < b ? 6 : 0)) / 6;
+  if (max === g) return ((b - r) / delta + 2) / 6;
+  return ((r - g) / delta + 4) / 6;
 }
 
 /**
@@ -90,14 +87,14 @@ export function extractTorsoAppearance(
   const y1 = Math.min(frame.height - 1, Math.ceil((maxY - h * 0.15) * frame.height));
   if (x1 <= x0 || y1 <= y0) return null;
 
+  // `TorsoAppearance.java` does the same sums for the Android app. Both are checked against
+  // android/app/src/test/resources/torso-colours.txt: change the two together.
   const bins = new Array<number>(HUE_BINS).fill(0);
-  let chromaR = 0;
-  let chromaG = 0;
-  let chromaB = 0;
-  let chromatic = 0;
+  const chroma = [0, 0, 0];
+  let coloured = 0;
   let neutral = 0;
-  let neutralLumaSum = 0;
-  let samples = 0;
+  let neutralLuma = 0;
+  const samples = GRID_X * GRID_Y;
 
   for (let gy = 0; gy < GRID_Y; gy++) {
     const py = Math.round(y0 + ((y1 - y0) * (gy + 0.5)) / GRID_Y);
@@ -107,39 +104,38 @@ export function extractTorsoAppearance(
       const r = frame.data[idx]!;
       const g = frame.data[idx + 1]!;
       const b = frame.data[idx + 2]!;
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const saturation = max > 0 ? (max - min) / max : 0;
+      // No hard line between grey and coloured: a little less light must not change the answer.
+      const weight =
+        clamp01((saturation - GREY) / (COLOURED - GREY)) * clamp01((max - DARK) / (BRIGHT - DARK));
+      neutral += 1 - weight;
+      neutralLuma += ((1 - weight) * (max + min)) / 510;
+      if (weight <= 0) continue;
+      coloured += weight;
       const sum = r + g + b;
-      if (sum < 15) {
-        // Very dark pixel (black shirt or deep shadow).
-        neutral++;
-        neutralLumaSum += 0;
-        samples++;
-        continue;
-      }
-      chromaR += r / sum;
-      chromaG += g / sum;
-      chromaB += b / sum;
-      const hsl = rgbToHslQuick(r, g, b);
-      if (hsl.s < MIN_SATURATION) {
-        neutral++;
-        neutralLumaSum += hsl.l;
-      } else {
-        chromatic++;
-        const bin = Math.min(HUE_BINS - 1, Math.floor(hsl.h * HUE_BINS));
-        bins[bin]! += hsl.s;
-      }
-      samples++;
+      chroma[0]! += (weight * r) / sum;
+      chroma[1]! += (weight * g) / sum;
+      chroma[2]! += (weight * b) / sum;
+      // Each pixel is shared by the three nearest hues, and the last one is next to the first, so
+      // a small shift in hue is a small change everywhere on the circle.
+      const at = hueOf(r, g, b, max, max - min) * HUE_BINS;
+      const near = Math.floor(at + 0.5);
+      const d = at - near;
+      bins[(near + HUE_BINS - 1) % HUE_BINS]! += (weight * (0.5 - d) * (0.5 - d)) / 2;
+      bins[near % HUE_BINS]! += weight * (0.75 - d * d);
+      bins[(near + 1) % HUE_BINS]! += (weight * (0.5 + d) * (0.5 + d)) / 2;
     }
   }
-  if (samples < 8) return null;
-  const binSum = bins.reduce((a, b) => a + b, 0);
-  const hueBins = binSum > 0 ? bins.map((v) => v / binSum) : bins;
-  const denom = Math.max(1, samples);
   return {
-    hueBins,
+    hueBins: coloured > 0 ? bins.map((v) => v / coloured) : bins,
     chroma:
-      chromatic > 0 ? [chromaR / denom, chromaG / denom, chromaB / denom] : [1 / 3, 1 / 3, 1 / 3],
+      coloured > 0
+        ? [chroma[0]! / coloured, chroma[1]! / coloured, chroma[2]! / coloured]
+        : [1 / 3, 1 / 3, 1 / 3],
     neutralShare: neutral / samples,
-    neutralLuma: neutral > 0 ? neutralLumaSum / neutral : 0,
+    neutralLuma: neutral > 0 ? neutralLuma / neutral : 0,
     samples,
   };
 }
@@ -172,29 +168,44 @@ export function blendAppearance(
 
 /**
  * Normalized clothing colour distance in [0, 1]: 0 = identical, 1 = completely different.
- * Combines hue histogram overlap (Bhattacharyya), chromaticity delta, and neutral shirt tone.
+ * The coloured part of both shirts is compared by hue and chromaticity, the grey part by its
+ * brightness, and what is coloured on one and grey on the other counts as different. The three
+ * shares add up to 1, so there is no step anywhere between them.
  */
 export function appearanceDistance(a: BodyAppearance, b: BodyAppearance): number {
-  const neutralDiff = Math.abs(a.neutralShare - b.neutralShare);
-  const lumaDiff = Math.abs(a.neutralLuma - b.neutralLuma);
-  // Both shirts mostly black/white/grey: compare brightness (black vs white shirt).
-  if (a.neutralShare >= 0.65 && b.neutralShare >= 0.65) {
-    return Math.min(1, neutralDiff * 0.4 + lumaDiff * 0.9);
-  }
-  // One coloured shirt, one neutral (black/white/grey) shirt: clearly distinct.
-  if (Math.min(a.neutralShare, b.neutralShare) < 0.3 && Math.max(a.neutralShare, b.neutralShare) > 0.7) {
-    return Math.min(1, 0.55 + neutralDiff * 0.45);
-  }
-  // Hue histogram Bhattacharyya distance (0 = identical distribution, 1 = disjoint).
   let bc = 0;
   for (let i = 0; i < Math.min(a.hueBins.length, b.hueBins.length); i++) {
     bc += Math.sqrt(Math.max(0, a.hueBins[i]! * b.hueBins[i]!));
   }
-  const hueDist = Math.sqrt(Math.max(0, 1 - Math.min(1, bc)));
-  const chromaDist = Math.min(
+  // Hue histogram Bhattacharyya distance (0 = identical distribution, 1 = disjoint).
+  const hue = Math.sqrt(Math.max(0, 1 - Math.min(1, bc)));
+  const chroma = Math.min(
     1,
     Math.hypot(a.chroma[0] - b.chroma[0], a.chroma[1] - b.chroma[1], a.chroma[2] - b.chroma[2]) *
       2.2,
   );
-  return Math.min(1, hueDist * 0.6 + chromaDist * 0.25 + neutralDiff * 0.15);
+  const bothColoured = Math.min(1 - a.neutralShare, 1 - b.neutralShare);
+  const bothGrey = Math.min(a.neutralShare, b.neutralShare);
+  return clamp01(
+    bothColoured * (hue * 0.7 + chroma * 0.3) +
+      bothGrey * Math.abs(a.neutralLuma - b.neutralLuma) +
+      Math.abs(a.neutralShare - b.neutralShare) * 0.85,
+  );
+}
+
+/** What a shirt says about a person. "No colour" is `unknown`, which is never a match. */
+export type ColourVerdict = 'same' | 'different' | 'unclear' | 'unknown';
+
+/** Up to this distance a shirt counts as the same one in other light. */
+export const COLOUR_SAME = 0.34;
+/** From this distance on it is another shirt. */
+export const COLOUR_DIFFERENT = 0.5;
+
+export function compareColour(
+  known: BodyAppearance | null | undefined,
+  seen: BodyAppearance | null | undefined,
+): ColourVerdict {
+  if (!known || !seen) return 'unknown';
+  const d = appearanceDistance(known, seen);
+  return d <= COLOUR_SAME ? 'same' : d >= COLOUR_DIFFERENT ? 'different' : 'unclear';
 }

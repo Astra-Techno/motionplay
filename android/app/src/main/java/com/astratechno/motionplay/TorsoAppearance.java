@@ -4,6 +4,7 @@ package com.astratechno.motionplay;
  * Lightweight, privacy-safe torso colour signature for crowd disambiguation, matching
  * packages/motion-core/src/body/appearance.ts exactly:
  *   [hueBins[0..7], chromaR, chromaG, chromaB, neutralShare, neutralLuma] (13 floats).
+ * Both are checked against src/test/resources/torso-colours.txt: change the two together.
  *
  * Pure Java (no Android imports) so JUnit runs it directly on the host. Pixels are read from the
  * in-memory upright frame only and never stored or uploaded.
@@ -14,8 +15,13 @@ final class TorsoAppearance {
 
     private static final int GRID_X = 8;
     private static final int GRID_Y = 8;
-    private static final float MIN_SATURATION = 0.2f;
     private static final float MIN_VISIBILITY = 0.4f;
+    /** Below this saturation a pixel counts as grey, above COLOURED as coloured, between as both. */
+    private static final double GREY = 0.05;
+    private static final double COLOURED = 0.45;
+    /** A nearly black pixel's colour is noise: it counts from DARK on, in full from BRIGHT. */
+    private static final double DARK = 20;
+    private static final double BRIGHT = 70;
 
     // MediaPipe pose landmark indices (4 floats per landmark: x, y, z, visibility).
     private static final int LEFT_SHOULDER = 11 * 4;
@@ -48,105 +54,89 @@ final class TorsoAppearance {
         float rhV = body[RIGHT_HIP + 3];
         if (Math.min(Math.min(lsV, rsV), Math.min(lhV, rhV)) < MIN_VISIBILITY) return null;
 
-        float lsX = body[LEFT_SHOULDER];
-        float rsX = body[RIGHT_SHOULDER];
-        float lhX = body[LEFT_HIP];
-        float rhX = body[RIGHT_HIP];
-        float lsY = body[LEFT_SHOULDER + 1];
-        float rsY = body[RIGHT_SHOULDER + 1];
-        float lhY = body[LEFT_HIP + 1];
-        float rhY = body[RIGHT_HIP + 1];
+        double lsX = body[LEFT_SHOULDER];
+        double rsX = body[RIGHT_SHOULDER];
+        double lhX = body[LEFT_HIP];
+        double rhX = body[RIGHT_HIP];
+        double lsY = body[LEFT_SHOULDER + 1];
+        double rsY = body[RIGHT_SHOULDER + 1];
+        double lhY = body[LEFT_HIP + 1];
+        double rhY = body[RIGHT_HIP + 1];
 
-        float minX = Math.min(Math.min(lsX, rsX), Math.min(lhX, rhX));
-        float maxX = Math.max(Math.max(lsX, rsX), Math.max(lhX, rhX));
-        float minY = Math.min(lsY, rsY);
-        float maxY = Math.max(lhY, rhY);
-        float w = maxX - minX;
-        float h = maxY - minY;
-        if (w < 0.02f || h < 0.02f) return null;
+        double minX = Math.min(Math.min(lsX, rsX), Math.min(lhX, rhX));
+        double maxX = Math.max(Math.max(lsX, rsX), Math.max(lhX, rhX));
+        double minY = Math.min(lsY, rsY);
+        double maxY = Math.max(lhY, rhY);
+        double w = maxX - minX;
+        double h = maxY - minY;
+        if (w < 0.02 || h < 0.02) return null;
 
-        int x0 = Math.max(0, (int) Math.floor((minX + w * 0.2f) * width));
-        int x1 = Math.min(width - 1, (int) Math.ceil((maxX - w * 0.2f) * width));
-        int y0 = Math.max(0, (int) Math.floor((minY + h * 0.15f) * height));
-        int y1 = Math.min(height - 1, (int) Math.ceil((maxY - h * 0.15f) * height));
+        int x0 = Math.max(0, (int) Math.floor((minX + w * 0.2) * width));
+        int x1 = Math.min(width - 1, (int) Math.ceil((maxX - w * 0.2) * width));
+        int y0 = Math.max(0, (int) Math.floor((minY + h * 0.15) * height));
+        int y1 = Math.min(height - 1, (int) Math.ceil((maxY - h * 0.15) * height));
         if (x1 <= x0 || y1 <= y0) return null;
 
-        float[] bins = new float[HUE_BINS];
-        double chromaR = 0;
-        double chromaG = 0;
-        double chromaB = 0;
-        int chromatic = 0;
-        int neutral = 0;
-        double neutralLumaSum = 0;
-        int samples = 0;
+        double[] bins = new double[HUE_BINS];
+        double[] chroma = new double[3];
+        double coloured = 0;
+        double neutral = 0;
+        double neutralLuma = 0;
+        int samples = GRID_X * GRID_Y;
 
         for (int gy = 0; gy < GRID_Y; gy++) {
-            int py = Math.round(y0 + ((y1 - y0) * (gy + 0.5f)) / GRID_Y);
+            int py = (int) Math.round(y0 + ((y1 - y0) * (gy + 0.5)) / GRID_Y);
             for (int gx = 0; gx < GRID_X; gx++) {
-                int px = Math.round(x0 + ((x1 - x0) * (gx + 0.5f)) / GRID_X);
+                int px = (int) Math.round(x0 + ((x1 - x0) * (gx + 0.5)) / GRID_X);
                 int argb = reader.pixelAt(px, py);
                 int r = (argb >> 16) & 255;
                 int g = (argb >> 8) & 255;
                 int b = argb & 255;
-                int sum = r + g + b;
-                if (sum < 15) {
-                    neutral++;
-                    samples++;
-                    continue;
-                }
-                chromaR += (double) r / sum;
-                chromaG += (double) g / sum;
-                chromaB += (double) b / sum;
-
-                float rn = r / 255f;
-                float gn = g / 255f;
-                float bn = b / 255f;
-                float max = Math.max(rn, Math.max(gn, bn));
-                float min = Math.min(rn, Math.min(gn, bn));
-                float delta = max - min;
-                float l = (max + min) * 0.5f;
-                float s = max > 0f ? delta / max : 0f;
-                float hue = 0f;
-                if (delta > 1e-5f) {
-                    if (max == rn) {
-                        hue = ((gn - bn) / delta + (gn < bn ? 6f : 0f)) / 6f;
-                    } else if (max == gn) {
-                        hue = ((bn - rn) / delta + 2f) / 6f;
-                    } else {
-                        hue = ((rn - gn) / delta + 4f) / 6f;
-                    }
-                }
-                if (s < MIN_SATURATION) {
-                    neutral++;
-                    neutralLumaSum += l;
-                } else {
-                    chromatic++;
-                    int bin = Math.min(HUE_BINS - 1, Math.max(0, (int) Math.floor(hue * HUE_BINS)));
-                    bins[bin] += s;
-                }
-                samples++;
+                int max = Math.max(r, Math.max(g, b));
+                int min = Math.min(r, Math.min(g, b));
+                double saturation = max > 0 ? (double) (max - min) / max : 0;
+                // No hard line between grey and coloured: less light must not change the answer.
+                double weight = clamp01((saturation - GREY) / (COLOURED - GREY))
+                        * clamp01((max - DARK) / (BRIGHT - DARK));
+                neutral += 1 - weight;
+                neutralLuma += ((1 - weight) * (max + min)) / 510;
+                if (weight <= 0) continue;
+                coloured += weight;
+                double sum = r + g + b;
+                chroma[0] += weight * r / sum;
+                chroma[1] += weight * g / sum;
+                chroma[2] += weight * b / sum;
+                // Shared by the three nearest hues, and the last one is next to the first.
+                double at = hueOf(r, g, b, max, max - min) * HUE_BINS;
+                int near = (int) Math.floor(at + 0.5);
+                double d = at - near;
+                bins[(near + HUE_BINS - 1) % HUE_BINS] += weight * (0.5 - d) * (0.5 - d) / 2;
+                bins[near % HUE_BINS] += weight * (0.75 - d * d);
+                bins[(near + 1) % HUE_BINS] += weight * (0.5 + d) * (0.5 + d) / 2;
             }
         }
-        if (samples < 8) return null;
 
-        float binSum = 0f;
-        for (float v : bins) binSum += v;
         float[] out = new float[VALUES];
         for (int i = 0; i < HUE_BINS; i++) {
-            out[i] = binSum > 0f ? bins[i] / binSum : 0f;
+            out[i] = coloured > 0 ? (float) (bins[i] / coloured) : 0f;
         }
-        double denom = Math.max(1, samples);
-        if (chromatic > 0) {
-            out[8] = (float) (chromaR / denom);
-            out[9] = (float) (chromaG / denom);
-            out[10] = (float) (chromaB / denom);
-        } else {
-            out[8] = 1f / 3f;
-            out[9] = 1f / 3f;
-            out[10] = 1f / 3f;
+        for (int i = 0; i < 3; i++) {
+            out[HUE_BINS + i] = coloured > 0 ? (float) (chroma[i] / coloured) : 1f / 3f;
         }
-        out[11] = (float) ((double) neutral / samples);
-        out[12] = neutral > 0 ? (float) (neutralLumaSum / neutral) : 0f;
+        out[11] = (float) (neutral / samples);
+        out[12] = neutral > 0 ? (float) (neutralLuma / neutral) : 0f;
         return out;
+    }
+
+    private static double clamp01(double v) {
+        return Math.min(1, Math.max(0, v));
+    }
+
+    /** Hue 0..1 of an RGB colour. */
+    private static double hueOf(double r, double g, double b, double max, double delta) {
+        if (delta <= 0) return 0;
+        if (max == r) return ((g - b) / delta + (g < b ? 6 : 0)) / 6;
+        if (max == g) return ((b - r) / delta + 2) / 6;
+        return ((r - g) / delta + 4) / 6;
     }
 }
