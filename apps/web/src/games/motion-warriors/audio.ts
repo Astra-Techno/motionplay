@@ -287,43 +287,23 @@ export function warriorWavBytes(samples: Float32Array, sampleRate = 44100): Uint
   return bytes;
 }
 
-const urlCache = new Map<string, string>();
+const bytesCache = new Map<number, Readonly<Record<WarriorSoundName, Uint8Array>>>();
 
 /**
- * A URL `loadSounds` can fetch and decode, with no file behind it. Cached
- * per name and sample rate: synthesis runs once, however often a sound
- * plays. Low/lite tiers synthesise at 22050 Hz (half the generation work
- * and blob size; the mixer resamples on decode either way).
+ * Every effect and instrument as WAV bytes, for one `loadSounds` call. Bytes,
+ * not `blob:` or `data:` addresses: the web server's content security policy
+ * refuses those. Cached per sample rate, so synthesis runs once. Low/lite
+ * tiers synthesise at 22050 Hz (half the work; the mixer resamples on decode).
  */
-export function warriorSfxUrl(name: WarriorSoundName, sampleRate = 44100): string {
-  const key = `${name}@${sampleRate}`;
-  const cached = urlCache.get(key);
+export function warriorSfxBytes(
+  sampleRate = 44100,
+): Readonly<Record<WarriorSoundName, Uint8Array>> {
+  const cached = bytesCache.get(sampleRate);
   if (cached) return cached;
-  const wav = warriorWavBytes(warriorSfxSamples(name, sampleRate), sampleRate);
-  let url: string;
-  try {
-    url = URL.createObjectURL(new Blob([wav.buffer as ArrayBuffer], { type: 'audio/wav' }));
-  } catch {
-    // No blob URLs (very old browser): a data URL decodes the same way.
-    let binary = '';
-    for (let i = 0; i < wav.length; i += 8192)
-      binary += String.fromCharCode(...wav.subarray(i, i + 8192));
-    url = 'data:audio/wav;base64,' + btoa(binary);
-  }
-  urlCache.set(key, url);
-  return url;
-}
-
-const urlsCache = new Map<number, Readonly<Record<WarriorSoundName, string>>>();
-
-/** Every effect and instrument as a name-to-URL map, for one `loadSounds` call. */
-export function warriorSfxUrls(sampleRate = 44100): Readonly<Record<WarriorSoundName, string>> {
-  const cached = urlsCache.get(sampleRate);
-  if (cached) return cached;
-  const out = {} as Record<WarriorSoundName, string>;
-  for (const name of WARRIOR_SFX_NAMES) out[name] = warriorSfxUrl(name, sampleRate);
-  for (const name of WARRIOR_MUSIC_NAMES) out[name] = warriorSfxUrl(name, sampleRate);
-  urlsCache.set(sampleRate, out);
+  const out = {} as Record<WarriorSoundName, Uint8Array>;
+  for (const name of [...WARRIOR_SFX_NAMES, ...WARRIOR_MUSIC_NAMES])
+    out[name] = warriorWavBytes(warriorSfxSamples(name, sampleRate), sampleRate);
+  bytesCache.set(sampleRate, out);
   return out;
 }
 

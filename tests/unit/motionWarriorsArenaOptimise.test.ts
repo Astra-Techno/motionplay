@@ -110,7 +110,7 @@ describe('draw calls and textures', () => {
   });
 });
 
-describe('frustum and occlusion culling', () => {
+describe('frustum culling', () => {
   it('only the floor and backdrop are always-active; the sweep does the rest', () => {
     for (const arenaId of ['temple', 'cyber-city'] as const) {
       const { stage, arena } = build(arenaId, 'lite');
@@ -121,23 +121,16 @@ describe('frustum and occlusion culling', () => {
       expect(always.some((n) => n.includes('floor'))).toBe(true);
       expect(always.some((n) => n.includes('backdrop'))).toBe(true);
 
-      const report = optimiseScene(stage.scene, 'lite');
-      expect(report.occlusion).toBeGreaterThan(5);
+      optimiseScene(stage.scene, 'lite');
       for (const mesh of drawMeshes(stage)) {
-        if (mesh.alwaysSelectAsActiveMesh) {
-          expect(mesh.occlusionType).toBe(AbstractMesh.OCCLUSION_TYPE_NONE);
-          continue;
-        }
+        // No occlusion queries on any setting: with WebGPU they stop the picture.
+        expect(mesh.occlusionType ?? AbstractMesh.OCCLUSION_TYPE_NONE, mesh.name).toBe(
+          AbstractMesh.OCCLUSION_TYPE_NONE,
+        );
+        if (mesh.alwaysSelectAsActiveMesh) continue;
         expect(mesh.cullingStrategy).toBe(
           AbstractMesh.CULLINGSTRATEGY_OPTIMISTIC_INCLUSION_THEN_BSPHERE_ONLY,
         );
-        // Large frozen dressing qualifies for occlusion queries; the
-        // moving crowd/flames/hologram must never get one.
-        const still = mesh.isWorldMatrixFrozen;
-        const size = mesh.getBoundingInfo().boundingSphere.radiusWorld * 2;
-        if (still && size >= 2.5)
-          expect(mesh.occlusionType, mesh.name).toBe(AbstractMesh.OCCLUSION_TYPE_OPTIMISTIC);
-        if (!still) expect(mesh.occlusionType, mesh.name).toBe(AbstractMesh.OCCLUSION_TYPE_NONE);
       }
       arena.dispose();
     }

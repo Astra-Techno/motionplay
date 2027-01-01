@@ -10,7 +10,7 @@ import {
   WARRIOR_MUSIC_NAMES,
   WARRIOR_SFX_NAMES,
   warriorSfxSamples,
-  warriorSfxUrls,
+  warriorSfxBytes,
   warriorSong,
 } from '../../apps/web/src/games/motion-warriors/audio';
 import {
@@ -49,11 +49,12 @@ describe('synthesised audio: every sound, no files', () => {
     expect(warriorSfxSamples('bell', 22050).length).toBeLessThan(
       warriorSfxSamples('bell', 44100).length * 0.51,
     );
-    const urls = warriorSfxUrls(22050);
-    expect(Object.keys(urls)).toHaveLength(14);
-    // Same object back: no re-synthesis, no new blob URLs per call.
-    expect(warriorSfxUrls(22050)).toBe(urls);
-    expect(warriorSfxUrls(44100)).not.toBe(urls);
+    const sounds = warriorSfxBytes(22050);
+    expect(Object.keys(sounds)).toHaveLength(14);
+    for (const wav of Object.values(sounds)) expect(wav).toBeInstanceOf(Uint8Array);
+    // Same object back: no re-synthesis, and plain bytes, which need no address.
+    expect(warriorSfxBytes(22050)).toBe(sounds);
+    expect(warriorSfxBytes(44100)).not.toBe(sounds);
   });
 });
 

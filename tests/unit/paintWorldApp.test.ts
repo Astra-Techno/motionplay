@@ -1,10 +1,9 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const root = resolve(__dirname, '../..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
-const BRANCH = 'feature/paint-your-world-sykq6l';
 const workflow = read('.github/workflows/paint-your-world.yml');
 
 /** The branches a workflow's push trigger names. */
@@ -14,19 +13,10 @@ const pushBranches = (text: string) =>
   );
 
 describe("Paint Your World's own test app", () => {
-  it('is built for its branch only', () => {
-    expect(pushBranches(workflow)).toEqual([BRANCH]);
-    expect(workflow).toContain(`github.ref == 'refs/heads/${BRANCH}'`);
-    expect(workflow).not.toMatch(/pull_request|workflow_dispatch|schedule:/);
-  });
-
-  it('is the only thing a push to its branch starts', () => {
-    const starts = (pattern: string) =>
-      pattern.endsWith('/**') ? BRANCH.startsWith(pattern.slice(0, -2)) : pattern === BRANCH;
-    const started = readdirSync(resolve(root, '.github/workflows')).filter((file) =>
-      pushBranches(read(`.github/workflows/${file}`)).some(starts),
-    );
-    expect(started).toEqual(['paint-your-world.yml']);
+  it('is built by hand only, so that merging leaves the download as it was', () => {
+    expect(pushBranches(workflow)).toEqual([]);
+    expect(workflow).toContain('workflow_dispatch:');
+    expect(workflow).not.toMatch(/\bpush:|pull_request|schedule:/);
   });
 
   it('writes to its own release page and no other', () => {

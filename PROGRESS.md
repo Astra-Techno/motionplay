@@ -356,3 +356,11 @@ Built the game from the owner’s local Stitch export. /play/hop-kingdom opens t
 - [x] A boxing game against a robot, as a test app of its own (owner: "Start now"). Rules, four robots, ring, screens for TV, tablet and phone, keyboard, TV remote. Docs: `docs/ring-rivals.md`.
   - Checked on a computer only: made-up players through the real tracking at 30, 14 and 6 readings a second, the scene without a GPU, Chrome on phone and TV sizes. Real camera, phone and TV: NOT verified.
   - Joined with main on 2027-01-01 (owner: "Merge all codes to main branch"). Its test download `android-ring-rivals` stays as it was.
+
+## Everything on main (2027-01-01)
+
+- [x] Joined on one branch and merged to main (owner: "Merge all codes to main branch"): the MoveNWow website (PR 49), Paint Your World (PR 47), Ring Rivals, Motion Warriors, and the first commercial edition commit (audit and sound fix).
+  - Put right while joining: Ring Rivals used sound files that had since become `.ogg`; Motion Warriors handed its sounds over as `blob:` addresses, which the web server refuses, and now as bytes; the Motion Warriors test no longer asks for occlusion queries, which the audit removed.
+  - The Paint Your World test app is now built by hand only, so its download stays as it was.
+  - Left out: the later commercial phases, still in work on their own branch.
+  - Checked on a computer only. Real phone, TV, camera and players: NOT verified.

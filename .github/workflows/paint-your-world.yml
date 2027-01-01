@@ -1,11 +1,11 @@
 name: Paint Your World app
 
 # Paint Your World's own test app: it installs beside MotionPlay and has a release page of its own
-# (owner's ask, 2026-12-29). It runs for this one branch and never touches the pages people install
+# (owner's ask, 2026-12-29). It is started by hand only since the game joined
+# main (2027-01-01), so the download stays as it was, and it never touches the pages people install
 # from; android.yml does not run for pushes to this branch.
 on:
-  push:
-    branches: ['feature/paint-your-world-sykq6l']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,7 +23,6 @@ env:
 jobs:
   apk:
     name: Test APK
-    if: github.ref == 'refs/heads/feature/paint-your-world-sykq6l'
     runs-on: ubuntu-24.04
     permissions:
       contents: write # only the release step below writes, and only to its own page

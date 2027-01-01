@@ -183,7 +183,7 @@ export default defineGame({
     const { createFighter } = fightersMod;
     const { createEffects } = effectsMod;
     let soundsReady = false;
-    void game.loadSounds(audioMod.warriorSfxUrls(lowDetail ? 22050 : 44100)).then(() => {
+    void game.loadSounds(audioMod.warriorSfxBytes(lowDetail ? 22050 : 44100)).then(() => {
       soundsReady = true;
     });
 

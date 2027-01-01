@@ -1,10 +1,10 @@
 import { defineGame } from '@mp/game-kit';
 // One copy of each sound that another game has already.
-import whoosh from '../wall-volley/art/whoosh.wav';
-import cheer from '../wall-volley/art/cheer.wav';
-import crowd from '../cricket/sounds/crowd.wav';
-import roar from '../cricket/sounds/roar.wav';
-import groan from '../cricket/sounds/groan.wav';
+import whoosh from '../wall-volley/art/whoosh.ogg';
+import cheer from '../wall-volley/art/cheer.ogg';
+import crowd from '../cricket/sounds/crowd.ogg';
+import roar from '../cricket/sounds/roar.ogg';
+import groan from '../cricket/sounds/groan.ogg';
 import bell from './sounds/bell.wav';
 import hit from './sounds/hit.wav';
 import guard from './sounds/guard.wav';
