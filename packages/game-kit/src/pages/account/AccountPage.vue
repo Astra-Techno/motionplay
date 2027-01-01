@@ -9,7 +9,7 @@ import { vFitScreen } from '../../composables/fitScreen';
 import MenuBackdrop from '../MenuBackdrop.vue';
 import OptionRow from '../OptionRow.vue';
 
-const { account, state, root, remote, lang, t, working, trouble, run } = useAccountPage(true);
+const { account, state, remote, lang, t, working, trouble, run } = useAccountPage(true);
 
 const name = ref(state.customer?.name ?? '');
 const saved = ref(false);

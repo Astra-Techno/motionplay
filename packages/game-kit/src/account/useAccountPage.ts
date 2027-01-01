@@ -1,5 +1,5 @@
 /** What every account page needs: the account, its words in the right language, and the remote. */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { exhibition } from '../exhibition/store';
@@ -11,7 +11,8 @@ export function useAccountPage(needsAccount: boolean) {
   const { account } = here;
   const { state } = account;
   const router = useRouter();
-  const root = ref<HTMLElement | null>(null);
+  // The page's own outermost element, marked ref="root" in its template.
+  const root = useTemplateRef<HTMLElement>('root');
   const remote = useRemoteRows(root, { active: () => true, enterPresses: () => true });
   const lang = computed(() => state.lang);
   const t = (key: WordKey, values?: Readonly<Record<string, string | number>>): string =>

@@ -7,7 +7,7 @@ import { vFitScreen } from '../../composables/fitScreen';
 import MenuBackdrop from '../MenuBackdrop.vue';
 import OptionRow from '../OptionRow.vue';
 
-const { account, state, root, lang, t, working, trouble, run } = useAccountPage(false);
+const { account, state, lang, t, working, trouble, run } = useAccountPage(false);
 
 /** '' as long as nobody was asked: then nothing is counted. */
 type YesNo = 'yes' | 'no' | '';

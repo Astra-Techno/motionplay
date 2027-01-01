@@ -7,7 +7,7 @@ import { useAccountPage } from '../../account/useAccountPage';
 import { vFitScreen } from '../../composables/fitScreen';
 import MenuBackdrop from '../MenuBackdrop.vue';
 
-const { account, root, remote, lang, t, working, trouble, run } = useAccountPage(true);
+const { root, account, remote, lang, t, working, trouble, run } = useAccountPage(true);
 const devices = shallowRef<readonly Device[] | null>(null);
 const loading = ref(true);
 async function load(): Promise<void> {

@@ -27,7 +27,7 @@ import { vFitScreen } from '../../composables/fitScreen';
 import MenuBackdrop from '../MenuBackdrop.vue';
 
 const page = useAccountPage(false);
-const { account, state, native, install, tv, router, root, remote, lang, t } = page;
+const { account, state, native, install, tv, router, remote, lang, t } = page;
 const route = useRoute();
 const now = useSeconds();
 

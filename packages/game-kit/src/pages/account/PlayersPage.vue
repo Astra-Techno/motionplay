@@ -20,7 +20,7 @@ import { vFitScreen } from '../../composables/fitScreen';
 import MenuBackdrop from '../MenuBackdrop.vue';
 import OptionRow from '../OptionRow.vue';
 
-const { account, state, root, remote, lang, t, working, trouble, run } = useAccountPage(true);
+const { account, state, remote, lang, t, working, trouble, run } = useAccountPage(true);
 
 const inRow = window.matchMedia('(orientation: portrait)').matches ? 3 : 6;
 function rowsOf<T>(list: readonly T[], n: number): T[][] {

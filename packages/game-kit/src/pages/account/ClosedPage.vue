@@ -9,7 +9,7 @@ import { useAppInfo } from '../../game/registry';
 import { isNativeApp } from '../../input/nativeApp';
 import MenuBackdrop from '../MenuBackdrop.vue';
 
-const { account, state, router, root, lang, t } = useAccountPage(false);
+const { account, state, router, lang, t } = useAccountPage(false);
 const id = String(useRoute().params['game'] ?? '');
 const title = useAppInfo().games.find((g) => g.id === id)?.title ?? t('closedTitle');
 const decision = computed(() => {

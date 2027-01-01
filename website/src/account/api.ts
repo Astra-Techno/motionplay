@@ -145,7 +145,7 @@ export function accountClient(around: Around) {
     if (change) headers['Content-Type'] = 'application/json';
     // Shared hostings often refuse these two: they go as POST, with the real one beside it.
     if (method === 'PATCH' || method === 'DELETE') headers['X-HTTP-Method-Override'] = method;
-    let status = 0;
+    let status: number;
     let answer: unknown;
     try {
       const response = await around.fetch(`/api/v1${path}`, {

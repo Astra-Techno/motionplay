@@ -9,7 +9,7 @@ import { troubleWords } from '../../account/words';
 import { vFitScreen } from '../../composables/fitScreen';
 import MenuBackdrop from '../MenuBackdrop.vue';
 
-const { account, state, router, root, remote, lang, t, tv } = useAccountPage(true);
+const { account, state, router, remote, lang, t, tv } = useAccountPage(true);
 const now = useSeconds();
 const s = reactive(freshSignIn());
 const flow = createSignIn(s, {

@@ -10,7 +10,7 @@ import { accountWords, problemIn } from './words';
 const props = defineProps<{ customer: Customer }>();
 const { to, words } = useSite();
 const t = words(accountWords);
-const { busy, problem, run } = useTask();
+const { problem, run } = useTask();
 const saved = ref(false);
 const rows = computed(
   () =>
