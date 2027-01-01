@@ -1,5 +1,5 @@
 import { watch } from 'vue';
-import { createMoti, defineGame, exhibition } from '@mp/game-kit';
+import { createMoti, defineGame, exhibition, type BodyState } from '@mp/game-kit';
 import { Run, cameraDelay, type Entity, type Effect } from './run';
 import { world } from './world';
 import { easy, mode, party, partyRemembered, practice, who } from './mode';
@@ -22,6 +22,12 @@ import { bestKey, easyBestKey } from './bests';
 const abandonMs = 12_000;
 /** Party: the player has left the results screen this long: a new player gets a fresh name. */
 const leftMs = 2_500;
+/** A wrist above the nose. The kit's own `raised` is silent while the start is held. */
+function handUp({ joints }: BodyState): boolean {
+  const nose = joints?.nose;
+  if (!nose?.visible) return false;
+  return [joints!.leftWrist, joints!.rightWrist].some((w) => w.visible && w.y < nose.y - 10);
+}
 function personalBest(key: string) {
   try {
     return Math.max(0, Number(localStorage.getItem(key)) || 0);
@@ -98,6 +104,15 @@ export default defineGame({
       awayMs = 0,
       tick = 0;
     const poke = () => idle.poke();
+    /** While the party asks for a photo, a raised hand is the answer and starts no round. */
+    let holding = false;
+    const asks = () => ['ask', 'smile'].includes(partyState.greet.step);
+    function holdStart(on: boolean) {
+      if (holding === on) return;
+      holding = on;
+      if (on) game.studio.open();
+      else game.studio.close();
+    }
     window.addEventListener('keydown', poke, true);
     window.addEventListener('pointerdown', poke, true);
     function report() {
@@ -182,6 +197,9 @@ export default defineGame({
       const dt = ms * 0.001;
       const phase = game.phase;
       partyState.lite = game.stage.isLowDetail();
+      partyState.hand = body && handUp(player);
+      // The hand that said yes comes down before a hand can start the round.
+      if (holding && !asks() && !partyState.hand) holdStart(false);
       if (!party.value) {
         partyState.attract = false;
         const demoNow =
@@ -256,6 +274,16 @@ export default defineGame({
     report();
     view.draw(r, 0, true);
     // Switching party mode on or off between rounds shows that mode's start screen at once.
+    const stopAsk = watch(
+      () => partyState.greet.step,
+      (step, was) => {
+        if (asks()) holdStart(true);
+        // Broken off, for example by the start button: nothing may hold that start.
+        else if (step === 'idle') holdStart(false);
+        else if (was !== 'smile' && was !== 'ask') holdStart(false);
+      },
+      { flush: 'sync' },
+    );
     const stopWatch = watch(party, () => {
       view.setNight(party.value);
       if (game.phase !== 'ready' && game.phase !== 'finished') return;
@@ -285,6 +313,8 @@ export default defineGame({
     return () => {
       moti.dispose();
       stopWatch();
+      stopAsk();
+      holdStart(false);
       stopResults();
       stopRunner();
       window.removeEventListener('keydown', poke, true);

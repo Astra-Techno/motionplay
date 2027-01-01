@@ -30,8 +30,11 @@ export interface PartyData {
   /** Feedback form shown as a QR code on the results screen; '' shows none. */
   readonly feedbackUrl: string;
   readonly nextId: number;
-  /** Take a photo of each new player for the board. */
-  readonly photos: boolean;
+  /**
+   * Ask each new player for a photo for the board. Off until the organiser switches it on; even
+   * then no picture is taken without the player's own yes.
+   */
+  readonly askPhotos: boolean;
 }
 
 export const emptyParty: PartyData = Object.freeze({
@@ -39,7 +42,7 @@ export const emptyParty: PartyData = Object.freeze({
   rounds: 0,
   feedbackUrl: '',
   nextId: 1,
-  photos: true,
+  askPhotos: false,
 });
 
 const entrySchema = z.object({
@@ -56,7 +59,8 @@ const dataSchema = z.object({
   rounds: z.number().int().nonnegative(),
   feedbackUrl: z.string().max(2000),
   nextId: z.number().int().positive(),
-  photos: z.boolean().default(true),
+  // Not the old `photos`, which was on without anybody choosing it.
+  askPhotos: z.boolean().default(false),
 });
 
 type Store = Pick<Storage, 'getItem' | 'setItem'> | null | undefined;

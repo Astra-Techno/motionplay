@@ -56,6 +56,8 @@ export const partyState = reactive({
   photo: null as string | null,
   photoId: 0,
   greet: { step: 'idle', heard: '', count: 0 } as GreetState,
+  /** A hand of the player is above their head right now (also while it starts nothing). */
+  hand: false,
   last: null as LastRound | null,
   /** The results screen is up; false shows the "next player" screen instead. */
   results: false,
@@ -90,7 +92,7 @@ export const photoOf = (entry: PartyEntry | null | undefined): string | null =>
   (entry?.photo && partyState.photos[entry.photo]) || null;
 
 export function setPhotosOn(on: boolean): void {
-  commit({ ...partyState.data, photos: on });
+  commit({ ...partyState.data, askPhotos: on });
   if (!on) setPhoto(null);
 }
 
@@ -105,7 +107,7 @@ export function nextPlayer(): void {
 
 /** Keeps the coming player's photo with their round; "Play again" reuses it. */
 function photoForRound(): number | undefined {
-  if (!partyState.photo || !partyState.data.photos) return undefined;
+  if (!partyState.photo || !partyState.data.askPhotos) return undefined;
   if (!partyState.photoId) {
     partyState.photoId = Math.max(0, ...Object.keys(partyState.photos).map(Number)) + 1;
     partyState.photos = { ...partyState.photos, [partyState.photoId]: partyState.photo };
