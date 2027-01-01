@@ -264,7 +264,7 @@ final class Admin
     /** May this person see customers' addresses now: by their role, and after the second step. @param array<string,mixed> $user */
     public static function seesCustomers(array $user): bool
     {
-        return Auth::may($user, 'customers') && self::stepped();
+        return Auth::may($user, 'customers') && self::stepped($user);
     }
 
     private static function checkForm(string $token): void
