@@ -208,6 +208,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
             v-if="sums.length"
             type="button"
             class="pick side"
+            data-hands="off"
             data-testid="bj-class-clear"
             @click="clearClassPage()"
           >

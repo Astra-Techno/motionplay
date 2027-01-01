@@ -9,6 +9,8 @@ export default defineInfo({
   // Dancers turn round, come nearer and never stand still.
   dancing: true,
   levels: ['easy', 'normal', 'advanced'],
+  // Crossed arms are a dance move like any other.
+  pauseSign: false,
   autoResume: true,
   // Made for halls and parties: people stand behind the dancer and wave.
   crowd: true,

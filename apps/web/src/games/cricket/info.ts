@@ -11,6 +11,8 @@ export default defineInfo({
   // The player stands side-on and swings a bat, real or imaginary.
   batting: true,
   levels: ['easy', 'normal', 'advanced', 'adaptive'],
+  // Both hands hold a bat, real or not, and wait with it in front of the chest.
+  pauseSign: false,
   autoResume: true,
   // Played in halls and at parties: people stand behind the player and wave.
   crowd: true,

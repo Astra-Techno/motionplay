@@ -666,7 +666,13 @@ const figure =
           </button>
         </div>
         <div class="actions" data-row>
-          <button type="button" class="small danger" data-testid="party-clear" @click="clearScores">
+          <button
+            type="button"
+            class="small danger"
+            data-hands="off"
+            data-testid="party-clear"
+            @click="clearScores"
+          >
             {{ confirmClear ? 'Press again to clear' : "Clear tonight's scores and photos" }}
           </button>
           <button type="button" class="small" data-testid="party-leave" @click="leaveParty">

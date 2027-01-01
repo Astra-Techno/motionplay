@@ -66,6 +66,8 @@ export type { Clip } from './studio/recorder';
 export type { SongProblem } from './studio/song';
 export { enableHavokPhysics } from './stage/physics';
 export { cleanName, nameFromSpeech, nameLength } from './players/names';
+/** Choosing with a hand that rests on a button; the menus use it, and a game with own screens may. */
+export { Dwell, buttonAt, type Box } from './hands/dwell';
 export { useRemoteRows } from './composables/useRemoteRows';
 export { nothingFocused } from './composables/remoteFocus';
 export type { PlayerRecords } from './store/players';

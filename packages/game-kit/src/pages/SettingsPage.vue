@@ -12,6 +12,7 @@ import { showTrackingTest, trackingTestShown } from '../composables/useTrackingT
 import { accountsShown, lookForAccounts } from '../account/door';
 import { exhibition } from '../exhibition/store';
 import { chooseLanguage, chosenLanguage } from '../i18n';
+import { handsSettings, setHands } from '../hands/settings';
 import { isNativeApp } from '../input/nativeApp';
 import { setupRoute } from '../input/cameraSource';
 import {
@@ -100,6 +101,11 @@ const PROFILE_NOTES = {
   high_accuracy: 'Fewer moves by mistake, a little later. For good light and a fast device.',
   low_device: 'Fewer and smaller pictures, so that a slow device keeps up.',
 } as const;
+/** The cursor for a hand in the air, in every game and on the menu. */
+const hands = computed({
+  get: () => handsSettings.on,
+  set: (on: boolean) => void setHands({ on }),
+});
 const posture = computed({
   get: () => trackingSettings.posture,
   set: (to) => void setTracking({ posture: to }),
@@ -198,7 +204,13 @@ onMounted(() => {
           <span class="name">Camera</span>
           <div class="value" data-row>
             <span data-testid="settings-camera">{{ camera.text }}</span>
-            <button v-if="link" type="button" data-testid="show-code" @click="showCode">
+            <button
+              v-if="link"
+              type="button"
+              data-hands="off"
+              data-testid="show-code"
+              @click="showCode"
+            >
               {{ link.state === 'connected' ? 'Use another phone' : 'Connect a phone' }}
             </button>
             <RouterLink v-else-if="!inApp && games[0]" :to="setupRoute(games[0].id, true)">
@@ -314,6 +326,13 @@ onMounted(() => {
           ]"
         />
         <OptionRow
+          v-model="hands"
+          label="Choose with a hand"
+          testid="hands-setting"
+          note="On a game's screens, rest a hand on a button; crossed arms pause a round. The remote always works too."
+          :options="ON_OFF"
+        />
+        <OptionRow
           v-model="test"
           label="Tracking test numbers"
           testid="tracking-setting"
@@ -323,7 +342,7 @@ onMounted(() => {
         <div class="line">
           <span class="name">Saved players</span>
           <div class="value" data-row>
-            <button type="button" data-testid="forget-players" @click="forgetAll">
+            <button type="button" data-hands="off" data-testid="forget-players" @click="forgetAll">
               {{ FORGET[forget] }}
             </button>
             <span class="small"

@@ -24,6 +24,7 @@ import { guardDesk } from './venue/lock';
 import { watchStudio } from './venue/studioMode';
 import { studio } from './venue/store';
 import DemoSign from './venue/DemoSign.vue';
+import HandsLayer from './hands/HandsLayer.vue';
 
 export { BRAND } from './brand';
 export { gamesFromFolders, type AppInfo } from './game/registry';
@@ -104,6 +105,7 @@ const Root = defineComponent(() => {
         route.name === 'game' ? `game-${String(route.params['id'])}-${buildNumber.value}` : 'page',
     }),
     h(DemoSign),
+    h(HandsLayer),
   ];
 });
 
