@@ -369,3 +369,8 @@ Built the game from the owner’s local Stitch export. /play/hop-kingdom opens t
   - The Paint Your World test app is now built by hand only, so its download stays as it was.
   - Left out: the later commercial phases, still in work on their own branch.
   - Checked on a computer only. Real phone, TV, camera and players: NOT verified.
+
+## The MoveNWow logo (2027-01-02)
+
+- [x] The owner's ribbon logo, redrawn as vectors, on the website (header, footer, browser tab), the app's sign-in page, the app icon, the TV banner (ribbon only) and the LG TV icons (owner: "Yes, use it"). The app keeps the name MotionPlay.
+  - Checked on a computer only. Real phone and TV launchers: NOT verified.

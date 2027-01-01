@@ -1,37 +1,33 @@
 <script setup lang="ts">
-/** The logo from the settings, or the drawn mark: a leaping player (media/logo-mark.svg). */
-import { settings } from '../settings';
+/**
+ * The logo from the settings, or ours: with the name drawn in (media/logo.svg), or only the ribbon
+ * (media/logo-mark.svg) when the settings give another name, which then stands beside it as text.
+ */
+import { hasDrawnName, settings } from '../settings';
+import logo from '../../media/logo.svg';
+import mark from '../../media/logo-mark.svg';
 </script>
 
 <template>
   <img v-if="settings.brand.logo" :src="settings.brand.logo" alt="" height="30" />
-  <svg v-else viewBox="6 8 54 48" aria-hidden="true">
-    <path d="M12 50C24 50 30 41 34 31S43 14 54 14" />
-    <path class="lead" d="M34 31C38 40 44 46 54 48" />
-    <circle cx="22" cy="20" r="6.5" />
-  </svg>
+  <img
+    v-else-if="hasDrawnName()"
+    class="named"
+    :src="logo"
+    :alt="settings.brand.name"
+    width="157"
+    height="28"
+  />
+  <img v-else :src="mark" alt="" width="39" height="30" />
 </template>
 
 <style scoped>
-svg {
-  flex: none;
-  width: 30px;
-  height: 30px;
-}
 img {
+  flex: none;
   width: auto;
   height: 30px;
 }
-path {
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 7;
-  stroke-linecap: round;
-}
-.lead {
-  stroke: var(--sky);
-}
-circle {
-  fill: var(--sky);
+img.named {
+  height: 28px;
 }
 </style>

@@ -30,13 +30,15 @@ place (`FilmView.vue`, `begin`); only `hero` begins at its first picture, which 
 | `play-…` (one for each experience) | render | somebody playing, from close behind, in an invented room; the screen shows the real game at that moment; for the experience gallery |
 | `live` | render | a grown-up moving in front of an ordinary laptop, the real Dance Twin on its screen in the same pose; for the live demonstration |
 | `share`, `share-…` | render | cuts of the pictures above, for link previews |
-| `logo-mark.svg`, `logo-mark-dark.svg`, `favicon.svg`, `favicon-32.png`, `icon-180.png`, `icon-512.png` | drawn | a sign without a name: a leaping player |
+| `logo.svg`, `logo-dark.svg` | drawn | the owner's logo: a ribbon folded into an N, with the name |
+| `logo-mark.svg`, `logo-mark-dark.svg`, `favicon.svg`, `favicon-32.png`, `icon-180.png`, `icon-512.png` | drawn | the ribbon without the name; the favicons are flat, so that they stay clear when small |
 
 ## To replace one
 
 Put a file with the same name and size here and build the site again. Nothing else has to change.
 
-- **The logo:** `logo-mark.svg` (white and sky blue) is for dark ground, `logo-mark-dark.svg` for light ground.
+- **The logo:** `logo.svg` and `logo-mark.svg` (white ribbon) are for dark ground, `logo-dark.svg` and `logo-mark-dark.svg`
+  (navy ribbon) for light ground. The app's sign-in page has its own copy: `packages/game-kit/assets/brand/logo.svg`.
 - **Films of real players:** `clips/` is kept for them. They come only with written consent of
   everybody in the picture, adults first, and no child can be recognised. Name them
   `clips/<game>-<number>.mp4` with a `.webp` of the same name, and say under them where and when they

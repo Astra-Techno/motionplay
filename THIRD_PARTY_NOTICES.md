@@ -28,6 +28,10 @@ The sounds were cut, mixed and levelled for this project. Files are in `packages
 - The runner's run (`art/run.json`, `scripts/skybound/person/run-recording.json`) is one stride of a recording from the CMU Graphics Lab Motion Capture Database, taken from the npm package `ara3d` 0.34.0 (MIT). The database may be used in commercial products, but its data may not be resold directly. "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 - The valley, its light, its textures and the sky (`art/land.bin` and the `.webp` files) and the blocks and coins (`art/props.glb`) are computed by this project's own scripts in `scripts/skybound/`. No photographs or downloaded models are used. The pickup, wind, impact, footstep and fanfare sounds are original synthesized audio from `scripts/skybound_sounds.mjs`.
 
+## The MoveNWow logo
+
+The owner's own design. The name in it is drawn from Inter Bold by The Inter Project Authors (<https://github.com/rsms/inter>), SIL Open Font License 1.1; the letters are shapes, so no font file is shipped.
+
 ## Menu font
 
 Anek Tamil by Ek Type, the same three unchanged cuts and licence as in Six Ball Challenge (below), copied into `packages/game-kit/assets/fonts/` for the home screen, settings, exhibition mode and Moti's words.

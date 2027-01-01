@@ -129,6 +129,9 @@ export function paint(): void {
 /** The site's own address, or '' while there is none. */
 export const address = (): string =>
   settings.brand.domain ? `https://${settings.brand.domain}` : '';
+/** Our own logo has the name drawn in: it fits only while the settings give no other logo or name. */
+export const hasDrawnName = (): boolean =>
+  !settings.brand.logo && settings.brand.name === 'MoveNWow';
 export const companyName = (): string => settings.company.name || settings.brand.name;
 /** The name the app shows on a TV or phone. */
 export const appName = (): string => settings.download.app || settings.brand.name;
