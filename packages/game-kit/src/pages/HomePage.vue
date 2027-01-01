@@ -578,15 +578,16 @@ onBeforeUnmount(() => {
   .shelves {
     display: grid;
     grid-area: shelves;
-    grid-template-columns: repeat(2, min(20vw, 20vh * 16 / 9));
+    grid-template-columns: repeat(3, min(14.5vw, 20vh * 16 / 9));
     gap: 0.5rem 0.6rem;
+    align-items: end;
     align-self: end;
   }
   .shelf:first-child {
     grid-column: 1 / -1;
   }
   .shelf:first-child .games {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .shelf h3 {
     margin: 0 0 0.15rem;
@@ -608,7 +609,7 @@ onBeforeUnmount(() => {
     font-size: 0.72rem;
   }
 }
-/* Very short: the empty place beside Gaming's third card stays empty, so the label goes. */
+/* Very short: no room for the label beside the name. */
 @media (orientation: landscape) and (max-height: 23rem) {
   .tagline {
     visibility: hidden;
