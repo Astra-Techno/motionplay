@@ -19,6 +19,7 @@ import { ConfigError, loadConfig, type Config } from './config.js';
 import { RoomManager, type Outgoing, type Peer } from './rooms.js';
 import { installDiagLog } from './diagLog.js';
 import {
+  accountsOrigin,
   ConnectionLimiter,
   MAX_CONNECTIONS_PER_IP,
   RATE_LIMIT_DEFAULTS,
@@ -31,6 +32,15 @@ import {
   securityHeaders,
   type RateLimitOptions,
 } from './security.js';
+
+/** The same file that the web build was made with. */
+function accountsConfig(): string {
+  try {
+    return readFileSync(new URL('../../../config/accounts.json', import.meta.url), 'utf8');
+  } catch {
+    return '';
+  }
+}
 
 export interface ServerOptions {
   /** Receives one structured line per event. Default: console.log. */
@@ -125,7 +135,7 @@ export function createServer(
     // --- HTTP app -----------------------------------------------------------
     const app = express();
     app.disable('x-powered-by');
-    app.use(securityHeaders(allowedOrigins));
+    app.use(securityHeaders(allowedOrigins, accountsOrigin(accountsConfig())));
     app.get('/healthz', (_req, res) => {
       res.json({ ok: true });
     });

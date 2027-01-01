@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { loadSave, recordMatch, storeSave } from '../../apps/web/src/games/motion-warriors/persistence';
+import {
+  loadSave,
+  recordMatch,
+  storeSave,
+} from '../../apps/web/src/games/motion-warriors/persistence';
 import { KEYS } from '../../packages/game-kit/src/account/keys';
 import { ADAPTERS } from '../../packages/game-kit/src/account/progress/adapters';
 import { join, total, type Doc } from '../../packages/game-kit/src/account/progress/document';
@@ -268,7 +272,12 @@ describe('whose records the games have', () => {
   });
 
   it('something broken in the storage is a fresh start, not an error', () => {
-    for (const text of ['{nope', '[]', '{"owner":5}', '{"owner":"guest","me":"x","docs":7,"due":{"a":"b"}}']) {
+    for (const text of [
+      '{nope',
+      '[]',
+      '{"owner":5}',
+      '{"owner":"guest","me":"x","docs":7,"due":{"a":"b"}}',
+    ]) {
       const tv = device('tv', memory({ [KEYS.records]: text }));
       tv.run(20);
       tv.locker.switchTo(ANU);

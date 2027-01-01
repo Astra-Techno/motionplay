@@ -5,8 +5,9 @@
  *
  * A server that can't be reached is a `problem`, never an error and never a sign-out.
  */
-import type { AccountProblem, DeviceKind, NativeLink } from '../input/nativeApp';
+import type { AccountProblem, NativeLink } from '../input/nativeApp';
 import { KEYS, fieldsOf, isFields, newId, type Fields, type Store } from './keys';
+import type { DeviceKind } from './shapes';
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 export interface Answered {

@@ -42,6 +42,12 @@ const cards = computed(() =>
 const isHere = (c: Card): boolean =>
   c === 'guest' ? state.playerId === null : c !== 'add' && c.id === state.playerId;
 
+/** Where the ring of a remote begins: somebody to play as, else the first player to add. */
+function isMain(c: Card): boolean {
+  if (state.playerId !== null && !editing.value) return false; // then it is "To the games"
+  return state.players.length ? c === state.players[0] : c === 'add';
+}
+
 interface Form {
   /** Null: a new one. */
   id: string | null;
@@ -144,7 +150,7 @@ const ages = computed(() => [
           to="/"
           class="done"
           data-row-here
-          :data-primary="state.playerId && !state.question ? '' : undefined"
+          :data-primary="state.playerId && !state.question && !editing ? '' : undefined"
           data-testid="players-home"
         >
           {{ t('home') }}
@@ -241,6 +247,7 @@ const ages = computed(() => [
           :key="p.id"
           type="button"
           class="card"
+          :data-primary="p === state.players[0] ? '' : undefined"
           :data-testid="`give-${p.name}`"
           @click="give(p.id)"
         >
@@ -264,6 +271,7 @@ const ages = computed(() => [
           class="card"
           :class="{ here: !editing && isHere(c) }"
           :aria-pressed="typeof c !== 'string' || c === 'guest' ? isHere(c) : undefined"
+          :data-primary="isMain(c) ? '' : undefined"
           :data-row-here="isHere(c) ? '' : undefined"
           :data-testid="
             c === 'guest' ? 'play-as-guest' : c === 'add' ? 'player-add' : `player-${c.name}`

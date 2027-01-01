@@ -61,6 +61,7 @@ Paths below are in the kit, except `playground/`, `pages/PlaygroundPage.vue` and
 | `input/` | `frameProvider` (`RemoteVideoFrameProvider` + `VideoElementFrameLoop`), `webcamFrameProvider` (getUserMedia on top of it), `createFrameProvider(source)` (`webcam \| phone \| mock`, the one factory), `cameraSource` (webcam detection, remembered choice, `source` query), `webcamTracking` (`createCameraTracking(source)`, typed errors, start/stop), `handInput` (TrackingFrame -> per-hand view), `mockHands` (`?mock=1`). |
 | `transport/` | Framework-free WebRTC pairing: `signaling` (WebSocket client), `peer` (host offerer, phone answerer, LAN only), `session` (host and phone state machines with retry/renewal), `camera` (phone capture, wake lock), `activeConnection` (module store surviving navigation). |
 | `playground/` | Playground scene (orbs, floor, Havok balls) and pure orb look helpers. |
+| `account/`, `pages/account/` | Accounts, players, access and progress (`docs/account-growth-platform/APP_INTEGRATION.md`). Loaded only when `config/accounts.json` names a server; the app always has just `config`, `door`, `hooks`, `keys` and `shapes`. |
 | `dev/e2eHook.ts` | `window.__mp`, installed only when `import.meta.env.DEV` and `?e2e=1`. Dynamic import behind the DEV check, so it is not in production bundles (verify: `grep -rl __mp apps/web/dist`). |
 
 ### Stage

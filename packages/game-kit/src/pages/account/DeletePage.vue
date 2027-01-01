@@ -19,7 +19,8 @@ const flow = createSignIn(s, {
   done: async () => void (await router.replace('/account/sign-in')),
 });
 function send(): void {
-  s.address = state.customer?.email ?? '';
+  if (!state.customer) return; // it is still on its way
+  s.address = state.customer.email;
   void flow.submitAddress();
 }
 const seconds = (until: number): number => Math.max(0, Math.ceil((until - now.value) / 1000));

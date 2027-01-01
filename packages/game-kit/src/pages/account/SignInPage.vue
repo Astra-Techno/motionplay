@@ -332,6 +332,12 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
   align-content: center;
   min-width: 0;
 }
+.welcome {
+  grid-area: welcome;
+}
+.ways {
+  grid-area: ways;
+}
 .brand {
   display: flex;
   gap: 0.35em;

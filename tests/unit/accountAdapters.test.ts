@@ -47,11 +47,20 @@ describe('what the games keep, read and written from outside', () => {
 
   it('Motion Warriors: career and ways to play go over; rank and unlocks follow by themselves', () => {
     const store = memory();
-    let save = updateSettings(loadSave(store), { difficulty: 'hard', seated: true, language: 'ta' });
+    let save = updateSettings(loadSave(store), {
+      difficulty: 'hard',
+      seated: true,
+      language: 'ta',
+    });
     for (let i = 0; i < 9; i++) save = recordMatch(save, { ...fight, date: '2027-01-01' });
     storeSave(save, store);
     const records = of('motion-warriors').read(store)!;
-    expect(records.total).toMatchObject({ xp: save.career.xp, wins: 9, matches: 9, punchesLanded: 90 });
+    expect(records.total).toMatchObject({
+      xp: save.career.xp,
+      wins: 9,
+      matches: 9,
+      punchesLanded: 90,
+    });
     expect(records.best).toEqual({ bestCombo: 4 });
     expect(records.prefs).toEqual({
       difficulty: 'hard',

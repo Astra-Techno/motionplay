@@ -3,8 +3,8 @@
  * website/contracts/app-settings.json. Pure.
  */
 import contract from '../../../../website/contracts/app-settings.json';
-import { APP_VERSION } from '../input/nativeApp';
 import { isFields } from './keys';
+import { APP_VERSION } from './shapes';
 
 export interface RemoteSettings {
   readonly registration_enabled: boolean;

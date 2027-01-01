@@ -4,7 +4,7 @@
  */
 import { reactive, watch } from 'vue';
 import { exhibition } from '../exhibition/store';
-import { UUID, getNativeLink, isNativeApp, type AccountMessage } from '../input/nativeApp';
+import { getNativeLink, isNativeApp, type AccountMessage } from '../input/nativeApp';
 import { resolveGraphics } from '../stage/graphics';
 import { createAccount, type Account, type Lang } from './account';
 import { accountConfig } from './config';
@@ -15,6 +15,7 @@ import { KEYS, newId, safeStore, utc, type Fields } from './keys';
 import { ADAPTERS } from './progress/adapters';
 import { HALL, createLocker } from './progress/locker';
 import { followRounds } from './rounds';
+import { UUID } from './shapes';
 import {
   nativeTransport,
   oneAtATime,

@@ -67,6 +67,7 @@ import type {
   Unsubscribe,
 } from '@mp/motion-core';
 import type { DetectionPipeline } from '@mp/motion-core';
+import { APP_VERSION, DEVICE_KINDS, UUID, type DeviceKind } from '../account/shapes';
 import type { CameraHealth } from './cameraHealth';
 import { WebcamTrackingError, type WebcamTrackingErrorCode } from './webcamTracking';
 
@@ -134,18 +135,6 @@ export type NativeMessage =
   | PhoneLinkMessage
   | AccountMessage;
 
-/** What devices call themselves: the same list as website/contracts/devices.json. */
-export const DEVICE_KINDS = [
-  'android-phone',
-  'android-tablet',
-  'android-tv',
-  'android-tv-box',
-  'desktop-browser',
-  'mobile-browser',
-  'tv-browser',
-  'other',
-] as const;
-export type DeviceKind = (typeof DEVICE_KINDS)[number];
 const ACCOUNT_PROBLEMS = ['offline', 'timeout', 'cancelled', 'no_google', 'failed'] as const;
 export type AccountProblem = (typeof ACCOUNT_PROBLEMS)[number];
 
@@ -267,8 +256,6 @@ const APPEARANCE_VALUES = 13;
 const isAppearanceItem = (v: unknown): v is number[] | null =>
   v === null || (Array.isArray(v) && v.length === APPEARANCE_VALUES && v.every(isNum));
 
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const APP_VERSION = /^\d{1,4}(\.\d{1,5}){1,2}$/;
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 

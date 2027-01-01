@@ -1,5 +1,5 @@
 /** What a browser can say about the device it runs on. Pure: the user agent comes in. */
-import type { DeviceKind } from '../input/nativeApp';
+import type { DeviceKind } from './shapes';
 
 export interface BrowserFacts {
   readonly userAgent: string;

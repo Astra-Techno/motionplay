@@ -21,7 +21,12 @@ function chance(seed: number): (n: number) => number {
 const NAMES = ['score', 'combo', 'rally', '7', 'Zebra'];
 const WORDS = ['rex', 'bolt', 'ace', 'Bolt', '10', '9'];
 const PLACES = ['tv', 'phone', 'tablet'];
-const TIMES = ['2027-01-02T10:00:00Z', '2027-01-02T10:00:00.5Z', '2027-01-02T10:00:00.50Z', '2026-12-31T23:59:59Z'];
+const TIMES = [
+  '2027-01-02T10:00:00Z',
+  '2027-01-02T10:00:00.5Z',
+  '2027-01-02T10:00:00.50Z',
+  '2026-12-31T23:59:59Z',
+];
 const CHOICES = ['man', 'woman', true, false, 0, 1, 2.5, 'ஆம்', '😀'];
 
 function anyDoc(pick: (n: number) => number): Doc {
@@ -83,7 +88,11 @@ describe('progress documents', () => {
         best: { score: 5, bad: 'x', 'no\nname': 1, huge: 1e13 },
         set: { beaten: ['rex', 7, ''] },
         count: { xp: { tv: 5, phone: -1, other: 'x' }, none: 4 },
-        prefs: { a: { v: 'x', at: 'yesterday' }, b: { v: {}, at: TIMES[0] }, c: { v: 1, at: TIMES[0] } },
+        prefs: {
+          a: { v: 'x', at: 'yesterday' },
+          b: { v: {}, at: TIMES[0] },
+          c: { v: 1, at: TIMES[0] },
+        },
         more: { x: 1 },
       }),
     ).toEqual({

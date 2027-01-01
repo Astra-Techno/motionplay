@@ -16,7 +16,7 @@ A game is one folder. The kit (`@mp/game-kit`) already does the menu, the camera
 4. Run `npm run dev` and open <http://localhost:5180>. The game is in the menu; there is no list to edit.
 5. Before playing on the real server: `npm run build`.
 
-To remove a game, delete its folder.
+To remove a game, delete its folder. Its id also stands in `website/contracts/games.json` (and in the server's table `games`); `tests/unit/gameCatalogue.test.ts` holds the two together. A game that keeps records on the device may get an adapter in `packages/game-kit/src/account/progress/adapters.ts`, so that each player of an account has their own.
 
 ## The smallest game
 

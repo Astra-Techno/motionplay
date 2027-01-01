@@ -394,13 +394,12 @@ export function createAccount(o: AccountOptions) {
   }
 
   async function lookNow(): Promise<void> {
+    lookedAt = o.now();
     const config = await ask('GET', '/config');
     if (!answered(config) || !config.ok) {
-      lookedAt = o.now() - FRESH_MS + AGAIN_MS;
       state.ready = true;
       return; // what was known stays
     }
-    lookedAt = o.now();
     const time = timeOf(config.body['serverTime']);
     if (time !== null) {
       const off = time - o.now();
@@ -451,7 +450,8 @@ export function createAccount(o: AccountOptions) {
   /** Asks the server for what may have changed, at most every quarter of an hour and never in a round. */
   function look(force = false): Promise<void> {
     if (o.hall() || o.busy() || o.inGame()) return Promise.resolve();
-    if (!force && o.now() - lookedAt < FRESH_MS) return Promise.resolve();
+    const rest = state.online === 'no' ? AGAIN_MS : FRESH_MS;
+    if (!force && o.now() - lookedAt < rest) return Promise.resolve();
     return (looking ??= lookNow().finally(() => (looking = null)));
   }
 
@@ -460,8 +460,11 @@ export function createAccount(o: AccountOptions) {
     if (o.busy() || o.hall()) return;
     if (!locker.collect()) return; // another tab has changed the player
     const quiet = (): boolean => !o.busy() && !o.hall() && state.online !== 'no';
-    if (state.signedIn && state.playerId && quiet()) await sync.push(state.playerId);
-    if (state.signedIn) await rounds.flush(quiet);
+    if (state.signedIn) {
+      // Everybody's: somebody may have played without internet before the one who plays now.
+      for (const p of state.players) if (quiet()) await sync.push(p.id);
+      await rounds.flush(quiet);
+    }
     if (mayCount()) await figures.flush(quiet);
   }
 
