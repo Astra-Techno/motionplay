@@ -46,7 +46,7 @@ export function watchForIdle(router: Router, info: Pick<AppInfo, 'games'>): void
     const dt = Math.min(now - last, 2 * TICK_MS); // a sleeping computer waited for nobody
     last = now;
     const name = String(router.currentRoute.value.name ?? '');
-    if (!name) return; // the first page is still on its way: nobody waits anywhere yet
+    if (!name) return; // the first page is still on its way: the short wait of a fresh start stays
     // The desk's own door is what a locked station opens with, so it counts as its home screen; the
     // desk itself is never taken away from whoever works there, nor is a second game opened.
     const door = name === 'desk' && visitorsOnly.value && desk().view().game === null;

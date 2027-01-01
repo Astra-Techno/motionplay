@@ -83,6 +83,18 @@ test('a UPI payment counts only once somebody has seen it', async ({ page }) => 
   await page.getByTestId('tab-now').click();
   await start(page, 'm10', 'upi');
   await expect(page.getByTestId('upi-qr')).toBeVisible();
+  // Whole, and above the buttons, also on a TV's low picture.
+  await page.getByTestId('pay-cash').click();
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.getByTestId('pay-upi').click();
+  await expect
+    .poll(async () => {
+      const code = await page.getByTestId('upi-qr').boundingBox();
+      const head = await page.locator('.ask > header').boundingBox();
+      const foot = await page.locator('.ask > footer').boundingBox();
+      return code!.y >= head!.y + head!.height && code!.y + code!.height <= foot!.y;
+    })
+    .toBe(true);
   await page.getByTestId('start-later').click();
   await expect(page.getByTestId('now-unpaid')).toContainText('₹150 not seen yet');
   await page.getByTestId('tab-money').click();
