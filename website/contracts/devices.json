@@ -1,0 +1,12 @@
+{
+  "kinds": {
+    "android-phone": "Android phone",
+    "android-tablet": "Android tablet",
+    "android-tv": "Android TV",
+    "android-tv-box": "Android TV box",
+    "desktop-browser": "Computer browser",
+    "mobile-browser": "Mobile browser",
+    "tv-browser": "TV browser",
+    "other": "Other device"
+  }
+}

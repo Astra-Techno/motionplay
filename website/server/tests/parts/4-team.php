@@ -16,6 +16,7 @@ ok($owner->cookies['desk'] !== str_repeat('a', 43), 'a session planted before is
 ok((bool) preg_match('/HttpOnly/i', $owner->head['set-cookie']) && str_contains($owner->head['set-cookie'], 'SameSite=Lax'), 'the cookie is out of reach for scripts', $owner->head['set-cookie']);
 same(0, $rows('sessions', 'code = ?', [$owner->cookies['desk']]), 'the database holds only a one-way code of it');
 same(200, $owner->get('/admin/')->status, 'the overview');
+ok(str_contains($owner->body, '<b>Security:</b>') && str_contains($owner->body, '?p=people') && str_contains($owner->body, '?p=figures#versions'), 'it leads to what is about security and versions');
 $guess = $new();
 foreach (range(1, 6) as $i) {
     $go($guess, 'owner@example.test', "guess number $i!");
@@ -74,6 +75,7 @@ $other = (int) Db::value('SELECT MAX(id) FROM enquiries');
 
 same(404, $agent->get("/admin/?p=lead&id=$lead")->status, 'a team member cannot open an enquiry of others');
 ok(!str_contains($agent->get('/admin/?p=leads')->body, '?p=lead&amp;id='), 'nor see it in the list');
+ok(str_contains($agent->get('/admin/')->body, '<b>Security:</b>') && !preg_match('/p=(people|audit|figures|app-settings)/', $agent->body), 'and the overview leads them only where they may go');
 ok(!str_contains($agent->get('/admin/?p=leads&owner=none&find=Kavitha')->body, 'Kavitha</a>'), 'nor find it');
 $token2 = static function (Person $p): string {
     preg_match('/name="t" value="([^"]+)"/', $p->get('/admin/?p=account')->body, $m);
@@ -288,7 +290,10 @@ same([1, 1], [$gone['enquiries'], $gone['spam']], 'old ones and spam are deleted
 same([1, 1, 0, 0], array_map(static fn($i) => $rows('enquiries', 'id = ?', [$i]), $ids), 'customers and those with a date ahead stay');
 
 part('Steps back');
-same('003_quick_enquiry.sql', Migrations::back(), 'the newest step back');
+while (max(Migrations::done()) > 3) {
+    ok(Migrations::back() !== null, 'the newest step back');
+}
+same('003_quick_enquiry.sql', Migrations::back(), 'down to an old one');
 same('002_demos_quotations.sql', Migrations::back(), 'and the one before');
 $owner->get('/admin/?p=leads');
 ok(str_contains($owner->body, 'The database needs a step'), 'the dashboard says what is missing');

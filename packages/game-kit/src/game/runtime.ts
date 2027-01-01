@@ -1,6 +1,6 @@
 /** Runs one game: rounds, score and callbacks. No DOM, Vue or Babylon; time comes in as durations. */
 import { GameSession, type BodyEvent, type BodyState, type SessionView } from '@mp/motion-core';
-import type { GameDefinition, PanelRow } from './types';
+import type { GameDefinition, PanelRow, RoundLevel } from './types';
 
 const MAX_FRAME_MS = 100;
 /** A start button pressed before the camera has the player counts this long. */
@@ -46,6 +46,7 @@ export class GameRuntime {
   private points = 0;
   private rows: readonly PanelRow[] = [];
   private marked = '';
+  private hard: RoundLevel | null = null;
   private text = '';
   private textMs = 0;
   private readonly starts: (() => void)[] = [];
@@ -96,6 +97,10 @@ export class GameRuntime {
   get highlight(): string {
     return this.marked;
   }
+  /** What the game has said about this round. */
+  get level(): RoundLevel | null {
+    return this.hard;
+  }
   getView(): SessionView {
     return this.session.getView();
   }
@@ -116,6 +121,9 @@ export class GameRuntime {
     this.text = text;
     this.textMs = ms;
   };
+  setLevel = (level: RoundLevel | null): void => {
+    this.hard = level;
+  };
   setPanel = (rows: readonly PanelRow[], highlight = ''): void => {
     this.rows = rows;
     this.marked = highlight;
@@ -133,6 +141,7 @@ export class GameRuntime {
     if (this.textMs <= 0 || now.phase !== 'playing') this.text = '';
     if (now.round !== before.round) {
       this.points = 0;
+      this.hard = null;
       this.run(this.starts);
     }
     if (now.phase === 'playing' && !protectTracking) this.run(this.frames, dt, body);

@@ -6,9 +6,10 @@ export const privacy: Local<LegalText> = {
     title: 'Privacy policy',
     lead: 'What this website and the {brand} preview app do with information about you, and what you can ask of us.',
     short: [
-      'The website sets no cookies, shows no advertising and does not measure or follow its visitors.',
+      'The website shows no advertising and does not measure or follow its visitors. It sets cookies only when you sign in to an account.',
       'Camera pictures are read on your own device and not sent to us. Two functions of the app can keep pictures on the device: party mode and the dance studio.',
       'When you send an enquiry, we keep what you wrote so that we can answer it.',
+      'You can play every game without an account. If you open one, we keep only what it needs, and you can delete it yourself at any time.',
       'You can ask what we hold about you, have it corrected or have it deleted.',
     ],
     parts: [
@@ -97,15 +98,93 @@ export const privacy: Local<LegalText> = {
         id: 'the-app',
         title: 'The preview app',
         text: [
-          'The app needs no account. It sends us no scores, names, pictures or usage figures. Settings and scores stay on the device and disappear when the app is removed. Clips that you saved in the gallery remain there.',
+          'The app works without an account. Used that way, it sends us no scores, names or pictures. Settings and scores stay on the device and disappear when the app is removed. Clips that you saved in the gallery remain there.',
+          'The app sends us usage figures only if you have agreed to them. What they are is described below.',
           'When the device has internet, the app looks on its download page for a newer version. The company that hosts the download then sees the internet address of the device, as with every download. The same applies when you download the app from this website. The name of that host stands beside the download button.',
+        ],
+      },
+      {
+        id: 'accounts',
+        title: 'If you open an account',
+        text: [
+          'An account is optional. It keeps your players and their progress together on several devices. As long as accounts are not open yet, the website and the app show no way to sign in, and nothing described in this part takes place.',
+          { head: 'What we keep' },
+          {
+            rows: [
+              [
+                'To recognise you',
+                'Your email address, and how you sign in. There is no password.',
+              ],
+              [
+                'If you sign in with Google',
+                'Google tells us your email address, your name, the address of your profile picture and a number that stands for your Google account. We do not receive your password, your contacts or anything else from your Google account.',
+              ],
+              [
+                'What you tell us',
+                'Your name, your language and your country, if you enter them, and whether you want usage figures or news',
+              ],
+              [
+                'Players',
+                'For each player a nickname, a character, and if you choose it an age group. We never ask for a birthday or an email address of a player.',
+              ],
+              [
+                'What was played',
+                'Scores, progress, achievements and settings of each player, and a list of rounds with game, time, length, level and result',
+              ],
+              [
+                'Your devices',
+                'For each app or browser in which you sign in: a one-way code of a random number that it made for itself, its name and kind, the version of the app, and when it was first and last used',
+              ],
+              [
+                'For your safety',
+                'Sign-ins, devices that were signed out and similar events, which you can read in your account. Codes for signing in are kept only in a form from which they cannot be read. To stop misuse, the server counts tries with a one-way code of your internet address, for a day at most.',
+              ],
+              [
+                'Added by us',
+                'When you opened the account, which version of the terms applied, your plan (free), groups such as early customers, and the word of a campaign, if you came through a link that has one',
+              ],
+            ],
+          },
+          'We never keep camera pictures, sound, the points of your body or your location with an account.',
+          { head: 'Why we keep it' },
+          'To run the account that you asked for, to keep it safe and to help when you write to us. We send emails that the account needs, such as codes and notes about new sign-ins. News comes only if you have agreed, and you can stop it in your account.',
+          { head: 'On this device' },
+          'When you sign in on the website, it sets two cookies that only our server can read. They do nothing but keep you signed in, for at most 30 days without a visit, and go when you sign out. If you choose Google, a third one ties your visit there to this browser, for ten minutes. Your browser also keeps the random number mentioned above and a note that somebody signed in here. You can remove both by deleting the data of this website.',
+          { head: 'How long' },
+          {
+            list: [
+              'the account, its players and their progress: until you delete them',
+              'the list of rounds: until you delete the account. If you delete only a player, the rounds stay without saying whose they were',
+              'sign-ins: they end after 30 days without use in a browser and after 90 days in the app, and after a year at the latest. 90 days later we delete what is left of them',
+              'the security events in your account: 24 months',
+              'codes for signing in: they work for a few minutes, and once, and are deleted a day later',
+              'copies of the emails about your account: 90 days',
+            ],
+          },
+          { head: 'Seeing, correcting and taking it with you' },
+          'On the account page you can change what you told us and download everything that we keep about your account in one file.',
+          { head: 'Deleting it' },
+          'You delete the account yourself on the website, also when you no longer have the app. A code to its email address proves that it is yours. Then the account, its players, their progress, the rounds, the devices and the security events are deleted at once. What stays is a note with the random number of the account, the day it was opened and the time of its deletion, without your name or address. If our team ever had to work on the account, for example to pause it, our own log says so under the same number, for 24 months. Our copy of the email that confirms the deletion is deleted within 7 days. Backups of the whole server at the hosting provider are overwritten after its usual period.',
+          { go: '/account/delete/', text: 'Delete an account', account: true },
+        ],
+      },
+      {
+        id: 'usage',
+        title: 'Usage figures, only if you agree',
+        text: [
+          'The app asks whether it may send us usage figures. If you say no, or say nothing, it sends none. You can change your answer at any time.',
+          'The figures say that the app was opened, which game was started, finished or left, for how long and, in games that have levels, at which level, whether the camera worked, how smoothly the game ran, and which fault occurred. With them go the kind of device and the version of the app. They help us to repair what fails and to see which games people like. Pictures, sound, body points, names and places are never among them.',
+          'Instead of your account or device we keep a code that cannot be turned back into either. For a player in an age group under 18 we keep no such code, and only the day instead of the time.',
+          'We delete the single figures after 60 days and the list of which codes were active on which day after 400 days. Sums for each day, in which nobody can be found, stay. If you withdraw your consent in your account, or delete the account, we remove its code from what is already there.',
+          'We collect these figures ourselves, on our own server. No other company receives them.',
         ],
       },
       {
         id: 'providers',
         title: 'Companies that work for us',
         text: [
-          'We use a hosting provider for the website and its database, an email provider for our mailbox and a file host for the app. We tell you their present names and locations when you ask. Some of them may process information outside India. We give them only what their task needs.',
+          'We use a hosting provider for the website and its database, an email provider for our mailbox and for the emails about your account, and a file host for the app. We tell you their present names and locations when you ask. Some of them may process information outside India. We give them only what their task needs.',
+          'If you choose to sign in with Google, you do that with Google LLC, under its own terms. Google then learns that you sign in with us. Without that choice, nothing is loaded from Google.',
           'We pass information to authorities only where the law obliges us to.',
         ],
       },
@@ -126,9 +205,10 @@ export const privacy: Local<LegalText> = {
             ],
           },
           { head: 'In the European Union and the United Kingdom' },
-          'If the General Data Protection Regulation applies to you, you also have the right to a copy of your information, to have its use restricted, to receive it in a common electronic format, and to object to its use. We rely on your consent for enquiries, on the steps before a contract where you ask for an offer, and on our legitimate interest in a secure website for server records and protection against misuse.',
+          'If the General Data Protection Regulation applies to you, you also have the right to a copy of your information, to have its use restricted, to receive it in a common electronic format, and to object to its use. We rely on your consent for enquiries, usage figures and news, on our agreement with you for your account, on the steps before a contract where you ask for an offer, and on our legitimate interest in a secure website for server records and protection against misuse.',
           { head: 'How to ask' },
-          'Write to us in your own words. We answer within one month. We may ask for a detail that shows the request comes from you. It costs you nothing.',
+          'With an account you can do most of it yourself on the account page: see, correct, download and delete.',
+          'Otherwise write to us in your own words. We answer within one month. We may ask for a detail that shows the request comes from you. It costs you nothing.',
         ],
       },
       {
@@ -136,7 +216,8 @@ export const privacy: Local<LegalText> = {
         title: 'Children and young people',
         text: [
           'The enquiry form is meant for adults. If you are under 18, please ask a parent or teacher to write to us. Children should use the live demonstrations together with a parent or teacher.',
-          'We do not knowingly keep information about children. If something has reached us, please tell us and we delete it.',
+          'An account is opened by an adult. Children do not need one and should not open one. They can play without an account, or as a player in the account of a parent or guardian, who decides what is entered. A nickname is enough for that; please do not enter a child’s full name.',
+          'Apart from such players we do not knowingly keep information about children. If something else has reached us, for example an account that a child has opened, please tell us and we delete it.',
         ],
       },
       {
@@ -159,9 +240,10 @@ export const privacy: Local<LegalText> = {
     title: 'தனியுரிமைக் கொள்கை',
     lead: 'இந்த இணையதளமும் {brand} முன்னோட்டச் செயலியும் உங்களைப் பற்றிய தகவல்களை எப்படிக் கையாளுகின்றன, நீங்கள் எங்களிடம் எவற்றைக் கேட்கலாம் என்பது பற்றி.',
     short: [
-      'இந்த இணையதளம் குக்கீகளை வைப்பதில்லை; விளம்பரம் காட்டுவதில்லை; வருபவர்களைக் கணக்கிடுவதோ பின்தொடர்வதோ இல்லை.',
+      'இந்த இணையதளம் விளம்பரம் காட்டுவதில்லை; வருபவர்களைக் கணக்கிடுவதோ பின்தொடர்வதோ இல்லை. நீங்கள் கணக்கில் உள்நுழையும்போது மட்டுமே குக்கீகளை வைக்கும்.',
       'கேமராப் படங்கள் உங்கள் சாதனத்திலேயே கணிக்கப்படுகின்றன; எங்களுக்கு அனுப்பப்படுவதில்லை. செயலியின் இரண்டு வசதிகள் படங்களைச் சாதனத்திலேயே சேமிக்கலாம்: பார்ட்டி முறையும் நடன ஸ்டுடியோவும்.',
       'நீங்கள் ஒரு கோரிக்கை அனுப்பினால், பதிலளிப்பதற்காக நீங்கள் எழுதியதைச் சேமிக்கிறோம்.',
+      'எல்லா விளையாட்டுகளையும் கணக்கு இல்லாமல் விளையாடலாம். கணக்கு தொடங்கினால், அதற்குத் தேவையானதை மட்டுமே சேமிக்கிறோம்; எப்போது வேண்டுமானாலும் நீங்களே அதை நீக்கலாம்.',
       'உங்களைப் பற்றி எங்களிடம் உள்ளவற்றைக் கேட்டு அறியலாம்; திருத்தச் சொல்லலாம்; நீக்கச் சொல்லலாம்.',
     ],
     parts: [
@@ -244,15 +326,90 @@ export const privacy: Local<LegalText> = {
         id: 'the-app',
         title: 'முன்னோட்டச் செயலி',
         text: [
-          'செயலிக்குக் கணக்கு தேவையில்லை. புள்ளிகள், பெயர்கள், படங்கள், பயன்பாட்டு விவரங்கள் எதையும் அது எங்களுக்கு அனுப்புவதில்லை. அமைப்புகளும் புள்ளிகளும் சாதனத்திலேயே இருக்கும்; செயலியை நீக்கினால் அவையும் நீங்கிவிடும். நீங்கள் கேலரியில் சேமித்த வீடியோக்கள் மட்டும் அங்கேயே இருக்கும்.',
+          'செயலி கணக்கு இல்லாமலே இயங்கும். அப்படிப் பயன்படுத்தும்போது புள்ளிகள், பெயர்கள், படங்கள் எதையும் அது எங்களுக்கு அனுப்புவதில்லை. அமைப்புகளும் புள்ளிகளும் சாதனத்திலேயே இருக்கும்; செயலியை நீக்கினால் அவையும் நீங்கிவிடும். நீங்கள் கேலரியில் சேமித்த வீடியோக்கள் மட்டும் அங்கேயே இருக்கும்.',
+          'நீங்கள் ஒப்புக்கொண்டால் மட்டுமே செயலி பயன்பாட்டு விவரங்களை எங்களுக்கு அனுப்பும். அவை என்னவென்று கீழே விளக்கப்பட்டுள்ளது.',
           'சாதனத்தில் இணையம் இருந்தால், புதிய பதிப்பு உள்ளதா என்று செயலி தன் பதிவிறக்கப் பக்கத்தில் பார்க்கும். எல்லாப் பதிவிறக்கங்களையும் போல, அந்தக் கோப்பை வழங்கும் நிறுவனத்திற்குச் சாதனத்தின் இணைய முகவரி தெரியவரும். இந்த இணையதளத்திலிருந்து செயலியைப் பதிவிறக்கும்போதும் அப்படியே. அந்த நிறுவனத்தின் முகவரிப் பெயர் பதிவிறக்கப் பொத்தானின் அருகில் உள்ளது.',
+        ],
+      },
+      {
+        id: 'accounts',
+        title: 'நீங்கள் கணக்கு தொடங்கினால்',
+        text: [
+          'கணக்கு விருப்பமானது. வீட்டில் விளையாடுபவர்களையும் அவர்களின் முன்னேற்றத்தையும் பல சாதனங்களில் ஒன்றாக வைத்திருக்க அது உதவுகிறது. கணக்குகள் தொடங்கப்படாத வரை, இணையதளமும் செயலியும் உள்நுழையும் வழியைக் காட்டாது; இந்தப் பகுதியில் சொல்லப்படும் எதுவும் நடக்காது.',
+          { head: 'நாங்கள் சேமிப்பவை' },
+          {
+            rows: [
+              ['உங்களை அடையாளம் காண', 'உங்கள் மின்னஞ்சல் முகவரி, நீங்கள் உள்நுழையும் வழி. கடவுச்சொல் கிடையாது.'],
+              [
+                'Google மூலம் உள்நுழைந்தால்',
+                'உங்கள் மின்னஞ்சல் முகவரி, பெயர், சுயவிவரப் படத்தின் இணைய முகவரி, உங்கள் Google கணக்கைக் குறிக்கும் ஓர் எண் ஆகியவற்றை Google எங்களுக்குத் தருகிறது. உங்கள் கடவுச்சொல், தொடர்புகள், Google கணக்கில் உள்ள வேறு எதுவும் எங்களுக்கு வருவதில்லை.',
+              ],
+              [
+                'நீங்கள் சொல்பவை',
+                'உள்ளிட்டால், உங்கள் பெயர், மொழி, நாடு; பயன்பாட்டு விவரங்களும் செய்திகளும் வேண்டுமா என்பது',
+              ],
+              [
+                'விளையாடுபவர்கள்',
+                'ஒவ்வொருவருக்கும் ஒரு புனைபெயர், ஒரு கதாபாத்திரம்; நீங்கள் தேர்ந்தெடுத்தால் வயதுப் பிரிவு. விளையாடுபவரின் பிறந்த நாளையோ மின்னஞ்சல் முகவரியையோ நாங்கள் கேட்பதே இல்லை.',
+              ],
+              [
+                'விளையாடியவை',
+                'ஒவ்வொருவரின் புள்ளிகள், முன்னேற்றம், சாதனைகள், அமைப்புகள்; விளையாட்டு, நேரம், கால அளவு, கடின நிலை, முடிவு ஆகியவற்றுடன் சுற்றுகளின் பட்டியல்',
+              ],
+              [
+                'உங்கள் சாதனங்கள்',
+                'நீங்கள் உள்நுழையும் ஒவ்வொரு செயலிக்கும் உலாவிக்கும்: அது தனக்காக உருவாக்கிய தற்செயலான எண்ணின் ஒருவழிக் குறியீடு, அதன் பெயரும் வகையும், செயலியின் பதிப்பு, முதலிலும் கடைசியிலும் பயன்படுத்திய நேரம்',
+              ],
+              [
+                'உங்கள் பாதுகாப்பிற்காக',
+                'உள்நுழைவுகள், வெளியேற்றப்பட்ட சாதனங்கள் போன்ற நிகழ்வுகள்; அவற்றை உங்கள் கணக்கில் நீங்களே படிக்கலாம். உள்நுழைவுக் குறியீடுகள், திரும்பப் படிக்க முடியாத வடிவில் மட்டுமே வைக்கப்படுகின்றன. தவறான பயன்பாட்டைத் தடுக்க, உங்கள் இணைய முகவரியின் ஒருவழிக் குறியீட்டைக் கொண்டு முயற்சிகளை சர்வர் எண்ணுகிறது; அதிகபட்சம் ஒரு நாள்.',
+              ],
+              [
+                'நாங்கள் சேர்ப்பவை',
+                'கணக்கு தொடங்கிய நேரம், அப்போதைய விதிமுறைகளின் பதிப்பு, உங்கள் திட்டம் (இலவசம்), தொடக்க வாடிக்கையாளர் போன்ற குழுக்கள்; ஒரு விளம்பர இணைப்பின் மூலம் வந்திருந்தால் அதன் பெயர்ச்சொல்',
+              ],
+            ],
+          },
+          'கேமராப் படங்கள், ஒலி, உடலின் புள்ளிகள், உங்கள் இருப்பிடம் ஆகியவற்றைக் கணக்குடன் ஒருபோதும் சேமிப்பதில்லை.',
+          { head: 'எதற்காகச் சேமிக்கிறோம்' },
+          'நீங்கள் கேட்ட கணக்கை நடத்தவும், அதைப் பாதுகாக்கவும், நீங்கள் எழுதும்போது உதவவும். குறியீடுகள், புதிய உள்நுழைவு பற்றிய தகவல் போன்ற கணக்கிற்குத் தேவையான மின்னஞ்சல்களை அனுப்புகிறோம். நீங்கள் ஒப்புக்கொண்டால் மட்டுமே செய்திகள் வரும்; உங்கள் கணக்கில் அவற்றை நிறுத்தலாம்.',
+          { head: 'இந்தச் சாதனத்தில்' },
+          'இணையதளத்தில் உள்நுழையும்போது, எங்கள் சர்வர் மட்டுமே படிக்கக்கூடிய இரண்டு குக்கீகள் வைக்கப்படுகின்றன. உங்களை உள்நுழைந்த நிலையில் வைத்திருப்பது மட்டுமே அவற்றின் வேலை; வருகை இல்லாமல் அதிகபட்சம் 30 நாட்கள் இருக்கும்; வெளியேறினால் நீங்கிவிடும். Google-ஐத் தேர்ந்தெடுத்தால், அந்த வருகையை இந்த உலாவியுடன் இணைக்க மூன்றாவது குக்கீ பத்து நிமிடங்கள் இருக்கும். மேலே சொன்ன தற்செயலான எண்ணையும், இங்கே யாரோ உள்நுழைந்தார் என்ற குறிப்பையும் உலாவி வைத்திருக்கும். இந்த இணையதளத்தின் தரவை உலாவியில் அழித்தால் இரண்டும் நீங்கிவிடும்.',
+          { head: 'எவ்வளவு காலம்' },
+          {
+            list: [
+              'கணக்கு, விளையாடுபவர்கள், அவர்களின் முன்னேற்றம்: அவற்றை நீங்கள் நீக்கும் வரை',
+              'சுற்றுகளின் பட்டியல்: கணக்கை நீக்கும் வரை. ஒரு விளையாடுபவரை மட்டும் நீக்கினால், யாருடையவை என்ற விவரம் இல்லாமல் சுற்றுகள் இருக்கும்',
+              'உள்நுழைவுகள்: பயன்படுத்தாவிட்டால் உலாவியில் 30 நாட்களிலும் செயலியில் 90 நாட்களிலும் முடியும்; எப்படியும் ஓர் ஆண்டில் முடியும். மீதமுள்ள விவரங்கள் 90 நாட்களுக்குப் பின் நீக்கப்படும்',
+              'உங்கள் கணக்கில் உள்ள பாதுகாப்பு நிகழ்வுகள்: 24 மாதங்கள்',
+              'உள்நுழைவுக் குறியீடுகள்: சில நிமிடங்கள் மட்டும், ஒரே ஒரு முறை செல்லும்; ஒரு நாளுக்குப் பின் நீக்கப்படும்',
+              'உங்கள் கணக்கைப் பற்றிய மின்னஞ்சல்களின் நகல்கள்: 90 நாட்கள்',
+            ],
+          },
+          { head: 'பார்க்க, திருத்த, எடுத்துச் செல்ல' },
+          'கணக்குப் பக்கத்தில் நீங்கள் சொன்னவற்றை மாற்றலாம்; உங்கள் கணக்கைப் பற்றி எங்களிடம் உள்ள அனைத்தையும் ஒரே கோப்பில் பதிவிறக்கலாம்.',
+          { head: 'நீக்குதல்' },
+          'செயலி உங்களிடம் இல்லாவிட்டாலும், இணையதளத்தில் நீங்களே கணக்கை நீக்கலாம். அதன் மின்னஞ்சல் முகவரிக்கு வரும் குறியீடு அது உங்களுடையது என்பதை உறுதி செய்கிறது. பின் கணக்கு, விளையாடுபவர்கள், அவர்களின் முன்னேற்றம், சுற்றுகள், சாதனங்கள், பாதுகாப்பு நிகழ்வுகள் அனைத்தும் உடனே நீக்கப்படும். கணக்கின் தற்செயலான எண், அது தொடங்கிய நாள், நீக்கப்பட்ட நேரம் ஆகியவற்றுடன் ஒரு குறிப்பு மட்டும் இருக்கும்; அதில் உங்கள் பெயரோ முகவரியோ இருக்காது. எங்கள் குழு அந்தக் கணக்கை நிறுத்தி வைத்தது போன்ற ஏதாவது செய்திருந்தால், அதே எண்ணுடன் எங்கள் பதிவேட்டில் 24 மாதங்கள் இருக்கும். நீக்கத்தை உறுதி செய்யும் மின்னஞ்சலின் எங்கள் நகல் 7 நாட்களுக்குள் நீக்கப்படும். ஹோஸ்டிங் நிறுவனத்தில் உள்ள முழு சர்வரின் காப்புப் பிரதிகளின் மேல், அதன் வழக்கமான காலத்திற்குப் பின் புதியவை எழுதப்படும்.',
+          { go: '/account/delete/', text: 'கணக்கை நீக்க', account: true },
+        ],
+      },
+      {
+        id: 'usage',
+        title: 'பயன்பாட்டு விவரங்கள், நீங்கள் ஒப்புக்கொண்டால் மட்டும்',
+        text: [
+          'பயன்பாட்டு விவரங்களை எங்களுக்கு அனுப்பலாமா என்று செயலி கேட்கும். நீங்கள் வேண்டாம் என்றாலோ பதில் சொல்லாவிட்டாலோ எதுவும் அனுப்பப்படாது. உங்கள் பதிலை எப்போது வேண்டுமானாலும் மாற்றலாம்.',
+          'செயலி திறக்கப்பட்டது, எந்த விளையாட்டு தொடங்கப்பட்டது, முடிக்கப்பட்டது அல்லது பாதியில் நிறுத்தப்பட்டது, எவ்வளவு நேரம், நிலைகள் உள்ள விளையாட்டுகளில் எந்தக் கடின நிலையில், கேமரா இயங்கியதா, விளையாட்டு எவ்வளவு சீராக ஓடியது, என்ன பிழை ஏற்பட்டது என்பவற்றை அவை சொல்கின்றன. சாதனத்தின் வகையும் செயலியின் பதிப்பும் உடன் வரும். பிழைகளைச் சரிசெய்யவும் மக்கள் விரும்பும் விளையாட்டுகளை அறியவும் அவை உதவுகின்றன. படங்கள், ஒலி, உடலின் புள்ளிகள், பெயர்கள், இடங்கள் அவற்றில் ஒருபோதும் இருக்காது.',
+          'உங்கள் கணக்கு அல்லது சாதனத்திற்குப் பதிலாக, அவற்றைத் திரும்ப அறிய முடியாத ஒரு குறியீட்டை வைக்கிறோம். 18 வயதிற்குக் கீழான வயதுப் பிரிவில் உள்ளவர் விளையாடினால் அந்தக் குறியீடும் இல்லை; நேரத்திற்குப் பதிலாக நாள் மட்டுமே வைக்கப்படும்.',
+          'தனித்தனி விவரங்களை 60 நாட்களுக்குப் பிறகும், எந்தக் குறியீடு எந்த நாளில் பயன்பாட்டில் இருந்தது என்ற பட்டியலை 400 நாட்களுக்குப் பிறகும் நீக்குகிறோம். யாரையும் கண்டறிய முடியாத தினசரிக் கூட்டுத்தொகைகள் மட்டும் இருக்கும். உங்கள் கணக்கில் ஒப்புதலைத் திரும்பப் பெற்றாலோ கணக்கை நீக்கினாலோ, ஏற்கனவே உள்ளவற்றிலிருந்து அதன் குறியீட்டை அகற்றுவோம்.',
+          'இந்த விவரங்களை நாங்களே, எங்கள் சொந்த சர்வரில் சேகரிக்கிறோம். வேறு எந்த நிறுவனத்திற்கும் அவை செல்வதில்லை.',
         ],
       },
       {
         id: 'providers',
         title: 'எங்களுக்காகச் செயல்படும் நிறுவனங்கள்',
         text: [
-          'இணையதளத்திற்கும் தரவுத்தளத்திற்கும் ஒரு ஹோஸ்டிங் நிறுவனம், அஞ்சலுக்கு ஒரு மின்னஞ்சல் சேவை, செயலிக்கு ஒரு கோப்புச் சேவை ஆகியவற்றைப் பயன்படுத்துகிறோம். அவற்றின் தற்போதைய பெயரையும் இடத்தையும் நீங்கள் கேட்டால் சொல்வோம். அவற்றில் சில, தகவல்களை இந்தியாவிற்கு வெளியே கையாளக்கூடும். அவற்றின் பணிக்குத் தேவையானதை மட்டுமே தருகிறோம்.',
+          'இணையதளத்திற்கும் தரவுத்தளத்திற்கும் ஒரு ஹோஸ்டிங் நிறுவனம், எங்கள் அஞ்சலுக்கும் உங்கள் கணக்கைப் பற்றிய மின்னஞ்சல்களுக்கும் ஒரு மின்னஞ்சல் சேவை, செயலிக்கு ஒரு கோப்புச் சேவை ஆகியவற்றைப் பயன்படுத்துகிறோம். அவற்றின் தற்போதைய பெயரையும் இடத்தையும் நீங்கள் கேட்டால் சொல்வோம். அவற்றில் சில, தகவல்களை இந்தியாவிற்கு வெளியே கையாளக்கூடும். அவற்றின் பணிக்குத் தேவையானதை மட்டுமே தருகிறோம்.',
+          'நீங்கள் Google மூலம் உள்நுழையத் தேர்ந்தெடுத்தால், அது Google LLC நிறுவனத்தின் விதிமுறைகளின்படி நடக்கும். நீங்கள் எங்களிடம் உள்நுழைவது அப்போது Google-க்குத் தெரியவரும். அதைத் தேர்ந்தெடுக்காவிட்டால், Google-இலிருந்து எதுவும் ஏற்றப்படாது.',
           'சட்டம் கட்டாயப்படுத்தும்போது மட்டுமே அரசு அமைப்புகளுக்குத் தகவல் தருவோம்.',
         ],
       },
@@ -273,9 +430,10 @@ export const privacy: Local<LegalText> = {
             ],
           },
           { head: 'ஐரோப்பிய ஒன்றியத்திலும் ஐக்கிய இராச்சியத்திலும்' },
-          'பொதுத் தரவுப் பாதுகாப்பு ஒழுங்குமுறை (GDPR) உங்களுக்குப் பொருந்தினால், உங்கள் தகவலின் நகலைப் பெறவும், அதன் பயன்பாட்டைக் கட்டுப்படுத்தவும், வழக்கமான மின்னணு வடிவில் பெறவும், பயன்பாட்டை எதிர்க்கவும் உங்களுக்கு உரிமை உண்டு. கோரிக்கைகளுக்கு உங்கள் ஒப்புதலும், நீங்கள் விலைப்புள்ளி கேட்கும்போது ஒப்பந்தத்திற்கு முந்தைய நடவடிக்கைகளும், சர்வர் பதிவுகளுக்கும் தவறான பயன்பாட்டைத் தடுப்பதற்கும் பாதுகாப்பான இணையதளம் என்ற எங்கள் நியாயமான தேவையும் அடிப்படை.',
+          'பொதுத் தரவுப் பாதுகாப்பு ஒழுங்குமுறை (GDPR) உங்களுக்குப் பொருந்தினால், உங்கள் தகவலின் நகலைப் பெறவும், அதன் பயன்பாட்டைக் கட்டுப்படுத்தவும், வழக்கமான மின்னணு வடிவில் பெறவும், பயன்பாட்டை எதிர்க்கவும் உங்களுக்கு உரிமை உண்டு. கோரிக்கைகள், பயன்பாட்டு விவரங்கள், செய்திகள் ஆகியவற்றுக்கு உங்கள் ஒப்புதலும், உங்கள் கணக்கிற்கு உங்களுடனான ஒப்பந்தமும், நீங்கள் விலைப்புள்ளி கேட்கும்போது ஒப்பந்தத்திற்கு முந்தைய நடவடிக்கைகளும், சர்வர் பதிவுகளுக்கும் தவறான பயன்பாட்டைத் தடுப்பதற்கும் பாதுகாப்பான இணையதளம் என்ற எங்கள் நியாயமான தேவையும் அடிப்படை.',
           { head: 'எப்படிக் கேட்பது' },
-          'உங்கள் சொந்தச் சொற்களில் எங்களுக்கு எழுதுங்கள். ஒரு மாதத்திற்குள் பதிலளிப்போம். கோரிக்கை உங்களிடமிருந்துதான் வருகிறது என்பதைக் காட்டும் ஒரு விவரத்தைக் கேட்கலாம். இதற்குக் கட்டணம் இல்லை.',
+          'கணக்கு இருந்தால், பெரும்பாலானவற்றைக் கணக்குப் பக்கத்தில் நீங்களே செய்யலாம்: பார்க்கலாம், திருத்தலாம், பதிவிறக்கலாம், நீக்கலாம்.',
+          'இல்லையென்றால் உங்கள் சொந்தச் சொற்களில் எங்களுக்கு எழுதுங்கள். ஒரு மாதத்திற்குள் பதிலளிப்போம். கோரிக்கை உங்களிடமிருந்துதான் வருகிறது என்பதைக் காட்டும் ஒரு விவரத்தைக் கேட்கலாம். இதற்குக் கட்டணம் இல்லை.',
         ],
       },
       {
@@ -283,7 +441,8 @@ export const privacy: Local<LegalText> = {
         title: 'குழந்தைகளும் இளையோரும்',
         text: [
           'தொடர்புப் படிவம் பெரியவர்களுக்கானது. நீங்கள் 18 வயதிற்குக் குறைவானவர் என்றால், பெற்றோரையோ ஆசிரியரையோ எழுதச் சொல்லுங்கள். நேரடி டெமோக்களைக் குழந்தைகள் பெற்றோர் அல்லது ஆசிரியருடன் சேர்ந்து பயன்படுத்த வேண்டும்.',
-          'குழந்தைகளைப் பற்றிய தகவலை நாங்கள் அறிந்தே சேமிப்பதில்லை. அப்படி ஏதாவது எங்களுக்கு வந்திருந்தால் தெரிவியுங்கள்; நீக்கிவிடுவோம்.',
+          'கணக்கைப் பெரியவர் தொடங்க வேண்டும். குழந்தைகளுக்குக் கணக்கு தேவையில்லை; அவர்கள் தொடங்கவும் கூடாது. கணக்கு இல்லாமல் விளையாடலாம், அல்லது பெற்றோர் அல்லது பாதுகாவலரின் கணக்கில் சேர்ந்து விளையாடலாம்; எதை உள்ளிடுவது என்பதை அவரே முடிவு செய்கிறார். அதற்குப் புனைபெயர் போதும்; குழந்தையின் முழுப் பெயரை உள்ளிட வேண்டாம்.',
+          'அப்படிச் சேர்க்கப்பட்டவர்களைத் தவிர, குழந்தைகளைப் பற்றிய தகவலை நாங்கள் அறிந்தே சேமிப்பதில்லை. ஒரு குழந்தை தொடங்கிய கணக்கு போன்ற வேறு ஏதாவது எங்களுக்கு வந்திருந்தால் தெரிவியுங்கள்; நீக்கிவிடுவோம்.',
         ],
       },
       {

@@ -11,6 +11,9 @@ final class Pages
     {
         $id = (int) (is_scalar($q['id'] ?? null) ? $q['id'] : 0);
         $n = max(1, (int) (is_scalar($q['n'] ?? null) ? $q['n'] : 1));
+        if ($part = Admin::partOf('PAGES', $p)) {
+            return $part::data($p, $q, $user);
+        }
         return match ($p) {
             'overview' => self::overview($q, $user),
             'leads' => self::leads($q, $user, $n),
@@ -19,7 +22,7 @@ final class Pages
             'demo' => ['demo' => Demos::find($id, $user), 'people' => self::people()],
             'quotes' => self::quotes($user, $n),
             'quote', 'quote-print' => ['quote' => Quotes::find($id, $user)],
-            'mails' => self::mails($q, $n),
+            'mails' => ['names' => Admin::seesCustomers($user)] + self::mails($q, $n),
             'top10' => self::top10($q),
             'people' => ['list' => Db::rows('SELECT * FROM users ORDER BY active DESC, name')],
             'settings' => ['tab' => isset(SettingsForm::TABS[$q['tab'] ?? '']) ? $q['tab'] : 'brand'],
@@ -70,7 +73,32 @@ final class Pages
             'spam' => Auth::may($user, 'all') ? (int) Db::value('SELECT COUNT(*) FROM enquiries WHERE spam = 1') : 0,
             'mailProblems' => Auth::may($user, 'mails') ? (int) Db::value("SELECT COUNT(*) FROM mails WHERE state = 'failed'") : 0,
             'hints' => Auth::may($user, 'settings') ? self::hints() : [],
+            'about' => self::about($user),
         ];
+    }
+
+    /**
+     * Two things that have no page of their own: where to look for them. Only what this person may open.
+     * @param array<string,mixed> $user @return array<string,list<array{0:string,1:string,2:string}>> what => words, link, what is there
+     */
+    private static function about(array $user): array
+    {
+        $may = static fn(array $list): array => array_values(array_map(
+            static fn(array $l): array => array_slice($l, 1),
+            array_filter($list, static fn(array $l): bool => $l[0] === '' || Auth::may($user, $l[0])),
+        ));
+        $out = [
+            'Security' => $may([
+                ['', 'Your account', View::link('account'), 'your second step and where you are signed in'],
+                ['people', 'People', View::link('people'), 'who has access, and as what'],
+                ['audit', 'Activity', View::link('audit'), 'who did what'],
+            ]),
+            'App versions' => $may([
+                ['figures', 'Figures', View::link('figures') . '#versions', 'which ones are in use'],
+                ['app-settings', 'App settings', View::link('app-settings'), 'the lowest one that may be used'],
+            ]),
+        ];
+        return array_filter($out);
     }
 
     /** What an owner still has to set. @return list<array{0:string,1:string}> words, link */
@@ -79,6 +107,15 @@ final class Pages
         $out = [];
         if (Actions::mayRepair()) {
             $out[] = ['The setup key is still in config.php on the server. Empty it.', ''];
+        }
+        if (Config::get('allow_http') && !preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/iD', (string) ($_SERVER['HTTP_HOST'] ?? ''))) {
+            $out[] = ['allow_http is on in config.php. It is only for your own computer: here it lets sign-ins travel openly. Set it to false.', ''];
+        }
+        if (($n = Log::today()) > 0) {
+            $out[] = [($n === 1 ? 'An error was' : "$n errors were") . ' written down on the server today. The hosting\'s error log says what it was: lines that begin with [site].', ''];
+        }
+        if (!Config::get('accounts.two_step', true)) {
+            $out[] = ['two_step is off in config.php: a password alone opens the customers\' data. Set it to true.', ''];
         }
         if (Config::get('mail.how', 'off') === 'off') {
             $out[] = ['E-mail is switched off in config.php: nobody is told about a new enquiry.', ''];

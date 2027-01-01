@@ -1,0 +1,230 @@
+name: Accounts
+
+# The account platform for real: the server on every sort of database it has to run on, the website, the app and the
+# dashboard together with a database, mail in files and a Google that only pretends, pictures of every screen, and
+# whether the app got slower. Nothing here goes online, and no secret is used: what looks like a password is made up
+# for a database that lives a few minutes.
+on:
+  pull_request:
+    paths:
+      - 'apps/server/**'
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'config/**'
+      - 'website/**'
+      - 'tests/accounts/**'
+      - 'tests/e2e/helpers/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/accounts.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: accounts-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TEST_DB_NAME: site_test
+  TEST_DB_USER: site
+  TEST_DB_PASSWORD: site
+
+jobs:
+  server:
+    name: Server, ${{ matrix.db }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { db: 'mysql:5.7', php: of the computer }
+          - { db: 'mysql:8.0', php: of the computer }
+          - { db: 'mariadb:10.3', php: of the computer }
+          # The version of the owner's hosting.
+          - { db: 'mysql:5.7', php: '8.2' }
+          - { db: 'mysql:8.0', php: '8.2' }
+    services:
+      db:
+        image: ${{ matrix.db }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: site_test
+          MYSQL_USER: site
+          MYSQL_PASSWORD: site
+        ports: ['3306:3306']
+        # Over the network: while it sets itself up, it answers on its socket only.
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -usite -psite"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Tests with this computer's own PHP
+        if: matrix.php != '8.2'
+        run: php website/server/tests/run.php
+      - name: Tests with PHP 8.2
+        if: matrix.php == '8.2'
+        run: |
+          docker run --rm --init --network host -e TEST_DB_NAME -e TEST_DB_USER -e TEST_DB_PASSWORD \
+            -v "$PWD:/site:ro" -w /site php:8.2-cli \
+            sh -c 'docker-php-ext-install -j4 pdo_mysql >/tmp/ext.log 2>&1 || { cat /tmp/ext.log; exit 1; }; php website/server/tests/run.php'
+
+  website:
+    name: Website ${{ matrix.part }} of 3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:assets
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        working-directory: website
+      - run: npx playwright test --shard=${{ matrix.part }}/3
+        working-directory: website
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: website-test-results-${{ matrix.part }}
+          path: website/test-results
+          retention-days: 7
+
+  together:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Whole path, id: whole, run: --project=whole }
+          - { name: 'Whole path, team', id: team, run: --project=team }
+          - { name: 'Pictures, app 1', id: app-1, run: --project=pictures-app --shard=1/3 }
+          - { name: 'Pictures, app 2', id: app-2, run: --project=pictures-app --shard=2/3 }
+          - { name: 'Pictures, app 3', id: app-3, run: --project=pictures-app --shard=3/3 }
+          - { name: 'Pictures, website', id: website, run: --project=pictures-website }
+          - { name: 'Pictures, dashboard', id: dashboard, run: --project=pictures-dashboard }
+    services:
+      db:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: site_test
+          MYSQL_USER: site
+          MYSQL_PASSWORD: site
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -usite -psite"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:assets
+      - run: npx playwright install --with-deps chromium
+      - name: The website, and the app with this test server's address
+        run: node tests/accounts/build.mjs
+      - name: Nothing of the tests goes onto the hosting
+        if: matrix.id == 'whole'
+        run: |
+          node website/server/bin/package.mjs "$RUNNER_TEMP/pack"
+          found=$(find "$RUNNER_TEMP/pack" -name 'dev-*' -o -name '*google-server*' -o -name '*mail-server*' -o -path '*/tests/*'
+            grep -rlE 'localhost:42[89]0|only pretends' "$RUNNER_TEMP/pack" || true)
+          if [ -n "$found" ]; then echo "::error::On the hosting: $found"; exit 1; fi
+      - name: Browser
+        run: npx playwright test -c tests/accounts --workers=2 ${{ matrix.run }}
+      - uses: actions/upload-artifact@v5
+        if: always() && startsWith(matrix.name, 'Pictures')
+        with:
+          name: pictures-${{ matrix.id }}
+          path: reports/accounts/pictures
+          retention-days: 1
+      # The same ones small, several on a sheet: to look through them without half a gigabyte.
+      - name: Small sheets
+        if: always() && startsWith(matrix.name, 'Pictures')
+        run: node tests/accounts/sheets.mjs
+      - uses: actions/upload-artifact@v5
+        if: always() && startsWith(matrix.name, 'Pictures')
+        with:
+          name: small-${{ matrix.id }}
+          path: reports/accounts/pictures-small
+          retention-days: 1
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: accounts-test-results-${{ matrix.id }}
+          path: |
+            reports/accounts/results
+            reports/accounts/server/servers.log
+          retention-days: 7
+
+  pictures:
+    name: All pictures together
+    needs: together
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/upload-artifact/merge@v5
+        with:
+          name: accounts-pictures
+          pattern: pictures-*
+          delete-merged: true
+          retention-days: 14
+      - uses: actions/upload-artifact/merge@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: accounts-pictures-small
+          pattern: small-*
+          delete-merged: true
+          retention-days: 14
+
+  speed:
+    name: Speed, before and now
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: before
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install both
+        run: for d in before .; do (cd "$d" && npm ci && npm run setup:assets); done
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/perf-accounts.mjs --base before --branch . --out reports/speed --runs 5
+      - if: always()
+        name: The table, here and in the summary
+        run: if [ -f reports/speed/speed.md ]; then tee -a "$GITHUB_STEP_SUMMARY" < reports/speed/speed.md; fi
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: accounts-speed
+          path: reports/speed
+          retention-days: 14

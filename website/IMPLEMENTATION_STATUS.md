@@ -38,11 +38,12 @@ what nobody has tried is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 | Registering as a partner                                     | Through the enquiry form with its own kind; no accounts         |
 | More content for other countries                             | One page with what is open; no country offers yet               |
 | Clips of real players                                        | The place is ready (`settings.clips`); needs clips with consent |
+| Customer accounts on the website                             | Built, hidden until the server opens them; not tried for real   |
 
 ## Later (P2)
 
-Prepared by keeping enquiries, settings and texts apart from the pages, but **not built**: customer accounts,
-licences, activating devices, subscriptions, online payment, remote management, analytics, distributor portal,
+Prepared by keeping enquiries, settings and texts apart from the pages, but **not built**: licences,
+activating devices, subscriptions, online payment, remote management, distributor portal,
 content marketplace, more languages.
 
 ## Waits for the owner

@@ -30,7 +30,7 @@ h1 {
 }
 .line {
   display: grid;
-  grid-template-columns: minmax(8rem, 0.62fr) 1fr;
+  grid-template-columns: var(--line-columns, minmax(8rem, 0.62fr) 1fr);
   align-items: center;
   gap: 0.25rem 1rem;
 }
@@ -54,7 +54,7 @@ h1 {
   background: rgb(255 255 255 / 0.12);
   border: 0;
   border-radius: 999px;
-  outline: 3px solid transparent;
+  outline: var(--ring, 3px) solid transparent;
   outline-offset: 3px;
 }
 .done,

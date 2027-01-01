@@ -164,6 +164,10 @@ public values:
 null for the drawn mark. An empty text means "not set" and leaves the baked value. If the server
 does not answer, the page keeps the baked values and says nothing.
 
+`"accounts": {"on": true}` stands in the answer only when `accounts.on` is set in the server's `config.php`. It is the one
+thing that opens accounts on the website: a built page never does, also not with settings exported from the dashboard. Until
+then no page has a way to sign in and nothing is asked of `/api/v1` (`settings.accounts.on`, `heard` in `src/settings.ts`).
+
 ## 2b. The version of the app: `GET /api/app`
 
 `{"build":1798738307,"size":47473705,"version":"1.4"}`, or all `null` when it cannot be read. `build` is the time at which the
@@ -202,6 +206,8 @@ GET  /api/top10?week=3&how=moves                                     200 [ {"nam
 | ----------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `/`, `/solutions/...`, `/experiences/...`, `/technology/`, `/business/...`, `/about/` ... | prerendered pages; Tamil under `/ta/`               |
 | `/api/...`                                                                                | the server, `Cache-Control: no-store`               |
+| `/account/`                                                                               | the customer's account; `noindex`, links to it only while accounts are on |
+| `/account/delete/`                                                                        | deleting an account without the app; can be found by search engines |
 | `/admin/`                                                                                 | the dashboard, `noindex`, no link to it on the site |
 
 On the hosting: what is in `website/dist` and `website/server/public` goes into the public folder;

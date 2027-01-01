@@ -56,4 +56,6 @@ export const site: SiteSettings = {
    * for a child, a parent. Empty: recordings of the games themselves.
    */
   clips: [],
+  /** Stays off here: `accounts.on` in the server's config.php opens accounts on the website. */
+  accounts: { on: false },
 };

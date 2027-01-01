@@ -1,0 +1,10 @@
+DROP TABLE app_config;
+DROP TABLE grants;
+DROP TABLE cohort_members;
+DROP TABLE cohorts;
+DROP TABLE subscriptions;
+DROP TABLE customer_plans;
+DROP TABLE plan_features;
+DROP TABLE plan_games;
+DROP TABLE plans;
+DROP TABLE games;

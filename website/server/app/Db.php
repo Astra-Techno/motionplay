@@ -127,7 +127,8 @@ final class Db
     }
 
     /**
-     * All of it or nothing.
+     * All of it or nothing. Two that wait for each other: the database stops one of them, which has changed
+     * nothing then and simply starts again.
      * @template T
      * @param callable():T $work
      * @return T
@@ -138,16 +139,21 @@ final class Db
         if ($pdo->inTransaction()) {
             return $work();
         }
-        $pdo->beginTransaction();
-        try {
-            $out = $work();
-            $pdo->commit();
-            return $out;
-        } catch (\Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+        for ($try = 1;; $try++) {
+            $pdo->beginTransaction();
+            try {
+                $out = $work();
+                $pdo->commit();
+                return $out;
+            } catch (\Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                if ($try >= 4 || !$e instanceof PDOException || ($e->errorInfo[1] ?? 0) !== 1213) {
+                    throw $e;
+                }
+                usleep(random_int(2_000, 20_000) * $try);
             }
-            throw $e;
         }
     }
 

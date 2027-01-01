@@ -25,10 +25,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  browser:
-    name: Browser tests
+  # All of them one after the other took 37 minutes; the parts are about the same length.
+  browser-part:
+    name: Browser tests, part ${{ matrix.part }} of 3
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -39,10 +44,22 @@ jobs:
       - run: npm run setup:assets
       - run: npx playwright install --with-deps chromium
       # The runner has no graphics card, so one test at a time.
-      - run: npx playwright test --workers=1
+      - run: npx playwright test --workers=1 --shard=${{ matrix.part }}/3
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.part }}
           path: test-results
           retention-days: 7
+
+  # One answer for all parts, under the name that the check has always had.
+  browser:
+    name: Browser tests
+    needs: browser-part
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.browser-part.result }}

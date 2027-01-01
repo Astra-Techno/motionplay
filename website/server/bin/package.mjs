@@ -29,17 +29,21 @@ for (const one of await readdir(path.join(server, 'public')))
     force: false,
     errorOnExist: true,
   });
-for (const part of ['app', 'migrations', 'bin', 'config.sample.php', 'README.md'])
+for (const part of ['app', 'migrations', 'bin', 'config.sample.php', '.env.example', 'README.md'])
   await cp(path.join(server, part), path.join(own, part), {
     recursive: true,
-    filter: (f) => !f.endsWith('package.mjs'),
+    // What only a developer needs stays here.
+    filter: (f) => !/(package\.mjs|dev-[a-z]+\.php)$/.test(f),
   });
 await mkdir(path.join(own, 'contracts'), { recursive: true });
-for (const one of ['enquiry.json', 'app.json'])
-  await cp(path.join(website, 'contracts', one), path.join(own, 'contracts', one));
+for (const one of await readdir(path.join(website, 'contracts')))
+  if (one.endsWith('.json'))
+    await cp(path.join(website, 'contracts', one), path.join(own, 'contracts', one));
 await writeFile(path.join(own, '.htaccess'), await readFile(path.join(server, 'app/.htaccess')));
 
 const all = await readdir(out, { recursive: true });
-const secret = all.filter((f) => /(^|\/)(config\.php|\.env)$/.test(f));
+const secret = all.filter(
+  (f) => /(^|\/)(config\.php|\.env(\..+)?|.+\.(pem|key))$/.test(f) && !/(^|\/)\.env\.example$/.test(f),
+);
 if (secret.length) throw new Error('A private settings file got in: ' + secret.join(', '));
 console.log(`${all.length} files and folders in ${out}`);

@@ -13,8 +13,8 @@ final class Labels
     public const OPEN = ['new', 'contacted', 'qualified', 'demo', 'quoted', 'negotiation'];
     public const ROLES = ['owner' => 'Owner', 'manager' => 'Manager', 'agent' => 'Team member'];
     public const ROLE_HELP = [
-        'owner' => 'everything, also people and settings',
-        'manager' => 'all enquiries, demos and quotations, and the export',
+        'owner' => 'everything, also people, settings, customers and games',
+        'manager' => 'all enquiries, demos and quotations, the export, and the figures',
         'agent' => 'only the enquiries given to them',
     ];
     private const KINDS = [

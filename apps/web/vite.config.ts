@@ -100,8 +100,38 @@ function requireTrackingAssets(): Plugin {
   };
 }
 
+/**
+ * Build only: a build that was given another account server (VITE_ACCOUNTS_API) writes the address
+ * down, because apps/server has to allow exactly that one in its content security policy. Every other
+ * build has no such file, and the server reads config/accounts.json as before.
+ */
+function noteAccountsAddress(): Plugin {
+  let api = '';
+  return {
+    name: 'mp-note-accounts-address',
+    apply: 'build',
+    configResolved(config) {
+      api = String(config.env['VITE_ACCOUNTS_API'] ?? '');
+    },
+    generateBundle() {
+      if (api)
+        this.emitFile({
+          type: 'asset',
+          fileName: 'accounts-address.json',
+          source: JSON.stringify({ api }),
+        });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [devPairing(), servePublicWasmRaw(), requireTrackingAssets(), vue()],
+  plugins: [
+    devPairing(),
+    servePublicWasmRaw(),
+    requireTrackingAssets(),
+    noteAccountsAddress(),
+    vue(),
+  ],
   resolve: {
     alias: {
       '@mp/motion-core': fileURLToPath(new URL('../../packages/motion-core/src', import.meta.url)),

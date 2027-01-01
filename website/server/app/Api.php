@@ -13,6 +13,10 @@ final class Api
         header('X-Content-Type-Options: nosniff');
         header('Cache-Control: no-store');
         header('Referrer-Policy: no-referrer');
+        if (str_starts_with($path, 'v1/')) {
+            V1\Router::answer(substr($path, 3));
+            return;
+        }
         $after = false;
         try {
             $method = Request::method();

@@ -1,0 +1,69 @@
+/* Shared by the parts of the account page and the deletion page. Everything stands on a light ground. */
+.account-area .form {
+  display: grid;
+  gap: 20px;
+  justify-items: start;
+  width: 100%;
+  max-width: 520px;
+}
+.account-area .form > .field {
+  width: 100%;
+}
+.account-area .field .small,
+.account-area .field .fault {
+  font-weight: 400;
+}
+.account-area .fault {
+  color: var(--bad);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+/* Busy, but still there for the keyboard: a button that is switched off would lose its place. */
+.account-area [aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+/* Small buttons beside a line, still large enough for a finger. */
+.account-area .link {
+  min-height: 44px;
+}
+.account-area .quiet-link {
+  font-weight: 500;
+}
+.account-area a.link {
+  display: inline-flex;
+  align-items: center;
+}
+/* A tick with its words: the whole line can be pressed. */
+.account-area .tick {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  min-height: 44px;
+  padding-block: 10px;
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.account-area .danger {
+  background: var(--bad);
+}
+.account-area .danger:hover {
+  background: #a31f1f;
+}
+.account-area .rules > li {
+  display: grid;
+  gap: 4px;
+}
+.account-area .ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  align-items: center;
+}
+/* A heading or question that gets the focus so that it is read out: nothing there can be pressed. */
+.account-area [tabindex='-1']:focus-visible {
+  outline: 0;
+}
