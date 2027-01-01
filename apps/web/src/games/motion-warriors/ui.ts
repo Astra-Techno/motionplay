@@ -120,9 +120,32 @@ const defaults = (): WarriorUiState => ({
 
 export const ui = reactive<WarriorUiState>(defaults());
 
+/**
+ * Write a patch, skipping fields that already hold the value. Cue, combo
+ * and subtitle are single scalar fields on this one reactive object —
+ * there are no per-popup objects to pool — so the allocation/reactivity
+ * win is here: repeating the same cue or message never re-triggers the
+ * HUD, and callers may write defensively every frame.
+ */
 export function setUi(patch: Partial<WarriorUiState>): void {
-  Object.assign(ui, patch);
+  for (const key of Object.keys(patch) as (keyof WarriorUiState)[]) {
+    const value = patch[key];
+    if (ui[key] !== value) (ui as Record<string, unknown>)[key] = value;
+  }
 }
+
+/** Screens with TV-remote rows; during fight/training the arrows are the game's. */
+const MENU_SCREENS: ReadonlySet<Screen> = new Set([
+  'attract',
+  'home',
+  'select',
+  'tutorial',
+  'pause',
+  'results',
+  'settings',
+]);
+
+export const isMenuScreen = (screen: Screen): boolean => MENU_SCREENS.has(screen);
 
 /**
  * Back to defaults. The action handler and exhibition flag survive: they are
@@ -169,7 +192,6 @@ export const strings = {
   difficulty: { en: 'Difficulty', ta: 'கடின நிலை' },
   beginFight: { en: 'Begin Fight', ta: 'சண்டையைத் தொடங்கு' },
   home: { en: 'Home', ta: 'முகப்பு' },
-  back: { en: 'Back', ta: 'பின்செல்' },
   done: { en: 'Done', ta: 'முடிந்தது' },
   power: { en: 'Power', ta: 'சக்தி' },
   speed: { en: 'Speed', ta: 'வேகம்' },

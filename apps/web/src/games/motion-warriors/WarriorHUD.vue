@@ -4,8 +4,18 @@
  * and reports every press through ui.onAction. Absolute choices are also
  * applied to `ui` at once so controls answer instantly; game.ts writing the
  * same absolute value back is a no-op.
+ *
+ * Optimisations: this file is a lazy chunk (defineAsyncComponent in
+ * game.ts); only the current screen is mounted (v-if chain); cue, combo
+ * and subtitle are single reused DOM nodes, never per-popup objects;
+ * render helpers return cached/frozen arrays (pips, tutorial dots, stat
+ * rows, blank fighter states) instead of allocating per render; fight
+ * bars animate with transform scaleX (compositor-only, no layout); the
+ * round-clock ticker runs only on fight/pause screens. Career/training
+ * are sections of this one SFC — splitting them into lazy panels needs
+ * new component files, so the whole HUD is the lazy unit instead.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRemoteRows, vFitScreen } from '@mp/game-kit';
 import {
   ARENAS,
@@ -20,6 +30,7 @@ import {
   GESTURE_ORDER,
   difficultyNames,
   gestureNames,
+  isMenuScreen,
   modeNames,
   text,
   ui,
@@ -70,39 +81,53 @@ function resetProgress(): void {
 }
 
 // ---- Fight bars. Before the first match state arrives the bars sit full.
-const blank = (id: FighterState['id']): FighterState => ({
-  id,
-  health: 100,
-  stamina: 100,
-  guardMeter: 100,
-  special: 0,
-  action: 'idle',
-  actionUntilMs: 0,
-  lastAttackMs: 0,
-  roundsWon: 0,
-  hitsLanded: 0,
-  hitsBlocked: 0,
-  perfectDodges: 0,
-  combo: 0,
-  bestCombo: 0,
-});
+// Blank states are shared frozen constants, not rebuilt per render.
+const blankState = (id: FighterState['id']): FighterState =>
+  Object.freeze({
+    id,
+    health: 100,
+    stamina: 100,
+    guardMeter: 100,
+    special: 0,
+    action: 'idle' as const,
+    actionUntilMs: 0,
+    lastAttackMs: 0,
+    roundsWon: 0,
+    hitsLanded: 0,
+    hitsBlocked: 0,
+    perfectDodges: 0,
+    combo: 0,
+    bestCombo: 0,
+  });
+const BLANK: Readonly<Record<FighterState['id'], FighterState>> = {
+  agni: blankState('agni'),
+  cyber: blankState('cyber'),
+  titan: blankState('titan'),
+};
 const sides = computed(() => [
   {
     key: 'player' as const,
     def: playerDef.value,
-    state: ui.match?.player ?? blank(ui.playerFighter),
+    state: ui.match?.player ?? BLANK[ui.playerFighter],
     flip: false,
   },
   {
     key: 'rival' as const,
     def: rivalDef.value,
-    state: ui.match?.rival ?? blank(ui.rivalFighter),
+    state: ui.match?.rival ?? BLANK[ui.rivalFighter],
     flip: true,
   },
 ]);
-const pct = (v: number) => `${Math.max(0, Math.min(100, v))}%`;
+/** Bar fill as a scaleX fraction: transform-only, no layout per update. */
+const frac = (v: number) => Math.max(0, Math.min(100, v)) / 100;
 const healthTone = (v: number) => (v > 50 ? 'good' : v > 25 ? 'warn' : 'bad');
-const pips = (won: number) => Array.from({ length: Math.max(2, won) }, (_, i) => i < won);
+/** Round pips for 0/1/2 wins (best of three), precomputed and frozen. */
+const PIPS: readonly (readonly boolean[])[] = [
+  Object.freeze([false, false]),
+  Object.freeze([true, false]),
+  Object.freeze([true, true]),
+];
+const pips = (won: number): readonly boolean[] => PIPS[Math.max(0, Math.min(2, won))] ?? PIPS[0]!;
 const comboShown = computed(() => Math.max(ui.combo, ui.match?.player.combo ?? 0));
 
 /**
@@ -112,29 +137,44 @@ const comboShown = computed(() => Math.max(ui.combo, ui.match?.player.combo ?? 0
  */
 const nowMs = ref(0);
 let ticker: ReturnType<typeof setInterval> | undefined;
-onMounted(() => {
-  ticker = setInterval(() => {
-    if (ui.screen === 'fight' || ui.screen === 'pause') nowMs.value = performance.now();
-  }, 200);
-});
+// The ticker exists only while a round clock is on screen.
+watch(
+  () => ui.screen,
+  (screen) => {
+    const wanted = screen === 'fight' || screen === 'pause';
+    if (wanted && ticker === undefined) {
+      nowMs.value = performance.now();
+      ticker = setInterval(() => (nowMs.value = performance.now()), 200);
+    } else if (!wanted && ticker !== undefined) {
+      clearInterval(ticker);
+      ticker = undefined;
+    }
+  },
+  { immediate: true },
+);
 onBeforeUnmount(() => clearInterval(ticker));
 const secondsLeft = computed(() => {
   const end = ui.match?.roundEndsAtMs;
   if (end === undefined) return null;
   void nowMs.value; // re-read as the ticker runs
-  const candidates = [end - performance.now(), end - Date.now(), end];
-  const remaining = candidates.find((ms) => ms >= 0 && ms <= 180_000);
-  return remaining === undefined ? 0 : Math.ceil(remaining / 1000);
+  const plausible = (ms: number) => ms >= 0 && ms <= 180_000;
+  const byMono = end - performance.now();
+  if (plausible(byMono)) return Math.ceil(byMono / 1000);
+  const byWall = end - Date.now();
+  if (plausible(byWall)) return Math.ceil(byWall / 1000);
+  return plausible(end) ? Math.ceil(end / 1000) : 0;
 });
 
 // ---- Results, derived from the final match state.
 const results = computed(() => {
   const m = ui.match;
   const p = m?.player;
-  const attempts = m
-    ? m.events.filter((e) => e.side === 'player' && (e.kind === 'attack' || e.kind === 'power'))
-        .length
-    : 0;
+  let attempts = 0;
+  if (m) {
+    for (const e of m.events) {
+      if (e.side === 'player' && (e.kind === 'attack' || e.kind === 'power')) attempts += 1;
+    }
+  }
   const hits = p?.hitsLanded ?? 0;
   const defence = (p?.hitsBlocked ?? 0) + (p?.perfectDodges ?? 0);
   return {
@@ -165,24 +205,43 @@ const arrows: Readonly<Record<GestureKind, string>> = {
   charge: '⇑',
   power: '★',
 };
-const tutorialDots = computed(() =>
-  GESTURE_ORDER.map(
-    (_, i) => i === Math.max(0, Math.min(GESTURE_ORDER.length - 1, ui.tutorialStep)),
-  ),
+/** One frozen dot row per tutorial step, built once. */
+const TUTORIAL_DOTS: readonly (readonly boolean[])[] = GESTURE_ORDER.map((_, step) =>
+  Object.freeze(GESTURE_ORDER.map((_, i) => i === step)),
 );
-const statRows = (f: FighterDefinition) => [
-  { label: t('power'), value: f.power },
-  { label: t('speed'), value: f.speed },
-  { label: t('health'), value: f.health },
-  { label: t('defence'), value: f.defence },
-];
+const tutorialDots = computed(
+  () =>
+    TUTORIAL_DOTS[Math.max(0, Math.min(GESTURE_ORDER.length - 1, ui.tutorialStep))] ??
+    TUTORIAL_DOTS[0]!,
+);
+/** Stat rows cached per fighter + language; select screen re-renders often. */
+const statCache = new Map<string, readonly { label: string; value: number }[]>();
+const statRows = (f: FighterDefinition) => {
+  const key = `${f.id}:${lang.value}`;
+  const cached = statCache.get(key);
+  if (cached) return cached;
+  const rows = Object.freeze([
+    { label: t('power'), value: f.power },
+    { label: t('speed'), value: f.speed },
+    { label: t('health'), value: f.health },
+    { label: t('defence'), value: f.defence },
+  ]);
+  statCache.set(key, rows);
+  return rows;
+};
+
+/** Settings rows, hoisted out of the template so renders allocate nothing. */
+const TOGGLE_KEYS = ['seated', 'reducedFlash', 'reducedMotion'] as const;
+const VOLUME_ROWS = [
+  { key: 'musicVolume', label: 'music' },
+  { key: 'sfxVolume', label: 'soundEffects' },
+  { key: 'voiceVolume', label: 'voice' },
+] as const;
 
 // ---- TV remote: rows of real buttons on menu screens. During a fight or
 // training the arrows belong to the game, so the remote stays out.
 const root = ref<HTMLElement | null>(null);
-const menuScreen = computed(() =>
-  ['attract', 'home', 'select', 'tutorial', 'pause', 'results', 'settings'].includes(ui.screen),
-);
+const menuScreen = computed(() => isMenuScreen(ui.screen));
 const remote = useRemoteRows(root, {
   active: () => menuScreen.value,
   // OK with nothing focused presses the main button; useRemoteRows takes the
@@ -436,21 +495,21 @@ watch(
           >
             <i
               :class="healthTone(side.state.health)"
-              :style="{ width: pct(side.state.health) }"
+              :style="{ transform: `scaleX(${frac(side.state.health)})` }"
             ></i>
           </div>
           <div class="bar stamina" :aria-label="t('stamina')">
-            <i :style="{ width: pct(side.state.stamina) }"></i>
+            <i :style="{ transform: `scaleX(${frac(side.state.stamina)})` }"></i>
           </div>
           <div class="bar guard" :aria-label="t('guardMeter')">
-            <i :style="{ width: pct(side.state.guardMeter) }"></i>
+            <i :style="{ transform: `scaleX(${frac(side.state.guardMeter)})` }"></i>
           </div>
           <div
             class="bar special"
             :class="{ full: side.state.special >= 100 }"
             :aria-label="t('special')"
           >
-            <i :style="{ width: pct(side.state.special) }"></i>
+            <i :style="{ transform: `scaleX(${frac(side.state.special)})` }"></i>
           </div>
           <p class="meter-labels">
             <span>{{ t('stamina') }}</span><span>{{ t('guardMeter') }}</span
@@ -618,12 +677,7 @@ watch(
               </button>
             </span>
           </div>
-          <div
-            v-for="key in ['seated', 'reducedFlash', 'reducedMotion'] as const"
-            :key="key"
-            class="setting"
-            data-row
-          >
+          <div v-for="key in TOGGLE_KEYS" :key="key" class="setting" data-row>
             <span>{{ t(key) }}</span>
             <button
               type="button"
@@ -636,16 +690,7 @@ watch(
               {{ ui[key] ? t('on') : t('off') }}
             </button>
           </div>
-          <div
-            v-for="row in [
-              { key: 'musicVolume', label: 'music' },
-              { key: 'sfxVolume', label: 'soundEffects' },
-              { key: 'voiceVolume', label: 'voice' },
-            ] as const"
-            :key="row.key"
-            class="setting"
-            data-row
-          >
+          <div v-for="row in VOLUME_ROWS" :key="row.key" class="setting" data-row>
             <label :for="'mw-' + row.key">{{ t(row.label) }}</label>
             <span class="slider">
               <input
@@ -1247,12 +1292,15 @@ input:focus-visible {
 }
 .bar i {
   display: block;
+  width: 100%;
   height: 100%;
   border-radius: 999px;
-  transition: width 0.35s ease-out;
+  /* Fill is transform scaleX (see frac()): compositor-only updates. */
+  transform-origin: left center;
+  transition: transform 0.35s ease-out;
 }
 .side.flip .bar i {
-  margin-left: auto;
+  transform-origin: right center;
 }
 .bar.health i.good {
   background: linear-gradient(90deg, #2e9e5b, #57d977);

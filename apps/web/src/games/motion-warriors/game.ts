@@ -7,20 +7,25 @@
  * training, settings) in the overlay before and between kit rounds; one
  * kit round is one best-of-three match (or one training session). Camera
  * video never leaves the device; only gestures reach the combat sim.
+ *
+ * Optimisations owned by this shell (docs/optimisations.md): the HUD, the
+ * procedural arena/fighters/effects modules and the audio synth are
+ * lazy-loaded chunks (dynamic import), so the game chunk itself is the
+ * small coordinator; the pure sim (combat/AI/gestures/career/save/i18n)
+ * stays static because setup needs it immediately. The frame loop is
+ * allocation-free in its hot paths (double-buffered gesture frame, pooled
+ * effect vectors, index-walked combat events, throttled HUD sync), music
+ * is the kit band playing synthesised per-arena loops, and a quality-tier
+ * change that crosses the low-detail boundary rebuilds the scene dressing
+ * at the new detail when a menu screen is showing. No Math.random:
+ * gameplay randomness is the kit's seeded `game.random`.
  */
-import {
-  createMoti,
-  defineGame,
-  exhibition,
-  readClips,
-  sharedVoice,
-} from '@mp/game-kit';
+import { defineAsyncComponent } from 'vue';
+import { createMoti, defineGame, exhibition, readClips, sharedVoice } from '@mp/game-kit';
 import type { BodyState, Game } from '@mp/game-kit';
-import WarriorHUD from './WarriorHUD.vue';
 import { ui, setUi, GESTURE_ORDER } from './ui';
 import type { UiAction } from './ui';
 import {
-  ARENAS,
   FIGHTERS,
   fighterById,
   type ArenaId,
@@ -42,10 +47,9 @@ import {
 } from './combat';
 import { aiDecide, createAi, observePlayerGesture, type AiState } from './ai';
 import { createGestureEngine, type GestureFrame } from './gestures';
-import { createFighter, type FighterRig } from './fighters';
-import { createArena, FLOOR_Y, type MotionArena } from './arena';
-import { createEffects, type MotionEffects } from './effects';
-import { warriorSfxUrls } from './audio';
+import type { FighterRig } from './fighters';
+import type { MotionArena } from './arena';
+import type { MotionEffects } from './effects';
 import { motiLine, motiLineKey, t, warriorVoiceLines, type MotiKind } from './i18n';
 import {
   loadSave,
@@ -77,14 +81,111 @@ const voiceClips = readClips(
 
 const TRAINING_SECONDS = 60;
 const ATTRACT_AFTER_MS = 45_000;
+/** Career ladder by rank index (hoisted: no per-match array allocation). */
+const CAREER_LADDER: readonly FighterId[] = ['cyber', 'agni', 'titan', 'cyber', 'titan', 'titan'];
+const CAREER_DIFFS: readonly Difficulty[] = [
+  'kids',
+  'beginner',
+  'normal',
+  'hard',
+  'master',
+  'master',
+];
+/** Deterministic attract-mode pose cycle (seeded by step, never random). */
+const ATTRACT_POSES: readonly FighterAction[] = ['punch-left', 'guard', 'punch-right', 'duck'];
+const ATTRACT_STEP_MS = 1600;
+/** HUD match sync cadence; events/phase/combo changes sync at once. */
+const HUD_SYNC_MS = 100;
+
+/** Mutable twin of effects' Vec3Like, for pooled effect positions. */
+interface MutableVec {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * Mutable twin of GestureFrame for the pooled frame adapter. The gesture
+ * engine retains exactly one previous frame, so two alternating buffers
+ * are enough: the frame being written is never the one retained.
+ */
+interface MutableJoint {
+  x: number;
+  y: number;
+  visible: boolean;
+}
+type JointName =
+  'nose' | 'leftShoulder' | 'rightShoulder' | 'leftWrist' | 'rightWrist' | 'leftHip' | 'rightHip';
+interface MutableFrame {
+  timestampMs: number;
+  joints: Record<JointName, MutableJoint | null>;
+  arms: { left: number | null; right: number | null };
+  lean: number;
+  sideways: number;
+  drop: number;
+  dodging: 'left' | 'right' | null;
+  ducking: boolean;
+  bothRaised: boolean;
+  confidence: number;
+  tracked: boolean;
+}
+const makeFrameBuffer = (): {
+  frame: MutableFrame;
+  joints: Record<JointName, MutableJoint>;
+} => {
+  const joint = (): MutableJoint => ({ x: 0, y: 0, visible: false });
+  const joints = {
+    nose: joint(),
+    leftShoulder: joint(),
+    rightShoulder: joint(),
+    leftWrist: joint(),
+    rightWrist: joint(),
+    leftHip: joint(),
+    rightHip: joint(),
+  };
+  return {
+    joints,
+    frame: {
+      timestampMs: 0,
+      joints: { ...joints },
+      arms: { left: null, right: null },
+      lean: 0,
+      sideways: 0,
+      drop: 0,
+      dodging: null,
+      ducking: false,
+      bothRaised: false,
+      confidence: 0,
+      tracked: false,
+    },
+  };
+};
 
 export default defineGame({
-  overlay: WarriorHUD,
+  // Lazy chunk: the HUD (every screen + its CSS) loads when the overlay
+  // mounts, not inside the game coordinator chunk.
+  overlay: defineAsyncComponent(() => import('./WarriorHUD.vue')),
   compactHud: true,
-  setup(game: Game) {
-    const lowDetail = game.stage.isLowDetail();
+  async setup(game: Game) {
+    let lowDetail = game.stage.isLowDetail();
     game.stage.usePerspective();
-    void game.loadSounds(warriorSfxUrls());
+    // Heavy procedural art + audio synth: separate chunks, fetched in
+    // parallel. The stage's frustum/occlusion sweep and tier detail are
+    // wired through `lowDetail` at build time (and on tier change below);
+    // arena/fighters/effects accept only that boolean today.
+    const [arenaMod, fightersMod, effectsMod, audioMod] = await Promise.all([
+      import('./arena'),
+      import('./fighters'),
+      import('./effects'),
+      import('./audio'),
+    ]);
+    const { createArena, FLOOR_Y } = arenaMod;
+    const { createFighter } = fightersMod;
+    const { createEffects } = effectsMod;
+    let soundsReady = false;
+    void game.loadSounds(audioMod.warriorSfxUrls(lowDetail ? 22050 : 44100)).then(() => {
+      soundsReady = true;
+    });
 
     let save: WarriorSave = loadSave();
     if (exhibition.on) save = recordVenueSession(save);
@@ -138,6 +239,22 @@ export default defineGame({
     let motiSeed = 0;
     let cueUntilMs = 0;
     let messageUntilMs = 0;
+    let lastHudSyncMs = 0;
+    let attractStep = 0;
+    let attractNextMs = 0;
+    // Music: the band plays the arena's synthesised loop; only a change of
+    // arena or volume step restarts it, energy follows the screen.
+    let musicArena: ArenaId | null = null;
+    let musicVolumeStep = -1;
+    let musicEnergy = -1;
+    const rng = () => game.random();
+    // Pooled hot-path objects: gesture frames (double-buffered, see
+    // MutableFrame) and effect positions (effects copy the values out).
+    const frameBuffers = [makeFrameBuffer(), makeFrameBuffer()];
+    let frameFlip = 0;
+    const burstAt: MutableVec = { x: 0, y: 0, z: 0 };
+    const waveFrom: MutableVec = { x: 0, y: 0, z: 0 };
+    const waveTo: MutableVec = { x: 0, y: 0, z: 0 };
 
     const lang = () => ui.language;
     const say = (kind: MotiKind, level: 'praise' | 'call' | 'must' = 'call') => {
@@ -168,18 +285,23 @@ export default defineGame({
     setUi({ screen: exhibition.on ? 'attract' : 'home', match: null, message: '', cue: '' });
 
     const pickRival = (): FighterId => {
-      const others = FIGHTERS.map((f) => f.id).filter((id) => id !== ui.playerFighter);
-      return others[Math.floor(game.random() * others.length)] ?? 'cyber';
+      // Seeded kit randomness, no intermediate arrays.
+      let pick = Math.floor(game.random() * (FIGHTERS.length - 1));
+      for (const f of FIGHTERS) {
+        if (f.id === ui.playerFighter) continue;
+        if (pick === 0) return f.id;
+        pick -= 1;
+      }
+      return 'cyber';
     };
 
     const startMatch = (now: number) => {
       if (mode === 'career') {
         // Career ladder: rival and difficulty climb with rank.
         const rank = rankForXp(save.career.xp).index;
-        const ladder: FighterId[] = ['cyber', 'agni', 'titan', 'cyber', 'titan', 'titan'];
-        const diffs: Difficulty[] = ['kids', 'beginner', 'normal', 'hard', 'master', 'master'];
-        setUi({ rivalFighter: ladder[Math.min(rank, ladder.length - 1)] });
-        if (!exhibition.on) setUi({ difficulty: diffs[Math.min(rank, diffs.length - 1)] });
+        setUi({ rivalFighter: CAREER_LADDER[Math.min(rank, CAREER_LADDER.length - 1)] });
+        if (!exhibition.on)
+          setUi({ difficulty: CAREER_DIFFS[Math.min(rank, CAREER_DIFFS.length - 1)] });
       } else if (ui.rivalFighter === ui.playerFighter) {
         setUi({ rivalFighter: pickRival() });
       }
@@ -265,31 +387,44 @@ export default defineGame({
     };
 
     // ---- Input -------------------------------------------------------
+    // Allocation-free adapter: fills the next pooled frame buffer. The
+    // engine retains the previous frame, so buffers alternate.
     const frameOf = (player: BodyState, now: number): GestureFrame => {
+      frameFlip = 1 - frameFlip;
+      const buffer = frameBuffers[frameFlip]!;
+      const { frame, joints } = buffer;
       const j = player.joints;
-      const joint = (name: keyof NonNullable<BodyState['joints']>) =>
-        j ? { x: j[name].x, y: j[name].y, visible: j[name].visible } : null;
-      return {
-        timestampMs: now,
-        joints: {
-          nose: joint('nose'),
-          leftShoulder: joint('leftShoulder'),
-          rightShoulder: joint('rightShoulder'),
-          leftWrist: joint('leftWrist'),
-          rightWrist: joint('rightWrist'),
-          leftHip: joint('leftHip'),
-          rightHip: joint('rightHip'),
-        },
-        arms: player.arms,
-        lean: player.lean,
-        sideways: player.sideways,
-        drop: player.drop,
-        dodging: player.dodging,
-        ducking: player.ducking,
-        bothRaised: player.bothRaised ?? false,
-        confidence: player.confidence ?? (j ? 0.9 : 0),
-        tracked: j !== null && player.hint === 'ok',
+      const fill = (name: keyof typeof joints) => {
+        if (!j) {
+          frame.joints[name] = null;
+          return;
+        }
+        const target = joints[name]!;
+        const source = j[name];
+        target.x = source.x;
+        target.y = source.y;
+        target.visible = source.visible;
+        frame.joints[name] = target;
       };
+      fill('nose');
+      fill('leftShoulder');
+      fill('rightShoulder');
+      fill('leftWrist');
+      fill('rightWrist');
+      fill('leftHip');
+      fill('rightHip');
+      frame.timestampMs = now;
+      frame.arms.left = player.arms.left;
+      frame.arms.right = player.arms.right;
+      frame.lean = player.lean;
+      frame.sideways = player.sideways;
+      frame.drop = player.drop;
+      frame.dodging = player.dodging;
+      frame.ducking = player.ducking;
+      frame.bothRaised = player.bothRaised ?? false;
+      frame.confidence = player.confidence ?? (j ? 0.9 : 0);
+      frame.tracked = j !== null && player.hint === 'ok';
+      return frame;
     };
 
     const playerGesture = (gesture: GestureKind, now: number) => {
@@ -321,11 +456,13 @@ export default defineGame({
       match = applyGesture(match, 'player', gesture, now);
       playerRig?.setAction(gestureAction(gesture), now);
       if (gesture === 'power') {
-        effects.powerWave(
-          { x: -1.8, y: FLOOR_Y + 2.2, z: 0 },
-          { x: 2.6, y: FLOOR_Y + 2.2, z: 0 },
-          fighterById(ui.playerFighter).element,
-        );
+        waveFrom.x = -1.8;
+        waveFrom.y = FLOOR_Y + 2.2;
+        waveFrom.z = 0;
+        waveTo.x = 2.6;
+        waveTo.y = FLOOR_Y + 2.2;
+        waveTo.z = 0;
+        effects.powerWave(waveFrom, waveTo, fighterById(ui.playerFighter).element);
         game.playSound(`power-${fighterById(ui.playerFighter).element}`, {
           volume: ui.sfxVolume,
         });
@@ -350,8 +487,10 @@ export default defineGame({
     // Kit moves (keyboard and camera both arrive here).
     game.onMove((move) => {
       const now = performance.now();
-      if (move.type === 'punch') playerGesture(move.hand === 'left' ? 'punch-left' : 'punch-right', now);
-      else if (move.type === 'dodge') playerGesture(move.side === 'left' ? 'dodge-left' : 'dodge-right', now);
+      if (move.type === 'punch')
+        playerGesture(move.hand === 'left' ? 'punch-left' : 'punch-right', now);
+      else if (move.type === 'dodge')
+        playerGesture(move.side === 'left' ? 'dodge-left' : 'dodge-right', now);
       else if (move.type === 'duck') playerGesture('duck', now);
       else if (move.type === 'jump') playerGesture('charge', now);
       else if (move.type === 'kick') playerGesture('power', now);
@@ -467,24 +606,86 @@ export default defineGame({
       }
     });
 
+    // ---- Music -------------------------------------------------------
+    // Synthesised per-arena loop through the kit band. Restarted only when
+    // the arena or the (quantised) music volume changes; energy follows
+    // the screen so parts join for the fight. Volume 0 stops the band.
+    const syncMusic = () => {
+      if (!soundsReady) return;
+      const volumeStep = Math.round(ui.musicVolume * 20);
+      if (ui.arena !== musicArena || volumeStep !== musicVolumeStep) {
+        musicArena = ui.arena;
+        musicVolumeStep = volumeStep;
+        game.band.play(volumeStep === 0 ? null : audioMod.warriorSong(ui.arena, ui.musicVolume));
+      }
+      const energy =
+        ui.screen === 'fight'
+          ? 0.9
+          : ui.screen === 'training'
+            ? 0.55
+            : ui.screen === 'pause'
+              ? 0.25
+              : ui.screen === 'attract'
+                ? 0.45
+                : 0.35;
+      if (energy !== musicEnergy) {
+        musicEnergy = energy;
+        game.band.energy = energy;
+      }
+    };
+
+    // ---- Quality tier ------------------------------------------------
+    // The stage sweep re-gates frustum/occlusion on tier change by itself;
+    // the built dressing (arena/fighters/effects detail) follows when the
+    // tier crosses the low-detail boundary, rebuilt on a menu screen so a
+    // fight is never disturbed. High tier keeps its shipped look.
+    const syncDetailTier = () => {
+      const wanted = game.stage.isLowDetail();
+      if (wanted === lowDetail) return;
+      // Menu screens only: never disturb a fight, pause pose or results.
+      if (
+        ui.screen !== 'attract' &&
+        ui.screen !== 'home' &&
+        ui.screen !== 'select' &&
+        ui.screen !== 'settings'
+      )
+        return;
+      lowDetail = wanted;
+      buildArena(ui.arena);
+      buildFighters();
+      effects.dispose();
+      effects = createEffects(game.scene, { lowDetail, reducedFlash: ui.reducedFlash });
+    };
+
     // ---- Frame loop --------------------------------------------------
     game.onAnyFrame((dtMs, player) => {
       const now = performance.now();
+      syncMusic();
+      syncDetailTier();
       arena.update(now, dtMs);
       effects.update(now, dtMs);
       playerRig?.update(now, dtMs);
       rivalRig?.update(now, dtMs);
 
-      // Attract mode for venues: idle home screen becomes the attract loop.
+      // Attract mode for venues: idle home screen becomes the attract
+      // loop, stepping through a deterministic pose cycle (previously the
+      // same pose was re-triggered every frame, freezing the envelope).
       if (
         exhibition.on &&
         (ui.screen === 'home' || ui.screen === 'attract') &&
         now - lastInputMs > ATTRACT_AFTER_MS
       ) {
-        setUi({ screen: 'attract' });
-        arena.setCrowdEnergy(0.6);
-        playerRig?.setAction('punch-left', now);
-        rivalRig?.setAction('guard', now);
+        if (ui.screen !== 'attract') {
+          setUi({ screen: 'attract' });
+          arena.setCrowdEnergy(0.6);
+          attractNextMs = 0;
+        }
+        if (now >= attractNextMs) {
+          attractNextMs = now + ATTRACT_STEP_MS;
+          playerRig?.setAction(ATTRACT_POSES[attractStep % ATTRACT_POSES.length]!, now);
+          rivalRig?.setAction(ATTRACT_POSES[(attractStep + 1) % ATTRACT_POSES.length]!, now);
+          attractStep += 1;
+        }
       }
 
       if (game.phase === 'paused' && ui.screen === 'fight' && match?.phase === 'fighting') {
@@ -493,7 +694,10 @@ export default defineGame({
       }
 
       // Gesture engine from camera joints (keyboard arrives via onMove).
-      if (game.cameraControls && (ui.screen === 'fight' || tutorialActive || ui.screen === 'training')) {
+      if (
+        game.cameraControls &&
+        (ui.screen === 'fight' || tutorialActive || ui.screen === 'training')
+      ) {
         const frame = frameOf(player, now);
         for (const event of engine.push(frame)) playerGesture(event.kind, now);
         if (match && match.phase === 'fighting') {
@@ -526,14 +730,12 @@ export default defineGame({
 
       if (!match || ui.screen !== 'fight') return;
       if (match.phase === 'fighting') {
-        const decision = aiDecide(ai, match, now, () => game.random());
+        const decision = aiDecide(ai, match, now, rng);
         ai = decision.ai;
         if (decision.telegraph && decision.telegraphGesture) {
           match = markTelegraph(match, 'rival', decision.telegraphGesture, now);
           const cue =
-            decision.telegraphGesture === 'power'
-              ? t(lang(), 'cueDuck')
-              : t(lang(), 'cueBlock');
+            decision.telegraphGesture === 'power' ? t(lang(), 'cueDuck') : t(lang(), 'cueBlock');
           setUi({ cue });
           cueUntilMs = now + 700;
           rivalRig?.setAction('charge', now);
@@ -542,11 +744,13 @@ export default defineGame({
           match = applyGesture(match, 'rival', decision.gesture, now);
           rivalRig?.setAction(gestureAction(decision.gesture), now);
           if (decision.gesture === 'power') {
-            effects.powerWave(
-              { x: 1.8, y: FLOOR_Y + 2.2, z: 0 },
-              { x: -2.6, y: FLOOR_Y + 2.2, z: 0 },
-              fighterById(ui.rivalFighter).element,
-            );
+            waveFrom.x = 1.8;
+            waveFrom.y = FLOOR_Y + 2.2;
+            waveFrom.z = 0;
+            waveTo.x = -2.6;
+            waveTo.y = FLOOR_Y + 2.2;
+            waveTo.z = 0;
+            effects.powerWave(waveFrom, waveTo, fighterById(ui.rivalFighter).element);
             game.playSound(`power-${fighterById(ui.rivalFighter).element}`, {
               volume: ui.sfxVolume,
             });
@@ -557,14 +761,17 @@ export default defineGame({
       const before = match;
       match = tick(match, now);
       // React to new combat events: sounds, effects, Moti, crowd.
-      const fresh = match.events.slice(lastEventCount);
-      lastEventCount = match.events.length;
-      for (const event of fresh) {
+      // Index-walked, no sliced copy per frame.
+      const freshCount = match.events.length - lastEventCount;
+      for (let i = lastEventCount; i < match.events.length; i++) {
+        const event = match.events[i]!;
         if (event.kind === 'hit') {
           game.playSound('punch', { volume: ui.sfxVolume });
-          const x = event.side === 'player' ? 2.6 : -2.6;
+          burstAt.x = event.side === 'player' ? 2.6 : -2.6;
+          burstAt.y = FLOOR_Y + 2.4;
+          burstAt.z = 0;
           effects.burst(
-            { x, y: FLOOR_Y + 2.4, z: 0 },
+            burstAt,
             fighterById(event.side === 'player' ? ui.playerFighter : ui.rivalFighter).colours.glow,
             0.8,
           );
@@ -589,6 +796,7 @@ export default defineGame({
           say('roundStart', 'must');
         }
       }
+      lastEventCount = match.events.length;
       if (ui.cue && now > cueUntilMs) setUi({ cue: '' });
       if (ui.message && messageUntilMs && now > messageUntilMs && ui.screen === 'fight') {
         messageUntilMs = 0;
@@ -596,11 +804,18 @@ export default defineGame({
       }
       playerRig?.setHealthFraction(match.player.health / 100);
       rivalRig?.setHealthFraction(match.rival.health / 100);
-      if (match !== before || fresh.length > 0) {
+      // The sim returns a fresh state most frames; pushing it into the
+      // reactive HUD every frame re-rendered the bars at frame rate.
+      // Sync at once on events/phase/combo change, else at HUD_SYNC_MS
+      // (the HUD's own ticker drives the round clock; bars transition).
+      if (
+        freshCount > 0 ||
+        match.phase !== before.phase ||
+        match.player.combo !== ui.combo ||
+        now - lastHudSyncMs >= HUD_SYNC_MS
+      ) {
+        lastHudSyncMs = now;
         setUi({ match, combo: match.player.combo });
-      } else {
-        // Timer needs a repaint even when nothing else changed.
-        setUi({ match });
       }
       if (match.phase === 'match-end') finishMatch(now);
     });
@@ -616,10 +831,9 @@ export default defineGame({
       });
       setUi({ difficulty: rec });
     }
-    void ARENAS;
-
     return () => {
       ui.onAction = null;
+      game.band.play(null);
       arena.dispose();
       effects.dispose();
       playerRig?.dispose();
