@@ -56,7 +56,8 @@ test('results: whoever gets the link sees them', async ({ page, context }) => {
   const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link).toContain('/demos/party-page/#');
   const other = await context.newPage();
-  await other.goto(link);
+  // The link carries the site's own address; here the same page is on this computer.
+  await other.goto(link.replace(/^https:\/\/[^/]+/, ''));
   await expect(other.getByTestId('party')).toContainText('Annual day');
   await expect(other.getByTestId('party')).toContainText('Asha');
 });

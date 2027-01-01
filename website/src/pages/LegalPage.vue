@@ -58,9 +58,8 @@ const print = () => window.print();
           <p class="lead">{{ say(t.lead) }}</p>
         </div>
         <div class="end4 stack side">
-          <!-- Goes away by itself with the domain in the settings, that is, when the site is online.
-               A lawyer has to have read all four documents by then. -->
-          <p v-if="!settings.brand.domain" class="note" data-testid="draft">{{ w.draft }}</p>
+          <!-- Goes away with `legalReviewed` in site.config.ts, when a lawyer has read all four. -->
+          <p v-if="!settings.legalReviewed" class="note" data-testid="draft">{{ w.draft }}</p>
           <p class="small">{{ w.date }} {{ date }}</p>
           <button class="link no-print" type="button" @click="print">{{ w.print }}</button>
         </div>

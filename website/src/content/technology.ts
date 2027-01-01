@@ -112,7 +112,7 @@ export const technology: Local<TechnologyText> = {
         { name: 'Hips, legs and feet', text: 'Where the player stands, and how.' },
       ],
       measure:
-        'Before a round the software measures the player’s place, height and proportions. A child and a tall adult are asked for the same movement, not for the same distance.',
+        'Before a round or in its first moments the software measures the player’s place, height and proportions. A child and a tall adult are asked for the same movement, not for the same distance.',
       gestures: 'Gesture recognition',
       list: [
         { name: 'Raised hand', text: 'Starts a round or confirms an answer' },
@@ -283,7 +283,7 @@ export const technology: Local<TechnologyText> = {
         { name: 'இடுப்பு, கால்கள், பாதங்கள்', text: 'விளையாடுபவர் எங்கே, எப்படி நிற்கிறார்.' },
       ],
       measure:
-        'சுற்றுக்கு முன் விளையாடுபவர் நிற்கும் இடம், உயரம், உடல் அளவுகள் அளக்கப்படுகின்றன. குழந்தையிடமும் உயரமான பெரியவரிடமும் ஒரே அசைவே கேட்கப்படுகிறது; ஒரே தூரம் அல்ல.',
+        'சுற்றுக்கு முன் அல்லது அதன் தொடக்கத்தில், விளையாடுபவர் நிற்கும் இடம், உயரம், உடல் அளவுகள் அளக்கப்படுகின்றன. குழந்தையிடமும் உயரமான பெரியவரிடமும் ஒரே அசைவே கேட்கப்படுகிறது; ஒரே தூரம் அல்ல.',
       gestures: 'சைகைகளை அறிதல்',
       list: [
         { name: 'உயர்த்திய கை', text: 'சுற்றைத் தொடங்கும், அல்லது பதிலை உறுதி செய்யும்' },

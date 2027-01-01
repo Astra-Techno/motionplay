@@ -2,14 +2,15 @@
 
 For ordinary shared hosting (cPanel, hPanel or similar) with **PHP 8.2 or newer**, **MySQL 5.7+ or
 MariaDB 10.3+** and **https**. Nothing runs all the time on the hosting: no Node.js, Redis, Docker or
-graphics card. Nothing here has been done yet; it waits for the owner's word, the name and the domain.
+graphics card. Nothing here has been done yet; it waits for the owner's word.
 
 ## Before the first time
 
-1. **Settings:** fill in `site.config.ts` (or later in the dashboard): brand name, domain, e-mail, phone,
+1. **Settings:** fill in `site.config.ts` (or later in the dashboard): the name MoveNWow and movenwow.com are in; still empty: e-mail, phone,
    WhatsApp number with the country code, company name.
 2. **Texts:** a lawyer reads `/privacy/`, `/terms/`, `/camera-privacy/` and `/safety/`; a native reader reads the
-   Tamil. The line "Draft for review by a lawyer" disappears when a domain is set, so do this first.
+   Tamil. Then set `legalReviewed` to true in `site.config.ts` and build
+   again: the line "Draft. A lawyer still has to review this page." disappears.
 3. **App download:** `download.preview` stays `true` as long as the app is a debug build. The page then says so.
 
 ## Build and pack (on a computer, in `website/`)

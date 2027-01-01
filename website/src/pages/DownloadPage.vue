@@ -6,7 +6,7 @@ import { download } from '../content/download';
 import { contactPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FaqList from '../parts/FaqList.vue';
-import { address, named, settings } from '../settings';
+import { address, appName, named, settings } from '../settings';
 import { useSite } from '../site';
 
 const { to, words } = useSite();
@@ -105,6 +105,9 @@ const facts = computed(() =>
           </div>
         </div>
         <p class="small">{{ t.install.note }}</p>
+        <p v-if="appName() !== settings.brand.name" class="name" data-testid="app-name">
+          {{ named(t.install.name) }}
+        </p>
       </div>
     </section>
 

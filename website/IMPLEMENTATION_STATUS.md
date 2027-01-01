@@ -1,9 +1,9 @@
 # Where the website stands
 
-December 29, 2026. In main, not online. "Done" means built and passing the tests in [`TEST_REPORT.md`](TEST_REPORT.md);
+January 1, 2027. Name: MoveNWow, address: movenwow.com. Not online. "Done" means built and passing the tests in [`TEST_REPORT.md`](TEST_REPORT.md);
 what nobody has tried is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 
-## For the presentation on January 8 (P0)
+## First release (P0)
 
 | Part                                                                                          | State                                                                        |
 | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -20,7 +20,7 @@ what nobody has tried is in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 | Privacy, terms, camera privacy, safety                                                        | Written; a lawyer has to read them                                           |
 | English and Tamil on every page                                                               | Done; a native reader has to read the Tamil                                  |
 | Seven live demonstrations from the first version                                              | Moved in                                                                     |
-| Titles, link previews, site map, data for search engines                                      | Done; addresses appear once a domain is set                                  |
+| Titles, link previews, site map, data for search engines                                      | Done, with movenwow.com                                                      |
 | Films of the experiences                                                                      | All six in, with the tracking and the technology film                        |
 | Concept pictures: places, configurations, running a station, playing each game, link previews | In                                                                           |
 | First screen                                                                                  | A film of five scenes: cricket, wall sport, school, dance, gaming centre     |
@@ -47,5 +47,6 @@ content marketplace, more languages.
 
 ## Waits for the owner
 
-Name and domain · WhatsApp number, e-mail, phone · hosting access and a mail account · lawyer · Tamil reader ·
-24 months for keeping enquiries, answering within one month · the line about StartupTN on the About page.
+WhatsApp number, e-mail, phone · hosting access and a mail account · lawyer · Tamil reader ·
+24 months for keeping enquiries, answering within one month
+· whether the app is renamed too (until then the download page says that it is still called MotionPlay).

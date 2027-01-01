@@ -101,7 +101,7 @@ if (!mine) {
     file,
     html.replace(
       '<!--head-->',
-      `<title>MotionPlay website</title>\n    <meta name="claude:search" content="${about}" />\n    <meta name="robots" content="noindex" />`,
+      `<title>MoveNWow website</title>\n    <meta name="claude:search" content="${about}" />\n    <meta name="robots" content="noindex" />`,
     ),
   );
 }

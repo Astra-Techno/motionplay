@@ -6,7 +6,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { createSounds } from '@mp/game-kit/internal/game/sounds';
 import { createStage } from '@mp/game-kit/internal/stage/createStage';
 import type { BodyState } from '@mp/motion-core';
-import bellUrl from '@games/dance-twin/art/band/bell.wav';
+import bellUrl from './bell.wav';
 import faceUrl from '@games/dance-twin/art/face.png';
 import knitUrl from '@games/dance-twin/art/knit.png';
 import twinUrl from '@games/dance-twin/art/twin.bin?url';
