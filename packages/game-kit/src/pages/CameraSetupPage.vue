@@ -648,7 +648,12 @@ onBeforeUnmount(() => {
   .setup-title {
     margin: 0;
   }
+  .cards {
+    flex-wrap: nowrap;
+    gap: 1.2rem;
+  }
   .card {
+    width: min(18rem, 29vw);
     min-height: 12rem;
     padding: 1.1rem;
     gap: 0.5rem;

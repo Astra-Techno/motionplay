@@ -72,6 +72,10 @@ For a view with depth call `stage.usePerspective()`: things fly towards the play
 - Own screens with buttons: `useRemoteRows` moves the TV remote's focus over them (see "The TV remote" in `docs/architecture.md`). A key the game itself uses while a round runs must be taken with `preventDefault` in a capture listener: every arrow and OK that nobody takes goes to the game's menu. Speaking: `createMoti` with the game's lines (`docs/moti-voice.md`), never the device's voice directly.
 - Only use models with a licence that allows commercial use (best: CC0), and add them to `THIRD_PARTY_NOTICES.md`.
 
+- The menu button is at the bottom right in every game. What a game puts into that corner keeps `var(--menu-room)` free; the camera's small picture is at the top right while the player is looked for.
+- Something about players is kept (names, photos, limits, scores)? Add `players.ts` with `forget()` and, for what must not stay, `tidy(now)`, and name it with its storage keys in `info.ts` (`players`). "Forget all players" and the nightly clean-up then reach it. Example: Wall Volley.
+- The product's name comes from `BRAND`, the player's language from `language`; Moti's own from `voiceSettings.language`.
+- Words a player reads are at least `var(--least)` large: 28 px on a TV of 1080 lines.
 - Exhibition mode works by itself for every game: rounds end, the next visitor is asked in, and scores are counted. Hide what does not belong in a hall (settings, names, recording) with `exhibition.on`.
 
 Meteor Dodge used all of these (removed 2026-12-23; it is in git history at f0366e5).

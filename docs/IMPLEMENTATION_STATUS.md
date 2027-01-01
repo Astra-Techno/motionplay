@@ -91,6 +91,8 @@ State of the branch for StartupTN, against the owner's plan. Baseline: main at `
 | Best scores of the day, numbers without names | Done | Kept 14 days |
 | Event name and logo, organiser's page, pause everything, next visitor | Done | Also with the remote's Play/Pause |
 | Real bat off | Done | The organiser can allow it |
+| Goes on by itself after a failure, a restart or a visitor at Home | Done | Tried in a browser on a computer only |
+| One group clock over all games | Done | `packages/game-kit/src/venue/`; also meant for paid sessions |
 | A long day in a hall | Needs a device | |
 
 ## Test results
