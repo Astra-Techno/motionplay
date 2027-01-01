@@ -35,6 +35,29 @@ The words for players are in `venue/safety.ts`: safe play, the line for those wh
 
 Whether this is enough under the Digital Personal Data Protection Act, above all for children, is a question for a lawyer. Nobody has looked at it yet.
 
-## Safe play
+## Playing safely
 
-Emergency stop needs no PIN. It stops everything and uses no paid time, and only staff can go on. Hang the safe-play lines where players stand, keep 2 metres free on every side, and keep those who watch behind a line and out of the camera's picture.
+Written for the person who runs the studio. It is no medical advice, and no doctor has read it.
+
+**The room.** 2 metres free on every side of the player, nothing to trip over, a dry floor that is not slippery, a line for those who watch. The camera phone and its cable stand where nobody steps. Nobody but the player in the camera's picture.
+
+**Before a session.** Every session begins with the safe-play lines, large on the screen, and Moti says the most important one. Ask every new player whether something hurts or must not be done, and switch it off under the cards: no jumping, no squatting, sitting down, slower, calm effects. Small children play only with an adult beside them.
+
+**What the switches promise.** A game is offered only if it can be played in full without what was switched off (`suits` in its `info.ts`; the list follows what each game's code does). "Calm effects" asks every game for less movement of the picture and softer light, as a device with "reduced motion" does; a game that is already open is built again for it. The switches belong to one session and are gone with it.
+
+| Game | No jumping | No squatting | Sitting | Slower |
+| --- | --- | --- | --- | --- |
+| Skybound, Wall Volley, Brain Jump, Ring Rivals, Paint Your World | yes | yes | yes | yes |
+| Dance Twin | yes | yes | yes | left out |
+| Six Ball Challenge | yes | yes | left out | yes |
+| Motion Warriors | yes | left out | yes | left out |
+
+**While they play.**
+
+- **Emergency stop** needs no PIN: in the game's menu and at the desk. Picture and sound are gone at once, the screen says "Please stop and stand still", a reload does not end it, and only somebody with a PIN goes on. No paid time runs.
+- Play/Pause on the remote stops everything too. It goes on with "Go on" on the same screen.
+- When the time is up nobody is stopped in the middle of a movement: the round ends by itself, or at a moment when nobody is in the air, low down or swinging.
+- When somebody stands beside the player for some seconds, the screen and Moti ask the watchers to step back. The camera can miss people: look yourself.
+- The studio's own screens do not flash. The sign for the time changes its colour slowly, and the paper at a birthday sinks slowly or hangs still.
+
+**Not proven.** How far a player really moves, whether two metres are enough for every game, and how soon the camera sees a second person: tried with made-up players on a computer only. Watch every player.

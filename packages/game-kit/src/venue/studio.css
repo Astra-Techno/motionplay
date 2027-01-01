@@ -35,6 +35,8 @@
   opacity: 0.85;
 }
 .who strong {
+  flex: none;
+  max-width: 60%;
   overflow: hidden;
   padding: 0.28em 0.8em 0.2em;
   text-overflow: ellipsis;
@@ -115,6 +117,17 @@
 .cover h3 {
   font: 700 1em/1.2 var(--text);
   color: var(--gold);
+}
+/* Tamil words are longer and taller. */
+.cover:lang(ta) {
+  gap: 2vh;
+  font-size: min(3.7vh, 2.4vw);
+}
+.cover:lang(ta) h1 {
+  font-size: min(9.4vh, 5.4vw);
+}
+.cover:lang(ta) h2 {
+  font-size: min(6.6vh, 3.9vw);
 }
 .lead {
   max-width: 44ch !important;
@@ -388,6 +401,10 @@
 }
 .comfort {
   font-size: max(0.72em, 2.7vh);
+}
+.comfort:lang(ta) {
+  gap: 1vh 1vw;
+  font-size: 2.6vh;
 }
 .comfort span {
   opacity: 0.85;

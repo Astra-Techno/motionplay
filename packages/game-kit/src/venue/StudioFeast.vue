@@ -20,7 +20,13 @@ const bits = Array.from({ length: props.quiet ? 14 : 34 }, (_, i) => {
 </script>
 
 <template>
-  <div class="feast" :class="{ still: calm }" aria-hidden="true" data-testid="celebration">
+  <div
+    data-fit-ignore
+    class="feast"
+    :class="{ still: calm }"
+    aria-hidden="true"
+    data-testid="celebration"
+  >
     <i v-for="(style, i) in bits" :key="i" :style="style"></i>
   </div>
 </template>

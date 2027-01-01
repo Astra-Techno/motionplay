@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import type { SessionPhase } from '@mp/motion-core';
 import { BRAND } from '../brand';
+import { vFitScreen } from '../composables/fitScreen';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { exhibition } from '../exhibition/store';
 import { useAppInfo } from '../game/registry';
@@ -207,6 +208,7 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
       </section>
       <Transition name="calm">
         <section
+          v-fit-screen="0.6"
           v-if="slide && slide !== 'game'"
           :key="slide"
           class="cover"
@@ -277,7 +279,13 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
     </template>
 
     <Transition name="calm">
-      <section v-if="panel === 'welcome'" key="welcome" class="cover" data-testid="studio-welcome">
+      <section
+        v-fit-screen="0.6"
+        v-if="panel === 'welcome'"
+        key="welcome"
+        class="cover"
+        data-testid="studio-welcome"
+      >
         <StudioFeast v-if="v.greeting" :calm="calm" />
         <h1>{{ welcome }}</h1>
         <p v-if="v.greeting" class="greeting" data-testid="studio-greeting">{{ v.greeting }}</p>
@@ -293,6 +301,7 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
       </section>
 
       <section
+        v-fit-screen="0.6"
         v-else-if="panel === 'choose'"
         key="choose"
         class="cover choose"
@@ -346,7 +355,13 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
         </div>
       </section>
 
-      <section v-else-if="panel === 'done'" key="done" class="cover" data-testid="studio-done">
+      <section
+        v-fit-screen="0.6"
+        v-else-if="panel === 'done'"
+        key="done"
+        class="cover"
+        data-testid="studio-done"
+      >
         <StudioFeast :calm="calm" :quiet="!v.greeting" />
         <h1>{{ thanks }}</h1>
         <p v-if="v.greeting" class="greeting">{{ v.greeting }}</p>
@@ -364,6 +379,7 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
       </section>
 
       <section
+        v-fit-screen="0.6"
         v-else-if="panel === 'paused'"
         key="paused"
         class="cover stopped"
@@ -392,6 +408,7 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
       </section>
 
       <section
+        v-fit-screen="0.6"
         v-else-if="panel === 'emergency'"
         key="emergency"
         class="cover stopped"

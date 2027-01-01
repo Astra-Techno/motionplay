@@ -1,6 +1,6 @@
 # Studio mode: a guide for whoever runs the studio
 
-For somebody on their first day. What the players see, what you do, and what to do when something goes wrong. How money, PINs and the day's numbers work at the desk is in the desk's own guide.
+For somebody on their first day. What the players see, what you do, and what to do when something goes wrong. How money, PINs and the day's numbers work at the desk is in `OPERATOR_DASHBOARD_GUIDE.md`.
 
 **Not yet tried by real people.** All of this was tested with made-up players on a computer, not on a TV with a real camera. The Tamil words have been read by no Tamil reader yet.
 
@@ -70,10 +70,20 @@ Much, normal, little or off. It counts for the lines every game says through the
 
 ## Settings that belong to this part
 
+On the Exhibition page, once studio mode is on:
+
 | Setting | What it does | At first |
 | --- | --- | --- |
 | Free play | Anybody may try a game while nobody has a session, as in an exhibition, for the minutes set there | off |
 | Prices on the big screen | Beside the names of the packages | off |
 | Next game after | How long an empty game is shown. In a studio at least 66 seconds, one whole turn of the slides | 45 s |
 
-They are kept with the exhibition's settings (`freePlay`, `showPrices`, `demoSeconds`).
+How much Moti talks is on the Settings page. Everything else, such as the games offered, packages, queue and leaderboard, is set at the desk.
+
+## For developers
+
+- `venue/studioPlay.ts` is one paid session as the players see it: welcome, choose, play, done. Pure, with tests for pauses, a power cut, an extension and an emergency (`tests/unit/studioPlay.test.ts`).
+- `venue/useStudio.ts` connects it to the desk, the clock, Moti and the boards; `venue/StudioLayer.vue` draws it. `pages/GamePage.vue` asks `show.studio`.
+- Paid time has a clock of its own (`studioClock()` in `venue/playClock.ts`). What is told to the desk never counts play over the end.
+- A new game says what it can do without in `suits` (`info.ts`). Without it, it is left out as soon as a switch is on.
+- Recordings for Moti's studio lines go to `packages/game-kit/assets/voice/studio/<en|ta>/<key>.mp3`. There are none yet.
