@@ -12,6 +12,10 @@ export default defineInfo({
   // Played in halls and at parties: people stand behind the player and wave.
   crowd: true,
   order: 3,
+  players: {
+    keys: ['cricket.board.v1'],
+    load: async () => (await import('./players')).default,
+  },
   cover,
   coverSmall,
 });

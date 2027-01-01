@@ -151,6 +151,11 @@ export function setFeedbackUrl(text: string): boolean {
   return true;
 }
 
+/** While the app stays open overnight, yesterday's names and photos go all the same. */
+export function endOldNight(now: number): void {
+  if (startNight(partyState.data, now) !== partyState.data) clearNight();
+}
+
 export function clearNight(): void {
   commit(clearBoard(partyState.data));
   partyState.photos = {};

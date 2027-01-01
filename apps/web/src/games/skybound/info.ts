@@ -13,6 +13,15 @@ export default defineInfo({
   protectPlayer: true,
   positionGuide: { laneEdge },
   order: 1.85,
+  players: {
+    keys: [
+      'skybound.party.v1',
+      'skybound.party.photos.v1',
+      'skybound.distance.v1',
+      'skybound.easy.v1',
+    ],
+    load: async () => (await import('./players')).default,
+  },
   cover,
   coverSmall,
 });

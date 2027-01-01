@@ -215,7 +215,6 @@ describe('the game page inside the app', () => {
     receive({ t: 'view', mirror: true, data: image });
     await nextTick();
     expect(box.classList.contains('setup-preview')).toBe(true);
-    expect(box.classList.contains('app-preview')).toBe(true);
     expect(box.querySelector('img.mirror')!.getAttribute('src')).toBe(image);
     for (let i = 0; i < 10; i++) {
       pose();

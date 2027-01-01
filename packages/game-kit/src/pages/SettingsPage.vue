@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Settings of this device: camera, picture, sound, the tracking test and the exhibition mode. */
 import { computed, onMounted, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { useAppInfo } from '../game/registry';
 import { readMuted, saveMuted } from '../game/sounds';
 import { vFitScreen } from '../composables/fitScreen';
@@ -9,6 +9,7 @@ import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { showTrackingTest, trackingTestShown } from '../composables/useTrackingTest';
 import { exhibition } from '../exhibition/store';
+import { chooseLanguage, chosenLanguage } from '../i18n';
 import { isNativeApp } from '../input/nativeApp';
 import { setupRoute } from '../input/cameraSource';
 import {
@@ -17,6 +18,7 @@ import {
   saveGraphicsMode,
   type GraphicsMode,
 } from '../stage/graphics';
+import { forgetPlayers } from '../store/players';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
 import { voiceSettings } from '../voice/settings';
@@ -58,10 +60,20 @@ const motiVolume = computed({
   get: () => (voiceSettings.volume === 0 ? 0 : voiceSettings.volume < 0.8 ? 0.5 : 1),
   set: (v: number) => void (voiceSettings.volume = v),
 });
-const motiLanguage = computed({
-  get: () => voiceSettings.language,
-  set: (v) => void (voiceSettings.language = v),
+/** One language for the words on the screen and for Moti, in every game. */
+const chosen = computed({
+  get: () => chosenLanguage.value ?? '',
+  set: (to) => {
+    if (to) chooseLanguage(to);
+  },
 });
+const languageNote = computed(() =>
+  chosenLanguage.value === null
+    ? 'Not chosen yet: Moti speaks Tamil, and the screens are in English.'
+    : chosenLanguage.value === 'ta'
+      ? 'Moti and the messages. No Tamil reader has checked the messages yet; some titles are still in English.'
+      : 'Moti and the messages, in every game.',
+);
 const subtitles = computed({
   get: () => voiceSettings.subtitles,
   set: (v: boolean) => void (voiceSettings.subtitles = v),
@@ -89,13 +101,34 @@ const app = computed(() => {
   };
 });
 
+/** Names, photos, body limits and scores of everybody who played here; only on a second press. */
+const forget = ref<'ask' | 'sure' | 'done'>('ask');
+async function forgetAll(): Promise<void> {
+  if (forget.value !== 'sure') {
+    forget.value = 'sure';
+    return;
+  }
+  await forgetPlayers(games);
+  forget.value = 'done';
+}
+const FORGET = {
+  ask: 'Forget all players',
+  sure: 'Press again to forget everybody',
+  done: 'Everybody is forgotten',
+} as const;
+
+const route = useRoute();
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, {
   active: () => !phoneCode.value,
   enterPresses: () => true,
 });
 onMounted(() => {
-  remote.focusPrimary();
+  // From a game or the camera chip: straight to the camera's own row, where it has a button.
+  const row = route.hash === '#camera' ? root.value?.querySelector('#camera') : null;
+  const control = row?.querySelector<HTMLElement>('button, a[href]');
+  if (control) control.focus({ preventScroll: true });
+  else remote.focusPrimary();
   askUpdate('look');
 });
 </script>
@@ -108,7 +141,7 @@ onMounted(() => {
       <RouterLink class="done" to="/" data-testid="settings-done" data-primary>Done</RouterLink>
     </header>
     <div class="list">
-      <div class="line">
+      <div id="camera" class="line" :class="{ asked: route.hash === '#camera' }">
         <span class="name">Camera</span>
         <div class="value" data-row>
           <span data-testid="settings-camera">{{ camera.text }}</span>
@@ -133,12 +166,13 @@ onMounted(() => {
       />
       <OptionRow v-model="sound" label="Sound" testid="sound" :options="ON_OFF" />
       <OptionRow
-        v-model="motiLanguage"
-        label="Moti speaks"
-        testid="moti-language"
+        v-model="chosen"
+        label="Language"
+        testid="language"
+        :note="languageNote"
         :options="[
-          { value: 'ta', label: 'தமிழ்', testid: 'moti-ta' },
-          { value: 'en', label: 'English', testid: 'moti-en' },
+          { value: 'ta', label: 'தமிழ்', testid: 'language-ta' },
+          { value: 'en', label: 'English', testid: 'language-en' },
         ]"
       />
       <OptionRow
@@ -171,6 +205,15 @@ onMounted(() => {
           <RouterLink to="/exhibition">Set it up</RouterLink>
         </div>
       </div>
+      <div class="line">
+        <span class="name">Players</span>
+        <div class="value" data-row>
+          <button type="button" data-testid="forget-players" @click="forgetAll">
+            {{ FORGET[forget] }}
+          </button>
+          <span class="small">Names, photos, body limits and every score list, in all games.</span>
+        </div>
+      </div>
       <div v-if="app" class="line" data-testid="app-update">
         <span class="name">App</span>
         <div class="value" data-row>
@@ -190,3 +233,15 @@ onMounted(() => {
 </template>
 
 <style scoped src="./settings.css"></style>
+<style scoped>
+.small {
+  font-size: 0.82em;
+}
+/* Asked for the camera: its row is marked, also where it has no button of its own. */
+.asked .name {
+  color: #ffd23f;
+}
+.list {
+  gap: clamp(0.5rem, 1.6vh, 1.5rem);
+}
+</style>

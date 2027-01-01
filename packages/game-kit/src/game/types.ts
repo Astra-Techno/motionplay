@@ -3,6 +3,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { BodyEvent, BodySide, BodyState, SessionPhase } from '@mp/motion-core';
 import type { Stage } from '../stage/createStage';
 import type { Studio } from '../studio/studio';
+import type { PlayerRecordsInfo } from '../store/players';
 import type { Band } from './band';
 
 export type GameCategory = 'gaming' | 'learning' | 'entertainment';
@@ -53,6 +54,11 @@ export interface GameInfo {
   readonly cover?: string;
   /** The same picture, 640 x 360, for the menu card. */
   readonly coverSmall?: string;
+  /**
+   * What this game keeps about players, if anything: names, photos, limits, scores. Needed so that
+   * "Forget all players" and the clean-up of old evenings reach it (see `store/players.ts`).
+   */
+  readonly players?: PlayerRecordsInfo;
   /** The menu opens with this game. */
   readonly featured?: boolean;
 }

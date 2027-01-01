@@ -500,7 +500,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 0.8rem;
-  width: min(21rem, 80vw);
+  width: min(max(21rem, 40vmin), 80vw);
   min-height: 15rem;
   padding: 1.5rem;
   font: inherit;
@@ -539,11 +539,11 @@ onBeforeUnmount(() => {
   stroke-linejoin: round;
 }
 .card-title {
-  font-size: 1.7rem;
+  font-size: max(1.7rem, 3.4vmin);
   font-weight: 700;
 }
 .card-note {
-  font-size: 1.1rem;
+  font-size: max(1.1rem, 2.6vmin);
   opacity: 0.85;
 }
 .setup-game {
@@ -577,7 +577,7 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 .status {
-  font-size: 1.8rem;
+  font-size: max(1.8rem, 3.4vmin);
   font-weight: 700;
 }
 .status[data-state='failed'] {
@@ -588,11 +588,11 @@ onBeforeUnmount(() => {
   color: #8dffb4;
 }
 .lead {
-  font-size: 1.5rem;
+  font-size: max(1.5rem, 3vmin);
 }
 .local-help {
-  max-width: 34rem;
-  font-size: 1.15rem;
+  max-width: 34em;
+  font-size: max(1.15rem, 2.6vmin);
   line-height: 1.5;
 }
 .local-help summary,
@@ -602,7 +602,7 @@ onBeforeUnmount(() => {
 }
 .local-help[open] p {
   margin-top: 0.5rem;
-  font-size: 1rem;
+  font-size: max(1rem, 2.6vmin);
   overflow-wrap: anywhere;
 }
 .alternative {
@@ -629,7 +629,7 @@ onBeforeUnmount(() => {
   word-break: break-all;
 }
 .note {
-  font-size: 1rem;
+  font-size: max(1rem, 2.6vmin);
   opacity: 0.85;
 }
 .preview {

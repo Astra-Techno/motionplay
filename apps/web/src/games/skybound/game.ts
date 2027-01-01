@@ -16,10 +16,8 @@ import rush from './art/fanfare.ogg';
 import crash from './art/crash.ogg';
 import gust from './art/wind.ogg';
 import land from './art/thud.ogg';
+import { bestKey, easyBestKey } from './bests';
 
-const bestKey = 'skybound.distance.v1';
-/** Easy runs keep their own best, so they never replace the full game's record. */
-const easyBestKey = 'skybound.easy.v1';
 /** Party: a paused round nobody comes back to ends after this long, so the next player can start. */
 const abandonMs = 12_000;
 /** Party: the player has left the results screen this long: a new player gets a fresh name. */

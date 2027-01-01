@@ -1,4 +1,5 @@
 import {
+  BRAND,
   gamesFromFolders,
   startGameApp,
   type GameDefinition,
@@ -7,9 +8,9 @@ import {
 import '@mp/game-kit/styles.css';
 
 startGameApp({
-  title: 'MotionPlay',
+  title: BRAND.name,
   ...(import.meta.env.VITE_BUILD ? { version: String(import.meta.env.VITE_BUILD) } : {}),
-  tagline: 'You are the controller.',
+  tagline: BRAND.tagline,
   // Every folder in games/ is a game: nothing to register.
   games: gamesFromFolders(
     import.meta.glob<GameInfo>('./games/*/info.ts', { eager: true, import: 'default' }),

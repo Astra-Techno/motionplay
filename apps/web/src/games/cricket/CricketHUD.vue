@@ -443,38 +443,11 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
 [data-game='cricket'] .round-time {
   display: none;
 }
-/* Bottom left is the one corner nothing else needs. */
 [data-game='cricket'] .hud-toggle {
-  top: auto;
-  bottom: 5vh;
-  right: auto;
-  left: 3.75vw;
   color: #fff;
   border-color: #7c8aa3;
   background: #16243a;
   box-shadow: none;
-}
-/* In a hall the strip with the event's name takes the room below Start. */
-.in-show[data-game='cricket'] .hud-toggle {
-  left: auto;
-  right: 3.75vw;
-}
-/* On a phone the start screen fills the whole height, so there this corner holds Start. */
-@media (max-height: 500px) and (orientation: landscape) {
-  [data-game='cricket']:has(.cr.menu) .hud-toggle {
-    left: auto;
-    right: 3.75vw;
-  }
-}
-/* There the open menu lay on the QR code of the swing details: it goes along the bottom instead. */
-@media (max-height: 500px) and (orientation: landscape) {
-  [data-game='cricket']:has(.cr.results) .hud-toggle + .hud:not(.collapsed) {
-    top: auto;
-    bottom: 2vh;
-    flex-direction: row;
-    align-items: center;
-    padding: 0.5em;
-  }
 }
 /* The kit's camera box and hint line wait a moment, so that a few lost readings do not make them
    jump in and out; without a picture (a phone sends only points) there is no box at all. */
@@ -762,7 +735,7 @@ h1 span {
   background: var(--green);
 }
 .pace-card {
-  right: calc(3.75 * var(--u));
+  right: max(3.75 * var(--u), var(--menu-room));
   bottom: calc(2.8 * var(--u));
   padding: calc(1.1 * var(--u)) calc(1.875 * var(--u));
   font-size: calc(2.2 * var(--u));
@@ -870,7 +843,7 @@ h1 span {
   background: var(--gold);
 }
 .moti {
-  right: calc(3.75 * var(--u));
+  right: max(3.75 * var(--u), var(--menu-room));
   bottom: calc(2.8 * var(--u));
   width: calc(37.8 * var(--u));
   padding: calc(1.1 * var(--u)) calc(1.875 * var(--u));
@@ -1296,7 +1269,7 @@ h1 span {
   .moti,
   .pace-card {
     bottom: 12px;
-    right: 12px;
+    right: var(--menu-room);
   }
   .cr {
     --u: min(1.84vw, 0.98vh);

@@ -160,7 +160,7 @@ const pct = (v: number): string => `${(v * 100).toFixed(2)}%`;
   background: #04161be6;
   color: var(--pg-near);
   font-weight: 800;
-  font-size: clamp(0.9rem, 1.9vh, 1.35rem);
+  font-size: max(0.9rem, 2.6vmin);
   white-space: nowrap;
   text-shadow: 0 1px 3px #000a;
 }

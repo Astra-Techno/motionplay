@@ -817,8 +817,6 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
   background: #0a1438dd;
   border: 2px solid #78b4ff59;
   color: #dbe8ff;
-  top: auto;
-  bottom: 14vh;
 }
 </style>
 

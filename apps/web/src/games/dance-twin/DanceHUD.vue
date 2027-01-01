@@ -178,8 +178,6 @@ watch(
   background: #21164fdd;
   border: 2px solid #b79bff66;
   color: #f1eaff;
-  top: auto;
-  bottom: 4vh;
 }
 </style>
 

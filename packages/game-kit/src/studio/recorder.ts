@@ -3,6 +3,7 @@
  * of the clip's own size, with the MotionPlay name in the corner. Nothing leaves the device: the
  * clip is a file in memory until somebody saves it, and gone when it is thrown away.
  */
+import { BRAND } from '../brand';
 import { clipName, cover, type ClipFormat, type ClipSize } from './clip';
 
 export interface Clip {
@@ -49,7 +50,7 @@ export function paintBrand(
   ctx.shadowBlur = 1.6 * u;
   ctx.fillStyle = '#ffffff';
   ctx.font = `800 ${5.2 * u}px 'MP Display', system-ui, sans-serif`;
-  ctx.fillText('MotionPlay', x, y - 3.6 * u);
+  ctx.fillText(BRAND.name, x, y - 3.6 * u);
   ctx.fillStyle = '#ffd23f';
   ctx.font = `700 ${3 * u}px 'MP Text', system-ui, sans-serif`;
   ctx.fillText(label, x, y);

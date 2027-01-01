@@ -1,5 +1,6 @@
 /** What the screens show, and what was picked on the title, remembered on this device. */
 import { reactive, watch } from 'vue';
+import { chooseLanguage, voiceSettings } from '@mp/game-kit';
 import { holds, reaches, type Hold, type Lane, type Reach } from './choose';
 import {
   ages,
@@ -92,6 +93,14 @@ export function loadSettings(storage: Store | null = device()): Settings {
   };
 }
 export const settings = reactive<Settings>(loadSettings());
+// Moti has one language on this device; the button on this title picks it for all games.
+settings.language = voiceSettings.language;
+watch(
+  () => voiceSettings.language,
+  (now) => (settings.language = now),
+  { flush: 'sync' },
+);
+watch(() => settings.language, chooseLanguage, { flush: 'sync' });
 watch(
   settings,
   (s) => {
