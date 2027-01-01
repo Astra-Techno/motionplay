@@ -32,6 +32,7 @@ const { default: cricket } = await import('../../apps/web/src/games/cricket/game
 const { hud } = await import('../../apps/web/src/games/cricket/hud');
 const { settings } = await import('../../apps/web/src/games/cricket/settings');
 const { flightMs, runUpMs } = await import('../../apps/web/src/games/cricket/over');
+const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
 const { default: CricketHUD } = await import('../../apps/web/src/games/cricket/CricketHUD.vue');
 
 let clock = 1000;
@@ -231,8 +232,60 @@ describe('Six Ball Challenge', () => {
     expect(hud.rows[0]!.result.verdict).toBe('late');
     expect(hud.rows[1]).toMatchObject({ result: { verdict: 'missed' }, said: { why: 'noSwing' } });
     expect(hud.rows[5]!.result.verdict).toBe('perfect');
-    expect(settings.delay).toBeGreaterThan(200);
+    // The player's habit is theirs; the camera's own delay moves only a little.
+    expect(hud.delay).toBeGreaterThan(200);
+    expect(settings.delay).toBeGreaterThan(95);
+    expect(settings.delay).toBeLessThan(150);
     expect(hud.rows[0]!.trace!.line).toMatch(/^M/);
+  });
+
+  it('forgets how the last player bats when somebody else comes (G10)', async () => {
+    settings.pace = 'fast';
+    settings.hand = 'left';
+    const { r, stop } = await start(true);
+    const here = { ...NO_BODY, hint: 'ok' as const, readyProgress: 1 };
+    const tick = (ms: number) => {
+      for (let t = 0; t < ms; t += 16) {
+        clock += 16;
+        r.tick(here, 16);
+      }
+    };
+    r.setPlayer('p1');
+    r.requestStart();
+    tick(5000);
+    // A swing 280 ms late, as the first player always does.
+    const late = () => {
+      while (hud.phase !== 'flight') tick(16);
+      tick(1150 + 280);
+      r.move({ type: 'swing', id: hud.ball, atMs: clock, side: 'left', power: 0.5 } as never);
+      while (hud.phase === 'flight') tick(16);
+    };
+    late();
+    late();
+    expect(hud.delay).toBeGreaterThan(180);
+    r.reset();
+    r.requestStart();
+    tick(5000);
+    expect(hud.delay).toBeGreaterThan(180); // still the same player
+    r.reset();
+    r.setPlayer('p2');
+    expect([settings.hand, settings.pace]).toEqual(['auto', 'slow']);
+    r.requestStart();
+    tick(5000);
+    expect(hud.delay).toBe(90);
+    stop();
+  });
+
+  it("keeps nothing a hall's visitor chose (G10)", async () => {
+    settings.pace = 'medium';
+    changeExhibition({ on: true });
+    const { stop } = await start(true);
+    expect(settings.pace).toBe('slow');
+    settings.pace = 'fast';
+    settings.hand = 'left';
+    stop();
+    changeExhibition({ on: false });
+    expect([settings.hand, settings.pace]).toEqual(['auto', 'medium']);
   });
 
   it('is played with the F key, and pauses without losing a ball', async () => {

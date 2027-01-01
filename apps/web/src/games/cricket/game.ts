@@ -2,6 +2,8 @@ import {
   BRAND,
   createMoti,
   defineGame,
+  exhibition,
+  stillToday,
   type BatLook,
   type BodySide,
   type SwingReading,
@@ -22,14 +24,14 @@ import clap from './sounds/clap.ogg';
 import groan from './sounds/groan.ogg';
 import willow from './sounds/willow.ogg';
 import rocket from '../wall-volley/art/rocket.ogg';
-import { loadBoard, place, saveBoard } from './board';
+import { bestOf, emptyBoard, loadBoard, place, saveBoard } from './board';
 import { bursts } from './fireworks';
 import { ShowOver, ShowTimer } from './show';
 import { advice, explain, recordText, viewFromMs, viewToMs, type BallView } from './explain';
 import { ground } from './ground';
 import { hud, type Trace } from './hud';
 import { Over, ballsInTest, runUpMs, strikeMs, type BallResult } from './over';
-import { settings } from './settings';
+import { forgetPlayer, learnDelay, letVisitorsChoose, settings } from './settings';
 import { motiLines, motiSays, shouts } from './moti';
 import { PaceMeter } from './pace';
 import { Steady } from './steady';
@@ -131,7 +133,11 @@ export default defineGame({
     let rockets: number[] = [];
     let pausedMs = 0;
     let abandoned = false;
-    hud.board = loadBoard(device(), Date.now());
+    const hall = exhibition.on;
+    letVisitorsChoose(hall);
+    /** What this player adds by habit, once they have batted; null starts from the camera's own. */
+    let habit: number | null = null;
+    hud.board = loadBoard(device(), Date.now(), hall);
     hud.show = hud.results = false;
     hud.placed = null;
     // Nobody ready to play for a while: the batter plays by himself. It makes no sounds.
@@ -185,10 +191,11 @@ export default defineGame({
       hud.record = hud.advice = '';
       hud.results = hud.show = false;
       hud.placed = null;
+      hud.board = stillToday(hud.board.at, Date.now(), hall) ? hud.board : emptyBoard;
       timer.poke();
       hud.side = sideNow();
       over = new Over(
-        { side: hud.side, pace: settings.pace, delay: body ? settings.delay : 0 },
+        { side: hud.side, pace: settings.pace, delay: body ? (habit ?? settings.delay) : 0 },
         {
           swing(off, inMs, stroke) {
             // Two or three readings a second: hands on their way back look like a swing. Nobody
@@ -223,6 +230,13 @@ export default defineGame({
       report();
     }
 
+    game.onPlayerChange(({ previous }) => {
+      if (previous === null) return;
+      habit = null;
+      stance.value = null;
+      hud.side = 'right';
+      forgetPlayer();
+    });
     game.onRoundStart(() => {
       wasPaused = lastCalled = false;
       newTest();
@@ -284,7 +298,7 @@ export default defineGame({
       over.advance(ms);
       if (body) {
         turned = Math.max(turned, player.batting?.turned ?? 0);
-        settings.delay = over.delay;
+        habit = over.delay;
         countReadings();
       }
       healthAt += ms;
@@ -368,7 +382,7 @@ export default defineGame({
     }
     /** The big screen in the stadium: large enough to read from the back of a hall. */
     function sayOnScreen() {
-      const top = hud.board.best[0]?.runs ?? 0;
+      const top = bestOf(hud.board, settings.pace)[0]?.runs ?? 0;
       const now = hud.show ? demo.over : game.phase === 'ready' ? null : over;
       const last = now?.phase === 'shot' ? now.results.at(-1) : null;
       if (last && last.runs >= 4)
@@ -399,8 +413,14 @@ export default defineGame({
       hud.results = true;
       timer.poke();
       if (over.results.length === ballsInTest) {
+        if (body) learnDelay(over.delay);
         const sixes = over.results.filter((r) => r.runs === 6).length;
-        hud.placed = place(hud.board, { runs: over.runs, sixes, at: Date.now() });
+        hud.placed = place(hud.board, {
+          runs: over.runs,
+          sixes,
+          at: Date.now(),
+          list: over.pace,
+        });
         hud.board = hud.placed.board;
         saveBoard(device(), hud.board);
       }
@@ -444,6 +464,7 @@ export default defineGame({
       window.removeEventListener('pointerdown', poke, true);
       moti.dispose();
       view.dispose();
+      letVisitorsChoose(false);
     };
   },
 });

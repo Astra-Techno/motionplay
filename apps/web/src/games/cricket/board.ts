@@ -11,11 +11,16 @@ export interface Entry {
   readonly runs: number;
   readonly sixes: number;
   readonly at: number;
+  /**
+   * Which list it is on, like "slow": a fast ball is another game than a slow one, so they never
+   * share a top score.
+   */
+  readonly list: string;
 }
 export interface Board {
   /** Number of the coming player. */
   readonly next: number;
-  /** Best first. */
+  /** Of every list, best first. */
   readonly best: readonly Entry[];
   /** When the last round ended. */
   readonly at: number;
@@ -23,6 +28,7 @@ export interface Board {
 
 export const boardKey = 'cricket.board.v1';
 export const shownOnBoard = 5;
+/** In each list. */
 const kept = 20;
 export const emptyBoard: Board = Object.freeze({ next: 1, best: [], at: 0 });
 
@@ -36,9 +42,15 @@ export function loadBoard(storage: Store, now: number, hall = false): Board {
       return emptyBoard;
     if (!stillToday(raw.at, now, hall)) return emptyBoard;
     const best = (raw.best as Entry[]).filter(
-      (e) => e && count(e.n) && count(e.runs) && count(e.sixes) && typeof e.at === 'number',
+      (e) =>
+        e &&
+        count(e.n) &&
+        count(e.runs) &&
+        count(e.sixes) &&
+        typeof e.at === 'number' &&
+        typeof e.list === 'string',
     );
-    return { next: Math.max(1, raw.next), best: ranked(best), at: raw.at };
+    return { next: Math.max(1, raw.next), best: trimmed(best), at: raw.at };
   } catch {
     return emptyBoard;
   }
@@ -53,7 +65,18 @@ export function saveBoard(storage: Store, board: Board): void {
 
 /** More runs first, then more sixes, then whoever got there first. */
 const ranked = (list: readonly Entry[]): Entry[] =>
-  [...list].sort((a, b) => b.runs - a.runs || b.sixes - a.sixes || a.at - b.at).slice(0, kept);
+  [...list].sort((a, b) => b.runs - a.runs || b.sixes - a.sixes || a.at - b.at);
+function trimmed(all: readonly Entry[]): Entry[] {
+  const count = new Map<string, number>();
+  return ranked(all).filter((e) => {
+    const n = (count.get(e.list) ?? 0) + 1;
+    count.set(e.list, n);
+    return n <= kept;
+  });
+}
+/** Today's best of one list, best first. */
+export const bestOf = (board: Board, list: string): readonly Entry[] =>
+  board.best.filter((e) => e.list === list);
 
 export interface Placed {
   readonly board: Board;
@@ -66,13 +89,14 @@ export interface Placed {
 
 export function place(board: Board, round: Omit<Entry, 'n'>): Placed {
   const entry: Entry = { n: board.next, ...round };
-  const best = ranked([...board.best, entry]);
-  const i = best.indexOf(entry);
+  const best = trimmed([...board.best, entry]);
+  const mine = best.filter((e) => e.list === entry.list);
+  const i = mine.indexOf(entry);
   return {
     board: { next: board.next + 1, best, at: round.at },
     entry,
     rank: i < 0 ? null : i + 1,
-    top: i === 0 && best.length > 1 && round.runs > 0,
+    top: i === 0 && mine.length > 1 && round.runs > 0,
   };
 }
 

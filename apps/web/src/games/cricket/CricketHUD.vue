@@ -11,7 +11,7 @@ import {
 /** In a full hall a real bat can hit somebody: empty hands, unless the organiser allows it. */
 const batOk = !exhibition.on || exhibition.allowBat;
 import { hud, type BallRow } from './hud';
-import { chase, ordinal, shownOnBoard } from './board';
+import { bestOf, chase, ordinal, shownOnBoard } from './board';
 import { settings, type HandChoice } from './settings';
 import { onBar, viewFromMs, viewToMs } from './explain';
 import { kmh } from './flight';
@@ -88,8 +88,12 @@ const moment = computed(() => {
 });
 
 // ---- Today's scores.
-const top = computed(() => hud.board.best[0]?.runs ?? null);
-const best = computed(() => hud.board.best.slice(0, shownOnBoard));
+/** The list of the round that was just played, or of the ball that is chosen now. */
+const list = computed(() => (over.value && hud.placed?.entry.list) || settings.pace);
+const listed = computed(() => bestOf(hud.board, list.value));
+const top = computed(() => listed.value[0]?.runs ?? null);
+const best = computed(() => listed.value.slice(0, shownOnBoard));
+const listName = computed(() => paceNames[list.value as Pace] + ' ball');
 const goal = computed(() => chase(top.value, hud.runs, ballsInTest - hud.rows.length));
 const placing = computed(() => {
   const p = hud.placed;
@@ -251,7 +255,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
       </p>
     </div>
     <ol v-if="show && best.length" class="top-list float" data-testid="cricket-top">
-      <li class="head">Top scores today</li>
+      <li class="head">Top scores today · {{ listName }}</li>
       <li v-for="(e, i) in best" :key="e.n">
         <span class="place">{{ i + 1 }}</span><span class="who">Player {{ e.n }}</span
         ><strong>{{ e.runs }}</strong>
@@ -349,7 +353,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
             </ul>
           </div>
           <ol v-if="best.length" class="top-list" data-testid="cricket-top">
-            <li class="head">Top scores today</li>
+            <li class="head">Top scores today · {{ listName }}</li>
             <li v-for="(e, i) in best" :key="e.n" :class="{ me: e.n === hud.placed?.entry.n }">
               <span class="place">{{ i + 1 }}</span><span class="who">Player {{ e.n }}</span
               ><strong>{{ e.runs }}</strong>
