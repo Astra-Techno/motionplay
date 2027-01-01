@@ -44,6 +44,7 @@ export default defineGame({
 | `onFrame(fn)` | Every frame while playing: `(dtMs, player)`. Stops by itself while paused. |
 | `onMove(fn)` | Every move while playing. |
 | `onRoundEnd(fn)` | The round is over. |
+| `onPlayerChange(fn)` | The camera follows somebody new (`{ id, previous }`): never during a round, and not when the same player comes back. |
 | `onAnyFrame`, `onAnyMove` | Also between rounds. Effects only. |
 | `phase` | `ready`, `countdown`, `playing`, `paused` or `finished`. |
 | `addScore(n)`, `score` | Score, shown by the kit. Back to 0 at every new round. |
@@ -68,7 +69,7 @@ For a view with depth call `stage.usePerspective()`: things fly towards the play
 - `crowd: true` in `info.ts`: made for a public place. Before a round a raised hand counts only from somebody about as near as the player, and whoever steps up clearly nearer to the camera for 0.7 s becomes the player. During a round nothing changes: the player stays the player.
 - `batting: true` in `info.ts`: the player holds an imaginary bat, or a real one: `player.batting.bat` says whether the phone sees one and where it points. Two-handed swings arrive as `swing` moves, `player.batting` tells the hand they bat with and what the camera saw of their hands, and standing side-on does not count as leaving the picture. `game.setBattingSide('left')` fixes the hand. Example: Six Ball Challenge (`docs/cricket.md`).
 - `dancing: true` in `info.ts`: the player dances and a character copies them. Turning side-on, coming nearer and never standing still do not count as leaving, and `player.skeleton` (the body in 3D) is there as soon as somebody is seen. Example: Dance Twin (`docs/dance-twin.md`).
-- `autoResume: true` next to `roundSeconds`: a round that paused because the camera lost the player goes on by itself (after 3-2-1) once they are back. The game says so on its own pause screen.
+- `autoResume: true` next to `roundSeconds`: a round that paused because the camera lost the player goes on by itself (after 3-2-1) once they are surely back; somewhere else than before, or when it may be another person, they raise a hand. The game says so on its own pause screen.
 - Own screens with buttons: `useRemoteRows` moves the TV remote's focus over them (see "The TV remote" in `docs/architecture.md`). A key the game itself uses while a round runs must be taken with `preventDefault` in a capture listener: every arrow and OK that nobody takes goes to the game's menu. Speaking: `createMoti` with the game's lines (`docs/moti-voice.md`), never the device's voice directly.
 - Only use models with a licence that allows commercial use (best: CC0), and add them to `THIRD_PARTY_NOTICES.md`.
 
