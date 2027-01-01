@@ -7,7 +7,24 @@
  * The floor's top surface is at y = FLOOR_Y; fighters stand there.
  * The arena owns the stage lighting while it exists (warm temple dusk
  * or cool cyber night) and removes its extra light on dispose.
+ *
+ * Optimisations (docs/optimisations.md, arena slice): the stage sweep
+ * frustum/occlusion-culls everything here except the floor and backdrop
+ * (always in frame; queries on them could only cost). Dressing is merged
+ * or instanced to one draw per material — on low/lite the crowd becomes
+ * two thin-instanced meshes with per-instance colour, and small dressing
+ * (pillar bands, lamp flames, roof rims, neon signs, hologram, torch
+ * halos, pylon caps) distance-LOD-drops on lite only, so high/medium/low
+ * keep the shipped look. Light is baked where it can be: unlit painted
+ * backdrops, emissive neon/flames, vertex-colour shade gradients on the
+ * still dressing, all frozen. Painted textures share one trim-sheet atlas
+ * per arena (the tiled floor texture stays separate: it wraps). Vertex
+ * normals/UVs/colours are quantized to normalized Int8/Int16/Int8 buffers
+ * (positions stay Float32, as in the quantized GLBs). Placement is seeded
+ * scatter throughout; nothing here allocates per frame, so there is
+ * nothing to pool — the crowd's thin-instance matrix buffers are reused.
  */
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { PointLight } from '@babylonjs/core/Lights/pointLight';
@@ -25,10 +42,23 @@ import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-// Instances need this module's side effect; without it createInstance throws.
+// Instances need these modules' side effects; without them
+// createInstance / thinInstanceSetBuffer throw.
 import '@babylonjs/core/Meshes/instancedMesh';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { freezeStatic, makeBillboard, scatter, type Stage } from '@mp/game-kit';
+import {
+  addDistanceLOD,
+  applyTrimSheet,
+  freezeStatic,
+  lodTierScale,
+  makeBillboard,
+  quantizeUnit,
+  scatter,
+  trimRect,
+  type Stage,
+  type TrimRect,
+} from '@mp/game-kit';
 import type { ArenaId } from './types';
 
 /** Top of the fighting floor; place fighter roots at this height. */
@@ -43,6 +73,40 @@ export interface MotionArena {
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+// ---- painted-texture layout ---------------------------------------------
+// Each arena uploads two textures: the wrapping floor tile (stone / neon
+// grid, repeated, so it cannot live in an atlas) and one trim-sheet atlas
+// holding the backdrop painting plus the kolam (temple) or the lit-windows
+// painting (cyber). Sizes live here so the builder and the tests agree on
+// the memory bill; RGBA bytes are pixels * 4, plus a third again for mips.
+
+/** Floor tile edge; halved on low/lite, where it repeats 7x5 / 8x6 anyway. */
+const floorTexSize = (lowDetail: boolean): number => (lowDetail ? 256 : 512);
+/** Temple atlas: kolam square on top of the sky painting (half as tall). */
+const templeAtlas = (lowDetail: boolean): { w: number; h: number; kolam: number } => {
+  const kolam = lowDetail ? 512 : 1024;
+  return { w: kolam, h: kolam + kolam / 2, kolam };
+};
+/**
+ * Cyber atlas: sky painting left, windows right. On high the sky cell is
+ * 768 wide (painted at 1024 and squeezed; the backdrop is a soft gradient
+ * and silhouette), on low the windows cell is 128 wide (painted at 256).
+ */
+const cyberAtlas = (lowDetail: boolean): { w: number; h: number; skyW: number } =>
+  lowDetail ? { w: 640, h: 256, skyW: 512 } : { w: 1024, h: 512, skyW: 768 };
+
+export interface ArenaTexturePlan {
+  readonly textures: number;
+  readonly pixels: number;
+}
+
+/** Texture count and total pixels an arena uploads, per tier. */
+export function arenaTexturePlan(arenaId: ArenaId, lowDetail: boolean): ArenaTexturePlan {
+  const floor = floorTexSize(lowDetail);
+  const atlas = arenaId === 'temple' ? templeAtlas(lowDetail) : cyberAtlas(lowDetail);
+  return { textures: 2, pixels: floor * floor + atlas.w * atlas.h };
+}
 
 /** Deterministic pseudo-random for painted detail (never Math.random). */
 function seeded(seed: number): () => number {
@@ -74,7 +138,18 @@ export function createArena(
   const materials: StandardMaterial[] = [];
   const textures: DynamicTexture[] = [];
   const statics: Mesh[] = [];
+  /** Every mesh this arena owns (never the fighters'), for quantization. */
+  const ownMeshes: Mesh[] = [];
   const extraLights: PointLight[] = [];
+  const tierScale = lodTierScale(stage.getTier());
+  /**
+   * Distance LOD for small dressing: distances are calibrated against the
+   * fixed stage camera (z = -12) so the mesh stays on high/medium/low and
+   * only drops on lite (tierScale 0.5). Identity pieces — kolam, rings,
+   * garlands, crowd, skyline, backdrop — never drop.
+   */
+  const lodDrop = (mesh: Mesh, distance: number): void =>
+    addDistanceLOD(mesh, null, distance * tierScale);
 
   const mat = (name: string, hex: string, glow = 0.1, shine = 0.06): StandardMaterial => {
     const m = new StandardMaterial(`${prefix} ${name}`, scene);
@@ -100,6 +175,20 @@ export function createArena(
     materials.push(m);
     return m;
   };
+  const makeCanvas = (
+    name: string,
+    width: number,
+    height: number,
+    alpha = false,
+  ): { tex: DynamicTexture; ctx: Ctx } => {
+    const tex = new DynamicTexture(`${prefix} ${name}`, { width, height }, scene, true);
+    tex.hasAlpha = alpha;
+    tex.anisotropicFilteringLevel = lowDetail ? 2 : 4;
+    const ctx = tex.getContext() as unknown as Ctx;
+    ctx.clearRect(0, 0, width, height);
+    textures.push(tex);
+    return { tex, ctx };
+  };
   const canvas = (
     name: string,
     width: number,
@@ -107,21 +196,41 @@ export function createArena(
     paint: (ctx: Ctx, w: number, h: number) => void,
     alpha = false,
   ): DynamicTexture => {
-    const tex = new DynamicTexture(`${prefix} ${name}`, { width, height }, scene, true);
-    tex.hasAlpha = alpha;
-    tex.anisotropicFilteringLevel = lowDetail ? 2 : 4;
-    const ctx = tex.getContext() as unknown as Ctx;
-    ctx.clearRect(0, 0, width, height);
+    const { tex, ctx } = makeCanvas(name, width, height, alpha);
     paint(ctx, width, height);
     tex.update();
-    textures.push(tex);
     return tex;
+  };
+  /**
+   * Paint one trim-sheet cell: the painter still thinks in its own
+   * paintW x paintH space and is scaled into the atlas cell, so a cell
+   * narrower than the painting simply stores it at lower resolution.
+   */
+  const paintCell = (
+    ctx: Ctx,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    paintW: number,
+    paintH: number,
+    paint: (ctx: Ctx, w: number, h: number) => void,
+  ): void => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.translate(x, y);
+    ctx.scale(w / paintW, h / paintH);
+    paint(ctx, paintW, paintH);
+    ctx.restore();
   };
   const put = (mesh: Mesh, material: StandardMaterial, x = 0, y = 0, z = 0): Mesh => {
     mesh.material = material;
     mesh.position.set(x, y, z);
     mesh.isPickable = false;
     mesh.parent = root;
+    ownMeshes.push(mesh);
     return mesh;
   };
   /** Merge a pile of same-material primitives into one frozen mesh. */
@@ -132,7 +241,80 @@ export function createArena(
     mesh.isPickable = false;
     mesh.parent = root;
     statics.push(mesh);
+    ownMeshes.push(mesh);
     return mesh;
+  };
+  /**
+   * Baked light for still dressing: a vertex-colour shade gradient, dark
+   * at y0 rising to full colour at y1 (ambient occlusion under the crowd,
+   * dusk falloff up the pillars). Multiplies the material colour and any
+   * diffuse texture; emissive paintings (lit windows) are untouched.
+   * Every part of one merge must be shaded, or the merge drops colours.
+   */
+  const bakeShade = (parts: Mesh[], y0: number, y1: number, dark = 0.8): void => {
+    for (const part of parts) {
+      const pos = part.getVerticesData('position');
+      if (!pos) continue;
+      const colours = new Float32Array((pos.length / 3) * 4);
+      for (let i = 0, v = 0; i < pos.length; i += 3, v += 4) {
+        const t = clamp01((part.position.y + (pos[i + 1] ?? 0) - y0) / (y1 - y0));
+        const shade = dark + (1 - dark) * t;
+        colours[v] = shade;
+        colours[v + 1] = shade;
+        colours[v + 2] = shade;
+        colours[v + 3] = 1;
+      }
+      part.setVerticesData('color', colours, false);
+    }
+  };
+  /**
+   * Mesh quantization for procedural geometry: normals and colours become
+   * normalized Int8, UVs normalized Int16 (via the kit's quantizeUnit),
+   * replacing Float32 buffers — 36 bytes/vertex down to 12 (WebGPU pads
+   * the 3-byte normal stride to 4). Positions stay Float32: dequantizing
+   * them needs a scale/offset transform the merged statics do not have,
+   * the same call scripts/quantize-glb.mjs makes. Babylon reads these
+   * through VertexBuffer's type/normalized path, as it does for the
+   * quantized GLBs. Run last: getVerticesData returns raw integers after.
+   */
+  const quantizeGeometry = (mesh: Mesh): void => {
+    const geo = mesh.geometry;
+    if (!geo) return;
+    const engine = scene.getEngine();
+    const replace = (
+      kind: string,
+      stride: number,
+      type: number,
+      convert: (values: Float32Array) => Int8Array | Int16Array,
+    ): void => {
+      const data = mesh.getVerticesData(kind);
+      if (!data) return;
+      geo.setVerticesBuffer(
+        new VertexBuffer(
+          engine,
+          convert(data as Float32Array),
+          kind,
+          false,
+          false,
+          stride,
+          false,
+          0,
+          stride,
+          type,
+          true,
+        ),
+      );
+    };
+    const toInt8 = (values: Float32Array): Int8Array => {
+      const q16 = quantizeUnit(values);
+      const out = new Int8Array(q16.length);
+      for (let i = 0; i < q16.length; i++)
+        out[i] = Math.max(-127, Math.min(127, Math.round((q16[i] ?? 0) / 257)));
+      return out;
+    };
+    replace('normal', 3, VertexBuffer.BYTE, toInt8);
+    replace('uv', 2, VertexBuffer.SHORT, (values) => quantizeUnit(values));
+    replace('color', 4, VertexBuffer.BYTE, toInt8);
   };
 
   // ---- lighting ---------------------------------------------------------
@@ -176,19 +358,60 @@ export function createArena(
   }
 
   // ---- crowd (shared by both arenas) ------------------------------------
+  // High/medium: one instanced source per shirt/skin colour (each instance
+  // frustum-culls on its own bounds). Low/lite: two thin-instanced meshes
+  // total, colours carried per instance — 12/9 crowd draws down to 2, at
+  // the cost of the per-colour emissive tint (instance colour multiplies
+  // diffuse only), which is why this is tier-gated. Either way the crowd
+  // is never LOD-dropped or billboarded: it is the arena's identity, and
+  // a flat card would lose the head/skin contrast. Bounce is half-rate on
+  // low detail and writes into preallocated buffers: no per-frame garbage.
   interface CrowdMember {
-    body: AbstractMesh;
-    head: AbstractMesh;
+    body: AbstractMesh | null;
+    head: AbstractMesh | null;
+    x: number;
+    z: number;
     baseY: number;
     phase: number;
     scale: number;
   }
   const crowd: CrowdMember[] = [];
-  const buildCrowd = (
-    palette: readonly string[],
-    skins: readonly string[],
-    seed: number,
+  /** Thin-instance crowd (low/lite only); matrices are reused every frame. */
+  let thinBodies: Mesh | null = null;
+  let thinHeads: Mesh | null = null;
+  let bodyMatrices: Float32Array | null = null;
+  let headMatrices: Float32Array | null = null;
+  /** Write one crowd member's matrix (uniform scale, sway about z, place). */
+  const writeCrowdMatrix = (
+    out: Float32Array,
+    index: number,
+    x: number,
+    y: number,
+    z: number,
+    scale: number,
+    sway: number,
   ): void => {
+    const o = index * 16;
+    const cos = Math.cos(sway) * scale;
+    const sin = Math.sin(sway) * scale;
+    out[o] = cos;
+    out[o + 1] = sin;
+    out[o + 2] = 0;
+    out[o + 3] = 0;
+    out[o + 4] = -sin;
+    out[o + 5] = cos;
+    out[o + 6] = 0;
+    out[o + 7] = 0;
+    out[o + 8] = 0;
+    out[o + 9] = 0;
+    out[o + 10] = scale;
+    out[o + 11] = 0;
+    out[o + 12] = x;
+    out[o + 13] = y;
+    out[o + 14] = z;
+    out[o + 15] = 1;
+  };
+  const buildCrowd = (palette: readonly string[], skins: readonly string[], seed: number): void => {
     const perRow = lowDetail ? 15 : 27;
     const rows = [
       { z: 5.4, y: FLOOR_Y + 0.55 },
@@ -198,6 +421,20 @@ export function createArena(
     const bodySources = new Map<string, Mesh>();
     const headSources = new Map<string, Mesh>();
     const jitter = scatter(seed, perRow * rows.length, 1, 1);
+    const count = perRow * rows.length;
+    const bodyColours = lowDetail ? new Float32Array(count * 4) : null;
+    const headColours = lowDetail ? new Float32Array(count * 4) : null;
+    if (lowDetail) {
+      bodyMatrices = new Float32Array(count * 16);
+      headMatrices = new Float32Array(count * 16);
+    }
+    const setColour = (out: Float32Array, index: number, hex: string): void => {
+      const c = Color3.FromHexString(hex);
+      out[index * 4] = c.r;
+      out[index * 4 + 1] = c.g;
+      out[index * 4 + 2] = c.b;
+      out[index * 4 + 3] = 1;
+    };
     let n = 0;
     for (const row of rows) {
       for (let i = 0; i < perRow; i++, n++) {
@@ -205,61 +442,105 @@ export function createArena(
         const scale = 0.88 + ((jitter[n]?.scale ?? 1) - 0.7) * 0.35;
         const colour = palette[n % palette.length]!;
         const skinColour = skins[(n * 7) % skins.length]!;
-        const bodySource = bodySources.get(colour);
-        let body: AbstractMesh;
-        if (!bodySource) {
-          const source = CreateCapsule(
-            `${prefix} crowd body`,
-            { radius: 0.23, height: 0.66, tessellation: lowDetail ? 7 : 10 },
-            scene,
-          );
-          source.material = mat(`crowd ${colour}`, colour, temple ? 0.16 : 0.1);
-          source.isPickable = false;
-          source.parent = root;
-          bodySources.set(colour, source);
-          body = source;
+        const member: CrowdMember = {
+          body: null,
+          head: null,
+          x,
+          z: row.z,
+          baseY: row.y,
+          phase: (jitter[n]?.turn ?? 0) * 2,
+          scale,
+        };
+        if (lowDetail) {
+          setColour(bodyColours!, n, colour);
+          setColour(headColours!, n, skinColour);
+          writeCrowdMatrix(bodyMatrices!, n, x, row.y + 0.34 * scale, row.z, scale, 0);
+          writeCrowdMatrix(headMatrices!, n, x, row.y + 0.86 * scale, row.z, scale, 0);
         } else {
-          body = bodySource.createInstance(`${prefix} crowd body`);
-          body.isPickable = false;
-          body.parent = root;
+          const bodySource = bodySources.get(colour);
+          if (!bodySource) {
+            const source = CreateCapsule(
+              `${prefix} crowd body`,
+              { radius: 0.23, height: 0.66, tessellation: 10 },
+              scene,
+            );
+            bakeShade([source], -0.33, 0.33, 0.85);
+            source.material = mat(`crowd ${colour}`, colour, temple ? 0.16 : 0.1);
+            source.isPickable = false;
+            source.parent = root;
+            bodySources.set(colour, source);
+            ownMeshes.push(source);
+            member.body = source;
+          } else {
+            member.body = bodySource.createInstance(`${prefix} crowd body`);
+            member.body.isPickable = false;
+            member.body.parent = root;
+          }
+          const headSource = headSources.get(skinColour);
+          if (!headSource) {
+            const source = CreateSphere(
+              `${prefix} crowd head`,
+              { diameter: 0.37, segments: 10 },
+              scene,
+            );
+            bakeShade([source], -0.185, 0.185, 0.9);
+            source.material = mat(`crowd skin ${skinColour}`, skinColour, 0.12);
+            source.isPickable = false;
+            source.parent = root;
+            headSources.set(skinColour, source);
+            ownMeshes.push(source);
+            member.head = source;
+          } else {
+            member.head = headSource.createInstance(`${prefix} crowd head`);
+            member.head.isPickable = false;
+            member.head.parent = root;
+          }
+          member.body.position.set(x, row.y + 0.34 * scale, row.z);
+          member.body.scaling.setAll(scale);
+          member.head.position.set(x, row.y + 0.86 * scale, row.z);
+          member.head.scaling.setAll(scale);
         }
-        const headSource = headSources.get(skinColour);
-        let head: AbstractMesh;
-        if (!headSource) {
-          const source = CreateSphere(
-            `${prefix} crowd head`,
-            { diameter: 0.37, segments: lowDetail ? 7 : 10 },
-            scene,
-          );
-          source.material = mat(`crowd skin ${skinColour}`, skinColour, 0.12);
-          source.isPickable = false;
-          source.parent = root;
-          headSources.set(skinColour, source);
-          head = source;
-        } else {
-          head = headSource.createInstance(`${prefix} crowd head`);
-          head.isPickable = false;
-          head.parent = root;
-        }
-        body.position.set(x, row.y + 0.34 * scale, row.z);
-        body.scaling.setAll(scale);
-        head.position.set(x, row.y + 0.86 * scale, row.z);
-        head.scaling.setAll(scale);
-        crowd.push({ body, head, baseY: row.y, phase: (jitter[n]?.turn ?? 0) * 2, scale });
+        crowd.push(member);
+      }
+    }
+    if (lowDetail) {
+      // White diffuse so the instance colour is the shirt/skin colour; a
+      // whisper of neutral emissive stands in for the per-colour tint.
+      thinBodies = CreateCapsule(
+        `${prefix} crowd bodies`,
+        { radius: 0.23, height: 0.66, tessellation: 7 },
+        scene,
+      );
+      bakeShade([thinBodies], -0.33, 0.33, 0.85);
+      thinBodies.material = mat('crowd bodies', '#ffffff', 0.05);
+      thinHeads = CreateSphere(`${prefix} crowd heads`, { diameter: 0.37, segments: 7 }, scene);
+      bakeShade([thinHeads], -0.185, 0.185, 0.9);
+      thinHeads.material = mat('crowd heads', '#ffffff', 0.05);
+      for (const [mesh, matrices, colours] of [
+        [thinBodies, bodyMatrices!, bodyColours!],
+        [thinHeads, headMatrices!, headColours!],
+      ] as const) {
+        mesh.isPickable = false;
+        mesh.parent = root;
+        mesh.thinInstanceSetBuffer('matrix', matrices, 16, false);
+        mesh.thinInstanceSetBuffer('color', colours, 4, true);
+        // Honest bounds over the whole crowd, then stop syncing them: the
+        // bounce stays inside. Not frozen, so the stage sweep never puts
+        // an occlusion query on the crowd.
+        mesh.thinInstanceRefreshBoundingInfo();
+        mesh.doNotSyncBoundingInfo = true;
+        ownMeshes.push(mesh);
       }
     }
     // Stepped stands under the rows.
     const standMat = mat('stands', temple ? '#5d4232' : '#141a33', 0.08);
     const steps: Mesh[] = [];
     rows.forEach((row, i) => {
-      const step = CreateBox(
-        'step',
-        { width: 17.5, height: 0.95 + i * 0.9, depth: 1.5 },
-        scene,
-      );
+      const step = CreateBox('step', { width: 17.5, height: 0.95 + i * 0.9, depth: 1.5 }, scene);
       step.position.set(0, FLOOR_Y + (0.95 + i * 0.9) / 2 - 0.42, row.z + 0.25);
       steps.push(step);
     });
+    bakeShade(steps, FLOOR_Y - 0.42, FLOOR_Y + 2.3, 0.72);
     mergeStatic(steps, standMat, 'stands');
   };
 
@@ -270,7 +551,8 @@ export function createArena(
 
   if (temple) {
     // ---- stone floor with a painted kolam ring --------------------------
-    const stoneTex = canvas('stone floor', 512, 512, (ctx, w, h) => {
+    const stoneSize = floorTexSize(lowDetail);
+    const stoneTex = canvas('stone floor', stoneSize, stoneSize, (ctx, w, h) => {
       const rnd = seeded(20270101);
       ctx.fillStyle = '#8a6a4e';
       ctx.fillRect(0, 0, w, h);
@@ -282,9 +564,9 @@ export function createArena(
           ctx.fillRect(tx * tile + 3, ty * tile + 3, tile - 6, tile - 6);
         }
       ctx.fillStyle = 'rgba(60,40,24,0.5)';
-      for (let i = 0; i < 900; i++) ctx.fillRect(rnd() * w, rnd() * h, 2, 2);
+      for (let i = 0; i < 900 * (w / 512) ** 2; i++) ctx.fillRect(rnd() * w, rnd() * h, 2, 2);
       ctx.strokeStyle = 'rgba(52,34,20,0.85)';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 5 * (w / 512);
       for (let i = 0; i <= 4; i++) {
         ctx.beginPath();
         ctx.moveTo(i * tile, 0);
@@ -309,11 +591,14 @@ export function createArena(
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadows = true;
+    // Always in frame and wrapping the camera's view: frustum tests and
+    // occlusion queries on the floor/backdrop could only cost, so the
+    // stage sweep leaves them alone. Everything else culls normally.
+    floor.alwaysSelectAsActiveMesh = true;
     statics.push(floor);
 
     // The kolam: rice-flour loops around a dot grid, turmeric and kumkum.
-    const kolamSize = lowDetail ? 512 : 1024;
-    const kolamTex = canvas('kolam', kolamSize, kolamSize, (ctx, w) => {
+    const paintKolam = (ctx: Ctx, w: number): void => {
       const c = w / 2;
       const rnd = seeded(777);
       ctx.translate(c, c);
@@ -393,17 +678,10 @@ export function createArena(
         const r = Math.sqrt(rnd()) * c * 0.95;
         ctx.fillRect(Math.cos(a) * r, Math.sin(a) * r, 2.5, 2.5);
       }
-    }, true);
-    const kolam = put(
-      CreateDisc('kolam ring', { radius: 4.55, tessellation: lowDetail ? 36 : 56 }, scene),
-      paintedMat('kolam', kolamTex, true),
-      0, FLOOR_Y + 0.02, 0.25,
-    );
-    kolam.rotation.x = -Math.PI / 2;
-    statics.push(kolam);
+    };
 
     // ---- backdrop: dusk sky and temple silhouette -----------------------
-    const skyTex = canvas('temple sky', lowDetail ? 512 : 1024, lowDetail ? 256 : 512, (ctx, w, h) => {
+    const paintTempleSky = (ctx: Ctx, w: number, h: number): void => {
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, '#2c1e4f');
       grad.addColorStop(0.45, '#8a3b5e');
@@ -455,7 +733,12 @@ export function createArena(
       // Palm silhouettes.
       ctx.strokeStyle = silhouette;
       ctx.lineWidth = w * 0.008;
-      for (const [px, ph] of [[0.05, 0.5], [0.3, 0.38], [0.7, 0.42], [0.96, 0.54]] as const) {
+      for (const [px, ph] of [
+        [0.05, 0.5],
+        [0.3, 0.38],
+        [0.7, 0.42],
+        [0.96, 0.54],
+      ] as const) {
         const x = w * px;
         const top = h * (1 - ph);
         ctx.beginPath();
@@ -489,12 +772,48 @@ export function createArena(
         ctx.quadraticCurveTo(bx + s / 2, by - s / 2, bx + s, by);
         ctx.stroke();
       }
-    });
+    };
+    // One trim-sheet atlas for both paintings: kolam square over the sky.
+    // Same pixels as two textures on high, one upload/bind fewer; the
+    // kolam's transparent corners sit away from the sky cell, and the trim
+    // inset keeps mip bleeding off the disc rim.
+    const atlas = templeAtlas(lowDetail);
+    const { tex: atlasTex, ctx: atlasCtx } = makeCanvas('kolam sky atlas', atlas.w, atlas.h, true);
+    paintCell(atlasCtx, 0, 0, atlas.kolam, atlas.kolam, atlas.kolam, atlas.kolam, (ctx, w) =>
+      paintKolam(ctx, w),
+    );
+    paintCell(
+      atlasCtx,
+      0,
+      atlas.kolam,
+      atlas.w,
+      atlas.h - atlas.kolam,
+      atlas.w,
+      atlas.h - atlas.kolam,
+      paintTempleSky,
+    );
+    atlasTex.update();
+    const kolam = put(
+      CreateDisc('kolam ring', { radius: 4.55, tessellation: lowDetail ? 36 : 56 }, scene),
+      paintedMat('kolam', atlasTex, true),
+      0,
+      FLOOR_Y + 0.02,
+      0.25,
+    );
+    // Kolam cell: top two thirds of the atlas (v grows upwards).
+    const kolamRect: TrimRect = { u0: 0.002, v0: 1 / 3 + 0.002, u1: 0.998, v1: 0.998 };
+    applyTrimSheet(kolam, kolamRect);
+    kolam.rotation.x = -Math.PI / 2;
+    statics.push(kolam);
     const sky = put(
       CreatePlane('temple backdrop', { width: 40, height: 17 }, scene),
-      paintedMat('temple sky', skyTex),
-      0, 3.6, 14.5,
+      paintedMat('temple sky', atlasTex),
+      0,
+      3.6,
+      14.5,
     );
+    applyTrimSheet(sky, trimRect(0, 2, 1, 3));
+    sky.alwaysSelectAsActiveMesh = true;
     statics.push(sky);
 
     // ---- pillars, torches, garlands -------------------------------------
@@ -519,7 +838,11 @@ export function createArena(
       );
       shaft.position.set(px, FLOOR_Y + 0.7 + ph / 2, pz);
       pillarParts.push(shaft);
-      const capital = CreateBox('pillar capital', { width: 1.25, height: 0.55, depth: 1.25 }, scene);
+      const capital = CreateBox(
+        'pillar capital',
+        { width: 1.25, height: 0.55, depth: 1.25 },
+        scene,
+      );
       capital.position.set(px, FLOOR_Y + 0.95 + ph, pz);
       pillarParts.push(capital);
       const finial = CreateCylinder(
@@ -539,10 +862,13 @@ export function createArena(
         bandParts.push(band);
       }
       pillarTops.push({ x: px, y: FLOOR_Y + 0.9 + ph, z: pz });
-      stage.addShadowCaster(shaft);
     }
-    mergeStatic(pillarParts, stoneMat, 'pillars');
-    mergeStatic(bandParts, stoneDark, 'pillar bands');
+    bakeShade(pillarParts, FLOOR_Y, FLOOR_Y + 7.5, 0.8);
+    bakeShade(bandParts, FLOOR_Y, FLOOR_Y + 7.5, 0.8);
+    // The merged pillars cast, not the pre-merge shafts (disposed by the
+    // merge, so the old caster registration pointed at dead meshes).
+    stage.addShadowCaster(mergeStatic(pillarParts, stoneMat, 'pillars'));
+    lodDrop(mergeStatic(bandParts, stoneDark, 'pillar bands'), 27);
 
     // Marigold garlands: catenary swags of merged flower spheres.
     const garlandColours = ['#ff8c1a', '#ffc21c', '#e84a7a', '#fff3d6'];
@@ -580,11 +906,7 @@ export function createArena(
     swag(pillarTops[0]!, pillarTops[1]!, 1.15);
     swag(pillarTops[2]!, pillarTops[0]!, 0.7);
     swag(pillarTops[1]!, pillarTops[3]!, 0.7);
-    swag(
-      { x: -8.6, y: FLOOR_Y + 8.2, z: 5.6 },
-      { x: 8.6, y: FLOOR_Y + 8.2, z: 5.6 },
-      1.5,
-    );
+    swag({ x: -8.6, y: FLOOR_Y + 8.2, z: 5.6 }, { x: 8.6, y: FLOOR_Y + 8.2, z: 5.6 }, 1.5);
     for (const [colour, parts] of garlandParts)
       mergeStatic(parts, mat(`marigold ${colour}`, colour, 0.42), 'garland');
     if (leafParts.length) mergeStatic(leafParts, mat('garland leaf', '#3f7d3a', 0.2), 'garland leaves');
@@ -605,27 +927,36 @@ export function createArena(
     haloMat.disableDepthWrite = true;
     haloMat.backFaceCulling = false;
     materials.push(haloMat);
+    // Poles and bowls merge across both torches (4 draws down to 2); the
+    // flames and their billboard halos stay separate because they move.
+    const poleParts: Mesh[] = [];
+    const bowlParts: Mesh[] = [];
     for (const s of [-1, 1]) {
       const tx = s * 5.3;
       const tz = 0.7;
-      const pole = put(
-        CreateCylinder('torch pole', { diameter: 0.14, height: 2.3, tessellation: 9 }, scene),
-        woodMat, tx, FLOOR_Y + 1.15, tz,
+      const pole = CreateCylinder(
+        'torch pole',
+        { diameter: 0.14, height: 2.3, tessellation: 9 },
+        scene,
       );
-      statics.push(pole);
-      const bowl = put(
-        CreateCylinder(
-          'torch bowl',
-          { diameterTop: 0.62, diameterBottom: 0.2, height: 0.34, tessellation: 12 },
-          scene,
-        ),
-        bronzeMat, tx, FLOOR_Y + 2.42, tz,
+      pole.position.set(tx, FLOOR_Y + 1.15, tz);
+      poleParts.push(pole);
+      const bowl = CreateCylinder(
+        'torch bowl',
+        { diameterTop: 0.62, diameterBottom: 0.2, height: 0.34, tessellation: 12 },
+        scene,
       );
-      statics.push(bowl);
+      bowl.position.set(tx, FLOOR_Y + 2.42, tz);
+      bowlParts.push(bowl);
       const flame = put(
         CreateCylinder(
           'flame',
-          { diameterTop: 0.03, diameterBottom: 0.44, height: 1.05, tessellation: lowDetail ? 8 : 12 },
+          {
+            diameterTop: 0.03,
+            diameterBottom: 0.44,
+            height: 1.05,
+            tessellation: lowDetail ? 8 : 12,
+          },
           scene,
         ),
         flameOuter, tx, FLOOR_Y + 3.05, tz,
@@ -633,7 +964,12 @@ export function createArena(
       const core = put(
         CreateCylinder(
           'flame core',
-          { diameterTop: 0.02, diameterBottom: 0.24, height: 0.72, tessellation: lowDetail ? 7 : 10 },
+          {
+            diameterTop: 0.02,
+            diameterBottom: 0.24,
+            height: 0.72,
+            tessellation: lowDetail ? 7 : 10,
+          },
           scene,
         ),
         flameInner, tx, FLOOR_Y + 2.92, tz - 0.03,
@@ -645,8 +981,11 @@ export function createArena(
         haloMat, tx, FLOOR_Y + 3.0, tz - 0.15,
       );
       makeBillboard(halo);
+      lodDrop(halo, 23);
       flames.push({ mesh: flame, halo, phase: s * 1.7, baseY: FLOOR_Y + 3.05 });
     }
+    mergeStatic(poleParts, woodMat, 'torch poles');
+    mergeStatic(bowlParts, bronzeMat, 'torch bowls');
 
     // Flower piles and oil lamps around the ring (seeded scatter).
     const lampParts: Mesh[] = [];
@@ -666,7 +1005,9 @@ export function createArena(
       lampFlames.push(glow);
     }
     if (lampParts.length) mergeStatic(lampParts, mat('clay lamp', '#9a4a28', 0.12), 'oil lamps');
-    if (lampFlames.length) mergeStatic(lampFlames, flameInner, 'lamp flames');
+    // Lamp flames are merged emissive spheres, one draw: per-lamp billboard
+    // cards would cost a draw each to save a 7-segment sphere.
+    if (lampFlames.length) lodDrop(mergeStatic(lampFlames, flameInner, 'lamp flames'), 18);
 
     buildCrowd(
       ['#c1272d', '#e8a020', '#2e7d6b', '#7a3b8f', '#2456a6', '#e84a7a', '#f4e3c1', '#3f7d3a'],
@@ -675,14 +1016,15 @@ export function createArena(
     );
   } else {
     // ---- neon rooftop -----------------------------------------------------
-    const gridTex = canvas('rooftop grid', 512, 512, (ctx, w, h) => {
+    const gridSize = floorTexSize(lowDetail);
+    const gridTex = canvas('rooftop grid', gridSize, gridSize, (ctx, w, h) => {
       ctx.fillStyle = '#0d1226';
       ctx.fillRect(0, 0, w, h);
       const rnd = seeded(99);
       ctx.fillStyle = 'rgba(70,90,160,0.25)';
-      for (let i = 0; i < 500; i++) ctx.fillRect(rnd() * w, rnd() * h, 2, 2);
+      for (let i = 0; i < 500 * (w / 512) ** 2; i++) ctx.fillRect(rnd() * w, rnd() * h, 2, 2);
       const step = w / 4;
-      ctx.lineWidth = 7;
+      ctx.lineWidth = 7 * (w / 512);
       ctx.strokeStyle = 'rgba(0,229,255,0.16)';
       for (let i = 0; i <= 4; i++) {
         ctx.beginPath();
@@ -694,7 +1036,7 @@ export function createArena(
         ctx.lineTo(w, i * step);
         ctx.stroke();
       }
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.5 * (w / 512);
       ctx.strokeStyle = '#00e5ff';
       for (let i = 0; i <= 4; i++) {
         ctx.beginPath();
@@ -715,9 +1057,16 @@ export function createArena(
     floorMat.emissiveColor = new Color3(0.55, 0.55, 0.6);
     floorMat.specularColor.setAll(0.25);
     materials.push(floorMat);
-    const floor = put(CreatePlane('floor', { width: 36, height: 24 }, scene), floorMat, 0, FLOOR_Y, 4);
+    const floor = put(
+      CreatePlane('floor', { width: 36, height: 24 }, scene),
+      floorMat,
+      0,
+      FLOOR_Y,
+      4,
+    );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadows = true;
+    floor.alwaysSelectAsActiveMesh = true; // always in frame; see temple floor
     statics.push(floor);
 
     // The fighting ring: two neon circles lying on the roof.
@@ -728,12 +1077,20 @@ export function createArena(
       return m;
     };
     const ringOuter = put(
-      CreateTorus('ring outer', { diameter: 9.1, thickness: 0.09, tessellation: lowDetail ? 40 : 64 }, scene),
+      CreateTorus(
+        'ring outer',
+        { diameter: 9.1, thickness: 0.09, tessellation: lowDetail ? 40 : 64 },
+        scene,
+      ),
       ringMat('ring cyan', '#00e5ff'),
       0, FLOOR_Y + 0.04, 0.25,
     );
     const ringInner = put(
-      CreateTorus('ring inner', { diameter: 7.6, thickness: 0.05, tessellation: lowDetail ? 36 : 56 }, scene),
+      CreateTorus(
+        'ring inner',
+        { diameter: 7.6, thickness: 0.05, tessellation: lowDetail ? 36 : 56 },
+        scene,
+      ),
       ringMat('ring magenta', '#ff2ec4'),
       0, FLOOR_Y + 0.04, 0.25,
     );
@@ -742,7 +1099,12 @@ export function createArena(
     const pylonMat = mat('pylon', '#1d2440', 0.15, 0.3);
     const pylonParts: Mesh[] = [];
     const capParts: Mesh[] = [];
-    for (const [px, pz] of [[-5.6, -1.6], [5.6, -1.6], [-5.6, 3.4], [5.6, 3.4]] as const) {
+    for (const [px, pz] of [
+      [-5.6, -1.6],
+      [5.6, -1.6],
+      [-5.6, 3.4],
+      [5.6, 3.4],
+    ] as const) {
       const pylon = CreateBox('pylon', { width: 0.42, height: 1.7, depth: 0.42 }, scene);
       pylon.position.set(px, FLOOR_Y + 0.85, pz);
       pylonParts.push(pylon);
@@ -750,11 +1112,12 @@ export function createArena(
       cap.position.set(px, FLOOR_Y + 1.85, pz);
       capParts.push(cap);
     }
+    bakeShade(pylonParts, FLOOR_Y, FLOOR_Y + 1.7, 0.78);
     mergeStatic(pylonParts, pylonMat, 'pylons');
-    mergeStatic(capParts, ringMat('pylon glow', '#00e5ff'), 'pylon caps');
+    lodDrop(mergeStatic(capParts, ringMat('pylon glow', '#00e5ff'), 'pylon caps'), 24);
 
     // ---- skyline ----------------------------------------------------------
-    const skyTex = canvas('cyber sky', lowDetail ? 512 : 1024, lowDetail ? 256 : 512, (ctx, w, h) => {
+    const paintCyberSky = (ctx: Ctx, w: number, h: number): void => {
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       grad.addColorStop(0, '#05071c');
       grad.addColorStop(0.55, '#101a45');
@@ -779,21 +1142,19 @@ export function createArena(
       ctx.lineWidth = 4;
       ctx.stroke();
       ctx.fillStyle = 'rgba(150,170,220,0.5)';
-      for (const [mx, my, mr] of [[0.77, 0.2, 0.025], [0.83, 0.29, 0.018], [0.79, 0.31, 0.013]] as const) {
+      for (const [mx, my, mr] of [
+        [0.77, 0.2, 0.025],
+        [0.83, 0.29, 0.018],
+        [0.79, 0.31, 0.013],
+      ] as const) {
         ctx.beginPath();
         ctx.arc(w * mx, h * my, h * mr, 0, Math.PI * 2);
         ctx.fill();
       }
-    });
-    const sky = put(
-      CreatePlane('cyber backdrop', { width: 44, height: 18 }, scene),
-      paintedMat('cyber sky', skyTex),
-      0, 4, 16,
-    );
-    statics.push(sky);
+    };
 
     // Buildings: merged boxes wearing a painted window texture.
-    const windowTex = canvas('windows', 256, 512, (ctx, w, h) => {
+    const paintWindows = (ctx: Ctx, w: number, h: number): void => {
       ctx.fillStyle = '#11172e';
       ctx.fillRect(0, 0, w, h);
       const rnd = seeded(4242);
@@ -805,13 +1166,40 @@ export function createArena(
           if (rnd() < 0.42) continue;
           ctx.fillStyle = lit[Math.floor(rnd() * lit.length)]!;
           ctx.globalAlpha = 0.55 + rnd() * 0.45;
-          ctx.fillRect(10 + cix * ((w - 16) / cols), 10 + r * ((h - 16) / rows), (w - 16) / cols - 9, (h - 16) / rows - 8);
+          ctx.fillRect(
+            10 + cix * ((w - 16) / cols),
+            10 + r * ((h - 16) / rows),
+            (w - 16) / cols - 9,
+            (h - 16) / rows - 8,
+          );
         }
       ctx.globalAlpha = 1;
-    });
+    };
+    // One trim-sheet atlas: sky painting left, lit windows right.
+    const atlas = cyberAtlas(lowDetail);
+    const { tex: atlasTex, ctx: atlasCtx } = makeCanvas('sky windows atlas', atlas.w, atlas.h);
+    paintCell(atlasCtx, 0, 0, atlas.skyW, atlas.h, lowDetail ? 512 : 1024, atlas.h, paintCyberSky);
+    paintCell(atlasCtx, atlas.skyW, 0, atlas.w - atlas.skyW, atlas.h, 256, 512, paintWindows);
+    atlasTex.update();
+    const sky = put(
+      CreatePlane('cyber backdrop', { width: 44, height: 18 }, scene),
+      paintedMat('cyber sky', atlasTex),
+      0,
+      4,
+      16,
+    );
+    const skyRect: TrimRect = {
+      u0: 0.002,
+      v0: 0.002,
+      u1: atlas.skyW / atlas.w - 0.002,
+      v1: 0.998,
+    };
+    applyTrimSheet(sky, skyRect);
+    sky.alwaysSelectAsActiveMesh = true;
+    statics.push(sky);
     const buildingMat = new StandardMaterial(`${prefix} buildings`, scene);
-    buildingMat.diffuseTexture = windowTex;
-    buildingMat.emissiveTexture = windowTex;
+    buildingMat.diffuseTexture = atlasTex;
+    buildingMat.emissiveTexture = atlasTex;
     buildingMat.emissiveColor = new Color3(0.85, 0.85, 0.9);
     buildingMat.specularColor.setAll(0.05);
     materials.push(buildingMat);
@@ -827,7 +1215,13 @@ export function createArena(
       roof.position.set(x, FLOOR_Y + h - 0.32, z);
       roofParts.push(roof);
       if (rnd() < 0.75)
-        signSpots.push({ x, y: FLOOR_Y + h * (0.45 + rnd() * 0.4), z: z - w * 0.42, w: w * 0.55, h: 0.5 + rnd() * 0.9 });
+        signSpots.push({
+          x,
+          y: FLOOR_Y + h * (0.45 + rnd() * 0.4),
+          z: z - w * 0.42,
+          w: w * 0.55,
+          h: 0.5 + rnd() * 0.9,
+        });
     };
     for (let x = -15; x <= 15; x += 2.6 + rnd() * 1.6)
       tower(x + rnd(), 11.5 + rnd() * 2.5, 2 + rnd() * 1.8, 5.5 + rnd() * 6.5);
@@ -835,41 +1229,50 @@ export function createArena(
     tower(9.8, 5.6, 3, 9.5);
     tower(-11.5, 2.2, 2.2, 6.5);
     tower(11.8, 2.6, 2.4, 7.2);
-    mergeStatic(buildingParts, buildingMat, 'skyline');
-    mergeStatic(roofParts, mat('roof rim', '#232c52', 0.2), 'roof rims');
+    // Baked shade darkens facades towards the street; the emissive window
+    // painting is not multiplied, so lit windows keep their glow.
+    bakeShade(buildingParts, FLOOR_Y, FLOOR_Y + 9, 0.68);
+    const skyline = mergeStatic(buildingParts, buildingMat, 'skyline');
+    applyTrimSheet(skyline, lowDetail ? trimRect(4, 0, 5, 1) : trimRect(3, 0, 4, 1));
+    lodDrop(mergeStatic(roofParts, mat('roof rim', '#232c52', 0.2), 'roof rims'), 36);
 
-    // Neon signs: glowing shapes only, no words and no brands.
+    // Neon signs: glowing shapes only, no words and no brands. Merged by
+    // colour into one draw each (10 signs / 5 colours on high), pulsing
+    // per colour instead of per sign; they LOD-drop on lite, where the
+    // lit windows and neon rings carry the city.
     const signColours = ['#ff2ec4', '#00e5ff', '#ffe93c', '#39ff8e', '#ff7a1a'];
+    const signParts = new Map<string, Mesh[]>();
     signSpots.slice(0, lowDetail ? 6 : 12).forEach((spot, i) => {
       const colour = signColours[i % signColours.length]!;
-      const signMat = ringMat(`sign ${i}`, colour);
       let sign: Mesh;
       if (i % 3 === 0) {
-        sign = put(
-          CreateTorus('neon ring sign', { diameter: spot.h * 1.5, thickness: 0.07, tessellation: 28 }, scene),
-          signMat, spot.x, spot.y, spot.z,
+        sign = CreateTorus(
+          'neon ring sign',
+          { diameter: spot.h * 1.5, thickness: 0.07, tessellation: 28 },
+          scene,
         );
         sign.rotation.x = Math.PI / 2;
       } else if (i % 3 === 1) {
-        sign = put(
-          CreatePlane('neon bar sign', { width: spot.w, height: spot.h * 0.32 }, scene),
-          signMat, spot.x, spot.y, spot.z,
-        );
-        signMat.backFaceCulling = false;
+        sign = CreatePlane('neon bar sign', { width: spot.w, height: spot.h * 0.32 }, scene);
       } else {
-        sign = put(
-          CreateCylinder(
-            'neon diamond sign',
-            { diameterTop: 0.02, diameterBottom: spot.h, height: spot.h * 1.5, tessellation: 4 },
-            scene,
-          ),
-          signMat, spot.x, spot.y, spot.z,
+        sign = CreateCylinder(
+          'neon diamond sign',
+          { diameterTop: 0.02, diameterBottom: spot.h, height: spot.h * 1.5, tessellation: 4 },
+          scene,
         );
         sign.rotation.y = Math.PI / 4;
         sign.scaling.z = 0.22;
       }
-      statics.push(sign);
+      sign.position.set(spot.x, spot.y, spot.z);
+      const list = signParts.get(colour);
+      if (list) list.push(sign);
+      else signParts.set(colour, [sign]);
     });
+    for (const [colour, parts] of signParts) {
+      const signMat = ringMat(`sign ${colour}`, colour);
+      signMat.backFaceCulling = false; // bar signs are flat planes
+      lodDrop(mergeStatic(parts, signMat, `neon signs ${colour}`), 40);
+    }
 
     // Slow-turning hologram ring over the arena centre.
     const holoMat = new StandardMaterial(`${prefix} hologram`, scene);
@@ -881,10 +1284,18 @@ export function createArena(
     holoMat.disableDepthWrite = true;
     materials.push(holoMat);
     hologram = put(
-      CreateTorus('hologram', { diameter: 3.4, thickness: 0.05, tessellation: lowDetail ? 32 : 48 }, scene),
-      holoMat, 0, 2.9, 2.2,
+      CreateTorus(
+        'hologram',
+        { diameter: 3.4, thickness: 0.05, tessellation: lowDetail ? 32 : 48 },
+        scene,
+      ),
+      holoMat,
+      0,
+      2.9,
+      2.2,
     );
     hologram.rotation.x = Math.PI / 2.6;
+    lodDrop(hologram, 25);
 
     buildCrowd(
       ['#1d2a52', '#3a1c5e', '#0f3a4a', '#4a1030', '#123524', '#2a2a72'],
@@ -894,8 +1305,13 @@ export function createArena(
   }
 
   // Everything still is frozen: no per-frame matrix or bounds work, and
-  // the stage sweep can occlusion-cull the big pieces on weak tiers.
+  // the stage sweep can occlusion-cull the big pieces on weak tiers
+  // (frozen, at least 2.5 units across, not instanced — pillars, garlands,
+  // stands, skyline, signs and the rest all qualify; the floor/backdrop
+  // are exempt above, the moving crowd/flames/hologram never freeze).
   freezeStatic(statics);
+  // Quantize last, after trim-sheet UV remaps: raw integer buffers after.
+  for (const mesh of ownMeshes) quantizeGeometry(mesh);
 
   let energy = 0.25;
   let energyTarget = 0.25;
@@ -914,11 +1330,38 @@ export function createArena(
       if (!lowDetail || frame % 2 === 0) {
         const amp = 0.025 + energy * 0.2;
         const speed = 2.2 + energy * 3.4;
-        for (const member of crowd) {
+        for (let i = 0; i < crowd.length; i++) {
+          const member = crowd[i]!;
           const hop = Math.abs(Math.sin(t * speed + member.phase)) * amp;
-          member.body.position.y = member.baseY + 0.34 * member.scale + hop;
-          member.head.position.y = member.baseY + 0.86 * member.scale + hop * 1.12;
-          member.body.rotation.z = Math.sin(t * speed * 0.5 + member.phase) * (0.03 + energy * 0.09);
+          const sway = Math.sin(t * speed * 0.5 + member.phase) * (0.03 + energy * 0.09);
+          if (member.body && member.head) {
+            member.body.position.y = member.baseY + 0.34 * member.scale + hop;
+            member.head.position.y = member.baseY + 0.86 * member.scale + hop * 1.12;
+            member.body.rotation.z = sway;
+          } else if (bodyMatrices && headMatrices) {
+            writeCrowdMatrix(
+              bodyMatrices,
+              i,
+              member.x,
+              member.baseY + 0.34 * member.scale + hop,
+              member.z,
+              member.scale,
+              sway,
+            );
+            writeCrowdMatrix(
+              headMatrices,
+              i,
+              member.x,
+              member.baseY + 0.86 * member.scale + hop * 1.12,
+              member.z,
+              member.scale,
+              0,
+            );
+          }
+        }
+        if (thinBodies && thinHeads) {
+          thinBodies.thinInstanceBufferUpdated('matrix');
+          thinHeads.thinInstanceBufferUpdated('matrix');
         }
       }
       // Torch flames breathe and lean; a smooth flicker, never a strobe.
