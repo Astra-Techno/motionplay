@@ -80,6 +80,9 @@ export interface GameDefinition {
 /** Sounds every game has. */
 export type SoundName = 'good' | 'smash' | 'hit' | 'warn' | 'win' | 'tick' | 'go';
 
+/** Where a sound comes from: a file's address, or the bytes of a WAV made in code. */
+export type SoundFile = string | Uint8Array;
+
 export interface PlayOptions {
   /** 1 = as recorded. */
   readonly volume?: number;
@@ -140,8 +143,11 @@ export interface Game {
   showMessage(text: string, ms?: number): void;
   /** A built-in sound, or one added with `loadSounds`. */
   playSound(name: SoundName | (string & {}), options?: PlayOptions): void;
-  /** Adds own sounds: name to file URL. No need to wait for it. */
-  loadSounds(files: Readonly<Record<string, string>>): Promise<void>;
+  /**
+   * Adds own sounds: name to file URL, or to the bytes of a sound made in code. No need to wait
+   * for it. Hand over bytes, never a `blob:` or `data:` address: our server forbids fetching those.
+   */
+  loadSounds(files: Readonly<Record<string, SoundFile>>): Promise<void>;
   /** Music that loops; the kit makes it quieter between rounds. No need to wait for it. */
   setMusic(url: string): Promise<void>;
   /** Music from single beats, which can grow while it plays (see `band.ts`). */

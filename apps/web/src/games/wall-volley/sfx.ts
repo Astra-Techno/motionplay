@@ -6,8 +6,8 @@
  * with no download and sound the same on every device. Crowd, chime, rocket
  * and the band stay sampled: a sine does those badly.
  *
- * Pure: `sfxSamples` is deterministic and unit-tested; `sfxUrl` wraps the
- * samples as a WAV blob URL for the existing `loadSounds` path.
+ * Pure: `sfxSamples` is deterministic and unit-tested; `sfxWav` wraps the
+ * samples as the WAV bytes `loadSounds` takes.
  */
 
 export type SfxName = 'pok' | 'pop' | 'thunk';
@@ -97,16 +97,7 @@ export function encodeWav(samples: Float32Array, sampleRate = 44100): Uint8Array
   return bytes;
 }
 
-/** A URL `loadSounds` can fetch and decode, with no file behind it. */
-export function sfxUrl(name: SfxName): string {
-  const wav = encodeWav(sfxSamples(name));
-  try {
-    return URL.createObjectURL(new Blob([wav.buffer as ArrayBuffer], { type: 'audio/wav' }));
-  } catch {
-    // No blob URLs (very old browser): a data URL decodes the same way.
-    let binary = '';
-    for (let i = 0; i < wav.length; i += 8192)
-      binary += String.fromCharCode(...wav.subarray(i, i + 8192));
-    return 'data:audio/wav;base64,' + btoa(binary);
-  }
+/** The bytes `loadSounds` takes, with no file behind them. */
+export function sfxWav(name: SfxName): Uint8Array {
+  return encodeWav(sfxSamples(name));
 }

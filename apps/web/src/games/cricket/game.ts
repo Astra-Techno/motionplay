@@ -8,7 +8,7 @@ import {
 // Some of Wall Volley's sounds, so there is one copy of each. The bounce thunk is
 // synthesised in code there now; the rest are ogg samples.
 import smack from '../wall-volley/art/smack.ogg';
-import { sfxUrl } from '../wall-volley/sfx';
+import { sfxWav } from '../wall-volley/sfx';
 import whoosh from '../wall-volley/art/whoosh.ogg';
 import cheer from '../wall-volley/art/cheer.ogg';
 // The stadium's own sounds, as ogg: the crowd loop and roar stay sampled (a crowd is not a
@@ -84,7 +84,7 @@ export default defineGame({
   async setup(game) {
     void game.loadSounds({
       smack,
-      thunk: sfxUrl('thunk'),
+      thunk: sfxWav('thunk'),
       whoosh,
       cheer,
       roar,

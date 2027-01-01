@@ -48,7 +48,7 @@ import whoosh from './art/whoosh.ogg';
 import boom from './art/boom.ogg';
 import crack from './art/crack.ogg';
 import rocket from './art/rocket.ogg';
-import { sfxUrl } from './sfx';
+import { sfxWav } from './sfx';
 import { loadPerson, type PersonData } from './person';
 
 /** Endless Rally: keep the rally going for two minutes; three missed balls end it sooner. */
@@ -82,15 +82,15 @@ export default defineGame({
     if (hall) Object.assign(settings, { turns: false, teams: false });
     void game.loadSounds({
       // pok, thunk and pop are synthesised in code (sfx.ts); the rest are samples.
-      pok: sfxUrl('pok'),
+      pok: sfxWav('pok'),
       smack,
-      thunk: sfxUrl('thunk'),
+      thunk: sfxWav('thunk'),
       chime,
       cheer,
       whoosh,
       boom,
       crack,
-      pop: sfxUrl('pop'),
+      pop: sfxWav('pop'),
       rocket,
       ...instruments,
     });

@@ -109,6 +109,11 @@ export default defineConfig({
   },
   // Module workers (hand landmarker worker) need ES output.
   worker: { format: 'es' },
+  build: {
+    // Sounds stay files: an inlined `data:` address cannot be fetched under the server's content
+    // security policy, so small sounds would be silent there.
+    assetsInlineLimit: (file) => (/\.(ogg|wav|mp3|m4a)$/i.test(file) ? false : undefined),
+  },
   // Havok ships its own wasm; let Vite serve it as-is instead of pre-bundling.
   optimizeDeps: {
     exclude: ['@babylonjs/havok'],

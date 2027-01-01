@@ -1,5 +1,9 @@
 # Optimisations: all twelve, all games
 
+> **Update, 1 January 2027:** occlusion queries are gone from every game. On WebGPU's low tiers
+> they stopped the picture for good (Babylon draws their boxes with a module the app never loads),
+> and on WebGL they did nothing, so every "Occlusion" line below describes what was tried.
+
 Owner request 2026-12-31: "Do everything now, all 12 in all games" — frustum
 culling, occlusion culling, draw call batching, level of detail, billboard
 impostors, light baking, object pooling, mesh quantization, trim sheets, tree

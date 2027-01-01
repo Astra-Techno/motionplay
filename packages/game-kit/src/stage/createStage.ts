@@ -225,7 +225,7 @@ export async function createStage(
       pipeline.dispose();
       pipeline = null;
     }
-    // Tier changed: frustum strategy and occlusion gating follow the tier.
+    // Tier changed: frustum strategy follows the tier.
     optimiseScene(scene, quality.getTier());
     if (pipeline) {
       pipeline.bloomEnabled =
@@ -281,7 +281,7 @@ export async function createStage(
     if (what === 'size') resize();
     else if (what) applyQuality(quality.getSettings());
     // Games build meshes after the stage exists: a slow sweep keeps frustum
-    // culling cheap and occlusion gated without per-frame cost.
+    // culling cheap without per-frame cost.
     if (frames % 180 === 0) optimiseScene(scene, quality.getTier());
     scene.render();
   });
