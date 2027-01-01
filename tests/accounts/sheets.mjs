@@ -52,6 +52,23 @@ for (const sheet of sheets) {
   });
   await page.close();
 }
+// The screens somebody wants to look at closely, each as a picture of its own.
+const CLOSE =
+  /^(app-(phone|tv1080)|website-(phone|desktop)|dashboard-(desktop|phone))-.*(home-guest|home-player|sign-in|google-pretended|email-wrong|otp|otp-wrong|players|player-edit|account|devices|privacy|usage.*|overview|customers|customer|games|game|figures|cohorts|app-settings|news)\.png$/;
+for (const p of pictures.filter((p) => CLOSE.test(p.file))) {
+  const page = await browser.newPage({ viewport: { width: p.width, height: p.height } });
+  writeFileSync(
+    html,
+    `<style>body{margin:0}img{display:block}</style><img src="${new URL(p.file, from).href}">`,
+  );
+  await page.goto(html.href);
+  await page.screenshot({
+    path: fileURLToPath(new URL(`one-${p.file.replace('.png', '.jpg')}`, to)),
+    type: 'jpeg',
+    quality: 75,
+  });
+  await page.close();
+}
 rmSync(html);
 await browser.close();
 console.log(`${pictures.length} pictures on ${sheets.length} sheets`);
