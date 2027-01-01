@@ -58,11 +58,11 @@ Upload `assets/` first and the pages last: then nobody gets a page whose files a
 
    | Kind | Name | Value |
    | --- | --- | --- |
-   | Secret | `HOSTING_FTP_USER` | the cPanel user name (its FTP starts in the home folder, which is needed) |
+   | Secret | `HOSTING_FTP_USER` | an FTP account only for this website, full name with the domain. It starts in `public_html/movenwow`, so it cannot reach the other websites |
    | Secret | `HOSTING_FTP_PASSWORD` | its password |
    | Variable | `HOSTING_FTP_HOST` | the hosting's own server name, such as `peace.herosite.pro`. Not movenwow.com: the certificate would not fit |
-   | Variable | `HOSTING_PUBLIC_DIR` | the folder of movenwow.com, from the home folder: `public_html/movenwow` |
-   | Variable | `HOSTING_PRIVATE_DIR` | the private folder, outside `public_html`: `movenwow/site-private` |
+   | Variable | `HOSTING_PUBLIC_DIR` | the website's folder, from where the FTP account starts: `public`. movenwow.com's Document Root in cPanel is the same folder, `public_html/movenwow/public` |
+   | Variable | `HOSTING_PRIVATE_DIR` | the private folder beside it, from the same place: `site-private` |
 
    Without both folders it stops: other websites live on the same hosting, so it never guesses.
 
@@ -71,7 +71,7 @@ Upload `assets/` first and the pages last: then nobody gets a page whose files a
 
 Good to know:
 
-- `config.php` belongs into the private folder, here `/home/YOU/movenwow/site-private/`. The script writes
+- `config.php` belongs into the private folder, here `public_html/movenwow/site-private/`. The script writes
   `site-private-is-here.php` into the public folder, so that the website finds it.
 - It deletes nothing on the hosting. A page that was taken out of the website has to be deleted there by hand.
 - A step of the tables still waits for the button in the dashboard. Export the database before you press it.
