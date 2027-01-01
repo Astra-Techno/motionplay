@@ -24,6 +24,7 @@ import { nameOf, topics } from '../../apps/web/src/games/brain-jump/content';
 import info from '../../apps/web/src/games/brain-jump/info';
 import { laneX } from '../../apps/web/src/games/brain-jump/stage';
 import { shown } from '../../apps/web/src/games/brain-jump/words';
+import { gameParts, noteTo } from './helpers/gameParts';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 import { slowPhone, type Phone, type Seen } from './helpers/slowPhone';
 
@@ -35,6 +36,7 @@ async function start(camera: boolean, seed = 4) {
     {
       seed,
       ...(camera ? { autoResumeMs: 1200 } : {}),
+      onReport: noteTo,
       onError: (e) => {
         throw e;
       },
@@ -62,6 +64,7 @@ async function start(camera: boolean, seed = 4) {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    ...gameParts(r),
     playSound: (name: string) => void sounds.push(name),
     loadSounds: () => Promise.resolve(),
   } as unknown as Game;

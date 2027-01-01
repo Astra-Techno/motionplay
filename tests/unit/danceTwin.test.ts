@@ -39,6 +39,7 @@ import { MATERIALS, parseTwin } from '../../apps/web/src/games/dance-twin/twin/m
 import { Puppet } from '../../apps/web/src/games/dance-twin/twin/puppet';
 import { mirror, ownDance, poseOf, steps } from '../../apps/web/src/games/dance-twin/twin/steps';
 import { act, studio } from '../../apps/web/src/games/dance-twin/studio';
+import { gameParts, noteTo } from './helpers/gameParts';
 import { fakeStage, fakeStudio, noCanvas } from './helpers/nullStage';
 
 const bin = readFileSync(resolve(__dirname, '../../apps/web/src/games/dance-twin/art/twin.bin'));
@@ -367,6 +368,7 @@ async function start(camera = true, low = true) {
     {
       seed: 4,
       autoResumeMs: 1200,
+      onReport: noteTo,
       onError: (e) => {
         throw e;
       },
@@ -398,6 +400,7 @@ async function start(camera = true, low = true) {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     showMessage: r.showMessage,
+    ...gameParts(r),
     playSound: (name: string) => void sounds.push(name),
     loadSounds: () => Promise.resolve(),
     band: {

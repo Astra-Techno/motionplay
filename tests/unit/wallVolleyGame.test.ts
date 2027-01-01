@@ -6,6 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BodyState, Game } from '@mp/game-kit';
 import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
+import { gameParts, noteTo } from './helpers/gameParts';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
 const spoken: string[] = [];
@@ -42,6 +43,7 @@ async function start() {
     {
       seed: 4,
       autoResumeMs: 1200,
+      onReport: noteTo,
       onError: (e) => {
         throw e;
       },
@@ -73,6 +75,7 @@ async function start() {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    ...gameParts(r),
     random: r.random,
     setPanel: r.setPanel,
     showMessage: r.showMessage,

@@ -20,6 +20,7 @@ import {
 } from '../../packages/motion-core/test/fixtures/batter';
 import { seenSwings, type SeenSwing } from '../../packages/motion-core/test/fixtures/seenSwings';
 import { fromDisk } from './helpers/cricketers';
+import { gameParts, noteTo } from './helpers/gameParts';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
 // The people come from the disk: there is no server here.
@@ -43,6 +44,7 @@ async function start(cameraControls: boolean) {
     {
       seed: 4,
       autoResumeMs: 1200,
+      onReport: noteTo,
       onError: (e) => {
         throw e;
       },
@@ -72,6 +74,7 @@ async function start(cameraControls: boolean) {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    ...gameParts(r),
     random: r.random,
     playSound: (name: string) => void played.push(name),
     loadSounds: () => Promise.resolve(),

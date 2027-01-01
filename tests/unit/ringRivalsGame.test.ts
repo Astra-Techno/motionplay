@@ -25,6 +25,7 @@ import {
 } from '../../apps/web/src/games/ring-rivals/pose';
 import { RIVALS, type RivalId } from '../../apps/web/src/games/ring-rivals/rivals';
 import { readRecords, withResult } from '../../apps/web/src/games/ring-rivals/store';
+import { gameParts, noteTo } from './helpers/gameParts';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
 const games = resolve(__dirname, '../../apps/web/src/games');
@@ -110,6 +111,7 @@ async function start(low: boolean, cameraControls = true) {
     {
       seed: 4,
       autoResumeMs: 1200,
+      onReport: noteTo,
       onError: (e) => {
         throw e;
       },
@@ -139,6 +141,7 @@ async function start(low: boolean, cameraControls = true) {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    ...gameParts(r),
     random: r.random,
     playSound: (name: string) => void played.push(name),
     loadSounds: () => Promise.resolve(),

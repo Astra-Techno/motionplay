@@ -69,3 +69,21 @@ export { BRAND } from './brand';
 export { chooseLanguage, language } from './i18n';
 /** Exhibition mode: no names, no photos, nobody at the remote. */
 export { exhibition } from './exhibition/store';
+export {
+  changeStyle,
+  defaultStyle,
+  PLAY_LEVELS,
+  playStyle,
+  type PlayLevel,
+  type PlayStyle,
+} from './player/style';
+export {
+  lastRoundReport,
+  onRoundReport,
+  type RoundEnd,
+  type RoundReport,
+  type RoundResult,
+} from './game/report';
+/** A game's own words in two languages, and the settings it keeps. */
+export { inWords } from './i18n';
+export { createStore, type LocalStore } from './store/local';
