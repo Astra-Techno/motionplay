@@ -59,13 +59,14 @@ export function createGoalStore(store: Store | null = defaultStore()) {
     { players: {} },
     store,
   );
+  const without = (player: string) =>
+    Object.entries(kept.state.players).filter(([id]) => id !== player);
   return {
     reload: kept.reload,
     of: (player: string): Book => (kept.state.players[player] as Book | undefined) ?? emptyBook,
     /** False when it could not be remembered; it counts until the page is closed. */
     put(player: string, book: Book): boolean {
-      const { [player]: _, ...others } = kept.state.players;
-      const rest = Object.entries(others).slice(0, MOST_PLAYERS - 1);
+      const rest = without(player).slice(0, MOST_PLAYERS - 1);
       // The newest stands first.
       return kept.set({
         players: Object.fromEntries([[player, book as Kept['players'][string]], ...rest]),
@@ -73,8 +74,7 @@ export function createGoalStore(store: Store | null = defaultStore()) {
     },
     /** One player, or everybody. */
     forget(player?: string): void {
-      const { [player ?? '']: _, ...others } = kept.state.players;
-      kept.set({ players: player === undefined ? {} : others });
+      kept.set({ players: player === undefined ? {} : Object.fromEntries(without(player)) });
     },
   };
 }

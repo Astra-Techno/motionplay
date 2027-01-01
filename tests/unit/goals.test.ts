@@ -157,15 +157,15 @@ describe('personal bests', () => {
 
 describe('goals', () => {
   it('add up over rounds, happen once, and bring their extra', () => {
-    let { book, news } = play(emptyBook, report());
-    expect(news.find((n) => n.kind === 'achievement')).toMatchObject({ id: 'first' });
-    for (let i = 0; i < 3; i++) ({ book, news } = play(book, report()));
+    const first = play(emptyBook, report());
+    expect(first.news.find((n) => n.kind === 'achievement')).toMatchObject({ id: 'first' });
+    let { book } = first;
+    for (let i = 0; i < 3; i++) ({ book } = play(book, report()));
     expect(gotOf(book, 'run', goals.achievements[1]!)).toBe(40);
-    ({ book, news } = play(book, report()));
-    expect(kinds(news)).toEqual(['achievement', 'extra']);
-    expect(book.marks['run']!['coins']).toBe(new Date(NOW).toISOString().replace('.000', ''));
-    ({ news } = play(book, report()));
-    expect(news).toEqual([]);
+    const there = play(book, report());
+    expect(kinds(there.news)).toEqual(['achievement', 'extra']);
+    expect(there.book.marks['run']!['coins']).toBe(new Date(NOW).toISOString().replace('.000', ''));
+    expect(play(there.book, report()).news).toEqual([]);
   });
 
   it('a goal of one round does not add up, and `atMost` holds', () => {
@@ -282,7 +282,8 @@ describe('challenges', () => {
     const offers = { day: [offer], week: [] };
     const friday = day(2027, 1, 1);
     const saturday = day(2027, 1, 2);
-    let { book, news } = play(emptyBook, report({ stats: { coins: 20 } }), friday, offers);
+    let news: readonly News[];
+    let { book } = play(emptyBook, report({ stats: { coins: 20 } }), friday, offers);
     expect(offerState(spanOf(book, 'day', friday), offer)).toEqual({
       done: false,
       got: 20,

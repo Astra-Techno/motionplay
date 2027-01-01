@@ -3,7 +3,7 @@
  * other, the studio with its packages, the best scores, how it is played, and how to play safely.
  * Pure: time comes in as durations.
  */
-export type Slide = 'game' | 'studio' | 'best' | 'how' | 'safe';
+export type Slide = 'game' | 'studio' | 'best' | 'how' | 'safe' | 'today';
 
 const SHOWN: readonly (readonly [Slide, number])[] = [
   ['game', 14],
@@ -17,11 +17,17 @@ const SHOWN: readonly (readonly [Slide, number])[] = [
 /** One whole turn: a game stays at least this long. */
 export const SHOW_SECONDS = SHOWN.reduce((sum, [, s]) => sum + s, 0);
 
+/** The part of the game's own show that the day's challenge takes, where the studio wants it. */
+const TODAY_AT = 2;
+
 /** The slide after this many seconds; what has nothing to say gives its time to the game's show. */
-export function slideAt(seconds: number, without: readonly Slide[] = []): Slide {
+export function slideAt(seconds: number, without: readonly Slide[] = [], today = false): Slide {
   let t = Math.max(0, seconds) % SHOW_SECONDS;
-  for (const [slide, length] of SHOWN) {
-    if (t < length) return without.includes(slide) ? 'game' : slide;
+  for (const [i, [slide, length]] of SHOWN.entries()) {
+    if (t < length) {
+      if (today && i === TODAY_AT) return 'today';
+      return without.includes(slide) ? 'game' : slide;
+    }
     t -= length;
   }
   return 'game';

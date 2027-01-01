@@ -24,6 +24,7 @@ const on = <K extends keyof StudioSettings>(key: K) =>
 const studioOn = on('on');
 const queueOn = on('queueOn');
 const leaderboardOn = on('leaderboardOn');
+const dayChallengeOn = on('dayChallengeOn');
 const aliasesOn = on('aliasesOn');
 const visitCodesOn = on('visitCodesOn');
 const childRecordings = on('childRecordings');
@@ -397,6 +398,12 @@ async function forgetOne(): Promise<void> {
     />
     <OptionRow v-model="queueOn" :label="w('Queue')" :options="YES_NO" />
     <OptionRow v-model="leaderboardOn" :label="w('Score lists on the screen')" :options="YES_NO" />
+    <OptionRow
+      v-model="dayChallengeOn"
+      testid="desk-day-challenge"
+      :label="w('Challenge of the day on the screen')"
+      :options="YES_NO"
+    />
   </section>
 
   <OperatorPhone />

@@ -1,6 +1,13 @@
 /** Moti, the studio's small companion: a few kind words at the right moment, never many. */
-import { createMoti, readClips, shownText, speakingNow, type Game } from '@mp/game-kit';
-import { settings, tools, view } from '../state';
+import {
+  createMoti,
+  readClips,
+  shownText,
+  speakingNow,
+  voiceSettings,
+  type Game,
+} from '@mp/game-kit';
+import { settings, tools, view, type MotiMood } from '../state';
 import { Chooser, type MotiMoment } from './chooser';
 import { lines, type LineKey } from './lines';
 
@@ -23,6 +30,12 @@ const IDLE = 28;
 /** Seconds of painting with one hand, or with the same brush, until a small idea. */
 const ONE_HAND = 45;
 const SAME_BRUSH = 75;
+
+/** The studio's own choice, and the one for every game on top: it can only make him quieter. */
+export function moodNow(own: MotiMood, talk: typeof voiceSettings.talk): MotiMood {
+  if (talk === 'off') return 'silent';
+  return talk === 'little' && own !== 'silent' ? 'calm' : own;
+}
 
 export class Moti {
   private readonly chooser: Chooser;
@@ -71,13 +84,14 @@ export class Moti {
       this.spoken = settings.language;
       this.hush();
     }
+    const mood = moodNow(settings.moti, voiceSettings.talk);
     if (view.moti) {
       this.left -= dt;
       const heard = speakingNow.value?.heard === true;
-      if (settings.moti === 'silent') this.hush();
+      if (mood === 'silent') this.hush();
       else if (this.left <= 0 && !heard) view.moti = '';
     }
-    const line = this.chooser.next(this.now, settings.moti, tools.mode, this.stroke);
+    const line = this.chooser.next(this.now, mood, tools.mode, this.stroke);
     if (line) this.say(line);
   }
 

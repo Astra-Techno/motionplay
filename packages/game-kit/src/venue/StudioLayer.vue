@@ -14,6 +14,9 @@ import { useAppInfo } from '../game/registry';
 import type { GameEntry } from '../game/types';
 import { inWords, language, t, type TextKey } from '../i18n';
 import { playStyle } from '../player/style';
+import { loadGoals } from '../progress/live';
+import { challengesOf } from '../progress/challenges';
+import { g } from '../progress/words';
 import { slideAt, timeSign } from './attract';
 import type { BoardOf, BoardRow } from './boards';
 import { changeComfort, comfort, COMFORTS } from './comfort';
@@ -111,8 +114,20 @@ watch(attract, () => (shown.value = 0));
 const ticking = setInterval(() => {
   if (attract.value) shown.value++;
 }, 1000);
+/** The same for every visitor of the day; it is not counted, and nothing is kept of anybody. */
+const challenge = ref('');
+watch(
+  attract,
+  async (on) => {
+    if (!on || !station.settings.dayChallengeOn) return void (challenge.value = '');
+    const anybody = { level: null, noJump: false, noSquat: false, seated: false, slower: false };
+    const one = challengesOf('day', Date.now(), await loadGoals([props.entry]), anybody)[0];
+    challenge.value = one ? inWords(one.text) : '';
+  },
+  { immediate: true },
+);
 const slide = computed(() =>
-  attract.value ? slideAt(shown.value, best.value ? [] : ['best']) : null,
+  attract.value ? slideAt(shown.value, best.value ? [] : ['best'], !!challenge.value) : null,
 );
 const packages = computed(() =>
   station.settings.packages
@@ -242,6 +257,11 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
                 <p v-else>{{ t('studio.nobodyYet') }}</p>
               </div>
             </div>
+          </template>
+          <template v-else-if="slide === 'today'">
+            <h2>{{ entry.title }}</h2>
+            <p class="lead">{{ g('studioToday') }}</p>
+            <p class="ask" data-testid="attract-challenge">{{ challenge }}</p>
           </template>
           <template v-else-if="slide === 'how'">
             <h2>{{ t('studio.how') }}</h2>

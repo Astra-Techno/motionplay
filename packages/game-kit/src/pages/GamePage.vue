@@ -94,6 +94,7 @@ import {
 import { createBodyLog, feetVisible } from '../diag/bodyLog';
 import { diagLog, isRemoteLogOn } from '../diag/remoteLog';
 import { useAppInfo } from '../game/registry';
+import { useCompanion } from '../companion/useCompanion';
 import { noteReport } from '../game/report';
 import RoundNews from '../progress/RoundNews.vue';
 import { loadGoals } from '../progress/live';
@@ -634,6 +635,21 @@ function hold(on: boolean): void {
  * the game. Closing it goes on, after 3-2-1, as soon as the player is seen.
  */
 const menuPaused = ref(false);
+/** Moti fills the silences around a round (docs/commercial-edition/MOTI_COMPANION.md). */
+useCompanion({
+  entry,
+  studio: venue !== null,
+  muted: () => sounds.muted,
+  seen: () =>
+    state.value === 'running' && !held.value && !menuPaused.value
+      ? {
+          phase: round.value.phase,
+          here: keyboard !== null || hint.value !== 'no_body',
+          cameraLost: phoneDown.value || stopped.value !== null,
+          goodbye: show.on && show.view.value.mode === 'goodbye',
+        }
+      : null,
+});
 /** "Change player" was pressed once in a running round, which it would end. */
 const changeAsked = ref(false);
 watch(controlsOpen, (open) => {

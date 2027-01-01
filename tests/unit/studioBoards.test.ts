@@ -178,6 +178,15 @@ describe('the big screen', () => {
       'best',
     );
   });
+  it("the day's challenge only where the studio wants it, in the time of the game's show", () => {
+    const turn = (today: boolean) =>
+      Array.from({ length: SHOW_SECONDS }, (_, i) => slideAt(i, [], today));
+    expect(turn(false)).not.toContain('today');
+    expect(turn(true).filter((s) => s === 'today')).toHaveLength(8);
+    expect(turn(true).filter((s) => s !== 'today' && s !== 'game')).toEqual(
+      turn(false).filter((s) => s !== 'game'),
+    );
+  });
   it('the time changes its look at two minutes and at one', () => {
     const min = (n: number) => `${n} min`;
     const at = (s: number) => Object.values(timeSign(s, min));

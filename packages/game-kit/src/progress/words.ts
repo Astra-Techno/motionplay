@@ -75,6 +75,7 @@ const words = {
   newAchievement: { en: 'Achievement: {name}', ta: 'சாதனை: {name}' },
   newChallenge: { en: 'Challenge done: {name}', ta: 'சவால் முடிந்தது: {name}' },
   newMission: { en: 'Goal reached: {name}', ta: 'இலக்கு அடைந்தீர்கள்: {name}' },
+  challenges: { en: "Today's challenges", ta: 'இன்றைய சவால்கள்' },
   studioToday: { en: "Today's challenge", ta: 'இன்றைய சவால்' },
 } as const satisfies Record<string, Words>;
 export type GoalText = keyof typeof words;

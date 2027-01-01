@@ -19,3 +19,4 @@ export { mouthOpen, speakingNow } from './speaking';
 export { voiceSettings } from './settings';
 export { TALKS, type Talk } from './chatter';
 export { hushAll } from './hush';
+export { LineDeck } from './deck';

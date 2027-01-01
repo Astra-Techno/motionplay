@@ -7,6 +7,8 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAppInfo } from '../game/registry';
 import type { GameEntry } from '../game/types';
+import { useHomeGreeting } from '../companion/homeGreeting';
+import { voiceSettings } from '../voice/settings';
 import { goalsHere } from './live';
 import OfferCard from './OfferCard.vue';
 import { useGoals } from './useGoals';
@@ -16,12 +18,19 @@ import { g } from './words';
 const props = defineProps<{ games?: readonly GameEntry[] }>();
 const all = useAppInfo().games;
 const { today } = useGoals(() => props.games ?? all);
+/** Moti's word of welcome stands beside the heading for a moment. */
+const moti = useHomeGreeting();
 const shown = computed(() => goalsHere() && today.value.length > 0);
 </script>
 
 <template>
   <section v-if="shown" class="home-today" data-testid="home-today" :aria-label="g('today')">
-    <h3>{{ g('studioToday') }}</h3>
+    <header>
+      <h3>{{ g('challenges') }}</h3>
+      <p v-if="moti" class="moti" :lang="voiceSettings.language" data-testid="home-moti">
+        <b>Moti</b> {{ moti }}
+      </p>
+    </header>
     <div class="cards" data-row>
       <OfferCard v-for="c in today" :key="c.offer.key" :card="c" />
       <RouterLink class="more" to="/progress" data-testid="goals-link">{{ g('title') }}</RouterLink>
@@ -33,9 +42,24 @@ const shown = computed(() => goalsHere() && today.value.length > 0);
 .home-today {
   font-size: clamp(0.8rem, 1.05vw, 1.4rem);
 }
+header {
+  display: flex;
+  gap: 0.3em 1.4em;
+  align-items: baseline;
+  min-height: 1.5em;
+  margin-bottom: 0.35em;
+}
 h3 {
-  margin: 0 0 0.4em;
+  flex: none;
+  margin: 0;
   font: 800 1em / 1.1 var(--text);
+}
+.moti {
+  margin: 0;
+  line-height: 1.2;
+}
+.moti b {
+  color: #ffe38a;
 }
 .cards {
   display: grid;
