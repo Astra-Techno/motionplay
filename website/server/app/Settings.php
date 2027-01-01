@@ -57,6 +57,8 @@ final class Settings
             'appVersion' => [],
             // Not the owner's either: the public keys that Google signs with (V1\GoogleKeys).
             'googleKeys' => [],
+            // Not the owner's: bin/dev-figures.php has filled the tables with invented figures.
+            'inventedData' => false,
             'top10' => ['blocked' => [], 'check' => false, 'keepWeeks' => 8],
         ];
     }

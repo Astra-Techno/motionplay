@@ -4,9 +4,11 @@
     "best": "name -> number. The higher one stays.",
     "low": "name -> number. The lower one stays (a time).",
     "set": "name -> list of short words, such as beaten rivals. Joined, sorted, each once.",
-    "count": "name -> { installation -> number }. Each installation counts its own; the higher of two readings of the same installation stays. The total is the sum.",
+    "count": "name -> { installation -> number }. Each installation counts its own; the higher of two readings of the same installation stays. The total is the sum. A device writes and reads its own count under its X-Install value; the server gives the others' under short one-way codes, which are kept as they are.",
     "prefs": "name -> { v: text, number or true/false, at: time }. The newer one stays; at the same time the one whose JSON text sorts higher."
   },
+  "words": "Names of scores, words of lists and keys of installations: letters A to Z, digits, space and _ . : / - ; not starting with a space or a sign other than _. Numbers up to 1e12. A chosen `v` has at most 200 letters.",
+  "over": "Where joining goes over a limit, the same ones stay in any order: names and words the first of the alphabet, installations of a count the highest.",
   "limits": { "names": 60, "nameLength": 40, "setLength": 200, "wordLength": 40, "bytes": 24000 },
   "cases": [
     { "what": "an empty one changes nothing", "a": {}, "b": { "best": { "score": 12 } }, "joined": { "best": { "score": 12 } } },

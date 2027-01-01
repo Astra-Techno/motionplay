@@ -32,7 +32,8 @@ for (const one of await readdir(path.join(server, 'public')))
 for (const part of ['app', 'migrations', 'bin', 'config.sample.php', '.env.example', 'README.md'])
   await cp(path.join(server, part), path.join(own, part), {
     recursive: true,
-    filter: (f) => !f.endsWith('package.mjs'),
+    // What only a developer needs stays here.
+    filter: (f) => !/(package\.mjs|dev-[a-z]+\.php)$/.test(f),
   });
 await mkdir(path.join(own, 'contracts'), { recursive: true });
 for (const one of await readdir(path.join(website, 'contracts')))

@@ -122,6 +122,12 @@ final class Caller
         return Cookies::access();
     }
 
+    /** Somebody is signed in on this device, though the short token may be over. */
+    public static function hasTokens(): bool
+    {
+        return self::access() !== '' || (self::$client !== 'app' && Cookies::refresh() !== '');
+    }
+
     /** @return array<string,mixed> the customer's row */
     public static function customer(): array
     {

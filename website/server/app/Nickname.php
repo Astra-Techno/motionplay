@@ -3,7 +3,10 @@ declare(strict_types=1);
 
 namespace Site;
 
-/** Names on the public top 10: short, no numbers to call, no addresses, no bad words. */
+/**
+ * Names that somebody typed for a player: short, no numbers to call, no addresses. On the public top 10
+ * no bad words either.
+ */
 final class Nickname
 {
     /**
@@ -24,8 +27,15 @@ final class Nickname
     /** The name as it may stand on the list, or null. */
     public static function read(mixed $raw): ?string
     {
+        $name = self::plain($raw, 12);
+        return $name === null || self::isBad($name) ? null : $name;
+    }
+
+    /** A name without a number to call or an address, or null. What only a family sees needs no more. */
+    public static function plain(mixed $raw, int $most): ?string
+    {
         $name = Text::line($raw);
-        if ($name === '' || mb_strlen($name) > 12) {
+        if ($name === '' || mb_strlen($name) > $most) {
             return null;
         }
         // Letters of any script, numbers, and what stands between the parts of a name.
@@ -36,7 +46,7 @@ final class Nickname
             || preg_match('/(www\.|\.(com|in|net|org|app|io|co|me)\b)/i', $name)) {
             return null;
         }
-        return self::isBad($name) ? null : $name;
+        return $name;
     }
 
     private static function isBad(string $name): bool

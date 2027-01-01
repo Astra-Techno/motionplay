@@ -109,6 +109,8 @@ plus the headers written in `public/.htaccess`. This has not been tried.
 | Enquiries, demos, quotations | all | all | only those given to them |
 | Give to somebody, spam, export, e-mails, top 10 names | yes | yes | no |
 | Delete an enquiry, people, settings, activity log | yes | no | no |
+| Figures about the use of the games | yes | yes | no |
+| Announcements in the app | yes | no | no |
 
 New people get a link to choose their own password. It works once, for three days, and you pass it on
 yourself.
@@ -136,6 +138,8 @@ gone; an owner can reset it for somebody else.
 | Sign-in codes that were begun | 1 day |
 | Sessions that are over | 90 days |
 | History of an account (sign-ins, devices) | 24 months |
+| Players, progress and rounds of an account | until the customer deletes the player or the account |
+| Single events of the use of the games | 60 days; who was active on which day, by a one-way code: 400 days; the sums of each day stay |
 | Codes for counting how often somebody sent something | up to a day; a one-way code, no address |
 
 The privacy page has to say the same.
@@ -167,6 +171,10 @@ npm run dev                                       hands /api and /admin on to it
 
 Signing in by e-mail without a mail account: `'how' => 'file'` and a `'folder'` under `mail` in your own
 `config.php`. Each mail is then a file there, with the real code in it. It works only with `allow_http`.
+To look at the figures in the dashboard without players: `php server/bin/dev-figures.php` fills in
+invented ones (`clear` takes them out again). It runs only with `allow_http` and a database whose name ends
+in `_test` or `_dev`, every page of the dashboard then says "Invented test data", and it is not packed for
+the hosting.
 
 Tests: a real database, whose name has to end in `_test` because it is **emptied**. They start the server,
 play visitors, the team and attackers, and send mail only to a pretended mail server:

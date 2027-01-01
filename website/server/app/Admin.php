@@ -50,7 +50,9 @@ final class Admin
     {
         $out = [];
         foreach (self::PARTS as $part) {
-            $out += class_exists($part) ? constant("$part::$list") : [];
+            $more = class_exists($part) ? constant("$part::$list") : [];
+            // MENU is a list: its lines have no names, so they follow each other.
+            $out = array_is_list($more) ? [...$out, ...$more] : $out + $more;
         }
         return $out;
     }
