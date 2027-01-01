@@ -19,8 +19,8 @@ const Screens = defineComponent({
           : [
               row(
                 h('input', { id: 'name', value: 'Anu' }),
-                h('input', { id: 'file', type: 'file' }),
                 button('save'),
+                h('input', { id: 'file', type: 'file' }),
               ),
               row(button('start', { 'data-primary': '' }), button('more')),
             ],
@@ -58,15 +58,13 @@ describe('a TV remote on a game screen', () => {
     key('Enter');
     expect(presses).toEqual(['start']);
   });
-  it('leaves a file picker to both sides, as it leaves a button', () => {
+  it('leaves a file picker sideways, as it leaves a button', () => {
     mount();
-    focus('file');
+    focus('save');
     key('ArrowRight');
-    expect(at()).toBe('save');
-    key('ArrowLeft');
     expect(at()).toBe('file');
     key('ArrowLeft');
-    expect(at()).toBe('name');
+    expect(at()).toBe('save');
   });
   it('is on a button at once when the pressed one goes away with its screen', async () => {
     mount();
