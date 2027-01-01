@@ -114,8 +114,7 @@ test('a paid minute over two games, a lost player and a reload', async ({ page }
   await ready(page);
   await stage(page, 'play');
   await expect(page.getByTestId('studio-alias')).toHaveText('Anu');
-  const back = await played(page);
-  expect(back).toBeGreaterThan(atChange + 2000);
+  await expect.poll(() => played(page)).toBeGreaterThan(atChange + 2000);
   await expect(page.getByTestId('studio-welcome')).toHaveCount(0);
 
   // The time is over in the middle of a round: it goes on to its own end, and nothing new begins.
@@ -270,6 +269,7 @@ test.describe('with a remote or a raised hand only', () => {
     await play(page);
     await page.keyboard.press('MediaPlayPause');
     await at('studio-go-on');
+    await page.waitForTimeout(600); // the game tells the desk a few times a second
     const before = await played(page);
     await page.waitForTimeout(3000);
     expect(await played(page)).toBe(before);

@@ -160,7 +160,10 @@ describe('a paid session on the players’ side', () => {
     expect(d.play.stage).toBe('play');
     expect(d.play.playedMs).toBeGreaterThanOrEqual(88_000);
     expect(d.play.playedMs).toBeLessThanOrEqual(90_000);
-    expect(d.told[0]).toMatchObject({ kind: 'interruption', what: 'app_restarted' });
+    expect(d.told).toMatchObject([
+      { kind: 'session_progress', playedMs: d.play.playedMs },
+      { kind: 'interruption', what: 'app_restarted' },
+    ]);
   });
 
   it('a device that lost its own note goes on from the record of the desk', () => {

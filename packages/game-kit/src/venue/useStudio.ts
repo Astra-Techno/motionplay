@@ -167,6 +167,7 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
     const change = play.sync({ session: station.session(), stopped: now });
     if (now !== stopped) {
       stopped = now;
+      liveAt = -Infinity; // the dashboard shows it at once
       if (now) {
         line = null;
         moti.hush();
@@ -357,6 +358,7 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
     const { current } = play;
     if (stopped) return;
     ownPause.value = true;
+    liveAt = -Infinity;
     if (current) station.note({ kind: 'session_paused', sessionId: current.id, why: 'operator' });
     page.hold(true);
     beat.value++;

@@ -163,6 +163,9 @@ export class StudioPlay {
       return 'begins';
     }
     this.go('play');
+    // What the last moments before the cut brought: the desk hears of it at once.
+    this.notedMs = next.playedMs;
+    this.progress();
     if (away !== null && away > INTERRUPTION_MS)
       this.tell({
         kind: 'interruption',
