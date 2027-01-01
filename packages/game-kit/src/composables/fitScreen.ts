@@ -110,7 +110,9 @@ export function watchFit(el: HTMLElement, min = MIN_FIT_SCALE): Fitter {
   // Pictures (a QR code, a cover) change size when they load.
   el.addEventListener('load', refit, true);
   window.addEventListener('resize', refit);
+  // A font can come long after the page: the Tamil letters only load with the first Tamil words.
   void document.fonts?.ready.then(refit);
+  document.fonts?.addEventListener?.('loadingdone', refit);
   refit();
   const stop = (): void => {
     if (frame) cancelAnimationFrame(frame);
@@ -118,6 +120,7 @@ export function watchFit(el: HTMLElement, min = MIN_FIT_SCALE): Fitter {
     changes.disconnect();
     el.removeEventListener('load', refit, true);
     window.removeEventListener('resize', refit);
+    document.fonts?.removeEventListener?.('loadingdone', refit);
   };
   return { stop, refit };
 }

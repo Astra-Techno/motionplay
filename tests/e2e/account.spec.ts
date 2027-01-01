@@ -509,7 +509,9 @@ test.describe('every screen fits, in both languages', () => {
           if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ lang: l }));
         }, lang);
         const fits = async (name: string): Promise<void> => {
-          await page.waitForTimeout(150); // the fit follows with the next picture
+          // The letters first: Tamil ones load with the first Tamil words. The fit follows with the next picture.
+          await page.evaluate(() => document.fonts.ready.then(() => undefined));
+          await page.waitForTimeout(150);
           const spills = await page.evaluate(() => {
             const main = document.querySelector('main')!;
             // An account page may be longer than a phone: it scrolls by itself, and never to the side.

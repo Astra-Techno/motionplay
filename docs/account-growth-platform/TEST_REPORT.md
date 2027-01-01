@@ -1,11 +1,11 @@
 # What was tested, and what was not
 
-State of January 2, 2027, commit `3981178`. Everything ran on computers. **No real phone, tablet, TV, Google account, mailbox or hosting was part of any test.** Mails went into files and to a pretended mail server, and "Google" was a small server of our own that plays Google with its own keys.
+State of January 2, 2027: the run of `3981178`, and the same again on the last commit of pull request 51. Everything ran on computers. **No real phone, tablet, TV, Google account, mailbox or hosting was part of any test.** Mails went into files and to a pretended mail server, and "Google" was a small server of our own that plays Google with its own keys.
 
 | What | Where | Result |
 | --- | --- | --- |
 | Types and lint | GitHub | clean |
-| Unit tests | GitHub | 2,321 passed |
+| Unit tests | GitHub | 2,322 passed |
 | Server: sign-in, codes, sessions, devices, players, progress, access, settings, figures, dashboard, `/admin` interface, security | GitHub, five ways: MySQL 5.7 and 8.0 with PHP 8.2 and 8.3, MariaDB 10.3 with PHP 8.3 | 2,094 checks passed in each |
 | The app and all eight games in a browser: pairing, phone as camera, remote, exhibition, updates, account pages with a played server | GitHub, three parts | 186 passed |
 | The website in a browser | GitHub, three parts | 167 passed; 6 need a server set up by hand and skip themselves, as before |
@@ -30,7 +30,7 @@ Not done: a check of contrast with a tool, a screen reader, a Tamil reader.
 
 ## Found by tests and mended
 
-The security review and its second part ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)) mended 18 faults, none critical. The browsers showed, among others: signing out on the privacy page left a page without a focus; "signed out from elsewhere" was missed when it came while the page loaded; a resting game asked for the camera first; a remote could not reach "Sign out" and "Delete the account".
+The security review and its second part ([SECURITY_REVIEW.md](SECURITY_REVIEW.md)) mended 18 faults, none critical. The browsers showed, among others: signing out on the privacy page left a page without a focus; "signed out from elsewhere" was missed when it came while the page loaded; a resting game asked for the camera first; a remote could not reach "Sign out" and "Delete the account"; on small phones a line could stand below the screen when the Tamil letters loaded late, which showed in one run of several.
 
 ## Still to be tried by people
 
