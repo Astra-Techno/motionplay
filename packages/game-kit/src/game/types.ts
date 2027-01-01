@@ -98,6 +98,13 @@ export interface PanelRow {
   readonly value: string | number;
 }
 
+/** Another person plays from now on. Ids are made up for this session, like "p2". */
+export interface PlayerChange {
+  readonly id: string;
+  /** Who played before; null for the first player the camera found. */
+  readonly previous: string | null;
+}
+
 export interface Game {
   readonly cameraControls?: boolean;
   /** Babylon.js scene: 16 x 9 units, origin in the middle, +y up. */
@@ -127,6 +134,11 @@ export interface Game {
   /** Every move while playing: dodge, jump, duck, punch, kick. */
   onMove(callback: (move: BodyEvent) => void): void;
   onRoundEnd(callback: () => void): void;
+  /**
+   * The camera follows somebody new: never during a round, and not when the same player comes back.
+   * For what belongs to one person, like their best score or how hard it is for them.
+   */
+  onPlayerChange(callback: (change: PlayerChange) => void): void;
   /** Every move and every frame, also between rounds: for effects only, never for scoring. */
   onAnyMove(callback: (move: BodyEvent) => void): void;
   onAnyFrame(callback: (dtMs: number, player: BodyState) => void): void;

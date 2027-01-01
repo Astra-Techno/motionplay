@@ -6,6 +6,7 @@
  */
 import type { HeldThing } from './bat';
 import type { BodyAppearance } from './appearance';
+import type { PlayerCertainty } from './playerIdentity';
 import type { Landmark, TimestampMs, Vec2 } from '../types';
 import type { BodySkeleton } from './skeleton';
 import type { BattingState, SwingStroke } from './swing';
@@ -53,8 +54,12 @@ export interface BodyDetection {
 
 export type BodySide = 'left' | 'right';
 
-/** What the player should do, if anything. `ok` means moves are being detected. */
-export type BodyHint = 'no_body' | 'step_back' | 'come_closer' | 'stand_still' | 'ok';
+/**
+ * What the player should do, if anything. `ok` means moves are being detected. `move_to_middle`:
+ * somebody is in view, but this game takes its player only from the middle of the picture.
+ */
+export type BodyHint =
+  'no_body' | 'move_to_middle' | 'step_back' | 'come_closer' | 'stand_still' | 'ok';
 
 /**
  * Why the standing pose is still not measured after some seconds: the player or the camera moves,
@@ -170,4 +175,8 @@ export interface BodyFrame {
   readonly events: readonly BodyEvent[];
   /** From the picture to its arrival here, ms, when both times are on one clock. */
   readonly lateMs?: number;
+  /** The player of this session (see `playerIdentity.ts`); null before there is one. */
+  readonly playerId?: string | null;
+  /** Whether this reading surely shows them; missing from `BodyMotion` alone, which cannot know. */
+  readonly certainty?: PlayerCertainty;
 }

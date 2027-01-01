@@ -8,6 +8,7 @@ import {
 } from '../tracking/pipeline';
 import type { TrackingStats } from '../tracking/frameScheduler';
 import { BodyMotion, type BodyMotionOptions } from './bodyMotion';
+import type { PlayerIdentity } from './playerIdentity';
 import { PlayerLock, type PlayerLockConfig, type PlayerLockView } from './playerLock';
 import { RoiTracker, unmapDetectionFromRoi } from './roiCrop';
 import type { BodyDetection, BodyFrame, BodySide, BodyState } from './types';
@@ -36,14 +37,6 @@ export interface BodyTrackingOptions extends PipelineOptions<BodyDetection> {
   /** Crop tightly around the locked player in local tracking to ignore crowds (default true, false for batting). */
   readonly roiLock?: boolean;
   /**
-   * Optional per-frame enrichment run just before `PlayerLock.pick` (e.g. attaching privacy-safe
-   * in-memory torso colour signatures from the live video element). Keeps `motion-core` DOM-free.
-   */
-  readonly enrichDetections?: (
-    detections: readonly BodyDetection[],
-    timestampMs: number,
-  ) => readonly BodyDetection[];
-  /**
    * Ready-made results instead of running the model here (e.g. the paired phone tracks and
    * sends landmarks). The frame provider is then not used and may be null.
    */
@@ -54,8 +47,15 @@ export interface BodyTracking {
   start(): Promise<void>;
   stop(): void;
   subscribe(listener: (frame: BodyFrame) => void): Unsubscribe;
-  /** Measures the standing pose again, and forgets who the player is. */
+  /** Measures the standing pose again. The player stays known, wherever they stand now. */
   recentre(): void;
+  /** Forgets who the player is: the next person is a new one. */
+  changePlayer(): void;
+  /** "Find me again" during a round (see `PlayerLock.findPlayer`). */
+  findPlayer(): void;
+  /** The player as far as a body tells, for the next game's tracking; in memory only. */
+  exportPlayer(): PlayerIdentity | null;
+  restorePlayer(player: PlayerIdentity): void;
   /** The hand the player bats with, in games with `batting`; null lets the stance decide. */
   setBattingSide(side: BodySide | null): void;
   /** Follow only the current player from now on: others in the picture are ignored. */
@@ -87,24 +87,30 @@ export function createBodyTracking(
    */
   let lateMs = 0;
   const listeners = new Set<(f: BodyFrame) => void>();
+  /** Somebody beside the middle is in view: they must not read that nobody is. */
+  const told = (state: BodyState): BodyState =>
+    state.hint === 'no_body' && lock.getView().offCentre
+      ? { ...state, hint: 'move_to_middle' }
+      : state;
   const pipeline = options.pipeline ?? localPipeline(provider, options, useRoi ? roi : null);
   pipeline.subscribe((result) => {
     const arrivedMs = result.arrivedMs ?? result.timestampMs;
     lateMs = Math.max(0, arrivedMs - result.timestampMs);
-    const detections = options.enrichDetections
-      ? options.enrichDetections(result.detections, arrivedMs)
-      : result.detections;
-    const pick = lock.pick(detections, result.timestampMs);
-    if (pick.switched) motion.reset(); // someone else: measure their standing pose
+    const pick = lock.pick(result.detections, result.timestampMs);
+    // Someone else, or the player at another place: measure their standing pose.
+    if (pick.switched || pick.remeasure) motion.reset();
     roi.update(pick.detection, arrivedMs);
     const sample = motion.update(pick.detection, result.timestampMs);
-    const frame: BodyFrame = sample.events.length
-      ? {
-          state: sample.state,
-          lateMs,
-          events: sample.events.map((e) => ({ ...e, inferenceMs: result.inferenceMs })),
-        }
-      : { ...sample, lateMs };
+    const { playerId, certainty } = lock.getView();
+    const frame: BodyFrame = {
+      state: told(sample.state),
+      lateMs,
+      playerId,
+      certainty,
+      events: sample.events.length
+        ? sample.events.map((e) => ({ ...e, inferenceMs: result.inferenceMs }))
+        : sample.events,
+    };
     for (const l of [...listeners]) l(frame);
   });
   return {
@@ -124,9 +130,22 @@ export function createBodyTracking(
     },
     recentre(): void {
       motion.reset();
+      lock.release();
+      roi.reset();
+    },
+    changePlayer(): void {
+      motion.reset();
       lock.reset();
       roi.reset();
     },
+    findPlayer(): void {
+      lock.findPlayer();
+      // They may stand anywhere now: look at the whole picture.
+      roi.reset();
+      roi.setActive(useRoi && lock.getView().locked);
+    },
+    exportPlayer: () => lock.exportIdentity(),
+    restorePlayer: (player) => lock.restoreIdentity(player),
     setBattingSide: (side) => motion.setBattingSide(side),
     lockPlayer(): void {
       lock.lock();
@@ -139,9 +158,9 @@ export function createBodyTracking(
     getPlayerLock: () => lock.getView(),
     tick(nowMs) {
       lock.tick(nowMs - lateMs, motion.lostMs());
-      return motion.tick(nowMs - lateMs);
+      return told(motion.tick(nowMs - lateMs));
     },
-    getState: () => motion.getState(),
+    getState: () => told(motion.getState()),
     getStats: () => pipeline.getStats(),
   };
 }

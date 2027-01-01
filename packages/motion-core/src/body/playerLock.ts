@@ -154,6 +154,12 @@ const mismatchReadings = 5;
 const mismatchMs = 700;
 /** This long after somebody else was seen, one different shirt is enough. */
 const companyMs = 1500;
+/** In their own shirt the player may have moved on while hidden: this much farther per second... */
+const reachPerSecond = 2.5;
+/** ...up to this many torso lengths... */
+const reachMost = 3;
+/** ...and only this soon. Later, away from their place, they raise a hand. */
+const reachMs = 5000;
 /** The hand that says "it is me" is held this long. */
 const claimMs = 600;
 /** In their own shirt the player may come back nearer or farther away. */
@@ -361,6 +367,8 @@ export class PlayerLock {
     if (picked.detection) {
       const other = bodies.length === 2 && bodies.find((b) => b.d !== picked.detection);
       this.bystander = other ? this.track(picked.switched ? null : this.bystander, other, t) : null;
+      if (this.bystander && this.followed)
+        this.bystander.bornApart ??= apart(this.bystander, this.followed, this.followed.size);
       this.doubt = false;
       this.hidden = false;
       this.comeback = null;
@@ -656,17 +664,20 @@ export class PlayerLock {
     if (!h) return null;
     const far = (p: { x: number; y: number }) => apart(p, h, h.size);
     if (far(match?.s ?? f) <= awayGate) return null;
-    // The one being followed wears the player's shirt: whoever stands at the spot is not them.
-    if (match && this.verdict(match) === 'same') return null;
     let best: Candidate | null = null;
     for (const b of bodies) {
       if (b === match || aspectChanged(aspectOf(b.d), h.aspect)) continue;
       if (far(b.s) > this.cfg.rejoinGate || sizeRatio(b.s.size, h.size) > homeSizeRatio) continue;
-      if (this.verdict(b) === 'different') continue;
-      // While somebody is followed, only a person who appears at the spot was hidden there. One who
-      // was seen walking up to it is a spectator.
-      const o = this.bystander;
-      if (match && o && apart({ x: o.bornX, y: o.bornY }, h, h.size) > 1) continue;
+      const verdict = this.verdict(b);
+      if (verdict === 'different') continue;
+      if (match) {
+        // The one being followed wears the player's shirt, and this one does not.
+        if (this.verdict(match) === 'same' && verdict !== 'same') continue;
+        // Only somebody who turned up at the spot, away from the one being followed, was hidden
+        // there. Who walked up to it, or stepped out from behind the player, is a spectator.
+        const o = this.bystander;
+        if (o && (far({ x: o.bornX, y: o.bornY }) > 1 || (o.bornApart ?? 0) < 1)) continue;
+      }
       if (!best || far(b.s) < far(best.s)) best = b;
     }
     return best;
@@ -808,7 +819,12 @@ export class PlayerLock {
       const shape = this.identity
         ? shapeGap(this.identity.proportions, proportionsOf(b.d, c.minVisibility))
         : 0;
-      const eligible = distance <= gate && (rotated || sizeFits) && !(returning && shape >= 1);
+      const reach =
+        returning && dt <= reachMs && this.verdict(b) === 'same'
+          ? Math.min(reachMost, c.rejoinGate + (reachPerSecond * dt) / 1000)
+          : 0;
+      const eligible =
+        distance <= Math.max(gate, reach) && (rotated || sizeFits) && !(returning && shape >= 1);
       if (bodies.length === 1) return this.singleCandidate(b, f, other, eligible, t);
       if (!eligible) continue;
       let cost = rotated ? distance : pathCost(s, f, t, c.rejoinGate, f === this.followed);

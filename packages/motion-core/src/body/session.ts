@@ -87,7 +87,10 @@ export class GameSession {
     };
   }
 
-  /** Call every rendered frame. */
+  /**
+   * Call every rendered frame. `protectTracking`: it is not sure right now that this is the player,
+   * or they are being measured again. Then nothing counts on, and after a moment the round pauses.
+   */
   update(
     body: Pick<BodyState, 'hint' | 'raised' | 'raising'>,
     dtMs: number,
@@ -97,11 +100,8 @@ export class GameSession {
     const c = this.cfg;
     const dt = Math.min(Math.max(0, dtMs), c.maxStepMs);
     this.away = body.hint === 'ok' && !protectTracking ? 0 : this.away + dt;
-    const awayLimit = protectTracking
-      ? occlusionGraceMs
-      : body.hint === 'stand_still'
-        ? c.measuringMs
-        : c.awayMs;
+    const awayLimit =
+      body.hint === 'stand_still' ? c.measuringMs : protectTracking ? occlusionGraceMs : c.awayMs;
     const gone = this.away > awayLimit;
     switch (this.phase) {
       case 'countdown':

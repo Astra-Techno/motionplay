@@ -77,6 +77,8 @@ export interface PersonTrack {
   /** Where this person was first seen. */
   readonly bornX: number;
   readonly bornY: number;
+  /** How far from the player that was, torso lengths. */
+  bornApart?: number;
   /** Shirt colour, when the camera gave one. In memory only. */
   appearance?: BodyAppearance;
 }

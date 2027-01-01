@@ -135,6 +135,150 @@ describe('PlayerLock appearance disambiguation', () => {
   });
 });
 
+describe('PlayerLock identity', () => {
+  const red = (): BodyAppearance =>
+    extractTorsoAppearance(solidFrame(160, 90, 200, 40, 35), person(0.5, 0.16, 0))!;
+  const blue = (): BodyAppearance =>
+    extractTorsoAppearance(solidFrame(160, 90, 40, 80, 200), person(0.5, 0.16, 0))!;
+  const STEP = 66;
+  /** Feeds somebody for `ms` and returns the picks. */
+  function feed(
+    lock: PlayerLock,
+    from: number,
+    ms: number,
+    at: (t: number) => BodyDetection[],
+    step = STEP,
+  ) {
+    const picks = [];
+    let t = from;
+    for (; t < from + ms; t += step) picks.push({ t, ...lock.pick(at(t), t), ...lock.getView() });
+    return { picks, end: t };
+  }
+  const player = (t: number, x = 0.5) => person(x, 0.16, t, { appearance: red() });
+
+  it.each([7, 15, 30])('goes on through one missed reading at %i Hz (audit C3)', (hz) => {
+    const lock = new PlayerLock({ protectPlayer: true });
+    const step = 1000 / hz;
+    let t = 0;
+    for (let i = 0; i < 20; i++, t += step) lock.pick([player(t)], t);
+    lock.lock();
+    for (let i = 0; i < 10; i++, t += step) lock.pick([player(t)], t);
+    lock.pick([], t);
+    expect(lock.getView()).toMatchObject({ following: false, certainty: 'sure', wait: false });
+    t += step;
+    const back = player(t);
+    expect(lock.pick([back], t).detection).toBe(back);
+  });
+
+  it('stands still when readings stop, and says lost after a second', () => {
+    const lock = new PlayerLock();
+    const { end } = feed(lock, 0, 1000, (t) => [player(t)]);
+    lock.lock();
+    lock.pick([player(end)], end);
+    lock.tick(end + 200, 400);
+    expect(lock.getView()).toMatchObject({ certainty: 'sure', wait: false });
+    lock.tick(end + 350, 400);
+    expect(lock.getView()).toMatchObject({ certainty: 'unsure', wait: true });
+    lock.tick(end + 1100, 400);
+    expect(lock.getView()).toMatchObject({ certainty: 'lost', wait: true, playerId: 'p1' });
+  });
+
+  it('keeps the right player when the light changes their shirt (audit C2)', () => {
+    const shade = (k: number) =>
+      extractTorsoAppearance(
+        solidFrame(160, 90, 178, 36 + 24 * (1 - k), 36 + 20 * k),
+        person(0.5, 0.16, 0),
+      )!;
+    const lock = new PlayerLock({ protectPlayer: true });
+    const dressed = (k: number) => (t: number) => [person(0.5, 0.16, t, { appearance: shade(k) })];
+    const { end } = feed(lock, 0, 1000, dressed(0));
+    lock.lock();
+    const after = feed(lock, end, 10_000, dressed(1));
+    expect(after.picks.every((p) => p.detection && !p.wait)).toBe(true);
+  });
+
+  it('gives up on a body whose shirt stays different, not after one odd reading', () => {
+    const lock = new PlayerLock();
+    const { end } = feed(lock, 0, 1000, (t) => [player(t)]);
+    lock.lock();
+    const odd = feed(lock, end, 1000, (t) => [
+      person(0.5, 0.16, t, { appearance: Math.round((t - end) / STEP) === 3 ? blue() : red() }),
+    ]);
+    expect(odd.picks.every((p) => p.detection)).toBe(true);
+    const other = feed(lock, odd.end, 3000, (t) => [person(0.5, 0.16, t, { appearance: blue() })]);
+    expect(other.picks.at(-1)).toMatchObject({ detection: null, wait: true, certainty: 'lost' });
+    expect(other.picks.findIndex((p) => !p.detection) * STEP).toBeLessThan(900);
+  });
+
+  it('hands the player to another lock, which waits a moment for them', () => {
+    const first = new PlayerLock({ newId: () => 'p7' });
+    const { end } = feed(first, 0, 1500, (t) => [player(t)]);
+    first.lock();
+    feed(first, end, 1000, (t) => [player(t)]);
+    const who = first.exportIdentity()!;
+    expect(who).toMatchObject({ id: 'p7', size: expect.closeTo(0.16, 2) });
+    expect(who.appearance).not.toBeNull();
+
+    // The next game: the player stands elsewhere, a larger person in front.
+    const next = new PlayerLock({ newId: () => 'p8' });
+    next.restoreIdentity(who);
+    const pick = next.pick([person(0.3, 0.22, 0, { appearance: blue() }), player(0, 0.7)], 0);
+    expect(pick.detection?.appearance).toEqual(red());
+    expect(next.getView()).toMatchObject({ playerId: 'p7', certainty: 'sure' });
+
+    // Or somebody else came: after half a second they are the new player.
+    const stranger = new PlayerLock({ newId: () => 'p8' });
+    stranger.restoreIdentity(who);
+    const { picks } = feed(stranger, 0, 1000, (t) => [
+      person(0.5, 0.16, t, { appearance: blue() }),
+    ]);
+    const taken = picks.findIndex((p) => p.detection);
+    expect(taken * STEP).toBeGreaterThanOrEqual(450);
+    expect(picks[taken]).toMatchObject({ switched: true, playerId: 'p8' });
+  });
+
+  it('a camera that starts again in the middle of a round waits for its player (audit C16)', () => {
+    const before = new PlayerLock();
+    feed(before, 0, 1500, (t) => [player(t)]);
+    before.lock();
+    feed(before, 1518, 500, (t) => [player(t)]);
+    const again = new PlayerLock();
+    again.restoreIdentity(before.exportIdentity()!);
+    again.lock();
+    const wrong = feed(again, 0, 2000, (t) => [person(0.5, 0.3, t, { appearance: blue() })]);
+    expect(wrong.picks.every((p) => p.detection === null && p.wait)).toBe(true);
+    const right = feed(again, wrong.end, 500, (t) => [player(t)]);
+    expect(right.picks.at(-1)).toMatchObject({ certainty: 'sure', playerId: 'p1' });
+  });
+
+  it('between rounds somebody in another shirt on the same spot is somebody new', () => {
+    const lock = new PlayerLock();
+    const { end } = feed(lock, 0, 1500, (t) => [player(t)]);
+    const gone = feed(lock, end, 1000, () => []);
+    const { picks } = feed(lock, gone.end, 2000, (t) => [
+      person(0.5, 0.16, t, { appearance: blue() }),
+    ]);
+    expect(picks.at(-1)).toMatchObject({ playerId: 'p2', certainty: 'sure' });
+    expect(picks.filter((p) => p.switched)).toHaveLength(1);
+    // The first player again, after "Start again": still the one of this session.
+    lock.release();
+    const back = feed(lock, 9000, 300, (t) => [person(0.4, 0.16, t, { appearance: blue() })]);
+    expect(back.picks.at(-1)).toMatchObject({ playerId: 'p2' });
+    lock.reset();
+    expect(lock.getView().playerId).toBeNull();
+    const next = feed(lock, 10_000, 300, (t) => [person(0.4, 0.16, t, { appearance: blue() })]);
+    expect(next.picks.at(-1)).toMatchObject({ playerId: 'p3' });
+  });
+
+  it('says that somebody stands beside the middle (audit C18)', () => {
+    const lock = new PlayerLock({ protectPlayer: true });
+    lock.pick([player(0, 0.1)], 0);
+    expect(lock.getView()).toMatchObject({ offCentre: true, people: 1, playerId: null });
+    lock.pick([player(100, 0.45)], 100);
+    expect(lock.getView()).toMatchObject({ offCentre: false, following: true });
+  });
+});
+
 describe('ROI crop and unmapping', () => {
   it('crops around the player, round-trips coordinates, and widens back out when lost', () => {
     const tracker = new RoiTracker({ expandAfterMs: 200, fullAfterMs: 800 });
@@ -282,6 +426,11 @@ describe('MultiPlayerLock', () => {
       );
       expect(picks[0]!.detection?.appearance).toBe(red);
       expect(picks[1]!.detection?.appearance).toBe(green);
+      expect(picks.map((p) => p.playerId)).toEqual(['p1', 'p2']);
     }
+    // The same limits as the lock for one player: another shirt is never taken during a round.
+    const blue = extractTorsoAppearance(solidFrame(160, 90, 30, 60, 220), base)!;
+    picks = multi.pick([person(0.75, 0.16, 700, { appearance: blue })], 700);
+    expect(picks.every((p) => p.detection === null)).toBe(true);
   });
 });

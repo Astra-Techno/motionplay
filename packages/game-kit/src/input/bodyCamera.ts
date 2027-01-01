@@ -13,10 +13,10 @@ import {
   type BodyTracking,
   type DelegateMode,
   type FrameProvider,
+  type PlayerIdentity,
   type PlayerLockView,
 } from '@mp/motion-core';
 import { getActiveConnection } from '../transport/activeConnection';
-import { TorsoAppearanceSampler } from './appearanceSampler';
 import { NoPhoneConnectionError, createFrameProvider, ownsProvider } from './createFrameProvider';
 import { EMPTY_HAND, type HandsSnapshot, type TrackingStatsView } from './handInput';
 import {
@@ -48,7 +48,15 @@ export interface BodyCamera {
   stop(): void;
   subscribe(listener: (frame: BodyFrame) => void): () => void;
   getState(): BodyState;
+  /** Measures the standing pose again; the player stays the same one. */
   recentre(): void;
+  /** Forgets the player: the next person is a new one. */
+  changePlayer(): void;
+  /** Looks for the locked player anew, wherever they stand now ("Find me again"). */
+  findPlayer(): void;
+  /** Who the player is, to hand on to the next game's camera. In memory only. */
+  exportPlayer(): PlayerIdentity | null;
+  restorePlayer(player: PlayerIdentity): void;
   /** Games with `batting`: the hand the player bats with; null lets their stance decide. */
   setBattingSide(side: BodySide | null): void;
   /** Keep following the current player only, so people walking past are ignored. */
@@ -75,12 +83,17 @@ export function createBodyCamera(
     dancing?: boolean;
     crowd?: boolean;
     protectPlayer?: boolean;
+    /** Names a new player; without it each camera counts from p1. */
+    newPlayerId?: () => string;
   } = {},
 ): BodyCamera {
   const backendOptions = {
     delegateMode: options.delegate ?? 'auto',
     // In the app one body takes ~31 ms on the owner's laptop: 17 results/s alone, 29 with two.
     parallelism: options.trackers ?? defaultTrackers(navigator.hardwareConcurrency),
+    // The shirt's coarse colour, read from the very picture the model saw, in every reading: the
+    // live video has moved on by the time the result is here. The pixels go no farther.
+    torsoColor: true,
   } as const;
   let phone: PhonePipeline<BodyDetection> | null = null;
   let native: NativePipeline | null = null;
@@ -111,7 +124,6 @@ export function createBodyCamera(
     provider = createFrameProvider(source, { compactCapture: options.positionSteering === true });
   }
   const owned = ownsProvider(source);
-  const appearanceSampler = native ? null : new TorsoAppearanceSampler();
   // The app's camera frames are not mirrored, like a webcam's: mirror once here.
   const mirror = defaultMirrorForSource(native ? 'webcam' : (provider?.kind ?? 'webrtc'));
   const tracking: BodyTracking = createBodyTracking(provider, {
@@ -134,17 +146,8 @@ export function createBodyCamera(
     playerLock: {
       ...(options.crowd ? crowdPlayerLock : {}),
       ...(options.protectPlayer ? { protectPlayer: true } : {}),
+      ...(options.newPlayerId ? { newId: options.newPlayerId } : {}),
     },
-    ...(appearanceSampler
-      ? {
-          enrichDetections: (detections, nowMs) =>
-            appearanceSampler.enrich(
-              detections,
-              (phone?.getProvider() ?? provider)?.getPreviewElement() ?? null,
-              nowMs,
-            ),
-        }
-      : {}),
     backendOptions,
     ...(phone ? { pipeline: phone } : native ? { pipeline: native } : {}),
   });
@@ -158,7 +161,6 @@ export function createBodyCamera(
     if (native && followBat) nativeLink?.send({ t: 'bat', on: false });
     if (timer) clearInterval(timer);
     timer = null;
-    appearanceSampler?.dispose();
     tracking.stop();
     fpsMeter?.stop();
     // A phone provider belongs to the pairing connection; only stop what we created.
@@ -277,10 +279,11 @@ export function createBodyCamera(
     },
     subscribe: (listener) => tracking.subscribe(listener),
     getState: () => tracking.getState(),
-    recentre(): void {
-      appearanceSampler?.reset();
-      tracking.recentre();
-    },
+    recentre: () => tracking.recentre(),
+    changePlayer: () => tracking.changePlayer(),
+    findPlayer: () => tracking.findPlayer(),
+    exportPlayer: () => tracking.exportPlayer(),
+    restorePlayer: (player) => tracking.restorePlayer(player),
     setBattingSide: (side) => tracking.setBattingSide(side),
     followOne(): void {
       if (one) return;
