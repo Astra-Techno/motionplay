@@ -32,7 +32,7 @@ app                         server                                mailbox
 - The answer is the same for a known and an unknown address. The server does not look: the customer is searched only after the code was right. "Registration is closed" and "paused" are said only then as well.
 - When the mail does not go out, the answer is an error and the code is deleted.
 
-**Limits** (`accounts.codes` in `config.php`): per address 6 an hour and 15 a day, per installation 10 an hour, per network 120 an hour, and 30 typed codes a day for one address until a right one comes. An installation that the customer has used before is counted apart, so strangers cannot lock the customer out there by asking again and again. On a new device that customer may have to wait, or use Google.
+**Limits** (`accounts.codes` in `config.php`): per address 6 an hour and 15 a day, per installation 10 an hour, per network 120 an hour, and 30 typed codes a day for one address until a right one comes. Of an address's share one network gets 4 codes an hour, 8 a day and 15 typed codes a day, so that one stranger cannot use all of it up. An installation that the customer has used before is counted apart, so strangers cannot lock the customer out there by asking again and again. On a new device that customer may have to wait, or use Google.
 
 With these limits, somebody who tries all day has about 30 in 1,000,000 chances to guess one address's code.
 
@@ -65,7 +65,7 @@ The dashboard keeps its own sign-in with passwords; players' sessions never open
 
 - The key is locked with AES-256-GCM and the server's secret. Each code counts once. Six tries in a quarter of an hour, 40 a day.
 - Eight spare codes, shown once, kept as one-way codes.
-- Whoever has set it up also needs it for the page People. Otherwise a stolen password could make a new owner.
+- Whoever has set it up also needs it for the page People and for the settings. Otherwise a stolen password could make a new owner, or change where the links in customers' mails lead.
 - An owner resets it for somebody else, and needs their own second step for that. The only owner uses the setup key in `config.php`.
 
 ## What to know

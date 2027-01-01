@@ -45,7 +45,7 @@ AddType application/vnd.android.package-archive .apk
 <IfModule mod_alias.c>
   RedirectMatch 404 (?i)/site-private(/|$)
 </IfModule>
-<FilesMatch "(?i)(^|\.)(sql|sample\.php|md|log|lock|bak|old|zip|pem|env(\..*)?)$">
+<FilesMatch "(?i)(^|\.)(sql|sample\.php|md|log|lock|bak|old|zip|pem|key|env(\..*)?)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

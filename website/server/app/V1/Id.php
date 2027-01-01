@@ -32,6 +32,7 @@ final class Id
             return null;
         }
         $t = strtotime($v);
-        return $t === false ? null : gmdate('Y-m-d H:i:s', $t);
+        // The database has no year 0, and no device was on before 1970.
+        return $t === false || $t < 0 ? null : gmdate('Y-m-d H:i:s', $t);
     }
 }

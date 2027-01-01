@@ -345,8 +345,11 @@ final class SignIn
         $in = Caller::body();
         $id = (int) Caller::customer()['id'];
         $keep = ($in['keepThis'] ?? false) === true;
-        Sessions::endAll($id, $keep ? (int) Caller::session()['id'] : null);
-        Events::add($id, 'signed_out_all', $keep ? 'Signed out on all other devices' : 'Signed out on all devices');
+        // Written down only when it ended something: the page shows the last fifty, and a thief could push
+        // their own sign-in off it by asking for this again and again.
+        if (Sessions::endAll($id, $keep ? (int) Caller::session()['id'] : null) > 0) {
+            Events::add($id, 'signed_out_all', $keep ? 'Signed out on all other devices' : 'Signed out on all devices');
+        }
         if (!$keep && Caller::$client !== 'app') {
             Cookies::drop();
         }

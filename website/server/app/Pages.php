@@ -22,7 +22,7 @@ final class Pages
             'demo' => ['demo' => Demos::find($id, $user), 'people' => self::people()],
             'quotes' => self::quotes($user, $n),
             'quote', 'quote-print' => ['quote' => Quotes::find($id, $user)],
-            'mails' => self::mails($q, $n),
+            'mails' => ['names' => Admin::seesCustomers($user)] + self::mails($q, $n),
             'top10' => self::top10($q),
             'people' => ['list' => Db::rows('SELECT * FROM users ORDER BY active DESC, name')],
             'settings' => ['tab' => isset(SettingsForm::TABS[$q['tab'] ?? '']) ? $q['tab'] : 'brand'],
@@ -82,6 +82,12 @@ final class Pages
         $out = [];
         if (Actions::mayRepair()) {
             $out[] = ['The setup key is still in config.php on the server. Empty it.', ''];
+        }
+        if (Config::get('allow_http') && !preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/iD', (string) ($_SERVER['HTTP_HOST'] ?? ''))) {
+            $out[] = ['allow_http is on in config.php. It is only for your own computer: here it lets sign-ins travel openly. Set it to false.', ''];
+        }
+        if (!Config::get('accounts.two_step', true)) {
+            $out[] = ['two_step is off in config.php: a password alone opens the customers\' data. Set it to true.', ''];
         }
         if (Config::get('mail.how', 'off') === 'off') {
             $out[] = ['E-mail is switched off in config.php: nobody is told about a new enquiry.', ''];

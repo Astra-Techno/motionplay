@@ -87,6 +87,10 @@ return [
             'perNetworkHour' => 120,
             'triesPerAddressDay' => 30,
             'triesPerNetworkHour' => 300,
+            // One network's part of the limits for an address, so that a stranger cannot lock its owner out.
+            'perAddressFromNetworkHour' => 4,
+            'perAddressFromNetworkDay' => 8,
+            'triesPerAddressFromNetworkDay' => 15,
         ],
 
         // The private key (a PEM file beside this one, outside the public folder) that signs what the app

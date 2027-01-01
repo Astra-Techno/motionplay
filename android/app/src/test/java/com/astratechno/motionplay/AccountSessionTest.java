@@ -39,6 +39,7 @@ public class AccountSessionTest {
         /** The answer to the next exchange gets lost on its way. */
         boolean loseNext;
         int refreshStatus = 200;
+        int logoutStatus = 200;
         int count;
         int refreshes;
         AccountStop stopBeforeAnswer;
@@ -72,6 +73,7 @@ public class AccountSessionTest {
                     case "/auth/refresh":
                         return refresh(JsonParts.text(JsonParts.of(q.body), "refresh"));
                     case "/auth/logout":
+                        if (logoutStatus != 200) return say(logoutStatus, "{\"ok\":false,\"error\":\"unavailable\"}");
                         ended = "out";
                         return say(200, "{\"ok\":true}");
                     case "/auth/google/start":
@@ -351,6 +353,20 @@ public class AccountSessionTest {
         one("GET", "/games", null);
         session.settleUp("en");
         assertEquals("once", asked + 1, server.asked.size());
+    }
+
+    @Test
+    public void aServerInTroubleHearsOfTheSignOutLater() {
+        signIn();
+        server.logoutStatus = 503;
+        one("POST", "/auth/logout", null);
+        session.settleUp("en");
+        assertNull("the server does not know yet", server.ended);
+        server.logoutStatus = 200;
+        session = start();
+        one("GET", "/games", null);
+        session.settleUp("en");
+        assertEquals("the next start tells it", "out", server.ended);
     }
 
     @Test

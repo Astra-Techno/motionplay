@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 namespace Site\V1;
 
-use Site\{Config, Db, Refused, Text};
+use Site\{Config, Db, Limit, Refused, Text};
 
-use const Site\{DAY};
+use const Site\{DAY, HOUR};
 
 /**
  * Staying signed in. A session holds a family of token pairs: a short access token, and a refresh
@@ -137,6 +137,10 @@ final class Sessions
         // Looked up before the transaction: what is read in there first is what holds from then on, and
         // that has to be after the wait for the lock.
         $session = $hash === '' ? null : Db::value('SELECT session_id FROM customer_tokens WHERE refresh_hash = ?', [$hash]);
+        if ($session !== null) {
+            // Each exchange writes a row that stays for a month. A device needs four an hour.
+            Limit::hit('refresh', (string) $session, 120, HOUR);
+        }
         $out = $session === null ? 'gone' : Db::together(static fn(): array|string => self::exchange((int) $session, $hash));
         if (is_string($out)) {
             if (Caller::$client !== 'app') {
@@ -190,16 +194,16 @@ final class Sessions
         self::endWhere('device_id = ?', [$device], $why);
     }
 
-    /** Everywhere, or everywhere else. */
-    public static function endAll(int $customer, ?int $but = null, string $why = 'all'): void
+    /** Everywhere, or everywhere else. @return int how many ended */
+    public static function endAll(int $customer, ?int $but = null, string $why = 'all'): int
     {
-        self::endWhere('customer_id = ? AND id <> ?', [$customer, $but ?? 0], $why);
+        return self::endWhere('customer_id = ? AND id <> ?', [$customer, $but ?? 0], $why);
     }
 
     /** @param list<mixed> $values */
-    private static function endWhere(string $where, array $values, string $why): void
+    private static function endWhere(string $where, array $values, string $why): int
     {
-        Db::run("UPDATE customer_sessions SET ended_at = ?, ended_why = ? WHERE ended_at IS NULL AND $where", [Db::now(), $why, ...$values]);
+        return Db::run("UPDATE customer_sessions SET ended_at = ?, ended_why = ? WHERE ended_at IS NULL AND $where", [Db::now(), $why, ...$values])->rowCount();
     }
 
     /** Signs out whoever asks, also when only the refresh token is still good. */

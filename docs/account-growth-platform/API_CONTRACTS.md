@@ -96,7 +96,7 @@ Without a session `/entitlements` answers for a guest: `plan` and `document` are
 
 | | |
 | --- | --- |
-| `POST /analytics/batch` `{consent:true, items:[{id,type,at,game?,data?,child?}]}` (open) | `{kept, twice, refused:[{id,why}]}`. Allowed types and fields: `website/contracts/usage.json`. With `child:true` nothing that points to an account or a device is kept. `403 analytics_off`, `403 no_consent`. `why`: `id`, `type`, `time`, `too_old`, `too_many`, `game`, `data`, `child`, `field`: drop those. `401 sign_in` when somebody is signed in but the short token is over: refresh, then send again. |
+| `POST /analytics/batch` `{consent:true, items:[{id,type,at,game?,data?,child?}]}` (open) | `{kept, twice, refused:[{id,why}]}`. Allowed types and fields: `website/contracts/usage.json`. With `child:true` nothing that points to an account or a device is kept. `403 analytics_off`, `403 no_consent` (also when a signed-in customer's own `analytics` is not `true`). `why`: `id`, `type`, `time`, `too_old`, `too_many`, `game`, `data`, `child`, `field`: drop those. `401 sign_in` when somebody is signed in but the short token is over: refresh, then send again. |
 | `GET /announcements` (open) | `items:[{id,kind,title,words,critical,startsAt,endsAt}]` in the caller's language, already chosen for it, at most 5, critical ones first. `kind`: `game`, `update`, `maintenance`, `promotion`, `subscription`, `security` |
 
 ## Administration

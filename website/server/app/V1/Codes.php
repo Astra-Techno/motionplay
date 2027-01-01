@@ -21,8 +21,11 @@ final class Codes
         'minutes' => 5, 'againSeconds' => 60, 'tries' => 5,
         // How often a code may be asked for.
         'perAddressHour' => 6, 'perAddressDay' => 15, 'perInstallHour' => 10, 'perNetworkHour' => 120,
+        // Of these, one network gets only so many. Otherwise a stranger could use all of them up, and the
+        // owner of the address would get no code on a new device for the rest of the day.
+        'perAddressFromNetworkHour' => 4, 'perAddressFromNetworkDay' => 8,
         // How often one may be typed for an address in a day, until a right one comes; and from one network in an hour.
-        'triesPerAddressDay' => 30, 'triesPerNetworkHour' => 300,
+        'triesPerAddressDay' => 30, 'triesPerNetworkHour' => 300, 'triesPerAddressFromNetworkDay' => 15,
     ];
 
     private static function most(string $what): int
@@ -78,8 +81,12 @@ final class Codes
                 throw new Refused(429, 'rate_limited', [], $wait);
             }
             $who = self::who($key, $install);
-            Limit::hit('code-network', Config::sign('network', Request::network()), self::most('perNetworkHour'), HOUR);
+            $network = Config::sign('network', Request::network());
+            Limit::hit('code-network', $network, self::most('perNetworkHour'), HOUR);
             Limit::hit('code-install', $install, self::most('perInstallHour'), HOUR);
+            // These two first: what they refuse does not count against the address.
+            Limit::hit('code-from-hour', "$who|$network", self::most('perAddressFromNetworkHour'), HOUR);
+            Limit::hit('code-from-day', "$who|$network", self::most('perAddressFromNetworkDay'), DAY);
             Limit::hit('code-hour', $who, self::most('perAddressHour'), HOUR);
             Limit::hit('code-day', $who, self::most('perAddressDay'), DAY);
             // The newest one counts.
@@ -133,7 +140,8 @@ final class Codes
             throw new Refused(422, 'invalid', $wrong);
         }
         $install = Caller::installHash();
-        Limit::hit('code-try-network', Config::sign('network', Request::network()), self::most('triesPerNetworkHour'), HOUR);
+        $network = Config::sign('network', Request::network());
+        Limit::hit('code-try-network', $network, self::most('triesPerNetworkHour'), HOUR);
         $row = Db::row(
             'SELECT * FROM customer_challenges WHERE public_id = ? AND kind = ? AND install_hash = ? AND customer_id <=> ?',
             [$challenge, $kind, $install, $customer],
@@ -153,6 +161,7 @@ final class Codes
         }
         $tried = (int) Db::pdo()->lastInsertId();
         $who = self::who($row['email_key'], $install);
+        Limit::hit('code-tries-from', "$who|$network", self::most('triesPerAddressFromNetworkDay'), DAY);
         Limit::hit('code-tries', $who, self::most('triesPerAddressDay'), DAY);
         if (!hash_equals($row['protected_code'], self::protect($challenge, $code))) {
             throw new Problem(422, 'code_wrong', ['left' => max(0, $tries - $tried)]);
@@ -162,6 +171,7 @@ final class Codes
             throw self::why((int) $row['id']);
         }
         Limit::clear('code-tries', $who, DAY);
+        Limit::clear('code-tries-from', "$who|$network", DAY);
         $row['details'] = (array) json_decode($row['details'], true);
         return $row;
     }

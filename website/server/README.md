@@ -124,7 +124,7 @@ type an owner's e-mail and a new password. Empty the key again. This also takes 
 
 **The second step.** Pages about customers and the apps need a code from an authenticator app on the phone,
 once in each session. Each person sets it up under "Your account"; until then those pages lead there.
-Whoever has it also needs it for the page People. Eight spare codes, shown once, help when the phone is
+Whoever has it also needs it for the page People and for the settings. Eight spare codes, shown once, help when the phone is
 gone; an owner can reset it for somebody else.
 
 ## 6. What is kept, and for how long

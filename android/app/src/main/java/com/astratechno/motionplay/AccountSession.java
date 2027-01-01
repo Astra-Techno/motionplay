@@ -272,7 +272,7 @@ final class AccountSession {
             forget();
             try {
                 Answer a = send("POST", "/auth/logout", refreshBody(last.refresh), last, lang, stop);
-                if (a.status < 500 && a.status != 429) owe(null);
+                if (heard(a)) owe(null);
             } catch (IOException e) {
                 // later: see settleUp()
             }
@@ -288,11 +288,17 @@ final class AccountSession {
         if (goodbye == null || goodbyeTried || !reached) return;
         goodbyeTried = true;
         try {
-            send("POST", "/auth/logout", refreshBody(goodbye), null, lang, new AccountStop());
-            owe(null);
+            Answer a = send("POST", "/auth/logout", refreshBody(goodbye), null, lang,
+                    new AccountStop());
+            // A server in trouble has not heard it: then the next start of the app tells it again.
+            if (heard(a)) owe(null);
         } catch (IOException e) {
             // the next start of the app
         }
+    }
+
+    private static boolean heard(Answer a) {
+        return a.status < 500 && a.status != 429;
     }
 
     // ---------------------------------------------------------------- Google

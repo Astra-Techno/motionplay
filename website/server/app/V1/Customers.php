@@ -27,8 +27,9 @@ final class Customers
     public static function address(mixed $v): ?string
     {
         $v = is_string($v) ? trim($v) : '';
-        // Quoted names such as "a b"@example.com are allowed by the books and used only to cause trouble.
-        return Text::isEmail($v) && preg_match('/^[^"<>\s\\\\]+$/D', $v) ? $v : null;
+        // Quoted names such as "a b"@example.com are allowed by the books and used only to cause trouble. So
+        // are numbers in place of a domain: root@[127.0.0.1] is a mailbox of the mail server itself.
+        return Text::isEmail($v) && preg_match('/^[^"<>\s\\\\\[\]]+$/D', $v) ? $v : null;
     }
 
     /** Is somebody with this Google number here already? */
