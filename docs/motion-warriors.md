@@ -115,3 +115,73 @@ reduced-flash and reduced-motion settings are honoured.
 - [ ] Venue/school pilot with pricing evidence; operator all-day run.
 - [ ] Android/store release work if pursued (debug-signed APK today).
 - [ ] Merge to main only with the owner's explicit yes.
+
+## Optimisations (all twelve, 2027-01-01)
+
+Applied on top of the shared game-kit layer (`docs/optimisations.md`).
+High tier keeps its look; aggressive cuts are low/lite only. Measured in
+this environment (software rendering): initial game chunk
+118,875 → 67,590 bytes with arena/fighters/effects lazy
+(19,740 + 16,760 + 7,210 bytes loaded on demand); arena draw meshes
+temple 35 → 33 high, 34 → 22 lite, cyber-city 29 → 24 high, 25 → 17
+lite; arena textures 3 → 2 per arena; low-tier fighter meshes
+39/40/41 → 16/17/17 and vertices roughly halved; power-wave meshes
+9 → 4, ring pulse 2 → 1. No frame-rate or hardware numbers are claimed.
+
+1. **Frustum culling** — already via the stage `optimiseScene` sweep;
+   now every fighter/effect `alwaysSelectAsActiveMesh` exception is
+   removed (merged joint-space bounds are exact in every pose, unlike
+   skinned heroes) and bounding info is refreshed after merges. Only
+   arena floor/backdrop stay always-active.
+2. **Occlusion culling** — shared sweep queries on low/lite for large
+   frozen statics only; fighters/effects explicitly opt out
+   (`OCCLUSION_TYPE_NONE`, nothing frozen), idle pooled items disabled
+   and burst systems stopped, not merely emptied.
+3. **Draw call batching** — merged torch/neon dressing, thin-instanced
+   crowd on low/lite (2 draws), per-joint vertex-colour fighter merges
+   on low, merged ring/wave parts on all tiers. Cross-joint merging is
+   not done: joints move against each other.
+4. **Level of detail** — tier detail tables for fighters/effects/arena
+   (segments, aura, particles), `addDistanceLOD` drops for arena
+   dressing scaled by `lodTierScale`. No distance LOD on fighters:
+   fixed framing means it would never fire or fire mid-fight. Heroes
+   are never dropped or impostored.
+5. **Billboard impostors** — low-tier aura and wave-halo spheres become
+   `makeBillboard` glow cards; arena halo/crowd/backdrop cards where
+   honest. High tier keeps geometry.
+6. **Light baking** — canvas-painted baked arena lighting, vertex-colour
+   baked fighter joints on low, unlit emissive effects, `freezeStatic`
+   dressing. Fighter materials are not frozen: emissive/alpha animate.
+7. **Object pooling** — kit `Pool` for bursts/rings/waves retained;
+   per-burst colour/object allocations removed (bounded cache, scratch
+   objects), HUD cue/combo/subtitle writes allocation-free and
+   change-only, idle frames dirty nothing.
+8. **Mesh quantization** — no GLB files exist, so the equivalent:
+   arena normals/UVs/colours quantized to normalized Int8/Int16/Int8
+   buffers (positions stay Float32, as in the quantized GLBs), fighter
+   vertex colours round-tripped through 16-bit `quantizeUnit`, UVs and
+   normals dropped where textureless/unlit (8 + 12 bytes/vertex).
+   Honest limit: no normalized-Int16 GPU path for fighter colours, so
+   that part saves no upload bytes; the real wins are dropped
+   attributes and lower tessellation.
+9. **Trim sheets** — arena canvas paintings consolidated into atlases
+   with `trimRect`/`applyTrimSheet` (3 → 2 textures per arena, low/lite
+   pixel bill under 60% of high, test-pinned). Fighters have no canvas
+   textures to atlas; the vertex-colour bake is the equivalent, and
+   effects share one 64×64 sprite.
+10. **Tree shaking** — arena/fighters/effects and the HUD are lazy
+    chunks, not static imports (chunk numbers above); deep Babylon
+    imports retained; `sideEffects: false` deliberately not set.
+11. **Audio synthesis** — all ten SFX synthesised, no audio files;
+    added deterministic synthesised music loops per arena (temple
+    slower than cyber-city, energy-gated parts) and half-rate synthesis
+    on low tiers with per-rate URL caching.
+12. **Procedural generation** — seeded `scatter()` for crowd, dressing,
+    lamps, spark jitter and music; no `Math.random` in gameplay paths
+    (test-guarded). Babylon's particle integrator still randomises
+    inside a burst; that is documented in code.
+
+Not verified on hardware: low/lite baked-colour and billboard look,
+frustum-culled fighters at screen edges during dodge/defeat, occlusion
+queries on a real TV GPU, synthesised music heard, lazy-chunk first-open
+delay on a slow connection. These join the Phase 6 checklist above.
