@@ -73,7 +73,7 @@ const socialNames: Record<string, string> = {
     <div class="wrap">
       <div class="top">
         <div class="who">
-          <RouterLink class="brand" :to="to('/')">
+          <RouterLink class="brand" :to="to('/')" :aria-label="settings.brand.name">
             <BrandMark /><span v-if="!hasDrawnName()">{{ settings.brand.name }}</span>
           </RouterLink>
           <p>{{ inWords(settings.brand.tagline, lang) }}</p>

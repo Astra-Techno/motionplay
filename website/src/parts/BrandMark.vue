@@ -15,8 +15,8 @@ import mark from '../../media/logo-mark.svg';
     class="named"
     :src="logo"
     :alt="settings.brand.name"
-    width="157"
-    height="28"
+    width="152"
+    height="27"
   />
   <img v-else :src="mark" alt="" width="39" height="30" />
 </template>
@@ -28,6 +28,6 @@ img {
   height: 30px;
 }
 img.named {
-  height: 28px;
+  height: 27px;
 }
 </style>

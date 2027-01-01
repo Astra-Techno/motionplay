@@ -639,7 +639,7 @@ svg {
     font-size: 18px;
   }
   .brand img {
-    height: 24px;
+    height: 22px;
   }
   .demo {
     padding-inline: 12px;
