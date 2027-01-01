@@ -23,6 +23,7 @@ export * from './standStill';
 export * from './swing';
 export * from './bat';
 export * from './session';
+export * from './recording';
 export * from './personMatch';
 export * from './playerIdentity';
 export * from './playerLock';
@@ -100,7 +101,7 @@ export function createBodyTracking(
     // Someone else, or the player at another place: measure their standing pose.
     if (pick.switched || pick.remeasure) motion.reset();
     roi.update(pick.detection, arrivedMs);
-    const sample = motion.update(pick.detection, result.timestampMs);
+    const sample = motion.update(pick.detection, result.timestampMs, lateMs);
     const { playerId, certainty } = lock.getView();
     const frame: BodyFrame = {
       state: told(sample.state),
