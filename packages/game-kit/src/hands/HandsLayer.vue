@@ -229,12 +229,14 @@ function draw(): void {
     el.dataset['hand'] = p.hand ?? 'right';
   }
   const target = on ? chooser.target : null;
+  el.classList.toggle('over', target !== null);
   box.style.opacity = target ? '1' : '0';
   if (!target) return;
   const r = target.getBoundingClientRect();
   box.style.transform = `translate3d(${r.left.toFixed(1)}px,${r.top.toFixed(1)}px,0)`;
   box.style.width = `${r.width.toFixed(1)}px`;
   box.style.height = `${r.height.toFixed(1)}px`;
+  box.style.setProperty('--done', chooser.progress.toFixed(3));
   box.style.borderRadius = getComputedStyle(target).borderRadius;
 }
 
@@ -243,7 +245,7 @@ let id = 0;
 let last = 0;
 function frame(now: number): void {
   id = requestAnimationFrame(frame);
-  const dt = Math.min(100, now - last);
+  const dt = Math.min(200, now - last); // a slow picture, not a frozen page
   last = now;
   if (dt > 0) step(dt, now);
 }
@@ -311,6 +313,7 @@ onBeforeUnmount(() => {
         <circle class="disc" r="33" />
         <circle class="track" r="40" />
         <circle class="time" r="40" :stroke-dasharray="TURN" />
+        <circle class="dot" r="7" />
         <!-- An open hand; the left one is its mirror picture. -->
         <path
           class="palm"

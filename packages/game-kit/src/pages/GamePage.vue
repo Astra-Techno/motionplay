@@ -685,7 +685,7 @@ const hands: HandsGame = {
   playerId: () => playerId,
   arm: () => calibration.value?.report.items.arms.value ?? null,
   phase: () => round.value.phase,
-  stopped: () => (held.value && !venue) || !built.value || cameraGone.value,
+  stopped: () => (held.value && !venue) || !built.value,
   ownHands: entry.handMenu === true,
   pauseSign,
   pause(): void {
@@ -1623,6 +1623,7 @@ onBeforeUnmount(() => {
         board: board && controlsOpen,
       }"
     >
+      <h2 v-if="board" class="board-title">{{ inRound ? t('round.paused') : entry.title }}</h2>
       <button
         v-if="menuPaused && !held"
         class="small-button go-on"

@@ -25,15 +25,22 @@
   grid-template-columns: repeat(12, 1fr);
   grid-auto-flow: row;
   grid-auto-rows: max-content;
-  align-content: center;
-  gap: 2.6vmin;
+  /* Above the button that closes it, which keeps its corner. */
+  align-content: start;
+  gap: 2.4vmin;
   max-width: none;
   max-height: none;
-  padding: 3vh 7vw;
+  padding: max(3vh, 50vh - 40vmin) 7vw 3vh;
   overflow: hidden;
   background: rgb(6 9 28 / 0.86);
   border-radius: 0;
 }
+.board-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: 800 max(1.6rem, 6.4vmin) / 1.1 var(--display, inherit);
+}
+.hud.collapsed > .board-title,
 .hud.board:not(.collapsed) > .not-on-board,
 .hud.board:not(.collapsed) > .recording {
   display: none;

@@ -10,6 +10,8 @@ export interface MpHandsHook {
   readonly state: string;
   /** As if a game had been played with this camera in this visit. */
   used(source: 'webcam' | 'phone' | null): void;
+  /** What the switch on the menu does. */
+  toggle(): void;
   /** Replaces parts of what the menu's camera sees; null returns to the camera. */
   setBody(body: Partial<BodyState> | null): void;
 }
@@ -26,6 +28,7 @@ export function installHandsHook(): void {
       return menuCamera.state.value;
     },
     used: (source) => void (usedCamera.value = source),
+    toggle: () => menuCamera.toggle(),
     setBody: (body) => menuCamera.script(body),
   };
 }

@@ -28,8 +28,11 @@ export const TIMES = {
 } as const;
 /** The smallest place a hand has to hit, whatever the button's own size. */
 export const LEAST_TARGET = 96;
-/** The hand must have gone so far since the screen came: one that only hangs around is no choice. */
-const MOVED = 70;
+/**
+ * The hand must have gone so far since the screen came, or have been lifted after that: one that
+ * only happens to be there is no choice.
+ */
+const MOVED = 50;
 
 export interface Choice<K> {
   /** Press this one, now. */
@@ -53,6 +56,8 @@ export class Chooser<K> {
   private anchor: { x: number; y: number } | null = null;
   private arming = 0;
   private moved = true;
+  /** No frame has come since the screen did: a hand that is up now was up before. */
+  private fresh = false;
   private lit: K | null = null;
 
   /** The button under the hand. */
@@ -80,6 +85,7 @@ export class Chooser<K> {
     this.arming = Math.max(this.arming, ms);
     this.moved = false;
     this.anchor = null;
+    this.fresh = true;
   }
   cancel(): void {
     this.dwell.cancel();
@@ -96,16 +102,19 @@ export class Chooser<K> {
       const gone = p.active && p.since !== this.since;
       this.dwell.cancel();
       this.lit = null;
-      if (gone) this.since = p.since;
-      if (!p.active) return nothing;
+      if (gone) {
+        this.since = p.since;
+        if (this.anchor === null && !this.fresh) this.moved = true;
+      }
+      if (!p.active) {
+        this.fresh = false;
+        return nothing;
+      }
     }
-    if (this.arming > 0) return nothing;
+    this.fresh = false;
     this.anchor ??= { x: p.x, y: p.y };
     this.moved ||= Math.hypot(p.x - this.anchor.x, p.y - this.anchor.y) > MOVED;
-    if (!this.moved || p.idle) {
-      this.dwell.update(this.dwell.target, 0, TIMES.press);
-      if (!this.moved) return nothing;
-    }
+    if (this.arming > 0 || !this.moved) return nothing;
     const held = targets.findIndex((t) => t.key === this.dwell.target);
     const at = buttonAt(
       p.x,

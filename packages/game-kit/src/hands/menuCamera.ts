@@ -75,18 +75,16 @@ export function createMenuCamera(parts: MenuCameraParts) {
     state.value = 'starting';
     quiet = still = 0;
     const phone = !inApp && parts.phoneLive();
-    let c: BodyCamera | null = null;
     try {
       // The phone that was the camera is gone: this computer's own one was perhaps never allowed.
       if (!inApp && !phone && usedCamera.value !== 'webcam') throw new Error('no camera');
-      c = await parts.open(phone ? 'phone' : 'webcam');
+      const c = await parts.open(phone ? 'phone' : 'webcam');
       if (mine !== turn) return c.stop();
       camera = c;
       c.subscribe((f) => (playerId = f.playerId ?? playerId));
       await c.start();
       if (mine === turn) state.value = 'on';
     } catch {
-      c?.stop();
       if (mine === turn) close('failed');
     }
   }
