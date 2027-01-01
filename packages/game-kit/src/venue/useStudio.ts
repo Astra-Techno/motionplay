@@ -109,7 +109,7 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
     clips: studioClips,
     muted: page.muted,
     // These stand on the screen already, larger.
-    ownWords: (key) => key === 'choose' || key === 'thank_you',
+    ownWords: (key) => ['safety', 'choose', 'thank_you'].includes(key),
   });
 
   /** The games of this studio that suit this visitor. */
@@ -203,9 +203,10 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
   }
   function greet(): void {
     const { greeting } = play.current!;
-    moti.say([greeting ? (isBirthday(greeting) ? 'birthday' : 'event') : 'welcome', 'safety'], {
+    moti.say(greeting ? (isBirthday(greeting) ? 'birthday' : 'event') : 'welcome', {
       level: 'must',
     });
+    say('safety', true);
   }
   /** Nothing of this visitor is left for the next one. */
   function over(): void {

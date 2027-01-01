@@ -1289,6 +1289,7 @@ function menuKey(e: KeyboardEvent): boolean {
 }
 /** The organiser's screen lies over everything: the remote stays on its buttons. */
 function heldKey(e: KeyboardEvent): boolean {
+  if (venue) return false; // its own screen has the remote
   const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   const buttons = [...(page.value?.querySelectorAll<HTMLElement>('.held button') ?? [])];
   const at = buttons.indexOf(document.activeElement as HTMLElement);
