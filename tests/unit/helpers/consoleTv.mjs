@@ -187,7 +187,7 @@ export async function startTv({ desk, name = 'Station 1', port = 0, host = '127.
 // ---------------------------------------------------------------- a made-up desk
 
 /** Enough of a desk for the page: the same words as the real one (consoleBridge.ts). */
-export function playDesk({ pin = '4711', now = () => Date.now() } = {}) {
+export function playDesk({ pin = '4711', name = 'Station 1', now = () => Date.now() } = {}) {
   const packages = [
     { id: 'm10', name: '10 minutes', minutes: 10, pricePaise: 10000, demo: false },
     { id: 'm20', name: '20 minutes', minutes: 20, pricePaise: 18000, demo: false },
@@ -218,7 +218,7 @@ export function playDesk({ pin = '4711', now = () => Date.now() } = {}) {
     spend();
     const s = d.session;
     return {
-      station: { id: 'x', name: 'Station 1' },
+      station: { id: 'x', name },
       at: now(),
       camera: { state: 'ok', line: 'The camera sees the player' },
       game: s

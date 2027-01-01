@@ -359,7 +359,7 @@ function askPay(title, price, freeToo) {
       type: 'text',
       maxlength: 40,
       'aria-label': 'Reference, if you like',
-      placeholder: 'Reference, such as the last 4 digits',
+      placeholder: 'Last 4 digits, if you like',
     });
     const paid = (method) => done({ how: 'paid', method, reference: note.value.trim() });
     return [
@@ -544,8 +544,8 @@ function nowCard(tv, view) {
     h(
       'p.state',
       null,
-      h('b', null, STATE[s.state] ?? ''),
-      waits.length ? `: ${waits.join(', ')}` : '',
+      h('b', null, view.emergency ? 'Everything is stopped' : (STATE[s.state] ?? '')),
+      waits.length && !view.emergency ? `: ${waits.join(', ')}` : '',
       s.unpaid && h('span.tag', null, 'not paid yet'),
       s.demo && h('span.tag', null, 'demo'),
     ),
@@ -561,7 +561,7 @@ function nowCard(tv, view) {
           }),
       button('big', '+10 min', more),
       button('', 'Change game', game),
-      button('', 'Change player', () =>
+      button('', 'New player', () =>
         run({ do: 'change_player' }, 'The TV looks for the new player'),
       ),
     ),
@@ -610,42 +610,35 @@ function queueCard(view) {
   );
 }
 
+/** The one line a TV has in the list. */
+function tabLine(tv) {
+  const { view, state } = liveOf(tv);
+  const s = view?.session;
+  if (state !== 'ok') return 'no answer';
+  if (view.emergency) return 'STOPPED';
+  if (!s) return 'free';
+  if (s.state === 'paused') return 'paused';
+  const ms = left(tv, s);
+  return ms === null ? 'playing' : clock(ms);
+}
+
 function tabs() {
   if (kept.tvs.length < 2) return null;
+  const show = (tv) => () => {
+    kept.shown = tv.session;
+    keep();
+    draw();
+    void look(tv).then(() => draw());
+  };
   return h(
     'nav',
     { 'aria-label': 'TVs' },
-    kept.tvs.map((tv) => {
-      const { view, state } = liveOf(tv);
-      const s = view?.session;
-      const ms = s && left(tv, s);
-      const line =
-        state !== 'ok'
-          ? 'no answer'
-          : view.emergency
-            ? 'STOPPED'
-            : !s
-              ? 'free'
-              : s.state === 'paused'
-                ? 'paused'
-                : ms === null
-                  ? 'playing'
-                  : clock(ms);
-      return button(
-        '',
-        [h('b', null, tv.name), h('small', null, line)],
-        () => {
-          kept.shown = tv.session;
-          keep();
-          draw();
-          void look(tv).then(draw);
-        },
-        {
-          'aria-current': tv === current() ? 'true' : undefined,
-          'data-alarm': Boolean(view?.emergency) || undefined,
-        },
-      );
-    }),
+    kept.tvs.map((tv) =>
+      button('', [h('b', null, tv.name), h('small', null, tabLine(tv))], show(tv), {
+        'aria-current': tv === current() ? 'true' : undefined,
+        'data-alarm': Boolean(liveOf(tv).view?.emergency),
+      }),
+    ),
   );
 }
 
@@ -656,7 +649,12 @@ function draw(force = false) {
   if (!tv) return welcome();
   const l = liveOf(tv);
   const { view, who } = l;
-  $('stop').textContent = view?.emergency ? 'Go on after the stop…' : 'Stop everything';
+  // With several TVs it must be plain which one stops.
+  $('stop').textContent = view?.emergency
+    ? 'Go on after the stop…'
+    : kept.tvs.length > 1
+      ? `Stop ${tv.name}`
+      : 'Stop everything';
   $('stopbar').toggleAttribute('data-stopped', Boolean(view?.emergency));
   const old = Date.now() - l.at > 5000;
   // Only what changed is drawn again: a press in the middle of it must not get lost.
@@ -720,6 +718,12 @@ function draw(force = false) {
   }
   const at = scrollY;
   $('page').replaceChildren(...page.filter(Boolean));
+  // What is shown is how it was: nothing of it can be pressed until the TV answers again.
+  const gone = old && l.state !== 'ok';
+  for (const card of document.querySelectorAll('.now, .queue')) {
+    card.toggleAttribute('data-old', gone);
+    card.inert = gone;
+  }
   scrollTo(0, at);
 }
 const warning = (w) =>
@@ -730,6 +734,9 @@ function clocks() {
   const s = liveOf(tv).view?.session;
   const el = document.querySelector('[data-clock]');
   if (s && el && s.remainingMs !== null) el.textContent = clock(left(tv, s));
+  document.querySelectorAll('nav small').forEach((line, i) => {
+    if (kept.tvs[i]) line.textContent = tabLine(kept.tvs[i]);
+  });
 }
 
 function settings(tv) {
@@ -852,7 +859,7 @@ async function pair(code) {
           done(input.value.trim() || 'Phone');
         },
       },
-      h('p', null, 'So is this phone called in the list on the TV:'),
+      h('p', null, 'Its name in the list on the TV:'),
       input,
       h('button.big', { type: 'submit', autofocus: true }, 'Pair this phone'),
     );

@@ -172,6 +172,9 @@ android {
         sourceSets.getByName("debug").res.srcDir("src/commercial/res")
         sourceSets.getByName("release").res.srcDir("src/commercial/res")
     }
+    // The page for the operator's phone (ConsoleServer.java). Not under src/main/assets, which
+    // `npm run android:assets` makes anew each time.
+    if (commercial) sourceSets.getByName("main").assets.srcDir("src/console/assets")
     // Updater.java: the real one, or for app stores one that only says "off".
     sourceSets.getByName("main").java.srcDir(if (store) "src/store/java" else "src/site/java")
     if (store) {

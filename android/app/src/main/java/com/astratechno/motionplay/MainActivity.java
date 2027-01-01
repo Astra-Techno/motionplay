@@ -97,7 +97,7 @@ public class MainActivity extends ComponentActivity
             "linkRelease", "tvCamera", "photo", "start", "stop", "warm", "busy", "bat", "people",
             "profile", "view", "save", "store", "update", "report"};
     /** Only the commercial app. */
-    private static final String[] CAN_TOO = {"licence"};
+    private static final String[] CAN_TOO = {"licence", "console"};
 
     private FrameLayout root;
     /** Null while the games can't be shown: a notice stands in its place. */
@@ -150,6 +150,8 @@ public class MainActivity extends ComponentActivity
     private NativeStore store;
     /** Null in the free app. */
     private volatile Licensing licensing;
+    /** The operator's phone; null in the free app. Main thread. */
+    private Console console;
 
     /** A phone that lies flat cannot see the player: the page says so. Main thread. */
     private final FlatCheck flatCheck = new FlatCheck();
@@ -240,6 +242,8 @@ public class MainActivity extends ComponentActivity
         store = new NativeStore(this);
         if (BuildConfig.COMMERCIAL) {
             licensing = new Licensing(this, store, () -> sendLicence(""));
+            console = new Console(getAssets(), deviceName(), this::sendToPage,
+                    () -> main.post(this::sendConsole));
         }
         phones = pairings("phones");
         tvs = pairings("tvs");
@@ -569,12 +573,17 @@ public class MainActivity extends ComponentActivity
             startHost();
             sendLinkState();
         }
+        if (console != null) {
+            console.resume();
+            sendConsole();
+        }
     }
 
     /** In standby or behind another app this device needs no phone: nothing stays open. */
     @Override
     protected void onStop() {
         stopHost();
+        if (console != null) console.pause(); // the phones stay paired
         super.onStop();
     }
 
@@ -623,6 +632,7 @@ public class MainActivity extends ComponentActivity
         voice.release();
         clips.release();
         updater.release();
+        if (console != null) console.off();
         if (licensing != null) licensing.release();
         store.release();
         if (web != null) {
@@ -749,6 +759,10 @@ public class MainActivity extends ComponentActivity
                     page = reply;
                     store(m);
                     break;
+                case "console":
+                    page = reply;
+                    console(m);
+                    break;
                 case "licence":
                     page = reply;
                     licence(m);
@@ -787,6 +801,39 @@ public class MainActivity extends ComponentActivity
         System.arraycopy(CAN_TOO, 0, all, CAN.length, CAN_TOO.length);
         return all;
     }
+
+    /** The operator's phone: switched on and off at the desk, and what the desk answers it. */
+    private void console(JSONObject m) {
+        if (console == null) return;
+        if (m.has("answer")) {
+            console.answer(m.optInt("id"), m.optString("answer"));
+            return;
+        }
+        switch (m.optString("do")) {
+            case "on":
+                console.on();
+                break;
+            case "off":
+                console.off();
+                break;
+            case "end":
+                console.end(m.optString("phone"));
+                break;
+            default: // look
+                break;
+        }
+        sendConsole();
+    }
+
+    private void sendConsole() {
+        main.removeCallbacks(consoleCode);
+        if (console == null) return;
+        sendToPage(console.json(lanAddress()));
+        long left = console.codeLeftMs();
+        if (left > 0) main.postDelayed(consoleCode, left + 100); // then the code is a new one
+    }
+
+    private final Runnable consoleCode = this::sendConsole;
 
     /** What the licence allows, or a new one somebody pasted (see packages/game-kit venue/licence.ts). */
     private void licence(JSONObject m) {

@@ -175,6 +175,7 @@ test('says when the TV is gone, when its clock is wrong, and when the pairing en
   await expect(page.locator('.trouble')).toHaveCount(0);
   tv.trouble = 'offline';
   await expect(page.locator('.trouble')).toContainText('does not answer', { timeout: 10_000 });
+  await expect(page.locator('.now')).toHaveAttribute('data-old', ''); // and can't be pressed
   await press(page, 'Stop everything');
   await expect(page.locator('#toast')).toContainText('did not hear the stop', { timeout: 20_000 });
   tv.trouble = '';
@@ -186,7 +187,7 @@ test('says when the TV is gone, when its clock is wrong, and when the pairing en
 });
 
 test('two TVs in one list', async ({ page }) => {
-  const second = playDesk();
+  const second = playDesk({ name: 'Station 2' });
   const other = await startTv({ desk: second.answer, name: 'Station 2' });
   try {
     await pair(page, other);
@@ -204,12 +205,12 @@ test('two TVs in one list', async ({ page }) => {
     await expect(tabs).toHaveCount(2);
     await fits(page);
     // The list shows both, and a command goes to the one that is open.
-    await press(page, 'Stop everything');
+    await press(page, 'Stop Station 2');
     await expect.poll(() => second.emergency).toBe(true);
     expect(desk.emergency).toBe(false);
     await expect(tabs.nth(1)).toContainText('STOPPED');
     await tabs.nth(0).click();
-    await expect(page.locator('#stop')).toHaveText('Stop everything');
+    await expect(page.locator('#stop')).toHaveText('Stop Station 1');
   } finally {
     await other.close();
   }

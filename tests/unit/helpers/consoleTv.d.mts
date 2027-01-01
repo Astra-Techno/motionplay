@@ -26,4 +26,4 @@ export interface PlayDesk {
   done: Record<string, unknown>[];
   answer(ask: never): unknown;
 }
-export function playDesk(options?: { pin?: string; now?: () => number }): PlayDesk;
+export function playDesk(options?: { pin?: string; name?: string; now?: () => number }): PlayDesk;
