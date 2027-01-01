@@ -103,13 +103,12 @@ final class Usage
                 $active[] = $day;
             }
         }
-        $kept = Db::together(static function () use ($rows, $active, $whoKind, $who): int {
-            // First the mark and then the events, in the same order as `sum`: so neither waits for the other.
+        $kept = self::again(static fn(): int => Db::together(static function () use ($rows, $active, $whoKind, $who): int {
             self::open(array_column($rows, 'day'));
             $kept = self::ignore('usage_events', $rows);
             self::active($whoKind, $who, $active);
             return $kept;
-        });
+        }));
         return ['kept' => $kept, 'twice' => count($rows) - $kept, 'refused' => $refused];
     }
 
@@ -240,51 +239,83 @@ final class Usage
     /**
      * Counts one day again from what is there; any number of times with the same result. A day whose
      * events are deleted already keeps the sums it has.
+     *
+     * The mark goes first: a request that is writing events for this day holds it, so this waits for
+     * them, and one that comes later marks the day again. Reading itself locks nothing, so a busy evening
+     * and this do not wait for each other.
      */
     public static function sum(string $day): void
     {
-        $raw = $day >= Settings::today(-self::RAW);
-        $active = $day >= Settings::today(-self::ACTIVE);
-        Db::together(static function () use ($day, $raw, $active): void {
-            // Whoever sends something for this day now waits here, and marks the day again afterwards.
-            Db::run("DELETE FROM usage_days WHERE day = ? AND metric = 'open'", [$day]);
-            if ($active) {
-                Db::run("DELETE FROM usage_days WHERE day = ? AND metric = 'active'", [$day]);
-                Db::run(
-                    "INSERT INTO usage_days (day, metric, part, amount) SELECT day, 'active', who_kind, COUNT(*) FROM usage_active WHERE day = ? GROUP BY day, who_kind",
-                    [$day],
-                );
+        self::again(static fn() => Db::run("DELETE FROM usage_days WHERE day = ? AND metric = 'open'", [$day]));
+        try {
+            $raw = $day >= Settings::today(-self::RAW);
+            $rows = $raw ? self::counted($day) : [];
+            $active = $day >= Settings::today(-self::ACTIVE)
+                ? Db::rows("SELECT 'active' AS metric, who_kind AS part, COUNT(*) AS amount FROM usage_active WHERE day = ? GROUP BY who_kind", [$day]) : null;
+            self::again(static fn() => Db::together(static function () use ($day, $raw, $rows, $active): void {
+                if ($raw) {
+                    Db::run("DELETE FROM usage_days WHERE day = ? AND metric NOT IN ('active', 'open')", [$day]);
+                }
+                if ($active !== null) {
+                    Db::run("DELETE FROM usage_days WHERE day = ? AND metric = 'active'", [$day]);
+                }
+                self::ignore('usage_days', array_map(static fn(array $r): array => ['day' => $day, 'metric' => $r['metric'], 'part' => $r['part'], 'amount' => (int) $r['amount']], [...$rows, ...($active ?? [])]));
+            }));
+        } catch (\Throwable $e) {
+            self::open([$day]);
+            throw $e;
+        }
+    }
+
+    /** The sums of a day's events. @return list<array{metric:string,part:string,amount:mixed}> */
+    private static function counted(string $day): array
+    {
+        $field = static fn(string $name): string => "JSON_UNQUOTE(JSON_EXTRACT(data, '$.$name'))";
+        $ended = "kind IN ('game_completed', 'game_left') AND {$field('seconds')} IS NOT NULL";
+        $out = [];
+        foreach ([
+            // Metric, what splits it, what is added up, which events.
+            ['events', 'kind', 'COUNT(*)', '1 = 1'],
+            ['started', 'game_id', 'COUNT(*)', "kind = 'game_started'"],
+            ['completed', 'game_id', 'COUNT(*)', "kind = 'game_completed'"],
+            ['left', 'game_id', 'COUNT(*)', "kind = 'game_left'"],
+            ['timed', 'game_id', 'COUNT(*)', $ended],
+            ['seconds', 'game_id', "ROUND(SUM({$field('seconds')}))", $ended],
+            ['camera_why', "COALESCE({$field('why')}, 'unknown')", 'COUNT(*)', "kind = 'camera_failed'"],
+            ['error_where', "COALESCE({$field('where')}, 'page')", 'COUNT(*)', "kind = 'app_error'"],
+            ['error_code', "COALESCE({$field('code')}, 'unknown')", 'COUNT(*)', "kind = 'app_error'"],
+        ] as [$metric, $part, $amount, $which]) {
+            // One day's list of errors has an end, whatever somebody sends.
+            $out = [...$out, ...Db::rows("SELECT '$metric' AS metric, $part AS part, $amount AS amount FROM usage_events WHERE day = ? AND $which GROUP BY part ORDER BY amount DESC, part LIMIT 60", [$day])];
+        }
+        return $out;
+    }
+
+    /**
+     * When two requests wait for each other, the database stops one of them. That one tries again.
+     * @template T
+     * @param callable():T $work all of it, from the beginning
+     * @return T
+     */
+    public static function again(callable $work): mixed
+    {
+        for ($try = 1; ; $try++) {
+            try {
+                return $work();
+            } catch (\PDOException $e) {
+                if (($e->errorInfo[1] ?? 0) !== 1213 || $try === 4 || Db::pdo()->inTransaction()) {
+                    throw $e;
+                }
+                usleep(random_int(5_000, 40_000) * $try);
             }
-            if (!$raw) {
-                return;
-            }
-            Db::run("DELETE FROM usage_days WHERE day = ? AND metric <> 'active'", [$day]);
-            $field = static fn(string $name): string => "JSON_UNQUOTE(JSON_EXTRACT(data, '$.$name'))";
-            foreach ([
-                // Metric, what splits it, what is added up, which events.
-                ['events', 'kind', 'COUNT(*)', '1 = 1'],
-                ['started', 'game_id', 'COUNT(*)', "kind = 'game_started'"],
-                ['completed', 'game_id', 'COUNT(*)', "kind = 'game_completed'"],
-                ['left', 'game_id', 'COUNT(*)', "kind = 'game_left'"],
-                ['timed', 'game_id', 'COUNT(*)', "kind IN ('game_completed', 'game_left') AND {$field('seconds')} IS NOT NULL"],
-                ['seconds', 'game_id', "ROUND(SUM({$field('seconds')}))", "kind IN ('game_completed', 'game_left') AND {$field('seconds')} IS NOT NULL"],
-                ['camera_why', "COALESCE({$field('why')}, 'unknown')", 'COUNT(*)', "kind = 'camera_failed'"],
-                ['error_where', "COALESCE({$field('where')}, 'page')", 'COUNT(*)', "kind = 'app_error'"],
-                ['error_code', "COALESCE({$field('code')}, 'unknown')", 'COUNT(*)', "kind = 'app_error'"],
-            ] as [$metric, $part, $amount, $which]) {
-                // One day's list of errors has an end, whatever somebody sends.
-                Db::run(
-                    "INSERT INTO usage_days (day, metric, part, amount)
-                     SELECT ?, '$metric', part, n FROM (SELECT $part AS part, $amount AS n FROM usage_events WHERE day = ? AND $which GROUP BY part ORDER BY n DESC, part LIMIT 60) AS x",
-                    [$day, $day],
-                );
-            }
-        });
+        }
     }
 
     /** Runs with the other tidying up (Retention). @return array<string,int> */
     public static function tidy(): array
     {
+        // Also the last two days, in case something stopped in the middle.
+        self::open([Settings::today(-1), Settings::today()]);
         self::settle();
         return [
             'usage' => Db::run('DELETE FROM usage_events WHERE day < ?', [Settings::today(-self::RAW)])->rowCount(),

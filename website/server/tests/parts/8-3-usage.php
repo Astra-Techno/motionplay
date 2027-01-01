@@ -111,6 +111,24 @@ foreach (range(1, 120) as $i) {
 $x = $batch($much, [$event()]);
 same([429, 'rate_limited', true], [$x['status'], $x['error'], ($x['retryAfter'] ?? 0) > 0], 'too often');
 
+Db::run('DELETE FROM usage_events');
+Db::run('DELETE FROM usage_days');
+$at2 = 0;
+$busy = proc_open([PHP_BINARY, '-r', 'require $argv[1]; for ($end = microtime(true) + 2; microtime(true) < $end;) { Site\V1\Usage::settle(); }', __DIR__ . '/../../app/boot.php'], [1 => ['file', "$folder/busy.log", 'a'], 2 => ['file', "$folder/busy.log", 'a']], $pipes2);
+$all = [];
+foreach (range(1, 4) as $ignored) {
+    $all = [...$all, ...atOnce(array_map(static fn(App $a) => $a->person, $apps), static function (Person $p) use (&$at2, $apps, $event, $at): CurlHandle {
+        $a = $apps[$at2++ % 12];
+        return $a->handle('POST', 'analytics/batch', ['consent' => true, 'items' => array_map(static fn($i) => $event(['type' => 'game_started', 'game' => 'skybound', 'at' => $at(86400 * $i)]), range(0, 9))]);
+    })];
+}
+$code = array_count_values(array_map(static fn(Person $p): int => $p->status, $all));
+while (proc_get_status($busy)['running']) {
+    usleep(50_000);
+}
+Usage::settle();
+same([[200 => 48], 480, ''], [$code, (int) Db::value("SELECT SUM(amount) FROM usage_days WHERE metric = 'started'"), (string) file_get_contents("$folder/busy.log")], 'events that come while the sums are made: none is refused, none is missing');
+
 part('Forgetting a customer, and the time to keep');
 Db::run('DELETE FROM usage_active');
 $batch($tv, [$event(), $event(['at' => $at(2 * 86400)])]);

@@ -114,6 +114,19 @@ same([200 => 30], array_count_values(array_map(static fn(Person $p): int => $p->
 $doc = array_column($tv->ask('GET', "progress?profile={$meena['id']}")['items'], null, 'game')['wall-volley'];
 same([30, 30, 300, 30], [count($doc['data']['best']), count($doc['data']['set']['beaten']), array_sum($doc['data']['count']['xp2']), $doc['version']], 'and nothing of it is lost');
 
+// The first progress of many new players at once: the database must not stop one of them for another.
+$kids = [];
+foreach (range(1, 24) as $i) {
+    $a = new App($new(), customer("Kid$i"));
+    $kids[] = [$a, $a->ask('POST', 'profiles', ['name' => "Kid $i", 'avatar' => 'fox'])['player']['id']];
+}
+$at = 0;
+$all = atOnce(array_map(static fn(array $k) => $k[0]->person, $kids), static function (Person $p) use (&$at, $kids): CurlHandle {
+    [$a, $id] = $kids[$at++];
+    return $a->handle('POST', 'progress/sync', ['profile' => $id, 'items' => array_map(static fn($g) => ['game' => $g, 'data' => ['best' => ['score' => 5]]], ['cricket', 'skybound', 'ring-rivals'])]);
+});
+same([200 => 24], array_count_values(array_map(static fn(Person $p): int => $p->status, $all)), '24 families at once');
+
 part('The history of rounds');
 $round = static fn(array $with = []): array => $with + [
     'id' => Id::make(), 'game' => 'cricket', 'profile' => $own, 'startedAt' => gmdate('Y-m-d\TH:i:s\Z', time() - 600), 'endedAt' => gmdate('Y-m-d\TH:i:s\Z', time() - 480),

@@ -76,14 +76,15 @@ final class Progress
             }
             $done["$game $code"] = [$game, $code, min($at, Db::now())];
         }
-        $late = Db::together(static function () use ($player, $docs, $done): array {
+        $late = Usage::again(static fn(): array => Db::together(static function () use ($player, $docs, $done): array {
             // One device at a time for each player. The second one reads what the first has written.
             if (Db::row('SELECT id FROM players WHERE id = ? FOR UPDATE', [$player]) === null) {
                 throw new Refused(404, 'not_found');
             }
             $late = [];
             foreach ($docs as $game => $doc) {
-                $old = Db::row('SELECT version, data FROM player_progress WHERE player_id = ? AND game_id = ? FOR UPDATE', [$player, $game]);
+                // Without a lock of its own: on a row that is not there it would hold up other players.
+                $old = Db::row('SELECT version, data FROM player_progress WHERE player_id = ? AND game_id = ?', [$player, $game]);
                 $new = Join::json(Join::docs(json_decode($old['data'] ?? '{}', true), $doc));
                 if (strlen($new) > Join::bytes()) {
                     $late[] = ['game' => $game, 'why' => 'too_long'];
@@ -108,7 +109,7 @@ final class Progress
                 throw new Refused(422, 'invalid', ['achievements' => 'too_long']);
             }
             return $late;
-        });
+        }));
         $refused = [...$refused, ...$late];
         return self::shown($player) + ($refused === [] ? [] : ['refused' => $refused]);
     }
@@ -196,13 +197,13 @@ final class Progress
         }
         // For the figures a clear yes is needed; the history itself is the customer's own.
         $count = (int) ($customer['analytics'] ?? 0) === 1 && Usage::on();
-        $kept = Db::together(static function () use ($rows, $days, $customer, $count): int {
+        $kept = Usage::again(static fn(): int => Db::together(static function () use ($rows, $days, $customer, $count): int {
             $kept = Usage::ignore('play_sessions', $rows);
             if ($count) {
                 Usage::active('customer', Usage::customer((int) $customer['id']), $days);
             }
             return $kept;
-        });
+        }));
         return ['kept' => $kept, 'twice' => count($rows) - $kept, 'refused' => $refused];
     }
 

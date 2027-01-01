@@ -1,6 +1,6 @@
 # Progress on several devices
 
-Code: `website/server/app/V1/Join.php` (joining), `Progress.php` (reading, writing, rounds), `Players.php`. Shared rules and cases: `website/contracts/progress.json`, played by the server and by the app. Endpoints: [API_CONTRACTS.md](API_CONTRACTS.md).
+Code: `website/server/app/V1/Join.php` (joining), `Progress.php` (reading, writing, rounds), `Players.php`. Shared rules and cases: `website/contracts/progress.json`; the server's tests play the cases, and the app has to play the same ones. Endpoints: [API_CONTRACTS.md](API_CONTRACTS.md).
 
 A television loses the internet, a phone plays meanwhile, a request is sent twice because its answer got lost. So a device never says "this is the progress now". It says "this is what I know", and two such documents are joined.
 
