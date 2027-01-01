@@ -4,11 +4,19 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { TRACKING_PROFILES } from '../../src';
-import { QUIET, SCENES, SMALL } from './moves';
-import { LATE_MS, NOISE, RATES, drawnError, measure, recoveryMs, restShake } from './measure';
+import { TRACKING_PROFILES } from '@mp/motion-core';
+import { QUIET, SCENES, SMALL } from '../../packages/motion-core/test/replay/moves';
+import {
+  LATE_MS,
+  NOISE,
+  RATES,
+  drawnError,
+  measure,
+  recoveryMs,
+  restShake,
+} from '../../packages/motion-core/test/replay/measure';
 
-const FILE = new URL('../../../../docs/commercial-edition/PERFORMANCE_REPORT.md', import.meta.url);
+const FILE = new URL('../../docs/commercial-edition/PERFORMANCE_REPORT.md', import.meta.url);
 const NAMES = {
   balanced: 'Balanced',
   low_latency: 'Low delay',

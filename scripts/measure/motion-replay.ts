@@ -7,12 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const run = spawnSync(
   'npx',
-  [
-    'vitest',
-    'run',
-    'packages/motion-core/test/replay/report.test.ts',
-    '--disable-console-intercept',
-  ],
+  ['vitest', 'run', 'tests/unit/motionReplayReport.test.ts', '--disable-console-intercept'],
   {
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
     env: { ...process.env, REPORT: '1' },
