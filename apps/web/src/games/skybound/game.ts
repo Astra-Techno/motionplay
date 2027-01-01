@@ -9,7 +9,7 @@ import { IdleTimer } from './party';
 import { nextPlayer, partyState, recordRound } from './partyStore';
 import { voiceClips } from './voice';
 import SkyHUD from './SkyHUD.vue';
-import { coinWavUrl } from './optimise';
+import { coinWavBytes } from './optimise';
 import theme from './art/pursuit.ogg';
 import foot from './art/foot.ogg';
 import rush from './art/fanfare.ogg';
@@ -36,10 +36,7 @@ export default defineGame({
   overlay: SkyHUD,
   async setup(game) {
     // The coin is synthesised in code (optimise.ts); the rest are sampled.
-    const coin = coinWavUrl();
-    void game
-      .loadSounds({ coin, foot, rush, crash, gust, land })
-      .finally(() => URL.revokeObjectURL(coin));
+    void game.loadSounds({ coin: coinWavBytes(), foot, rush, crash, gust, land });
     void game.setMusic(theme);
     const view = await world(game.stage);
     const moti = createMoti({ lines, clips: voiceClips, muted: () => game.muted });

@@ -56,6 +56,13 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 - The stadium, the crowd and the grass (`art/stands.*`, `art/field.*`) are our own pictures, made in code and traced in Blender by `scripts/cricket/stadium/`; no photo or texture from elsewhere is in them.
 - The boards carry only MotionPlay's own name. The sounds in `sounds/` are our own; some others, and the ball's trail, are Wall Volley's, above. The menu covers are pictures of the game's own scene (2026-12-28).
 
+## Ring Rivals
+
+- The robots, gloves, ring, lamps, sounds (`art/*.bin`, `art/*.webp`, `sounds/`) and the menu picture are our own, made in code by `scripts/ring_rivals/`. The robots are our own designs and copy no known character.
+- The player is Wall Volley's (above) in another shirt. The spectators in the picture of the hall and the boxer on the menu picture are invented people, blended and dressed by `scripts/ring_rivals/crowd.py` from MakeHuman's core assets (body, skins, clothes, shoes, hair), CC0 1.0, npm package `ara3d-data` 1.4.0, as for Skybound's runner. Badges on clothes were left out.
+- The words are set in Anek Tamil, the same files as Six Ball Challenge's (above).
+- Whoosh, cheer, crowd, roar and groan are Wall Volley's and Six Ball Challenge's own sounds (above).
+
 ## Dance Twin
 
 - Fonts: Lilita One and the Latin letters of Anek Tamil Bold, the same unchanged files as above, copied with their licence files into `apps/web/src/games/dance-twin/art/fonts/`.
@@ -73,3 +80,8 @@ Both under the SIL Open Font License 1.1, downloaded 2026-12-23 from the Google 
 - The people in the pictures of rooms are invented, made by `website/tools/media/` from MakeHuman's core assets (body, skins, clothes, shoes, hair), CC0 1.0, npm package `ara3d-data` 1.4.0, as for Skybound's runner. Badges on clothes were left out.
 - The light around those rooms comes from Poly Haven pictures, CC0 1.0, npm package `@pmndrs/assets` 1.7.0.
 - The body tracker is the same MediaPipe build and model that the games use.
+
+## Paint Your World
+
+- Fonts: Space Grotesk (Florian Karsten), Inter (Rasmus Andersson) and Anek Tamil (Ek Type), all under the SIL Open Font License 1.1, cut to the letters needed (Latin, and Tamil for Anek Tamil). Each licence file sits next to its font in `apps/web/src/games/paint-your-world/art/fonts/`.
+- Everything else is original: the brush pictures (`scripts/paint_world/atlas.py`), the sounds and music (`scripts/paint_world/sounds.py`), the scenes, places and occasions (GLSL in the game's own code), the covers and small pictures (drawn by the game). No photographs, stock pictures, samples or downloaded models. See `docs/paint-your-world/ASSET_GUIDE.md`.

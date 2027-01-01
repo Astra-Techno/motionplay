@@ -42,3 +42,5 @@ export function contactPath(
 ) {
   return `/contact/?kind=${kind}${solution ? `&solution=${solution}` : ''}${setup ? `&setup=${setup}` : ''}`;
 }
+/** In testing: a page of its own beside the six experiences. */
+export const paintPath = '/experiences/paint-your-world/';

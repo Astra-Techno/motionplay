@@ -38,6 +38,31 @@ async function openParty(page: Page): Promise<void> {
   await expect(page.getByTestId('party-board')).toContainText('Vijay');
 }
 
+type PaintScreen =
+  'welcome' | 'modes' | 'menu' | 'brush' | 'colour' | 'save' | 'settings' | 'gallery';
+async function openPaint(page: Page, screen: PaintScreen): Promise<void> {
+  await page.addInitScript(() =>
+    localStorage.setItem('paintworld.settings.v1', '{"tutorialSeen":true,"reachSeen":true}'),
+  );
+  await page.goto('/play/paint-your-world?source=keyboard&renderer=webgl');
+  await expect(page.getByTestId('pw-start')).toBeVisible({ timeout: 30_000 });
+  if (screen === 'welcome') return;
+  if (screen === 'settings' || screen === 'gallery') {
+    await page.getByTestId(`pw-${screen}`).click();
+    await expect(page.getByTestId(`pw-${screen}-screen`)).toBeVisible();
+    return;
+  }
+  await page.getByTestId('pw-start').click();
+  await expect(page.getByTestId('pw-modes')).toBeVisible();
+  if (screen === 'modes') return;
+  await page.getByTestId('pw-mode-free').click();
+  await page.getByTestId('pw-menu').click();
+  await expect(page.getByTestId('pw-tools')).toBeVisible();
+  if (screen === 'menu') return;
+  await page.getByTestId(`pw-tool-${screen}`).click();
+  await expect(page.getByTestId(`pw-panel-${screen}`)).toBeVisible();
+}
+
 const SCREENS: readonly Screen[] = [
   {
     name: 'home',
@@ -96,6 +121,13 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'Ring Rivals title',
+    open: async (page) => {
+      await page.goto('/play/ring-rivals?source=keyboard&renderer=webgl');
+      await expect(page.getByTestId('ring-start')).toBeVisible({ timeout: 30000 });
+    },
+  },
+  {
     name: 'Dance Twin title',
     open: async (page) => {
       await page.goto('/play/dance-twin?source=keyboard&renderer=webgl');
@@ -134,6 +166,12 @@ const SCREENS: readonly Screen[] = [
       await expect(page.getByTestId('bj-setup-done')).toBeFocused();
     },
   },
+  ...(['welcome', 'modes', 'menu', 'brush', 'colour', 'save', 'settings', 'gallery'] as const).map(
+    (screen) => ({
+      name: `Paint Your World ${screen}`,
+      open: (page: Page) => openPaint(page, screen),
+    }),
+  ),
   {
     name: 'party: next player',
     open: openParty,

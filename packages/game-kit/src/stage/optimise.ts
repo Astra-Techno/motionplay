@@ -2,8 +2,7 @@
  * Shared rendering optimisations for every game (see docs/optimisations.md).
  *
  * The stage runs `optimiseScene` on a slow sweep, so a game gets frustum
- * culling with a cheap strategy, tier-gated occlusion culling for large
- * static meshes and frozen bounding info without asking. The helpers below
+ * culling with a cheap strategy and frozen bounding info without asking. The helpers below
  * (pool, LOD, billboard impostors, trim-sheet UVs, quantization, procedural
  * scatter) are for games to use where they fit; each one is wired into at
  * least one game, never added just to tick a box.
@@ -12,8 +11,6 @@
  * Babylon or DOM dependency and are unit-tested directly.
  */
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-// Registers the occlusion-query accessors on AbstractMesh (Babylon 9 split).
-import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.query';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { isLowDetail, type QualityTier } from './quality';
@@ -206,17 +203,13 @@ export function makeBillboard(mesh: Mesh): Mesh {
   return mesh;
 }
 
-// ------------------------------------------------- frustum + occlusion sweep
+// ------------------------------------------------------------- frustum sweep
 
 export interface OptimiseReport {
   readonly meshes: number;
   readonly frustumCheap: number;
-  readonly occlusion: number;
   readonly frozenBounds: number;
 }
-
-/** A mesh at least this wide (world units) may pay for an occlusion query. */
-export const OCCLUSION_MIN_SIZE = 2.5;
 
 /**
  * One sweep over the scene, run by the stage every few seconds and on every
@@ -227,17 +220,14 @@ export const OCCLUSION_MIN_SIZE = 2.5;
  *   the optimistic-inclusion strategy (exact on high/medium, bounding-sphere
  *   only on low/lite — the fastest test, at worst drawing a mesh whose
  *   sphere clips the edge of the screen).
- * - Occlusion culling: only on low/lite, only large static meshes, optimistic
- *   type with a conservative algorithm and retries, so a mesh is drawn while
- *   its query is undecided and can never vanish wrongly for more than a
- *   frame or two. On high/medium queries are off: the scenes are single
- *   rooms and a good GPU loses more to queries than it saves.
+ * - No occlusion queries: on WebGPU Babylon draws their boxes with a module this app does not
+ *   load, which stopped the picture for good on the low tiers, and on WebGL they did nothing.
+ *   The scenes are single rooms, so there is hardly anything to hide.
  * - Static meshes with a frozen world matrix stop syncing bounding info.
  */
 export function optimiseScene(scene: Scene, tier: QualityTier): OptimiseReport {
   const low = isLowDetail(tier);
   let frustumCheap = 0;
-  let occlusion = 0;
   let frozenBounds = 0;
   for (const mesh of scene.meshes) {
     if (mesh.alwaysSelectAsActiveMesh) continue;
@@ -245,25 +235,13 @@ export function optimiseScene(scene: Scene, tier: QualityTier): OptimiseReport {
       ? AbstractMesh.CULLINGSTRATEGY_OPTIMISTIC_INCLUSION_THEN_BSPHERE_ONLY
       : AbstractMesh.CULLINGSTRATEGY_OPTIMISTIC_INCLUSION;
     frustumCheap++;
-    const info = mesh.getBoundingInfo?.();
-    const size = info ? info.boundingSphere.radiusWorld * 2 : 0;
     const still = mesh.isWorldMatrixFrozen;
-    if (low && still && size >= OCCLUSION_MIN_SIZE && !mesh.hasInstances) {
-      if (mesh.occlusionType !== AbstractMesh.OCCLUSION_TYPE_OPTIMISTIC) {
-        mesh.occlusionType = AbstractMesh.OCCLUSION_TYPE_OPTIMISTIC;
-        mesh.occlusionQueryAlgorithmType = AbstractMesh.OCCLUSION_ALGORITHM_TYPE_CONSERVATIVE;
-        mesh.occlusionRetryCount = 3;
-      }
-      occlusion++;
-    } else if (mesh.occlusionType !== AbstractMesh.OCCLUSION_TYPE_NONE) {
-      mesh.occlusionType = AbstractMesh.OCCLUSION_TYPE_NONE;
-    }
     if (still && !mesh.doNotSyncBoundingInfo) {
       mesh.doNotSyncBoundingInfo = true;
       frozenBounds++;
     }
   }
-  return { meshes: scene.meshes.length, frustumCheap, occlusion, frozenBounds };
+  return { meshes: scene.meshes.length, frustumCheap, frozenBounds };
 }
 
 /**

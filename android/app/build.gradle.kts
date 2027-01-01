@@ -5,14 +5,18 @@ plugins {
 // `-Plearning` builds the learning test app: its own id, name and picture, so that it sits beside
 // MotionPlay on the same device instead of replacing it. Without it nothing changes.
 val learning = providers.gradleProperty("learning").isPresent
+// `-PringRivals` does the same for the boxing game's test app.
+val ringRivals = providers.gradleProperty("ringRivals").isPresent
+val ownApp = learning || ringRivals
 
 // The Update button (Updater.java) compares builds by the time they were made, in seconds. The
 // workflow sets it; a build made by hand is 0, which is never called old. `-PmainBuild` marks the
 // app everyone gets; every other build says it is a test app and can always go back to that one.
 val buildTime = providers.gradleProperty("buildTime").orNull?.toLong() ?: 0L
 val mainBuild = providers.gradleProperty("mainBuild").isPresent
-// The release page and file the button installs from. The learning app has none: it is another app.
-val updateTag = if (learning) "" else providers.gradleProperty("updateTag").orNull ?: "android-latest"
+// The release page and file the button installs from. The learning and the boxing app
+// have none: they are other apps.
+val updateTag = if (ownApp) "" else providers.gradleProperty("updateTag").orNull ?: "android-latest"
 val updateFile = providers.gradleProperty("updateFile").orNull ?: "motionplay-debug.apk"
 
 android {
@@ -57,12 +61,17 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = if (learning) ".learning.debug" else ".debug"
+            applicationIdSuffix = when {
+                learning -> ".learning.debug"
+                ringRivals -> ".ringrivals.debug"
+                else -> ".debug"
+            }
             signingConfig = signingConfigs.getByName("debug")
         }
     }
 
     if (learning) sourceSets.getByName("debug").res.srcDir("src/learning/res")
+    if (ringRivals) sourceSets.getByName("debug").res.srcDir("src/ringrivals/res")
 
     // Compressed native libraries that Android unpacks on install: the most widely accepted
     // layout for sideloaded APKs, and a smaller download.
@@ -80,6 +89,22 @@ android {
     // The pose model is read straight from the APK; keep it (and the game wasm) uncompressed.
     androidResources {
         noCompress += listOf("task", "wasm")
+    }
+}
+
+// `-PpaintWorld` makes Paint Your World's test app in the same way as `-Plearning`: its own id, name
+// and pictures, beside MotionPlay, and no Update button (it is another app). Without it nothing
+// changes. All of it is in this one place.
+if (providers.gradleProperty("paintWorld").isPresent) {
+    android {
+        buildTypes {
+            debug {
+                applicationIdSuffix = ".paintworld.debug"
+                // A build type's field wins over the same field in defaultConfig.
+                buildConfigField("String", "UPDATE_TAG", "\"\"")
+            }
+        }
+        sourceSets.getByName("debug").res.srcDir("src/paintworld/res")
     }
 }
 

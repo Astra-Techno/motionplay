@@ -64,6 +64,8 @@ export class GameRuntime {
       instantKeyboard?: boolean;
       /** See `SessionConfig.autoResumeMs`. */
       autoResumeMs?: number;
+      /** No 3-2-1 before play and after a pause. */
+      calm?: boolean;
     } = {},
   ) {
     this.random = seededRandom(options.seed ?? 1);
@@ -72,6 +74,7 @@ export class GameRuntime {
     this.session = new GameSession({
       roundMs: s === undefined ? Infinity : s * 1000,
       ...(options.autoResumeMs === undefined ? {} : { autoResumeMs: options.autoResumeMs }),
+      ...(options.calm ? { countdownMs: 0 } : {}),
       ...(options.instantKeyboard ? { holdMs: 1, countdownMs: 0, awayMs: 0 } : {}),
     });
   }

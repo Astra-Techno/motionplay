@@ -14,7 +14,7 @@ import { scatter } from '@mp/game-kit';
  * removed), each with a fast attack, an exponential ring and a faint
  * octave above for the metal. Same length (0.22 s) and peak (~0.36) as
  * the recording, so the mix in game.ts needs no change. It reaches the
- * player through the existing loadSounds path as a WAV blob URL.
+ * player through loadSounds as WAV bytes.
  */
 export const coinSeconds = 0.22;
 
@@ -64,11 +64,6 @@ export function coinWavBytes(sampleRate = 22050): Uint8Array<ArrayBuffer> {
     view.setInt16(44 + i * 2, Math.round(v * 32767), true);
   }
   return bytes;
-}
-
-/** A blob URL for loadSounds; revoke it once the load settles. */
-export function coinWavUrl(): string {
-  return URL.createObjectURL(new Blob([coinWavBytes()], { type: 'audio/wav' }));
 }
 
 // --------------------------------------------------- procedural sun shafts

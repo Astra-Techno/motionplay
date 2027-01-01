@@ -46,6 +46,8 @@ export interface StageOptions {
   antialias?: boolean;
   /** Reserve GPU time for pose inference on shared graphics hardware. */
   shareWithTracker?: boolean;
+  /** The game's own picture goes to the screen as it is: no post-processing on any tier. */
+  ownPicture?: boolean;
   /** Reduce motion: no bloom pulsing, softer glow. */
   reducedMotion?: boolean;
 }
@@ -220,12 +222,12 @@ export async function createStage(
     engine.setHardwareScalingLevel(
       scalingLevelFor(s, baseScaling(), canvas.clientWidth, canvas.clientHeight),
     );
-    if (s.post && !pipeline) pipeline = makePipeline();
+    if (s.post && !pipeline && !opts.ownPicture) pipeline = makePipeline();
     if (!s.post && pipeline) {
       pipeline.dispose();
       pipeline = null;
     }
-    // Tier changed: frustum strategy and occlusion gating follow the tier.
+    // Tier changed: frustum strategy follows the tier.
     optimiseScene(scene, quality.getTier());
     if (pipeline) {
       pipeline.bloomEnabled =
@@ -281,7 +283,7 @@ export async function createStage(
     if (what === 'size') resize();
     else if (what) applyQuality(quality.getSettings());
     // Games build meshes after the stage exists: a slow sweep keeps frustum
-    // culling cheap and occlusion gated without per-frame cost.
+    // culling cheap without per-frame cost.
     if (frames % 180 === 0) optimiseScene(scene, quality.getTier());
     scene.render();
   });

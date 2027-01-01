@@ -2,12 +2,17 @@
 import { computed, ref, shallowRef } from 'vue';
 import type { SessionPhase } from '@mp/motion-core';
 import { Director, type DirectorAction, type DirectorView } from '../exhibition/director';
+import type { ExhibitionSettings } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
 import { bestToday, noteGroup, noteRound } from '../exhibition/tally';
 
+/** What a game decides by itself in a hall, in place of the organiser's page. */
+export type HallRules = Partial<Pick<ExhibitionSettings, 'sessionMinutes' | 'resetSeconds'>>;
+
 export function useShow(game: string) {
   const on = exhibition.on;
-  const director = new Director(() => exhibition);
+  let own: HallRules = {};
+  const director = new Director(() => ({ ...exhibition, ...own }));
   const view = shallowRef<DirectorView>(director.view());
   /** The organiser stopped everything. */
   const held = ref(false);
@@ -19,6 +24,7 @@ export function useShow(game: string) {
 
   return {
     on,
+    setRules: (rules: HallRules) => void (own = rules),
     held,
     view,
     best,

@@ -150,8 +150,10 @@ async function playTest(
 }
 
 describe('Six Ball Challenge', () => {
-  it('is played from a side-on stance with the far shoulder hidden, right- and left-handed', async () => {
-    for (const side of ['right', 'left'] as const) {
+  // One test for each hand: a whole over is played in each, which is slow on a busy computer.
+  it.each(['right', 'left'] as const)(
+    'is played from a side-on stance with the far shoulder hidden, %s-handed',
+    async (side) => {
       const far =
         side === 'right'
           ? (['rightShoulder', 'rightHip', 'rightWrist'] as const)
@@ -164,8 +166,8 @@ describe('Six Ball Challenge', () => {
       expect(r.score).toBe(hud.runs);
       expect(hud.record).toContain(`${side} (stance)`);
       expect(hud.rows[0]!.said.rate).toBeGreaterThan(17);
-    }
-  });
+    },
+  );
 
   it('hits the ball where the player swung, as a real camera sees it: left, right or straight', async () => {
     const strokes = { leg: 'pull', straight: 'drive', off: 'cut' } as const;

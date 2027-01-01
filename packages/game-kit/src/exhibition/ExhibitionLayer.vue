@@ -17,6 +17,8 @@ const props = defineProps<{
   place: number | null;
   scoreName: string;
   keyboard: boolean;
+  /** The game is started from its own screens, with a hand. */
+  handMenu?: boolean;
 }>();
 
 const PLACE = ['', 'Best of the day!', 'Second best today!', 'Third best today!'];
@@ -29,6 +31,10 @@ const say = computed(() => {
   if (props.phase === 'finished' && placeText.value) return placeText.value;
   if (props.phase === 'playing' || props.phase === 'countdown') return '';
   if (props.present && props.hint) return props.hint;
+  if (props.handMenu)
+    return props.present
+      ? 'Move your hands to begin'
+      : 'Step in front of the camera and lift your hands';
   if (props.keyboard) return 'Press Enter to play';
   return props.present
     ? 'Raise one hand high to play'

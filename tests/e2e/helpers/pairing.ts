@@ -51,7 +51,7 @@ export async function contexts(
 
 /** Opens the picker, chooses the phone and returns the link the QR code encodes. */
 export async function pairLink(desktop: Page): Promise<string> {
-  await desktop.goto('/play/setup');
+  await desktop.goto('/play/setup?game=skybound');
   await desktop.getByTestId('card-phone').click();
   await desktop.getByTestId('local-test').click();
   const urlLocator = desktop.getByTestId('camera-url');

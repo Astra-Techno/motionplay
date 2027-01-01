@@ -86,12 +86,7 @@ export const about: Local<AboutText> = {
           ],
         },
         {
-          when: '8 January 2027',
-          title: 'Presentation at StartupTN',
-          list: ['Live, with a player in front of the screen'],
-        },
-        {
-          when: 'Then',
+          when: 'Next',
           title: 'First installations',
           list: [
             'With schools and venues',
@@ -190,12 +185,7 @@ export const about: Local<AboutText> = {
           ],
         },
         {
-          when: '8 ஜனவரி 2027',
-          title: 'StartupTN-இல் அறிமுகம்',
-          list: ['திரையின் முன் ஒருவர் விளையாட, நேரடியாக'],
-        },
-        {
-          when: 'அதன் பின்',
+          when: 'அடுத்து',
           title: 'முதல் நிறுவல்கள்',
           list: [
             'பள்ளிகளிலும் மையங்களிலும்',

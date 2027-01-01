@@ -12,6 +12,7 @@ import { inLang, langs } from './i18n';
 import {
   demoIds,
   demoPath,
+  paintPath,
   partnerIds,
   partnerPath,
   solutionIds,
@@ -49,6 +50,7 @@ const pages: readonly Page[] = [
     name: 'experience',
     component: () => import('./pages/ExperiencePage.vue'),
   },
+  { path: paintPath, name: 'paint', component: () => import('./pages/PaintPage.vue') },
   {
     path: '/technology/',
     name: 'technology',
@@ -118,6 +120,7 @@ export const addresses: readonly string[] = [
   ...solutionIds.map(solutionPath),
   '/experiences/',
   ...experienceIds.map(experiencePath),
+  paintPath,
   '/technology/',
   '/hardware/',
   '/business/',

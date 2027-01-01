@@ -115,7 +115,7 @@ test('a new name, colour, number and package reach the pages', async ({ page }) 
 
   await page.goto(server + '/');
   await expect(page.locator('header')).toContainText('Tryname');
-  await expect(page.locator('main')).not.toContainText('MotionPlay');
+  await expect(page.locator('main')).not.toContainText('MoveNWow');
   await expect(page.locator('footer')).toContainText('Tryname');
   await expect(page.locator('main')).toContainText('A screen of our own');
   const accent = await page.evaluate(() =>
@@ -127,7 +127,7 @@ test('a new name, colour, number and package reach the pages', async ({ page }) 
   await page.goto(server + '/hardware/');
   await expect(page.locator('main')).toContainText('A screen of our own');
 
-  await change('brand', 'brand-name', 'MotionPlay');
+  await change('brand', 'brand-name', 'MoveNWow');
 });
 
 test('the weekly challenge asks the server', async ({ page }) => {
