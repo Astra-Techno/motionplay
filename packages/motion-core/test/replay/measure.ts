@@ -159,3 +159,17 @@ export function restShake(profile: TrackingProfile, hz: number): number {
   const mean = values.reduce((a, b) => a + b, 0) / values.length;
   return Math.sqrt(values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length);
 }
+
+/** How long after a player is back in the picture their moves count again, ms. */
+export function recoveryMs(gapMs: number, hz: number): number {
+  const scene: Scene = { name: 'Still', ms: 12_000, pose: () => ({}), truth: [] };
+  const rec = film(scene, cameraAt(hz, 2));
+  const from = 5000;
+  const readings = rec.readings.map((r) =>
+    r.t >= from && r.t < from + gapMs ? { t: r.t, a: r.a, p: null } : r,
+  );
+  const { states } = replay({ ...rec, readings }, 'balanced');
+  const back = readings.findIndex((r) => r.t >= from + gapMs);
+  const ok = states.findIndex((s, i) => i >= back && s.hint === 'ok');
+  return Math.round(readings[ok]!.t - readings[back]!.t);
+}

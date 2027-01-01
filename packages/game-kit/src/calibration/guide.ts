@@ -43,8 +43,9 @@ export class AdviceGuide {
       this.next = now;
       this.nextSince = nowMs;
     }
-    // The first one, and the good news, at once.
-    const due = this.shown === null || now === 'ready' || nowMs - this.nextSince >= HOLD_MS;
+    // The first one at once, and the good news too: nobody should walk on once they are found.
+    const found = now === 'ready' || now === 'hands';
+    const due = this.shown === null || found || nowMs - this.nextSince >= HOLD_MS;
     if (this.next !== null && due) {
       this.shown = this.next;
       this.next = null;

@@ -120,14 +120,15 @@
 .calibration.plain {
   position: absolute;
   inset: 0;
+  z-index: 1;
   padding: 0;
   background: none;
   font-size: max(0.8rem, 1.8vmin);
 }
 .plain .figure {
   position: absolute;
-  inset: 6% auto 6% 3%;
-  width: 22%;
+  inset: 27% auto 5% 3%;
+  width: 20%;
   height: auto;
   opacity: 0.92;
 }

@@ -280,6 +280,8 @@ export class BodyMotion {
   private aspect = 0;
   private lateMs = 0;
   private lastSeen = -Infinity;
+  /** The newest reading with anybody in it, also without a whole torso. */
+  private lastBody = -Infinity;
   private lastT = -Infinity;
   private sequence = 0;
   private readonly lastMoveAt = new Map<string, number>();
@@ -457,7 +459,10 @@ export class BodyMotion {
     this.lastT = timestampMs;
     const lostMs = this.lostMs(); // as the camera was until now
     if (dt > 0) this.gaps = [...this.gaps.slice(-4), dt];
-    if (detection) this.checkAspect(detection);
+    if (detection) {
+      this.lastBody = timestampMs;
+      this.checkAspect(detection);
+    }
     const seen = detection ? this.readTorso(detection) : 'no_body';
     if (typeof seen === 'string' || !detection) {
       if (!this.standing) this.still.miss(timestampMs);
@@ -505,7 +510,9 @@ export class BodyMotion {
    */
   tick(nowMs: TimestampMs): BodyState {
     const lostMs = this.lostMs();
-    if (this.state.hint !== 'no_body' && nowMs - this.lastSeen > lostMs) {
+    // Somebody too near is still there: their hint stays as long as the camera sees them.
+    const heard = Math.max(this.lastSeen, this.lastBody);
+    if (this.state.hint !== 'no_body' && nowMs - heard > lostMs) {
       this.notSeen('no_body', nowMs, lostMs);
     }
     // The camera said nothing at all, not even that nobody is there. One hitch is no reason.

@@ -344,6 +344,8 @@ function updateGuide(body: BodyState): void {
     if (warmUp.value || first || now - guideWanted >= GUIDE_AFTER_MS) guideOn.value = true;
   } else {
     guideWanted = null;
+    // Found, and measured in this moment: the figure fills up, then it says that all is well.
+    if (body.hint === 'stand_still') return;
     readySince ??= now;
     if (now - readySince >= READY_SHOWN_MS || !report?.ready) guideOn.value = false;
   }

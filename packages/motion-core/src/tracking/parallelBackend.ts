@@ -42,7 +42,13 @@ export class CpuTrackerTrial {
     return this.retired;
   }
 
-  observe(capture: number, done: number, duration: number, parallel: boolean, visible: boolean): void {
+  observe(
+    capture: number,
+    done: number,
+    duration: number,
+    parallel: boolean,
+    visible: boolean,
+  ): void {
     if (this.retired || (!!this.baseline && !parallel)) return;
     if (!visible || done - this.last > 500) {
       this.durations.length = 0;
@@ -128,7 +134,11 @@ export class ParallelBackend<D = HandDetection> implements TrackingBackend<D> {
     const lane = parallel
       ? [this.primary, ...this.extras].reduce((a, b) => (b.busy < a.busy ? b : a))
       : this.primary;
-    const sample = this.trial && !this.trial.stopped && this.delegate === 'CPU' && !this.delegateReport?.benchmarking;
+    const sample =
+      this.trial &&
+      !this.trial.stopped &&
+      this.delegate === 'CPU' &&
+      !this.delegateReport?.benchmarking;
     const start = sample ? this.now() : 0;
     lane.busy++;
     try {
@@ -153,7 +163,12 @@ export class ParallelBackend<D = HandDetection> implements TrackingBackend<D> {
   /** Extras would distort the GPU/CPU benchmark, so they wait until it has decided. */
   private maybeSpawn(): void {
     if (this.spawned || this.closed || this.delegateReport?.benchmarking) return;
-    if (this.delegate !== 'CPU' || this.kind !== 'worker' || (this.trial && !this.trial.shouldStart)) return;
+    if (
+      this.delegate !== 'CPU' ||
+      this.kind !== 'worker' ||
+      (this.trial && !this.trial.shouldStart)
+    )
+      return;
     this.spawned = true;
     for (let i = 1; i < this.parallelism; i++) {
       this.createExtra().then(

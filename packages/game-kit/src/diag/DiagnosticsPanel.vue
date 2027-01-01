@@ -102,9 +102,10 @@ const r = computed(() => props.report);
 <style scoped>
 .diagnostics {
   position: absolute;
-  left: 0.8rem;
-  bottom: 0.8rem;
-  z-index: 6;
+  /* Over the menu's button and under the camera's corner; the open menu lies on top. */
+  right: 2vw;
+  bottom: calc(5.5vh + var(--menu-button, 2.6rem));
+  z-index: 4;
   display: grid;
   grid-template-columns: auto auto;
   gap: 0.15em 1.1em;

@@ -231,7 +231,7 @@ export class CalibrationReader {
       body: !p
         ? item(0, 'bad', 'centre')
         : !core && !measured
-          ? item(bodyShare, 'bad', hint === 'no_body' ? 'centre' : 'back')
+          ? item(bodyShare, 'bad', 'back')
           : item(bodyShare, bodyShare < 0.99 ? 'warn' : 'ok', bodyShare < 0.99 ? 'back' : null),
       position: this.position(place?.x ?? null, hint === 'move_to_middle'),
       framing: item(null),

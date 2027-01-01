@@ -394,3 +394,14 @@ it('an unsure joint is calmed more while it is still, and not when it moves fast
   };
   expect(shake(0.5)).toBeLessThan(shake(0.95) * 0.9);
 });
+
+it('somebody too near is told to go back, also between two readings', () => {
+  const near = bodyOf({}, 0);
+  const landmarks = near.landmarks.map((p, i) => (i >= 23 ? { ...p, visibility: 0.1 } : p));
+  const m = new BodyMotion();
+  for (let t = 0; t < 3000; t += 100) {
+    m.update({ ...near, landmarks }, t);
+    if (t > 500) expect(m.tick(t + 90).hint).toBe('step_back');
+  }
+  expect(m.tick(4500).hint).toBe('no_body');
+});
