@@ -5,7 +5,7 @@ import { nextTick } from 'vue';
 import type { BodyState, Game } from '@mp/game-kit';
 import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
 import type { Run } from '../../apps/web/src/games/skybound/run';
-import { freshParts, gameParts, noteTo } from './helpers/gameParts';
+import { freshParts, gameParts, noteTo, reports, testStyle } from './helpers/gameParts';
 import { fakeStage, fakeStudio, noCanvas } from './helpers/nullStage';
 
 let drawn: Run;
@@ -15,11 +15,12 @@ vi.mock('../../apps/web/src/games/skybound/world', () => ({
     draw: (r: Run) => void (drawn = r),
     setRunner: async () => undefined,
     setNight: () => undefined,
+    setLight: () => undefined,
     reset: () => undefined,
   }),
 }));
 const { default: skybound } = await import('../../apps/web/src/games/skybound/game');
-const { mode } = await import('../../apps/web/src/games/skybound/mode');
+const { mode, courseChoice } = await import('../../apps/web/src/games/skybound/mode');
 const store = await import('../../apps/web/src/games/skybound/partyStore');
 const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
 
@@ -124,6 +125,55 @@ describe('Skybound after a pause (G9)', () => {
     const next = ahead()[0]!.at;
     g.run(1000);
     expect(ahead()[0]!.at).toBe(next);
+  });
+});
+
+describe('Skybound and how somebody wants to play', () => {
+  it('turns the shared words into its own course, and reports what was played', async () => {
+    Object.assign(testStyle, { level: 'adaptive', noJump: true, noSquat: true, slower: true });
+    const g = await start();
+    expect([mode.value, courseChoice.moves]).toEqual(['easy', 'seated']);
+    g.play();
+    g.run(60_000);
+    const kinds = new Set(drawn.objects.map((o) => o.kind));
+    expect(kinds).toEqual(new Set(['coin', 'barrier']));
+    g.run(140_000);
+    expect(reports.at(-1)).toMatchObject({
+      mode: 'easy',
+      level: 'adaptive',
+      ended: 'done',
+      stats: { metres: 800, jumps: 0, gentle: 1 },
+    });
+    expect(localStorage.getItem('skybound.easy.v1')).toBeNull();
+    expect(localStorage.getItem('skybound.adaptive.gentle.v1')).toBe('800');
+  });
+  it('keeps the endless record for runs without checkpoints', async () => {
+    testStyle.level = 'normal';
+    const g = await start();
+    expect(mode.value).toBe('full');
+    courseChoice.checkpoints = true;
+    g.play();
+    g.run(60_000);
+    expect(g.r.getView().phase).toBe('finished');
+    expect(g.row('lives')!.value).toBe(0);
+    expect(localStorage.getItem('skybound.distance.v1')).toBeNull();
+    courseChoice.checkpoints = false;
+    g.play();
+    g.run(30_000);
+    expect(Number(localStorage.getItem('skybound.distance.v1'))).toBeGreaterThan(20);
+  });
+  it('forgets what the last player left out, and ends a round nobody comes back to', async () => {
+    const g = await start();
+    g.r.setPlayer('p1');
+    courseChoice.moves = 'noJump';
+    courseChoice.checkpoints = true;
+    g.r.setPlayer('p2');
+    expect(courseChoice).toEqual({ moves: 'all', checkpoints: false });
+    g.play();
+    g.run(14_000, gone);
+    expect(g.r.getView().phase).toBe('finished');
+    expect(reports.at(-1)).toMatchObject({ mode: 'easy', ended: 'left' });
+    expect(localStorage.getItem('skybound.easy.v1')).toBeNull();
   });
 });
 

@@ -215,6 +215,8 @@ describe('party screens', () => {
   });
   it('lists the steps beside the camera and crowns a new high score', async () => {
     setPhotosOn(true);
+    // An earlier score of this evening: the tests before played at another time.
+    recordRound({ score: 50, metres: 50, coins: 0, stumbles: 1 });
     nextPlayer();
     partyState.player = 'Anu';
     partyState.named = true;

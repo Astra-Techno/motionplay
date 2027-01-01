@@ -268,6 +268,7 @@ export async function world(stage: Stage) {
   return {
     signal,
     draw,
+    setLight: effects.setLight,
     /** The other runner is loaded on the first use, and takes over as soon as they are ready. */
     async setRunner(id: Who) {
       let coming = heroes.get(id);

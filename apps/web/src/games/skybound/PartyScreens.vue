@@ -18,7 +18,7 @@ import {
 } from '@mp/game-kit';
 import { Greeter } from './greeter';
 import { laneEdge, partySeconds } from './run';
-import { mode, runners, who } from './mode';
+import { mode, who } from './mode';
 import {
   board,
   clearNight,
@@ -587,7 +587,7 @@ const figure =
             data-testid="party-runner"
             @click="who = who === 'man' ? 'woman' : 'man'"
           >
-            Runner: {{ runners.find((it) => it.id === who)!.name }}
+            Runner: {{ inWords(words[who]) }}
           </button>
         </div>
         <div class="actions" data-row>
