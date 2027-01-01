@@ -79,7 +79,9 @@ function holdCorner(held: () => void): void {
 export function guardDesk(router: Router): void {
   router.beforeEach(async (to) => {
     if (OPEN.includes(String(to.name)) || !(studio.on || exhibition.on)) return true;
-    await accessReady();
+    // A studio always has a PIN, so it is worth the wait. A hall may have none and must open at once.
+    if (studio.on) await accessReady();
+    else void accessReady();
     return visitorsOnly.value ? { name: 'desk', query: { next: to.fullPath } } : true;
   });
   const touched = (): void => shared?.touched();
