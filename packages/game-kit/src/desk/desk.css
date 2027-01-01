@@ -1,0 +1,667 @@
+/* The studio's desk: calm and plain, large enough for a TV across the room. Everything is under
+   .desk, so that no game and no other page ever sees it. */
+.desk {
+  --line: rgb(255 255 255 / 0.14);
+  --panel: #171a36;
+  --button: #2b3060;
+  --yellow: #ffd23f;
+  --dark: #17102f;
+  --good: #5fe0a0;
+  --bad: #ff9d9d;
+  display: grid;
+  grid-template: 'top top' auto 'nav body' 1fr / auto 1fr;
+  height: 100%;
+  overflow: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    calc(env(safe-area-inset-bottom) + var(--app-buttons, 0px)) env(safe-area-inset-left);
+  font: 700 clamp(1rem, 1.35vw, 1.65rem) / 1.35 var(--text);
+  color: var(--ink);
+  background: #0c0e22;
+}
+.desk-wait {
+  grid-area: 1 / 1 / -1 / -1;
+  place-self: center;
+}
+.desk-top {
+  display: flex;
+  grid-area: top;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.7em 1.4em;
+  border-bottom: 1px solid var(--line);
+}
+.desk-top .who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.7em;
+}
+.desk-top .mini {
+  margin: 0;
+}
+.desk nav {
+  display: flex;
+  grid-area: nav;
+  flex-direction: column;
+  gap: 0.35em;
+  padding: 1em 0.8em;
+  border-right: 1px solid var(--line);
+}
+.desk nav button {
+  text-align: left;
+  background: transparent;
+}
+.desk nav button[aria-current] {
+  color: var(--dark);
+  background: var(--yellow);
+}
+.desk nav sup {
+  margin-left: 0.4em;
+  font-size: 0.75em;
+}
+.desk-body {
+  display: grid;
+  grid-area: body;
+  align-content: start;
+  gap: 0.9em;
+  min-width: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 1em 1.4em 2em;
+  scroll-padding: 1.2em;
+}
+.desk-body.door {
+  grid-area: 1 / 1 / -1 / -1;
+  align-content: center;
+}
+.desk-body > *,
+.now > * {
+  min-width: 0;
+}
+.now {
+  display: grid;
+  gap: 0.9em;
+}
+
+/* ---- Pieces */
+.desk h1 {
+  font: 800 clamp(1.7rem, 3vw, 3.4rem) / 1.05 var(--display);
+}
+.desk h2 {
+  margin: 0;
+  font: 800 1.25em / 1.15 var(--display);
+}
+.desk p {
+  margin: 0;
+}
+.desk small,
+.desk .small {
+  font-size: 0.85em;
+  font-weight: 700;
+  color: #c9cdea;
+}
+.desk .label {
+  display: block;
+  color: #c9cdea;
+}
+.desk .strong {
+  font-weight: 700;
+  color: #fff;
+}
+.desk .bad {
+  color: var(--bad);
+}
+.desk .good {
+  color: var(--good);
+}
+.desk button,
+.desk .button,
+.desk .file {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: max(2.75rem, 2.3em);
+  max-width: 100%;
+  padding: 0.35em 1em 0.3em;
+  font: inherit;
+  color: var(--ink);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  background: var(--button);
+  border: 0;
+  border-radius: 0.7em;
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+}
+.desk nav button {
+  justify-content: flex-start;
+}
+.desk button[aria-pressed='true'] {
+  color: var(--dark);
+  background: #c6ccff;
+}
+.desk button[aria-pressed='true'] small {
+  color: inherit;
+}
+.desk .main {
+  color: var(--dark);
+  background: var(--yellow);
+}
+.desk .danger {
+  color: #fff;
+  background: #b3203c;
+}
+.desk button:disabled,
+.desk button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
+}
+.desk .huge {
+  min-height: max(3.4rem, 2.8em);
+  padding-inline: 1.4em;
+  font-size: 1.15em;
+}
+.desk button:focus-visible,
+.desk .button:focus-visible,
+.desk .file:focus-within,
+.desk input:focus-visible,
+.desk textarea:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.desk input,
+.desk textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 30em;
+  min-height: max(2.75rem, 2.3em);
+  padding: 0.35em 0.8em;
+  font: inherit;
+  color: #14123a;
+  background: #fff;
+  border: 0;
+  border-radius: 0.6em;
+}
+.desk input:disabled {
+  background: #b9bcd4;
+}
+.desk input::placeholder {
+  color: #5b5e7d;
+}
+.desk .chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55em;
+}
+.desk .chips input {
+  flex: 1 1 9em;
+  width: 9em;
+  max-width: 16em;
+}
+.desk .chips.big button {
+  min-height: max(3.2rem, 2.7em);
+}
+.desk .file {
+  position: relative;
+}
+.desk .file input {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+.desk .file img {
+  max-width: 7em;
+  max-height: 1.8em;
+}
+.desk .field {
+  display: grid;
+  gap: 0.4em;
+}
+.desk .panel {
+  display: grid;
+  gap: 0.8em;
+  padding: 1em 1.2em;
+  background: var(--panel);
+  border-radius: 1em;
+}
+.desk .desk-note {
+  padding: 0.7em 1em;
+  background: var(--panel);
+  border-left: 0.35em solid currentcolor;
+  border-radius: 0.5em;
+}
+.desk .desk-note.bad {
+  color: #fff;
+  background: #7a1730;
+}
+
+/* ---- Now */
+.desk .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 1.6em;
+}
+.desk .facts i {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.5em;
+  background: #8b90b8;
+  border-radius: 50%;
+}
+.desk [data-mark='good'] i {
+  background: var(--good);
+}
+.desk [data-mark='wait'] i {
+  background: var(--yellow);
+}
+.desk [data-mark='stop'] i {
+  background: #ff5c6c;
+}
+.desk .alarm {
+  background: #7a1730;
+}
+.desk .session-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+}
+.desk .session h2,
+.desk .nobody h2 {
+  font-size: 1.9em;
+}
+.desk .time {
+  display: grid;
+  justify-items: end;
+}
+.desk .time b {
+  font: 800 clamp(2.8rem, 6vw, 6.5rem) / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.desk .bar {
+  height: 0.7em;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 1em;
+}
+.desk .bar i {
+  display: block;
+  height: 100%;
+  background: var(--yellow);
+}
+.desk .unpaid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em 1em;
+  padding: 0.6em 0.9em;
+  background: #4a3a05;
+  border-radius: 0.7em;
+}
+
+/* ---- Lists, tiles, tables */
+.desk .rows,
+.desk .trail,
+.desk .bars {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desk .rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em 1em;
+  padding: 0.6em 0;
+  border-top: 1px solid var(--line);
+}
+.desk .rows li:first-child {
+  border-top: 0;
+}
+.desk .rows .grow {
+  display: grid;
+  flex: 1 1 12em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.desk .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr));
+  gap: 0.7em;
+}
+.desk .tile {
+  display: grid;
+  align-content: start;
+  gap: 0.1em;
+  padding: 0.8em 1em;
+  background: var(--panel);
+  border-radius: 0.9em;
+}
+.desk .tile span {
+  color: #c9cdea;
+}
+.desk .tile b {
+  font: 800 1.6em / 1.15 var(--display);
+  overflow-wrap: anywhere;
+}
+.desk .tile.wide b {
+  font-size: 2.2em;
+  color: var(--yellow);
+}
+.desk .two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19em), 1fr));
+  gap: 0.9em;
+}
+.desk .two .panel {
+  align-content: start;
+}
+.desk .bars {
+  gap: 0.35em;
+}
+.desk .bars li {
+  display: grid;
+  grid-template-columns: minmax(3.4em, auto) 1fr;
+  align-items: center;
+  gap: 0 0.7em;
+}
+.desk .bars li > span {
+  grid-column: 1;
+}
+.desk .bars i {
+  grid-area: 1 / 2;
+  height: 1.1em;
+  min-width: 2px;
+  background: #7f8bff;
+  border-radius: 0 0.25em 0.25em 0;
+}
+.desk .bars b {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+.desk .scroll-x {
+  overflow-x: auto;
+}
+.desk table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.desk th,
+.desk td {
+  padding: 0.35em 1em 0.35em 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.desk th:first-child {
+  text-align: left;
+}
+.desk thead th {
+  font-size: 0.85em;
+  color: #c9cdea;
+}
+.desk .pairs {
+  display: grid;
+  gap: 0.35em;
+  margin: 0;
+}
+.desk .pairs div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+}
+.desk .pairs dt {
+  flex: none;
+  max-width: 50%;
+  color: #c9cdea;
+}
+.desk .pairs dd {
+  margin: 0;
+  text-align: right;
+}
+.desk .trail li {
+  display: grid;
+  grid-template-columns: 5.2em 1fr auto;
+  gap: 0 0.8em;
+  padding: 0.3em 0;
+  border-top: 1px solid var(--line);
+}
+.desk .trail time {
+  color: #c9cdea;
+}
+.desk .trail span {
+  overflow-wrap: anywhere;
+}
+.desk .period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em 1em;
+}
+.desk .grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19em), 1fr));
+  align-items: start;
+  gap: 1em 1.4em;
+}
+.desk .package {
+  display: grid;
+  grid-template-columns: minmax(8em, 1.6fr) minmax(7em, 1fr) minmax(7em, 1fr) 7.5em;
+  align-items: center;
+  gap: 0.5em 0.8em;
+  width: 100%;
+}
+.desk .package label {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+/* ---- A question over the desk */
+.desk .ask-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(4 5 18 / 0.78);
+}
+.desk .ask {
+  display: grid;
+  gap: 1em;
+  width: min(100%, 48em);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.1em 1.3em;
+  scroll-padding: 4.5em 1em;
+  background: #1c2044;
+  border-radius: 1.1em;
+}
+/* Always in the picture, however long the question: the way out and the answer. */
+.desk .ask > header,
+.desk .ask > footer {
+  position: sticky;
+  z-index: 1;
+  margin-inline: -0.3em;
+  padding: 0.5em 0.3em;
+  background: #1c2044;
+}
+.desk .ask > header {
+  top: -1.1em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+}
+.desk .ask > footer {
+  bottom: -1.1em;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+}
+.desk .ask-aloud {
+  padding-left: 0.8em;
+  border-left: 3px solid var(--line);
+}
+.desk .upi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1em;
+}
+.desk .upi img {
+  width: min(11em, 60vw);
+  background: #fff;
+  border-radius: 0.5em;
+}
+.desk .upi > div {
+  display: grid;
+  flex: 1 1 14em;
+  gap: 0.4em;
+}
+.desk .receipt {
+  display: grid;
+  gap: 0.25em;
+  justify-self: center;
+  width: min(100%, 24em);
+  padding: 1em 1.3em;
+  font-size: 0.92em;
+  color: #14123a;
+  text-align: center;
+  background: #fff;
+  border-radius: 0.4em;
+}
+.desk .receipt h3 {
+  margin: 0;
+  font: 800 1.3em / 1.2 var(--display);
+}
+.desk .receipt dl {
+  margin: 0.5em 0;
+}
+.desk .receipt dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  text-align: left;
+}
+.desk .receipt dl .strong {
+  margin-top: 0.3em;
+  padding-top: 0.3em;
+  font-size: 1.15em;
+  color: inherit;
+  border-top: 2px solid currentcolor;
+}
+.desk .receipt dd {
+  margin: 0;
+  text-align: right;
+}
+
+/* ---- Narrow: the pages of the desk go along the bottom, under the thumb */
+@media (max-width: 52rem) {
+  .desk {
+    grid-template: 'top' auto 'body' 1fr 'nav' auto / 1fr;
+  }
+  .desk nav {
+    flex-direction: row;
+    gap: 0.2em;
+    overflow-x: auto;
+    padding: 0.4em;
+    border-top: 1px solid var(--line);
+    border-right: 0;
+  }
+  .desk nav button {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-inline: 0.7em;
+  }
+  .desk-top,
+  .desk-body {
+    padding-inline: 0.9em;
+  }
+  .desk .ask-shade {
+    padding: 0.5rem;
+  }
+}
+@media (max-width: 34rem) {
+  .desk {
+    font-size: 0.95rem;
+  }
+  .desk nav button {
+    padding-inline: 0.45em;
+    font-size: 0.86em;
+  }
+  .desk .package {
+    grid-template-columns: 1fr 1fr 6.4em;
+  }
+  .desk .package > :first-child {
+    grid-column: 1 / -1;
+  }
+  .desk .trail li {
+    grid-template-columns: 4.8em 1fr;
+  }
+  .desk .trail small {
+    grid-column: 2;
+  }
+  .desk .panel {
+    padding: 0.9em;
+  }
+}
+/* A TV's low picture (960 x 540): less air, never smaller words. */
+@media (max-height: 36rem) and (min-width: 52.01rem) {
+  .desk {
+    font-size: 1rem;
+  }
+  .desk-top {
+    padding-block: 0.3em;
+  }
+  .desk nav {
+    gap: 0.15em;
+    padding-block: 0.5em;
+  }
+  .desk-body {
+    gap: 0.6em;
+    padding-block: 0.6em 1em;
+  }
+}
+
+/* ---- On paper: the receipt and nothing else */
+@media print {
+  html:has(.desk .receipt),
+  html:has(.desk .receipt) body,
+  html:has(.desk .receipt) #app {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+  .desk:has(.receipt) * {
+    visibility: hidden;
+  }
+  .desk .receipt,
+  .desk .receipt * {
+    visibility: visible;
+  }
+  .desk .receipt {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 72mm;
+    padding: 0;
+    font-size: 11pt;
+    color: #000;
+  }
+}

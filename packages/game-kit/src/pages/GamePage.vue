@@ -72,6 +72,8 @@ import { nothingFocused, onScreen } from '../composables/remoteFocus';
 import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
 import { nextGame, rotationOf } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
+import { visitorsOnly } from '../venue/lock';
+import { studio as venue } from '../venue/store';
 import { notePlayed } from '../game/recent';
 import { calmMoment } from '../venue/clock';
 import { getVoice } from '../input/voice';
@@ -1145,6 +1147,8 @@ function onKey(e: KeyboardEvent): void {
 
 /** The organiser's keys; a remote's Play/Pause stops everything too. */
 function showKey(e: KeyboardEvent): boolean {
+  // Where staff have PINs the letters are theirs alone; a stop from the remote is for everybody.
+  if (visitorsOnly.value && e.code.startsWith('Key')) return false;
   if (e.code === 'KeyP' || e.key === 'MediaPlayPause' || e.key === 'MediaPause') {
     if (held.value) goOn();
     else hold(true);
@@ -1465,6 +1469,7 @@ onBeforeUnmount(() => {
           {{ t('menu.pauseAll') }}
         </button>
         <button
+          v-if="!visitorsOnly"
           class="small-button"
           type="button"
           data-testid="show-next-visitor"
@@ -1473,7 +1478,7 @@ onBeforeUnmount(() => {
           {{ t('menu.nextVisitor') }}
         </button>
         <button
-          v-if="turn !== entry.id"
+          v-if="turn !== entry.id && !visitorsOnly"
           class="small-button"
           type="button"
           data-testid="show-next-game"
@@ -1481,12 +1486,15 @@ onBeforeUnmount(() => {
         >
           {{ t('menu.nextGame') }}
         </button>
-        <RouterLink class="small-button" to="/exhibition">{{ t('menu.exhibition') }}</RouterLink>
+        <RouterLink v-if="!visitorsOnly" class="small-button" to="/exhibition">{{
+          t('menu.exhibition')
+        }}</RouterLink>
       </template>
-      <RouterLink class="small-button" to="/" data-testid="back-button">{{
+      <RouterLink v-if="!visitorsOnly" class="small-button" to="/" data-testid="back-button">{{
         t('menu.home')
       }}</RouterLink>
       <RouterLink
+        v-if="!visitorsOnly"
         class="small-button"
         :to="inApp ? '/settings#camera' : setupRoute(entry.id, true)"
         data-testid="change-camera"
@@ -1499,6 +1507,13 @@ onBeforeUnmount(() => {
                 : 'menu.changeCamera',
           )
         }}</RouterLink
+      >
+      <RouterLink
+        v-if="venue.on || visitorsOnly"
+        class="small-button"
+        :to="{ name: 'desk', query: { back: route.fullPath } }"
+        data-testid="staff-link"
+        >{{ t('menu.staff') }}</RouterLink
       >
       <button class="small-button" type="button" data-testid="recentre" @click="recentre">
         {{ t('menu.again') }}

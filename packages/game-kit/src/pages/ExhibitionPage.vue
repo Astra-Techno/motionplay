@@ -149,6 +149,7 @@ onMounted(() => remote.focusPrimary());
         >
           Today’s numbers
         </button>
+        <RouterLink class="tab" to="/desk" data-testid="exhibition-desk">Studio desk</RouterLink>
         <RouterLink class="tab" to="/" data-testid="exhibition-home">Home</RouterLink>
       </div>
     </header>
