@@ -145,8 +145,8 @@ final class Admin
         if ($needs !== '' && !Auth::may(self::$user, $needs)) {
             throw new Refused(403, 'Your role does not include this page. Ask an owner.');
         }
-        if (in_array($needs, self::STEP, true) && !self::stepped()) {
-            self::go('step', ['to' => $p]);
+        if (self::wantsStep($needs) && !self::stepped()) {
+            self::go('step', ['to' => $p, 'id' => filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT) ?: null]);
             return;
         }
         if (Migrations::open() !== [] && $p !== 'account') {
@@ -184,8 +184,8 @@ final class Admin
             Audit::add(self::$user, 'refused', $do);
             throw new Refused(403, 'Your role does not include this. Ask an owner.');
         }
-        if (in_array($needs, self::STEP, true) && !self::stepped()) {
-            self::go('step');
+        if (self::wantsStep($needs) && !self::stepped()) {
+            self::go('step', ['to' => $p]);
             return;
         }
         try {
@@ -241,6 +241,15 @@ final class Admin
         $said = self::SAID[is_string($_GET['said'] ?? null) ? $_GET['said'] : ''] ?? null;
         echo View::page('outside', ['p' => $p, 'problem' => self::$problem, 'said' => $said,
             'body' => View::page($p, ['problem' => self::$problem])]);
+    }
+
+    /**
+     * Somebody who has set up a second step also needs it for the page People. Otherwise a stolen password
+     * would be enough to make a new owner, who then sets up a second step of their own.
+     */
+    private static function wantsStep(string $needs): bool
+    {
+        return in_array($needs, self::STEP, true) || ($needs === 'people' && Desk\Step::isOn((int) self::$user['id']));
     }
 
     /** The second step was done in this session, or the owner of the hosting has switched it off in config.php. */

@@ -38,10 +38,28 @@ final class Retention
         )->rowCount();
         $out['mails'] = Db::run("DELETE FROM mails WHERE state IN ('sent', 'off') AND created_at < ?", [Db::now(-90 * DAY)])->rowCount();
         $out['audit'] = Db::run('DELETE FROM audit WHERE created_at < ?', [gmdate('Y-m-d H:i:s', strtotime('-24 months'))])->rowCount();
+        if (in_array(4, Migrations::done(), true)) {
+            $out += self::accounts();
+        }
         Db::run('DELETE FROM limits WHERE ends_at < ?', [time()]);
         Db::run('DELETE FROM top10_used WHERE ends_at < ?', [time() - HOUR]);
         Db::run('DELETE FROM sessions WHERE ends_at < ?', [Db::now()]);
         Db::run('DELETE FROM user_links WHERE ends_at < ?', [Db::now()]);
         return $out;
+    }
+
+    /** What is left over from signing in. Accounts themselves stay until somebody deletes them. @return array<string,int> */
+    private static function accounts(): array
+    {
+        $gone = static fn(string $sql, array $v): int => Db::run("DELETE FROM $sql", $v)->rowCount();
+        return [
+            'codes' => $gone('customer_challenges WHERE expires_at < ?', [Db::now(-DAY)]),
+            // A copied token that comes back within this time still ends the session it was taken from.
+            'tokens' => $gone('customer_tokens WHERE dead_at < ?', [Db::now(-30 * DAY)]),
+            'signIns' => $gone('customer_sessions WHERE ended_at < ? OR ends_at < ?', [Db::now(-90 * DAY), Db::now(-90 * DAY)]),
+            'accountEvents' => $gone('customer_events WHERE created_at < ?', [gmdate('Y-m-d H:i:s', strtotime('-24 months'))]),
+            // These hold the address of somebody whose account is deleted. A week is for the mail server's sake.
+            'goodbyes' => $gone("mails WHERE kind = 'goodbye' AND created_at < ?", [Db::now(-7 * DAY)]),
+        ];
     }
 }

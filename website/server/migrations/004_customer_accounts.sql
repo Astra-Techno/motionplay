@@ -120,7 +120,8 @@ CREATE TABLE customer_tokens (
   proved_at DATETIME NULL,
   -- It was exchanged for a newer pair.
   used_at DATETIME NULL,
-  dead TINYINT(1) NOT NULL DEFAULT 0,
+  -- Another pair of the family is in use since then: this one is worth nothing any more.
+  dead_at DATETIME NULL,
   UNIQUE KEY customer_tokens_access (access_hash),
   KEY customer_tokens_session (session_id),
   KEY customer_tokens_parent (parent),

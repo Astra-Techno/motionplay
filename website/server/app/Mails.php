@@ -65,10 +65,13 @@ final class Mails
         );
     }
 
-    public static function add(?int $enquiry, string $kind, string $to, string $subject, string $words): int
+    /** @param string|null $html the designed version beside the plain one @param int|null $customer whose account it is about */
+    public static function add(?int $enquiry, string $kind, string $to, string $subject, string $words, ?string $html = null, ?int $customer = null): int
     {
         $off = Config::get('mail.how', 'off') === 'off';
-        return Db::insert('mails', [
+        // Only what is there: until the step of the tables is done, mails about enquiries go on as before.
+        $more = array_filter(['html' => $html, 'customer_id' => $customer], static fn($v) => $v !== null);
+        return Db::insert('mails', $more + [
             'enquiry_id' => $enquiry, 'kind' => $kind, 'recipient' => $to,
             'subject' => mb_substr(Text::line($subject), 0, 200), 'words' => $words,
             // What was written while mail is switched off does not go out all at once later.
@@ -97,7 +100,7 @@ final class Mails
                 continue;
             }
             try {
-                Mailer::send($mail['recipient'], $mail['subject'], $mail['words'], $mail['kind'] === 'customer');
+                Mailer::send($mail['recipient'], $mail['subject'], $mail['words'], $mail['kind'] !== 'team', $mail['html'] ?? null);
                 Db::update('mails', $mail['id'], ['state' => 'sent', 'sent_at' => Db::now(), 'problem' => '']);
                 $sent++;
             } catch (\Throwable $e) {

@@ -43,6 +43,17 @@ final class Cookies
         self::send('r', '', 1);
     }
 
+    /** A random text that binds a visit to Google to this browser, for as long as the visit may take. */
+    public static function visit(string $own, int $seconds): void
+    {
+        self::send('g', $own, $own === '' ? 1 : time() + $seconds);
+    }
+
+    public static function visited(): string
+    {
+        return self::get('g');
+    }
+
     private static function send(string $what, string $value, int $until): void
     {
         setcookie(self::name($what), $value, [

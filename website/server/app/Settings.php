@@ -55,6 +55,8 @@ final class Settings
             ],
             // Not the owner's: what AppVersion last read.
             'appVersion' => [],
+            // Not the owner's either: the public keys that Google signs with (V1\GoogleKeys).
+            'googleKeys' => [],
             'top10' => ['blocked' => [], 'check' => false, 'keepWeeks' => 8],
         ];
     }

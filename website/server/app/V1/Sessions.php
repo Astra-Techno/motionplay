@@ -3,26 +3,38 @@ declare(strict_types=1);
 
 namespace Site\V1;
 
-use Site\{Config, Db, Refused, Text};
+use Site\{Config, Db, Text};
 
 use const Site\{DAY};
 
 /**
  * Staying signed in. A session holds a family of token pairs: a short access token, and a refresh
- * token that is exchanged for the next pair and then worth nothing.
+ * token that is exchanged for the next pair.
  *
  * - Only one-way codes of tokens are kept.
- * - An old refresh token that comes back means one of two things. Either the answer with the new pair
- *   got lost on the way: then nobody has used the new pair, and the device gets another one. Or two
- *   have the same token, the customer and a thief: then the newer pair was used already, and the whole
- *   session ends for both. So a bad connection never signs anybody out, and a copied token always shows.
+ * - One pair counts at a time. As soon as a device uses a new pair, all others of the family are dead.
+ * - An old refresh token that comes back means one of three things:
+ *   the answer with the new pair got lost on the way: nobody has used the new one, so the old one is not
+ *   dead yet, and the device gets another pair, however late it comes;
+ *   two windows of one browser asked at the same moment: the old one has been dead for a few seconds
+ *   only, and there is another pair too;
+ *   or two have the same token, the customer and a thief: then it has been dead for longer, and the whole
+ *   session ends for both.
+ *   So neither a bad connection nor a second window signs anybody out, and a copied token shows as soon
+ *   as both have used it.
  */
 final class Sessions
 {
     /** Seconds; config.php may say otherwise under `accounts`. */
     private static function most(string $what): int
     {
-        return (int) Config::get("accounts.$what", ['accessSeconds' => 900, 'webDays' => 30, 'appDays' => 90, 'longestDays' => 365][$what]);
+        return max(1, (int) Config::get("accounts.$what", ['accessSeconds' => 900, 'webDays' => 30, 'appDays' => 90, 'longestDays' => 365, 'graceSeconds' => 20][$what]));
+    }
+
+    /** What died after this moment died only just now. */
+    private static function justNow(): string
+    {
+        return Db::now(-self::most('graceSeconds'));
     }
 
     /**
@@ -33,14 +45,20 @@ final class Sessions
     {
         $client = Caller::$client === 'app' ? 'app' : 'web';
         $tokens = Db::together(static function () use ($customer, $device, $client): array {
+            // Two sign-ins of one installation at once: one after the other, so that one session is left.
+            Db::row('SELECT id FROM customer_devices WHERE id = ? FOR UPDATE', [$device]);
             // The same installation again: its earlier session is over.
-            self::endWhere('device_id = ?', [$device], 'again');
+            // By their own numbers: a change "for this device" would also hold the place where others write theirs.
+            foreach (Db::rows('SELECT id FROM customer_sessions WHERE device_id = ? AND ended_at IS NULL', [$device]) as $old) {
+                self::end((int) $old['id'], 'again');
+            }
+            $last = Db::now(DAY * self::most('longestDays'));
+            $ends = min($last, Db::now(DAY * self::most("{$client}Days")));
             $session = Db::insert('customer_sessions', [
                 'customer_id' => $customer, 'device_id' => $device, 'client' => $client,
-                'created_at' => Db::now(), 'last_used_at' => Db::now(),
-                'ends_at' => Db::now(DAY * self::most("{$client}Days")), 'last_end_at' => Db::now(DAY * self::most('longestDays')),
+                'created_at' => Db::now(), 'last_used_at' => Db::now(), 'ends_at' => $ends, 'last_end_at' => $last,
             ]);
-            return self::pair($session, null, $client);
+            return self::pair($session, null, $ends);
         });
         return self::hand($tokens);
     }
@@ -56,17 +74,16 @@ final class Sessions
     }
 
     /** @return array{access:string,accessEndsIn:int,refresh:string,refreshEndsIn:int} */
-    private static function pair(int $session, ?string $parent, string $client): array
+    private static function pair(int $session, ?string $parent, string $ends): array
     {
-        [$access, $refresh] = [Text::token(), Text::token()];
+        $left = max(1, strtotime("$ends UTC") - time());
+        $access = min($left, self::most('accessSeconds'));
+        [$one, $two] = [Text::token(), Text::token()];
         Db::insert('customer_tokens', [
-            'refresh_hash' => hash('sha256', $refresh), 'access_hash' => hash('sha256', $access), 'session_id' => $session,
-            'parent' => $parent, 'created_at' => Db::now(), 'access_ends_at' => Db::now(self::most('accessSeconds')),
+            'refresh_hash' => hash('sha256', $two), 'access_hash' => hash('sha256', $one), 'session_id' => $session,
+            'parent' => $parent, 'created_at' => Db::now(), 'access_ends_at' => Db::now($access),
         ]);
-        return [
-            'access' => $access, 'accessEndsIn' => self::most('accessSeconds'),
-            'refresh' => $refresh, 'refreshEndsIn' => DAY * self::most("{$client}Days"),
-        ];
+        return ['access' => $one, 'accessEndsIn' => $access, 'refresh' => $two, 'refreshEndsIn' => $left];
     }
 
     /** @return array<string,mixed>|null */
@@ -76,16 +93,16 @@ final class Sessions
             return null;
         }
         $row = Db::row(
-            'SELECT s.id, s.customer_id, s.device_id, s.client, s.last_used_at, c.status, c.access_version, t.refresh_hash, t.parent, t.proved_at
+            'SELECT s.id, s.customer_id, s.device_id, s.client, s.last_used_at, c.status, c.access_version, t.refresh_hash, t.proved_at, t.dead_at
              FROM customer_tokens t JOIN customer_sessions s ON s.id = t.session_id JOIN customers c ON c.id = s.customer_id
-             WHERE t.access_hash = ? AND t.dead = 0 AND t.access_ends_at > ? AND s.ended_at IS NULL AND s.ends_at > ?',
-            [hash('sha256', $access), Db::now(), Db::now()],
+             WHERE t.access_hash = ? AND (t.dead_at IS NULL OR t.dead_at > ?) AND t.access_ends_at > ? AND s.ended_at IS NULL AND s.ends_at > ?',
+            [hash('sha256', $access), self::justNow(), Db::now(), Db::now()],
         );
         if ($row === null || $row['client'] !== (Caller::$client === 'app' ? 'app' : 'web')) {
             return null;
         }
-        if ($row['proved_at'] === null && !self::prove($row)) {
-            return null;
+        if ($row['proved_at'] === null && $row['dead_at'] === null) {
+            self::prove((int) $row['id'], $row['refresh_hash']);
         }
         if ($row['last_used_at'] < Db::now(-300)) {
             Db::run('UPDATE customer_sessions SET last_used_at = ? WHERE id = ?', [Db::now(), $row['id']]);
@@ -94,21 +111,19 @@ final class Sessions
         return $row;
     }
 
-    /** The device has this pair. Others made for the same lost answer are worth nothing now. @param array<string,mixed> $token */
-    private static function prove(array $token): bool
+    /** The device has this pair and uses it: every other one of the family is worth nothing from now on. */
+    private static function prove(int $session, string $refreshHash): void
     {
-        return Db::together(static function () use ($token): bool {
-            $session = (int) ($token['session_id'] ?? $token['id']);
+        Db::together(static function () use ($session, $refreshHash): void {
             Db::row('SELECT id FROM customer_sessions WHERE id = ? FOR UPDATE', [$session]);
-            $now = Db::row('SELECT dead FROM customer_tokens WHERE refresh_hash = ?', [$token['refresh_hash']]);
-            if ($now === null || $now['dead']) {
-                return false;
+            // Of two pairs that are used for the first time at the same moment, one wins.
+            $mine = Db::run(
+                'UPDATE customer_tokens SET proved_at = ? WHERE refresh_hash = ? AND proved_at IS NULL AND dead_at IS NULL',
+                [Db::now(), $refreshHash],
+            )->rowCount();
+            if ($mine === 1) {
+                Db::run('UPDATE customer_tokens SET dead_at = ? WHERE session_id = ? AND refresh_hash <> ? AND dead_at IS NULL', [Db::now(), $session, $refreshHash]);
             }
-            Db::run('UPDATE customer_tokens SET proved_at = ? WHERE refresh_hash = ? AND proved_at IS NULL', [Db::now(), $token['refresh_hash']]);
-            if ($token['parent'] !== null) {
-                Db::run('UPDATE customer_tokens SET dead = 1 WHERE session_id = ? AND parent = ? AND refresh_hash <> ?', [$session, $token['parent'], $token['refresh_hash']]);
-            }
-            return true;
         });
     }
 
@@ -118,9 +133,11 @@ final class Sessions
      */
     public static function refresh(string $refresh): array
     {
-        $out = preg_match('/^[A-Za-z0-9_-]{43}$/D', $refresh)
-            ? Db::together(static fn(): array|string => self::exchange(hash('sha256', $refresh)))
-            : 'gone';
+        $hash = preg_match('/^[A-Za-z0-9_-]{43}$/D', $refresh) ? hash('sha256', $refresh) : '';
+        // Looked up before the transaction: what is read in there first is what holds from then on, and
+        // that has to be after the wait for the lock.
+        $session = $hash === '' ? null : Db::value('SELECT session_id FROM customer_tokens WHERE refresh_hash = ?', [$hash]);
+        $out = $session === null ? 'gone' : Db::together(static fn(): array|string => self::exchange((int) $session, $hash));
         if (is_string($out)) {
             if (Caller::$client !== 'app') {
                 Cookies::drop();
@@ -131,17 +148,10 @@ final class Sessions
     }
 
     /** @return array<string,mixed>|string the new pair, or why there is none */
-    private static function exchange(string $hash): array|string
+    private static function exchange(int $session, string $hash): array|string
     {
-        $at = Db::value('SELECT session_id FROM customer_tokens WHERE refresh_hash = ?', [$hash]);
-        if ($at === null) {
-            return 'gone';
-        }
         // One at a time for each session: of two exchanges at once, the second sees what the first did.
-        $s = Db::row(
-            'SELECT s.*, c.status FROM customer_sessions s JOIN customers c ON c.id = s.customer_id WHERE s.id = ? FOR UPDATE',
-            [$at],
-        );
+        $s = Db::row('SELECT * FROM customer_sessions WHERE id = ? FOR UPDATE', [$session]);
         $t = Db::row('SELECT * FROM customer_tokens WHERE refresh_hash = ?', [$hash]);
         if ($s === null || $t === null || $s['client'] !== (Caller::$client === 'app' ? 'app' : 'web')) {
             return 'gone';
@@ -152,31 +162,22 @@ final class Sessions
         if ($s['ends_at'] <= Db::now()) {
             return 'old';
         }
-        if ($s['status'] !== 'active') {
+        if (Db::value('SELECT status FROM customers WHERE id = ?', [$s['customer_id']]) !== 'active') {
             return 'suspended';
         }
-        $stolen = (bool) $t['dead'];
-        if ($t['used_at'] !== null) {
-            $stolen = $stolen || (int) Db::value(
-                'SELECT COUNT(*) FROM customer_tokens WHERE session_id = ? AND parent = ? AND (proved_at IS NOT NULL OR used_at IS NOT NULL)',
-                [$s['id'], $hash],
-            ) > 0;
-        }
-        if ($stolen) {
+        if ($t['dead_at'] !== null && $t['dead_at'] <= self::justNow()) {
             self::endWhere('id = ?', [$s['id']], 'reused');
             Events::add((int) $s['customer_id'], 'token_reused', 'A sign-in was used twice, so it was ended');
             Letters::security((int) $s['customer_id'], 'reused');
             return 'reused';
         }
-        if ($t['proved_at'] === null) {
-            self::prove($t);
+        if ($t['proved_at'] === null && $t['dead_at'] === null) {
+            self::prove((int) $s['id'], $hash);
         }
         Db::run('UPDATE customer_tokens SET used_at = COALESCE(used_at, ?) WHERE refresh_hash = ?', [Db::now(), $hash]);
-        Db::run(
-            'UPDATE customer_sessions SET last_used_at = ?, ends_at = LEAST(last_end_at, ?) WHERE id = ?',
-            [Db::now(), Db::now(DAY * self::most("{$s['client']}Days")), $s['id']],
-        );
-        return self::pair((int) $s['id'], $hash, $s['client']);
+        $ends = min($s['last_end_at'], Db::now(DAY * self::most("{$s['client']}Days")));
+        Db::run('UPDATE customer_sessions SET last_used_at = ?, ends_at = ? WHERE id = ?', [Db::now(), $ends, $s['id']]);
+        return self::pair((int) $s['id'], $hash, $ends);
     }
 
     public static function end(int $session, string $why = 'out'): void
@@ -205,7 +206,7 @@ final class Sessions
     public static function out(string $refresh): void
     {
         $session = Caller::session()['id'] ?? ($refresh === '' ? null
-            : Db::value('SELECT session_id FROM customer_tokens WHERE refresh_hash = ? AND dead = 0', [hash('sha256', $refresh)]));
+            : Db::value('SELECT session_id FROM customer_tokens WHERE refresh_hash = ? AND dead_at IS NULL', [hash('sha256', $refresh)]));
         if ($session !== null) {
             self::end((int) $session);
         }
@@ -213,11 +214,5 @@ final class Sessions
             Cookies::drop();
         }
         Caller::forget();
-    }
-
-    /** For a customer who has to say again who they are, such as before deleting. */
-    public static function need(): array
-    {
-        return Caller::session() ?? throw new Refused(401, 'sign_in');
     }
 }

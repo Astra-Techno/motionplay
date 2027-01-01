@@ -12,7 +12,7 @@
     <tbody>
       <?php foreach ($list as $m): ?>
         <tr>
-          <td class="who"><?php if ($m['reference']): ?><a href="?p=lead&amp;id=<?= $m['enquiry_id'] ?>"><?= View::h($m['recipient']) ?></a><?php else: ?><?= View::h($m['recipient']) ?><?php endif ?><span><?= $m['kind'] === 'customer' ? 'Customer' : 'Team' ?></span></td>
+          <td class="who"><?php if ($m['reference']): ?><a href="?p=lead&amp;id=<?= $m['enquiry_id'] ?>"><?= View::h($m['recipient']) ?></a><?php else: ?><?= View::h($m['recipient']) ?><?php endif ?><span><?= ['team' => 'Team', 'customer' => 'Enquirer', 'account' => 'Account', 'goodbye' => 'Deleted account'][$m['kind']] ?? 'Team' ?></span></td>
           <td data-label="Subject"><?= View::h($m['subject']) ?></td>
           <td data-label="State"<?= $m['state'] === 'failed' ? ' class="late"' : '' ?>><?= ['sent' => 'Sent', 'waiting' => $m['tries'] ? 'Tried ' . $m['tries'] . ' times, tries again' : 'Waits', 'sending' => 'Is being sent', 'failed' => 'Failed', 'off' => 'Not sent'][$m['state']] ?><?= $m['problem'] !== '' ? '<span>' . View::h($m['problem']) . '</span>' : '' ?></td>
           <td data-label="Written"><?= View::ago($m['created_at']) ?></td>

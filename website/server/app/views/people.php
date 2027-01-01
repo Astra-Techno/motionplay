@@ -19,6 +19,7 @@
         <td data-label="Last signed in"><?= !$r['active'] ? 'Locked out' : ($r['last_login_at'] ? View::ago($r['last_login_at']) : ($r['password_hash'] ? 'Never' : 'Has no password yet')) ?></td>
         <td><div class="line">
           <?php if ($r['active']): ?><form method="post"><?= View::form('person-link') ?><input type="hidden" name="id" value="<?= $r['id'] ?>"><button class="button quiet" type="submit">New password link</button></form><?php endif ?>
+          <?php if (($r['step_secret'] ?? null) !== null && (int) $r['id'] !== (int) $user['id']): ?><form method="post"><?= View::form('step-reset') ?><input type="hidden" name="id" value="<?= $r['id'] ?>"><button class="button quiet" type="submit">Reset second step</button></form><?php endif ?>
           <?php if ((int) $r['id'] !== (int) $user['id']): ?><form method="post"><?= View::form('person-active') ?><input type="hidden" name="id" value="<?= $r['id'] ?>"><input type="hidden" name="active" value="<?= $r['active'] ? '0' : '1' ?>"><button class="button quiet" type="submit"><?= $r['active'] ? 'Lock out' : 'Let in again' ?></button></form><?php endif ?>
         </div></td>
       </tr>

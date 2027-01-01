@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Site\V1;
 
-use Site\{Config, Db, Refused, Request, Text};
+use Site\{Config, Db, Refused, Request, Text, View};
 
 /**
  * Who asks: an app or a browser, which installation, and which customer, if somebody is signed in.
@@ -142,6 +142,18 @@ final class Caller
     {
         $d = is_array($in['device'] ?? null) ? $in['device'] : [];
         $name = mb_substr(Text::line($d['name'] ?? ''), 0, 60);
-        return ['name' => $name, 'kind' => self::$device, 'os' => mb_substr(Text::line($d['os'] ?? ''), 0, 40), 'app_version' => self::$version];
+        $kind = self::$device;
+        // A browser need not say what it is, and cannot when it comes back from Google.
+        $agent = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+        if (self::$client !== 'app' && $agent !== '') {
+            $name = $name !== '' ? $name : View::device($agent);
+            $kind = $kind !== 'other' ? $kind : match (true) {
+                (bool) preg_match('/SMART-?TV|Tizen.*TV|Web0S|GoogleTV|Android TV|BRAVIA|HbbTV|\bAFT[A-Z]/i', $agent) => 'tv-browser',
+                (bool) preg_match('/Mobi|Android|iPhone|iPad/', $agent) => 'mobile-browser',
+                str_starts_with($agent, 'Mozilla/') => 'desktop-browser',
+                default => 'other',
+            };
+        }
+        return ['name' => $name, 'kind' => $kind, 'os' => mb_substr(Text::line($d['os'] ?? ''), 0, 40), 'app_version' => self::$version];
     }
 }
