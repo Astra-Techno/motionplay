@@ -157,6 +157,16 @@ jobs:
           name: pictures-${{ matrix.id }}
           path: reports/accounts/pictures
           retention-days: 1
+      # The same ones small, several on a sheet: to look through them without half a gigabyte.
+      - name: Small sheets
+        if: always() && startsWith(matrix.name, 'Pictures')
+        run: node tests/accounts/sheets.mjs
+      - uses: actions/upload-artifact@v5
+        if: always() && startsWith(matrix.name, 'Pictures')
+        with:
+          name: small-${{ matrix.id }}
+          path: reports/accounts/pictures-small
+          retention-days: 1
       - uses: actions/upload-artifact@v5
         if: failure()
         with:
@@ -177,6 +187,13 @@ jobs:
         with:
           name: accounts-pictures
           pattern: pictures-*
+          delete-merged: true
+          retention-days: 14
+      - uses: actions/upload-artifact/merge@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: accounts-pictures-small
+          pattern: small-*
           delete-merged: true
           retention-days: 14
 
@@ -202,7 +219,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node scripts/perf-accounts.mjs --base before --branch . --out reports/speed --runs 5
       - if: always()
-        run: if [ -f reports/speed/speed.md ]; then cat reports/speed/speed.md >> "$GITHUB_STEP_SUMMARY"; fi
+        name: The table, here and in the summary
+        run: if [ -f reports/speed/speed.md ]; then tee -a "$GITHUB_STEP_SUMMARY" < reports/speed/speed.md; fi
       - uses: actions/upload-artifact@v5
         if: always()
         with:
