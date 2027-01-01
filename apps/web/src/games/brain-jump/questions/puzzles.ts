@@ -13,7 +13,7 @@ const next = (id: string, ages: Question['ages'], answers: Three, row: string, r
     answers,
     right,
     picture: { kind: 'row', row: [...row].map((c) => answers['abc'.indexOf(c)]!) },
-    say: { ask: 'next_one', yes: 'yes_next' },
+    say: { asks: 'next_one', then: 'yes_next' },
   }) satisfies Question;
 
 type Reason = 'food' | 'animals' | 'home' | 'wings' | 'wheels' | 'ground' | 'legs';
@@ -26,7 +26,7 @@ const odd = (ages: Question['ages'], reason: Reason, ...list: readonly [Thing, T
     answers: things(...list),
     right: 2,
     picture: { kind: 'thing', thing: list[2], onlyHint: true },
-    say: { ask: 'odd_one', yes: `odd_${reason}` },
+    say: { asks: 'odd_one', then: `odd_${reason}` },
   }) satisfies Question;
 
 export const puzzleQuestions: readonly Question[] = [
@@ -64,7 +64,7 @@ const seen = (ages: Question['ages'], answers: Three): Question => ({
   answers,
   right: 0,
   picture: { kind: 'seen', what: answers[0] },
-  say: { look: 'look', ask: 'where_was', yes: 'yes_memory' },
+  say: { look: 'look', asks: 'where_was', then: 'yes_memory' },
 });
 
 export const memoryQuestions: readonly Question[] = [

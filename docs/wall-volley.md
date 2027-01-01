@@ -18,6 +18,14 @@ Keep a volleyball rally going against a rebound wall. Folder: `apps/web/src/game
 - Aim: the ball goes back towards where the character stands; leaning to one side pushes it further that way. A perfect hit or a smash curves to a ring within about 1.9 m, an ordinary hit within 1.1 m.
 - The best rally is kept on the device (`wallvolley.rally.v1`).
 
+## Other ways to play
+
+Picked on the title (`play.ts`); nothing of it is kept, and each way and level has its own best.
+
+- **30 or 60 seconds**, or **free practice** without a clock, lives or a score that counts. **Stop** beside the menu button ends it.
+- **Level**: follows the player (as below), or a fixed speed: 0.78, 1 or 1.22 times the designed one.
+- **Easy arms**: no balls above the head, and a little slower. When one arm does nearly all the work, a line asks for the other one.
+
 ## Before and between rounds
 
 - **First balls** (`coach.ts`, owner request 2026-12-28, "to much tutorial steps on first install"): a new player's round begins at once, nothing comes before it. The first balls come one kind at a time (bump, set, dig, one to step to), at 0.65 of the speed at most and close to the player. The cue shows the move with its picture, beside the player, and the voice says it. These balls score like any other; a miss costs no life and the ball comes once more, four free misses in all. A hint goes away once its move is done, and comes back after two misses in a row of that kind of ball. The smash is a tip on one or two later balls. Moves done are kept with the limits below; in a hall every visitor is new, and in a team battle each team gets the first balls once.

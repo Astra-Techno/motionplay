@@ -2,14 +2,24 @@
 
 One over of six balls, batted with a light bat, a stick or empty hands: a turn of about a minute. It began as a test of whether batting without a bat feels right; that test is still inside (**Swing details** after a round). Folder: `apps/web/src/games/cricket/`. Open `/play/cricket` (add `?source=keyboard` to try it without a camera: F swings).
 
-On purpose there are no wickets, chases against another team, spoken commentary or other mode yet; the fielders only stand there.
+On purpose there are no wickets or spoken commentary; the fielders only stand there.
+
+## Other ways to play
+
+Picked on the start screen (`play.ts`).
+
+- **Practice**: balls without an end and without a score. **Stop practice** ends it.
+- **Chase**: one over against the runs of a made-up team. Level runs are not enough.
+- **Cup**: three chases, each 5 runs harder. One lost match ends it.
+- **Help with the bat**: more time and more power for every ball that is touched.
+- **The ball follows the player**: two fours or sixes in a row make it faster, a miss slower.
 
 ## At an event
 
 Made for the StartupTN demo in Chennai (owner request 2026-12-26).
 
 - **Show:** 12 s after the last player has left, the game plays an over by itself without sound, with `NO CONTROLLER. JUST SWING.` and the top scores on the screen. It makes room as soon as somebody ready to play has stood there for a moment.
-- **Top scores today** (`board.ts`): the best five as Player 1, Player 2 and so on, kept only on that TV; no names and no pictures. It starts again after 12 hours without a round. During the round the batter reads how many runs are still needed for the top score.
+- **Top scores today** (`board.ts`): the best five of every ball speed, and of every speed with help, as Player 1, Player 2 and so on, kept only on that TV; no names and no pictures. It starts again after 12 hours without a round. During the round the batter reads how many runs are still needed for the top score.
 - **People behind the player** (`crowd: true`, see `docs/new-game.md`): the nearest person is the player, and somebody far behind who waves does not take over.
 - **A player who walks off:** the round is given up after 10 s and does not count.
 

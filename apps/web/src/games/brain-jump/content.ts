@@ -126,7 +126,7 @@ export interface Question {
     /** Moti shows it first and says this; said again after "Yes!". */
     | { readonly tell: Words; readonly find: Find }
     /** Lines that many questions share. `look`: all three slates are shown first, then turned over. */
-    | { readonly look?: SharedLine; readonly ask: SharedLine; readonly yes: SharedLine };
+    | { readonly look?: SharedLine; readonly asks: SharedLine; readonly then: SharedLine };
 }
 /** Moti shows something before the question: the answer, or all three slates. */
 export const showsFirst = (q: Question): boolean => 'tell' in q.say || remembers(q);
@@ -167,9 +167,10 @@ export function check(list: readonly Question[]): string[] {
       if (q.answers.some((b, k) => k > i && same(a, b))) bad('the same answer twice');
       if ('text' in a && !a.text.trim()) bad('an empty answer');
     });
-    for (const words of 'tell' in q.say ? [q.say.tell] : [q.say.ask, q.say.yes])
+    const own = 'tell' in q.say ? [q.say.tell] : 'ask' in q.say ? [q.say.ask, q.say.yes] : [];
+    for (const words of own)
       for (const language of ['en', 'ta'] as const)
-        if (typeof words !== 'string' && !words[language].trim()) bad(`no words in ${language}`);
+        if (!words[language].trim()) bad(`no words in ${language}`);
     const right = q.answers[q.right];
     const p = q.picture;
     if (p.kind === 'count' && right && 'text' in right) {

@@ -98,20 +98,20 @@ export const lines: Readonly<Record<string, Words>> = {
     questions.flatMap((q): [string, Words][] =>
       'tell' in q.say
         ? [[`tell_${q.id}`, q.say.tell]]
-        : typeof q.say.ask === 'string' || typeof q.say.yes === 'string'
-          ? []
-          : [
+        : 'ask' in q.say
+          ? [
               [`ask_${q.id}`, q.say.ask],
               [`yes_${q.id}`, q.say.yes],
-            ],
+            ]
+          : [],
     ),
   ),
 };
 
 /** The lines of a question by what they are for. `tell`: Moti shows something first. */
 export function linesOf(q: Question): { tell?: string; ask: string; yes: string } {
-  if (!('tell' in q.say) && typeof q.say.ask === 'string') {
-    const { look, ask, yes } = q.say as Extract<Question['say'], { ask: SharedLine }>;
+  if ('asks' in q.say) {
+    const { look, asks: ask, then: yes } = q.say;
     return { ...(look ? { tell: look } : {}), ask, yes };
   }
   if ('tell' in q.say) return { tell: `tell_${q.id}`, ask: q.say.find, yes: `tell_${q.id}` };

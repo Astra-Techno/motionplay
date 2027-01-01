@@ -15,7 +15,7 @@ describe("when today's list is over (G14)", () => {
   it('is the rule of the cricket board too', () => {
     const kept = JSON.stringify({
       next: 3,
-      best: [{ n: 1, runs: 9, sixes: 1, at: 1 }],
+      best: [{ n: 1, runs: 9, sixes: 1, at: 1, list: 'slow' }],
       at: at(1, 23),
     });
     const store = {

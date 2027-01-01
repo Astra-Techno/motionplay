@@ -68,14 +68,14 @@ describe('party nights and photos', () => {
     const night: PartyData = {
       ...addResult(emptyParty, result(1000, 1)).data,
       feedbackUrl: 'https://f.io/x',
-      photos: false,
+      askPhotos: true,
     };
     expect(startNight(night, 1000 + nightGapMs - 1)).toBe(night);
     const next = startNight(night, 1000 + nightGapMs + 1);
     expect(next.entries).toEqual([]);
     expect(next.rounds).toBe(0);
     expect(next.feedbackUrl).toBe('https://f.io/x');
-    expect(next.photos).toBe(false);
+    expect(next.askPhotos).toBe(true);
     expect(startNight(emptyParty, 1e15)).toBe(emptyParty);
   });
   it('keeps photos only for the best scores and the newest rounds', () => {

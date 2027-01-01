@@ -75,7 +75,7 @@ const helped = computed(() => neededHelp(classPage));
 /** A question in few words: what Moti asks or shows first; many share a line, so their topic. */
 const short = (q: Question) => {
   if ('tell' in q.say) return shown(`tell_${q.id}`, settings.language);
-  return typeof q.say.ask === 'string' ? t(q.topic) : q.say.ask[settings.language];
+  return 'ask' in q.say ? q.say.ask[settings.language] : t(q.topic);
 };
 const level = computed(() => {
   const now = levelNow();

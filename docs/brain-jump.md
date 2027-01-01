@@ -4,10 +4,10 @@ A small learning game. Moti asks a question, three slates show answers, and the 
 
 ## A round
 
-- Title: pick the language (Tamil or English), the age (3 to 5, 5 to 7, 7 to 10 or all), the questions and how to answer. **For grown-ups** opens a page of its own: which topics a mix takes, standing or sitting, how far to step, and how long the hand stays up. Only these choices are stored, on the device; nothing about a child is.
+- Title: pick the language (Tamil or English), the age (3 to 5, 5 to 7, 7 to 10 or all), the questions and how to answer. **For grown-ups** opens a page of its own: which topics a mix takes, standing or sitting, how far to step, how long the hand stays up, five or ten questions, and how hard they are. Only these choices are stored, on the device; nothing about a child is. The class page there is off until a teacher switches it on, and holds counts without names (`class.ts`).
 - Raise a hand, 3-2-1, then a practice: go to the star and raise a hand.
 - Before some questions Moti shows the answer first: the middle slate has the letter, the word or the number alone, the sign has its picture, and Moti says it ("A for apple!"). About three seconds later the three slates turn and the child finds it again; the sign then has only the picture. This is so for A to Z, the six first words and 1 to 10.
-- Five questions, without a clock. After a wrong answer that slate goes grey and the sign helps: it counts, shows the shape or shows the first letter. After two wrong answers Moti points out the right slate and the child goes there. Nobody is ever out.
+- Five questions, or ten, without a clock. After a wrong answer that slate goes grey and the sign helps: it counts, shows the shape or shows the first letter. After two wrong answers Moti points out the right slate and the child goes there. Nobody is ever out.
 - A child who walks off pauses the round; it goes on by itself where it was. After 40 seconds alone it ends and the title comes back.
 - Results: a gold star for a first try, a green one for an answer with help, and what to look at again.
 
@@ -34,18 +34,22 @@ The numbers are first guesses: tune them in `tuning` after real children have pl
 
 ## Questions
 
-`content.ts` puts them together from `questions/*.ts`: three answers, the right one, a picture that helps, the ages it suits, and the words in both languages. A question has either `ask` and `yes`, or `tell` (Moti shows it first) and one of the shared lines that ask for it. There are 217.
+`content.ts` puts them together from `questions/*.ts`: three answers, the right one, a picture that helps, the ages it suits, and the words in both languages. A question has either `ask` and `yes`, or `tell` (Moti shows it first) and one of the shared lines that ask for it. Puzzles and memory questions use lines that many of them share. There are 255.
+
+`fit.ts` picks easier or harder ones from the last answers, always within the chosen age.
 
 | Topic | Questions | What is in it |
 | --- | --- | --- |
 | Numbers | 38 | 1 to 10 shown first; counting; after, before, between; adding; taking away; steps of two and ten |
 | English ABC | 52 | A to Z, each with its own picture; short words to read; words with a missing letter |
 | Tamil letters | 43 | the 12 vowels; the 18 consonants; the first letter of a word; words to read |
-| Shapes | 12 | circle, triangle, square, star, rectangle, heart, oval, hexagon; corners and sides |
+| Shapes | 15 | circle, triangle, square, star, rectangle, heart, oval, hexagon, moon, diamond, pentagon; corners and sides |
 | Colours | 17 | ten colours; the colour of a thing; mixing two |
 | Fruits and vegetables | 16 | ten to know by sight; which one is sour, grows underground, ... |
 | Animals | 22 | ten to know by sight; six sounds; which one flies, gives milk, ... |
 | Things at home | 17 | ten to know by sight; what one is for |
+| Puzzles | 21 | what comes next in a row; which one does not belong |
+| Remember it | 14 | three pictures, then the slates turn over: where was this one? |
 
 Letters and numbers that small children mix up (O and Q, M and W, 6 and 9 ...) never stand side by side; a test checks it. The tests check every question: one right answer, no doubles, the picture counts right, sums are right, words in both languages, a drawing for every thing. A round takes a question again only when the others of its topic have been used.
 

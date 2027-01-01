@@ -182,7 +182,7 @@ describe('Wall Volley game', () => {
       await g.run(1100, raise);
       await g.run(3100, ok);
       await g.run(1500, ok);
-      const left = hud.left;
+      const left = hud.left!;
       expect(await g.run(800, gone)).toBe('paused');
       await g.run(30_000, gone);
       expect(hud.lives).toBe(3);

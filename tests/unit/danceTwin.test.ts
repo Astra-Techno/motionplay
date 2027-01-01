@@ -39,7 +39,13 @@ import {
 } from '../../apps/web/src/games/dance-twin/twin/look';
 import { MATERIALS, parseTwin } from '../../apps/web/src/games/dance-twin/twin/model';
 import { Puppet } from '../../apps/web/src/games/dance-twin/twin/puppet';
-import { mirror, ownDance, poseOf, steps } from '../../apps/web/src/games/dance-twin/twin/steps';
+import {
+  mirror,
+  ownDance,
+  poseOf,
+  steps,
+  type Step,
+} from '../../apps/web/src/games/dance-twin/twin/steps';
 import {
   Routine,
   dances,
@@ -681,7 +687,7 @@ describe('a dance to join in with', () => {
 
   it('can be joined from a chair: the legs do not matter', () => {
     for (const { step } of Object.values(moves)) {
-      const sitting = { ...step, rightLeg: undefined, leftLeg: undefined } as typeof step;
+      const sitting: Step = { ...step, rightLeg: undefined, leftLeg: undefined };
       expect(joins(poseOf(step), poseOf(sitting), 'advanced')).toBe(true);
     }
   });

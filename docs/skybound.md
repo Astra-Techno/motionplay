@@ -17,7 +17,7 @@
 | Start, resume or retry | Enter |
 | Toggle audio | M |
 
-The game ends at the first collision or fall. One metre earns a point, a coin earns ten, and clearing a hazard row earns 25. After 24 coins, Sun Rush attracts nearby coins for six seconds and doubles their value. Three close gates form a slalom later in the run. Distance records stay in local browser storage.
+Full ends at the first collision or fall. One metre earns a point, a coin earns ten, and clearing a hazard row earns 25. After 24 coins, Sun Rush attracts nearby coins for six seconds and doubles their value. Three close gates form a slalom later in the run. Distance records stay in local browser storage.
 
 ## Choosing a run
 
@@ -25,6 +25,8 @@ On the title or results screen, choose a mode with a click, a tap or the arrow k
 
 - **Practice** gives you 600 m of coins with no obstacles. It never sets a record.
 - **Easy** has one single wall, log or low gate every 40 m. Camera play stays at 10 m/s even during Sun Rush. The lane control tolerates small changes in stance. Moves can compensate for up to 200 ms of tracking delay. This is a limit in the simulation, not a measurement of your camera. A collision costs a little over a second, then the runner gets up with the way ahead cleared; Easy ends at 800 m and keeps its own record in `skybound.easy.v1`.
+- **Advanced** goes at Full's speed and puts walls and logs or gates in one row.
+- **Course** leaves out jumps, squats or both, or is played seated. **Checkpoints** give a Full run more lives. Each kind of run keeps its own best (`bests.ts`).
 - **Full** starts at 12 m/s and speeds up. It includes ravines, double walls and slaloms. Camera moves can compensate for up to 100 ms of tracking delay.
 
 ## What runs where
