@@ -6,7 +6,8 @@ const pictures = (what: string, dependencies: string[] = []) => ({
   name: `pictures-${what}`,
   testDir: 'pictures',
   testMatch: `${what}.spec.ts`,
-  dependencies,
+  // First whether the check that looks at every page sees what it has to.
+  dependencies: ['check', ...dependencies],
 });
 
 /**
@@ -50,6 +51,7 @@ export default defineConfig({
   projects: [
     { name: 'whole', testDir: 'whole' },
     { name: 'team', testDir: 'team', fullyParallel: false },
+    { name: 'check', testDir: 'pictures', testMatch: 'check.spec.ts' },
     { name: 'show-app', testDir: 'pictures', testMatch: 'app.setup.ts' },
     pictures('app', ['show-app']),
     pictures('website'),

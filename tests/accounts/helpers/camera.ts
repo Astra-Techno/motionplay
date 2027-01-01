@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { OUT } from '../addresses';
@@ -27,6 +28,25 @@ export const contextOf = (size: Size, lang: 'en' | 'ta') => ({
   isMobile: size.touch === true,
   locale: lang === 'ta' ? 'ta-IN' : 'en-IN',
 });
+
+/**
+ * For the pictures of the app only. Phones and TVs draw Tamil headings with a sans-serif of their own; the test
+ * computers have none and take a serif, so words looked wrong and had another width. This lends the app's font
+ * lists the Tamil letters that the website ships, under the names that these lists ask the system for.
+ */
+export async function lendTamil(page: Page): Promise<void> {
+  const file = new URL('../../../website/src/assets/fonts/AnekTamil-tamil.woff2', import.meta.url);
+  await page.context().addInitScript((data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    for (const family of ['Noto Sans Tamil', 'Arial Black', 'Segoe UI'])
+      document.fonts.add(
+        new FontFace(family, bytes, {
+          weight: '400 800',
+          unicodeRange: 'U+0B82-0BFA, U+200C-200D, U+25CC',
+        }),
+      );
+  }, readFileSync(file).toString('base64'));
+}
 
 /**
  * Takes the pictures of one walk, and looks at each page for words that are cut off or lie on each other and for things

@@ -27,7 +27,11 @@ export function findFaults({ fixed }: LayoutRules): string[] {
   const seen = (el: Element): boolean => {
     const r = el.getBoundingClientRect();
     if (r.width <= 1 || r.height <= 1) return false;
-    for (let at: Element | null = el; at; at = at.parentElement) {
+    for (let at: Element | null = el, from: Element | null = null; at; at = at.parentElement) {
+      // Chrome lays out what a closed <details> holds, below its heading and over whatever follows, but draws nothing.
+      if (at instanceof HTMLDetailsElement && !at.open && from && from.tagName !== 'SUMMARY')
+        return false;
+      from = at;
       const s = getComputedStyle(at);
       if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0)
         return false;

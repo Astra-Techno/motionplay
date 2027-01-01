@@ -1,7 +1,18 @@
 import { expect, test } from '@playwright/test';
+import { KEYS } from '../../../packages/game-kit/src/account/keys';
 import { troubleWords, whyWords } from '../../../packages/game-kit/src/account/words';
 import { API, APP } from '../addresses';
-import { DESKTOP, PHONE, TABLET, TV, TV_BROWSER, WIDE, camera, contextOf } from '../helpers/camera';
+import {
+  DESKTOP,
+  PHONE,
+  TABLET,
+  TV,
+  TV_BROWSER,
+  WIDE,
+  camera,
+  contextOf,
+  lendTamil,
+} from '../helpers/camera';
 import { RealTvApp } from '../helpers/realApp';
 import { anotherBrowser, appSignIn } from '../helpers/steps';
 import { anotherCode, codeFor, newAddress, tool } from '../helpers/world';
@@ -12,6 +23,7 @@ for (const size of [PHONE, WIDE, TABLET, TV, TV_BROWSER, DESKTOP])
     test(`${size.name} ${lang}`, async ({ browser }, info) => {
       test.setTimeout(300_000);
       const page = await anotherBrowser(browser, contextOf(size, lang));
+      await lendTamil(page);
       const native = size.tv ? await new RealTvApp().into(page) : null;
       const shot = camera(page, info, `app-${size.name}-${lang}`, 'app', size.tv);
       const the = (id: string) => page.getByTestId(id);
@@ -41,7 +53,10 @@ for (const size of [PHONE, WIDE, TABLET, TV, TV_BROWSER, DESKTOP])
       await open('/', 'news');
       await shot('home-guest');
       await page.evaluate(() => localStorage.setItem('wallvolley.rally.v1', '12')); // a guest has played
+      await open('/account/privacy', 'pictures-here');
+      await shot('privacy-guest');
       await open('/account/sign-in', 'with-google');
+      await expect(the('for-adults')).toBeVisible();
       await shot('sign-in');
       await press('with-google');
       if (native) {
@@ -144,6 +159,23 @@ for (const size of [PHONE, WIDE, TABLET, TV, TV_BROWSER, DESKTOP])
       await open('/', 'news');
       await expect(the('account-chip')).toHaveText('Anu');
       await shot('home-player');
+      // As after a round that was played to its end, and a career in one game: once the announcement is closed, the
+      // menu asks about usage figures, and the players' page shows what was achieved.
+      await page.evaluate((hints) => {
+        const now = JSON.parse(localStorage.getItem(hints) ?? '{}') as object;
+        localStorage.setItem(hints, JSON.stringify({ ...now, played: true }));
+        const career = { best: { crown: 90 }, beaten: ['crown'] };
+        localStorage.setItem('motionplay.ring-rivals', JSON.stringify(career));
+      }, KEYS.hints);
+      await open('/', 'news');
+      await press('news-close');
+      await expect(the('usage-question')).toBeVisible();
+      await shot('usage-question');
+      await press('usage-yes');
+      await expect(the('usage-question')).toHaveCount(0);
+      await open('/account/players', 'achieved');
+      await expect(the('achieved')).toContainText('Anu');
+      await shot('players-achieved');
       await open('/play/brain-jump?source=keyboard', 'game-closed');
       await shot('game-rests');
       await open('/account', 'account-plan');

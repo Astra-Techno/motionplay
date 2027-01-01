@@ -10,6 +10,12 @@ interface Tokens {
   readonly refresh: string;
 }
 
+/** What the app says about itself and its page with every request, as AccountHttp.java does. */
+interface From {
+  readonly device: string;
+  readonly lang: string;
+}
+
 /**
  * The Android app on a TV, played by the test: its native part asks the real account server and keeps the tokens, as
  * Account.java does. The page inside never sees them.
@@ -25,15 +31,15 @@ export class RealTvApp {
     await tvApp(page, 'runs');
     await nativePart(page, device, {
       about: () => ({ signedIn: this.tokens !== null, google: true, install: this.install }),
-      answer: async (method, path, body) => {
-        const reply = await this.answer(device, method, path, body);
+      answer: async (method, path, body, lang) => {
+        const reply = await this.answer({ device, lang }, method, path, body);
         this.told.push(JSON.stringify(reply));
         return reply;
       },
     });
     return this;
   }
-  private async once(device: string, method: string, path: string, body: Body) {
+  private async once(from: From, method: string, path: string, body: Body) {
     const hidden = method === 'PATCH' || method === 'DELETE';
     const r = await fetch(API + path, {
       method: hidden ? 'POST' : method,
@@ -41,7 +47,8 @@ export class RealTvApp {
         'X-Client': 'app',
         'X-Install': this.install,
         'X-App-Version': '1.4',
-        'X-Device': device,
+        'X-Device': from.device,
+        'X-Lang': from.lang,
         ...(hidden ? { 'X-HTTP-Method-Override': method } : {}),
         ...(method === 'GET' ? {} : { 'Content-Type': 'application/json' }),
         ...(this.tokens ? { Authorization: `Bearer ${this.tokens.access}` } : {}),
@@ -54,19 +61,14 @@ export class RealTvApp {
     delete got['tokens'];
     return { status: r.status, body: got };
   }
-  private async answer(
-    device: string,
-    method: string,
-    path: string,
-    body: Body,
-  ): Promise<NativeReply> {
+  private async answer(from: From, method: string, path: string, body: Body): Promise<NativeReply> {
     if (this.offline) return 'offline';
-    const first = await this.once(device, method, path, body);
+    const first = await this.once(from, method, path, body);
     if (first.body['error'] === 'sign_in' && this.tokens) {
-      const fresh = await this.once(device, 'POST', '/auth/refresh', {
+      const fresh = await this.once(from, 'POST', '/auth/refresh', {
         refresh: this.tokens.refresh,
       });
-      if (fresh.status === 200) return this.once(device, method, path, body);
+      if (fresh.status === 200) return this.once(from, method, path, body);
       this.tokens = null;
       return { ...first, signedOut: String(fresh.body['why'] ?? '') };
     }

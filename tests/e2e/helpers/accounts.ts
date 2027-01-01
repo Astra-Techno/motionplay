@@ -224,8 +224,13 @@ export class FakeAccounts {
 /** What the native part of the Android app says about itself, and whom it asks. */
 export interface NativePart {
   about(): { readonly signedIn: boolean; readonly google: boolean; readonly install?: string };
-  /** `signedOut`: the server ended the session, for this reason. */
-  answer(method: string, path: string, body: Body): NativeReply | Promise<NativeReply>;
+  /** `lang`: what the page speaks. `signedOut`: the server ended the session, for this reason. */
+  answer(
+    method: string,
+    path: string,
+    body: Body,
+    lang: string,
+  ): NativeReply | Promise<NativeReply>;
 }
 export type NativeReply =
   { readonly status?: number; readonly body: Body; readonly signedOut?: string } | 'offline';
@@ -233,8 +238,10 @@ export type NativeReply =
 /** Gives the app of `tvApp` its account part. Android's own window for Google opens and stays open. */
 export async function nativePart(page: Page, device: string, native: NativePart): Promise<void> {
   await page.exposeFunction('__accountAbout', () => native.about());
-  await page.exposeFunction('__accountAnswer', (method: string, path: string, body: Body) =>
-    native.answer(method, path, body),
+  await page.exposeFunction(
+    '__accountAnswer',
+    (method: string, path: string, body: Body, lang: string) =>
+      native.answer(method, path, body, lang),
   );
   await page.addInitScript((kind) => {
     type Listener = (e: { data: string }) => void;
@@ -249,6 +256,7 @@ export async function nativePart(page: Page, device: string, native: NativePart)
         method: string,
         path: string,
         body: object,
+        lang: string,
       ): Promise<{ status?: number; body: object; signedOut?: string } | 'offline'>;
     };
     const app = win.MotionPlayNative;
@@ -270,6 +278,7 @@ export async function nativePart(page: Page, device: string, native: NativePart)
         method: string;
         path: string;
         body?: object;
+        lang: string;
       };
       if (m.t !== 'account') return post(raw);
       if (m.do === 'hello')
@@ -286,7 +295,7 @@ export async function nativePart(page: Page, device: string, native: NativePart)
       else if (m.do === 'google') google = m.id;
       else if (m.do === 'cancel' && m.id === google) tell({ id: m.id, problem: 'cancelled' });
       else if (m.do === 'call')
-        void win.__accountAnswer(m.method, m.path, m.body ?? {}).then((r) => {
+        void win.__accountAnswer(m.method, m.path, m.body ?? {}, m.lang).then((r) => {
           if (r === 'offline') return tell({ id: m.id, problem: 'offline' });
           if (r.signedOut !== undefined) tell({ state: 'signedOut', why: r.signedOut });
           tell({ id: m.id, status: r.status ?? 200, body: r.body });

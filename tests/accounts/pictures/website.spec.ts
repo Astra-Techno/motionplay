@@ -20,6 +20,8 @@ for (const size of [PHONE, WIDE, TABLET, TV_BROWSER, DESKTOP])
           ? page.route('**/api/v1/**', (r) => r.abort('internetdisconnected'))
           : page.unroute('**/api/v1/**');
 
+      await page.goto(at('/privacy/'));
+      await shot('privacy-page');
       await page.goto(at('/account/'));
       await expect(the('google')).toBeVisible();
       await shot('sign-in');
@@ -40,7 +42,8 @@ for (const size of [PHONE, WIDE, TABLET, TV_BROWSER, DESKTOP])
       await shot('otp');
       let said = '';
       for (let i = 0; i < 6; i++) {
-        await code.fill(anotherCode(right));
+        // Other digits each time: the same wrong ones again are not sent by themselves, and cost no try.
+        await code.fill(anotherCode(right, i));
         // Each answer says another number of tries, and the last one that there are none.
         await expect(fault).not.toHaveText(said || '-');
         said = await fault.innerText();

@@ -14,6 +14,12 @@ for (const size of [PHONE, WIDE, TABLET, TV_BROWSER, DESKTOP])
     const main = page.locator('main');
     const save = main.getByRole('button', { name: 'Save' }).first();
 
+    /** Closed, a part is not looked at: here with every part of the page opened. */
+    const opened = async (name: string): Promise<void> => {
+      await main.evaluate((m) => m.querySelectorAll('details').forEach((x) => (x.open = true)));
+      await shot(`${name}-opened`);
+    };
+
     await page.goto(`${SITE}/admin/`);
     await shot('sign-in');
     await deskSignIn(page, owner);
@@ -36,6 +42,7 @@ for (const size of [PHONE, WIDE, TABLET, TV_BROWSER, DESKTOP])
       await main.locator('table a[href*="p=customer"]').first().click();
       await expect(main).toContainText('@example.test');
       await shot('customer');
+      await opened('customer');
     } else {
       // Left out only as long as there is no such page at all.
       const there = await page.request.get(`${SITE}/admin/?p=customers`);
@@ -64,6 +71,7 @@ for (const size of [PHONE, WIDE, TABLET, TV_BROWSER, DESKTOP])
     await main.locator('.who a').first().click();
     await expect(page.locator('[name=badge]')).toBeVisible();
     await shot('cohort');
+    await opened('cohort');
 
     expect(await deskOpen(page, 'App settings')).toBe(true);
     await shot('app-settings');
@@ -83,6 +91,7 @@ for (const size of [PHONE, WIDE, TABLET, TV_BROWSER, DESKTOP])
     expect(await deskOpen(page, 'Figures')).toBe(true);
     await expect(page.locator('.invented')).toBeVisible();
     await shot('figures');
+    await opened('figures');
 
     expect(await deskOpen(page, 'Activity log')).toBe(true);
     await shot('activity-log');

@@ -53,8 +53,9 @@ export async function codeFor(address: string): Promise<string> {
   }
   throw new Error(`No new code came to ${address}`);
 }
-/** Six digits that are not these. */
-export const anotherCode = (code: string): string => (code === '000000' ? '111111' : '000000');
+/** Six digits that are not these; another `nth`, other digits. */
+export const anotherCode = (code: string, nth = 0): string =>
+  Array.from({ length: 10 }, (_, d) => String(d).repeat(6)).filter((c) => c !== code)[nth]!;
 
 type Command = 'expire' | 'suspend' | 'restore' | 'left' | 'owner' | 'show' | 'unlimit';
 export function tool<T = unknown>(command: Command, address = ''): T {
