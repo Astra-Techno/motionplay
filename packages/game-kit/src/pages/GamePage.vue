@@ -896,7 +896,8 @@ async function startCamera(): Promise<void> {
   c.subscribeCameraStatus((s) => onCameraStatus(c, s));
   c.subscribe((frame) => {
     playerId = frame.playerId ?? playerId;
-    runtime?.setPlayer(playerId);
+    // The model sometimes sees a body in the test camera's picture: not the made-up player's.
+    if (!scripted) runtime?.setPlayer(playerId);
     setHint(scripted?.hint ?? frame.state.hint);
     readyProgress.value = frame.state.readyProgress;
     runWarmUp(frame.state);
