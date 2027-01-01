@@ -233,9 +233,10 @@ const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/;
 export function accountsOrigin(json: string): string {
   try {
     const { api } = JSON.parse(json) as { api?: unknown };
-    return typeof api === 'string' && (api.startsWith('https://') || LOCAL.test(api))
-      ? new URL(api).origin
-      : '';
+    if (typeof api !== 'string' || !(api.startsWith('https://') || LOCAL.test(api))) return '';
+    const url = new URL(api);
+    // A host may hold "*" or ";" as far as URL knows; in the policy they would mean something.
+    return /^[a-z0-9.-]+$/.test(url.hostname) ? url.origin : '';
   } catch {
     return '';
   }

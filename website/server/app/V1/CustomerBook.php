@@ -293,10 +293,10 @@ final class CustomerBook
     {
         $why = self::why($why);
         $customer = self::row($id);
-        $d = Db::row('SELECT * FROM customer_devices WHERE public_id = ? AND customer_id = ? AND revoked_at IS NULL', [$device, $id])
-            ?? throw new Refused(404, 'This customer has no such device. Maybe it was removed already.');
-        Db::together(static function () use ($d, $customer, $why, $by): void {
-            Customers::dropDevice($d, ' by our team');
+        $none = new Refused(404, 'This customer has no such device. Maybe it was removed already.');
+        $d = Db::row('SELECT * FROM customer_devices WHERE public_id = ? AND customer_id = ? AND revoked_at IS NULL', [$device, $id]) ?? throw $none;
+        Db::together(static function () use ($d, $customer, $why, $by, $none): void {
+            Customers::dropDevice($d, ' by our team') || throw $none;
             // Not its name: people call a device "Anu's TV".
             Audit::add($by, 'removed a customer\'s device', 'customer ' . $customer['public_id'], "{$d['kind']}: $why");
         });

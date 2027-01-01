@@ -134,6 +134,18 @@ describe('the account server in the CSP', () => {
     ])
       expect(accountsOrigin(JSON.stringify({ api: bad }))).toBe('');
   });
+  it('has a plain name: nothing in it means anything in the policy', () => {
+    for (const bad of [
+      'https://*',
+      'https://*.evil.example/v1',
+      'https://a;script-src/v1',
+      'https://a,b/v1',
+    ])
+      expect(accountsOrigin(JSON.stringify({ api: bad }))).toBe('');
+    expect(accountsOrigin('{"api":"https://accounts.example.test:8443/v1"}')).toBe(
+      'https://accounts.example.test:8443',
+    );
+  });
   it('is the one a test build was made with, and only there', async () => {
     const policy = async (webDist: string): Promise<string> => {
       const { createServer } = await import('../../apps/server/src/index');
