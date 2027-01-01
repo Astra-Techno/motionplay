@@ -39,6 +39,7 @@ describe('smart-TV detection', () => {
     'Mozilla/5.0 (Linux; Android 9; AFTMM) AppleWebKit/537.36 (KHTML, like Gecko) Silk/120.0 like Chrome/120.0 Safari/537.36',
     'Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/6.0 TV Safari/537.36',
     'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0 Safari/537.36 WebAppManager',
+    'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.6834.207 Safari/537.36 WebAppManager',
     'Mozilla/5.0 (Linux; Android 9; MIBOX4) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0 Safari/537.36',
     'Mozilla/5.0 (Linux; Android 10; Android TV) AppleWebKit/537.36 Chrome/110.0 Safari/537.36',
     'Mozilla/5.0 (Linux; Android 9; TV) AppleWebKit/537.36 Chrome/110.0 Safari/537.36',

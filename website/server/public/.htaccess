@@ -1,6 +1,8 @@
 # Rules for Apache and LiteSpeed, which nearly all shared hostings use. For nginx see README.md.
 
 Options -Indexes
+# The built page wins over an index.php the hosting or an older website left behind.
+DirectoryIndex index.html index.php
 AddDefaultCharset utf-8
 ErrorDocument 404 /404.html
 
