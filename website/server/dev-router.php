@@ -13,7 +13,7 @@ if (preg_match('#^http://((?:localhost|127\.0\.0\.1):\d+)(?:/|$)#', $from, $m)) 
 }
 
 $path = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-if (preg_match('#^/api(/|$)#', $path)) {
+if (preg_match('#^/(api(/|$)|v1/)#', $path)) {
     require __DIR__ . '/public/api/index.php';
     return true;
 }

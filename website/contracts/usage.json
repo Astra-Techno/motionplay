@@ -1,0 +1,16 @@
+{
+  "about": "What a device may send about its use, after its people agreed. Anything that is not in this list is refused. Never pictures, sound, body points, names or places.",
+  "types": {
+    "app_opened": { "game": false, "data": {} },
+    "game_started": { "game": true, "data": { "difficulty": ["easy", "normal", "hard"], "input": ["camera", "phone", "keyboard"] } },
+    "game_completed": { "game": true, "data": { "seconds": [0, 7200], "difficulty": ["easy", "normal", "hard"] } },
+    "game_left": { "game": true, "data": { "seconds": [0, 7200], "difficulty": ["easy", "normal", "hard"] } },
+    "game_loaded": { "game": true, "data": { "ms": [0, 120000] } },
+    "camera_ok": { "game": true, "data": { "input": ["camera", "phone"], "ms": [0, 120000] } },
+    "camera_failed": { "game": true, "data": { "input": ["camera", "phone"], "why": ["permission_denied", "no_camera", "insecure_context", "connection_failed", "model_load_failed", "tracking_failed", "unknown"] } },
+    "tracking_lost": { "game": true, "data": { "times": [1, 1000] } },
+    "performance": { "game": true, "data": { "fps": [0, 240], "readings": [0, 240], "modelMs": [0, 5000], "tier": ["high", "medium", "low", "lite"] } },
+    "app_error": { "game": false, "data": { "where": ["game", "stage", "page", "sync"], "code": "word" } }
+  },
+  "limits": { "batch": 50, "bytes": 24000, "oldestDays": 14, "queue": 400 }
+}

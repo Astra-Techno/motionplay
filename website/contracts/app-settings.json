@@ -1,0 +1,15 @@
+{
+  "about": "The app's remote settings (docs/account-growth-platform/REMOTE_CONFIGURATION.md). `locked`: cannot be switched on in this release.",
+  "settings": {
+    "registration_enabled": { "type": "boolean", "default": true },
+    "login_required": { "type": "boolean", "default": false },
+    "guest_play_enabled": { "type": "boolean", "default": true },
+    "subscription_enabled": { "type": "boolean", "default": false, "locked": true },
+    "payment_enabled": { "type": "boolean", "default": false, "locked": true },
+    "all_games_free": { "type": "boolean", "default": true },
+    "maintenance_mode": { "type": "boolean", "default": false },
+    "commercial_license_required": { "type": "boolean", "default": false },
+    "minimum_app_version": { "type": "version", "default": null },
+    "analytics_enabled": { "type": "boolean", "default": true }
+  }
+}

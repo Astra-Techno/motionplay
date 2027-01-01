@@ -1,0 +1,104 @@
+# API contracts
+
+The account server is the PHP server in `website/server`. Its part for players answers under `/api/v1/...` on the website's own address, and under `/v1/...` on an address of its own (`https://api.movenwow.com/v1`). Code: `website/server/app/V1/`. The older endpoints (`/api/enquiries`, `/api/settings`, `/api/top10`, `/api/app`) are unchanged.
+
+Everything answers `503 {"ok":false,"error":"accounts_off"}` until `accounts.on` is set in the private `config.php`.
+
+## How every request looks
+
+| Header | Who | What |
+| --- | --- | --- |
+| `X-Client` | all | `web` (a browser page) or `app` (the native part of the Android app). Needed for every change. |
+| `X-Install` | all | A random UUID that the installation made for itself. Needed to sign in and to sync. The server keeps a one-way code of it. |
+| `X-App-Version` | app | `1.4`. Left out by test builds: they count as new enough. |
+| `X-Device` | all | One of `website/contracts/devices.json`. |
+| `X-Lang` | all | `en` or `ta` |
+| `Authorization: Bearer <access>` | app | The short access token |
+| cookies `__Host-player-a`, `__Host-player-r` | web | The same two tokens, HttpOnly; no script reads them |
+| `X-HTTP-Method-Override: PATCH` or `DELETE` | all | Our clients send these two as `POST` with this header, because shared hostings often refuse them. |
+
+Bodies are JSON (`Content-Type: application/json`). Times are UTC, `2027-01-01T10:00:00Z`. Ids are UUIDs.
+
+Answers: `{"ok":true, ...}`, or `{"ok":false,"error":"<code>","fields":{"name":"required|invalid|too_long"},"retryAfter":60, ...}`. Codes that any endpoint can give: `401 sign_in`, `403 suspended`, `403 other_site`, `403 https_only`, `400 install_missing`, `400 not_json`, `413 too_large`, `415 json_only`, `422 invalid` (with `fields`), `429 rate_limited` (with `retryAfter`), `404 not_found`, `405 method`, `503 unavailable`, `503 accounts_off`.
+
+Lists: `?page=1&per=50` gives `{"items":[...],"page":1,"per":50,"total":120}`.
+
+**Tokens.** A browser never sees a token in an answer. The app's native part gets `"tokens":{"access","accessEndsIn","refresh","refreshEndsIn"}` and takes them out before the page inside the app sees the answer. How they rotate: [SESSION_SECURITY.md](SESSION_SECURITY.md).
+
+## Signing in
+
+| | |
+| --- | --- |
+| `POST /auth/email/request` `{email, lang, link?}` | `{challenge, email, expiresIn, resendIn, digits:6}`. The same answer whether the address has an account or not. `503 mail_failed`, `503 mail_off`, `503 maintenance`. |
+| `POST /auth/email/verify` `{challenge, code, device?, campaign?}` | the **session answer**. `422 code_wrong` `{left}`, `410 code_expired`, `410 code_used`, `429 too_many_tries`, `403 suspended`, `403 registration_closed`. Only the installation that asked can finish. |
+| `POST /auth/google/start` `{}` (app) | `{nonce, expiresIn}`: once, for this installation |
+| `POST /auth/google` `{idToken, device?, campaign?}` (app) | the session answer. `401 google_refused`. `409 prove_email` `{email, link}`: this address has to be proved with a code first; send `link` along with `/auth/email/request`. |
+| `GET /auth/google/web?return=<address>&install=<uuid>&lang=` | sends the browser to Google (state, nonce, PKCE). `return` has to be an address of our own. |
+| `GET /auth/google/callback` | Google comes back here; then to `return` with `#signin=ok`, `#signin=refused`, `#signin=cancelled`, `#signin=closed`, `#signin=suspended` or `#signin=prove_email&email=..&link=..` |
+| `POST /auth/refresh` `{refresh?}` | app: `{tokens}`; web: new cookies. `401 signed_out` `{why}`: `gone`, `old`, `out`, `all`, `device`, `reused`, `suspended`, `deleted`, `again` |
+| `POST /auth/logout` `{refresh?}` | this device |
+| `POST /auth/logout-all` `{keepThis?}` | every device |
+
+Session answer: `{isNew, customer, tokens?}`. `customer` as in `GET /account`.
+
+`device` is `{name, os}`, for example `{"name":"Sony BRAVIA","os":"Android 12"}`.
+
+## Account
+
+| | |
+| --- | --- |
+| `GET /account` | `{customer:{id,email,name,picture,lang,country,marketing,analytics,createdAt,lastLoginAt,status,providers:["email","google"],plan:{code,name},badges:["Founding Member"]}, device:{id}}`. `marketing` and `analytics` are `null` until asked. |
+| `PATCH /account` `{name?,lang?,country?,marketing?,analytics?,picture?:null}` | as GET |
+| `GET /account/devices` | `items:[{id,name,kind,os,version,firstSeenAt,lastSeenAt,current,signedIn}]` |
+| `PATCH /account/devices/{id}` `{name}` | `{device}` |
+| `DELETE /account/devices/{id}` | signs that device out and takes it off the list |
+| `GET /account/history` | the last 50 security events `items:[{what,words,at}]` |
+| `GET /account/export` | everything kept about this customer |
+| `POST /account/delete/request` | sends a code to the account's address: as `/auth/email/request` |
+| `DELETE /account` `{challenge, code}` | `{deleted:true}`. Gone at once: see [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md). |
+
+## Players of the family
+
+| | |
+| --- | --- |
+| `GET /profiles` | `items:[player]`, `most` (0: no limit), `avatars` |
+| `POST /profiles` `{id?,name,avatar,ageGroup?,lang?,difficulty?,access?}` | `201 {player}`. The same `id` twice is the same player. `409 too_many_players`. |
+| `PATCH /profiles/{id}` | `{player}` |
+| `DELETE /profiles/{id}` | `{deleted:true}`: with its progress; rounds stay in the account's history without the player |
+
+`player`: `{id,name,avatar,ageGroup,lang,difficulty,access:{seated,lessFlash,lessMotion,bigText},createdAt}`. `ageGroup`: `under8`, `8to12`, `13to17`, `adult` or `null`. `difficulty`: `easy`, `normal`, `hard` or `null`. Avatars: `fox`, `tiger`, `elephant`, `peacock`, `robot`, `rocket`, `star`, `kite`, `lotus`, `owl`, `turtle`, `dragon`.
+
+## Games and access
+
+| | |
+| --- | --- |
+| `GET /config` (open) | `{version, settings:{...}, signIn:{email:bool, googleWeb:bool, googleApp:bool}, offlineDays, serverTime}`. `settings` as in `website/contracts/app-settings.json`. |
+| `GET /games` (open) | `{version, items:[{id,name,slug,about:{en,ta},category,enabled,access,early,promoUntil,minVersion,order,devices,status,createdAt,updatedAt}]}` |
+| `GET /plans` (open) | the active plans: `items:[{code,name,kind,price:0,billingRequired:false}]` |
+| `GET /entitlements` (open; more when signed in) | `{version, plan, games:{<id>:decision}, features:{<name>:decision}, document}` |
+
+`decision`: `{allowed, code, detail, text, until?}`; codes, details and texts are in `website/contracts/access.json`. `document` is the signed offline document ([OFFLINE_ACCESS.md](OFFLINE_ACCESS.md)) or `null`.
+
+`version` of config, games and entitlements is a short text that changes whenever something in it changes.
+
+## Progress
+
+| | |
+| --- | --- |
+| `GET /progress?profile=<id>` | `{items:[{game,version,data,updatedAt}], achievements:[{game,code,at}]}` |
+| `POST /progress/sync` `{profile, items:[{game,data}], achievements:[{game,code,at}]}` | the same shape, joined. Joining rules and shared cases: `website/contracts/progress.json`. Sending the same thing again changes nothing. |
+| `POST /game-sessions` `{items:[{id,game,profile?,startedAt,endedAt,seconds,score?,result,difficulty?}]}` | `{kept, twice, refused:[{id,why}]}`. At most 50. |
+| `GET /game-sessions` | the customer's own history, a page |
+
+## Usage and announcements
+
+| | |
+| --- | --- |
+| `POST /analytics/batch` `{consent:true, items:[{id,type,at,game?,data?,child?}]}` (open) | `{kept, twice, refused:[{id,why}]}`. Allowed types and fields: `website/contracts/usage.json`. With `child:true` nothing that points to an account or a device is kept. `403 analytics_off`, `403 no_consent`. |
+| `GET /announcements` (open) | `items:[{id,kind,title,words,critical,startsAt,endsAt}]` in the caller's language, already chosen for it |
+
+## Administration
+
+For the team: the dashboard's own session (cookie), its form token in `X-Form-Token`, the role, and the second step. Players' sessions never open these. The dashboard's pages and these endpoints use the same functions.
+
+`GET /admin/customers`, `GET|PATCH /admin/customers/{id}`, `GET /admin/games`, `PATCH /admin/games/{id}`, `GET /admin/plans`, `GET /admin/analytics?from=&to=`, `GET|PATCH /admin/settings`, `GET /admin/audit-logs`.

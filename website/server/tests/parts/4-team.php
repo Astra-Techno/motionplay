@@ -288,7 +288,10 @@ same([1, 1], [$gone['enquiries'], $gone['spam']], 'old ones and spam are deleted
 same([1, 1, 0, 0], array_map(static fn($i) => $rows('enquiries', 'id = ?', [$i]), $ids), 'customers and those with a date ahead stay');
 
 part('Steps back');
-same('003_quick_enquiry.sql', Migrations::back(), 'the newest step back');
+while (max(Migrations::done()) > 3) {
+    ok(Migrations::back() !== null, 'the newest step back');
+}
+same('003_quick_enquiry.sql', Migrations::back(), 'down to an old one');
 same('002_demos_quotations.sql', Migrations::back(), 'and the one before');
 $owner->get('/admin/?p=leads');
 ok(str_contains($owner->body, 'The database needs a step'), 'the dashboard says what is missing');

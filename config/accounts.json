@@ -1,0 +1,6 @@
+{
+  "about": "Public addresses and keys of the account server. Empty api: accounts are off and the app is as it was before. Nothing secret belongs here.",
+  "api": "",
+  "googleWebClientId": "",
+  "offlineKeys": {}
+}

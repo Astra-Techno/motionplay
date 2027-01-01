@@ -1,0 +1,20 @@
+{
+  "about": "One document for each player and game. Joining two documents gives the same result in any order and any number of times, so nothing is overwritten and nothing counts twice. `cases` are played by PHP and TypeScript.",
+  "parts": {
+    "best": "name -> number. The higher one stays.",
+    "low": "name -> number. The lower one stays (a time).",
+    "set": "name -> list of short words, such as beaten rivals. Joined, sorted, each once.",
+    "count": "name -> { installation -> number }. Each installation counts its own; the higher of two readings of the same installation stays. The total is the sum.",
+    "prefs": "name -> { v: text, number or true/false, at: time }. The newer one stays; at the same time the one whose JSON text sorts higher."
+  },
+  "limits": { "names": 60, "nameLength": 40, "setLength": 200, "wordLength": 40, "bytes": 24000 },
+  "cases": [
+    { "what": "an empty one changes nothing", "a": {}, "b": { "best": { "score": 12 } }, "joined": { "best": { "score": 12 } } },
+    { "what": "the better score stays", "a": { "best": { "score": 40, "combo": 3 } }, "b": { "best": { "score": 12, "rally": 9 } }, "joined": { "best": { "combo": 3, "rally": 9, "score": 40 } } },
+    { "what": "the shorter time stays", "a": { "low": { "lap": 31.5 } }, "b": { "low": { "lap": 29 } }, "joined": { "low": { "lap": 29 } } },
+    { "what": "lists join, each word once", "a": { "set": { "beaten": ["rex", "bolt"] } }, "b": { "set": { "beaten": ["bolt", "ace"] } }, "joined": { "set": { "beaten": ["ace", "bolt", "rex"] } } },
+    { "what": "counts of two devices add up, one device counts once", "a": { "count": { "xp": { "tv": 300, "phone": 20 } } }, "b": { "count": { "xp": { "tv": 250, "phone": 90 } } }, "joined": { "count": { "xp": { "phone": 90, "tv": 300 } } } },
+    { "what": "the newer choice stays", "a": { "prefs": { "runner": { "v": "man", "at": "2027-01-02T10:00:00Z" } } }, "b": { "prefs": { "runner": { "v": "woman", "at": "2027-01-03T10:00:00Z" } } }, "joined": { "prefs": { "runner": { "v": "woman", "at": "2027-01-03T10:00:00Z" } } } },
+    { "what": "two choices at the same time: the same one wins everywhere", "a": { "prefs": { "pace": { "v": "slow", "at": "2027-01-02T10:00:00Z" } } }, "b": { "prefs": { "pace": { "v": "fast", "at": "2027-01-02T10:00:00Z" } } }, "joined": { "prefs": { "pace": { "v": "slow", "at": "2027-01-02T10:00:00Z" } } } }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "codes": ["allowed", "denied", "disabled", "update_required", "sign_in_required", "subscription_required", "licence_expired", "device_unsupported"],
+  "details": {
+    "free_for_all": { "code": "allowed", "en": "All games are free to play.", "ta": "எல்லா விளையாட்டுகளும் இலவசம்." },
+    "free_game": { "code": "allowed", "en": "This game is free.", "ta": "இந்த விளையாட்டு இலவசம்." },
+    "granted": { "code": "allowed", "en": "You were given this.", "ta": "இது உங்களுக்கு வழங்கப்பட்டது." },
+    "promotion": { "code": "allowed", "en": "Free for a while.", "ta": "சிறிது காலத்திற்கு இலவசம்." },
+    "in_plan": { "code": "allowed", "en": "It is part of your plan.", "ta": "இது உங்கள் திட்டத்தில் உள்ளது." },
+    "licensed": { "code": "allowed", "en": "Your commercial licence covers this.", "ta": "உங்கள் வணிக உரிமம் இதை அனுமதிக்கிறது." },
+    "not_enforced": { "code": "allowed", "en": "No licence is asked for at the moment. This gives no commercial rights.", "ta": "இப்போது உரிமம் கேட்கப்படவில்லை. இது வணிக உரிமை அல்ல." },
+    "app_too_old": { "code": "update_required", "en": "Please update the app to go on.", "ta": "தொடர செயலியைப் புதுப்பிக்கவும்." },
+    "game_needs_update": { "code": "update_required", "en": "This game needs a newer version of the app.", "ta": "இந்த விளையாட்டுக்குப் புதிய செயலி தேவை." },
+    "account_suspended": { "code": "denied", "en": "This account is paused. Please contact us.", "ta": "இந்தக் கணக்கு நிறுத்தி வைக்கப்பட்டுள்ளது. எங்களைத் தொடர்பு கொள்ளவும்." },
+    "device_revoked": { "code": "denied", "en": "This device was signed out. Sign in again.", "ta": "இந்தச் சாதனம் வெளியேற்றப்பட்டது. மீண்டும் உள்நுழையவும்." },
+    "early_access": { "code": "denied", "en": "This game is open to early testers only.", "ta": "இந்த விளையாட்டு முன்னோட்டச் சோதனையாளர்களுக்கு மட்டும்." },
+    "unknown_game": { "code": "disabled", "en": "This game is not available.", "ta": "இந்த விளையாட்டு கிடைக்கவில்லை." },
+    "switched_off": { "code": "disabled", "en": "This game is resting at the moment.", "ta": "இந்த விளையாட்டு இப்போது ஓய்வில் உள்ளது." },
+    "wrong_device": { "code": "device_unsupported", "en": "This game does not run on this device.", "ta": "இந்த விளையாட்டு இந்தச் சாதனத்தில் இயங்காது." },
+    "sign_in": { "code": "sign_in_required", "en": "Sign in to play. It is free.", "ta": "விளையாட உள்நுழையவும். இது இலவசம்." },
+    "premium_sign_in": { "code": "sign_in_required", "en": "Sign in to see whether you have this game.", "ta": "இந்த விளையாட்டு உங்களிடம் உள்ளதா என அறிய உள்நுழையவும்." },
+    "needs_plan": { "code": "subscription_required", "en": "This game is not part of your plan.", "ta": "இந்த விளையாட்டு உங்கள் திட்டத்தில் இல்லை." },
+    "needs_licence": { "code": "denied", "en": "Commercial use needs a licence.", "ta": "வணிகப் பயன்பாட்டிற்கு உரிமம் தேவை." },
+    "licence_over": { "code": "licence_expired", "en": "The commercial licence has run out.", "ta": "வணிக உரிமம் முடிந்துவிட்டது." }
+  }
+}
