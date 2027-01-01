@@ -1,0 +1,13 @@
+{
+  "id": "com.astratechno.motionplay",
+  "title": "MotionPlay",
+  "type": "web",
+  "main": "index.html",
+  "icon": "icon.png",
+  "largeIcon": "large-icon.png",
+  "vendor": "Astra Techno",
+  "version": "0.1.0",
+  "resolution": "1920x1080",
+  "requiredACG": [],
+  "appDescription": "Motion-controlled games with your phone camera"
+}
