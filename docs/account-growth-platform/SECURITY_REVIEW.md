@@ -117,6 +117,6 @@ Accepted or to be decided by the owner; none of them stops the release in this r
 - **Real LiteSpeed or Apache:** the rules of `.htaccess` were read, and the patterns tried on file names, but no such server ran. After uploading, open `/.env`, `/find.php`, `/site-private/`, `/site-private/config.php` and `/api/v1/config`; the first four have to be refused. Check there that `Authorization` reaches PHP.
 - **Real Android Keystore:** the vault was read only. The session's rules, the requests and the parts without Android ran on a computer (38 tests, with javac and JUnit, not with Gradle).
 - **Real browsers over https:** the whole path runs in Chromium on GitHub, but over http on one computer. Cookies with `__Host-`, `Secure` and `SameSite` were checked as headers.
-- **MySQL and PHP 8.2:** not installed here, but GitHub runs the whole server suite, with the checks of both parts, on MySQL 5.7 and 8.0, MariaDB 10.3 and PHP 8.2.
+- **MySQL and PHP 8.2:** not installed here, but GitHub runs the whole server suite on MySQL 5.7 and 8.0, MariaDB 10.3 and PHP 8.2. The checks of the second part have not run there yet.
 - **Timing** was measured on one computer with few requests. It shows no gross difference, not that there is none.
 - The packages from outside were searched for known holes only with `npm audit`, in the first audit: `ws` 8.23.0 of the room server has one of high severity, which was there before this work (KNOWN_LIMITATIONS.md). Those of Gradle were not searched.

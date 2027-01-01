@@ -28,6 +28,13 @@ final class Limit
         return max(1, (int) Db::pdo()->lastInsertId());
     }
 
+    /** How many there are by now, without counting this look. */
+    public static function soFar(string $what, string $who, int $seconds): int
+    {
+        $from = time() - time() % $seconds;
+        return (int) Db::value('SELECT hits FROM limits WHERE bucket = ?', [Config::sign('limit', $what . '|' . $from . '|' . $who)]);
+    }
+
     /** Forgets it, for example after a right password. */
     public static function clear(string $what, string $who, int $seconds): void
     {

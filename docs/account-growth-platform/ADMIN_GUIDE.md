@@ -22,6 +22,8 @@ Before you tell anybody about accounts:
 
 Then, each week: a look at Figures (camera and errors first), and the activity log for anything you do not recognise.
 
+When the server itself notes an error, the owners get a mail, at most one a day, and the first page says how many there were. What it was stands in the hosting's error log, in lines that begin with `[site]`.
+
 ## Who can do what
 
 | | Owner | Manager | Team member |
@@ -33,7 +35,7 @@ Then, each week: a look at Figures (camera and errors first), and the activity l
 | Announcements | yes | no | no |
 | Activity log | yes | no | no |
 
-All of these pages except the activity log need the second step. Somebody without the role does not see the line in the menu, and is refused when they type the address.
+All of these pages need the second step. The activity log needs it as soon as you have set it up. Somebody without the role does not see the line in the menu, and is refused when they type the address.
 
 Every change is in the activity log: who, when, what, and the reason. It keeps customer numbers, not names.
 

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Site;
 
-/** Nothing is kept longer than the privacy page says. Runs by itself, and by bin/tidy.php. */
+/** Nothing is kept longer than the privacy page says. Runs by itself, and by bin/tidy.php. It also tells the owners of errors. */
 final class Retention
 {
     /** Now and then, after an answer has gone out. */
@@ -17,6 +17,7 @@ final class Retention
     /** @return array<string,int> what was deleted */
     public static function run(): array
     {
+        Log::tell();
         $out = [];
         $months = (int) Settings::get('leads.keepMonths');
         if ($months > 0) {

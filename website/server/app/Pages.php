@@ -111,6 +111,9 @@ final class Pages
         if (Config::get('allow_http') && !preg_match('/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/iD', (string) ($_SERVER['HTTP_HOST'] ?? ''))) {
             $out[] = ['allow_http is on in config.php. It is only for your own computer: here it lets sign-ins travel openly. Set it to false.', ''];
         }
+        if (($n = Log::today()) > 0) {
+            $out[] = [($n === 1 ? 'An error was' : "$n errors were") . ' written down on the server today. The hosting\'s error log says what it was: lines that begin with [site].', ''];
+        }
         if (!Config::get('accounts.two_step', true)) {
             $out[] = ['two_step is off in config.php: a password alone opens the customers\' data. Set it to true.', ''];
         }

@@ -17,7 +17,7 @@ The two switches are apart. You can do steps 1 to 8 and nobody sees anything.
 
 - The website with its dashboard is online and has https. If not: `website/server/README.md`, parts 1 and 2, first.
 - PHP 8.2 or newer with `pdo_mysql`, `mbstring`, `openssl` and `curl`. MySQL 5.7 or MariaDB 10.3, or newer.
-- The security review, the browser tests and the merge are done. See GAPS and TEST_REPORT.
+- The security review, the browser tests and the merge are done. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), the top, and TEST_REPORT.md.
 - A lawyer has read the privacy policy and the terms (questions in PRIVACY_AND_SECURITY.md).
 
 ## 1. Choose the address
@@ -33,6 +33,8 @@ If the games also run in a browser, their address has to end in `movenwow.com`, 
 1. phpMyAdmin, your database, Export, "Quick", SQL. Keep the file on your own computer.
 2. Download the public folder and `site-private`, with `config.php`.
 3. In the panel, turn on the daily backup if there is one.
+
+Try putting the copy back once, into a second, empty database: phpMyAdmin, Import. On our own computer this gave the same 42 tables with the same content; on a hosting it has not been tried.
 
 Keep all of it until everything has run well for some weeks. It holds customers' data: nobody else gets it.
 
@@ -68,7 +70,7 @@ The same values can stand in a file `.env` beside it (`.env.example`).
 
 ## 7. Mail, Google, offline key
 
-1. **Mail:** EMAIL_OTP_SETUP.md. Without it nobody can sign in. Go on only when Gmail shows PASS three times. Decide whether the sender is `hello@` or `no-reply@`.
+1. **Mail:** EMAIL_OTP_SETUP.md. Without it nobody can sign in. Go on only when Gmail shows PASS three times. The sender is `hello@movenwow.com`.
 2. **Google:** GOOGLE_SIGNIN_SETUP.md. Can also come later; then there is no Google button. The fingerprints for the Android app are in its step 4.
 3. **Offline key:** OFFLINE_ACCESS.md. **Can wait.** While all games are free, everybody can play offline without it.
 
@@ -124,7 +126,7 @@ Wait some days before the app.
 
 - Dashboard, E-mails: has anything failed?
 - Dashboard, Figures: new accounts. Usage figures count only people who said yes.
-- The error log, once a day.
+- The first page of the dashboard, once a day: it says how many errors the server noted. The owners also get one mail on a day with errors. What it was stands in the hosting's error log.
 - A large event on one Wi-Fi: raise `perNetworkHour` for that day.
 
 ## The way back
@@ -136,7 +138,7 @@ The gentlest first. People can play in each case.
 | A setting was wrong | Dashboard, App settings, "Back to this one" | nothing |
 | Accounts make trouble | `'on' => false` in `config.php` | nothing. The website hides them, the app lets everybody play |
 | The app makes trouble | Empty `api`, and the test line back, then build | nothing. Android takes the new build like an update |
-| The server makes trouble | Put back the two folders of step 2 | nothing. Leave the tables as they are (read in the code, not tried) |
+| The server makes trouble | Put back the two folders of step 2 | nothing. Leave the tables as they are: the server from before runs on them (tried on one computer: dashboard, settings and a new enquiry) |
 | Everything has to go | `php bin/tables.php back`, four times (007, 006, 005, 004), while the **new** `site-private` is still there | **all accounts, players and progress** |
 | The database is broken | Import the copy of step 2 | everything since then. Accounts that were deleted since are there again and must be deleted once more: see `customer_deletions` |
 
@@ -146,6 +148,6 @@ Export enquiries that came after the copy before you import it.
 
 - No program runs all the time. Waiting mails and figures depend on the cron job, or on visitors without it.
 - Many hostings limit mails for each hour. Each sign-in by e-mail is one mail.
-- Errors are only in the hosting's log; nobody is told.
+- Errors are in the hosting's log. The server counts them and mails the owners once a day, by the cron job. If the database itself is away it can tell nobody: a free service that opens `/api/v1/config` every few minutes would notice.
 - nginx does not read `.htaccess`. The rules for it are in `website/server/README.md`; they were never tried.
 - The meeting point of phone and screen (`apps/server`, Node.js) does not run there. It stays where it is.
