@@ -121,7 +121,7 @@ export const en = {
   'studio.noEnd': 'No time limit',
   'studio.still': 'Your time stands still',
   'studio.lastRound': 'Last round',
-  'studio.lastRoundLong': 'Your time is up. Finish this round in peace.',
+  'studio.lastRoundLong': 'Your time is up. Enjoy the end of this round.',
   'studio.next': 'Next: {name}',
   'studio.nextNobody': 'Next: the next player',
   'studio.welcome': 'Welcome!',

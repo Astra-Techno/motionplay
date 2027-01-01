@@ -69,15 +69,17 @@ const nextLine = computed(() => {
 const playing = computed(() => props.phase === 'playing' || props.phase === 'countdown');
 const say = computed(() => {
   const now = v.value;
+  if (now.stopped !== 'no' || now.stage === 'welcome') return '';
   if (now.stage === 'idle') {
     return nextLine.value || t('studio.ask');
   }
-  if (now.stage === 'welcome' || now.stage === 'choose') return now.greeting;
+  if (now.stage === 'choose') return now.greeting;
   if (now.stage === 'done') return nextLine.value;
   if (now.crowded && playing.value) return t('studio.standBack');
   if (now.closing) return t(playing.value ? 'studio.lastRoundLong' : 'studio.lastRound');
   if (playing.value) return '';
   if (props.present && props.hint) return props.hint;
+  if (props.phase === 'paused') return ''; // the game's own screen says what to do
   if (props.phase === 'finished' && nextLine.value) return nextLine.value;
   return props.keyboard
     ? t('studio.enterAgain')
@@ -196,7 +198,7 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
   <div ref="root" class="studio" :class="{ calm }" :data-stage="v.stage" data-testid="studio">
     <!-- An empty game: what it is called, and the slides between its own show. -->
     <template v-if="attract">
-      <section v-if="slide === 'game' && !walkUp" class="title" data-testid="attract-game">
+      <section v-if="slide === 'game' && !walkUp" class="showing" data-testid="attract-game">
         <h1>{{ entry.title }}</h1>
         <p>{{ howOf(entry) }}</p>
       </section>
@@ -428,7 +430,12 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
         <strong v-if="inSession && v.alias" data-testid="studio-alias">{{ v.alias }}</strong>
       </div>
       <p class="say" role="status" data-testid="show-say">{{ say }}</p>
-      <p v-if="inSession" class="time" :data-level="sign?.level ?? 'calm'" data-testid="time-left">
+      <p
+        v-if="inSession && v.stage !== 'done'"
+        class="time"
+        :data-level="sign?.level ?? 'calm'"
+        data-testid="time-left"
+      >
         <small>{{ still ? t('studio.still') : sign ? t('studio.left') : '' }}</small>
         <b>{{ sign ? sign.text : t('studio.noEnd') }}</b>
       </p>

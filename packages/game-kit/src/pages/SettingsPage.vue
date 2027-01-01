@@ -22,6 +22,7 @@ import {
 import { forgetPlayers } from '../store/players';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
+import type { Talk } from '../voice/chatter';
 import { voiceSettings } from '../voice/settings';
 import MenuBackdrop from './MenuBackdrop.vue';
 import OptionRow from './OptionRow.vue';
@@ -75,6 +76,11 @@ const languageNote = computed(() =>
       ? 'Moti and the messages. No Tamil reader has checked the messages yet; some titles are still in English.'
       : 'Moti and the messages, in every game.',
 );
+/** For every game at once; what has to be said is always said. */
+const talk = computed({
+  get: () => voiceSettings.talk,
+  set: (v: Talk) => void (voiceSettings.talk = v),
+});
 const subtitles = computed({
   get: () => voiceSettings.subtitles,
   set: (v: boolean) => void (voiceSettings.subtitles = v),
@@ -200,6 +206,18 @@ onMounted(() => {
           { value: 1, label: 'Loud' },
           { value: 0.5, label: 'Soft' },
           { value: 0, label: 'Off' },
+        ]"
+      />
+      <OptionRow
+        v-model="talk"
+        label="Moti talks"
+        testid="moti-talk"
+        note="In every game. Warnings, the end of the time and the thank-you are always said."
+        :options="[
+          { value: 'much', label: 'Much' },
+          { value: 'normal', label: 'Normal' },
+          { value: 'little', label: 'Little' },
+          { value: 'off', label: 'Only what must be' },
         ]"
       />
       <OptionRow

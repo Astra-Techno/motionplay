@@ -108,6 +108,8 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
     lines: studioLines,
     clips: studioClips,
     muted: page.muted,
+    // These stand on the screen already, larger.
+    ownWords: (key) => key === 'choose' || key === 'thank_you',
   });
 
   /** The games of this studio that suit this visitor. */

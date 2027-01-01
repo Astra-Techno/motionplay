@@ -10,6 +10,7 @@ import { changeExhibition, exhibition } from '../exhibition/store';
 import { dayOf, loadTally } from '../exhibition/tally';
 import { BRAND } from '../brand';
 import { forgetPlayers } from '../store/players';
+import { boardRows, boardsOf } from '../venue/boards';
 import { groupClock } from '../venue/playClock';
 import { useAppInfo } from '../game/registry';
 import { shelvesOf } from '../game/shelves';
@@ -42,6 +43,8 @@ const sessionMinutes = setting('sessionMinutes');
 const resetSeconds = setting('resetSeconds');
 const allowBat = setting('allowBat');
 const showBest = setting('showBest');
+const freePlay = setting('freePlay');
+const showPrices = setting('showPrices');
 
 const rotation = computed(() => rotationOf(exhibition, all));
 function toggleGame(id: string): void {
@@ -92,7 +95,10 @@ const rows = computed(() =>
       title: g.title,
       rounds: t?.rounds ?? 0,
       minutes: Math.round((t?.seconds ?? 0) / 60),
-      best: t?.best ?? [],
+      best: boardsOf(g.id, 'day', Date.now()).flatMap((of) => {
+        const top = boardRows(of, 'day', Date.now())[0];
+        return top ? [top.score] : [];
+      }),
     };
   }),
 );
@@ -230,6 +236,27 @@ onMounted(() => remote.focusPrimary());
           { value: false, label: 'Hide' },
         ]"
       />
+      <template v-if="exhibition.mode === 'studio'">
+        <OptionRow
+          v-model="freePlay"
+          label="Free play"
+          testid="free-play"
+          note="In the studio: anybody may try a game while nobody has a session, for the time of a group."
+          :options="[
+            { value: false, label: 'No' },
+            { value: true, label: 'Yes' },
+          ]"
+        />
+        <OptionRow
+          v-model="showPrices"
+          label="Prices on the big screen"
+          testid="show-prices"
+          :options="[
+            { value: false, label: 'Hide' },
+            { value: true, label: 'Show' },
+          ]"
+        />
+      </template>
     </div>
 
     <div v-else class="list numbers" data-testid="numbers">
@@ -243,7 +270,7 @@ onMounted(() => remote.focusPrimary());
             <th scope="col">Game</th>
             <th scope="col">Rounds</th>
             <th scope="col">Minutes</th>
-            <th scope="col">Best scores</th>
+            <th scope="col">Best of each way to play</th>
           </tr>
         </thead>
         <tbody>

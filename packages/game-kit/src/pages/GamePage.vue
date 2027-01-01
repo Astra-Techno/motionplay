@@ -330,7 +330,7 @@ function updateGuide(body: BodyState): void {
   const now = performance.now();
   const { phase } = round.value;
   const between = phase === 'ready' || phase === 'paused';
-  const quiet = held.value || phoneDown.value || entry.handMenu === true;
+  const quiet = held.value || phoneDown.value || entry.handMenu === true || studioCovers.value;
   if (!camera || quiet || state.value !== 'running' || !between) {
     guideOn.value = false;
     guideWanted = readySince = null;
@@ -415,6 +415,7 @@ const hasPicture = computed(() => (inApp ? appView.value !== null : true));
 const setupPicture = computed(
   () =>
     !previewTarget.value &&
+    !studioCovers.value &&
     hasPicture.value &&
     source === 'webcam' &&
     !startHeld.value &&

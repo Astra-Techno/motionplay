@@ -92,7 +92,7 @@
   align-content: center;
   justify-items: center;
   gap: 2.6vh;
-  padding: 3vh 5vw;
+  padding: 3vh 5vw 10vh; /* Moti's words stand below */
   font: 700 min(4.2vh, 2.7vw) / 1.25 var(--text);
   text-align: center;
   background: radial-gradient(120% 120% at 50% 0%, rgb(41 34 104 / 0.97), rgb(12 15 38 / 0.98) 62%);
@@ -119,6 +119,9 @@
 .lead {
   max-width: 44ch !important;
   opacity: 0.92;
+}
+.lead::first-letter {
+  text-transform: uppercase;
 }
 .greeting {
   padding: 0.3em 1.1em 0.2em;
@@ -257,7 +260,11 @@
   border-radius: 50%;
 }
 .safe.small {
-  font-size: 0.84em;
+  grid-template-columns: 1fr 1fr;
+  font-size: 0.8em;
+}
+.safe.small li {
+  border-radius: 0.8em;
 }
 
 .moments {
@@ -325,6 +332,7 @@
 
 .choose {
   gap: 2vh;
+  padding-bottom: 3vh;
 }
 .choose .cards {
   display: grid;
@@ -397,7 +405,7 @@
 }
 
 /* The empty game: its name, over its own show. */
-.title {
+.showing {
   position: absolute;
   left: 4vw;
   bottom: 5vh;
@@ -410,11 +418,11 @@
   background: rgb(12 15 38 / 0.78);
   border-radius: 1.2vw;
 }
-.title h1 {
+.showing h1 {
   margin: 0;
   font: 800 min(9vh, 5.4vw) / 1 var(--display);
 }
-.title p {
+.showing p {
   margin: 0;
 }
 

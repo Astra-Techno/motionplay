@@ -790,6 +790,13 @@ body {
 .in-show .subtitle {
   bottom: 0.8rem; /* the page already ends above the strip */
 }
+.in-studio .subtitle {
+  z-index: 9; /* above the studio's own screens, below a stop */
+}
+.in-studio .hud-toggle,
+.in-studio .hud-toggle + .hud:not(.collapsed) {
+  z-index: 9;
+}
 .camera-notice {
   position: absolute;
   left: 50%;
