@@ -151,7 +151,7 @@ final class Admin
             self::go('step', ['to' => $p, 'id' => filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT) ?: null]);
             return;
         }
-        if (Migrations::open() !== [] && $p !== 'account') {
+        if (Migrations::open() !== [] && !in_array($p, ['account', 'step'], true)) {
             $p = 'tables';
         }
         if ($p === 'settings-file') {
@@ -247,17 +247,24 @@ final class Admin
 
     /**
      * Somebody who has set up a second step also needs it for the page People. Otherwise a stolen password
-     * would be enough to make a new owner, who then sets up a second step of their own.
+     * would be enough to make a new owner, who then sets up a second step of their own. And for the
+     * settings: they say where the links in customers' mails lead to.
      */
     private static function wantsStep(string $needs): bool
     {
-        return in_array($needs, self::STEP, true) || ($needs === 'people' && Desk\Step::isOn((int) self::$user['id']));
+        return in_array($needs, self::STEP, true) || (in_array($needs, ['people', 'settings'], true) && Desk\Step::isOn((int) self::$user['id']));
     }
 
     /** The second step was done in this session, or the owner of the hosting has switched it off in config.php. */
     private static function stepped(): bool
     {
         return !Config::get('accounts.two_step', true) || (class_exists(Desk\Step::class) && Desk\Step::done(self::$user));
+    }
+
+    /** May this person see customers' addresses now: by their role, and after the second step. @param array<string,mixed> $user */
+    public static function seesCustomers(array $user): bool
+    {
+        return Auth::may($user, 'customers') && self::stepped();
     }
 
     private static function checkForm(string $token): void

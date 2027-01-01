@@ -62,8 +62,8 @@ final class Usage
             // Somebody is signed in, but the short token is over. Taken as a guest's, their "no" would be lost.
             throw new Refused(401, 'sign_in');
         }
-        $said = $session === null ? null : Db::value('SELECT analytics FROM customers WHERE id = ?', [$session['customer_id']]);
-        if ($said !== null && (int) $said === 0) {
+        // A customer who was never asked has not said yes, whatever the device says.
+        if ($session !== null && (int) Db::value('SELECT analytics FROM customers WHERE id = ?', [$session['customer_id']]) !== 1) {
             throw new Refused(403, 'no_consent');
         }
         Limit::hit('usage-install', Caller::installHash(), 120, HOUR);

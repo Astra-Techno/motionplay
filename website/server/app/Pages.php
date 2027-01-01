@@ -22,7 +22,7 @@ final class Pages
             'demo' => ['demo' => Demos::find($id, $user), 'people' => self::people()],
             'quotes' => self::quotes($user, $n),
             'quote', 'quote-print' => ['quote' => Quotes::find($id, $user)],
-            'mails' => self::mails($q, $n),
+            'mails' => ['names' => Admin::seesCustomers($user)] + self::mails($q, $n),
             'top10' => self::top10($q),
             'people' => ['list' => Db::rows('SELECT * FROM users ORDER BY active DESC, name')],
             'settings' => ['tab' => isset(SettingsForm::TABS[$q['tab'] ?? '']) ? $q['tab'] : 'brand'],
