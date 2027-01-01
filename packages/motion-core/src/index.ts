@@ -15,6 +15,8 @@ export * from './body/index';
 export * from './tracking/frameScheduler';
 export * from './tracking/pipeline';
 export * from './tracking/remoteClock';
+export * from './tracking/staleGate';
+export * from './trackingProfile';
 export * from './tracking/handLandmarker';
 export * from './tracking/landmarkerClient';
 export * from './tracking/handPose';

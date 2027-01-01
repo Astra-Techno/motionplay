@@ -8,6 +8,15 @@ import {
 } from '../tracking/pipeline';
 import type { TrackingStats } from '../tracking/frameScheduler';
 import { BodyMotion, type BodyMotionOptions } from './bodyMotion';
+import {
+  CalibrationReader,
+  type CalibrationReport,
+  type CameraConditions,
+  type PlayerCalibration,
+  type PostureChoice,
+} from './calibrationReport';
+import { ComfortLearner, type ComfortRange } from './comfort';
+import type { BodyConfig } from './config';
 import type { PlayerIdentity } from './playerIdentity';
 import { PlayerLock, type PlayerLockConfig, type PlayerLockView } from './playerLock';
 import { RoiTracker, unmapDetectionFromRoi } from './roiCrop';
@@ -24,6 +33,9 @@ export * from './swing';
 export * from './bat';
 export * from './session';
 export * from './recording';
+export * from './light';
+export * from './comfort';
+export * from './calibrationReport';
 export * from './personMatch';
 export * from './playerIdentity';
 export * from './playerLock';
@@ -57,6 +69,17 @@ export interface BodyTracking {
   /** The player as far as a body tells, for the next game's tracking; in memory only. */
   exportPlayer(): PlayerIdentity | null;
   restorePlayer(player: PlayerIdentity): void;
+  /** What was measured and learned about them, for the same use; null while nobody is measured. */
+  exportCalibration(): PlayerCalibration | null;
+  /** Used as soon as the lock follows that very player; forgotten when it is somebody else. */
+  restoreCalibration(before: PlayerCalibration): void;
+  getCalibration(conditions?: CameraConditions): CalibrationReport;
+  /** From a warm-up: how far the player moves with ease. */
+  teachRange(range: ComfortRange): void;
+  /** Standing or seated: found out, or chosen. */
+  choosePosture(posture: PostureChoice): void;
+  /** Other settings for what is made of the readings, without a new start. */
+  setBodyConfig(change: Partial<BodyConfig>): void;
   /** The hand the player bats with, in games with `batting`; null lets the stance decide. */
   setBattingSide(side: BodySide | null): void;
   /** Follow only the current player from now on: others in the picture are ignored. */
@@ -80,6 +103,32 @@ export function createBodyTracking(
     ...options.playerLock,
   });
   const roi = new RoiTracker();
+  const reader = new CalibrationReader();
+  const comfort = new ComfortLearner();
+  let kept: PlayerCalibration | null = null;
+  /** Whose numbers `reader` and `comfort` hold. */
+  let measuredPlayer: string | null = null;
+  /** Called with every reading: a new player's numbers, or the same player's from before. */
+  function meet(playerId: string | null): void {
+    if (playerId === null || playerId === measuredPlayer) return;
+    measuredPlayer = playerId;
+    reader.clear();
+    comfort.clear();
+    const known = kept?.playerId === playerId ? kept : null;
+    if (known) {
+      motion.expectPose(known.pose);
+      reader.restore(known);
+      comfort.teach(known.range);
+    }
+    motion.setScale(comfort.scale(reader.seated));
+  }
+  function forgetCalibration(): void {
+    kept = null;
+    measuredPlayer = null;
+    reader.clear();
+    comfort.clear();
+    motion.setScale(comfort.scale(reader.seated));
+  }
   const useRoi = options.roiLock ?? !options.motion?.batting;
   /**
    * How late the newest reading was. Readings carry the time the picture was taken; silence counts
@@ -89,10 +138,15 @@ export function createBodyTracking(
   let lateMs = 0;
   const listeners = new Set<(f: BodyFrame) => void>();
   /** Somebody beside the middle is in view: they must not read that nobody is. */
-  const told = (state: BodyState): BodyState =>
-    state.hint === 'no_body' && lock.getView().offCentre
-      ? { ...state, hint: 'move_to_middle' }
-      : state;
+  const told = (state: BodyState): BodyState => {
+    const offCentre = state.hint === 'no_body' && lock.getView().offCentre;
+    if (!offCentre && !reader.seated) return state;
+    return {
+      ...state,
+      ...(offCentre ? { hint: 'move_to_middle' } : {}),
+      ...(reader.seated ? { seated: true } : {}),
+    };
+  };
   const pipeline = options.pipeline ?? localPipeline(provider, options, useRoi ? roi : null);
   pipeline.subscribe((result) => {
     const arrivedMs = result.arrivedMs ?? result.timestampMs;
@@ -100,9 +154,13 @@ export function createBodyTracking(
     const pick = lock.pick(result.detections, result.timestampMs);
     // Someone else, or the player at another place: measure their standing pose.
     if (pick.switched || pick.remeasure) motion.reset();
+    const { playerId, certainty } = lock.getView();
+    meet(playerId);
     roi.update(pick.detection, arrivedMs);
     const sample = motion.update(pick.detection, result.timestampMs, lateMs);
-    const { playerId, certainty } = lock.getView();
+    reader.note(told(sample.state));
+    if (pick.detection) comfort.note(sample.state);
+    motion.setScale(comfort.scale(reader.seated));
     const frame: BodyFrame = {
       state: told(sample.state),
       lateMs,
@@ -122,6 +180,7 @@ export function createBodyTracking(
       motion.reset();
       lock.reset();
       roi.reset();
+      forgetCalibration();
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -133,11 +192,13 @@ export function createBodyTracking(
       motion.reset();
       lock.release();
       roi.reset();
+      if (kept) kept = { ...kept, pose: null };
     },
     changePlayer(): void {
       motion.reset();
       lock.reset();
       roi.reset();
+      forgetCalibration();
     },
     findPlayer(): void {
       lock.findPlayer();
@@ -147,6 +208,33 @@ export function createBodyTracking(
     },
     exportPlayer: () => lock.exportIdentity(),
     restorePlayer: (player) => lock.restoreIdentity(player),
+    exportCalibration(): PlayerCalibration | null {
+      const pose = motion.exportPose();
+      if (measuredPlayer === null) return kept;
+      return {
+        playerId: measuredPlayer,
+        pose,
+        range: comfort.range(),
+        seated: reader.seated,
+        arms: reader.armLength,
+      };
+    },
+    restoreCalibration(before): void {
+      kept = before;
+    },
+    getCalibration: (conditions) => {
+      reader.note(told(motion.getState()));
+      return reader.report(conditions, comfort.range());
+    },
+    teachRange(range): void {
+      comfort.teach(range);
+      motion.setScale(comfort.scale(reader.seated));
+    },
+    choosePosture(posture): void {
+      reader.choosePosture(posture);
+      motion.setScale(comfort.scale(reader.seated));
+    },
+    setBodyConfig: (change) => motion.setConfig(change),
     setBattingSide: (side) => motion.setBattingSide(side),
     lockPlayer(): void {
       lock.lock();

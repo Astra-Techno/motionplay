@@ -56,7 +56,8 @@ export function parseRecording(json: string): MotionRecording | null {
   }
 }
 
-const short = (v: number): number => Math.round(v * 1e4) / 1e4;
+/** `+ 0`: JSON has no -0. */
+const short = (v: number): number => Math.round(v * 1e4) / 1e4 + 0;
 
 export class MotionRecorder {
   private readings: RecordedReading[] = [];

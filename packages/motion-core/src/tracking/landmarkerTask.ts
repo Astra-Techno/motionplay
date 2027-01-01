@@ -11,6 +11,10 @@ import {
 } from './handLandmarker';
 import type { LandmarkerTask } from './landmarkerProtocol';
 import { extractTorsoAppearance } from '../body/appearance';
+import { brightness } from '../body/light';
+
+/** The light in a room changes slowly. */
+const LIGHT_EVERY_MS = 1000;
 
 export type AnyDetection = HandDetection | BodyDetection;
 
@@ -18,6 +22,7 @@ export async function createLandmarkerForTask(
   task: LandmarkerTask,
   options: CreateLandmarkerOptions<HandLandmarkerConfig | PoseLandmarkerConfig> & {
     torsoColor?: boolean;
+    onLight?: (light: number) => void;
   },
 ): Promise<LandmarkerHandle<AnyDetection>> {
   if (task === 'hand')
@@ -27,6 +32,7 @@ export async function createLandmarkerForTask(
   );
   if (!options.torsoColor || typeof OffscreenCanvas === 'undefined') return handle;
   let canvas: OffscreenCanvas | undefined;
+  let lightAt = -Infinity;
   return {
     ...handle,
     get malformedCount() {
@@ -35,7 +41,9 @@ export async function createLandmarkerForTask(
     close: () => handle.close(),
     detect(image, timestampMs, dims) {
       const bodies = handle.detect(image, timestampMs, dims);
-      if (!bodies.length || !(image instanceof ImageBitmap)) return bodies;
+      // Also without a body: a dark room is a reason for that.
+      const lightDue = !!options.onLight && timestampMs - lightAt >= LIGHT_EVERY_MS;
+      if (!(bodies.length || lightDue) || !(image instanceof ImageBitmap)) return bodies;
       try {
         // Use the exact bitmap the detector saw. At 6 Hz the live preview
         // can already show a passer in a different place.
@@ -49,6 +57,10 @@ export async function createLandmarkerForTask(
         if (!ctx) return bodies;
         ctx.drawImage(image, 0, 0, width, height);
         const data = ctx.getImageData(0, 0, width, height).data;
+        if (lightDue) {
+          lightAt = timestampMs;
+          options.onLight!(brightness(data));
+        }
         return bodies.map((body) => {
           const appearance = extractTorsoAppearance({ data, width, height }, body);
           return appearance ? { ...body, appearance } : body;
