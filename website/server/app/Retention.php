@@ -42,6 +42,10 @@ final class Retention
         Db::run('DELETE FROM top10_used WHERE ends_at < ?', [time() - HOUR]);
         Db::run('DELETE FROM sessions WHERE ends_at < ?', [Db::now()]);
         Db::run('DELETE FROM user_links WHERE ends_at < ?', [Db::now()]);
+        // Between uploading a new version and running its step of the tables these are not there yet.
+        if (in_array(7, Migrations::done(), true)) {
+            $out += V1\Usage::tidy();
+        }
         return $out;
     }
 }

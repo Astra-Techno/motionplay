@@ -48,6 +48,7 @@ $titles = array_column($menu, 1, 0) + ['account' => 'Your account', 'tables' => 
     </div>
   </header>
   <main id="main">
+    <?php if (Settings::get('inventedData') === true): ?><p class="invented">Invented test data. The figures and customers here were made up by a script on a developer's computer.</p><?php endif ?>
     <?php if ($said): ?><p class="said" role="status"><?= View::h($said) ?></p><?php endif ?>
     <?php if ($problem): ?><p class="problem" role="alert"><?= View::h($problem) ?></p><?php endif ?>
     <?= $body ?>
