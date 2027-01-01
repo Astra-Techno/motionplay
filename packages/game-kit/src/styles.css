@@ -139,6 +139,9 @@ body {
   --show-strip: 8.5vh;
   bottom: var(--show-strip);
 }
+.playground.in-studio {
+  --show-strip: 9.5vh;
+}
 .small-button.stop {
   color: #2a0410;
   background: #ff9aa6;

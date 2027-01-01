@@ -13,10 +13,11 @@ import {
 import { diagLog, initRemoteLog } from './diag/remoteLog';
 import { isNativeApp } from './input/nativeApp';
 import { APP_INFO, type AppInfo } from './game/registry';
-import { watchForIdle } from './exhibition/showReturn';
+import { showStart, watchForIdle } from './exhibition/showReturn';
 import { language } from './i18n';
 import { buildNumber } from './pages/rebuild';
 import { tidyPlayers } from './store/players';
+import { watchStudio } from './venue/studioMode';
 
 export { BRAND } from './brand';
 export { gamesFromFolders, type AppInfo } from './game/registry';
@@ -133,6 +134,7 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
     diagLog('nav_error', { message: err instanceof Error ? err.message : String(err) }),
   );
   void initRemoteLog(location.pathname.startsWith('/camera') ? 'phone' : 'desktop');
+  watchStudio(router, options, () => showStart(options));
   watchForIdle(router, options);
   const tidy = (): void => void tidyPlayers(options.games, Date.now());
   setTimeout(tidy, TIDY_FIRST_MS);

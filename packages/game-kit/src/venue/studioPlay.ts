@@ -93,6 +93,10 @@ export class StudioPlay {
   get current(): StudioSession | null {
     return this.session;
   }
+  /** Its time was up: the desk can still give it more, until the next one begins. */
+  get canGoOn(): boolean {
+    return this.session !== null && !this.endedByDesk;
+  }
   get closing(): boolean {
     return this.clock.clock.closing;
   }

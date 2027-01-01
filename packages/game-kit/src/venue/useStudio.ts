@@ -50,7 +50,6 @@ export interface StudioPage {
   readonly hold: (on: boolean) => void;
   /** Goes on after 3-2-1, without a raised hand. */
   readonly goOn: () => void;
-  readonly endRound: () => void;
   /** Builds the page again: the same game, as if just opened. */
   readonly rebuild: () => void;
 }
@@ -81,6 +80,8 @@ export interface StudioScreen {
   readonly secondsLeft: number | null;
   readonly closing: boolean;
   readonly waiting: WaitReason | null;
+  /** The desk can still give this session more time. */
+  readonly canGoOn: boolean;
   /** The next in the queue; null while nobody waits. */
   readonly next: { readonly alias: string } | null;
   readonly moments: readonly Moment[];
@@ -127,6 +128,7 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
   let stopped = false;
   /** "Go on" was pressed here, and the desk has not written it down yet. */
   let goingOn = false;
+  let alarm = false;
   let crowdMs = 0;
   let crowdSaid = -Infinity;
   let lostMs = 0;
@@ -157,6 +159,8 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
     const held = state.value.pausedBy.includes('operator');
     if (!held || state.value.emergency) goingOn = false;
     const now = state.value.emergency || (held && !goingOn);
+    const wasEmergency = alarm;
+    alarm = state.value.emergency;
     const before = play.stage;
     const change = play.sync({ session: station.session(), stopped: now });
     if (now !== stopped) {
@@ -166,6 +170,8 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
         moti.hush();
       }
       page.hold(now);
+      // After an emergency a raised hand says that they are ready; after a pause nobody need ask.
+      if (!now && !wasEmergency) page.goOn();
       if (!now) ownPause.value = false;
     }
     switch (change) {
@@ -379,6 +385,7 @@ export function useStudio(entry: GameEntry, page: StudioPage) {
       secondsLeft: left === null ? null : Math.ceil(left / 1000),
       closing: play.closing,
       waiting: play.waiting,
+      canGoOn: play.canGoOn,
       next: station.settings.queueOn && next ? { alias: next.alias } : null,
       moments: moments.value,
       card: pick.index,

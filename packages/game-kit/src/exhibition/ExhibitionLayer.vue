@@ -5,7 +5,8 @@ import type { SessionPhase } from '@mp/motion-core';
 import { BRAND } from '../brand';
 import { t } from '../i18n';
 import type { DirectorView } from './director';
-import { exhibition } from './store';
+import { desk } from '../venue/controller';
+import { exhibition, inStudio } from './store';
 
 const props = defineProps<{
   view: DirectorView;
@@ -26,6 +27,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ goOn: []; nextVisitor: [] }>();
 
+const name = computed(
+  () => (inStudio() && desk().settings.studioName) || exhibition.eventName || BRAND.name,
+);
 const PLACES = ['show.place1', 'show.place2', 'show.place3'] as const;
 const placeText = computed(() => {
   if (props.place === null) return '';
@@ -64,7 +68,7 @@ function onFocusOut(e: FocusEvent): void {
   <aside class="show-strip" data-testid="show-strip" :data-mode="view.mode">
     <div class="event">
       <img v-if="exhibition.logo" :src="exhibition.logo" alt="" />
-      <strong data-testid="event-name">{{ exhibition.eventName || BRAND.name }}</strong>
+      <strong data-testid="event-name">{{ name }}</strong>
     </div>
     <p class="say" role="status" data-testid="show-say">{{ say }}</p>
     <p v-if="exhibition.showBest && best.length" class="best" data-testid="show-best">

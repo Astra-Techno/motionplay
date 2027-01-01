@@ -70,10 +70,12 @@ import { usePhoneLink } from '../composables/usePhoneLink';
 import { useShow } from '../composables/useShow';
 import { nothingFocused, onScreen } from '../composables/remoteFocus';
 import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
-import { nextGame, rotationOf } from '../exhibition/settings';
+import { nextGame } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
 import { notePlayed } from '../game/recent';
 import { calmMoment } from '../venue/clock';
+import StudioLayer from '../venue/StudioLayer.vue';
+import { showRotation } from '../venue/studioMode';
 import { getVoice } from '../input/voice';
 import { stopClips } from '../voice/clip';
 import { hushAll } from '../voice/hush';
@@ -531,22 +533,42 @@ const canWarmUp = computed(
 );
 
 /** Exhibition mode: a hall, a queue and nobody at the remote. */
-const show = useShow(entry.id);
+const show = useShow(entry, {
+  phase: () => round.value.phase,
+  muted: () => sounds.muted,
+  open: openGame,
+  hold,
+  goOn: () => {
+    hold(false);
+    if (round.value.phase === 'paused') start();
+  },
+  rebuild: () => buildAgain(),
+});
+/** Commercial Studio Mode: the paid session and its screens; null anywhere else. */
+const venue = show.studio;
 const showView = show.view;
 const showBest = show.best;
 const showPlace = show.place;
 const held = show.held;
-const turn = nextGame(
-  rotationOf(
-    exhibition,
-    games.map((g) => g.id),
-  ),
-  entry.id,
-);
-function nextInShow(): void {
-  if (source && turn !== entry.id)
-    void router.replace(withOptions(gameRoute(turn, source), route.query));
+const turn = nextGame(showRotation(games.map((g) => g.id)), entry.id);
+/** Another game with the same camera; a session keeps its time and its player. */
+function openGame(id: string): void {
+  if (source) void router.replace(withOptions(gameRoute(id, source), route.query));
 }
+function nextInShow(): void {
+  if (turn !== entry.id) openGame(turn);
+}
+/** In a studio that lets anybody try a game, while nobody has a session. */
+const walkUp = computed(
+  () => venue !== null && exhibition.freePlay && venue.view.value.stage === 'idle',
+);
+/**
+ * A studio's own screen covers the game, or nobody may play it now: the game's words and buttons,
+ * which ask for a raised hand, step back. Its picture goes on.
+ */
+const studioCovers = computed(
+  () => venue !== null && venue.view.value.stage !== 'play' && !walkUp.value,
+);
 /** The next visitor finds the game as if it had just been opened. */
 const freshStart = (): void => resetPlayer('next_visitor');
 /** This session's player is gone: the round ends, and whoever comes is measured as somebody new. */
@@ -570,6 +592,12 @@ function quietVoice(): void {
 function hushVoice(): void {
   hushAll();
   quietVoice();
+}
+/** A button of the menu that closes it behind itself. */
+function hudDo(act: () => void): void {
+  menuDone();
+  controlsOpen.value = false;
+  act();
 }
 /** The organiser stops everything at once, and lets it go on. */
 function hold(on: boolean): void {
@@ -643,7 +671,11 @@ function moveOn(now: number): void {
 }
 function runShow(body: BodyState): void {
   const now = performance.now();
-  if (!built.value || broken.value) return moveOn(now);
+  if (!built.value || broken.value) {
+    venue?.update({ ...sightOf(body), noCamera: broken.value }, studioStep(now));
+    return moveOn(now);
+  }
+  if (venue) runStudio(body, now);
   const action = show.update(
     {
       phase: round.value.phase,
@@ -663,6 +695,48 @@ function runShow(body: BodyState): void {
     failedAt = null;
     void startCamera();
   }
+}
+
+// ---- A paid session: what it sees of this page, and what it asks for.
+let studioAt: number | null = null;
+function studioStep(now: number): number {
+  const dt = studioAt === null ? 0 : now - studioAt;
+  studioAt = now;
+  return dt;
+}
+/** Still loading is no trouble: a camera that was there and is gone is. */
+const cameraGone = computed(
+  () => cameraState.value === 'error' || stopped.value !== null || phoneDown.value,
+);
+function sightOf(body: BodyState) {
+  return {
+    body,
+    seen: body.hint === 'ok' && !playerInDoubt(body),
+    people: people.value?.people ?? 0,
+    noCamera: cameraGone.value,
+    menuOpen: menuPaused.value,
+    mayEnd: !Number.isFinite(round.value.remainingMs) && calmMoment(body),
+    guided: guideOn.value,
+  };
+}
+function runStudio(body: BodyState, now: number): void {
+  if (!venue) return;
+  const action = venue.update(sightOf(body), studioStep(now));
+  if (action === 'end_round') runtime?.finish();
+  venue.live({
+    camera: {
+      state: cameraGone.value
+        ? 'lost'
+        : cameraState.value === 'running'
+          ? 'ok'
+          : cameraState.value === 'starting'
+            ? 'starting'
+            : 'off',
+      line: cameraGone.value ? hintText.value || inLanguage(errorText.value) : '',
+    },
+    game: { id: entry.id, name: entry.title, phase: round.value.phase },
+    warnings: cameraProblem.value ? [inLanguage(cameraProblem.value)] : [],
+  });
 }
 
 let stage: Stage | null = null;
@@ -1075,7 +1149,8 @@ async function startGame(s: Stage): Promise<void> {
     hall: {
       setRules: show.setRules,
       next() {
-        if (!held.value) nextVisitor();
+        // In a paid session the same visitor goes on until their time is up.
+        if (!held.value && !venue?.busy) nextVisitor();
       },
     },
     get muted() {
@@ -1124,7 +1199,8 @@ async function startGame(s: Stage): Promise<void> {
           : body;
     showRound(r.tick(input, dtMs, trackingInterrupted));
     const now = round.value;
-    const playing = now.phase === 'playing' && !trackingInterrupted && body.hint === 'ok';
+    const playing =
+      now.phase === 'playing' && !trackingInterrupted && body.hint === 'ok' && !cameraGone.value;
     show.played(now, dtMs, playing);
   });
 }
@@ -1145,12 +1221,21 @@ function onKey(e: KeyboardEvent): void {
 
 /** The organiser's keys; a remote's Play/Pause stops everything too. */
 function showKey(e: KeyboardEvent): boolean {
+  if (venue) return studioKey(e);
   if (e.code === 'KeyP' || e.key === 'MediaPlayPause' || e.key === 'MediaPause') {
     if (held.value) goOn();
     else hold(true);
   } else if (e.code === 'KeyR') nextVisitor();
   else if (e.code === 'KeyN') nextInShow();
   else return false;
+  return true;
+}
+
+/** In a studio the next visitor comes from the desk. What was stopped there goes on there. */
+function studioKey(e: KeyboardEvent): boolean {
+  if (e.code !== 'KeyP' && e.key !== 'MediaPlayPause' && e.key !== 'MediaPause') return false;
+  if (venue!.view.value.stopped === 'no') venue!.pause();
+  else venue!.resume();
   return true;
 }
 
@@ -1295,7 +1380,8 @@ onMounted(async () => {
       shareWithTracker: entry.positionSteering === true && !keyboard,
       forceWebGL: route.query['renderer'] === 'webgl' || entry.ownPicture === true,
       ownPicture: entry.ownPicture === true,
-      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      reducedMotion:
+        playStyle.calmEffects || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
     if (disposed) {
       s.dispose();
@@ -1352,6 +1438,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   disposed = true;
   runtime?.leave();
+  venue?.dispose();
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', onBlur);
@@ -1385,7 +1472,7 @@ onBeforeUnmount(() => {
     data-testid="playground"
     :data-game="entry.id"
     :data-session="round.phase"
-    :class="{ 'in-show': show.on }"
+    :class="{ 'in-show': show.on, 'in-studio': venue !== null }"
     :lang="language"
     :data-source="source ?? 'none'"
     :data-phone="source === 'phone' ? (phoneLive ? 'live' : 'down') : undefined"
@@ -1406,7 +1493,7 @@ onBeforeUnmount(() => {
     </Transition>
     <component
       :is="overlay"
-      v-if="overlay && state === 'running' && !phoneDown"
+      v-if="overlay && state === 'running' && !phoneDown && !studioCovers"
       :source="source"
       :phase="round.phase"
       :remaining="round.remainingMs"
@@ -1460,7 +1547,37 @@ onBeforeUnmount(() => {
       >
         {{ t('menu.goOn') }}
       </button>
-      <template v-if="show.on">
+      <template v-if="venue">
+        <button
+          class="small-button stop"
+          type="button"
+          data-testid="show-hold"
+          @click="hudDo(venue.pause)"
+        >
+          {{ t('menu.pauseAll') }}
+        </button>
+        <button
+          class="small-button stop"
+          type="button"
+          data-testid="studio-stop"
+          @click="hudDo(venue.emergency)"
+        >
+          {{ t('studio.emergency') }}
+        </button>
+        <button
+          v-if="venue.view.value.stage === 'play' && !venue.view.value.closing"
+          class="small-button"
+          type="button"
+          data-testid="studio-other-menu"
+          @click="hudDo(venue.otherGame)"
+        >
+          {{ t('studio.other') }}
+        </button>
+        <RouterLink class="small-button" to="/studio" data-testid="studio-desk">{{
+          t('studio.desk')
+        }}</RouterLink>
+      </template>
+      <template v-else-if="show.on">
         <button class="small-button stop" type="button" data-testid="show-hold" @click="hold(true)">
           {{ t('menu.pauseAll') }}
         </button>
@@ -1772,13 +1889,24 @@ onBeforeUnmount(() => {
     >
       {{ t('hint.feet') }}
     </p>
+    <StudioLayer
+      v-if="venue"
+      :studio="venue"
+      :entry="entry"
+      :phase="round.phase"
+      :present="hint !== 'no_body'"
+      :hint="state === 'running' ? hintText : ''"
+      :keyboard="keyboard !== null"
+      :walk-up="walkUp"
+      :empty="showView.mode === 'attract' && (!walkUp || hint === 'no_body')"
+    />
     <ExhibitionLayer
-      v-if="show.on"
+      v-if="show.on && (!venue || walkUp)"
       :view="showView"
       :phase="round.phase"
       :present="hint !== 'no_body'"
       :hint="state === 'running' ? hintText : ''"
-      :held="held"
+      :held="held && !venue"
       :best="showBest"
       :place="showPlace"
       :score="show.lastScore.value"

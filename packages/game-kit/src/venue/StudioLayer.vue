@@ -17,7 +17,7 @@ import { slideAt, timeSign } from './attract';
 import type { BoardOf, BoardRow } from './boards';
 import { changeComfort, comfort, COMFORTS } from './comfort';
 import { desk } from './controller';
-import Celebration from './Celebration.vue';
+import StudioFeast from './StudioFeast.vue';
 import type { StudioShow } from './useStudio';
 
 const props = defineProps<{
@@ -29,10 +29,10 @@ const props = defineProps<{
   /** Somebody stands in the picture. */
   present: boolean;
   keyboard: boolean;
-  /** A walk-up group plays: no session, and no slides over it. */
+  /** Anybody may play now, as in an exhibition: its own strip is there. */
   walkUp: boolean;
-  /** What the strip says to them. */
-  walkUpSay: string;
+  /** Nobody plays, and the game shows itself. */
+  empty: boolean;
 }>();
 
 const station = desk();
@@ -69,7 +69,6 @@ const playing = computed(() => props.phase === 'playing' || props.phase === 'cou
 const say = computed(() => {
   const now = v.value;
   if (now.stage === 'idle') {
-    if (props.walkUp || exhibition.freePlay) return props.walkUpSay;
     return nextLine.value || t('studio.ask');
   }
   if (now.stage === 'welcome' || now.stage === 'choose') return now.greeting;
@@ -100,9 +99,7 @@ function readBoard(): void {
   best.value = of && { of, day: props.studio.rows(of, 'day'), week: props.studio.rows(of, 'week') };
 }
 watch([() => v.value.stage, () => props.phase], readBoard, { immediate: true });
-const attract = computed(
-  () => v.value.stage === 'idle' && v.value.stopped === 'no' && !props.walkUp,
-);
+const attract = computed(() => v.value.stage === 'idle' && v.value.stopped === 'no' && props.empty);
 watch(attract, () => (shown.value = 0));
 const ticking = setInterval(() => {
   if (attract.value) shown.value++;
@@ -179,7 +176,10 @@ function onCard(index: number): void {
 }
 /** Something else on the page took the ring: back, as long as this screen is open. */
 function onFocusIn(e: FocusEvent): void {
-  if (!panel.value || root.value?.contains(e.target as Node)) return;
+  const to = e.target as HTMLElement;
+  // The kit's own menu is above this screen, except when everything is stopped.
+  const menu = v.value.stopped === 'no' && to.closest('.hud, .hud-toggle') !== null;
+  if (!panel.value || root.value?.contains(to) || menu) return;
   remote.focusPrimary();
 }
 window.addEventListener('focusin', onFocusIn);
@@ -196,7 +196,7 @@ const SAFE = ['studio.safe1', 'studio.safe2', 'studio.safe3'] as const;
   <div ref="root" class="studio" :class="{ calm }" :data-stage="v.stage" data-testid="studio">
     <!-- An empty game: what it is called, and the slides between its own show. -->
     <template v-if="attract">
-      <section v-if="slide === 'game'" class="title" data-testid="attract-game">
+      <section v-if="slide === 'game' && !walkUp" class="title" data-testid="attract-game">
         <h1>{{ entry.title }}</h1>
         <p>{{ howOf(entry) }}</p>
       </section>
@@ -273,7 +273,7 @@ const SAFE = ['studio.safe1', 'studio.safe2', 'studio.safe3'] as const;
 
     <Transition name="calm">
       <section v-if="panel === 'welcome'" key="welcome" class="cover" data-testid="studio-welcome">
-        <Celebration v-if="v.greeting" :calm="calm" />
+        <StudioFeast v-if="v.greeting" :calm="calm" />
         <h1>{{ welcome }}</h1>
         <p v-if="v.greeting" class="greeting" data-testid="studio-greeting">{{ v.greeting }}</p>
         <p class="lead">{{ yourTime }}</p>
@@ -342,7 +342,7 @@ const SAFE = ['studio.safe1', 'studio.safe2', 'studio.safe3'] as const;
       </section>
 
       <section v-else-if="panel === 'done'" key="done" class="cover" data-testid="studio-done">
-        <Celebration :calm="calm" :quiet="!v.greeting" />
+        <StudioFeast :calm="calm" :quiet="!v.greeting" />
         <h1>{{ thanks }}</h1>
         <p v-if="v.greeting" class="greeting">{{ v.greeting }}</p>
         <template v-if="v.moments.length">
@@ -355,7 +355,7 @@ const SAFE = ['studio.safe1', 'studio.safe2', 'studio.safe3'] as const;
             </li>
           </ul>
         </template>
-        <p class="more" data-testid="studio-more">{{ t('studio.more') }}</p>
+        <p v-if="v.canGoOn" class="more" data-testid="studio-more">{{ t('studio.more') }}</p>
       </section>
 
       <section
@@ -421,7 +421,7 @@ const SAFE = ['studio.safe1', 'studio.safe2', 'studio.safe3'] as const;
       </button>
     </div>
 
-    <aside class="strip" data-testid="show-strip" :data-mode="v.stage">
+    <aside v-if="!walkUp" class="strip" data-testid="show-strip" :data-mode="v.stage">
       <div class="who">
         <img v-if="exhibition.logo" :src="exhibition.logo" alt="" />
         <span class="studio-name" data-testid="studio-name">{{ name }}</span>

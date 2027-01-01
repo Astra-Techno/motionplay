@@ -1,6 +1,7 @@
 /** Moti's shared voice: what is said, when, in which voice, and what the mouth does. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Announcer } from '../../packages/game-kit/src/voice/announcer';
+import { setTalk } from '../../packages/game-kit/src/voice/chatter';
 import { hushAll } from '../../packages/game-kit/src/voice/hush';
 import { envelopeOf, loudnessAt, syllables } from '../../packages/game-kit/src/voice/mouth';
 import { loadVoiceSettings } from '../../packages/game-kit/src/voice/settings';
@@ -246,6 +247,59 @@ describe('the mouth', () => {
     for (let t = 0; t < 2; t += 1 / 30) seen.add(face.advance(1 / 30, 0, syllables(t)).mouth);
     expect(seen.size).toBeGreaterThanOrEqual(3);
     expect(face.advance(1 / 30, 0).mouth).toBe('smile');
+  });
+});
+
+describe('how much Moti talks', () => {
+  const talker = () => {
+    let t = 0;
+    const said: string[] = [];
+    const a = new Announcer<string>(
+      (l) => (said.push(...l.map((x) => x.key)), Promise.resolve()),
+      () => undefined,
+      () => t,
+    );
+    return {
+      said,
+      async say(key: string, level: 'praise' | 'call' | 'must', at: number, gapMs = 0) {
+        t = at;
+        const heard = a.say(key, { level, gapMs });
+        await new Promise((r) => setTimeout(r, 0));
+        return heard;
+      },
+    };
+  };
+  afterEach(() => setTalk('normal'));
+
+  it('off says only what must be said', async () => {
+    setTalk('off');
+    const m = talker();
+    expect(await m.say('nice', 'praise', 0)).toBe(false);
+    expect(await m.say('left', 'call', 1)).toBe(false);
+    expect(await m.say('last_round', 'must', 2)).toBe(true);
+  });
+  it('little leaves out praise and keeps some quiet; much comes back sooner', async () => {
+    setTalk('little');
+    const m = talker();
+    expect(await m.say('nice', 'praise', 0)).toBe(false);
+    expect(await m.say('left', 'call', 1)).toBe(true);
+    expect(await m.say('right', 'call', 2000)).toBe(false);
+    expect(await m.say('stop', 'must', 2100)).toBe(true);
+    expect(await m.say('right', 'call', 9000)).toBe(true);
+    setTalk('much');
+    expect(await m.say('go', 'call', 20_000, 10_000)).toBe(true);
+    expect(await m.say('go', 'call', 27_000, 10_000)).toBe(true);
+    setTalk('normal');
+    expect(await m.say('go', 'call', 34_000, 10_000)).toBe(false);
+  });
+  it('the same praise does not come again within the last few lines', async () => {
+    const m = talker();
+    expect(await m.say('nice', 'praise', 0)).toBe(true);
+    expect(await m.say('great', 'praise', 3000)).toBe(true);
+    expect(await m.say('nice', 'praise', 6000)).toBe(false);
+    expect(await m.say('wow', 'praise', 7000)).toBe(true);
+    expect(await m.say('super', 'praise', 9000)).toBe(true);
+    expect(await m.say('nice', 'praise', 12_000)).toBe(true);
   });
 });
 

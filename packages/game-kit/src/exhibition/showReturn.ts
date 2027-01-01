@@ -7,7 +7,7 @@ import { quickSource } from '../input/cameraState';
 import { isNativeApp } from '../input/nativeApp';
 import { getActiveConnection } from '../transport/activeConnection';
 import { IdleReturn, type Place } from './idleReturn';
-import { rotationOf } from './settings';
+import { showRotation } from '../venue/studioMode';
 import { exhibition } from './store';
 
 /** Seconds until the show goes on by itself, for the home screen; null while it does not. */
@@ -27,10 +27,7 @@ export async function showStart(info: Pick<AppInfo, 'games'>): Promise<string | 
     phoneLive: getActiveConnection()?.isLive() ?? false,
     last: loadLastSource(),
   });
-  const first = rotationOf(
-    exhibition,
-    info.games.map((g) => g.id),
-  )[0];
+  const first = showRotation(info.games.map((g) => g.id))[0];
   return source && first ? gameRoute(first, source) : null;
 }
 
