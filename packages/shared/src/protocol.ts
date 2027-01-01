@@ -2,7 +2,7 @@
  * Versioned signaling protocol (blueprint §5.3–5.4).
  *
  * Trust model: the server derives a socket's role from what that socket has
- * successfully done (`create_room` -> host, approved `join_room` -> phone).
+ * successfully done (`create_room` or `resume_room` -> host, approved `join_room` -> phone).
  * No client payload carries a role, a sender ID or a target; relay messages
  * (`offer`, `answer`, `ice_candidate`) always go to the one other peer in the
  * sender's room. Client->server and server->client messages are therefore
@@ -18,8 +18,13 @@ import { TRACK_MAX_DATA_LENGTH, TRACK_MAX_DETECTIONS, TRACK_TASKS } from './trac
 // Constants
 // ---------------------------------------------------------------------------
 
-/** 2: `track` bodies carry only the joints the game reads (see trackCodec.ts). */
-export const PROTOCOL_VERSION = 2;
+/**
+ * 2: `track` bodies carry only the joints the game reads (see trackCodec.ts).
+ * 3: rooms outlive a short drop of the host (`resume_room`), a paired phone has its own secret
+ * (`rejoin`), another phone is asked about on the screen, and the two ends check their link
+ * (`link_probe`, `link_report`).
+ */
+export const PROTOCOL_VERSION = 3;
 
 /** WebSocket endpoint path on the HTTPS origin. */
 export const SIGNALING_PATH = '/ws';
@@ -41,6 +46,17 @@ export const DEFAULT_ROOM_TTL_SECONDS = 300;
 export const HEARTBEAT_INTERVAL_MS = 10_000;
 /** A socket silent for this long is stale and is closed. */
 export const HEARTBEAT_TIMEOUT_MS = 30_000;
+/** The server keeps a room this long after its host's socket dropped, for `resume_room`. */
+export const HOST_GRACE_MS = 120_000;
+/**
+ * A phone that dropped keeps its place this long: another phone gets it only when somebody at the
+ * screen allows that. (A phone that was stopped with its own Stop button gives its place up.)
+ */
+export const PHONE_HOLD_MS = 120_000;
+/** A join that somebody at the screen must allow is refused by itself after this long. */
+export const JOIN_ASK_TIMEOUT_MS = 60_000;
+/** The host asks the phone for a sign of life this often. */
+export const LINK_PROBE_INTERVAL_MS = 1000;
 
 // ---------------------------------------------------------------------------
 // Room token
@@ -127,7 +143,8 @@ export const ERROR_CODES = [
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
-export const PEER_LEFT_REASONS = ['disconnected', 'timeout', 'room_closed'] as const;
+/** `left`: on purpose (the phone's Stop button). */
+export const PEER_LEFT_REASONS = ['disconnected', 'timeout', 'room_closed', 'left'] as const;
 export type PeerLeftReason = (typeof PEER_LEFT_REASONS)[number];
 
 // ---------------------------------------------------------------------------
@@ -140,6 +157,8 @@ const tokenSchema = z.string().regex(ROOM_TOKEN_REGEX);
 const publicIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const sdpSchema = z.string().min(1).max(MAX_SDP_LENGTH);
 const nonceSchema = z.number().int().nonnegative().optional();
+/** Secrets with the same shape as a room token: the host's `resume` and the phone's `rejoin`. */
+const secretSchema = tokenSchema;
 
 /** Mirrors `RTCIceCandidateInit`; pass straight to `addIceCandidate`. */
 export const iceCandidateInitSchema = z.strictObject({
@@ -256,18 +275,61 @@ export const trackSchema = z
   .refine((m) => m.n <= TRACK_MAX_DETECTIONS[m.task], { path: ['n'] })
   .refine((m) => !m.ap || (m.task === 'body' && m.ap.length === m.n), { path: ['ap'] });
 
+/**
+ * Host -> phone, on the data channel when it is open, else through the server: are you there? The
+ * phone answers at once with `link_report` and the same nonce, which gives the round trip time.
+ */
+export const linkProbeSchema = z.strictObject({
+  v: version,
+  type: z.literal('link_probe'),
+  nonce: z.number().int().nonnegative(),
+});
+/** Phone -> host: the answer to a probe, or (without a nonce) news about the phone's camera. */
+export const linkReportSchema = z.strictObject({
+  v: version,
+  type: z.literal('link_report'),
+  nonce: nonceSchema,
+  /** The phone's camera gives pictures. */
+  camera: z.boolean(),
+  /** Pictures a second from the phone's camera; absent while the phone does not know. */
+  fps: z.number().min(0).max(240).optional(),
+});
+
 // ---------------------------------------------------------------------------
 // Client -> server only
 // ---------------------------------------------------------------------------
 
-/** Unassigned socket asks for a room and becomes its host. */
-export const createRoomSchema = z.strictObject({ v: version, type: z.literal('create_room') });
-/** Unassigned socket asks to become the room's phone; needs host approval. */
+/**
+ * Unassigned socket asks for a room and becomes its host. A host whose room is gone (the server
+ * started again) passes on the secret of the phone it had, so that this phone finds the new room
+ * by itself, and how long that phone's place is still held.
+ */
+export const createRoomSchema = z.strictObject({
+  v: version,
+  type: z.literal('create_room'),
+  rejoin: secretSchema.optional(),
+  holdMs: z.number().int().min(0).max(PHONE_HOLD_MS).optional(),
+});
+/** Unassigned socket takes its own room back after a drop, with the secret from `room_created`. */
+export const resumeRoomSchema = z.strictObject({
+  v: version,
+  type: z.literal('resume_room'),
+  resume: secretSchema,
+});
+/**
+ * Unassigned socket asks to become the room's phone; needs host approval. `rejoin` is the secret
+ * an earlier `joined` gave this phone: it finds the room even under a new token.
+ */
 export const joinRoomSchema = z.strictObject({
   v: version,
   type: z.literal('join_room'),
   token: tokenSchema,
+  rejoin: secretSchema.optional(),
+  /** The direct connection to the host still works: no new one is needed. */
+  linked: z.boolean().optional(),
 });
+/** Either end leaves on purpose: nothing is kept for it. */
+export const leaveRoomSchema = z.strictObject({ v: version, type: z.literal('leave_room') });
 /** Host answers a `join_requested`. `approved: false` rejects the phone. */
 export const approveJoinSchema = z.strictObject({
   v: version,
@@ -286,7 +348,18 @@ export const roomCreatedSchema = z.strictObject({
   type: z.literal('room_created'),
   roomId: publicIdSchema,
   token: tokenSchema,
+  /** For the host alone: takes this room back after a drop (`resume_room`). Never shown or logged. */
+  resume: secretSchema,
   /** Seconds until the room expires if no phone is paired. */
+  ttlSeconds: z.number().int().positive(),
+});
+/** To the host: the room is its own again. */
+export const roomResumedSchema = z.strictObject({
+  v: version,
+  type: z.literal('room_resumed'),
+  roomId: publicIdSchema,
+  /** The paired phone is still in the room. */
+  phone: z.boolean(),
   ttlSeconds: z.number().int().positive(),
 });
 /** To the host: a phone presented the token and awaits approval. */
@@ -294,7 +367,21 @@ export const joinRequestedSchema = z.strictObject({
   v: version,
   type: z.literal('join_requested'),
   requestId: publicIdSchema,
+  /** Another phone has this place, or had it a moment ago: somebody at the screen must decide. */
+  ask: z.boolean(),
+  /** The phone says that its direct connection to this host still works. */
+  linked: z.boolean(),
 });
+/** To the host: the phone that was asked about went away by itself. */
+export const joinCancelledSchema = z.strictObject({
+  v: version,
+  type: z.literal('join_cancelled'),
+  requestId: publicIdSchema,
+});
+/** To the phone: somebody at the screen must allow it first. */
+export const joinWaitingSchema = z.strictObject({ v: version, type: z.literal('join_waiting') });
+/** To the phone: its host is back after `peer_left` with `disconnected` or `timeout`. */
+export const peerBackSchema = z.strictObject({ v: version, type: z.literal('peer_back') });
 /**
  * To both peers once the host approves. `role` is the recipient's own
  * server-assigned role. On receipt the host creates and sends the offer.
@@ -304,8 +391,13 @@ export const joinedSchema = z.strictObject({
   type: z.literal('joined'),
   roomId: publicIdSchema,
   role: z.enum(ROLES),
+  /** This phone's own secret for coming back (see `join_room`). Never shown or logged. */
+  rejoin: secretSchema,
 });
-/** To the remaining peer. Tear down the RTCPeerConnection and reset tracking. */
+/**
+ * To the remaining peer. To the host: tear down the RTCPeerConnection and reset tracking. To the
+ * phone: `room_closed` is final, with any other reason the host may come back (`peer_back`).
+ */
 export const peerLeftSchema = z.strictObject({
   v: version,
   type: z.literal('peer_left'),
@@ -328,8 +420,12 @@ export const errorSchema = z.strictObject({
 /** Everything a client may send. The server parses with this and nothing else. */
 export const clientMessageSchema = z.discriminatedUnion('type', [
   createRoomSchema,
+  resumeRoomSchema,
   joinRoomSchema,
   approveJoinSchema,
+  leaveRoomSchema,
+  linkProbeSchema,
+  linkReportSchema,
   offerSchema,
   answerSchema,
   iceCandidateSchema,
@@ -343,8 +439,14 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 /** Everything the server may send. Clients parse with this and nothing else. */
 export const serverMessageSchema = z.discriminatedUnion('type', [
   roomCreatedSchema,
+  roomResumedSchema,
   joinRequestedSchema,
+  joinCancelledSchema,
+  joinWaitingSchema,
   joinedSchema,
+  peerBackSchema,
+  linkProbeSchema,
+  linkReportSchema,
   offerSchema,
   answerSchema,
   iceCandidateSchema,
@@ -373,6 +475,8 @@ export type PongMessage = z.infer<typeof pongSchema>;
 export type TrackRequestMessage = z.infer<typeof trackRequestSchema>;
 export type TrackStatusMessage = z.infer<typeof trackStatusSchema>;
 export type TrackMessage = z.infer<typeof trackSchema>;
+export type LinkProbeMessage = z.infer<typeof linkProbeSchema>;
+export type LinkReportMessage = z.infer<typeof linkReportSchema>;
 
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
@@ -387,8 +491,12 @@ export type ServerMessageType = ServerMessage['type'];
  */
 export const CLIENT_MESSAGE_SENDERS: Readonly<Record<ClientMessageType, readonly SocketRole[]>> = {
   create_room: ['unassigned'],
+  resume_room: ['unassigned'],
   join_room: ['unassigned'],
   approve_join: ['host'],
+  leave_room: ['host', 'phone'],
+  link_probe: ['host'],
+  link_report: ['phone'],
   offer: ['host'],
   answer: ['phone'],
   ice_candidate: ['host', 'phone'],
@@ -481,6 +589,18 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
 /** Game side: validate a `track` message that came straight from the phone. Never throws. */
 export function parseTrackMessage(raw: unknown): ParseResult<TrackMessage> {
   return parseWith(trackSchema, raw);
+}
+
+const directFromPhoneSchema = z.discriminatedUnion('type', [trackSchema, linkReportSchema]);
+
+/** Game side: validate anything a phone may send on the data channel. Never throws. */
+export function parseDirectFromPhone(raw: unknown): ParseResult<TrackMessage | LinkReportMessage> {
+  return parseWith(directFromPhoneSchema, raw);
+}
+
+/** Phone side: validate what the game sends on the data channel. Never throws. */
+export function parseDirectFromHost(raw: unknown): ParseResult<LinkProbeMessage> {
+  return parseWith(linkProbeSchema, raw);
 }
 
 /** Distributes Omit over a union so each member keeps its own fields. */

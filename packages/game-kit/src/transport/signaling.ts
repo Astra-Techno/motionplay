@@ -47,9 +47,19 @@ export interface SignalingChannel {
     event: E,
     listener: (payload: SignalingEventMap[E]) => void,
   ): Unsubscribe;
+  /**
+   * Asks the server for a sign of life now: a socket that stays silent for CHECK_TIMEOUT_MS is
+   * given up (`close` with reason `timeout`), long before the ordinary heartbeat would notice.
+   */
+  check?(): void;
+  /** Newest round trip to the server, ms (null before the first answer). */
+  getRoundTripMs?(): number | null;
   /** Idempotent. Emits `close` once if the socket was open or connecting. */
   close(): void;
 }
+
+/** How long a checked socket may stay silent. */
+export const CHECK_TIMEOUT_MS = 4000;
 
 /** Subset of WebSocket used here (injectable for tests). */
 export interface SocketLike {
@@ -85,6 +95,9 @@ export class SignalingClient implements SignalingChannel {
   private heartbeat: unknown = null;
   private lastReceivedAt = 0;
   private nonce = 0;
+  private asked: { nonce: number; at: number } | null = null;
+  private roundTripMs: number | null = null;
+  private checking: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
   private closeEmitted = false;
   private readonly listeners: { [E in SignalingEvent]: Set<(p: SignalingEventMap[E]) => void> } = {
@@ -120,7 +133,11 @@ export class SignalingClient implements SignalingChannel {
         this.send(msg.nonce === undefined ? { type: 'pong' } : { type: 'pong', nonce: msg.nonce });
         return;
       }
-      if (msg.type === 'pong') return;
+      if (msg.type === 'pong') {
+        if (this.asked && msg.nonce === this.asked.nonce)
+          this.roundTripMs = this.lastReceivedAt - this.asked.at;
+        return;
+      }
       this.emit('message', msg);
     };
     socket.onerror = () => this.emit('error', undefined);
@@ -140,6 +157,36 @@ export class SignalingClient implements SignalingChannel {
 
   bufferedAmount(): number {
     return this.socket?.bufferedAmount ?? 0;
+  }
+
+  getRoundTripMs(): number | null {
+    return this.roundTripMs;
+  }
+
+  check(): void {
+    if (this.checking !== null || this.socket?.readyState !== OPEN) return;
+    const asked = this.now();
+    this.ping();
+    this.checking = setTimeout(() => {
+      this.checking = null;
+      if (this.lastReceivedAt < asked) this.timedOut();
+    }, CHECK_TIMEOUT_MS);
+  }
+
+  private ping(): void {
+    this.asked = { nonce: ++this.nonce, at: this.now() };
+    this.send({ type: 'ping', nonce: this.nonce });
+  }
+
+  /** Silent for too long: this socket is dead, whatever the browser thinks. */
+  private timedOut(): void {
+    this.closed = true;
+    try {
+      this.socket?.close(4000);
+    } catch {
+      /* ignore */
+    }
+    this.finish({ code: 4000, local: true, reason: 'timeout' });
   }
 
   on<E extends SignalingEvent>(
@@ -183,20 +230,16 @@ export class SignalingClient implements SignalingChannel {
     const setIv = this.options.setInterval ?? ((fn, ms) => setInterval(fn, ms));
     this.heartbeat = setIv(() => {
       if (this.now() - this.lastReceivedAt > HEARTBEAT_TIMEOUT_MS) {
-        this.closed = true;
-        try {
-          this.socket?.close(4000);
-        } catch {
-          /* ignore */
-        }
-        this.finish({ code: 4000, local: true, reason: 'timeout' });
+        this.timedOut();
         return;
       }
-      this.send({ type: 'ping', nonce: ++this.nonce });
+      this.ping();
     }, HEARTBEAT_INTERVAL_MS);
   }
 
   private stopHeartbeat(): void {
+    if (this.checking !== null) clearTimeout(this.checking);
+    this.checking = null;
     if (this.heartbeat === null) return;
     (this.options.clearInterval ?? ((h) => clearInterval(h as number)))(this.heartbeat);
     this.heartbeat = null;

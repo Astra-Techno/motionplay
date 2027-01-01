@@ -28,7 +28,7 @@ export interface PeerEvents {
   onState(state: PeerState): void;
   onTrack?(stream: MediaStream): void;
   onError?(error: PeerError): void;
-  /** Host: a text message arrived on the data channel (validate before use). */
+  /** A text message arrived on the data channel (validate before use). */
   onData?(text: string): void;
 }
 
@@ -41,6 +41,8 @@ export interface PeerHandle {
 export interface HostPeerHandle extends PeerHandle {
   /** Creates and emits the offer. */
   start(): Promise<void>;
+  /** Like the phone's `sendData`. */
+  sendData?(text: string): boolean;
 }
 export interface PhonePeerHandle extends PeerHandle {
   /** Provides the camera track (first call) or swaps it (later calls). */
@@ -248,6 +250,25 @@ abstract class BasePeer implements PeerHandle {
   /** The tracking data channel, once there is one. */
   protected channel: DataChannelLike | null = null;
 
+  sendData(text: string): boolean {
+    const channel = this.channel;
+    if (this.disposed || !channel || channel.readyState !== 'open') return false;
+    if (channel.bufferedAmount > DATA_CHANNEL_MAX_BUFFERED) return false;
+    try {
+      channel.send(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  protected listenTo(channel: DataChannelLike): void {
+    channel.onmessage = (ev) => {
+      if (!this.disposed && typeof ev.data === 'string') this.events.onData?.(ev.data);
+    };
+    this.channel = channel;
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -309,14 +330,9 @@ export class HostPeer extends BasePeer implements HostPeerHandle {
   private openDataChannel(): void {
     if (!this.pc.createDataChannel) return;
     try {
-      const channel = this.pc.createDataChannel(TRACK_CHANNEL_LABEL, {
-        ordered: false,
-        maxRetransmits: 0,
-      });
-      channel.onmessage = (ev) => {
-        if (!this.disposed && typeof ev.data === 'string') this.events.onData?.(ev.data);
-      };
-      this.channel = channel;
+      this.listenTo(
+        this.pc.createDataChannel(TRACK_CHANNEL_LABEL, { ordered: false, maxRetransmits: 0 }),
+      );
     } catch {
       this.channel = null;
     }
@@ -353,25 +369,14 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
       this.pc.ondatachannel = (ev) => {
         if (this.disposed || ev.channel.label !== TRACK_CHANNEL_LABEL) return;
         this.channel?.close();
-        this.channel = ev.channel;
+        this.listenTo(ev.channel);
       };
-    }
-  }
-
-  sendData(text: string): boolean {
-    const channel = this.channel;
-    if (this.disposed || !channel || channel.readyState !== 'open') return false;
-    if (channel.bufferedAmount > DATA_CHANNEL_MAX_BUFFERED) return false;
-    try {
-      channel.send(text);
-      return true;
-    } catch {
-      return false;
     }
   }
 
   async setTrack(track: MediaStreamTrack): Promise<void> {
     if (this.disposed) return;
+    if (track === this.track) return;
     const first = this.track === null;
     this.track = track;
     if (first) {
