@@ -31,6 +31,8 @@ Follow [`server/README.md`](server/README.md), part 2: database, private folder 
 - `/find.php`, `/.htaccess` and `/site-private/config.php` must **not** open.
 - `/api/settings` answers with JSON, `/nothing/` shows the "not here" page.
 - An enquiry from a phone shows in the dashboard with the same reference.
+- `/api/app` answers with the newest build, and `/download/` shows its version, such as 1.4. `null` for all three means that the
+  hosting does not let PHP open GitHub: ask its support to allow outgoing https; the button works meanwhile.
 - A live demonstration starts the camera (only over https).
 - `robots.txt` names the site map, and `sitemap.xml` holds the right domain.
 

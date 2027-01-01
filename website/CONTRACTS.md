@@ -164,6 +164,18 @@ public values:
 null for the drawn mark. An empty text means "not set" and leaves the baked value. If the server
 does not answer, the page keeps the baked values and says nothing.
 
+## 2b. The version of the app: `GET /api/app`
+
+`{"build":1798738307,"size":47473705,"version":"1.4"}`, or all `null` when it cannot be read. `build` is the time at which the
+newest app was built, in seconds; the page writes it in India time. `version` counts up by itself with each build of main
+(1.0, 1.1 ... 1.9, 1.10; `scripts/app-version.sh`) and is the number Android shows for the app. It is `null` for a build from
+before there were numbers; the page then shows none. The answer comes from the text file that every build of the app puts beside it. Both addresses are in
+`contracts/app.json`, the one place to change them. The server reads the file at most once in ten minutes, and says nothing
+any more when it could not read it for an hour; the button then stands without a number. Nobody edits anything after a new
+build. The hosting has to let PHP open `https://github.com`.
+
+An address of the app that the owner sets in the dashboard has only the version that is typed there.
+
 ## 3. Weekly challenge: `/api/top10`
 
 The scores were easy to make up. Now the server gives out a round and counts the points itself.

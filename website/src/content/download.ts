@@ -7,6 +7,11 @@ interface DownloadText {
     button: string;
     preview: string;
     version: string;
+    /** In front of the day, as in the app's own update page; then the clock it is meant in. */
+    made: string;
+    clock: string;
+    /** While no version can be read: still true, because the address is that of the newest build. */
+    newest: string;
     file: string;
     from: string;
     /** The size changes with each build, so only the kind of file is named. */
@@ -48,12 +53,15 @@ export const download: Local<DownloadText> = {
   en: {
     hero: {
       title: 'The Android app for TV and phone',
-      lead: 'One app holds all six experiences. On the TV it shows the game, on the phone it becomes the camera.',
+      lead: 'One app holds all the experiences. On the TV it shows the game, on the phone it becomes the camera.',
     },
     get: {
       button: 'Download the app',
       preview: 'Preview build for evaluation',
       version: 'Version',
+      made: 'Made on',
+      clock: 'India time',
+      newest: 'The button always gives you the newest version.',
       file: 'File',
       from: 'Downloaded from',
       kind: 'Android package (APK)',
@@ -178,12 +186,15 @@ export const download: Local<DownloadText> = {
   ta: {
     hero: {
       title: 'டிவிக்கும் ஃபோனுக்குமான Android செயலி',
-      lead: 'ஆறு அனுபவங்களும் ஒரே செயலியில். டிவியில் அது விளையாட்டைக் காட்டுகிறது; ஃபோனில் அதுவே கேமராவாகிறது.',
+      lead: 'எல்லா அனுபவங்களும் ஒரே செயலியில். டிவியில் அது விளையாட்டைக் காட்டுகிறது; ஃபோனில் அதுவே கேமராவாகிறது.',
     },
     get: {
       button: 'செயலியைப் பதிவிறக்க',
       preview: 'மதிப்பிட்டுப் பார்ப்பதற்கான முன்னோட்டப் பதிப்பு',
       version: 'பதிப்பு',
+      made: 'உருவாக்கப்பட்டது:',
+      clock: 'இந்திய நேரம்',
+      newest: 'இந்தப் பொத்தான் எப்போதும் புதிய பதிப்பையே தரும்.',
       file: 'கோப்பு',
       from: 'பதிவிறக்கும் தளம்',
       kind: 'Android தொகுப்பு (APK)',

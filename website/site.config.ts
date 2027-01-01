@@ -1,3 +1,4 @@
+import app from './contracts/app.json';
 import type { SiteSettings } from './src/settings';
 
 /**
@@ -33,8 +34,9 @@ export const site: SiteSettings = {
   social: { linkedin: '', youtube: '', instagram: '', facebook: '', x: '' },
   currency: 'INR',
   download: {
-    /** The Android app for the TV and the phone. */
-    url: 'https://github.com/astra-techno/motionplay/releases/download/android-latest/motionplay-debug.apk',
+    /** The Android app for the TV and the phone: always the newest build (contracts/app.json). */
+    url: app.url,
+    /** Empty: the page shows the version of the newest build by itself (src/lib/appVersion.ts). */
     version: '',
     /** What stands under the app's icon, if that is another name than the brand's. */
     app: 'MotionPlay',

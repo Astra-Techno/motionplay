@@ -11,6 +11,7 @@ import {
   posterOf,
   type ExperienceId,
 } from '../experiences';
+import { useAppVersion } from '../lib/appVersion';
 import type { Model } from '../lib/calculator';
 import { kinds, type Calculation, type Kind } from '../lib/enquiry';
 import { film, hasPicture, picture, uprightScreen } from '../media';
@@ -29,6 +30,7 @@ import { useSite } from '../site';
 const { ui, to, words, lang } = useSite();
 const t = words(home);
 const e = words(experiences);
+const newest = useAppVersion();
 
 // The finished page has the wide film's picture; a phone changes to its own cut when it runs.
 const tall = ref(false);
@@ -358,6 +360,14 @@ function worked(calculation: Calculation, model: Model) {
           <RouterLink class="link" :to="`${to('/experiences/')}#demos`">{{
             t.action.all
           }}</RouterLink>
+          <p class="app">
+            <RouterLink class="go" :to="to('/download/')" data-testid="home-app">{{
+              t.action.app
+            }}</RouterLink>
+            <span v-if="newest?.version" class="small"
+              >{{ t.action.version }} {{ newest.version }}</span
+            >
+          </p>
         </div>
       </div>
       <!-- Films of real players, once there are some and they have agreed. -->
@@ -801,6 +811,16 @@ h2 {
 /* 8 */
 .action {
   align-items: center;
+}
+/* The app, beneath what runs in the browser. */
+.action .app {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: baseline;
+  width: 100%;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
 }
 .clips {
   display: grid;

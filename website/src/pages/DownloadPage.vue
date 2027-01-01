@@ -3,14 +3,17 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { download } from '../content/download';
+import { madeOn, megabytes, useAppVersion } from '../lib/appVersion';
 import { contactPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FaqList from '../parts/FaqList.vue';
+import app from '../../contracts/app.json';
 import { address, appName, named, settings } from '../settings';
 import { useSite } from '../site';
 
-const { to, words } = useSite();
+const { lang, to, words } = useSite();
 const t = words(download);
+const newest = useAppVersion();
 /** Whoever loads a file should see where it comes from. A file of our own site has no other host. */
 const host = computed(
   () =>
@@ -38,6 +41,15 @@ const facts = computed(() =>
             <a class="btn" :href="settings.download.url" rel="noopener" data-testid="download">{{
               t.get.button
             }}</a>
+            <!-- The line is there from the start, so that nothing moves when the answer comes. -->
+            <p v-if="settings.download.url === app.url" class="which" data-testid="app-version">
+              <b v-if="newest?.version">{{ t.get.version }} {{ newest.version }}</b>
+              <span v-else class="small">{{ t.get.newest }}</span>
+              <span v-if="newest" class="small"
+                >{{ t.get.made }} {{ madeOn(newest.build, lang) }} ({{ t.get.clock }}),
+                {{ megabytes(newest.size) }} MB</span
+              >
+            </p>
             <p v-if="settings.download.preview">
               <b>{{ t.get.preview }}</b>
             </p>
@@ -149,6 +161,16 @@ h1 {
 .get {
   gap: 14px;
   align-self: end;
+}
+/* As high with the version as without it. */
+.which {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-height: 3.6em;
+}
+.which b {
+  font: 600 22px/1.3 var(--head);
 }
 .get dl {
   width: 100%;
