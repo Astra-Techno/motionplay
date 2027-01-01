@@ -12,6 +12,8 @@ import {
 } from '../../apps/web/src/games/ring-rivals/fight';
 import { RIVALS, answerTo, nextRival, rivals } from '../../apps/web/src/games/ring-rivals/rivals';
 
+const { hitLook } = await import('../../apps/web/src/games/ring-rivals/ring');
+
 const seeded = (n: number) => () => {
   n = (n * 1664525 + 1013904223) % 4294967296;
   return n / 4294967296;
@@ -165,4 +167,9 @@ describe('Ring Rivals', () => {
     expect(RIVALS.map(nextRival)).toEqual(['volt', 'anvil', 'crown', null]);
     expect(RIVALS.filter((id) => rivals[id].blows.sweep)).toEqual(['crown']);
   });
+});
+
+it('a hit without a flash and with few sparks, for who wants a calm picture', () => {
+  expect(hitLook(14, false, false)).toEqual({ flash: true, sparks: 14 });
+  expect(hitLook(14, false, true)).toEqual({ flash: false, sparks: 6 });
 });

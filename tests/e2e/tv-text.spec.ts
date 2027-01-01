@@ -9,7 +9,7 @@ import { person, tvApp } from './helpers/tv';
 const LEAST = 28;
 /** The kit's own words in a game; what a game draws itself is the game's business. */
 const KIT =
-  '.hud:not(.collapsed), .banner, .subtitle, .camera-notice, .round, .show-strip, .goodbye, .phone-panel, .rescan, .position-guide, .camera-help, .calibration, .home, .setup';
+  '.hud:not(.collapsed), .banner, .subtitle, .camera-notice, .round, .show-strip, .goodbye, .phone-panel, .rescan, .position-guide, .camera-help, .calibration, .home, .players-page, .setup';
 
 /** Words that are too small, as "words: 21 px" on a picture of 1080 lines. */
 const small = (page: Page): Promise<string[]> =>
@@ -106,6 +106,15 @@ for (const size of [
       await page.goto('/');
       await expect(page.getByTestId('play-button')).toBeVisible();
       await good(page, 'home');
+      await page.getByTestId('hardness').click();
+      await expect(page.getByTestId('easier-done')).toBeVisible();
+      await good(page, 'how hard');
+      await page.goto('/players');
+      await expect(page.getByTestId('play-as-guest')).toBeVisible();
+      await good(page, 'who is playing');
+      await page.getByTestId('player-add').click();
+      await page.getByTestId('age-seniors').click();
+      await good(page, 'a new player');
       await page.goto('/play/setup?game=cricket&change=1');
       await expect(page.getByTestId('card-webcam')).toBeVisible();
       await good(page, 'camera choice');

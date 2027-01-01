@@ -11,16 +11,90 @@ What changed in the eight games for the commercial release: the faults of audit 
 - **A new player starts anew**: learned delay, speed, hand, limits and level go when the camera follows somebody else.
 - Scores of different levels are never on one best list.
 
-| Game | Level | Slower | No jump | No squat | Seated | Bigger targets | More time |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Skybound | yes, follows too | yes | yes | yes | yes, by leaning | near misses forgiven | near misses forgiven |
-| Wall Volley | yes, follows too | yes | never needed | yes | yes | yes | yes |
-| Six Ball Challenge | yes, follows too | yes | never needed | never needed | | | yes |
-| Brain Jump | yes, follows too | longer look | yes | never needed | yes | smaller step | |
-| Dance Twin | the three dances | easy level | never needed | never needed | arms are enough | | |
-| Motion Warriors, Ring Rivals, Paint Your World | see their sections | | | | | | |
+Who follows which wish stands in "Players and difficulty" below.
 
-An empty field: the game does not use that wish yet.
+## Players and difficulty (R11, R12)
+
+### Players without an account
+
+`packages/game-kit/src/profiles/`, page `/players` ("Who is playing?").
+
+- Up to eight players on this device: a nickname, one of our twelve pictures, an age group, how they want to play, and how loud. Nobody has to type: a funny name is there with every picture. The page asks for a funny name, not the full name.
+- The age group is chosen by hand (3 to 5, 6 to 10, 11 to 17, grown-up, older, or not said). No camera guesses it. It only sets where somebody starts; everything can be changed at once, and these starts are first guesses:
+
+| Age group | Starts with |
+| --- | --- |
+| 3 to 5 | easy, slower, bigger targets, more time, calm picture |
+| 6 to 10 | easy, more time |
+| 11 to 17 | normal |
+| Grown-up, not said | as every game starts by itself |
+| Older | easy, slower, more time, calm picture; "no jumping", "no squats" and "sitting down" are offered and never set |
+
+- The wishes of whoever plays now are the live ones (`playStyle`, Moti's voice, the sound switch). A level changed inside a game belongs to that player. Everybody else's wait in `motionplay.players.v1` until their turn. The guest has wishes of their own, exactly as before there were players.
+- In a hall or a studio nobody is anybody: no page, no chip, no player is used, and the family's players are not touched.
+- "Remove" (pressed twice) and "Forget all players" in the settings really delete: name, picture, age group and wishes.
+- Cricket, Paint Your World and Motion Warriors keep a hand, a chair or a level of their own. They start afresh when another player opens them (`newPlayerIn`).
+- Motion Warriors' career, the goals of Skybound and every best list still belong to the device, not to a player. Whoever wants something for each player keeps it under `currentPlayer.id`.
+
+With an account signed in, the account's players are used in place of these, never both. `profiles/core.ts` turns what the family chose there into the words of the games; nothing is sent back:
+
+| In the account | Here |
+| --- | --- |
+| easy, normal, hard | easy, normal, advanced, and nothing else from the age |
+| no level | the start of the age group |
+| under 8, 8 to 12 | 6 to 10 |
+| 13 to 17 | 11 to 17 |
+| 18 and over | grown-up |
+| seated | sitting down |
+| less flashing, less movement | calm picture |
+| bigger text | nothing yet: no game changes its letters |
+
+"Under 8" may be a child of three. Somebody who wants the calmest start chooses it with "Make it easier"; that stays on this device until the family changes the player in the account.
+
+### Who follows which wish
+
+Read in the code of every game on Jan 2, 2027. "Not needed": the game never asks for that move. "No": the wish changes nothing there.
+
+| Game | Level | Slower | Bigger targets | More time | No jump | No squat | Sitting | Hand | Calm picture |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Skybound | course; follows on Easy | pace 0.8 | near misses forgiven | near misses forgiven | no gaps to jump | no gates to duck | by leaning | not needed | yes |
+| Wall Volley | ball speed; follows | 0.85 | bigger rings | 0.15 s more | not needed | no low balls | near balls, no low ones | not needed: both arms | yes |
+| Six Ball Challenge | ball speed; follows | slow ball | help with the bat (new) | help with the bat | not needed | not needed | **no** | yes | yes |
+| Brain Jump | questions; follows | longer look | smaller step | longer look (new) | other answer | not needed | yes | not needed: either | yes |
+| Dance Twin | the dances; no "follows": plays as normal | the easy dances | more room for the arms (new) | more room for the arms (new) | not needed | not needed: legs do not count | arms are enough | not needed: mirrored | yes |
+| Motion Warriors | rival; "follows" suggests the next rival | rests longer (new) | **no** | warns longer (new) | not needed | blocking is enough; the practice leaves it out (new) | yes | not needed: both | yes |
+| Ring Rivals | which robot | rests and warns longer | **no** | warns longer | no low sweeps | no hooks | both of these | not needed: both | no flash, few sparks (new) |
+| Paint Your World | not a contest: none | not needed | **no** | not needed | not needed | not needed | yes | yes | yes |
+
+Still open: Six Ball Challenge has no way to bat on a chair, so a studio does not offer it to a seated visitor. The two fighting games have no bigger targets, because any punch towards the rival already counts. All numbers are first guesses.
+
+### "Follows you" and fair scores
+
+How each score list treats a round whose difficulty follows the player, read in the code:
+
+- **Skybound**: a list of its own, and made-easier runs another one (`bests.ts`).
+- **Wall Volley**: one list for each way to play, level and "easier". Following the player is a level of its own; it is also how the game starts by itself, so the oldest list is that one.
+- **Six Ball Challenge**: the list `follows`, and with help `follows+help`.
+- **Motion Warriors**: nothing changes inside a match. "Follows you" only suggests the next rival, and a match counts for the level it was played at. Points and experience grow with that level. The career does not know whether the rival was made calmer, so an easier match earns the same as a plain one of its level: no person is ranked by it, but it is not a fair comparison between two people.
+- **Ring Rivals**: records are for each robot, and each robot is one fixed level. A gentler robot can be beaten, but sets no record.
+- **Brain Jump, Dance Twin, Paint Your World**: no list that compares people.
+- **The studio's boards** (`venue/boards.ts`): one list for each game, way and level, with `adaptive` as a level of its own and `+comfort` for a visitor's wishes. Never mixed.
+
+So no list mixes rounds that follow the player with rounds of a fixed level.
+
+### The menu
+
+`pages/HomePage.vue`, `game/shelves.ts`. Ten kinds of games in a column, the chosen game's picture over the whole screen, and large cards of one kind below. One page without scrolling.
+
+- A game says its shelves in `info.ts` (`shelves: ['quick', 'sports']`); without them its old `category` picks one. Empty shelves are not shown. "Recently Played" comes after the first game. "Challenges" appears as soon as a file `HomeToday.vue` stands in a folder of the kit; `HandsSwitch.vue` finds its place in the header the same way.
+- Only games that open are offered: not those the studio's desk, its licence or the account's server has closed. A game that needs a sign-in or a newer app stays and says so.
+- The picture moves slowly (transform only). It stands still with reduced motion or "Calm picture". `clip` in `info.ts` can name a few silent seconds of the real game; no game has one yet.
+- Beside Play: how hard, the camera choice, and the game played last. In a studio with a running session that card shows the minutes left.
+- On phones the card of the last game is left out; "Recently Played" has it too.
+
+SPEED
+
+Not tried on a TV, with a real remote or with a real hand. The Tamil words of the menu, the players' pages and three games' descriptions have been read by no Tamil reader.
 
 ## Skybound (G3, G4, G5, G9, G14 to G17, R13)
 

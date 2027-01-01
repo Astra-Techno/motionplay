@@ -20,6 +20,13 @@ const SEED_PARTY = `(() => {
   localStorage.setItem('skybound.party.v1', JSON.stringify({ entries, rounds: 10, feedbackUrl: '', nextId: 11, photos: false }));
 })();`;
 
+/** As many players as there is room for. */
+const SEED_PLAYERS = `(() => {
+  const style = { level: null, noJump: false, noSquat: false, seated: false, slower: false, biggerTargets: false, longerWindows: false, hand: 'auto', calmEffects: false };
+  const players = ['fox', 'tiger', 'elephant', 'peacock', 'robot', 'rocket', 'star', 'kite'].map((avatar, i) => ({ id: 'l-seed' + i, name: 'Disco Peacock ' + i, avatar, age: 'kids', style, sound: { on: true, voice: 1 } }));
+  localStorage.setItem('motionplay.players.v1', JSON.stringify({ players, now: { kind: 'local', id: 'l-seed3' }, guest: null, account: {}, lastIn: {} }));
+})();`;
+
 interface Screen {
   readonly name: string;
   readonly open: (page: Page) => Promise<void>;
@@ -69,6 +76,42 @@ const SCREENS: readonly Screen[] = [
     open: async (page) => {
       await page.goto('/');
       await expect(page.getByTestId('play-button')).toBeVisible();
+    },
+  },
+  ...['creativity', 'family'].map((kind) => ({
+    name: `home, ${kind}, in Tamil`,
+    open: async (page: Page) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('motionplay.language.v1', '{"language":"ta"}');
+        localStorage.setItem('motionplay.cameraSource.v1', '{"source":"webcam"}');
+        localStorage.setItem('motionplay.recent.v1', '["brain-jump","cricket"]');
+      });
+      await page.goto('/');
+      await page.getByTestId(`kind-${kind}`).click();
+    },
+  })),
+  {
+    name: 'how hard',
+    open: async (page) => {
+      await page.goto('/');
+      await page.getByTestId('hardness').click();
+      await expect(page.getByTestId('easier-done')).toBeVisible();
+    },
+  },
+  {
+    name: 'who is playing, all eight',
+    open: async (page) => {
+      await page.addInitScript(SEED_PLAYERS);
+      await page.goto('/players');
+      await expect(page.getByTestId('play-as-guest')).toBeVisible();
+    },
+  },
+  {
+    name: 'a new player',
+    open: async (page) => {
+      await page.goto('/players');
+      await page.getByTestId('player-add').click();
+      await page.getByTestId('age-seniors').click();
     },
   },
   {

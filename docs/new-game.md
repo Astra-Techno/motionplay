@@ -11,7 +11,7 @@ A game is one folder. The kit (`@mp/game-kit`) already does the menu, the camera
    git mv apps/web/src/games/star-catcher apps/web/src/games/my-game
    ```
 
-2. Change the title and the one-line description in `info.ts`, and replace the menu pictures: `cover.webp` (1920 x 1080, hero on the right, calm on the left) and `cover-small.webp` (640 x 360). `featured: true` opens the menu with this game. Without pictures the menu shows colours. `category` (`gaming`, `learning` or `entertainment`) puts it on its shelf.
+2. Change the title and the one-line description in `info.ts`, and replace the menu pictures: `cover.webp` (1920 x 1080, hero on the right, calm on the left) and `cover-small.webp` (640 x 360). `featured: true` opens the menu with this game. Without pictures the menu shows colours. `shelves` names every shelf of the menu it stands on (`quick`, `sports`, `adventure`, `learning`, `dance`, `creativity`, `relaxation`, `family`); `category` is the older, coarser word and picks one shelf when `shelves` is left out.
 3. Write the game in `game.ts` (and its rules in `rules.ts`, so they are easy to test).
 4. Run `npm run dev` and open <http://localhost:5180>. The game is in the menu; there is no list to edit.
 5. Before playing on the real server: `npm run build`.
