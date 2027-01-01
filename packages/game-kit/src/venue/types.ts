@@ -14,6 +14,7 @@ export interface SessionPackage {
   readonly name: string;
   /** Minutes of play; null has no end. */
   readonly minutes: number | null;
+  /** 0 on anything but a demonstration: the owner has set no price yet, so it can't be sold. */
   readonly pricePaise: number;
   /** A demonstration for a visitor: always free, and counted apart. */
   readonly demo: boolean;
@@ -75,6 +76,53 @@ export interface Charge {
   /** Counts up for each station without gaps, for the receipt. */
   readonly receipt: string | null;
   readonly at: number;
+  /** What was sold, for the receipt and the numbers. */
+  readonly packageName: string;
+  readonly station: string;
+  readonly confirmedAt: number | null;
+}
+
+/** One movement of money: in, back to the player (negative), or put right between two methods. */
+export interface MoneyLine {
+  readonly id: string;
+  readonly at: number;
+  readonly station: string;
+  readonly chargeId: string;
+  readonly kind: 'in' | 'back' | 'corrected';
+  readonly method: PayMethod;
+  readonly paise: number;
+  readonly by: string;
+}
+export interface RoundLine {
+  readonly id: string;
+  readonly at: number;
+  readonly station: string;
+  readonly sessionId: string | null;
+  readonly game: string;
+  readonly mode: string;
+  readonly level: string;
+  readonly score: number;
+  readonly seconds: number;
+  readonly ended: 'done' | 'failed' | 'left' | 'practice';
+  readonly alias: string;
+}
+export interface InterruptionLine {
+  readonly id: string;
+  readonly at: number;
+  readonly station: string;
+  readonly sessionId: string | null;
+  readonly what: 'player_lost' | 'camera' | 'game_failed' | 'app_restarted';
+  readonly ms: number;
+}
+/** How well a game ran on this device while a session was played. Numbers only. */
+export interface PerformanceLine {
+  readonly id: string;
+  readonly at: number;
+  readonly station: string;
+  readonly game: string;
+  readonly renderFps: number | null;
+  readonly readingsPerSecond: number | null;
+  readonly latencyMs: number | null;
 }
 
 export interface QueueEntry {
@@ -107,7 +155,8 @@ export type DeskEventBody =
     }
   | { readonly kind: 'session_started'; readonly sessionId: string }
   | { readonly kind: 'session_paused'; readonly sessionId: string; readonly why: WaitReason }
-  | { readonly kind: 'session_resumed'; readonly sessionId: string }
+  /** Without `why` every reason to wait is gone. */
+  | { readonly kind: 'session_resumed'; readonly sessionId: string; readonly why?: WaitReason }
   | {
       readonly kind: 'session_extended';
       readonly sessionId: string;
@@ -121,6 +170,15 @@ export type DeskEventBody =
       readonly sessionId: string;
       readonly why: EndReason;
       readonly playedMs: number;
+      readonly reason?: string;
+    }
+  /** Everything stands still, whether or not somebody plays. */
+  | { readonly kind: 'emergency'; readonly on: boolean }
+  /** An order to the game page, kept for the trail. */
+  | {
+      readonly kind: 'station_command';
+      readonly what: 'change_game' | 'change_player' | 'reset_station';
+      readonly detail: string;
     }
   | {
       readonly kind: 'round_played';
@@ -148,6 +206,15 @@ export type DeskEventBody =
       readonly receipt: string;
     }
   | { readonly kind: 'charge_cancelled'; readonly chargeId: string; readonly reason: string }
+  /** It was taken in another way than was written down. */
+  | {
+      readonly kind: 'method_corrected';
+      readonly chargeId: string;
+      readonly from: PayMethod;
+      readonly method: PayMethod;
+      readonly reference: string;
+      readonly reason: string;
+    }
   | {
       readonly kind: 'refunded';
       readonly chargeId: string;
@@ -158,10 +225,26 @@ export type DeskEventBody =
   | { readonly kind: 'queued'; readonly entry: QueueEntry }
   | { readonly kind: 'queue_left'; readonly entryId: string; readonly reason: string }
   | { readonly kind: 'queue_moved'; readonly entryId: string; readonly before: string | null }
+  | {
+      readonly kind: 'performance';
+      readonly game: string;
+      readonly renderFps: number | null;
+      readonly readingsPerSecond: number | null;
+      readonly latencyMs: number | null;
+    }
   | { readonly kind: 'day_note'; readonly text: string }
+  | { readonly kind: 'names_forgotten'; readonly before: number; readonly codes: boolean }
+  | { readonly kind: 'imported'; readonly from: string; readonly events: number }
   | { readonly kind: 'settings_changed'; readonly what: readonly string[] }
   | {
-      readonly kind: 'signed_in' | 'signed_out' | 'pin_refused' | 'pin_changed';
+      readonly kind:
+        | 'signed_in'
+        | 'signed_out'
+        | 'pin_refused'
+        | 'pin_changed'
+        | 'staff_removed'
+        | 'recovery_asked'
+        | 'recovery_cancelled';
       readonly who: string;
     };
 
@@ -173,7 +256,16 @@ export interface DeskState {
   readonly queue: readonly QueueEntry[];
   /** The one session this station has now, if any. */
   readonly currentId: string | null;
+  /** The last receipt number of this station. */
   readonly lastReceipt: number;
+  /** Everything stands still until somebody with a PIN goes on. */
+  readonly emergency: boolean;
+  /** Why the current session waits, as far as it was written down. */
+  readonly pausedBy: readonly WaitReason[];
+  readonly money: readonly MoneyLine[];
+  readonly rounds: readonly RoundLine[];
+  readonly interruptions: readonly InterruptionLine[];
+  readonly performance: readonly PerformanceLine[];
 }
 
 /**
@@ -189,16 +281,31 @@ export type DeskCommand =
       readonly queueId?: string;
       readonly pay:
         | { readonly how: 'paid'; readonly method: PayMethod; readonly reference: string }
-        | { readonly how: 'later' }
+        /** `method`: how they said they would pay, so that the waiting payment can show its code. */
+        | { readonly how: 'later'; readonly method?: PayMethod }
         | { readonly how: 'free'; readonly reason: string };
       readonly discountPaise?: number;
       readonly discountReason?: string;
+      /** Only after the player's own yes. */
+      readonly visitCode?: string;
     }
   | { readonly do: 'pause' }
   | { readonly do: 'resume' }
   /** Everything stops at once and stays so until somebody with a PIN goes on. */
   | { readonly do: 'emergency' }
-  | { readonly do: 'extend'; readonly minutes: number; readonly reason: string }
+  /**
+   * More time, also just after the time was up. With a package it is sold like a start, and the
+   * package says how long; without one it is free and needs a reason.
+   */
+  | {
+      readonly do: 'extend';
+      readonly minutes: number;
+      readonly reason: string;
+      readonly packageId?: string;
+      readonly pay?:
+        | { readonly how: 'paid'; readonly method: PayMethod; readonly reference: string }
+        | { readonly how: 'later'; readonly method?: PayMethod };
+    }
   | { readonly do: 'end'; readonly reason: string }
   | { readonly do: 'change_game'; readonly game: string }
   | { readonly do: 'change_player' }
@@ -208,6 +315,15 @@ export type DeskCommand =
       readonly chargeId: string;
       readonly method: PayMethod;
       readonly reference: string;
+    }
+  /** A payment that will never come. */
+  | { readonly do: 'cancel_charge'; readonly chargeId: string; readonly reason: string }
+  | {
+      readonly do: 'correct_method';
+      readonly chargeId: string;
+      readonly method: PayMethod;
+      readonly reference: string;
+      readonly reason: string;
     }
   | {
       readonly do: 'refund';
@@ -234,6 +350,8 @@ export type CommandProblem =
   | 'too_much'
   | 'reason_missing'
   | 'not_licensed'
+  /** The owner has set no price for it yet. */
+  | 'no_price'
   | 'not_saved';
 export type CommandAnswer =
   { readonly ok: true } | { readonly ok: false; readonly why: CommandProblem };
