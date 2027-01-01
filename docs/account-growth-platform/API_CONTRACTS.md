@@ -73,13 +73,15 @@ Session answer: `{isNew, customer, tokens?}`. `customer` as in `GET /account`.
 | | |
 | --- | --- |
 | `GET /config` (open) | `{version, settings:{...}, signIn:{email:bool, googleWeb:bool, googleApp:bool}, offlineDays, serverTime}`. `settings` as in `website/contracts/app-settings.json`. |
-| `GET /games` (open) | `{version, items:[{id,name,slug,about:{en,ta},category,enabled,access,early,promoUntil,minVersion,order,devices,status,createdAt,updatedAt}]}` |
+| `GET /games` (open) | `{version, items:[{id,name,names:{en,ta},slug,about:{en,ta},category,enabled,access,early,promoUntil,minVersion,order,devices,status,createdAt,updatedAt}]}` |
 | `GET /plans` (open) | the active plans: `items:[{code,name,kind,price:0,billingRequired:false}]` |
 | `GET /entitlements` (open; more when signed in) | `{version, plan, games:{<id>:decision}, features:{<name>:decision}, document}` |
 
 `decision`: `{allowed, code, detail, text, until?}`; codes, details and texts are in `website/contracts/access.json`. `document` is the signed offline document ([OFFLINE_ACCESS.md](OFFLINE_ACCESS.md)) or `null`.
 
-`version` of config, games and entitlements is a short text that changes whenever something in it changes.
+`version` of config, games, plans and entitlements is a short text that changes whenever something in it changes. `/config`, `/games` and `/plans` also send it as `ETag`, answer `304` to `If-None-Match`, and may be kept by a browser for 60 seconds (so `serverTime` can be that old).
+
+Without a session `/entitlements` answers for a guest: `plan` and `document` are `null`. The `document` comes only with the `X-Install` that the session belongs to. How a decision is made: [ENTITLEMENT_ENGINE.md](ENTITLEMENT_ENGINE.md); `website/contracts/access-cases.json` holds the cases that every copy of it has to answer alike.
 
 ## Progress
 

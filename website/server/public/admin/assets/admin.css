@@ -1194,3 +1194,18 @@ fieldset > .button {
     margin: 18mm 16mm;
   }
 }
+
+/* What a change does, before it is saved */
+main > .effect {
+  gap: 8px;
+  max-width: 760px;
+}
+.effect ul {
+  display: grid;
+  gap: 4px;
+  padding-left: 20px;
+  list-style: disc;
+}
+:disabled + span {
+  color: var(--quiet);
+}

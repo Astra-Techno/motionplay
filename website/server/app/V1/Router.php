@@ -70,6 +70,12 @@ final class Router
             $status = 503;
             $body = ['ok' => false, 'error' => 'unavailable'];
         }
+        if ($status === 304) {
+            // The caller has it already: no body, and nothing said about one.
+            http_response_code(304);
+            header_remove('Content-Type');
+            return;
+        }
         $text = (string) json_encode(
             $body,
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION,
