@@ -13,6 +13,7 @@ import { NO_POSE, measure, readPose, shotsOf, type PoseRead } from './poses';
 import { BodyCheck } from './bodyCheck';
 import { Pace } from './pace';
 import { actions, hud, loadBest, saveBest } from './hud';
+import { ReadingAge } from './age';
 import { Announcer } from './announcer';
 import { Guide } from './guide';
 import { Usher } from './usher';
@@ -30,6 +31,7 @@ import {
   battleState,
   commitBattle,
   current,
+  forgetNameless,
   isUnnamed,
   keepProfile,
   knownAbout,
@@ -97,7 +99,7 @@ export default defineGame({
     const body = game.cameraControls === true;
     const [person, hallLook] = await Promise.all([loadPlayer(), loadHall(game.stage)]);
     const view = arena(game.stage, { person, hall: hallLook });
-    let best = loadBest();
+    let best = hall ? 0 : loadBest();
     // ---- The voice.
     const deviceVoice = getVoice();
     const speaker = createSpeaker({
@@ -121,6 +123,7 @@ export default defineGame({
     /** Shows the moves during the first balls; null during the practice. */
     let coach: Coach | null = null;
     let pace = new Pace();
+    const age = new ReadingAge();
     /** The ball now flying to the wall was smashed; the last time the screen's edge was lit. */
     let smashed = false,
       lastImpact = -10_000;
@@ -420,6 +423,9 @@ export default defineGame({
       report();
     }
 
+    game.onPlayerChange(({ previous }) => {
+      if (previous !== null) forgetNameless();
+    });
     game.onRoundStart(() => {
       farewell++;
       stopAsking();
@@ -439,7 +445,7 @@ export default defineGame({
       const about = kept() ? knownAbout(hud.player) : { fit: null, moves: [] };
       known = hud.team === null || teamIsNew(hud.team) ? about.moves : allMoves;
       fitting = new Fitting(about.fit, about.moves);
-      pace = hud.team === null ? new Pace(paceFor(hud.player)) : new Pace();
+      pace = kept() ? new Pace(paceFor(hud.player)) : new Pace();
       reset();
     });
     game.onMove((m) => {
@@ -530,6 +536,7 @@ export default defineGame({
       }
       // The ball goes to where the character's hands are drawn: the player's own hands.
       r.hands = view.hands();
+      r.extraLate = body ? age.extra : 0;
       r.advance(dt);
       if (practice) practice.advance(ms / 1000);
       else {
@@ -543,6 +550,7 @@ export default defineGame({
     });
     game.onAnyFrame((ms, player) => {
       const phase = game.phase;
+      age.update(player.timestampMs, performance.now());
       // On the start screen the character wears the shirt of whoever is next.
       const wearer = phase === 'ready' ? current.value : hud.player;
       if (settings.teams) {
@@ -606,7 +614,8 @@ export default defineGame({
     }
     game.onRoundEnd(() => {
       // A round without a single ball played says nothing about the player.
-      if (r.hits > 0 && hud.team === null) keepProfile(hud.player, { pace: pace.next });
+      // In a hall the next one may be a small child: nobody's speed is handed on.
+      if (r.hits > 0 && kept()) keepProfile(hud.player, { pace: pace.next });
       if (coach && r.hits > 0 && kept())
         keepProfile(hud.player, { fit: fitting.fit, moves: coach.known });
       check = practice = coach = null;
@@ -620,7 +629,7 @@ export default defineGame({
       if (beaten) {
         best = r.bestRally;
         hud.newBest = true;
-        saveBest(best);
+        if (!hall) saveBest(best);
       }
       hud.best = best;
       game.playSound('win', { volume: 0.55 });

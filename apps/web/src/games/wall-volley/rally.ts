@@ -222,6 +222,11 @@ export class Rally {
   /** The ball being played now is one of the player's first: slow, and a miss costs no life. */
   gentle = false;
   private firstBall: FirstBall | null = null;
+  /**
+   * Real seconds a hit may come later than `late`: for a camera whose pictures arrive late (see
+   * `age.ts`), or for somebody who wants more time. The ball hangs in front of them meanwhile.
+   */
+  extraLate = 0;
   /** Speed of the ball's flight: 1 as designed, lower is slower (same path, more time). See `pace.ts`. */
   tempo = 1;
   /**
@@ -358,7 +363,7 @@ export class Rally {
         this.home(dt);
         if (this.armed) {
           if (this.flight >= this.armed.at) this.strike();
-        } else if (this.flight > this.arrivalTime + late) this.miss();
+        } else if (this.flight > this.arrivalTime + late + this.extraLate * this.speed) this.miss();
         break;
       case 'outgoing':
         this.fly(dt);

@@ -80,6 +80,12 @@ export function clearPlayers(): void {
   profiles = nameless(profiles);
   saveProfiles(storage(), profiles);
 }
+/** Somebody else plays without a name now: the speed and the limits of the last one go. */
+export function forgetNameless(): void {
+  const unnamed = nameless(profiles);
+  profiles = Object.fromEntries(Object.entries(profiles).filter(([key]) => !(key in unnamed)));
+  saveProfiles(storage(), profiles);
+}
 /** Everybody, also the one who plays without a name. */
 export function forgetPlayers(): void {
   clearPlayers();

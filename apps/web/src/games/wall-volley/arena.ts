@@ -264,7 +264,8 @@ export function arena(stage: Stage, looks: Looks = {}) {
   const colorOf = (id: number, gold: boolean) => (gold ? 2 : id % 2);
 
   // ---- The ball: a volleyball, or a party ball; with a trail and a floor shadow.
-  const { ball: ballTex, party: partyTex } = ballLook(stage);
+  const { ball: ballTex, party: partyTex, warm } = ballLook(stage);
+  let warmed = false;
   const ballMat = new StandardMaterial('wv ball', scene);
   ballMat.diffuseTexture = ballTex;
   ballMat.emissiveColor.setAll(ballGlow);
@@ -709,7 +710,14 @@ export function arena(stage: Stage, looks: Looks = {}) {
     const size = (1.12 + 0.5 * clamp01(r.ball.z / wallZ)) * Math.max(0.001, out);
     ball.scaling.set(size * (1 + sq * 0.5), size * (1 + sq * 0.5), size * (1 - sq));
     const party = r.party;
-    ballMat.diffuseTexture = party ? partyTex[party] : ballTex;
+    if (!warmed && clock > 0.5) {
+      warmed = true;
+      warm();
+    }
+    // A ball whose picture is still on its way looks like the usual one: without it Babylon would
+    // not draw the ball at all.
+    const own = party && partyTex[party];
+    ballMat.diffuseTexture = own?.isReady() ? own : ballTex;
     const floating = party === 'balloon';
     // Party balls are a little larger, to be seen from the sofa.
     if (party) ball.scaling.scaleInPlace(1.18);

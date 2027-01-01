@@ -31,6 +31,7 @@ const { hud, actions } = await import('../../apps/web/src/games/wall-volley/hud'
 const { settings } = await import('../../apps/web/src/games/wall-volley/settings');
 const store = await import('../../apps/web/src/games/wall-volley/turnStore');
 
+const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
 const { newBattle, totals } = await import('../../apps/web/src/games/wall-volley/teams');
 const { rallySong } = await import('../../apps/web/src/games/wall-volley/songs');
 
@@ -371,4 +372,32 @@ describe('Wall Volley game', () => {
     expect(totals(store.battleState.data)).toEqual([0, 0]);
     g.stop();
   });
+
+  it(
+    "hands no visitor's speed and no record on in a hall, and forgets the last player at home (G7, G16)",
+    { timeout: 60_000 },
+    async () => {
+      const fast = JSON.stringify({ 'p:': { fit: null, moves: [], pace: 1.26, at: Date.now() } });
+      localStorage.setItem('wallvolley.profiles.v1', fast);
+      store.keepProfile('', { pace: 1.26 });
+      changeExhibition({ on: true });
+      const g = await start();
+      // A player who sends a few balls back and then stops.
+      const bumper = () => (hud.hits < 3 ? { ...arms(0.8, 0.45), sideways: 0 } : ok);
+      await g.run(1100, raise);
+      await g.run(3100, ok);
+      expect(await g.run(90_000, bumper)).toBe('finished');
+      expect(hud.hits).toBeGreaterThan(0);
+      expect(store.paceFor('')).toBe(1.26); // what the owner left is untouched
+      expect(localStorage.getItem('wallvolley.best.v1')).toBeNull();
+      g.stop();
+      changeExhibition({ on: false });
+      const home = await start();
+      home.r.setPlayer('p1');
+      expect(store.paceFor('')).toBe(1.26);
+      home.r.setPlayer('p2');
+      expect(store.paceFor('')).toBe(0.9);
+      home.stop();
+    },
+  );
 });
