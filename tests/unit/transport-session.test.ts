@@ -24,6 +24,7 @@ import {
   createPhoneSession,
   retryDelayMs,
   type HostPairingSnapshot,
+  type PhoneSessionDeps,
 } from '../../packages/game-kit/src/transport/session';
 import type {
   ClientOutbound,
@@ -111,7 +112,7 @@ class FakePhonePeer implements PhonePeerHandle {
   }
 }
 
-function hostSetup(opts: { resolveOrigin?: () => Promise<string | null> } = {}) {
+function hostSetup(opts: { resolveOrigin?: () => Promise<string | null>; task?: boolean } = {}) {
   const sockets: FakeSignaling[] = [];
   const peers: FakeHostPeer[] = [];
   let t = 1000;
@@ -129,6 +130,7 @@ function hostSetup(opts: { resolveOrigin?: () => Promise<string | null> } = {}) 
     origin: 'https://192.168.1.5:9443',
     now: () => t,
     ...(opts.resolveOrigin ? { resolveOrigin: opts.resolveOrigin } : {}),
+    ...(opts.task ? { trackTask: 'body' as const } : {}),
   });
   const states: string[] = [];
   pairing.subscribe((s: HostPairingSnapshot) => states.push(s.state));
@@ -457,9 +459,11 @@ describe('host pairing state machine', () => {
     expect(h.pairing.getSnapshot().state).toBe('connecting');
   });
 
-  it('unexpected signaling close reconnects with backoff and a new room', () => {
+  it('unexpected signaling close without a direct link reconnects with backoff and a new room', () => {
     const h = hostSetup();
-    const s = toStreaming(h);
+    const s = toWaiting(h);
+    s.msg({ type: 'join_requested', requestId: 'req1' });
+    s.msg({ type: 'joined', roomId: 'r1', role: 'host' });
     s.drop();
     expect(h.pairing.getSnapshot().state).toBe('connecting');
     expect(h.pairing.getSnapshot().remoteStream).toBeNull();
@@ -497,6 +501,225 @@ describe('host pairing state machine', () => {
     expect(count).toBeGreaterThan(5);
     vi.advanceTimersByTime(60_000);
     expect(h.sockets).toHaveLength(count);
+  });
+
+  describe('the host socket drops while the phone plays', () => {
+    const RESUME = 'rrrrrrrrrrrrrrrrrrrrrA';
+    const REJOIN = 'jjjjjjjjjjjjjjjjjjjjjQ';
+    /** Paired, tracking on the phone, direct link up. */
+    function playing() {
+      const h = hostSetup({ task: true });
+      h.pairing.start();
+      const s = h.sockets[0]!;
+      s.open();
+      s.msg({
+        type: 'room_created',
+        roomId: 'r1',
+        token: TOKEN,
+        resume: RESUME,
+        ttlSeconds: 300,
+      });
+      s.msg({ type: 'join_requested', requestId: 'req1', ask: false, linked: false });
+      s.msg({ type: 'joined', roomId: 'r1', role: 'host', rejoin: REJOIN });
+      h.peers[0]!.events.onState('connected');
+      s.msg({ type: 'track_status', task: 'body', state: 'running', hz: 25 });
+      const got: string[] = [];
+      h.pairing.subscribeTrack((m, via) => got.push(`${m.seq} ${via}`));
+      const direct = (seq: number): void =>
+        h.peers[0]!.events.onData!(
+          JSON.stringify({
+            v: PROTOCOL_VERSION,
+            type: 'track',
+            task: 'body',
+            seq,
+            t: seq,
+            w: 64,
+            h: 64,
+            ms: 1,
+            n: 0,
+            wl: false,
+            d: '',
+          }),
+        );
+      return { ...h, s, got, direct };
+    }
+
+    it('plays on over the direct link and takes its room back', () => {
+      const h = playing();
+      h.direct(1);
+      h.s.drop();
+      expect(h.pairing.getSnapshot()).toMatchObject({
+        state: 'streaming',
+        serverDown: true,
+        phoneTracking: { state: 'running' },
+      });
+      h.direct(2);
+      vi.advanceTimersByTime(1000);
+      const s2 = h.sockets[1]!;
+      s2.open();
+      expect(s2.sent).toEqual([{ type: 'resume_room', resume: RESUME }]);
+      s2.msg({ type: 'room_resumed', roomId: 'r1', phone: true, ttlSeconds: 300 });
+      h.direct(3);
+      expect(h.got).toEqual(['1 direct', '2 direct', '3 direct']);
+      expect(h.pairing.getSnapshot()).toMatchObject({ state: 'streaming', serverDown: false });
+      expect(h.peers).toHaveLength(1);
+      expect(h.peers[0]!.disposed).toBe(false);
+      // Never anything else in between: the game page saw no gap.
+      expect(new Set(h.states.slice(h.states.indexOf('streaming')))).toEqual(
+        new Set(['streaming']),
+      );
+    });
+
+    it('keeps trying for as long as the direct link works, beyond the ordinary budget', () => {
+      const h = playing();
+      h.s.drop();
+      for (let i = 0; i < 40; i++) {
+        h.advance(8000);
+        vi.advanceTimersByTime(8000);
+        h.sockets.at(-1)!.drop();
+      }
+      expect(h.pairing.getSnapshot()).toMatchObject({ state: 'streaming', serverDown: true });
+      // The direct link fails too: now nothing comes from the phone.
+      h.peers[0]!.events.onState('failed');
+      expect(h.pairing.getSnapshot().state).toBe('connecting');
+      const before = h.sockets.length;
+      vi.advanceTimersByTime(8000);
+      expect(h.sockets.length).toBeGreaterThan(before); // still trying
+    });
+
+    it('after a server restart the same phone gets into the new room, without a new link', () => {
+      const h = playing();
+      h.s.drop();
+      vi.advanceTimersByTime(1000);
+      const s2 = h.sockets[1]!;
+      s2.open();
+      s2.msg({ type: 'error', code: 'invalid_token', fatal: false });
+      expect(s2.sent.at(-1)).toEqual({ type: 'create_room', rejoin: REJOIN, holdMs: 120_000 });
+      s2.msg({
+        type: 'room_created',
+        roomId: 'r2',
+        token: TOKEN2,
+        resume: RESUME,
+        ttlSeconds: 300,
+      });
+      expect(h.pairing.getSnapshot().state).toBe('streaming');
+      expect(h.pairing.getSnapshot().cameraUrl).toContain(TOKEN2);
+      s2.msg({ type: 'join_requested', requestId: 'req2', ask: false, linked: true });
+      expect(s2.sent.at(-1)).toMatchObject({ type: 'approve_join', approved: true });
+      s2.msg({ type: 'joined', roomId: 'r2', role: 'host', rejoin: REJOIN });
+      expect(s2.sent.at(-1)).toEqual({ type: 'track_request', task: 'body' });
+      expect(h.peers).toHaveLength(1);
+      expect(h.pairing.getSnapshot()).toMatchObject({
+        state: 'streaming',
+        phoneTracking: { state: 'running' },
+      });
+    });
+
+    it('a phone that lost its side of the link gets a fresh one', () => {
+      const h = playing();
+      h.s.msg({ type: 'join_requested', requestId: 'req2', ask: false, linked: false });
+      expect(h.peers[0]!.disposed).toBe(true);
+      expect(h.pairing.getSnapshot().state).toBe('negotiating');
+      h.s.msg({ type: 'joined', roomId: 'r1', role: 'host', rejoin: REJOIN });
+      expect(h.peers).toHaveLength(2);
+    });
+
+    it('takes the room back without a direct link and starts a new one', () => {
+      const h = playing();
+      h.peers[0]!.events.onState('failed'); // another network: results come through the server
+      h.s.drop();
+      expect(h.pairing.getSnapshot()).toMatchObject({ state: 'connecting', serverDown: true });
+      vi.advanceTimersByTime(1000);
+      h.sockets[1]!.open();
+      h.sockets[1]!.msg({ type: 'room_resumed', roomId: 'r1', phone: true, ttlSeconds: 300 });
+      expect(h.pairing.getSnapshot()).toMatchObject({
+        state: 'negotiating',
+        phoneTracking: { state: 'starting' },
+      });
+      h.sockets[1]!.msg({ type: 'track_status', task: 'body', state: 'running' });
+      expect(h.pairing.getSnapshot().state).toBe('streaming');
+    });
+
+    it('a phone that left meanwhile: the same QR code again', () => {
+      const h = playing();
+      h.peers[0]!.events.onState('failed');
+      h.s.drop();
+      vi.advanceTimersByTime(1000);
+      h.sockets[1]!.open();
+      h.sockets[1]!.msg({ type: 'room_resumed', roomId: 'r1', phone: false, ttlSeconds: 300 });
+      expect(h.pairing.getSnapshot().state).toBe('phone_left');
+      expect(h.pairing.getSnapshot().cameraUrl).toContain(TOKEN);
+    });
+
+    it('asks about another phone, and refuses it by itself after a minute', () => {
+      const h = playing();
+      h.s.msg({ type: 'join_requested', requestId: 'x1', ask: true, linked: false });
+      expect(h.pairing.getSnapshot()).toMatchObject({ state: 'streaming', joinAsk: true });
+      expect(h.s.sent.some((m) => m.type === 'approve_join' && m.requestId === 'x1')).toBe(false);
+      h.direct(5);
+      expect(h.got).toEqual(['5 direct']); // the game goes on
+      h.pairing.refusePhone();
+      expect(h.s.sent.at(-1)).toEqual({ type: 'approve_join', requestId: 'x1', approved: false });
+      expect(h.pairing.getSnapshot().joinAsk).toBe(false);
+
+      h.s.msg({ type: 'join_requested', requestId: 'x2', ask: true, linked: false });
+      vi.advanceTimersByTime(60_000);
+      expect(h.s.sent).toContainEqual({
+        type: 'approve_join',
+        requestId: 'x2',
+        approved: false,
+      });
+      h.s.msg({ type: 'join_requested', requestId: 'x3', ask: true, linked: false });
+      h.s.msg({ type: 'join_cancelled', requestId: 'x3' });
+      expect(h.pairing.getSnapshot().joinAsk).toBe(false);
+
+      h.s.msg({ type: 'join_requested', requestId: 'x4', ask: true, linked: false });
+      h.pairing.allowPhone();
+      expect(h.s.sent.at(-1)).toEqual({ type: 'approve_join', requestId: 'x4', approved: true });
+      expect(h.peers[0]!.disposed).toBe(true);
+      h.direct(6);
+      expect(h.got).toEqual(['5 direct']);
+    });
+
+    it('measures the round trip to the phone and knows when it was last heard', () => {
+      const h = playing();
+      const sent: string[] = [];
+      (h.peers[0] as unknown as { sendData: (t: string) => boolean }).sendData = (t) => {
+        sent.push(t);
+        return true;
+      };
+      vi.advanceTimersByTime(1000);
+      const probe = JSON.parse(sent[0]!) as { type: string; nonce: number };
+      expect(probe.type).toBe('link_probe');
+      h.advance(40);
+      h.peers[0]!.events.onData!(
+        JSON.stringify({
+          v: PROTOCOL_VERSION,
+          type: 'link_report',
+          nonce: probe.nonce,
+          camera: true,
+          fps: 29,
+        }),
+      );
+      expect(h.pairing.linkStats()).toMatchObject({
+        route: 'direct',
+        roundTripMs: 40,
+        serverUp: true,
+        quietMs: 0,
+        phoneCamera: true,
+        cameraFps: 29,
+      });
+      h.advance(2500);
+      expect(h.pairing.linkStats().quietMs).toBe(2500);
+      h.s.msg({ type: 'link_report', camera: false });
+      expect(h.pairing.linkStats()).toMatchObject({ phoneCamera: false, cameraFps: 0, quietMs: 0 });
+    });
+
+    it('gives the room up when the game is done with it', () => {
+      const h = playing();
+      h.pairing.dispose();
+      expect(h.s.sent.at(-1)).toEqual({ type: 'leave_room' });
+    });
   });
 
   it('dispose releases the peer and socket, cancels timers, is idempotent and silences listeners', () => {
@@ -576,7 +799,12 @@ class FakeVisibility {
   }
 }
 
-function phoneSetup(hash: string, secure = true, failCamera: CameraError | null = null) {
+function phoneSetup(
+  hash: string,
+  secure = true,
+  failCamera: CameraError | null = null,
+  extra: Partial<PhoneSessionDeps> = {},
+) {
   const sockets: FakeSignaling[] = [];
   const peers: FakePhonePeer[] = [];
   const cameras: FakeCamera[] = [];
@@ -614,6 +842,7 @@ function phoneSetup(hash: string, secure = true, failCamera: CameraError | null 
     },
     visibility,
     isSecureContext: secure,
+    ...extra,
   });
   return { session, sockets, peers, cameras, visibility, wakeLock };
 }
@@ -847,6 +1076,183 @@ describe('phone session', () => {
     expect(p.peers[1]!.tracks).toHaveLength(1);
     s2.msg({ type: 'offer', sdp: 'o2' });
     expect(p.peers[1]!.received[0]).toEqual({ type: 'offer', sdp: 'o2' });
+  });
+
+  describe('the game screen or the server is away for a moment', () => {
+    const REJOIN = 'jjjjjjjjjjjjjjjjjjjjjQ';
+    async function joined(p: ReturnType<typeof phoneSetup>): Promise<FakeSignaling> {
+      p.session.start();
+      const s = p.sockets[0]!;
+      s.open();
+      s.msg({ type: 'joined', roomId: 'r', role: 'phone', rejoin: REJOIN });
+      await tick();
+      s.msg({ type: 'offer', sdp: 'o1' });
+      p.peers[0]!.events.onState('connected');
+      return s;
+    }
+
+    it('host_left is "coming back" first: camera, link and socket stay', async () => {
+      const p = phoneSetup(`#token=${TOKEN}`);
+      const s = await joined(p);
+      s.msg({ type: 'peer_left', reason: 'disconnected' });
+      expect(p.session.getSnapshot()).toMatchObject({ state: 'streaming', hostAway: true });
+      expect(p.peers[0]!.disposed).toBe(false);
+      expect(p.cameras[0]!.stopped).toBe(false);
+      vi.advanceTimersByTime(60_000);
+      expect(p.sockets).toHaveLength(1);
+      s.msg({ type: 'peer_back' });
+      expect(p.session.getSnapshot()).toEqual({ state: 'streaming', error: null });
+      s.msg({ type: 'peer_left', reason: 'room_closed' });
+      expect(p.session.getSnapshot().error?.code).toBe('host_left');
+      expect(p.cameras[0]!.stopped).toBe(true);
+    });
+
+    it('keeps the direct link while its own socket is opened again, and says so', async () => {
+      const p = phoneSetup(`#token=${TOKEN}`);
+      (await joined(p)).drop();
+      expect(p.session.getSnapshot().state).toBe('reconnecting');
+      expect(p.peers[0]!.disposed).toBe(false);
+      vi.advanceTimersByTime(1000);
+      const s2 = p.sockets[1]!;
+      s2.open();
+      expect(s2.sent).toEqual([{ type: 'join_room', token: TOKEN, rejoin: REJOIN, linked: true }]);
+      s2.msg({ type: 'joined', roomId: 'r', role: 'phone', rejoin: REJOIN });
+      await tick();
+      expect(p.session.getSnapshot().state).toBe('streaming');
+      expect(p.peers).toHaveLength(1);
+      expect(p.cameras[0]!.started).toBe(1);
+    });
+
+    it('the server started again and the game is not back yet: it keeps asking, then gets in', async () => {
+      const p = phoneSetup(`#token=${TOKEN}`);
+      (await joined(p)).drop();
+      vi.advanceTimersByTime(1000);
+      p.sockets[1]!.open();
+      p.sockets[1]!.msg({ type: 'error', code: 'invalid_token', fatal: true });
+      expect(p.session.getSnapshot()).toMatchObject({
+        state: 'reconnecting',
+        error: { code: 'host_away' },
+      });
+      vi.advanceTimersByTime(2000);
+      expect(p.sockets).toHaveLength(3);
+      p.sockets[2]!.open();
+      p.sockets[2]!.msg({ type: 'joined', roomId: 'r2', role: 'phone', rejoin: REJOIN });
+      await tick();
+      expect(p.session.getSnapshot().state).toBe('streaming');
+    });
+
+    it('a game that never comes back ends with "scan the new QR code"', async () => {
+      let t = 0;
+      const p = phoneSetup(`#token=${TOKEN}`, true, null, { now: () => t });
+      (await joined(p)).drop();
+      p.peers[0]!.events.onState('failed');
+      for (let i = 0; i < 40 && p.session.getSnapshot().state !== 'error'; i++) {
+        t += 8000;
+        vi.advanceTimersByTime(8000);
+        const s = p.sockets.at(-1)!;
+        s.open();
+        s.msg({ type: 'error', code: 'invalid_token', fatal: true });
+      }
+      expect(p.session.getSnapshot()).toMatchObject({
+        state: 'error',
+        error: { code: 'host_left' },
+      });
+      expect(p.cameras[0]!.stopped).toBe(true);
+    });
+
+    it('a page that was opened again still knows its secret', () => {
+      const saved: string[] = [];
+      const p = phoneSetup(`#token=${TOKEN}`, true, null, {
+        rejoinStore: { load: () => REJOIN, save: (s) => saved.push(s) },
+      });
+      p.session.start();
+      p.sockets[0]!.open();
+      expect(p.sockets[0]!.sent).toEqual([{ type: 'join_room', token: TOKEN, rejoin: REJOIN }]);
+      p.sockets[0]!.msg({ type: 'joined', roomId: 'r', role: 'phone', rejoin: TOKEN2 });
+      expect(saved).toEqual([TOKEN2]);
+      const broken = phoneSetup(`#token=${TOKEN}`, true, null, {
+        rejoinStore: { load: () => 'nonsense', save: () => undefined },
+      });
+      broken.session.start();
+      broken.sockets[0]!.open();
+      expect(broken.sockets[0]!.sent).toEqual([{ type: 'join_room', token: TOKEN }]);
+    });
+
+    it('waits while somebody at the screen decides', () => {
+      const p = phoneSetup(`#token=${TOKEN}`);
+      p.session.start();
+      const s = p.sockets[0]!;
+      s.open();
+      s.msg({ type: 'join_waiting' });
+      expect(p.session.getSnapshot()).toMatchObject({ state: 'joining', needsAllow: true });
+      vi.advanceTimersByTime(60_000);
+      expect(p.sockets).toHaveLength(1);
+      s.msg({ type: 'error', code: 'join_rejected', fatal: true });
+      expect(p.session.getSnapshot().error?.code).toBe('rejected');
+    });
+
+    it('answers probes the way they came from, and tells at once that its camera stopped', async () => {
+      const p = phoneSetup(`#token=${TOKEN}`);
+      const s = await joined(p);
+      s.msg({ type: 'link_probe', nonce: 3 });
+      expect(s.sent.at(-1)).toEqual({ type: 'link_report', nonce: 3, camera: true });
+      p.cameras[0]!.failWith = new CameraError('permission_denied', 'no');
+      (p.cameras[0]!.track as unknown as FakeTrack).readyState = 'ended';
+      p.visibility.set(true);
+      await tick();
+      expect(p.session.getSnapshot().state).toBe('camera_paused');
+      expect(s.sent.at(-1)).toEqual({ type: 'link_report', camera: false });
+    });
+
+    it('asks whether the server is there when the game falls silent, and on a new network', async () => {
+      let t = 0;
+      let online = (): void => undefined;
+      const p = phoneSetup(`#token=${TOKEN}`, true, null, {
+        now: () => t,
+        onOnline: (l) => {
+          online = l;
+          return () => undefined;
+        },
+      });
+      const s = await joined(p);
+      const check = vi.fn();
+      (s as unknown as { check: () => void }).check = check;
+      t += 3000;
+      vi.advanceTimersByTime(2000);
+      expect(check).not.toHaveBeenCalled();
+      t += 2000;
+      vi.advanceTimersByTime(2000);
+      expect(check).toHaveBeenCalledTimes(1);
+      online();
+      expect(check).toHaveBeenCalledTimes(2);
+    });
+
+    it('Stop tells the game that this phone is not coming back', async () => {
+      const p = phoneSetup(`#token=${TOKEN}`);
+      const s = await joined(p);
+      p.session.stop();
+      expect(s.sent.at(-1)).toEqual({ type: 'leave_room' });
+    });
+
+    it('a camera switched while the socket was down reaches the game afterwards', async () => {
+      const p = phoneSetup(`#token=${TOKEN}`);
+      const s = await joined(p);
+      const cam = p.cameras[0]!;
+      const next = { kind: 'video', readyState: 'live' } as unknown as MediaStreamTrack;
+      let open: () => void = () => undefined;
+      cam.switchCamera = () =>
+        new Promise((resolve) => {
+          open = () => {
+            cam.track = next;
+            resolve(cam.stream);
+          };
+        });
+      const switching = p.session.switchCamera();
+      s.drop();
+      open();
+      await switching;
+      expect(p.peers[0]!.tracks.at(-1)).toBe(next);
+    });
   });
 
   it('ICE failure is transient too; a connected peer restores the full retry budget', async () => {
