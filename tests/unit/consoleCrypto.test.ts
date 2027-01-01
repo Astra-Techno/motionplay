@@ -9,7 +9,7 @@ const cases = readFileSync('android/app/src/test/resources/console-vectors.jsonl
   .split('\n')
   .map((l) => JSON.parse(l) as Record<string, never>);
 const of = (what: string) => cases.filter((c) => c['do'] === what);
-const utf8 = (s: string) => new TextEncoder().encode(s);
+const utf8 = (s: string | undefined) => new TextEncoder().encode(s ?? '');
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 
 describe('the cryptography of the phone’s page', () => {
