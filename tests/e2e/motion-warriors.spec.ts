@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from './helpers/small';
+import { TV, focused, person, tvApp } from './helpers/tv';
 
 /**
  * Motion Warriors with the keyboard: home, character select, a started
@@ -50,4 +51,63 @@ test('motion warriors: select a fighter and fight with the keyboard', async ({ p
     timeout: 20_000,
   });
   expect(errors).toEqual([]);
+});
+
+for (const [way, size] of Object.entries({
+  sideways: { width: 844, height: 390 },
+  upright: { width: 390, height: 844 },
+}))
+  test.describe(`a phone held ${way}`, () => {
+    test.use({ viewport: size, hasTouch: true, isMobile: true });
+    test('motion warriors: chosen and started with a finger and a raised hand', async ({
+      page,
+    }) => {
+      test.setTimeout(180_000);
+      await tvApp(page, 'runs');
+      await page.goto('/play/motion-warriors?source=webcam&renderer=webgl&e2e=1');
+      await expect
+        .poll(() => page.evaluate(() => '__mpBody' in window), { timeout: 60_000 })
+        .toBe(true);
+      await person(page, 'standing');
+      await page.getByTestId('mw-mode-quick').tap();
+      const begin = page.getByTestId('mw-begin');
+      await expect(begin).toBeInViewport({ ratio: 1 });
+      await begin.tap();
+      await person(page, 'hand up');
+      await expect(page.getByTestId('playground')).toHaveAttribute(
+        'data-session',
+        /countdown|playing/,
+        { timeout: 30_000 },
+      );
+      await person(page, 'standing');
+      await expect(page.getByTestId('playground')).toHaveAttribute('data-session', 'playing', {
+        timeout: 30_000,
+      });
+    });
+  });
+
+test.describe('a TV', () => {
+  test.use({ viewport: TV });
+  test('motion warriors: chosen with a remote, started with a raised hand', async ({ page }) => {
+    test.setTimeout(180_000);
+    await tvApp(page, 'runs');
+    await page.goto('/play/motion-warriors?source=webcam&renderer=webgl&e2e=1');
+    await expect
+      .poll(() => page.evaluate(() => '__mpBody' in window), { timeout: 60_000 })
+      .toBe(true);
+    await person(page, 'standing');
+    await expect.poll(() => focused(page)).toBe('mw-mode-quick');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => focused(page)).toBe('mw-mode-training');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => focused(page)).toBe('mw-begin');
+    await page.keyboard.press('Enter');
+    await person(page, 'hand up');
+    await expect(page.getByTestId('playground')).toHaveAttribute(
+      'data-session',
+      /countdown|playing/,
+      { timeout: 30_000 },
+    );
+  });
 });

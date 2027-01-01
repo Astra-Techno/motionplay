@@ -45,7 +45,9 @@ async function body(page: Page, state: 'standing' | 'hand up' | 'nobody'): Promi
   }, state);
 }
 
-for (const game of GAMES) {
+// Motion Warriors has screens of its own before a fight (motion-warriors.spec.ts); in Paint Your World
+// the raised hand points at the menu instead (paint-your-world.spec.ts).
+for (const game of [...GAMES, 'motion-warriors']) {
   test(`${game} with a camera: a raised hand starts it, walking off pauses it`, async ({
     page,
   }) => {
