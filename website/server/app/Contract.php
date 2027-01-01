@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Site;
 
-/** What the website and the server share: contracts/enquiry.json and contracts/app.json. */
+/** What the website and the server share: the files in contracts/. */
 final class Contract
 {
     /** @var array<string,array<string,mixed>> */
@@ -21,15 +21,15 @@ final class Contract
         return self::all('app')[$name];
     }
 
-    /** A whole contract, such as `access` or `app-settings`. @return array<string,mixed> */
-    public static function file(string $name): array
-    {
-        return self::all($name);
-    }
-
     public static function longest(string $field): int
     {
         return self::all()['longest'][$field];
+    }
+
+    /** One of the files as it is, such as `usage`. @return array<string,mixed> */
+    public static function file(string $name): array
+    {
+        return self::all($name);
     }
 
     /** @return array<string,mixed> */
@@ -39,7 +39,7 @@ final class Contract
             // On the hosting it lies in the private folder, in the repository beside `server`.
             foreach ([ROOT . "/contracts/$of.json", ROOT . "/../contracts/$of.json"] as $file) {
                 if (is_file($file)) {
-                    self::$all[$of] = json_decode((string) file_get_contents($file), true, 8, JSON_THROW_ON_ERROR);
+                    self::$all[$of] = json_decode((string) file_get_contents($file), true, 16, JSON_THROW_ON_ERROR);
                     break;
                 }
             }

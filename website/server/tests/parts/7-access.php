@@ -83,6 +83,12 @@ same(0, $rows('subscriptions'), 'and nothing about a payment');
 [$b1, $b2] = [$born('old1@example.test'), $born('old2@example.test')];
 same([2, 0], [Plans::giveMissing(), Plans::giveMissing()], 'customers from before get it, once');
 same('migration', Plans::current($b2)['source'], 'and it says where from');
+$six = $born('six@example.test');
+$one = 'require ' . var_export(realpath(__DIR__ . '/../../app/boot.php'), true) . "; Site\\V1\\Plans::assignFree($six);";
+$all6 = array_map(static fn() => proc_open([PHP_BINARY, '-r', $one], [], $none), range(1, 6));
+array_map(proc_close(...), $all6);
+same(1, $rows('customer_plans', 'customer_id = ?', [$six]), 'six times at the same moment: one plan');
+Db::run('DELETE FROM customers WHERE id = ?', [$six]);
 same([0, 0], [Plans::limit($ada, 'players'), Plans::limit($ada, 'no-such')], 'no limits');
 try {
     Plans::assignFree($ada, 'billing');
