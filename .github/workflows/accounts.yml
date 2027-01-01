@@ -198,35 +198,6 @@ jobs:
           delete-merged: true
           retention-days: 14
 
-  # The owner's yes of 2027-01-01: the small pictures also lie in the project, on a branch of their own
-  # that is never merged. They show made-up people only.
-  save:
-    name: Save the small pictures
-    needs: pictures
-    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/account-growth-platform-v1' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
-        with:
-          name: accounts-pictures-small
-          path: ${{ runner.temp }}/pictures
-      - name: Onto the branch of the pictures
-        env:
-          BRANCH: claude/project-thread-8juxow
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if git fetch --depth=1 origin "$BRANCH"; then git checkout -B "$BRANCH" FETCH_HEAD; else git checkout --orphan "$BRANCH"; fi
-          git rm -rqf --ignore-unmatch .
-          mkdir -p pictures && find "$RUNNER_TEMP/pictures" -name '*.jpg' -exec cp {} pictures/ \;
-          echo 'Test pictures of the account screens, with made-up people. Never merged.' > README.md
-          git add pictures README.md
-          git commit -qm "Test pictures of ${{ github.event.pull_request.head.sha }}" && git push origin "HEAD:$BRANCH"
-
   speed:
     name: Speed, before and now
     runs-on: ubuntu-24.04

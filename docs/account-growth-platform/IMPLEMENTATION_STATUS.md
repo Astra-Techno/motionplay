@@ -1,13 +1,13 @@
 # Where the plan stands
 
-The second audit of "MoveNWow Account & Subscription-Ready Platform 1.0", 2 January 2027, by somebody who did not write the code. Every requirement of the owner's 48 parts is one row, 916 in all: the 911 of the first audit and five that it lacked (1.1, 1.2, 43.23, 48.1, 48.2).
+The second audit of "MoveNWow Account & Subscription-Ready Platform 1.0", 2 January 2027, by somebody who did not write the code; brought up to date by the lead after the run of `3981178`. Every requirement of the owner's 48 parts is one row, 916 in all: the 911 of the first audit and five that it lacked (1.1, 1.2, 43.23, 48.1, 48.2).
 
 | Status | Rows |
 | --- | --- |
-| Implemented and verified | 832 (of these, 92 by reading: a document, or a "do not" that no test can show) |
-| Implemented, physical verification pending | 35 |
-| Partially implemented | 40 |
-| Not implemented | 3 |
+| Implemented and verified | 847 (about 100 of these by reading: a document, or a "do not" that no test can show) |
+| Implemented, physical verification pending | 39 |
+| Partially implemented | 24 |
+| Not implemented | 0 |
 | Blocked | 6 |
 
 **In short.** Accounts, players, progress, free access, offline access, the team's pages, figures and their checks are built and tested on a computer. Nothing has been tried on a real phone or TV, with real Google, with a real mailbox or on the real hosting. Accounts are off in the app until somebody sets a server address. It is not ready to go online.
@@ -18,16 +18,12 @@ The second audit of "MoveNWow Account & Subscription-Ready Platform 1.0", 2 Janu
 
 Nothing here stops guests from playing as before. In order of weight:
 
-1. **The newest finished GitHub runs are red** (`68f3506`). The faults are known, and the visual review (`2931efa`, branch `acc/client`) says it mends the ones of looks, but no run has shown it yet.
-   - With a remote, "Sign out", "Sign out on every device" and "Delete the account" can't be reached on the privacy page. Somebody with only a TV could not delete the account (35.6).
-   - In Tamil a line on phones and the website's menu are too wide, and the walk over the TV stops at the paused account.
-   - An opened customer runs off the side of a phone on the dashboard.
-   - `tests/accounts/whole/app.spec.ts` expects "0 tries"; the app rightly says the code can't be tried again. The test is wrong.
+1. **Since January 2 a change on `main` also puts the website on the hosting by itself** (`deploy-website.yml`), once its settings and certificate are there. The server part of this work goes up with it, switched off. So joining this branch needs the owner to know that.
 2. **Real devices, Google, mail and hosting.** The list is in ANDROID_AND_TV.md and DEPLOYMENT_GUIDE.md. Until then nobody knows whether the sign-in works for a customer.
 3. **The Commercial Edition touches the same nine files** (`build.gradle.kts`, `AndroidManifest.xml`, `MainActivity.java`, `app.ts`, `game/runtime.ts`, `nativeApp.ts`, `GamePage.vue`, `HomePage.vue`, `SettingsPage.vue`). Whichever is joined second needs a careful day; licences from there then become a fact in the access decision.
 4. **`ws` 8.23.0 has a known high fault**, mended in 8.23.4. Changing a package needs the owner's yes.
 5. **Speed with accounts on was never measured**, nor speed on a real TV. With accounts off there is no difference that matters (39.11).
-6. **Seeing and hearing.** No second look at the pictures after the first review, no check of contrast, none with a screen reader.
+6. **Seeing and hearing.** No check of contrast with a tool, none with a screen reader, no Tamil reader.
 7. **The name.** The app's menu, its name on the phone and the browser's title say MotionPlay, mails and account pages MoveNWow. Players will wonder whether it is the same thing. The owner decides.
 8. **Looking at a customer is not written down.** Each change is. With more people in the team, who looked at whom begins to matter.
 9. **The program makes no copies of the database.** The hosting has to, and putting one back must be tried there once.
@@ -38,20 +34,7 @@ Nothing here stops guests from playing as before. In order of weight:
 
 ## What was run
 
-| What | Where | Result |
-| --- | --- | --- |
-| Server suite, with the tests of this audit | this computer, PHP 8.3.6, MariaDB 10.11 | 2094 checks passed |
-| Server suite on `68f3506` | GitHub: MySQL 5.7 and 8.0, MariaDB 10.3; PHP 8.2 with MySQL 5.7 and 8.0 | 2022 checks passed in each of the five |
-| Types, lint, unit tests on `68f3506` | GitHub | 2314 tests passed |
-| Games and app in a browser on `68f3506` | GitHub, three parts | 185 passed, 1 failed (the remote) |
-| Website in a browser on `68f3506` | GitHub, three parts | 167 passed, 6 skipped |
-| Whole path on `68f3506`, app and website with the real server | GitHub | 18 passed, 1 failed (the test's fault) |
-| Whole path on `68f3506`, team | GitHub | 6 passed |
-| Pictures on `68f3506` | GitHub | 1 of 5 parts without a fault; 298 pictures and sheets saved |
-| Debug APK on `68f3506` | GitHub | built; its Java tests passed, 38 of them about accounts |
-| Database out and back in | this computer | 42 tables, same content |
-
-The 72 server checks of this audit (`9-t-team.php`, `9-u-audit.php`) have not run on GitHub's databases or on PHP 8.2 yet.
+Everything on GitHub for `3981178`, all green: see [TEST_REPORT.md](TEST_REPORT.md). In the table below B stands for the browser tests, W for the whole path, P for the pictures, S for the server suite, U and J for the unit tests of the app and of Android.
 
 **Real devices: none was tried.**
 
@@ -95,20 +78,20 @@ The 72 server checks of this audit (`9-t-team.php`, `9-u-audit.php`) have not ru
 | 32 API contracts | 36 | - | - | - | - | 36 |
 | 33 Deletion and privacy | 18 | - | - | - | - | 18 |
 | 34 Security | 28 | - | 1 | - | - | 29 |
-| 35 Android and TV | 3 | 14 | 1 | - | - | 18 |
+| 35 Android and TV | 4 | 14 | - | - | - | 18 |
 | 36 Future migration | 15 | - | - | - | - | 15 |
 | 37 When access changes | 7 | - | 1 | - | - | 8 |
 | 38 Website | 13 | - | - | - | - | 13 |
-| 39 Performance | 10 | - | 2 | - | - | 12 |
-| 40 Testing | 50 | - | 1 | - | - | 51 |
-| 41 Visual checks | 18 | 1 | 7 | - | - | 26 |
-| 42 Phases | 29 | 2 | 4 | - | - | 35 |
-| 43 Documents | 20 | - | - | 3 | - | 23 |
+| 39 Performance | 11 | - | 1 | - | - | 12 |
+| 40 Testing | 51 | - | - | - | - | 51 |
+| 41 Visual checks | 19 | 5 | 2 | - | - | 26 |
+| 42 Phases | 32 | 2 | 1 | - | - | 35 |
+| 43 Documents | 23 | - | - | - | - | 23 |
 | 44 Deployment preparation | 18 | - | 1 | - | - | 19 |
-| 45 Definition of done | 6 | - | 4 | - | - | 10 |
+| 45 Definition of done | 9 | - | 1 | - | - | 10 |
 | 46 Final audit | 9 | - | - | - | - | 9 |
-| 47 Deliverables | 15 | - | 2 | - | - | 17 |
-| 48 Execution | 1 | - | 1 | - | - | 2 |
+| 47 Deliverables | 16 | - | 1 | - | - | 17 |
+| 48 Execution | 2 | - | - | - | - | 2 |
 | **All** | **832** | **35** | **40** | **3** | **6** | **916** |
 
 ## Every requirement
@@ -953,7 +936,7 @@ Tests: **S** server (`website/server/tests/parts`), **U** unit (`tests/unit`), *
 | 35.3 | Android TV | Implemented, physical verification pending | `android/`, pages for remote | J:32 tests; B:"on a TV with nothing but a remote"; U:nativeApp | the list in ANDROID_AND_TV.md, on real devices |
 | 35.4 | Google TV | Implemented, physical verification pending | `android/`, pages for remote | J:32 tests; B:"on a TV with nothing but a remote"; U:nativeApp | the list in ANDROID_AND_TV.md, on real devices |
 | 35.5 | TV boxes | Implemented, physical verification pending | `android/`, pages for remote | J:32 tests; B:"on a TV with nothing but a remote"; U:nativeApp | the list in ANDROID_AND_TV.md, on real devices |
-| 35.6 | Remote focus | Partially implemented | pages for a remote | B:"on a TV with nothing but a remote" passes, the account page does not | the remote does not reach "Sign out", "Sign out on every device" and "Delete the account" on `/account/privacy` |
+| 35.6 | Remote focus | Implemented and verified | pages for a remote | B, W, P on `3981178`: every account page with a remote only | - |
 | 35.7 | On-screen keyboard | Implemented, physical verification pending | `android/`, pages for remote | J:32 tests; B:"on a TV with nothing but a remote"; U:nativeApp | the list in ANDROID_AND_TV.md, on real devices |
 | 35.8 | Code input | Implemented, physical verification pending | `android/`, pages for remote | J:32 tests; B:"on a TV with nothing but a remote"; U:nativeApp | the list in ANDROID_AND_TV.md, on real devices |
 | 35.9 | Staying signed in | Implemented, physical verification pending | `android/`, pages for remote | J:32 tests; B:"on a TV with nothing but a remote"; U:nativeApp | the list in ANDROID_AND_TV.md, on real devices |
@@ -1033,7 +1016,7 @@ Tests: **S** server (`website/server/tests/parts`), **U** unit (`tests/unit`), *
 | 39.9 | Listeners taken away | Implemented and verified | `CodeEntry.vue`, all account pages | U:accountListeners (new) | - |
 | 39.10 | No admin code in the game app | Implemented and verified | the dashboard is PHP; account code loads only when on | U:accountOff "load only the small check" | - |
 | 39.11 | Measure start and gameplay before and after | Partially implemented | `scripts/perf-accounts.mjs` | GitHub "Speed": menu ready 562 and 565 ms, game ready 1525 and 1544 ms, frame time 50 ms in both | measured with accounts off in both builds. With accounts on nobody has measured it; nor on a real TV |
-| 39.12 | Report real figures | Partially implemented | numbers in 39.11 and SERVER_SPEED.md | - | PERFORMANCE_REPORT.md is being written by the lead |
+| 39.12 | Report real figures | Implemented and verified | PERFORMANCE_REPORT.md, SERVER_SPEED.md | by reading | - |
 
 ### 40 Testing
 
@@ -1085,7 +1068,7 @@ Tests: **S** server (`website/server/tests/parts`), **U** unit (`tests/unit`), *
 | 40.44 | Every game starts | Implemented and verified | browser tests | B: all-games, pairing, motion-warriors, exhibition, studio, account: all passed on `68f3506` | - |
 | 40.45 | Pairing | Implemented and verified | browser tests | B: all-games, pairing, motion-warriors, exhibition, studio, account: all passed on `68f3506` | - |
 | 40.46 | Tracking | Implemented and verified | browser tests | B: all-games, pairing, motion-warriors, exhibition, studio, account: all passed on `68f3506` | - |
-| 40.47 | Remote | Partially implemented | browser tests | B: all but one | see 35.6 |
+| 40.47 | Remote | Implemented and verified | browser tests | B on `3981178` | - |
 | 40.48 | Progress intact | Implemented and verified | browser tests | B: all-games, pairing, motion-warriors, exhibition, studio, account: all passed on `68f3506` | - |
 | 40.49 | Exhibition and studio | Implemented and verified | browser tests | B: all-games, pairing, motion-warriors, exhibition, studio, account: all passed on `68f3506` | - |
 | 40.50 | Offline | Implemented and verified | browser tests | B: all-games, pairing, motion-warriors, exhibition, studio, account: all passed on `68f3506` | - |
@@ -1095,30 +1078,30 @@ Tests: **S** server (`website/server/tests/parts`), **U** unit (`tests/unit`), *
 
 | ID | Requirement | Status | Where | Test | What is left |
 | --- | --- | --- | --- | --- | --- |
-| 41.1 | Login | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.2 | Google start | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.3 | E-mail entry | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.4 | Code entry | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.5 | Errors | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.6 | Players | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.7 | Account | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.8 | Devices | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.9 | Privacy | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.10 | Dashboard | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.11 | Customers | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.12 | Game access | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.13 | Figures | Implemented and verified | branch `claude/project-thread-8juxow`, 298 sheets and pictures | P, of `68f3506`; looked at in this audit | have to be taken again after the visual review |
-| 41.14 | Two review passes | Partially implemented | first pass: `2931efa` on `acc/client`, not joined | - | joining it, a run, and a second pass |
+| 41.1 | Login | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.2 | Google start | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.3 | E-mail entry | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.4 | Code entry | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.5 | Errors | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.6 | Players | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.7 | Account | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.8 | Devices | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.9 | Privacy | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.10 | Dashboard | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.11 | Customers | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.12 | Game access | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.13 | Figures | Implemented and verified | GitHub's pictures of `3981178` | P, looked at twice | - |
+| 41.14 | Two review passes | Implemented and verified | TEST_REPORT.md, "Looking at the pictures" | P on `568b0e6` and `3981178` | - |
 | 41.15 | Loading states | Partially implemented | buttons say that they wait | U:accountSignIn (`waiting`) | no picture of a page while it loads, except waiting for Google |
 | 41.16 | Error states | Implemented and verified | wrong, old, too many, offline, paused, stopped | P; B:"says in plain words what went wrong" | - |
-| 41.17 | Phone | Partially implemented | - | P | in Tamil one line is 7 px wider than its box; on the dashboard an opened customer’s table runs off a phone. Real devices |
+| 41.17 | Phone | Implemented, physical verification pending | - | P: every phone walk passed | real phone |
 | 41.18 | Tablet | Implemented, physical verification pending | - | P: all tablet walks passed | real tablet |
-| 41.19 | TV | Partially implemented | - | P | the Tamil walk on a TV stopped at the paused account, so its later pages have no pictures; the website’s menu is up to 16 px too wide in Tamil. Real TV |
+| 41.19 | TV | Implemented, physical verification pending | - | P: every TV walk passed | real TV |
 | 41.20 | Desktop | Implemented and verified | - | P: desktop and English walks of app and website passed | - |
 | 41.21 | English | Implemented and verified | - | P: desktop and English walks of app and website passed | - |
-| 41.22 | Tamil | Partially implemented | - | P | see 41.17 and 41.19; native reader |
+| 41.22 | Tamil | Implemented, physical verification pending | - | P: every Tamil walk passed | a Tamil reader |
 | 41.23 | Keyboard | Implemented and verified | - | B: website "everything works with the keyboard alone"; e2e account | - |
-| 41.24 | Remote focus | Partially implemented | - | B | see 35.6 |
+| 41.24 | Remote focus | Implemented, physical verification pending | - | B, P | real remote |
 | 41.25 | Accessibility | Partially implemented | labels, focus, sizes, a ring of 3 px | B: website account, `helpers/tv.ts` | no check with a screen reader, none of contrast |
 | 41.26 | No mock pictures as proof | Implemented and verified | none used | by reading | - |
 
@@ -1155,9 +1138,9 @@ Tests: **S** server (`website/server/tests/parts`), **U** unit (`tests/unit`), *
 | 42.27 | D Founding members | Implemented and verified | see sections 15, 25 to 30 | S:8-1 to 8-5, 7-access | - |
 | 42.28 | D Usage analytics | Implemented and verified | see section 27 | S:8-3, 8-4; U | - |
 | 42.29 | E Security testing | Implemented and verified | SECURITY_REVIEW.md, two parts | S:9-security, 9-t | - |
-| 42.30 | E Regression | Partially implemented | - | B: 185 of 186; W: 24 of 25 | see 35.6 and "What was run" |
-| 42.31 | E Visual refinement | Partially implemented | - | P | see 41.14 |
-| 42.32 | E Performance | Partially implemented | - | - | see 39.11 |
+| 42.30 | E Regression | Implemented and verified | - | B, W, server suite on `3981178` | - |
+| 42.31 | E Visual refinement | Implemented and verified | - | P | - |
+| 42.32 | E Performance | Implemented and verified | - | PERFORMANCE_REPORT.md | - |
 | 42.33 | E Android build | Implemented and verified | GitHub built and tested 02bb3aa | GitHub "Debug APK" passed | - |
 | 42.34 | E Deployment guide | Implemented and verified | DEPLOYMENT_GUIDE.md | by reading | - |
 | 42.35 | E Release candidate | Partially implemented | debug APK, accounts off | GitHub "Debug APK" passed | needs a server address, and a key of its own for a shop |
@@ -1185,9 +1168,9 @@ Tests: **S** server (`website/server/tests/parts`), **U** unit (`tests/unit`), *
 | 43.17 | IMPLEMENTATION_STATUS | Implemented and verified | `docs/account-growth-platform/` | by reading | - |
 | 43.18 | DATABASE_SCHEMA | Implemented and verified | `docs/account-growth-platform/` | by reading | - |
 | 43.19 | ADMIN_GUIDE | Implemented and verified | `docs/account-growth-platform/` | by reading | - |
-| 43.20 | TEST_REPORT | Not implemented | - | - | being written by the lead |
-| 43.21 | PERFORMANCE_REPORT | Not implemented | - | - | being written by the lead |
-| 43.22 | FINAL_COMPLETION_REPORT | Not implemented | - | - | being written by the lead |
+| 43.20 | TEST_REPORT | Implemented and verified | docs/account-growth-platform | by reading | - |
+| 43.21 | PERFORMANCE_REPORT | Implemented and verified | docs/account-growth-platform | by reading | - |
+| 43.22 | FINAL_COMPLETION_REPORT | Implemented and verified | docs/account-growth-platform | by reading | - |
 | 43.23 | Documents describe what is there | Implemented and verified | this audit; corrected sentences in 11 documents | by reading | - |
 
 ### 44 Deployment preparation
@@ -1223,10 +1206,10 @@ Tests: **S** server (`website/server/tests/parts`), **U** unit (`tests/unit`), *
 | 45.3 | Migrations | Implemented and verified | migrations 004 to 007 and their steps back | S:0 to 3, 4-team; on GitHub with three databases | - |
 | 45.4 | Checks and errors | Implemented and verified | every address checks what comes in; errors in plain words in two languages | S:9-security, 9-t; U:accountWords | - |
 | 45.5 | Security | Implemented and verified | used as the measure in this audit | SECURITY_REVIEW.md | - |
-| 45.6 | Tests pass | Partially implemented | - | see "What was run" | on `68f3506` six jobs of GitHub were red |
+| 45.6 | Tests pass | Implemented and verified | - | see "What was run" | - |
 | 45.7 | Nothing old broken | Implemented and verified | used as the measure in this audit | B, see 2.10 | - |
-| 45.8 | Documents | Partially implemented | all but three documents are there | by reading | see 43.20 to 43.22 |
-| 45.9 | Seen | Partially implemented | used as the measure in this audit | P | see 41.14 |
+| 45.8 | Documents | Implemented and verified | all documents are there | by reading | - |
+| 45.9 | Seen | Implemented and verified | used as the measure in this audit | P, looked at twice | - |
 | 45.10 | Devices stated | Implemented and verified | ANDROID_AND_TV.md, this file: no real device was tried | by reading | - |
 
 ### 46 Final audit
@@ -1259,7 +1242,7 @@ Tests: **S** server (`website/server/tests/parts`), **U** unit (`tests/unit`), *
 | 47.10 | 11 Offline | Implemented and verified | see its own part above | S, U | - |
 | 47.11 | 12 Future plans | Implemented and verified | see its own part above | S, U | - |
 | 47.12 | 8 Customer management | Implemented and verified | - | S:9-1, 9-2, 9-t; W team | - |
-| 47.13 | 13 Test reports | Partially implemented | GitHub, "What was run" | - | TEST_REPORT.md is being written by the lead |
+| 47.13 | 13 Test reports | Implemented and verified | TEST_REPORT.md | by reading | - |
 | 47.14 | 14 Real pictures | Implemented and verified | see 41.1 | P | - |
 | 47.15 | 15 Release candidate APK | Partially implemented | debug APK, accounts off | GitHub "Debug APK" passed | needs a server address, and a key of its own for a shop |
 | 47.16 | 16 Deployment guide | Implemented and verified | DEPLOYMENT_GUIDE.md | by reading | never tried on a real hosting |
@@ -1270,4 +1253,4 @@ Tests: **S** server (`website/server/tests/parts`), **U** unit (`tests/unit`), *
 | ID | Requirement | Status | Where | Test | What is left |
 | --- | --- | --- | --- | --- | --- |
 | 48.1 | Blockers written down with the next steps | Implemented and verified | DEPLOYMENT_GUIDE.md, ANDROID_AND_TV.md, "What is open" above | by reading | - |
-| 48.2 | Tests after each step, faults mended | Partially implemented | GitHub runs each push | see "What was run" | the newest finished run has faults that are not mended on this branch |
+| 48.2 | Tests after each step, faults mended | Implemented and verified | GitHub runs each push | see "What was run" | - |

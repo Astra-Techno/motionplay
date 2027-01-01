@@ -40,6 +40,8 @@ Keep all of it until everything has run well for some weeks. It holds customers'
 
 ## 3. Upload
 
+When "Automatic updates from GitHub" is set up (`website/DEPLOYMENT_GUIDE.md`), this happens by itself after every change on `main`, switched off and with the tables waiting. Then go on with step 4. By hand:
+
 1. On your computer, in `website/`: `npm run build`, then `node server/bin/package.mjs`. This makes `dist-package/public` and `dist-package/site-private`.
 2. Upload `site-private` over the one on the hosting. Your `config.php` stays, as it is not in the package.
 3. Upload the content of `dist-package/public`, with `.htaccess`.
