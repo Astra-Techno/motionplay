@@ -1,5 +1,6 @@
 /** Whose turn it is, shared by the game and its screens. Saved on this device only. */
 import { computed, reactive } from 'vue';
+import { stillToday } from '@mp/game-kit';
 import {
   fitDays,
   loadProfiles,
@@ -18,7 +19,6 @@ import {
   finishTurn,
   join,
   loadTurns,
-  nightGapMs,
   noTurns,
   ranked,
   rename,
@@ -90,7 +90,7 @@ export function forgetPlayers(): void {
 export function tidyPlayers(now: number): void {
   const last = Math.max(0, ...turnState.data.players.map((p) => p.at));
   // An old list is left out when the game opens, but it lay in the storage until now.
-  commit(last && now - last > nightGapMs ? noTurns : turnState.data);
+  commit(last && !stillToday(last, now) ? noTurns : turnState.data);
   profiles = Object.fromEntries(
     Object.entries(profiles).filter(([, p]) => now - p.at <= fitDays * 86_400_000),
   );

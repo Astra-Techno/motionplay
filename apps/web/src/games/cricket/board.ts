@@ -3,6 +3,8 @@
  * every round is "Player 1", "Player 2" and so on. Saved on this device only. Pure: the storage and
  * the time come in as arguments.
  */
+import { stillToday } from '@mp/game-kit';
+
 export interface Entry {
   /** The player's number today. */
   readonly n: number;
@@ -22,19 +24,17 @@ export interface Board {
 export const boardKey = 'cricket.board.v1';
 export const shownOnBoard = 5;
 const kept = 20;
-/** A board nobody has played on for this long belongs to another day. */
-const dayMs = 12 * 3600_000;
 export const emptyBoard: Board = Object.freeze({ next: 1, best: [], at: 0 });
 
 type Store = Pick<Storage, 'getItem' | 'setItem'> | null;
 const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0;
 
-export function loadBoard(storage: Store, now: number): Board {
+export function loadBoard(storage: Store, now: number, hall = false): Board {
   try {
     const raw = JSON.parse(storage?.getItem(boardKey) ?? 'null') as Partial<Board> | null;
     if (!raw || !count(raw.next) || typeof raw.at !== 'number' || !Array.isArray(raw.best))
       return emptyBoard;
-    if (Math.abs(now - raw.at) > dayMs) return emptyBoard;
+    if (!stillToday(raw.at, now, hall)) return emptyBoard;
     const best = (raw.best as Entry[]).filter(
       (e) => e && count(e.n) && count(e.runs) && count(e.sixes) && typeof e.at === 'number',
     );

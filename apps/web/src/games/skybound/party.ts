@@ -3,7 +3,7 @@
  * Pure: storage comes in as an argument and time as durations. Everything stays on the device.
  */
 import { z } from 'zod';
-import { cleanName, nameFromSpeech, nameLength } from '@mp/game-kit';
+import { cleanName, EVENING_GAP_MS, nameFromSpeech, nameLength, stillToday } from '@mp/game-kit';
 
 export { cleanName, nameFromSpeech, nameLength };
 
@@ -157,12 +157,12 @@ export const clearBoard = (data: PartyData): PartyData => ({
 });
 
 /** A night ends this long after its last round: the next round starts a new board. */
-export const nightGapMs = 12 * 3600_000;
+export const nightGapMs = EVENING_GAP_MS;
 
 /** A new night starts by itself when the last round was long ago (photos go with the board). */
-export function startNight(data: PartyData, now: number, gapMs = nightGapMs): PartyData {
+export function startNight(data: PartyData, now: number): PartyData {
   const last = Math.max(-Infinity, ...data.entries.map((e) => e.at));
-  return data.entries.length && now - last > gapMs ? clearBoard(data) : data;
+  return data.entries.length && !stillToday(last, now) ? clearBoard(data) : data;
 }
 
 /** Photos by id, as small JPEG data URLs. Kept apart from the board, which stays small. */

@@ -46,8 +46,11 @@ export default defineGame({
     const moti = createMoti({ lines, clips: voiceClips, muted: () => game.muted });
     /** Metres called out in this run. */
     let called = 0;
-    let best = personalBest(bestKey),
-      easyBest = personalBest(easyBestKey),
+    // A hall gets the easy course, without the party's names and photos. What its visitors reach
+    // is not this device's own record: the kit keeps the day's best there.
+    const hall = exhibition.on;
+    let best = hall ? 0 : personalBest(bestKey),
+      easyBest = hall ? 0 : personalBest(easyBestKey),
       nextStep = 0,
       steps = 0,
       reported = '',
@@ -89,8 +92,6 @@ export default defineGame({
       }
     };
     const body = game.cameraControls === true;
-    // A hall gets the easy course, without the party's names and photos.
-    const hall = exhibition.on;
     mode.value = !hall && partyRemembered() ? 'party' : body || hall ? 'easy' : 'full';
     view.setNight(party.value);
     const newRun = () =>
@@ -263,7 +264,7 @@ export default defineGame({
         if (r.easy) easyBest = metres;
         else best = metres;
         try {
-          localStorage.setItem(r.easy ? easyBestKey : bestKey, String(metres));
+          if (!hall) localStorage.setItem(r.easy ? easyBestKey : bestKey, String(metres));
         } catch {
           /* Private sessions still keep a local best. */
         }

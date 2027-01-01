@@ -2,14 +2,14 @@
  * Taking turns: who plays next and tonight's best rally of each player. Pure; storage and time
  * come in as arguments. Everything stays on the device.
  */
-import { cleanName } from '@mp/game-kit';
+import { cleanName, EVENING_GAP_MS, stillToday } from '@mp/game-kit';
 import { checkWear, freshWear, type Wear } from './shirts';
 
 export const turnsKey = 'wallvolley.turns.v1';
 /** More players than this do not fit the screen; the one who played longest ago makes room. */
 export const maxPlayers = 12;
 /** A new night starts by itself this long after the last round. */
-export const nightGapMs = 12 * 3600_000;
+export const nightGapMs = EVENING_GAP_MS;
 
 export interface TurnPlayer {
   readonly name: string;
@@ -60,7 +60,7 @@ export function loadTurns(storage: Store, now: number): Turns {
       });
     }
     const last = Math.max(0, ...players.map((p) => p.at));
-    if (!players.length || (last && now - last > nightGapMs)) return noTurns;
+    if (!players.length || (last && !stillToday(last, now))) return noTurns;
     const current = typeof raw.current === 'string' ? find(players, raw.current)?.name : undefined;
     return { players, current: current ?? players[0]!.name };
   } catch {

@@ -65,6 +65,7 @@ export { cleanName, nameFromSpeech, nameLength } from './players/names';
 export { useRemoteRows } from './composables/useRemoteRows';
 export { nothingFocused } from './composables/remoteFocus';
 export type { PlayerRecords } from './store/players';
+export { EVENING_GAP_MS, stillToday } from './store/today';
 export { BRAND } from './brand';
 export { chooseLanguage, language } from './i18n';
 /** Exhibition mode: no names, no photos, nobody at the remote. */
