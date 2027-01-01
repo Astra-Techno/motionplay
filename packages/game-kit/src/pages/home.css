@@ -358,12 +358,9 @@ small {
       'privacy' auto / minmax(0, 1fr);
   }
   .menu-shade {
-    background: linear-gradient(
-      0deg,
-      rgb(8 6 32 / 0.95) 0,
-      rgb(8 6 32 / 0.72) 50%,
-      transparent 82%
-    );
+    background:
+      linear-gradient(0deg, rgb(8 6 32 / 0.95) 0, rgb(8 6 32 / 0.78) 50%, rgb(8 6 32 / 0.4) 86%),
+      linear-gradient(180deg, rgb(8 6 32 / 0.6) 0, transparent 16%);
   }
   .cover {
     object-position: 78% 50%;
@@ -443,9 +440,11 @@ small {
     font-size: 0.9rem;
   }
   .chips,
-  .actions,
   .kinds {
     gap: 0.4rem;
+  }
+  .actions {
+    gap: 0.65rem 0.6rem;
   }
   .kind svg {
     display: none;
