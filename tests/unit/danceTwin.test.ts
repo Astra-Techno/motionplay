@@ -557,6 +557,41 @@ describe('Dance Twin, the game', () => {
       vi.restoreAllMocks();
     },
   );
+
+  it('deletes a clip that nobody looks at, and one whose dancer has gone (G6)', async () => {
+    URL.createObjectURL = () => 'blob:clip';
+    URL.revokeObjectURL = vi.fn();
+    const { r, run, stop } = await start(true);
+    const film = async () => {
+      let clock = performance.now();
+      const now = vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      act.open();
+      studio.seconds = 15;
+      act.begin();
+      for (let i = 0; i < 220 && studio.step !== 'making'; i++) {
+        clock += 100;
+        run(33, lively(clock));
+      }
+      await vi.waitFor(() => expect(studio.step).toBe('review'));
+      now.mockRestore();
+    };
+    await film();
+    // Somebody stands there, or presses a key: it stays.
+    run(20_000, lively(0));
+    run(40_000, NO_BODY);
+    expect([studio.step, studio.goesIn]).toEqual(['review', 20]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+    run(1000, NO_BODY);
+    expect([studio.step, studio.goesIn]).toEqual(['review', null]);
+    run(61_000, NO_BODY);
+    expect([studio.step, studio.url]).toEqual(['off', '']);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:clip');
+    r.setPlayer('p1');
+    await film();
+    r.setPlayer('p2');
+    expect([studio.step, studio.url]).toEqual(['off', '']);
+    stop();
+  }, 60_000);
 });
 
 describe('Dance Twin screens', () => {

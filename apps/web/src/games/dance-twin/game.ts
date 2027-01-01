@@ -1,15 +1,16 @@
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { createMoti, defineGame, mouthOpen } from '@mp/game-kit';
+import { createMoti, defineGame, exhibition, mouthOpen } from '@mp/game-kit';
 import DanceHUD from './DanceHUD.vue';
 import { Dancer } from './dancer';
 import { Power } from './guest';
-import { hud, look } from './hud';
+import { hud, look, wear } from './hud';
 import { lines, type DanceLine } from './lines';
 import { instruments, roundSeconds, twinSong } from './song';
 import { createDanceStage, standAt } from './stage';
-import { Shelf, Take, act, countFrom, idle, problems, studio } from './studio';
+import { Alone, Shelf, Take, act, countFrom, idle, problems, studio } from './studio';
 import { parseTwin } from './twin/model';
 import { mirror, steps } from './twin/steps';
+import { usualLook } from './twin/look';
 import { createTwin } from './twin/twin';
 import { voiceClips } from './voice';
 import faceUrl from './art/face.png';
@@ -74,6 +75,7 @@ export default defineGame({
     // ---- The studio: between rounds, with no score and no end of its own.
     const room = game.studio;
     const shelf = new Shelf();
+    const alone = new Alone();
     let take: Take | null = null;
     /** The clip runs by the real clock: a frame that took long must not make it longer. */
     let clock = 0;
@@ -169,6 +171,27 @@ export default defineGame({
         studio.note = '';
         studio.step = 'setup';
       },
+    });
+    /** A clip, or the camera's picture, does not wait on the screen for whoever comes by. */
+    function watchClip(dt: number, here: boolean) {
+      const waits =
+        studio.step === 'review' || (studio.camera && !take && studio.step !== 'making');
+      if (!waits || studio.saving) {
+        alone.reset();
+        studio.goesIn = null;
+        return;
+      }
+      studio.goesIn = alone.advance(dt, here);
+      if (studio.goesIn === 0) act.close();
+    }
+    const touched = () => alone.reset();
+    window.addEventListener('keydown', touched, true);
+    window.addEventListener('pointerdown', touched, true);
+    game.onPlayerChange(({ previous }) => {
+      if (previous === null) return;
+      // Somebody else stands there now: the clip was not made of them.
+      if (studio.step === 'review') act.close();
+      if (exhibition.on) wear(usualLook);
     });
     /** Leaving the app in the middle would record nothing but a standstill. */
     const onHidden = () => {
@@ -267,7 +290,10 @@ export default defineGame({
       if (look.value !== worn) twin.wear((worn = look.value));
       // Quietly under the title too, so the twin has something to dance to.
       const free = inStudio();
-      if (free) runTake();
+      if (free) {
+        runTake();
+        watchClip(dt, body && player.hint !== 'no_body');
+      }
       if (free && (room.song || studio.step === 'review' || studio.step === 'making'))
         game.band.play(null);
       else if (phase === 'ready' || phase === 'finished') game.band.play(twinSong);
@@ -336,6 +362,8 @@ export default defineGame({
     return () => {
       game.band.play(null);
       document.removeEventListener('visibilitychange', onHidden);
+      window.removeEventListener('keydown', touched, true);
+      window.removeEventListener('pointerdown', touched, true);
       act.close();
       Object.assign(act, idle);
       moti.dispose();
