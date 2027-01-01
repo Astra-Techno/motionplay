@@ -1,6 +1,6 @@
 # Test report
 
-December 29, 2026, branch `feature/premium-website-refinement`. All on a computer (Linux, Chromium). **No phone,
+January 1, 2027, branch `feature/premium-website-refinement`. All on a computer (Linux, Chromium). **No phone,
 tablet, TV or real hosting was used.**
 
 | What                                                                                                                                                                                                                                                                                                                  | How                                                                                         | Result                                                                                                                                                                                    |
