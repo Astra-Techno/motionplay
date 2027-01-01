@@ -205,14 +205,3 @@ export function chimeWav(kind: ChimeKind, sampleRate = 22050): Uint8Array {
   );
   return bytes;
 }
-
-/** A URL the kit's sound loader can fetch: a blob where the browser has one. */
-export function chimeUrl(kind: ChimeKind): string {
-  const wav = chimeWav(kind);
-  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function')
-    return URL.createObjectURL(new Blob([wav.buffer as ArrayBuffer], { type: 'audio/wav' }));
-  let binary = '';
-  for (let i = 0; i < wav.length; i += 8192)
-    binary += String.fromCharCode(...wav.subarray(i, i + 8192));
-  return `data:audio/wav;base64,${btoa(binary)}`;
-}

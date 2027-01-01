@@ -13,7 +13,7 @@ import { fontsReady } from './font';
 import { hud, settings, wishes } from './hud';
 import { Lesson } from './lesson';
 import { Moti, type Act } from './moti';
-import { chimeUrl } from './optimise';
+import { chimeWav } from './optimise';
 import { createYard, laneX, standAt } from './stage';
 import { createSpeaker, voiceClips } from './voice';
 import { linesOf } from './words';
@@ -45,7 +45,7 @@ export default defineGame({
   scoreName: (n) => (n === 1 ? 'answer' : 'answers'),
   async setup(game) {
     // Synthesised bell and keys (optimise.ts): no .wav fetch, same notes.
-    void game.loadSounds({ bjBell: chimeUrl('bell'), bjKeys: chimeUrl('keys') });
+    void game.loadSounds({ bjBell: chimeWav('bell'), bjKeys: chimeWav('keys') });
     const body = game.cameraControls === true;
     const model = parseTwin(await load(twinUrl));
     const face = new Texture(faceUrl, game.scene);

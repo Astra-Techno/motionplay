@@ -6,7 +6,7 @@
 import { watch } from 'vue';
 import type { SessionPhase } from '@mp/motion-core';
 import { createBand, type Band } from './band';
-import type { PlayOptions, SoundName } from './types';
+import type { PlayOptions, SoundFile, SoundName } from './types';
 import { speakingNow } from '../voice/speaking';
 import smashUrl from '../../assets/sounds/smash.ogg?url';
 import winUrl from '../../assets/sounds/win.ogg?url';
@@ -42,8 +42,8 @@ const UNDER_VOICE = 0.34;
 const MAX_AT_ONCE = 16;
 
 export interface Sounds {
-  /** Adds sounds (name to file URL) to the built-in ones; the same name replaces. */
-  load(files: Readonly<Record<string, string>>): Promise<void>;
+  /** Adds sounds (name to file URL, or to WAV bytes) to the built-in ones; the same name replaces. */
+  load(files: Readonly<Record<string, SoundFile>>): Promise<void>;
   play(name: string, options?: PlayOptions): void;
   /** The game's own music slider, 0..1: all music, a chosen song too. */
   setMusicVolume(volume: number): void;
@@ -135,22 +135,26 @@ export function createSounds(): Sounds {
   document.addEventListener('visibilitychange', onVisibility);
   wake();
 
-  async function read(url: string): Promise<AudioBuffer | null> {
+  async function read(file: SoundFile): Promise<AudioBuffer | null> {
     if (!ctx) return null;
     try {
-      const answer = await fetch(url);
+      // Bytes are decoded straight away. A `blob:` address would need a fetch, which the server's
+      // content security policy refuses. A copy, because decoding takes the buffer away.
+      if (typeof file !== 'string') return await ctx.decodeAudioData(file.slice().buffer);
+      const answer = await fetch(file);
       if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
       return await ctx.decodeAudioData(await answer.arrayBuffer());
     } catch (err) {
-      if (!disposed) console.warn('[sounds] could not load', url, err);
+      if (!disposed)
+        console.warn('[sounds] could not load', typeof file === 'string' ? file : 'bytes', err);
       return null;
     }
   }
 
-  async function load(files: Readonly<Record<string, string>>): Promise<void> {
+  async function load(files: Readonly<Record<string, SoundFile>>): Promise<void> {
     await Promise.all(
-      Object.entries(files).map(async ([name, url]) => {
-        const buffer = await read(url);
+      Object.entries(files).map(async ([name, file]) => {
+        const buffer = await read(file);
         if (buffer) buffers.set(name, buffer);
       }),
     );
