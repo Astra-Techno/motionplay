@@ -340,14 +340,15 @@ test('orbs stay fully on screen at every edge and are smaller than before', asyn
   }
 });
 
-test('menu: five games on their shelves, walked with a remote, and the choice stays', async ({
+test('menu: eight games on their shelves, walked with a remote, and the choice stays', async ({
   page,
 }) => {
   await page.goto('/');
   const games = {
-    gaming: ['skybound', 'wall-volley', 'cricket'],
+    gaming: ['motion-warriors', 'skybound', 'wall-volley', 'cricket', 'ring-rivals'],
     learning: ['brain-jump'],
     entertainment: ['dance-twin'],
+    relaxation: ['paint-your-world'],
   };
   for (const [shelf, ids] of Object.entries(games)) {
     const links = page.getByTestId(`shelf-${shelf}`).getByRole('link');
@@ -356,22 +357,30 @@ test('menu: five games on their shelves, walked with a remote, and the choice st
       await expect(links.nth(i)).toHaveAttribute('data-testid', `game-${id}`);
   }
   const chosen = page.getByTestId('chosen-game');
-  await expect(chosen).toContainText('Skybound');
+  await expect(chosen).toContainText('Motion Warriors');
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByTestId('game-skybound')).toBeFocused();
-  for (const name of ['Wall Volley', 'Six Ball Challenge', 'Brain Jump', 'Dance Twin']) {
+  await expect(page.getByTestId('game-motion-warriors')).toBeFocused();
+  for (const name of [
+    'Skybound',
+    'Wall Volley',
+    'Six Ball Challenge',
+    'Ring Rivals',
+    'Brain Jump',
+    'Dance Twin',
+    'Paint Your World',
+  ]) {
     await page.keyboard.press('ArrowRight');
     await expect(chosen).toContainText(name);
   }
   await page.keyboard.press('ArrowRight'); // the last one: stays
-  await expect(chosen).toContainText('Dance Twin');
+  await expect(chosen).toContainText('Paint Your World');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/play\/setup\?game=dance-twin$/);
+  await expect(page).toHaveURL(/\/play\/setup\?game=paint-your-world$/);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await page.goBack();
-  await expect(chosen).toContainText('Dance Twin');
+  await expect(chosen).toContainText('Paint Your World');
   await page.getByTestId('play-button').click();
-  await expect(page).toHaveURL(/\/play\/setup\?game=dance-twin$/);
+  await expect(page).toHaveURL(/\/play\/setup\?game=paint-your-world$/);
 });
 
 test('menu: with a known camera Play starts at once, and games played last come back', async ({

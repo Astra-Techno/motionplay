@@ -44,10 +44,19 @@ MotionPlay instead of replacing it. It has its own download, `motionplay-learnin
 `android-learning` release page. On a TV its QR code opens the phone's usual MotionPlay as the
 camera, so the phone needs nothing new. Close the other MotionPlay on the TV first: a phone that
 looks for a TV by itself may otherwise find that one.
+The boxing branch does the same with `./gradlew -PringRivals`: **Ring Rivals (test)**,
+`com.astratechno.motionplay.ringrivals.debug`, `motionplay-ring-rivals.apk` on the
+`android-ring-rivals` release page (see `docs/ring-rivals.md`).
 All builds are signed with the same test key (`android/app/debug.keystore`, the standard
 Android debug key settings; it is not a secret), so a new build installs over the last one.
 Builds made before 2026-12-23 09:00 UTC used a different key each time: uninstall such a
 build once before installing a newer one.
+
+Paint Your World has a workflow of its own, `.github/workflows/paint-your-world.yml`. Every push to
+its branch builds with `./gradlew -PpaintWorld`: **Paint Your World (test)**, with the id
+`com.astratechno.motionplay.paintworld.debug`, which sits beside MotionPlay. Its download is
+`motionplay-paint-your-world.apk` on the `android-paint-your-world` release page, and it writes to
+no other page.
 
 ## Using it
 
@@ -169,12 +178,17 @@ settings stay.
 - **Which is newer:** every GitHub build carries the time it was made (`BuildConfig.BUILD`, from
   `-PbuildTime`). Android's `versionCode` stays 1 on purpose: Android refuses a lower number, and
   test apps and older apps must still install over a newer one.
+- **The version people see:** 1.0, 1.1 ... 1.9, 1.10 (owner's choice). Each build of main takes the next
+  one by itself: `scripts/app-version.sh` goes on from what the `android-latest` page says, so nobody
+  edits a file and a build that failed uses no number up. It is the app's `versionName` (Android's own
+  page about the app), and stands in the release notes, in `motionplay-version.txt` and on the
+  website. Nothing compares it. Every other build has the word `test` in its place.
 - **Test apps:** only main's build is marked with `-PmainBuild`. Every other build says it is a test
   app: it gets the notice when main is newer, and Settings, **App** always offers **Get the main
   app**, also when that one is older. The learning app has no updates; it is another app.
 - **Where from:** only `https://github.com/Astra-Techno/motionplay/releases/download/android-latest/`
   and the store GitHub sends it to (`*.githubusercontent.com`). The address is in the app; the page
-  can only ask. main's workflow puts `motionplay-version.txt` (time, size, SHA-256) beside the APK.
+  can only ask. main's workflow puts `motionplay-version.txt` (time, size, SHA-256, version) beside the APK.
 - **What is installed:** a file with exactly that size and SHA-256, the same app id and the same
   signing key as the running app. Anything else is deleted. Note that the test key is public, so
   what really protects the download is https and who may write to the release page.

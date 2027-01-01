@@ -8,6 +8,23 @@ export type { Stage } from './stage/createStage';
 export { createBodyFigure, type BodyFigure } from './body/bodyFigure';
 export { createHero, type Hero, type HeroOptions } from './body/hero';
 export { loadModel } from './stage/loadModel';
+export {
+  Pool,
+  addDistanceLOD,
+  applyTrimSheet,
+  freezeStatic,
+  lodTierScale,
+  makeBillboard,
+  optimiseScene,
+  quantizePositions,
+  quantizeUnit,
+  dequantizeUnit,
+  scatter,
+  trimRect,
+  type OptimiseReport,
+  type ScatterPoint,
+  type TrimRect,
+} from './stage/optimise';
 export { createRoom } from './stage/room';
 export { MOVES, moveKey, type MoveKey } from './body/moves';
 export type {
@@ -39,7 +56,8 @@ export { vFitScreen, fitElement, MIN_FIT_SCALE } from './composables/fitScreen';
 export { usePlayerPhoto, headBox, type PictureBox, type TakePhoto } from './body/photo';
 export { getVoice, type Voice, type ListenOptions } from './input/voice';
 export * from './voice';
-export type { Studio } from './studio/studio';
+export type { RecordOptions, Studio } from './studio/studio';
+export type { ClipFormat, ClipSize } from './studio/clip';
 export type { Clip } from './studio/recorder';
 export type { SongProblem } from './studio/song';
 export { enableHavokPhysics } from './stage/physics';

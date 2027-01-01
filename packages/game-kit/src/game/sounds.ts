@@ -6,24 +6,19 @@
 import { watch } from 'vue';
 import type { SessionPhase } from '@mp/motion-core';
 import { createBand, type Band } from './band';
-import type { PlayOptions, SoundName } from './types';
+import type { PlayOptions, SoundFile, SoundName } from './types';
 import { speakingNow } from '../voice/speaking';
-import goUrl from '../../assets/sounds/go.ogg?url';
-import goodUrl from '../../assets/sounds/good.ogg?url';
-import hitUrl from '../../assets/sounds/hit.ogg?url';
 import smashUrl from '../../assets/sounds/smash.ogg?url';
-import tickUrl from '../../assets/sounds/tick.ogg?url';
-import warnUrl from '../../assets/sounds/warn.ogg?url';
 import winUrl from '../../assets/sounds/win.ogg?url';
+import { SYNTH_NAMES, synthBuffer } from './synth';
 
-const BUILT_IN: Readonly<Record<SoundName, string>> = {
-  good: goodUrl,
+/**
+ * The two sampled built-ins. The other five (tick, go, good, warn, hit) are
+ * synthesised in code (synth.ts): no files, ready before any fetch finishes.
+ */
+const BUILT_IN: Readonly<Partial<Record<SoundName, string>>> = {
   smash: smashUrl,
-  hit: hitUrl,
-  warn: warnUrl,
   win: winUrl,
-  tick: tickUrl,
-  go: goUrl,
 };
 
 const MUTE_KEY = 'motionplay.muted.v1';
@@ -47,9 +42,11 @@ const UNDER_VOICE = 0.34;
 const MAX_AT_ONCE = 16;
 
 export interface Sounds {
-  /** Adds sounds (name to file URL) to the built-in ones; the same name replaces. */
-  load(files: Readonly<Record<string, string>>): Promise<void>;
+  /** Adds sounds (name to file URL, or to WAV bytes) to the built-in ones; the same name replaces. */
+  load(files: Readonly<Record<string, SoundFile>>): Promise<void>;
   play(name: string, options?: PlayOptions): void;
+  /** The game's own music slider, 0..1: all music, a chosen song too. */
+  setMusicVolume(volume: number): void;
   /** Loops this file from now on. */
   setMusic(url: string): Promise<void>;
   /** Music played beat by beat from the loaded sounds; mixed like other music. */
@@ -104,6 +101,7 @@ export function createSounds(): Sounds {
     // No audio device: the game goes on without sound.
   }
   let full = false;
+  let musicVolume = 1;
   let song: { source: AudioBufferSourceNode; gain: GainNode; from: number; long: number } | null =
     null;
   let tapped: MediaStreamAudioDestinationNode | null = null;
@@ -137,22 +135,26 @@ export function createSounds(): Sounds {
   document.addEventListener('visibilitychange', onVisibility);
   wake();
 
-  async function read(url: string): Promise<AudioBuffer | null> {
+  async function read(file: SoundFile): Promise<AudioBuffer | null> {
     if (!ctx) return null;
     try {
-      const answer = await fetch(url);
+      // Bytes are decoded straight away. A `blob:` address would need a fetch, which the server's
+      // content security policy refuses. A copy, because decoding takes the buffer away.
+      if (typeof file !== 'string') return await ctx.decodeAudioData(file.slice().buffer);
+      const answer = await fetch(file);
       if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
       return await ctx.decodeAudioData(await answer.arrayBuffer());
     } catch (err) {
-      if (!disposed) console.warn('[sounds] could not load', url, err);
+      if (!disposed)
+        console.warn('[sounds] could not load', typeof file === 'string' ? file : 'bytes', err);
       return null;
     }
   }
 
-  async function load(files: Readonly<Record<string, string>>): Promise<void> {
+  async function load(files: Readonly<Record<string, SoundFile>>): Promise<void> {
     await Promise.all(
-      Object.entries(files).map(async ([name, url]) => {
-        const buffer = await read(url);
+      Object.entries(files).map(async ([name, file]) => {
+        const buffer = await read(file);
         if (buffer) buffers.set(name, buffer);
       }),
     );
@@ -162,12 +164,16 @@ export function createSounds(): Sounds {
     if (!ctx || !musicGain || !musicTone) return;
     const [level, tone] = MIX[full ? 'playing' : phase];
     song?.gain.gain.setTargetAtTime(
-      SONG_LEVEL * (speakingNow.value?.heard ? UNDER_VOICE : 1),
+      SONG_LEVEL * musicVolume * (speakingNow.value?.heard ? UNDER_VOICE : 1),
       ctx.currentTime,
       seconds,
     );
     const under = speakingNow.value?.heard ? UNDER_VOICE : 1;
-    musicGain.gain.setTargetAtTime(level * MUSIC_LEVEL * under, ctx.currentTime, seconds);
+    musicGain.gain.setTargetAtTime(
+      level * MUSIC_LEVEL * musicVolume * under,
+      ctx.currentTime,
+      seconds,
+    );
     musicTone.frequency.setTargetAtTime(tone, ctx.currentTime, seconds);
   }
 
@@ -200,22 +206,24 @@ export function createSounds(): Sounds {
       source.onended = () => side.disconnect();
       source.start(note.at);
     },
-    cut() {
+    cut(fadeSeconds = 0.12) {
       if (!ctx || !bandGain) return;
       const old = bandGain;
       bandGain = null;
-      // A short fade, no click.
-      old.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
-      setTimeout(() => old.disconnect(), 400);
+      // Always a short fade, no click.
+      const calm = Math.max(0.04, fadeSeconds / 3);
+      old.gain.setTargetAtTime(0, ctx.currentTime, calm);
+      setTimeout(() => old.disconnect(), 160 + calm * 6000);
     },
   });
 
+  if (ctx) for (const name of SYNTH_NAMES) buffers.set(name, synthBuffer(ctx, name));
   void load(BUILT_IN);
 
   return {
     load,
     band,
-    play(name, { volume = 1, rate = 1, pan = 0 } = {}): void {
+    play(name, { volume = 1, rate = 1, pan = 0, delay = 0 } = {}): void {
       wake();
       const buffer = buffers.get(name);
       // Never queue sounds for later.
@@ -233,7 +241,13 @@ export function createSounds(): Sounds {
         playing--;
         side.disconnect();
       };
-      source.start();
+      source.start(delay > 0 ? ctx.currentTime + Math.min(0.5, delay) : 0);
+    },
+    setMusicVolume(volume): void {
+      const next = Math.max(0, Math.min(1, volume));
+      if (next === musicVolume) return;
+      musicVolume = next;
+      mix(0.25);
     },
     async setMusic(url): Promise<void> {
       const buffer = await read(url);
@@ -270,7 +284,7 @@ export function createSounds(): Sounds {
       source.buffer = buffer;
       source.loop = true;
       const gain = ctx.createGain();
-      gain.gain.value = SONG_LEVEL;
+      gain.gain.value = SONG_LEVEL * musicVolume;
       source.connect(gain).connect(master);
       source.start();
       song = { source, gain, from: ctx.currentTime, long: buffer.duration };

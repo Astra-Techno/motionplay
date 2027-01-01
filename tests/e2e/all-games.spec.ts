@@ -2,7 +2,14 @@ import { expect, type Page } from '@playwright/test';
 import { test } from './helpers/small';
 
 /** Every game, the way each device plays it: started, paused, gone on, and left for the next one. */
-const GAMES = ['skybound', 'wall-volley', 'cricket', 'dance-twin', 'brain-jump'] as const;
+const GAMES = [
+  'skybound',
+  'wall-volley',
+  'cricket',
+  'ring-rivals',
+  'dance-twin',
+  'brain-jump',
+] as const;
 
 const session = (page: Page) => page.getByTestId('playground');
 
@@ -38,7 +45,9 @@ async function body(page: Page, state: 'standing' | 'hand up' | 'nobody'): Promi
   }, state);
 }
 
-for (const game of GAMES) {
+// Motion Warriors has screens of its own before a fight (motion-warriors.spec.ts); in Paint Your World
+// the raised hand points at the menu instead (paint-your-world.spec.ts).
+for (const game of [...GAMES, 'motion-warriors']) {
   test(`${game} with a camera: a raised hand starts it, walking off pauses it`, async ({
     page,
   }) => {

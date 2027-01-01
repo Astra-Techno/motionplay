@@ -39,12 +39,15 @@ how to become a customer or partner, and then sends an enquiry. Not a children's
   letters, words, shapes; three age groups; the answer is chosen by walking and raising a hand),
   **Dance Twin** (a character copies the dancer, about 40 seconds), **Dance Twin Studio** (free
   dance, own music, a clip saved on the device).
+- **Paint Your World** (art without score: five modes, fifteen brushes, English and Tamil) is **in
+  testing and not released**. It stands beside the six, never among them, and is only offered as a
+  demo. It is recreation: no word on treatment, therapy or health.
 - **Exhibition mode:** an unattended loop for halls: event name and logo on the screen, chosen
   games, demonstration play while nobody is there, session length, the day's best scores, a count of
   rounds. No names and no pictures are kept.
 - Teachers can write their own five questions (on this website).
 - Rendering in 3D on the device (WebGL, WebGPU where available), quality adapts to the device.
-- Early stage: the app is a preview build, shown at StartupTN on 8 January 2027.
+- Early stage: the app is a preview build.
 - Made in Sivakasi, Tamil Nadu, India. Founder: Mathavan. Software architect with more than 15 years
   of experience.
 
@@ -84,6 +87,7 @@ online payment, remote management, analytics, a distributor portal, more than on
 | `/solutions/schools/` `play-areas/` `malls/` `events/` `corporate/` `home/`            | Industry pages                       | `content/solutions/*.ts`                     |
 | `/experiences/`                                                                        | All six, and the live demonstrations | `content/experiences.ts`                     |
 | `/experiences/<skybound, cricket, wall-volley, brain-jump, dance-twin, dance-studio>/` | One experience                       | same                                         |
+| `/experiences/paint-your-world/` | Paint Your World, in testing | `content/paint.ts` |
 | `/demos/dance/` `gestures/` `challenge/` `room/` `planner/` `class/` `party-page/`     | Live demonstrations and tools        | `demos/words/`                               |
 | `/technology/`                                                                         | Technology                           | `content/technology.ts`                      |
 | `/business/`                                                                           | Start a business: models compared    | `content/business.ts`                        |

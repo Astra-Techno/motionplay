@@ -11,6 +11,7 @@ import { Color4, type Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Stage } from '@mp/game-kit';
 import type { Land } from './land';
+import { shaftRays } from './optimise';
 
 export interface Air {
   place(piece: number, x: number, z: number, slant: number, seen: boolean): void;
@@ -80,17 +81,23 @@ export function airOver(stage: Stage, land: Land): Air {
     });
   }
   const strength = few ? 0.3 : 0.2;
+  // The mist tint follows the day, but the gradients are built once and
+  // recoloured in place: setLight runs every frame and must not allocate.
+  const tinted = falls.map(({ mist }) => {
+    const stops = [new Color4(0, 0, 0, 0), new Color4(0, 0, 0, strength), new Color4(0, 0, 0, 0)];
+    mist.addColorGradient(0, stops[0]!);
+    mist.addColorGradient(0.18, stops[1]!);
+    mist.addColorGradient(1, stops[2]!);
+    return stops;
+  });
+  let lastTint = '';
   function colour(c: Color3) {
-    for (const { mist } of falls) {
-      const g = mist.getColorGradients();
-      if (g) while (g.length) mist.removeColorGradient(g[0]!.gradient);
-      const r = 0.93 * c.r,
-        gr = 0.97 * c.g,
-        b = c.b;
-      mist.addColorGradient(0, new Color4(r, gr, b, 0));
-      mist.addColorGradient(0.18, new Color4(r, gr, b, strength));
-      mist.addColorGradient(1, new Color4(r, gr, b, 0));
-    }
+    // A 1/255 step is below what the mist can show; skip the rest.
+    const key = `${Math.round(c.r * 255)}/${Math.round(c.g * 255)}/${Math.round(c.b * 255)}`;
+    if (key === lastTint) return;
+    lastTint = key;
+    for (const stops of tinted)
+      for (const stop of stops) stop.set(0.93 * c.r, 0.97 * c.g, c.b, stop.a);
   }
 
   // Shafts: long soft panes along the sun's direction, brighter towards the top.
@@ -109,19 +116,17 @@ export function airOver(stage: Stage, land: Land): Air {
       c: number[] = [],
       tris: number[] = [];
     const rays = few ? 2 : 5;
-    for (let i = 0; i < rays; i++) {
-      const seed = Math.sin(piece * 12.9 + i * 78.2) * 43758.5;
-      const u = seed - Math.floor(seed);
-      const x0 = 3.6 + 5 * u,
-        z0 = -7 + (14 * (i + 0.5)) / rays;
-      const wide = 0.5 + 0.7 * u;
+    for (const ray of shaftRays(piece, rays)) {
+      const x0 = ray.x,
+        z0 = ray.z;
+      const wide = ray.wide;
       const first = p.length / 3;
       // From the crowns on the sunny side down to the road's far bank.
       for (const t of [0, 0.25, 0.7, 1])
         for (const w of [-1, 0, 1]) {
           p.push(x0 - 9.4 * t + w * wide, 10.5 - 10.3 * t, z0 - 7.9 * t);
           const a = (w ? 0 : 1) * [0, 1, 0.55, 0][[0, 0.25, 0.7, 1].indexOf(t)]!;
-          c.push(1, 1, 1, a * (0.13 + 0.09 * u));
+          c.push(1, 1, 1, a * ray.alpha);
         }
       for (let r = 0; r < 3; r++)
         for (let k = 0; k < 2; k++) {
@@ -147,7 +152,7 @@ export function airOver(stage: Stage, land: Land): Air {
     place(piece, x, z, slant, seen) {
       for (const f of falls) {
         if (f.piece !== piece) continue;
-        const near = seen && z > -4 && z < 62 && !reducedMotion;
+        const near = seen && z > -4 && z < (few ? 44 : 62) && !reducedMotion;
         f.base.position.copyFrom(at.set(x + f.side * plunge, land.pool + 0.1, z));
         if (near && !f.mist.isStarted()) f.mist.start();
         else if (!near && f.mist.isStarted()) {

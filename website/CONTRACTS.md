@@ -23,7 +23,7 @@ Names that all of them build on (details in DESIGN_SYSTEM.md):
 - Pictures: `hero`, `hero-tall`, `scene-<industry>`, `config-<station|arena|mega>`, `business`,
   `tracking`, the covers by the name of the game. A page never shows the same picture twice.
 
-The brand name is **not** final. No part writes "MotionPlay" into code, tables, file names or
+The brand name can change again. No part writes "MoveNWow" into code, tables, file names or
 pictures it makes: the name comes from the settings. (Films of the games show it on their boards;
 that is known.) Never write the names of past companies, invented customers, partners, numbers or
 certificates.
@@ -142,9 +142,9 @@ public values:
 ```json
 {
   "brand": {
-    "name": "MotionPlay",
+    "name": "MoveNWow",
     "logo": null,
-    "domain": "",
+    "domain": "movenwow.com",
     "tagline": { "en": "", "ta": "" },
     "colours": { "accent": "#2563EB", "accent2": "#38BDF8" }
   },
@@ -163,6 +163,18 @@ public values:
 `whatsapp` is digits with the country code. `logo` is an address on the same site (SVG or PNG), or
 null for the drawn mark. An empty text means "not set" and leaves the baked value. If the server
 does not answer, the page keeps the baked values and says nothing.
+
+## 2b. The version of the app: `GET /api/app`
+
+`{"build":1798738307,"size":47473705,"version":"1.4"}`, or all `null` when it cannot be read. `build` is the time at which the
+newest app was built, in seconds; the page writes it in India time. `version` counts up by itself with each build of main
+(1.0, 1.1 ... 1.9, 1.10; `scripts/app-version.sh`) and is the number Android shows for the app. It is `null` for a build from
+before there were numbers; the page then shows none. The answer comes from the text file that every build of the app puts beside it. Both addresses are in
+`contracts/app.json`, the one place to change them. The server reads the file at most once in ten minutes, and says nothing
+any more when it could not read it for an hour; the button then stands without a number. Nobody edits anything after a new
+build. The hosting has to let PHP open `https://github.com`.
+
+An address of the app that the owner sets in the dashboard has only the version that is typed there.
 
 ## 3. Weekly challenge: `/api/top10`
 
@@ -218,10 +230,12 @@ name. No text, logo or name laid over any of them: the page writes its own words
 | `scene-schools`, `scene-play-areas`, `scene-malls`, `scene-events`, `scene-corporate`, `scene-home` (`.webp`, `-800.webp`) | 2000x1250                                                   | industry pages and home. Rendered rooms with a real game picture on the screen                       |
 | `config-station`, `config-arena`, `config-mega` (`.webp`, `-800.webp`)                                                     | 1600x1200                                                   | the three installations, plain dark studio ground                                                    |
 | `business.webp`, `business-800.webp`                                                                                       | 2000x1250                                                   | business pages: a gaming station with an operator                                                    |
-| `play-<experience id>` (`.webp`, `-800.webp`) | 1600x1000 | home gallery and the page of each experience: somebody playing it |
-| `live` (`.webp`, `-800.webp`) | 1600x900 | home: the live demonstration |
-| `step-camera`, `step-points`, `step-gesture` (`.webp`, `-800.webp`) | 1000x1250 | technology page, the steps from camera to game |
-| `technology.mp4`, `technology.webp` | 1920x960, 3 to 10 s | technology page, first screen: player, points and game side by side, called an illustration there |
+| `play-<experience id>` (`.webp`, `-800.webp`)                                                                              | 1600x1000                                                   | home gallery and the page of each experience: somebody playing it                                    |
+| `paint-world`, `paint-free`, `paint-living`, `paint-galaxy`, `paint-symmetry`, `paint-celebration` (`.mp4`, `.webp`, `-800.webp`) | 1280x720, 12 to 25 s, up to 2.5 MB | page of Paint Your World and the overview, made by `scripts/paint_world/film.mjs` |
+| `paint-event`, `paint-tools`, `paint-pond`, `paint-sea`, `paint-rain` (`.webp`, `-800.webp`) | 1280x720 | page of Paint Your World: pictures from the software |
+| `live` (`.webp`, `-800.webp`)                                                                                              | 1600x900                                                    | home: the live demonstration                                                                         |
+| `step-camera`, `step-points`, `step-gesture` (`.webp`, `-800.webp`)                                                        | 1000x1250                                                   | technology page, the steps from camera to game                                                       |
+| `technology.mp4`, `technology.webp`                                                                                        | 1920x960, 3 to 10 s                                         | technology page, first screen: player, points and game side by side, called an illustration there    |
 | `share.jpg`, `share-<solution id>.jpg`                                                                                     | 1200x630, up to 300 KB                                      | link previews, without any name on them                                                              |
 
 Every `scene-*`, `config-*`, `business` and rendered part of `hero` is a **concept picture**; the

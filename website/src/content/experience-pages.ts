@@ -245,11 +245,11 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         ],
       },
       flow: {
-        title: 'A newcomer is ready before the clock starts',
+        title: 'A newcomer plays from the first ball',
         moments: [
           {
-            name: 'Warm-up',
-            text: 'Hands up, hands together, squat, then one slow ball for each movement. The game asks less of a player who reaches less.',
+            name: 'First balls',
+            text: 'The round begins at once. A new player’s first balls are slow and close, each with a picture of its movement, and a miss costs no life. The game asks less of a player who reaches less.',
           },
           {
             name: 'Rally',
@@ -261,7 +261,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         ],
       },
       operator: [
-        ['Warm-up', 'Before a first round, or straight to the rally'],
+        ['Slow practice', 'A button for those who want it before a round'],
         ['Music and dance', 'Both, music only, or neither'],
         ['Voice', 'On or off'],
       ],
@@ -302,9 +302,9 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         lead: 'By the timing and the speed of the hands, measured against the length of the player’s own arm.',
         heads: ['Timing', 'Where the ball goes', 'Runs'],
         rows: [
-          ['On time', 'Straight, or the way a real bat sent it', '6, 4 or 2, by the speed'],
-          ['Early', 'To the leg side', '1 or 2'],
-          ['Late', 'To the off side or behind', '1 or 2'],
+          ['On time', 'The way of the swing: straight, left or right', '6, 4 or 2, by the speed'],
+          ['Early', 'The same way, a little more to the leg side', '1 or 2'],
+          ['Late', 'The same way, a little more to the off side', '1 or 2'],
           ['Missed', 'Past the bat', 'None'],
         ],
         note: 'The short delay of camera, network and TV is learned from the first swings and taken into account.',
@@ -705,11 +705,11 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         ],
       },
       flow: {
-        title: 'நேரம் ஓடத் தொடங்கும் முன்பே புதியவர் தயார்',
+        title: 'புதியவரும் முதல் பந்திலிருந்தே விளையாடலாம்',
         moments: [
           {
-            name: 'பயிற்சி',
-            text: 'கைகளை உயர்த்தி, சேர்த்து, குனிந்து; பிறகு ஒவ்வொரு அசைவுக்கும் ஒரு மெதுவான பந்து. எட்டும் தூரம் குறைவாக உள்ளவரிடம் விளையாட்டும் குறைவாகவே எதிர்பார்க்கும்.',
+            name: 'முதல் பந்துகள்',
+            text: 'சுற்று உடனே தொடங்கும். புதியவருக்கு முதல் பந்துகள் மெதுவாகவும் அருகிலும் வரும்; ஒவ்வொன்றுக்கும் உரிய அசைவு படமாகத் தெரியும்; தவறவிட்டாலும் வாய்ப்பு குறையாது. எட்டும் தூரம் குறைவாக உள்ளவரிடம் விளையாட்டும் குறைவாகவே எதிர்பார்க்கும்.',
           },
           {
             name: 'ஆட்டம்',
@@ -721,7 +721,7 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         ],
       },
       operator: [
-        ['பயிற்சி', 'முதல் சுற்றுக்கு முன், அல்லது நேரடியாக ஆட்டம்'],
+        ['மெதுவான பயிற்சி', 'சுற்றுக்கு முன் வேண்டுபவர்களுக்கு ஒரு பொத்தான்'],
         ['இசையும் நடனமும்', 'இரண்டும், இசை மட்டும், அல்லது இரண்டும் இல்லாமல்'],
         ['குரல்', 'இயக்கலாம் அல்லது நிறுத்தலாம்'],
       ],
@@ -767,11 +767,11 @@ export const experiencePages: Local<Record<ExperienceId, ExperienceText>> = {
         rows: [
           [
             'சரியான நேரம்',
-            'நேராக; அல்லது உண்மையான மட்டை அனுப்பிய திசையில்',
+            'வீசிய திசையில்: நேராக, இடப்புறம் அல்லது வலப்புறம்',
             '6, 4 அல்லது 2; வேகத்தைப் பொறுத்து',
           ],
-          ['முந்தியது', 'லெக் பக்கம்', '1 அல்லது 2'],
-          ['பிந்தியது', 'ஆஃப் பக்கம் அல்லது பின்னால்', '1 அல்லது 2'],
+          ['முந்தியது', 'அதே திசை, சற்று லெக் பக்கமாக', '1 அல்லது 2'],
+          ['பிந்தியது', 'அதே திசை, சற்று ஆஃப் பக்கமாக', '1 அல்லது 2'],
           ['தவறியது', 'மட்டையைக் கடந்து செல்லும்', 'இல்லை'],
         ],
         note: 'கேமரா, நெட்வொர்க், டிவி ஆகியவற்றின் சிறு தாமதம் முதல் சில வீச்சுகளிலிருந்து அறியப்பட்டுக் கணக்கில் கொள்ளப்படுகிறது.',

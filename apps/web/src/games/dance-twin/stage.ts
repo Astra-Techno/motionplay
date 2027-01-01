@@ -3,8 +3,18 @@
  * dances, speakers that bounce with the bass, light beams and confetti. Everything is soft and
  * slow: lights swell with the music, they never flash. Few draws, no textures and no shadow maps,
  * so it also runs on a TV.
+ *
+ * Optimised for weak TVs (docs/optimisations.md): the light is baked into vertex colours on
+ * unlit sheets (the glow cards are camera-facing impostors, batched into one mesh each because
+ * the camera axis never moves), repeated props are merged or instanced, static dressing is
+ * frozen so the stage sweep can frustum/occlusion-cull it, detail drops on low tiers, and the
+ * confetti is pooled. The twin itself is never degraded here.
  */
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
+// Instances need this module's side effect; without it createInstance throws.
+import '@babylonjs/core/Meshes/instancedMesh';
+import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -17,7 +27,8 @@ import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Stage } from '@mp/game-kit';
+import { addDistanceLOD, freezeStatic, lodTierScale, type Stage } from '@mp/game-kit';
+import { Confetti, farLightPlaces } from './procedural';
 
 /** Height of the round platform's top, where the twin stands. */
 export const standAt = -3.3;
@@ -76,8 +87,15 @@ const grid = (columns: number, rows: number) => {
   return out;
 };
 /** A round spot, strongest in the middle, lying on the floor. */
-function spot(scene: Scene, name: string, colour: Color3, radius: number, alpha: number): Mesh {
-  const [rings, around] = [6, 28];
+function spot(
+  scene: Scene,
+  name: string,
+  colour: Color3,
+  radius: number,
+  alpha: number,
+  low = false,
+): Mesh {
+  const [rings, around] = low ? [4, 20] : [6, 28];
   const points = [];
   for (let r = 0; r <= rings; r++)
     for (let a = 0; a <= around; a++) {
@@ -92,7 +110,11 @@ function spot(scene: Scene, name: string, colour: Color3, radius: number, alpha:
   return sheet(scene, name, points, grid(around + 1, rings + 1));
 }
 
-/** Many small round lights in one mesh, facing the room. */
+/**
+ * Many small round lights in one mesh, facing the room: billboard impostors
+ * pre-turned to the fixed camera and batched, so a whole set is one draw
+ * where per-card billboards would be one draw each.
+ */
 function glows(
   scene: Scene,
   name: string,
@@ -100,8 +122,8 @@ function glows(
   colour: Color3,
   radius: number,
   alpha: number,
+  around = 14,
 ): Mesh {
-  const around = 14;
   const points: { at: readonly [number, number, number]; colour: Color3; alpha: number }[] = [];
   const indices: number[] = [];
   for (const { x, y, z, size = 1 } of places) {
@@ -165,9 +187,10 @@ export function createDanceStage(stage: Stage) {
     m.specularPower = 40;
     return m;
   };
+  // Frozen world matrix and bounds: no per-frame matrix maths, and the stage
+  // sweep may occlusion-cull the big pieces on low tiers.
   const still = <T extends Mesh>(mesh: T): T => {
-    mesh.isPickable = false;
-    mesh.freezeWorldMatrix();
+    freezeStatic([mesh]);
     return mesh;
   };
 
@@ -175,7 +198,7 @@ export function createDanceStage(stage: Stage) {
   {
     const [deep, mid, warm] = [hex(deepBlue), hex('#5a2f92'), hex('#e0659b')];
     const points = [];
-    const [columns, rows] = [25, 15];
+    const [columns, rows] = low ? [17, 11] : [25, 15];
     for (let r = 0; r < rows; r++)
       for (let c = 0; c < columns; c++) {
         const x = (c / (columns - 1) - 0.5) * 44,
@@ -192,7 +215,7 @@ export function createDanceStage(stage: Stage) {
   {
     const [near, far] = [hex('#2c1e63'), hex('#6d3a9e')];
     const points = [];
-    const [columns, rows] = [17, 9];
+    const [columns, rows] = low ? [13, 7] : [17, 9];
     for (let r = 0; r < rows; r++)
       for (let c = 0; c < columns; c++) {
         const x = (c / (columns - 1) - 0.5) * 44,
@@ -209,37 +232,33 @@ export function createDanceStage(stage: Stage) {
     still(sheet(scene, 'dt floor', points, grid(columns, rows))).material = flat('floor');
   }
 
-  // Far away, out of focus: party lights.
+  // Far away, out of focus: party lights, placed by seed (procedural.ts).
+  // On the lite tier the distance LOD drops them altogether: they are pure
+  // backdrop, and their additive overdraw is the first thing to save.
   {
-    const places = [
-      [-17, 7.6, 1.5],
-      [-13.4, 4.4, 1],
-      [-15.2, 1.2, 1.2],
-      [-11.2, 7.9, 0.8],
-      [-18, 4.2, 0.8],
-      [-4.2, 7.9, 1.1],
-      [3.4, 8.2, 0.8],
-      [11.8, 7.4, 1.2],
-      [14.6, 3.6, 1.4],
-      [17.2, 6.6, 1],
-      [16.8, 1, 0.9],
-      [12.6, 1.8, 0.7],
-    ].map(([x, y, size]) => ({ x: x!, y: y!, z: 10.8, size: size! }));
-    const far = still(glows(scene, 'dt far lights', places, hex('#ffb3e0'), 0.95, 0.34));
+    const places = farLightPlaces(low ? 8 : 12).map((p) => ({ ...p, z: 10.8 }));
+    const far = still(
+      glows(scene, 'dt far lights', places, hex('#ffb3e0'), 0.95, 0.34, low ? 10 : 14),
+    );
     far.material = flat('far lights', 'add');
     far.alphaIndex = 0;
+    addDistanceLOD(far, null, 34 * lodTierScale(stage.getTier()));
   }
 
   // ---- The arches, one for each star.
   const arches = archColours.map((colour, i) => {
     const radius = 7.1 + 1.6 * i;
     // Only the half above the floor.
-    const bends = 44;
+    const bends = low ? 30 : 44;
     const path = Array.from({ length: bends + 1 }, (_, k) => {
       const angle = (k / bends) * Math.PI;
       return new Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
     });
-    const mesh = CreateTube('dt arch ' + i, { path, radius: 0.575, tessellation: 16 }, scene);
+    const mesh = CreateTube(
+      'dt arch ' + i,
+      { path, radius: 0.575, tessellation: low ? 10 : 16 },
+      scene,
+    );
     mesh.position.set(0, floorAt, 6.4 + 0.9 * i);
     const material = solid('arch ' + i, colour);
     mesh.material = material;
@@ -272,8 +291,13 @@ export function createDanceStage(stage: Stage) {
       material.backFaceCulling = true;
       mesh.material = material;
       still(mesh);
-      const halo = still(glows(scene, 'dt halos ' + i + set, halos, Color3.White(), 0.75, 0.55));
+      const halo = still(
+        glows(scene, 'dt halos ' + i + set, halos, Color3.White(), 0.75, 0.55, low ? 10 : 14),
+      );
       halo.alphaIndex = 0;
+      // Glow impostors are overdraw: on low/lite the outer arches' halos
+      // drop first (their centres are furthest from the fixed camera).
+      addDistanceLOD(halo, null, 26 * lodTierScale(stage.getTier()));
       const shine = (halo.material = flat(halo.name, 'add'));
       return { arch, set, material, shine };
     }),
@@ -302,19 +326,22 @@ export function createDanceStage(stage: Stage) {
   edge.position.set(0, standAt - 0.02, middle);
   const edgeLight = (edge.material = flat('edge'));
   still(edge);
-  const pool = spot(scene, 'dt pool', hex('#ffd9f0'), 1, 0.5);
+  const pool = spot(scene, 'dt pool', hex('#ffd9f0'), 1, 0.5, low);
   pool.position.set(0, standAt + 0.012, middle);
   pool.scaling.set(5.4, 1, 2.4);
   const poolLight = (pool.material = flat('pool', 'add'));
   pool.alphaIndex = 1;
 
   // ---- The twin's soft shadow.
-  const shade = spot(scene, 'dt shade', hex('#1a0f3a'), 1, 0.62);
+  const shade = spot(scene, 'dt shade', hex('#1a0f3a'), 1, 0.62, low);
   shade.material = flat('shade', 'mix');
   shade.alphaIndex = 2;
 
-  // ---- Speakers.
-  const cones: Mesh[] = [];
+  // ---- Speakers. Cabinets and rims merge into one mesh each; the four
+  // bouncing cones share one unit sphere as instances (one draw), each
+  // scaled to its size, because they pump around their own centres.
+  const cones: { mesh: Mesh | InstancedMesh; diameter: number }[] = [];
+  let coneBase: Mesh | null = null;
   {
     const boxes: Mesh[] = [],
       rims: Mesh[] = [];
@@ -332,18 +359,21 @@ export function createDanceStage(stage: Stage) {
         const front = Vector3.TransformCoordinates(new Vector3(0, 0, -0.92), box.getWorldMatrix());
         const rim = CreateTorus(
           'rim',
-          { diameter: r * 2, thickness: 0.2, tessellation: 32 },
+          { diameter: r * 2, thickness: 0.2, tessellation: low ? 20 : 32 },
           scene,
         );
         rim.rotation.set(Math.PI / 2, side * 0.34, 0);
         rim.position.copyFrom(front);
         rims.push(rim);
-        const cone = CreateSphere('dt cone', { diameter: r * 1.75, segments: low ? 8 : 12 }, scene);
-        cone.scaling.z = 0.3;
+        const diameter = r * 1.75;
+        if (!coneBase)
+          coneBase = CreateSphere('dt cone', { diameter: 1, segments: low ? 8 : 12 }, scene);
+        const cone = cones.length === 0 ? coneBase : coneBase.createInstance('dt cone');
+        cone.scaling.set(diameter, diameter, 0.3 * diameter);
         cone.rotation.y = side * 0.34;
         cone.position.copyFrom(front);
         cone.isPickable = false;
-        cones.push(cone);
+        cones.push({ mesh: cone, diameter });
       }
     const cabinet = Mesh.MergeMeshes(boxes, true)!;
     cabinet.name = 'dt speakers';
@@ -353,11 +383,12 @@ export function createDanceStage(stage: Stage) {
     rim.material = solid('rims', '#ffc145', 0.3, 0.3);
     still(cabinet);
     still(rim);
-    const skin = solid('cones', '#ff6f61', 0.18, 0.3);
-    for (const c of cones) c.material = skin;
+    coneBase!.material = solid('cones', '#ff6f61', 0.18, 0.3);
   }
 
-  // ---- Light beams from above.
+  // ---- Light beams from above. One shared material: the colour is baked
+  // into each beam's vertices and the glow swells for all of them together.
+  const beamSkin = flat('beams', 'add');
   const beams = (low ? [-1, 1] : [-1, 1, -0.45, 0.45]).map((place, i) => {
     const colour = hex(['#ff9ad0', '#8fd8ff', '#ffe08a', '#b79bff'][i]!);
     const points = [];
@@ -375,72 +406,62 @@ export function createDanceStage(stage: Stage) {
       }
     const mesh = sheet(scene, 'dt beam ' + i, points, grid(7, 2));
     mesh.position.set(place * 8, 8.4, 4.6);
-    const material = (mesh.material = flat('beam ' + i, 'add'));
+    mesh.material = beamSkin;
     mesh.alphaIndex = 3;
-    return { mesh, material, place, i };
+    return { mesh, place, i };
   });
 
-  // ---- Confetti: one mesh, its small squares turned by hand.
+  // ---- Confetti: one mesh, its small squares turned by hand. Bits come
+  // from a pool (procedural.ts): only live bits are stepped or written, and
+  // a landed bit's square shrinks away once instead of being rewritten
+  // every frame. Fewer bits on low tiers.
   const count = low ? 70 : 130;
-  const bits = Array.from({ length: count }, () => ({
-    at: new Vector3(0, -50, 0),
-    speed: new Vector3(),
-    spin: 0,
-    angle: 0,
-    age: 99,
-  }));
+  const confetti = new Confetti(count);
   const places = new Float32Array(count * 12);
   const paper = new Mesh('dt confetti', scene);
   {
     const data = new VertexData();
     data.positions = places;
     data.normals = Array.from({ length: count * 4 }, () => [0, 0, -1]).flat();
-    data.colors = bits.flatMap((_, i) => {
+    data.colors = Array.from({ length: count }, (_, i) => {
       const c = hex(confettiColours[i % confettiColours.length]!);
       return Array.from({ length: 4 }, () => [c.r, c.g, c.b, 1]).flat();
-    });
-    data.indices = bits.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k));
+    }).flat();
+    data.indices = Array.from({ length: count }, (_, i) =>
+      [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k),
+    ).flat();
     data.applyToMesh(paper, true);
     paper.material = flat('confetti');
-    paper.alwaysSelectAsActiveMesh = true;
     paper.isPickable = false;
+    // The squares move inside the mesh, so give it honest, generous bounds
+    // once: frustum culling can then judge it instead of always drawing it.
+    paper.setBoundingInfo(new BoundingInfo(new Vector3(-12, -5, -3), new Vector3(12, 10, 3)));
+    paper.doNotSyncBoundingInfo = true;
     paper.setEnabled(false);
   }
-  let next = 0;
-  let seed = 7;
-  const chance = () => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
+  const corners = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ] as const;
   function moveConfetti(dt: number) {
-    let any = false;
-    bits.forEach((b, i) => {
-      if (b.age < 5) {
-        any = true;
-        b.age += dt;
-        b.speed.y -= 7 * dt;
-        b.speed.scaleInPlace(Math.exp(-1.5 * dt));
-        b.at.addInPlaceFromFloats(b.speed.x * dt, b.speed.y * dt, b.speed.z * dt);
-        b.angle += b.spin * dt;
-        if (b.at.y < standAt - 0.5) b.age = 99;
-      }
-      const size = b.age < 5 ? 0.11 : 0;
+    const freed = confetti.advance(dt, standAt - 0.5);
+    for (const slot of freed) places.fill(0, slot * 12, slot * 12 + 12);
+    for (const b of confetti.active) {
+      const size = 0.11;
       const flip = Math.cos(b.angle * 1.7);
       const [c, s] = [Math.cos(b.angle) * size, Math.sin(b.angle) * size];
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].forEach(([u, v], k) => {
-        const o = i * 12 + k * 3;
-        places[o] = b.at.x + u! * c - v! * s * flip;
-        places[o + 1] = b.at.y + u! * s + v! * c * flip;
-        places[o + 2] = b.at.z;
+      corners.forEach(([u, v], k) => {
+        const o = b.slot * 12 + k * 3;
+        places[o] = b.x + u * c - v * s * flip;
+        places[o + 1] = b.y + u * s + v * c * flip;
+        places[o + 2] = b.z;
       });
-    });
+    }
+    const any = confetti.active.length > 0;
     paper.setEnabled(any);
-    if (any) paper.updateVerticesData(VertexBuffer.PositionKind, places);
+    if (any || freed.length > 0) paper.updateVerticesData(VertexBuffer.PositionKind, places);
   }
 
   const lights = new Color3();
@@ -456,15 +477,7 @@ export function createDanceStage(stage: Stage) {
     },
     /** Paper from both sides of the twin. */
     confetti(x: number, big = false) {
-      const amount = Math.round(count * (big ? 0.95 : 0.4));
-      for (let i = 0; i < amount; i++) {
-        const b = bits[next++ % count]!;
-        const side = i % 2 ? 1 : -1;
-        b.at.set(x + side * 2.1, standAt + 0.6, 0.6 - 1.4 * chance());
-        b.speed.set(-side * (1 - 3.6 * chance()) * 1.7, 9 + 5 * chance(), -chance());
-        b.spin = 4 + 7 * chance();
-        b.age = 0;
-      }
+      confetti.burst(x, standAt + 0.6, Math.round(count * (big ? 0.95 : 0.4)));
     },
     update(f: StageFrame) {
       // The music as a swell: up quickly with the beat, slowly down again; small, never a flash.
@@ -494,15 +507,14 @@ export function createDanceStage(stage: Stage) {
       shade.scaling.set(1.75 * up, 1, 0.82 * up);
       shade.visibility = 1 / up ** 2;
       const pump = 1 + 0.07 * calm * swell * (0.4 + 0.6 * f.energy);
-      for (const c of cones) {
-        c.scaling.x = c.scaling.y = pump;
-        c.scaling.z = 0.3 * pump * pump;
+      for (const { mesh, diameter } of cones) {
+        mesh.scaling.x = mesh.scaling.y = diameter * pump;
+        mesh.scaling.z = 0.3 * diameter * pump * pump;
       }
-      for (const { mesh, material, place, i } of beams) {
+      beamSkin.emissiveColor.setAll(0.3 + 0.35 * f.power + 0.2 * f.energy);
+      for (const { mesh, place, i } of beams)
         mesh.rotation.z =
           place * -0.42 + 0.16 * calm * Math.sin((f.beat / 8 + i * 0.3) * Math.PI * 2);
-        material.emissiveColor.setAll(0.3 + 0.35 * f.power + 0.2 * f.energy);
-      }
       moveConfetti(f.dt);
     },
   };

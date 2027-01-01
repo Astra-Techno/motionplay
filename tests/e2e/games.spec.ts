@@ -14,7 +14,7 @@ test('sound can be switched off, stays off, and the sound files load', async ({ 
     if (m.text().includes('[sounds]')) missing.push(m.text());
   });
   const music = page.waitForResponse(
-    (r) => r.url().includes('pursuit') && r.url().includes('.wav'),
+    (r) => r.url().includes('pursuit') && r.url().includes('.ogg'),
   );
   await page.goto('/play/skybound?source=keyboard');
   expect((await music).ok()).toBe(true);

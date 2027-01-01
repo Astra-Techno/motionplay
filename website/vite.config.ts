@@ -21,6 +21,7 @@ export default defineConfig(({ mode, isSsrBuild }) => ({
   },
   define: {
     __PRIVATE__: JSON.stringify(mode === 'private'),
+    __APP_BUILD__: (mode === 'private' && process.env.SITE_APP_BUILD) || 'null',
     __SETTINGS__: process.env.SITE_SETTINGS || '{}',
   },
   worker: { format: 'es' },

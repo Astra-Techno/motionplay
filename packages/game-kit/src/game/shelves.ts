@@ -5,6 +5,7 @@ export const CATEGORIES: readonly { readonly id: GameCategory; readonly label: s
   { id: 'gaming', label: 'Gaming' },
   { id: 'learning', label: 'Learning' },
   { id: 'entertainment', label: 'Entertainment' },
+  { id: 'relaxation', label: 'Relaxation & Recreation' },
 ];
 
 export interface Shelf {

@@ -41,16 +41,14 @@ import {
   wearOf,
 } from './turnStore';
 import VolleyHUD from './VolleyHUD.vue';
-import pok from './art/pok.wav';
-import smack from './art/smack.wav';
-import thunk from './art/thunk.wav';
-import chime from './art/chime.wav';
-import cheer from './art/cheer.wav';
-import whoosh from './art/whoosh.wav';
-import boom from './art/boom.wav';
-import crack from './art/crack.wav';
-import pop from './art/pop.wav';
-import rocket from './art/rocket.wav';
+import smack from './art/smack.ogg';
+import chime from './art/chime.ogg';
+import cheer from './art/cheer.ogg';
+import whoosh from './art/whoosh.ogg';
+import boom from './art/boom.ogg';
+import crack from './art/crack.ogg';
+import rocket from './art/rocket.ogg';
+import { sfxWav } from './sfx';
 import { loadPerson, type PersonData } from './person';
 
 /** Endless Rally: keep the rally going for two minutes; three missed balls end it sooner. */
@@ -83,15 +81,16 @@ export default defineGame({
     const hall = exhibition.on;
     if (hall) Object.assign(settings, { turns: false, teams: false });
     void game.loadSounds({
-      pok,
+      // pok, thunk and pop are synthesised in code (sfx.ts); the rest are samples.
+      pok: sfxWav('pok'),
       smack,
-      thunk,
+      thunk: sfxWav('thunk'),
       chime,
       cheer,
       whoosh,
       boom,
       crack,
-      pop,
+      pop: sfxWav('pop'),
       rocket,
       ...instruments,
     });

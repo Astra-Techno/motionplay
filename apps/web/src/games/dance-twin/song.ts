@@ -4,14 +4,14 @@
  * the more instruments join in. Pure data.
  */
 import type { Note, Song } from '@mp/game-kit';
-import bass from './art/band/bass.wav';
-import bell from './art/band/bell.wav';
-import hat from './art/band/hat.wav';
-import keys from './art/band/keys.wav';
-import kick from './art/band/kick.wav';
-import ride from './art/band/ride.wav';
-import rise from './art/band/rise.wav';
-import snare from './art/band/snare.wav';
+import bass from './art/band/bass.ogg';
+import bell from './art/band/bell.ogg';
+import hat from './art/band/hat.ogg';
+import keys from './art/band/keys.ogg';
+import kick from './art/band/kick.ogg';
+import ride from './art/band/ride.ogg';
+import rise from './art/band/rise.ogg';
+import snare from './art/band/snare.ogg';
 
 /** Their own names, so they never replace a built-in sound. */
 export const instruments = {

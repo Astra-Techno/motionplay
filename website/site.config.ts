@@ -1,3 +1,4 @@
+import app from './contracts/app.json';
 import type { SiteSettings } from './src/settings';
 
 /**
@@ -7,12 +8,11 @@ import type { SiteSettings } from './src/settings';
  */
 export const site: SiteSettings = {
   brand: {
-    /** Working name. The final one is being chosen. */
-    name: 'MotionPlay',
+    name: 'MoveNWow',
     /** A picture in `public/`, for example '/logo.svg'. null: the drawn mark. */
     logo: null,
-    /** Without https:// and slash, for example 'example.com'. Empty until there is one. */
-    domain: '',
+    /** Without https:// and slash, for example 'example.com'. */
+    domain: 'movenwow.com',
     tagline: {
       en: 'Interactive experiences, played by moving',
       ta: 'உடல் அசைவால் இயங்கும் ஊடாடும் அனுபவங்கள்',
@@ -34,12 +34,17 @@ export const site: SiteSettings = {
   social: { linkedin: '', youtube: '', instagram: '', facebook: '', x: '' },
   currency: 'INR',
   download: {
-    /** The Android app for the TV and the phone. */
-    url: 'https://github.com/astra-techno/motionplay/releases/download/android-latest/motionplay-debug.apk',
+    /** The Android app for the TV and the phone: always the newest build (contracts/app.json). */
+    url: app.url,
+    /** Empty: the page shows the version of the newest build by itself (src/lib/appVersion.ts). */
     version: '',
+    /** What stands under the app's icon, if that is another name than the brand's. */
+    app: 'MotionPlay',
     /** Not signed for a store yet: the page says that it is a preview. */
     preview: true,
   },
+  /** true once a lawyer has read all four legal pages: until then each of them says so. */
+  legalReviewed: false,
   hiddenCategories: [],
   /** Over the calculator's own examples, by currency and model (src/lib/calculator.ts). */
   calculator: {},

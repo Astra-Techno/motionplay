@@ -22,6 +22,7 @@ const en = {
     download: 'Download',
     allSolutions: 'Compare all solutions',
     allExperiences: 'All experiences',
+    paint: 'In testing: Paint Your World',
     hardware: 'Hardware',
     start: {
       name: 'Start a business',
@@ -223,6 +224,7 @@ const ta: Ui = {
     download: 'பதிவிறக்க',
     allSolutions: 'எல்லாத் தீர்வுகளையும் ஒப்பிட',
     allExperiences: 'எல்லா அனுபவங்களும்',
+    paint: 'சோதனையில்: Paint Your World',
     hardware: 'ஹார்டுவேர்',
     start: { name: 'தொழில் தொடங்க', line: 'வணிக மாதிரிகள், உபகரணங்கள், ஆதரவு: ஒரே பார்வையில்' },
     calculator: { name: 'வருவாய்க் கணிப்பான்', line: 'உங்கள் விலை, வருகை, செலவுகளைக் கொண்டு கணக்கிட' },

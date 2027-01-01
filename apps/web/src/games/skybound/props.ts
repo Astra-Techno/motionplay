@@ -1,6 +1,8 @@
 /**
  * The obstacles and the coins. The stone guardian, the log and the gate are light meshes that share
- * one picture; their stone, wood, paint and light were worked out ahead (scripts/skybound/props.py),
+ * one picture (a trim sheet: every part's UVs land in its own region of props.webp, so one
+ * material and one texture serve the whole set); their stone, wood, paint and light were
+ * worked out ahead (scripts/skybound/props.py),
  * so they need no lamp here. Shadows on the bridge are small painted sheets, for devices without
  * live ones. Only the coins, which turn, are lit in the game.
  */
@@ -10,7 +12,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import type { Stage } from '@mp/game-kit';
+import { addDistanceLOD, freezeStatic, lodTierScale, type Stage } from '@mp/game-kit';
 import { loadTexture } from './valley';
 import url from './art/props.glb?url';
 import look from './art/props.webp';
@@ -61,6 +63,18 @@ export async function props(stage: Stage) {
   gold.specularPower = 40;
   const coin = coinMesh(stage);
   coin.material = gold;
+  // Level of detail, tier-scaled: painted shade sheets and coins drop out
+  // once fog and size make them invisible (past the draw window on high,
+  // so only weaker tiers change). Obstacle bodies and their arrows are
+  // gameplay cues and never LOD out. LOD is per instance, so each copy
+  // decides by its own distance.
+  const scale = lodTierScale(stage.getTier());
+  addDistanceLOD(coin, null, 112 * scale);
+  for (const [name, mesh] of parts)
+    if (name.startsWith('shade')) addDistanceLOD(mesh, null, 92 * scale);
+  // The sources never move (their instances do): freeze them so nothing
+  // recomputes their matrices or bounding info per frame.
+  freezeStatic([...parts.values(), coin]);
   return {
     part(name: string) {
       const mesh = parts.get(name);

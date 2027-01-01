@@ -14,7 +14,15 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import type { BodyState, Stage } from '@mp/game-kit';
+import {
+  addDistanceLOD,
+  freezeStatic,
+  lodTierScale,
+  makeBillboard,
+  scatter,
+  type BodyState,
+  type Stage,
+} from '@mp/game-kit';
 import { ballRadius, contactZ, wallZ, type Effect, type Rally, type Shot, type Vec } from './rally';
 import { volleyPlayer } from './player';
 import type { PoseRead } from './poses';
@@ -224,8 +232,14 @@ export function arena(stage: Stage, looks: Looks = {}) {
       wallZ - 0.005,
     );
     panel.material = m;
-    return { m, base: Color3.FromHexString(hex), phase: i * 1.7 };
+    return { mesh: panel, m, base: Color3.FromHexString(hex), phase: i * 1.7 };
   });
+  // The glowing panels never move, and they are pure decoration: frozen, and
+  // level-of-detail hides them on weaker tiers (the wall is about 17.5 m
+  // from the camera, so high/medium keep them and low/lite drop them).
+  freezeStatic(panelGlow.map((p) => p.mesh));
+  for (const p of panelGlow)
+    addDistanceLOD(p.mesh, null, 24 * lodTierScale(stage.getTier?.() ?? (lite ? 'lite' : 'high')));
   const people = crowd(stage);
 
   // ---- Targets on the wall: rings of light in orange, green or gold.
@@ -256,13 +270,17 @@ export function arena(stage: Stage, looks: Looks = {}) {
   ballMat.emissiveColor.setAll(ballGlow);
   ballMat.specularColor.setAll(0.6);
   ballMat.specularPower = 40;
-  const ball = B.CreateSphere('wv ball', { diameter: ballRadius * 2, segments: 20 }, scene);
+  const ball = B.CreateSphere(
+    'wv ball',
+    { diameter: ballRadius * 2, segments: lite ? 12 : 20 },
+    scene,
+  );
   ball.material = ballMat;
   stage.addShadowCaster(ball);
   // The balloon's knot hangs below it.
   const knot = B.CreateCylinder(
     'wv knot',
-    { diameterTop: 0.02, diameterBottom: 0.1, height: 0.1, tessellation: 10 },
+    { diameterTop: 0.02, diameterBottom: 0.1, height: 0.1, tessellation: lite ? 8 : 10 },
     scene,
   );
   knot.material = solidMat(stage, 'wv knot', '#c4126a', 0.4);
@@ -292,6 +310,8 @@ export function arena(stage: Stage, looks: Looks = {}) {
       },
       { alpha: true },
     ),
+    // Fewer ribbon points on the lite tier: same trail, half the upload.
+    lite ? 24 : 45,
   );
   const trailColors = {
     normal: Color3.FromHexString('#6fdcff'),
@@ -324,8 +344,9 @@ export function arena(stage: Stage, looks: Looks = {}) {
   haloMat.alpha = 0.6;
   const halo = B.CreatePlane('wv halo', { size: ballRadius * 6 }, scene);
   halo.material = haloMat;
-  halo.billboardMode = Mesh.BILLBOARDMODE_ALL;
-  halo.isPickable = false;
+  // A billboard impostor for the ball's glow: a flat picture, always facing
+  // the camera, instead of a lit sphere of haze.
+  makeBillboard(halo);
   // The light shines through the player, who stands between the camera and an arriving ball.
   haloMat.depthFunction = Constants.ALWAYS;
   haloMat.disableDepthWrite = true;
@@ -458,6 +479,7 @@ export function arena(stage: Stage, looks: Looks = {}) {
   let cellAge = 9;
   const sparkNext = [0, 0, 0, 0];
   let serial = 0;
+  let confettiSerial = 0;
   function burst(group: number, n: number, at: Vec, force: number, towardsCamera = 1, size = 1) {
     if (reducedMotion) n = Math.ceil(n / 3);
     if (lite) n = Math.ceil(n / 2);
@@ -900,10 +922,12 @@ export function arena(stage: Stage, looks: Looks = {}) {
     signal,
     hands: hero.hands,
     wear: hero.wear,
-    /** Confetti over the dancer. */
+    /** Confetti over the dancer, scattered by seed so each shower differs. */
     confetti(x: number, big: boolean) {
-      for (const group of [0, 1, 2, 3])
-        burst(group, big ? 30 : 10, { x, y: 2.4, z: 0.3 }, big ? 4 : 3);
+      const points = scatter(0xc0ffee + confettiSerial++, big ? 8 : 4, 2.4, 1.2);
+      points.forEach((point, i) =>
+        burst(i % 4, big ? 15 : 10, { x: x + point.x, y: 2.4, z: 0.3 + point.z }, big ? 4 : 3),
+      );
       excite = 1;
     },
     reset() {

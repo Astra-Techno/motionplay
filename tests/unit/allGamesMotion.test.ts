@@ -16,6 +16,8 @@ import { GameRuntime } from '../../packages/game-kit/src/game/runtime';
 import { Run } from '../../apps/web/src/games/skybound/run';
 import { readPose, shotsOf } from '../../apps/web/src/games/wall-volley/poses';
 import { Chooser } from '../../apps/web/src/games/brain-jump/choose';
+import { Fight } from '../../apps/web/src/games/ring-rivals/fight';
+import { RIVALS, rivals } from '../../apps/web/src/games/ring-rivals/rivals';
 import { Hop, mirrored } from '../../apps/web/src/games/dance-twin/guest';
 import { batter, quiet, seeded, swings } from '../../packages/motion-core/test/fixtures/batter';
 
@@ -151,7 +153,13 @@ function drivePipeline(
 
 describe('all 5 existing games with hardened motion-core', () => {
   it('Skybound: lane steering, jump, slide, overshoot snap-back, and landing crouch', () => {
-    const run = new Run(() => 0.5, () => undefined, true, false, true);
+    const run = new Run(
+      () => 0.5,
+      () => undefined,
+      true,
+      false,
+      true,
+    );
     const runtime = new GameRuntime({ roundSeconds: 60 }, { instantKeyboard: true });
     runtime.tick({ ...runtime.player, hint: 'ok' }, 16);
 
@@ -230,6 +238,95 @@ describe('all 5 existing games with hardened motion-core', () => {
       swingCount += out.events.filter((e) => e.type === 'swing').length;
     }
     expect(swingCount).toBe(1);
+  });
+
+  /** Boxes a whole fight through the real tracking: sees the glow late, and a camera that lags. */
+  function box(
+    id: (typeof RIVALS)[number],
+    hz: number,
+    lagMs: number,
+    seed: number,
+    still = false,
+  ) {
+    const motion = new BodyMotion({ mirror: true });
+    const rnd = seeded(seed);
+    const blows: string[] = [];
+    const fight: Fight = new Fight(rivals[id], rnd, (e) => {
+      if (e.type === 'avoided' || e.type === 'hurt') blows.push(e.type);
+    });
+    const box = { v: seed + 1 };
+    let t = 1000;
+    let next = 0;
+    let state = motion.getState();
+    const late: { at: number; pose: Pose; t: number }[] = [];
+    for (let i = 0; i < 90; i++)
+      state = motion.update(makeFrontBody({}, (t += 33), 0.02, box), t).state;
+    expect(state.hint).toBe('ok');
+    fight.begin();
+    const began = t;
+    while (fight.phase !== 'over' && t < began + 300_000) {
+      t += 16;
+      if (t >= next) {
+        next = t + 1000 / hz;
+        const { phase, age, attack, span } = fight;
+        let pose: Pose = {};
+        // They go down or aside a little before the blow, and hold it until it has passed.
+        const toBlow = phase === 'windup' ? span - age : phase === 'strike' ? -age : Infinity;
+        if (!still && attack && toBlow < 250) {
+          const k = Math.min(1, (250 - toBlow) / 280);
+          if (attack.answer === 'duck') pose = { squat: 0.75 * k };
+          else if (attack.answer === 'dodge')
+            pose = { step: (attack.side === 'left' ? -0.7 : 0.7) * k };
+          else pose = { up: 0.4 * hump(Math.min(1, (250 - toBlow) / 520)) };
+        } else if (!still && phase === 'open') {
+          // One fist, then the other, a punch every half second.
+          const beat = age % 1000;
+          const out = hump(Math.min(1, (beat % 500) / 320));
+          pose = { aim: 'side', [beat < 500 ? 'left' : 'right']: 0.5 + 0.48 * out };
+        }
+        late.push({ at: t + lagMs, pose, t });
+      }
+      while (late[0] && late[0].at <= t) {
+        const { pose, t: seen } = late.shift()!;
+        const out = motion.update(makeFrontBody(pose, seen, 0.02, box), seen);
+        state = out.state;
+        for (const e of out.events) {
+          if (e.type === 'punch')
+            fight.punch(e.direction === 'forward' ? 'straight' : e.direction, e.hand);
+          if (e.type === 'kick') fight.punch('kick', e.leg);
+          if (e.type === 'duck' || e.type === 'dodge' || e.type === 'jump') fight.answer(e.type);
+        }
+      }
+      if (state.ducking) fight.answer('duck');
+      if (state.dodging) fight.answer('dodge');
+      if (state.airborne) fight.answer('jump');
+      fight.advance(16);
+    }
+    return { fight, away: blows.filter((b) => b === 'avoided').length / Math.max(1, blows.length) };
+  }
+
+  it('Ring Rivals: ducks, steps aside and hooks count, also on a slow and late camera', () => {
+    for (const [hz, lag] of [
+      [30, 90],
+      [14, 180],
+      [6, 280],
+    ] as const)
+      for (const id of RIVALS) {
+        const runs = [1, 2, 3].map((seed) => box(id, hz, lag, seed));
+        const away = runs.reduce((n, r) => n + r.away, 0) / runs.length;
+        const name = `${id}, ${hz} readings a second`;
+        expect(away, name).toBeGreaterThan(0.8);
+        for (const { fight } of runs) {
+          expect(fight.result?.won, name).toBe(true);
+          expect(fight.result!.landed, name).toBeGreaterThan(5);
+        }
+      }
+  });
+
+  it('Ring Rivals: somebody who only stands there hits nothing and gets out of nothing', () => {
+    const { fight, away } = box('volt', 30, 90, 5, true);
+    expect(away).toBe(0);
+    expect(fight.result).toMatchObject({ won: false, landed: 0, score: 0 });
   });
 
   it('Dance Twin: mirrors 3D skeleton, detects hops, and stays stable through fast turns', () => {

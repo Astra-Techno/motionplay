@@ -2,6 +2,12 @@
  * The real-looking people and their gear, made by scripts/cricket/people/: loads them, dresses them in
  * their pictures and moves their bones. How they move is worked out in `strokes.ts`, `acting.ts` and
  * `people.ts`; how a man stands on the field is a root (x, z, yaw) and a turn for each bone.
+ *
+ * One picture per man (a trim sheet: skin, kit and hair in one atlas, shared by his solid and
+ * cut-out parts through Babylon's texture cache), one picture for the whole fielding side, and
+ * one small picture for bat, stumps and ball together. A weak chip loads the small pictures.
+ * The five fielders are clones sharing geometry and material but never a skeleton: each moves
+ * by himself, so instancing them would freeze five men into one pose.
  */
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
@@ -12,7 +18,7 @@ import { Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Node } from '@babylonjs/core/node';
-import type { Stage } from '@mp/game-kit';
+import { addDistanceLOD, lodTierScale, type Stage } from '@mp/game-kit';
 import { drawn } from './acting';
 import { back, bones, mul, parents, type Build, type Posed, type Quat } from './body';
 import bodies from './art/bodies.json';
@@ -111,11 +117,14 @@ export async function figuresIn(stage: Stage, from: Loads = (url) => url) {
     solid: cloth(name, url),
     cutout: cloth(name + ' hair', url, true),
   });
-  function wear(meshes: readonly Node[], look: ReturnType<typeof looks>): void {
+  function wear(meshes: readonly Node[], look: ReturnType<typeof looks>, rigid = false): void {
     for (const m of meshes) {
       if (!(m instanceof Mesh) || !m.getTotalVertices()) continue;
       m.isPickable = false;
-      m.alwaysSelectAsActiveMesh = true;
+      // A skinned man's bounds are his rest pose and do not follow his bones, so frustum
+      // culling could cut off a raised arm: he stays always-active. Rigid gear's bounds are
+      // true wherever it is carried, so the bat, ball and stumps cull normally.
+      m.alwaysSelectAsActiveMesh = !rigid;
       m.hasVertexAlpha = false;
       m.material = /cutout/.test(m.name) ? look.cutout : look.solid;
       if (/shade/.test(m.name)) m.isVisible = false;
@@ -165,13 +174,23 @@ export async function figuresIn(stage: Stage, from: Loads = (url) => url) {
   });
   const bowler = single('bowler', 'Bowler', teamData!, kit);
   for (const m of teamData!.meshes) if (/^Fielder/.test(m.name)) m.setEnabled(false);
+  // Level of detail on a weak chip: the bowler and umpire stand some twenty units away, where
+  // their cut-out hair is a few pixels of alpha test. Beyond a tier-scaled distance it is not
+  // drawn at all (two fewer drawing calls); the batter, who copies the player up close, keeps
+  // his at every tier, and nobody's solid body ever drops out.
+  if (low) {
+    const beyond = 26 * lodTierScale(stage.getTier());
+    for (const man of [bowler, umpire])
+      for (const m of man.root.getChildMeshes())
+        if (/cutout/.test(m.name)) addDistanceLOD(m as Mesh, null, beyond);
+  }
 
   // ---- The bat, the stumps and the ball share one small picture.
   gearData!.addAllToScene();
   const gear = cloth('gear', gearLook);
   gear.specularColor.setAll(0.14);
   gear.specularPower = 34;
-  wear(gearData!.meshes, { solid: gear, cutout: gear });
+  wear(gearData!.meshes, { solid: gear, cutout: gear }, true);
   const alone = (name: string): TransformNode => {
     const root = new TransformNode('cr ' + name.toLowerCase(), scene);
     const part = named(gearData!.meshes, name);

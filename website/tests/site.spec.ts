@@ -278,3 +278,47 @@ test('the short calculator on the home page counts like the full one and hands o
   await expect(page.getByTestId('short-eventsPerMonth')).toBeVisible();
   await expect(page.getByTestId('short-daysPerMonth')).toHaveCount(0);
 });
+
+test('the download shows the version of the newest app, and works without one', async ({
+  page,
+}) => {
+  const button = page.getByTestId('download');
+  await page.route('**/api/app', (r) =>
+    r.fulfill({ json: { build: 1798738307, size: 47473705, version: '1.10' } }),
+  );
+  await page.goto('/download/');
+  await expect(page.getByTestId('app-version')).toContainText('Version 1.10');
+  await expect(page.getByTestId('app-version')).toContainText('31 Dec 2026, 11:01 pm');
+  await expect(page.getByTestId('app-version')).toContainText('45 MB');
+  await expect(button).toHaveAttribute('href', /android-latest\/motionplay-debug\.apk$/);
+  await page.goto('/ta/');
+  await page.getByTestId('home-app').scrollIntoViewIfNeeded();
+  await expect(page.locator('.app')).toContainText('1.10');
+  await page.getByTestId('home-app').click();
+  await expect(page.getByTestId('app-version')).toContainText('பதிப்பு 1.10');
+
+  for (const answer of [
+    { json: { build: null, size: null, version: null } },
+    { json: { build: 'soon', size: 1 } },
+    { status: 503, json: { ok: false } },
+  ]) {
+    await page.unroute('**/api/app');
+    await page.route('**/api/app', (r) => r.fulfill(answer));
+    await page.goto('/download/');
+    await expect(button).toBeVisible();
+    await expect(page.getByTestId('app-version')).toHaveText(
+      'The button always gives you the newest version.',
+    );
+    await expect(page.getByTestId('app-version')).not.toContainText(/\d/);
+  }
+
+  // The app from before there were numbers: when it was made, and no number for it.
+  await page.unroute('**/api/app');
+  await page.route('**/api/app', (r) =>
+    r.fulfill({ json: { build: 1798738307, size: 47473705, version: null } }),
+  );
+  await page.goto('/download/');
+  await expect(page.getByTestId('app-version')).toContainText('31 Dec 2026, 11:01 pm');
+  await expect(page.getByTestId('app-version')).toContainText('newest version');
+  await expect(page.getByTestId('app-version')).not.toContainText('Version');
+});

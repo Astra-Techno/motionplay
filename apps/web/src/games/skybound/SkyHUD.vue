@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import {
   CameraHelp,
   PositionGuide,
@@ -11,7 +11,9 @@ import {
 } from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
 import { easy, mode, modes, party, practice, runners, who } from './mode';
-import PartyScreens from './PartyScreens.vue';
+// Party screens are the heaviest screen in the game and only party mode
+// shows them: load that chunk on first use, not with the HUD.
+const PartyScreens = defineAsyncComponent(() => import('./PartyScreens.vue'));
 const props = defineProps<{
   panel: readonly PanelRow[];
   score: number;

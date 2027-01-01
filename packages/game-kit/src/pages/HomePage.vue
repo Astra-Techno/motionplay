@@ -45,6 +45,9 @@ const start =
   ) ?? '';
 const chosenId = ref(start);
 const chosen = computed(() => games.find((g) => g.id === chosenId.value));
+const inTamil = computed(() =>
+  navigator.language.startsWith('ta') ? chosen.value?.descriptionTa : undefined,
+);
 
 /** The big picture follows once the focus rests: a TV should not decode every one on the way. */
 const REST_MS = 140;
@@ -145,7 +148,9 @@ onBeforeUnmount(() => {
     <section v-if="chosen" class="chosen" data-testid="chosen-game">
       <div aria-live="polite">
         <h2 :key="chosen.id" class="rise">{{ chosen.title }}</h2>
-        <p :key="`${chosen.id}-text`" class="rise late">{{ chosen.description }}</p>
+        <p :key="`${chosen.id}-text`" class="rise late" :lang="inTamil ? 'ta' : undefined">
+          {{ inTamil ?? chosen.description }}
+        </p>
       </div>
       <div class="actions" data-row>
         <RouterLink
@@ -530,7 +535,7 @@ onBeforeUnmount(() => {
       'privacy privacy' auto / minmax(0, 1fr) auto;
     gap: 0.3rem 1.2rem;
     padding-block: max(0.6rem, env(safe-area-inset-top))
-      calc(max(0.4rem, env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
+      calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--app-buttons, 0px));
   }
   .top {
     grid-area: top;
@@ -573,15 +578,16 @@ onBeforeUnmount(() => {
   .shelves {
     display: grid;
     grid-area: shelves;
-    grid-template-columns: repeat(2, min(20vw, 20vh * 16 / 9));
+    grid-template-columns: repeat(3, min(14.5vw, 20vh * 16 / 9));
     gap: 0.5rem 0.6rem;
+    align-items: end;
     align-self: end;
   }
   .shelf:first-child {
     grid-column: 1 / -1;
   }
   .shelf:first-child .games {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .shelf h3 {
     margin: 0 0 0.15rem;
@@ -603,7 +609,7 @@ onBeforeUnmount(() => {
     font-size: 0.72rem;
   }
 }
-/* Very short: the empty place beside Gaming's third card stays empty, so the label goes. */
+/* Very short: no room for the label beside the name. */
 @media (orientation: landscape) and (max-height: 23rem) {
   .tagline {
     visibility: hidden;

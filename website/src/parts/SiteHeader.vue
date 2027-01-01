@@ -7,6 +7,7 @@ import { langs, languages } from '../i18n';
 import { picture } from '../media';
 import {
   contactPath,
+  paintPath,
   partnerIds,
   partnerPath,
   solutionIds,
@@ -58,7 +59,10 @@ const panels = computed(() => ({
       ...ui.value.experience[id],
       image: posterOf(id).set?.split(' ')[0] ?? posterOf(id).src,
     })),
-    more: [{ path: '/experiences/', name: ui.value.menu.allExperiences }],
+    more: [
+      { path: '/experiences/', name: ui.value.menu.allExperiences },
+      { path: paintPath, name: ui.value.menu.paint },
+    ],
   },
   business: {
     path: '/business/',

@@ -732,6 +732,7 @@ async function startGame(s: Stage): Promise<void> {
     seed: Date.now(),
     instantKeyboard: !!keyboard && entry.instantKeyboard,
     ...(autoResume || (entry.protectPlayer && !keyboard) ? { autoResumeMs: AUTO_RESUME_MS } : {}),
+    ...(entry.handMenu ? { calm: true } : {}),
   });
   const studio = createStudio({
     scene: s.scene,
@@ -776,6 +777,12 @@ async function startGame(s: Stage): Promise<void> {
       battingSide = side;
       camera?.setBattingSide(side);
     },
+    hall: {
+      setRules: show.setRules,
+      next() {
+        if (!held.value) nextVisitor();
+      },
+    },
     get muted() {
       return sounds.muted;
     },
@@ -785,6 +792,7 @@ async function startGame(s: Stage): Promise<void> {
     playSound: sounds.play,
     loadSounds: sounds.load,
     setMusic: sounds.setMusic,
+    setMusicVolume: sounds.setMusicVolume,
     band: sounds.band,
     studio,
   };
@@ -807,7 +815,9 @@ async function startGame(s: Stage): Promise<void> {
     const body = bodyState();
     if (!keyboard && body.placement !== placement.value) placement.value = body.placement;
     if (held.value || menuPaused.value) return;
-    const noStart = show.closed.value || (startHeld.value && r.getView().phase !== 'playing');
+    const noStart =
+      show.closed.value ||
+      ((startHeld.value || entry.handMenu === true) && r.getView().phase !== 'playing');
     const missing = protectedPlayerMissing(body);
     trackingInterrupted = missing && r.getView().phase === 'playing';
     const input =
@@ -964,7 +974,8 @@ onMounted(async () => {
       lockTier: graphics.locked,
       antialias: graphics.antialias,
       shareWithTracker: entry.positionSteering === true && !keyboard,
-      forceWebGL: route.query['renderer'] === 'webgl',
+      forceWebGL: route.query['renderer'] === 'webgl' || entry.ownPicture === true,
+      ownPicture: entry.ownPicture === true,
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
     if (disposed) {
@@ -1084,6 +1095,7 @@ onBeforeUnmount(() => {
       @start="show.closed.value || startHeld || runtime?.requestStart()"
       @recalibrate="recentre"
       @preview="mountPreview"
+      @leave="router.push('/')"
     />
     <PositionGuide
       v-if="positionGuide"
@@ -1435,6 +1447,7 @@ onBeforeUnmount(() => {
       :place="showPlace"
       :score-name="scoreName"
       :keyboard="keyboard !== null"
+      :hand-menu="entry.handMenu === true"
     />
   </main>
 </template>

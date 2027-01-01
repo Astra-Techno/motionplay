@@ -44,7 +44,7 @@ export const legalTexts: Readonly<Record<LegalId, () => Promise<Local<LegalText>
 };
 
 /** The date at the top. Change it with every change of a document. */
-export const legalDate: Local<string> = { en: 'December 2026', ta: 'டிசம்பர் 2026' };
+export const legalDate: Local<string> = { en: 'January 2027', ta: 'ஜனவரி 2027' };
 
 export const legalWords: Local<{
   draft: string;
@@ -59,7 +59,7 @@ export const legalWords: Local<{
   others: string;
 }> = {
   en: {
-    draft: 'Draft for review by a lawyer before the website goes online.',
+    draft: 'Draft. A lawyer still has to review this page.',
     date: 'As of',
     short: 'In short',
     contents: 'Contents',
@@ -71,7 +71,7 @@ export const legalWords: Local<{
     others: 'Related documents',
   },
   ta: {
-    draft: 'வரைவு: இணையதளம் வெளியிடப்படும் முன் ஒரு வழக்கறிஞரால் சரிபார்க்கப்பட வேண்டும்.',
+    draft: 'வரைவு: இந்தப் பக்கத்தை ஒரு வழக்கறிஞர் இன்னும் சரிபார்க்க வேண்டும்.',
     date: 'நிலவரம்:',
     short: 'சுருக்கமாக',
     contents: 'உள்ளடக்கம்',

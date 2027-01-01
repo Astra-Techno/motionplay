@@ -3,8 +3,6 @@ import { defineGame, mouthOpen, sharedVoice, voiceSettings } from '@mp/game-kit'
 import faceUrl from '../dance-twin/art/face.png';
 import knitUrl from '../dance-twin/art/knit.png';
 import twinUrl from '../dance-twin/art/twin.bin?url';
-import bellUrl from '../dance-twin/art/band/bell.wav';
-import keysUrl from '../dance-twin/art/band/keys.wav';
 import type { Look } from '../dance-twin/twin/look';
 import { parseTwin } from '../dance-twin/twin/model';
 import { createTwin } from '../dance-twin/twin/twin';
@@ -15,6 +13,7 @@ import { fontsReady } from './font';
 import { hud, settings, wishes } from './hud';
 import { Lesson } from './lesson';
 import { Moti, type Act } from './moti';
+import { chimeWav } from './optimise';
 import { createYard, laneX, standAt } from './stage';
 import { createSpeaker, voiceClips } from './voice';
 import { linesOf } from './words';
@@ -45,7 +44,8 @@ export default defineGame({
   overlay: BrainHUD,
   scoreName: (n) => (n === 1 ? 'answer' : 'answers'),
   async setup(game) {
-    void game.loadSounds({ bjBell: bellUrl, bjKeys: keysUrl });
+    // Synthesised bell and keys (optimise.ts): no .wav fetch, same notes.
+    void game.loadSounds({ bjBell: chimeWav('bell'), bjKeys: chimeWav('keys') });
     const body = game.cameraControls === true;
     const model = parseTwin(await load(twinUrl));
     const face = new Texture(faceUrl, game.scene);

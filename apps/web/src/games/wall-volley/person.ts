@@ -499,6 +499,8 @@ function shirtPicture(stage: Stage, data: PersonData) {
   let worn: Wear = soloWear;
   /** How much of each colour, and how light (see scripts/wall_volley/person/look.py). */
   let plan: Uint8ClampedArray | null = null;
+  /** The picture being painted, kept between shirts instead of re-read. */
+  let image: ImageData | null = null;
   function paint() {
     const ctx = map.getContext() as unknown as CanvasRenderingContext2D | null;
     if (!ctx) return; // the picture arrived after the game was left
@@ -507,16 +509,21 @@ function shirtPicture(stage: Stage, data: PersonData) {
     ctx.fillStyle = colours.main;
     ctx.fillRect(0, 0, width, height);
     const [main, deep, trim] = [colours.main, colours.deep, colours.trim].map(rgb) as [V3, V3, V3];
-    const image = ctx.getImageData(0, 0, width, height);
-    const px = image.data;
-    if (plan && px.length === plan.length) {
-      for (let i = 0; i < px.length; i += 4) {
-        const d = plan[i]! / 255,
-          t = plan[i + 1]! / 255;
-        for (let k = 0; k < 3; k++)
-          px[i + k] = 255 * (main[k]! * (1 - d - t) + deep[k]! * d + trim[k]! * t);
+    if (plan) {
+      // Changing shirt repaints this one picture; no mesh or texture is
+      // rebuilt, and the pixel buffer is reused between changes.
+      image ??= ctx.createImageData(width, height);
+      const px = image.data;
+      if (px.length === plan.length) {
+        for (let i = 0; i < px.length; i += 4) {
+          const d = plan[i]! / 255,
+            t = plan[i + 1]! / 255;
+          for (let k = 0; k < 3; k++)
+            px[i + k] = 255 * (main[k]! * (1 - d - t) + deep[k]! * d + trim[k]! * t);
+          px[i + 3] = 255;
+        }
+        ctx.putImageData(image, 0, 0);
       }
-      ctx.putImageData(image, 0, 0);
     }
     const text = String(worn.number);
     for (const [name, size] of [

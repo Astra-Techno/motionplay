@@ -12,9 +12,10 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Pool } from '@mp/game-kit';
 
-/** Points kept: 0.75 s at 60 frames a second. */
-const points = 45;
+/** Points kept by default: 0.75 s at 60 frames a second. */
+const defaultPoints = 45;
 
 interface Past {
   x: number;
@@ -29,6 +30,7 @@ export function ballTrail(
   camera: FreeCamera,
   name = 'wv trail',
   soft: Texture | null = null,
+  points = defaultPoints,
 ) {
   const mesh = new Mesh(name, scene);
   const positions = new Float32Array(points * 2 * 3);
@@ -60,6 +62,9 @@ export function ballTrail(
   mesh.material = mat;
 
   let past: Past[] = [];
+  // One point is taken and one given back every frame: pooled, so a rally
+  // allocates nothing here after the first flight.
+  const pool = new Pool<Past>(() => ({ x: 0, y: 0, z: 0, age: 0 }));
   const along = new Vector3();
   const view = new Vector3();
   const side = new Vector3(1, 0, 0);
@@ -68,6 +73,7 @@ export function ballTrail(
   return {
     mesh,
     clear() {
+      for (const p of past) pool.release(p);
       past = [];
       mesh.isVisible = false;
     },
@@ -79,8 +85,14 @@ export function ballTrail(
     ) {
       if (dt > 0) {
         for (const p of past) p.age += dt;
-        past.unshift({ x: at.x, y: at.y, z: at.z, age: 0 });
-        while (past.length > points || (past.length && past.at(-1)!.age > look.life)) past.pop();
+        const head = pool.acquire();
+        head.x = at.x;
+        head.y = at.y;
+        head.z = at.z;
+        head.age = 0;
+        past.unshift(head);
+        while (past.length > points || (past.length && past.at(-1)!.age > look.life))
+          pool.release(past.pop()!);
       }
       mesh.isVisible = past.length > 2;
       if (!mesh.isVisible) return;

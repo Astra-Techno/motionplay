@@ -7,6 +7,11 @@ interface DownloadText {
     button: string;
     preview: string;
     version: string;
+    /** In front of the day, as in the app's own update page; then the clock it is meant in. */
+    made: string;
+    clock: string;
+    /** While no version can be read: still true, because the address is that of the newest build. */
+    newest: string;
     file: string;
     from: string;
     /** The size changes with each build, so only the kind of file is named. */
@@ -28,6 +33,8 @@ interface DownloadText {
     phone: { title: string; steps: readonly string[] };
     tv: { title: string; steps: readonly string[] };
     note: string;
+    /** Only while the app's name is not the brand's. */
+    name: string;
   };
   readonly camera: {
     title: string;
@@ -46,12 +53,15 @@ export const download: Local<DownloadText> = {
   en: {
     hero: {
       title: 'The Android app for TV and phone',
-      lead: 'One app holds all six experiences. On the TV it shows the game, on the phone it becomes the camera.',
+      lead: 'One app holds all the experiences. On the TV it shows the game, on the phone it becomes the camera.',
     },
     get: {
       button: 'Download the app',
       preview: 'Preview build for evaluation',
       version: 'Version',
+      made: 'Made on',
+      clock: 'India time',
+      newest: 'The button always gives you the newest version.',
       file: 'File',
       from: 'Downloaded from',
       kind: 'Android package (APK)',
@@ -111,12 +121,13 @@ export const download: Local<DownloadText> = {
         ],
       },
       note: 'If the TV will not download the file, copy it to a USB stick on a computer and open it on the TV with a file manager.',
+      name: 'On the TV and the phone the app is still called {app}.',
     },
     camera: {
       title: 'Connect the phone as the camera',
       steps: [
         'Open the app on the TV, choose an experience and press Play. A QR code appears.',
-        'Scan the code with the camera of the phone. A small page opens. Tap “Open {brand}”.',
+        'Scan the code with the camera of the phone. A small page opens. Tap “Open {app}”.',
         'Stand the phone sideways near the TV, with the front camera facing the player, 2 to 3 metres away.',
         'Step into the picture and raise a hand. Leave the screen of the phone on while you play.',
       ],
@@ -175,12 +186,15 @@ export const download: Local<DownloadText> = {
   ta: {
     hero: {
       title: 'டிவிக்கும் ஃபோனுக்குமான Android செயலி',
-      lead: 'ஆறு அனுபவங்களும் ஒரே செயலியில். டிவியில் அது விளையாட்டைக் காட்டுகிறது; ஃபோனில் அதுவே கேமராவாகிறது.',
+      lead: 'எல்லா அனுபவங்களும் ஒரே செயலியில். டிவியில் அது விளையாட்டைக் காட்டுகிறது; ஃபோனில் அதுவே கேமராவாகிறது.',
     },
     get: {
       button: 'செயலியைப் பதிவிறக்க',
       preview: 'மதிப்பிட்டுப் பார்ப்பதற்கான முன்னோட்டப் பதிப்பு',
       version: 'பதிப்பு',
+      made: 'உருவாக்கப்பட்டது:',
+      clock: 'இந்திய நேரம்',
+      newest: 'இந்தப் பொத்தான் எப்போதும் புதிய பதிப்பையே தரும்.',
       file: 'கோப்பு',
       from: 'பதிவிறக்கும் தளம்',
       kind: 'Android தொகுப்பு (APK)',
@@ -237,12 +251,13 @@ export const download: Local<DownloadText> = {
         ],
       },
       note: 'டிவியில் கோப்பைப் பதிவிறக்க முடியவில்லை என்றால், கணினியிலிருந்து ஒரு USB ஸ்டிக்கில் நகலெடுத்து, டிவியில் கோப்பு நிர்வாகி மூலம் திறக்கவும்.',
+      name: 'டிவியிலும் ஃபோனிலும் செயலியின் பெயர் இப்போதும் {app} என்றே இருக்கும்.',
     },
     camera: {
       title: 'ஃபோனைக் கேமராவாக இணைத்தல்',
       steps: [
         'டிவியில் செயலியைத் திறந்து, ஓர் அனுபவத்தைத் தேர்ந்தெடுத்து, Play அழுத்துங்கள். QR குறியீடு தோன்றும்.',
-        'ஃபோனின் கேமராவால் குறியீட்டை ஸ்கேன் செய்யுங்கள். ஒரு சிறிய பக்கம் திறக்கும். “Open {brand}” என்பதைத் தொடுங்கள்.',
+        'ஃபோனின் கேமராவால் குறியீட்டை ஸ்கேன் செய்யுங்கள். ஒரு சிறிய பக்கம் திறக்கும். “Open {app}” என்பதைத் தொடுங்கள்.',
         'முன்பக்கக் கேமரா விளையாடுபவரைப் பார்க்கும்படி, ஃபோனை டிவியின் அருகில் கிடைமட்டமாக வையுங்கள்; தொலைவு 2 முதல் 3 மீட்டர்.',
         'படத்திற்குள் வந்து நின்று கையை உயர்த்துங்கள். விளையாடும்போது ஃபோனின் திரை அணையாமல் இருக்கட்டும்.',
       ],

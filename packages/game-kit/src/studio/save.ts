@@ -1,6 +1,7 @@
 /**
- * Keeps a clip on this device, when somebody asks for it: in the app it goes to the gallery
- * (Movies/MotionPlay), in a browser it is a download. It is never sent anywhere.
+ * Keeps a clip or a picture on this device, when somebody asks for it: in the app it goes to the
+ * gallery (Movies/MotionPlay or Pictures/MotionPlay), in a browser it is a download. It is never
+ * sent anywhere.
  */
 import { getNativeLink, type NativeLink } from '../input/nativeApp';
 import type { Clip } from './recorder';

@@ -9,7 +9,7 @@ const noWebcam = (): void => {
 test('with a camera: both cards show, the webcam is preselected and starts the playground', async ({
   page,
 }) => {
-  await page.goto('/play/setup');
+  await page.goto('/play/setup?game=skybound');
   await expect(page.getByTestId('card-webcam')).toBeEnabled();
   await expect(page.getByTestId('card-phone')).toBeEnabled();
   await expect(page.getByTestId('card-webcam')).toHaveAttribute('data-selected', 'true');

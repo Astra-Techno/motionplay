@@ -5,7 +5,7 @@ import type { Stage } from '../stage/createStage';
 import type { Studio } from '../studio/studio';
 import type { Band } from './band';
 
-export type GameCategory = 'gaming' | 'learning' | 'entertainment';
+export type GameCategory = 'gaming' | 'learning' | 'entertainment' | 'relaxation';
 
 /** Shown in the menu. Kept apart from the game code, so the menu loads no game. */
 export interface GameInfo {
@@ -40,6 +40,16 @@ export interface GameInfo {
    * clearly nearest the camera, and somebody who waves far behind them does not take over.
    */
   readonly crowd?: boolean;
+  /**
+   * The game has hand-controlled screens of its own and calm sessions instead of rounds: a raised
+   * hand starts nothing, the game's overlay asks for the start (`@start`), and there is no 3-2-1.
+   */
+  readonly handMenu?: boolean;
+  /**
+   * The game makes its whole picture itself, with GLSL programs: it runs on WebGL2 everywhere, and
+   * the kit adds no bloom, glow or colour pass on top. The same colours on every tier.
+   */
+  readonly ownPicture?: boolean;
   /** Start in the centre and protect a live round during a short occlusion. */
   readonly protectPlayer?: boolean;
   readonly title: string;
@@ -47,6 +57,8 @@ export interface GameInfo {
   readonly category?: GameCategory;
   /** One short line: how to play. */
   readonly description: string;
+  /** The same in Tamil: the menu shows it on a device whose language is Tamil. */
+  readonly descriptionTa?: string;
   /** Menu position, lowest first (default 100). */
   readonly order?: number;
   /** Menu picture, 1920 x 1080: hero on the right, calm on the left where the title goes. */
@@ -80,6 +92,9 @@ export interface GameDefinition {
 /** Sounds every game has. */
 export type SoundName = 'good' | 'smash' | 'hit' | 'warn' | 'win' | 'tick' | 'go';
 
+/** Where a sound comes from: a file's address, or the bytes of a WAV made in code. */
+export type SoundFile = string | Uint8Array;
+
 export interface PlayOptions {
   /** 1 = as recorded. */
   readonly volume?: number;
@@ -87,6 +102,8 @@ export interface PlayOptions {
   readonly rate?: number;
   /** -1 left .. 1 right. */
   readonly pan?: number;
+  /** Seconds until it starts (at most half a second), to meet the next beat of the music. */
+  readonly delay?: number;
 }
 
 export interface PanelRow {
@@ -132,6 +149,15 @@ export interface Game {
   setBattingSide(side: BodySide | null): void;
   /** Ends the round now; also ends a paused round (for example when the player walked away). */
   finish(): void;
+  /**
+   * For a game that guides its visitors itself, with its own sessions and its own goodbye: the
+   * times that count in a hall instead of the organiser's, and `next()` when its visitor is done.
+   * A round is then ready for somebody else; while the organiser holds everything, nothing happens.
+   */
+  readonly hall?: {
+    setRules(rules: { readonly sessionMinutes?: number; readonly resetSeconds?: number }): void;
+    next(): void;
+  };
   /** The player switched the sound off; a game's own voice must stay quiet too. */
   readonly muted: boolean;
   /** Random number 0..1; use this instead of Math.random so rounds can be repeated in tests. */
@@ -140,10 +166,15 @@ export interface Game {
   showMessage(text: string, ms?: number): void;
   /** A built-in sound, or one added with `loadSounds`. */
   playSound(name: SoundName | (string & {}), options?: PlayOptions): void;
-  /** Adds own sounds: name to file URL. No need to wait for it. */
-  loadSounds(files: Readonly<Record<string, string>>): Promise<void>;
+  /**
+   * Adds own sounds: name to file URL, or to the bytes of a sound made in code. No need to wait
+   * for it. Hand over bytes, never a `blob:` or `data:` address: our server forbids fetching those.
+   */
+  loadSounds(files: Readonly<Record<string, SoundFile>>): Promise<void>;
   /** Music that loops; the kit makes it quieter between rounds. No need to wait for it. */
   setMusic(url: string): Promise<void>;
+  /** For a game with its own music slider: 0..1, for all music at once. */
+  setMusicVolume(volume: number): void;
   /** Music from single beats, which can grow while it plays (see `band.ts`). */
   readonly band: Band;
   /** Free play, an own song, the camera's picture behind the figures and a clip of it. */

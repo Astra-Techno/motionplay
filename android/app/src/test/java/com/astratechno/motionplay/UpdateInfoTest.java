@@ -18,6 +18,15 @@ public class UpdateInfoTest {
         return UpdateInfo.parse("build=" + build + "\nsize=42448497\nsha256=" + SHA + "\n");
     }
 
+    /** The version is for people: an app that knows nothing of it finds its update as before. */
+    @Test
+    public void takesNoNoticeOfTheVersion() {
+        String file = "build=1798400000\nsize=42448497\nsha256=" + SHA + "\n";
+        UpdateInfo with = UpdateInfo.parse(file + "version=1.10\n");
+        assertNotNull(with);
+        assertEquals(UpdateInfo.parse(file).text(), with.text());
+    }
+
     @Test
     public void readsWhatTheWorkflowWrites() {
         UpdateInfo i = UpdateInfo.parse(
