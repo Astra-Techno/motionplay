@@ -9,10 +9,10 @@ Made by `npm run voice:manifest` from the games' own lines. Do not edit it by ha
 | Brain Jump | 355 | 303 | 0 |
 | Wall Volley | 52 | 52 | 0 |
 | Six Ball Challenge | 11 | 11 | 0 |
-| Dance Twin | 7 | 7 | 0 |
+| Dance Twin | 10 | 10 | 0 |
 | Skybound | 10 | 10 | 0 |
 | Paint Your World | 49 | 49 | 0 |
-| **Together** | 484 | 432 | 0 |
+| **Together** | 487 | 435 | 0 |
 
 ## How to record
 
@@ -856,6 +856,12 @@ Folder: `apps/web/src/games/dance-twin/art/voice/<en or ta>/`
 | `star` | Tamil | செம ஆட்டம்! கலக்கிட்டீங்க! | `ta/star.mp3` | excited | native speaker | no |
 | `move` | English | Come on, move your arms! | `en/move.mp3` | encouraging | no | no |
 | `move` | Tamil | வாங்க, கையை ஆட்டுங்க! | `ta/move.mp3` | encouraging | native speaker | no |
+| `follow` | English | Follow me! | `en/follow.mp3` | excited | no | no |
+| `follow` | Tamil | என்னை பார்த்து ஆடுங்க! | `ta/follow.mp3` | excited | native speaker | no |
+| `like` | English | Yes, just like that! | `en/like.mp3` | encouraging | no | no |
+| `like` | Tamil | ஆமா, அப்படித்தான்! | `ta/like.mp3` | encouraging | native speaker | no |
+| `arms` | English | Look at my arms! | `en/arms.mp3` | encouraging | no | no |
+| `arms` | Tamil | என் கையை பாருங்க! | `ta/arms.mp3` | encouraging | native speaker | no |
 | `done` | English | That was fun! Dance again? | `en/done.mp3` | warm | no | no |
 | `done` | Tamil | ரொம்ப ஜாலியா இருந்துச்சு! மறுபடி ஆடலாமா? | `ta/done.mp3` | warm | native speaker | no |
 

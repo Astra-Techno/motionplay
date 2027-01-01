@@ -11,6 +11,7 @@ import { createApp, h, nextTick, reactive, type App } from 'vue';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { BodySkeleton, BodyState, Clip, Game } from '@mp/game-kit';
+import { changeExhibition } from '../../packages/game-kit/src/exhibition/store';
 import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
 import { BodyMotion } from '../../packages/motion-core/src/body/bodyMotion';
 import { BODY, type BodyDetection } from '../../packages/motion-core/src/body/types';
@@ -39,8 +40,18 @@ import {
 import { MATERIALS, parseTwin } from '../../apps/web/src/games/dance-twin/twin/model';
 import { Puppet } from '../../apps/web/src/games/dance-twin/twin/puppet';
 import { mirror, ownDance, poseOf, steps } from '../../apps/web/src/games/dance-twin/twin/steps';
+import {
+  Routine,
+  dances,
+  joins,
+  levelOf,
+  moves,
+  planOf,
+  type DanceId,
+  type MoveId,
+} from '../../apps/web/src/games/dance-twin/routines';
 import { act, studio } from '../../apps/web/src/games/dance-twin/studio';
-import { gameParts, noteTo } from './helpers/gameParts';
+import { freshParts, gameParts, noteTo, reports } from './helpers/gameParts';
 import { fakeStage, fakeStudio, noCanvas } from './helpers/nullStage';
 
 const bin = readFileSync(resolve(__dirname, '../../apps/web/src/games/dance-twin/art/twin.bin'));
@@ -438,6 +449,8 @@ describe('Dance Twin, the game', () => {
   beforeAll(noCanvas);
   beforeEach(() => {
     localStorage.clear();
+    freshParts();
+    hud.way = 'free';
     wear(usualLook);
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(bytes() as ArrayBuffer)));
   });
@@ -467,6 +480,7 @@ describe('Dance Twin, the game', () => {
       expect(run(roundSeconds * 1000, lively)).toBe('finished');
       expect(hud.stars).toBe(3);
       expect(r.score).toBe(3);
+      expect(reports.at(-1)).toMatchObject({ mode: 'free', ended: 'done', score: 3 });
       expect(sounds.filter((s) => s === 'good')).toHaveLength(3);
       expect(sounds).toContain('win');
       // The guest walks off: the results make room for the next one.
@@ -594,6 +608,145 @@ describe('Dance Twin, the game', () => {
   }, 60_000);
 });
 
+describe('a dance to join in with', () => {
+  const beats = 80;
+  const levels = ['easy', 'normal', 'advanced'] as const;
+  const stand = poseOf(steps.stand);
+  /** Runs a whole round; `dance` says what the guest does for what the twin shows. */
+  const play = (
+    r: Routine,
+    dance: (slot: Routine['plan'][number] | null, at: number) => BodySkeleton | null,
+    until = beats,
+  ) => {
+    const lit: number[] = [];
+    let slot: Routine['plan'][number] | null = null;
+    let missed = 0;
+    for (let at = 0; at < until; at += 0.06) {
+      const now = r.advance((0.06 * 60) / bpm, at, dance(slot, at));
+      ({ slot } = now);
+      if (now.lit) lit.push(now.lit);
+      if (now.missed) missed++;
+    }
+    return { lit, missed };
+  };
+
+  it('fills the round at every level, and the harder one has more moves', () => {
+    for (const dance of Object.keys(dances) as DanceId[]) {
+      const plans = levels.map((l) => planOf(dance, l, beats));
+      for (const plan of plans) {
+        plan.forEach((s, i) => i && expect(s.from).toBe(plan[i - 1]!.from + plan[i - 1]!.beats));
+        const last = plan.at(-1)!;
+        expect(last.from + last.beats).toBeLessThanOrEqual(beats - 6);
+        expect(last.from + last.beats).toBeGreaterThan(beats - 17);
+      }
+      expect(plans[0]!.length).toBeLessThan(plans[1]!.length);
+      expect(plans[1]!.length).toBeLessThan(plans[2]!.length);
+    }
+    expect(levelOf({ level: null, slower: false })).toBe('normal');
+    expect(levelOf({ level: 'advanced', slower: true })).toBe('easy');
+  });
+
+  it('counts a guest who joins in a little late, on either side, and lights all arches', () => {
+    for (const level of levels) {
+      const r = new Routine('corner', level, beats);
+      // What the twin showed 0.6 beats ago, the wrong way round.
+      const before: (BodySkeleton | null)[] = [];
+      const { lit, missed } = play(r, (slot) => {
+        before.push(slot ? mirrored(slot.pose) : stand);
+        return before.at(-11) ?? stand;
+      });
+      expect([lit, missed]).toEqual([[1, 2, 3], 0]);
+      expect(r.joined).toBe(r.plan.length);
+    }
+  });
+
+  it('counts nothing for somebody who stands there, or is not there', () => {
+    for (const seen of [stand, null])
+      for (const dance of Object.keys(dances) as DanceId[]) {
+        const r = new Routine(dance, 'easy', beats);
+        const { lit, missed } = play(r, () => seen);
+        expect([r.joined, lit, missed], dance).toEqual([0, [], r.plan.length]);
+        expect(r.marks.every((m) => m === 'missed')).toBe(true);
+      }
+  });
+
+  it('does not count an arm that only passes through', () => {
+    const star = poseOf(moves.star.step);
+    expect(joins(star, star, 'normal')).toBe(true);
+    const r = new Routine('sunshine', 'normal', beats);
+    const { from } = r.plan.find((s) => s.move === 'star')!;
+    play(r, (_, at) => (at > from + 2 && at < from + 2.2 ? star : stand));
+    expect(r.joined).toBe(0);
+  });
+
+  it('can be joined from a chair: the legs do not matter', () => {
+    for (const { step } of Object.values(moves)) {
+      const sitting = { ...step, rightLeg: undefined, leftLeg: undefined } as typeof step;
+      expect(joins(poseOf(step), poseOf(sitting), 'advanced')).toBe(true);
+    }
+  });
+
+  it('counts on the beat, and goes on in step with the music after a pause', () => {
+    const r = new Routine('sunshine', 'normal', beats);
+    const count = (beat: number) => r.advance(0.03, beat, null).count;
+    const seen: number[] = [];
+    for (let at = 0; at < 12; at += 0.5) seen.push(count(at));
+    expect(seen.slice(0, 8)).toEqual(Array(8).fill(0));
+    expect(seen.slice(8, 20)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 1, 1, 2, 2]);
+    // The music ran on for 20.5 beats while the round waited: only the half beat counts.
+    expect([count(32), count(32.5), count(33)]).toEqual([1, 1, 2]);
+  });
+
+  it('is played in the game, reported, and gone for the next guest in a hall', async () => {
+    hud.way = 'free';
+    freshParts();
+    const { r, run, stop } = await start(true);
+    hud.way = 'corner';
+    const shown = (): BodyState => ({
+      ...lively(0),
+      sideways: 0,
+      skeleton: mirrored(poseOf(hud.move ? moves[hud.move as MoveId].step : steps.stand)),
+    });
+    run(1500, raise);
+    expect(run(4000, shown)).toBe('playing');
+    expect(hud.follows).toBe(true);
+    expect(run(roundSeconds * 1000, shown)).toBe('finished');
+    expect(hud.stars).toBe(3);
+    expect(r.score).toBe(3);
+    const { length } = hud.marks;
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({
+      mode: 'corner',
+      level: 'normal',
+      ended: 'done',
+      score: 3,
+      stats: { stars: 3, moves: length, joined: length },
+    });
+    changeExhibition({ on: true });
+    r.setPlayer('a');
+    r.setPlayer('b');
+    expect(hud.way).toBe('free');
+    changeExhibition({ on: false });
+    stop();
+  }, 60_000);
+
+  it('can be tried with the keys', async () => {
+    freshParts();
+    const { r, run, stop } = await start(false);
+    hud.way = 'knees';
+    run(1500, { ...NO_BODY, hint: 'ok', raised: 'right' });
+    run(4000, { ...NO_BODY, hint: 'ok' });
+    for (let i = 0; i < 200 && hud.move !== 'kick'; i++) run(33, { ...NO_BODY, hint: 'ok' });
+    r.move({ type: 'jump', sequence: 1, timestampMs: 0 } as never); // the star: not this move
+    run(66, { ...NO_BODY, hint: 'ok' });
+    expect(hud.marks.filter((m) => m === 'joined')).toHaveLength(0);
+    r.move({ type: 'kick', side: 'left', sequence: 2, timestampMs: 0 } as never);
+    run(66, { ...NO_BODY, hint: 'ok' });
+    expect(hud.marks.filter((m) => m === 'joined')).toHaveLength(1);
+    stop();
+  }, 60_000);
+});
+
 describe('Dance Twin screens', () => {
   const mounted: App[] = [];
   function mount(props: Record<string, unknown>) {
@@ -615,7 +768,7 @@ describe('Dance Twin screens', () => {
     document.body.innerHTML = '';
     localStorage.clear();
     wear(usualLook);
-    Object.assign(hud, { stars: 0, copying: false, rested: false });
+    Object.assign(hud, { stars: 0, copying: false, rested: false, way: 'free', follows: false });
   });
 
   it('picks a look and starts from the title', async () => {
@@ -649,8 +802,32 @@ describe('Dance Twin screens', () => {
     expect((document.activeElement as HTMLElement).dataset['testid']).toBe('dt-outfit');
     key('ArrowRight');
     expect((document.activeElement as HTMLElement).dataset['testid']).toBe('dt-style');
+    // The dance to pick stands beside the start button, over this one.
     key('ArrowUp');
+    expect((document.activeElement as HTMLElement).dataset['testid']).toBe('dt-way');
+    key('ArrowLeft');
     expect((document.activeElement as HTMLElement).dataset['testid']).toBe('dt-start');
+  });
+
+  it('offers the dances, shows the move, its count and the next, and what was joined', async () => {
+    const { el, p } = mount({});
+    await nextTick();
+    expect(at(el, 'dt-level')).toBeNull();
+    at(el, 'dt-way')!.click();
+    await nextTick();
+    expect(at(el, 'dt-way')!.textContent).toMatch(/Sunshine|சன்ஷைன்/);
+    expect(at(el, 'dt-level')).toBeTruthy();
+    Object.assign(hud, { follows: true, move: 'star', next: 'sass', count: 3 });
+    hud.marks = ['joined', 'missed', 'joined', ''];
+    p.phase = 'playing';
+    await nextTick();
+    expect(at(el, 'dt-move')!.textContent).toMatch(/star|நட்சத்திரம்/);
+    expect(at(el, 'dt-moves')!.querySelector('.on')!.textContent).toBe('3');
+    expect(at(el, 'dt-moves')!.textContent).toMatch(/hips|இடுப்பில்/);
+    p.phase = 'finished';
+    await nextTick();
+    expect(at(el, 'dt-joined')!.textContent).toContain('2 / 4');
+    Object.assign(hud, { follows: false, way: 'free', marks: [], move: null, next: null });
   });
 
   it('shows stars and time while dancing, the results after it, and the title again', async () => {
