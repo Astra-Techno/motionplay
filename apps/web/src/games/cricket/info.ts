@@ -10,6 +10,7 @@ export default defineInfo({
   descriptionTa: 'உங்கள் அறையில் கிரிக்கெட்: கையில் எதுவும் வேண்டாம். வளையம் பந்தின் மேல் சுருங்கும்போது வீசுங்கள்.',
   // The player stands side-on and swings a bat, real or imaginary.
   batting: true,
+  levels: ['easy', 'normal', 'advanced', 'adaptive'],
   autoResume: true,
   // Played in halls and at parties: people stand behind the player and wave.
   crowd: true,
