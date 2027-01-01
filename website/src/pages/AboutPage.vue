@@ -232,7 +232,7 @@ dd {
 /* A line through time: full where something stands, open where it is planned. */
 .road {
   display: grid;
-  grid-template-columns: 5fr 4fr 4fr 4fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-block: clamp(40px, 4.6vw, 80px) 32px;
 }
 .road > li {

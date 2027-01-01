@@ -123,7 +123,6 @@ calculator, hardware, technology, experiences, about and contact.
 
 ## Decisions of the owner
 
-- The name and the domain. Both are settings; nothing in the code or the pictures depends on them.
 - Investment ranges for the three configurations and the partner models. The site says "Request a configuration
   quote" until then.
 - WhatsApp number, e-mail and phone; how fast enquiries are answered (the site promises no time).
@@ -145,6 +144,6 @@ or hosting was used.**
 
 ## Ready to go online?
 
-Technically yes: `npm run build` and the package for PHP hosting are tested. It waits for the owner's word, a name with
-its domain, hosting access and the contact details; the legal pages say "Draft" until a domain is set. Updating an
+Technically yes: `npm run build` and the package for PHP hosting are tested. It waits for the owner's word,
+hosting access and the contact details; the legal pages say "Draft" until a lawyer has read them. Updating an
 installation needs one step in the dashboard, see [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md).

@@ -44,7 +44,7 @@ how to become a customer or partner, and then sends an enquiry. Not a children's
   rounds. No names and no pictures are kept.
 - Teachers can write their own five questions (on this website).
 - Rendering in 3D on the device (WebGL, WebGPU where available), quality adapts to the device.
-- Early stage: the app is a preview build, shown at StartupTN on 8 January 2027.
+- Early stage: the app is a preview build.
 - Made in Sivakasi, Tamil Nadu, India. Founder: Mathavan. Software architect with more than 15 years
   of experience.
 

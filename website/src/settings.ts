@@ -19,7 +19,8 @@ export interface SiteSettings {
   contact: { email: string; phone: string; whatsapp: string };
   social: Record<'linkedin' | 'youtube' | 'instagram' | 'facebook' | 'x', string>;
   currency: Currency;
-  download: { url: string; version: string; preview: boolean };
+  download: { url: string; version: string; preview: boolean; app: string };
+  legalReviewed: boolean;
   hiddenCategories: string[];
   calculator: Money;
   /** The front page in search results; empty: the website's own words. `google` proves the owner. */
@@ -116,7 +117,12 @@ export function paint(): void {
 export const address = (): string =>
   settings.brand.domain ? `https://${settings.brand.domain}` : '';
 export const companyName = (): string => settings.company.name || settings.brand.name;
-/** `{brand}` and `{company}` in the words become the names of today. */
+/** The name the app shows on a TV or phone. */
+export const appName = (): string => settings.download.app || settings.brand.name;
+/** `{brand}`, `{company}` and `{app}` in the words become the names of today. */
 export const named = (text: string): string =>
-  text.replaceAll('{brand}', settings.brand.name).replaceAll('{company}', companyName());
+  text
+    .replaceAll('{brand}', settings.brand.name)
+    .replaceAll('{company}', companyName())
+    .replaceAll('{app}', appName());
 export const inWords = (text: Local<string>, lang: Lang): string => text[lang] || text.en;
