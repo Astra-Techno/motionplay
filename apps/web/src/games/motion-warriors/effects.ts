@@ -4,22 +4,35 @@
  * kit Pool; counts are capped, and nothing strobes — pulses are slow
  * fades, and `reducedFlash` halves particle counts and opacity and
  * drops the white-hot core colour.
+ *
+ * Optimisations (docs/optimisations.md): same-material parts merge
+ * (ring pulse 2 meshes -> 1, power wave 9 -> 4), bounds are exact so
+ * nothing is `alwaysSelectAsActiveMesh` and moving effects never
+ * qualify for occlusion queries, idle pooled items are disabled (and
+ * idle particle systems stopped, not just empty), low detail cuts
+ * tessellation/particle capacity and swaps the halo sphere for a
+ * billboard card reusing the one shared sprite texture, unlit
+ * textureless meshes shed normals/UVs, per-burst colours are cached
+ * and mutated in place (no per-frame allocation), and spark variation
+ * comes from a seeded scatter table — no Math.random in gameplay.
  */
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Particles/particleSystemComponent';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import type { Scene } from '@babylonjs/core/scene';
-import { Pool } from '@mp/game-kit';
+import { makeBillboard, Pool, scatter } from '@mp/game-kit';
 import type { FighterDefinition } from './types';
 
 export type Element = FighterDefinition['element'];
@@ -46,16 +59,110 @@ const ELEMENT_COLOURS: Record<Element, { core: string; main: string; deep: strin
   earth: { core: '#f2ffd8', main: '#a7c957', deep: '#5d7a35' },
 };
 
+/** Element colours parsed once; callers copyFrom, never allocate. */
+const ELEMENT_PARSED: Record<Element, { core: Color3; main: Color3; deep: Color3 }> = {
+  fire: {
+    core: Color3.FromHexString(ELEMENT_COLOURS.fire.core),
+    main: Color3.FromHexString(ELEMENT_COLOURS.fire.main),
+    deep: Color3.FromHexString(ELEMENT_COLOURS.fire.deep),
+  },
+  plasma: {
+    core: Color3.FromHexString(ELEMENT_COLOURS.plasma.core),
+    main: Color3.FromHexString(ELEMENT_COLOURS.plasma.main),
+    deep: Color3.FromHexString(ELEMENT_COLOURS.plasma.deep),
+  },
+  earth: {
+    core: Color3.FromHexString(ELEMENT_COLOURS.earth.core),
+    main: Color3.FromHexString(ELEMENT_COLOURS.earth.main),
+    deep: Color3.FromHexString(ELEMENT_COLOURS.earth.deep),
+  },
+};
+
+/**
+ * Detail by tier. High is the shipped look; low/lite cut particle
+ * capacity and tessellation and turn the wave halo into a billboard
+ * impostor. No distance LOD: effects live at fighter distance under a
+ * fixed camera, so tier detail is the honest switch.
+ */
+export interface EffectsDetail {
+  readonly burstCapacity: number;
+  readonly ringTess: number;
+  readonly ringDiscTess: number;
+  readonly waveSeg: number;
+  readonly waveRingTess: number;
+  readonly spikeTess: number;
+  readonly haloBillboard: boolean;
+}
+
+export function effectsDetail(lowDetail: boolean): EffectsDetail {
+  return lowDetail
+    ? { burstCapacity: 42, ringTess: 20, ringDiscTess: 18, waveSeg: 8,
+        waveRingTess: 16, spikeTess: 5, haloBillboard: true }
+    : { burstCapacity: 90, ringTess: 44, ringDiscTess: 36, waveSeg: 16,
+        waveRingTess: 34, spikeTess: 7, haloBillboard: false };
+}
+
+export interface SparkJitter {
+  readonly power: number;
+  readonly size: number;
+  readonly offsetX: number;
+  readonly offsetY: number;
+}
+
+/**
+ * Deterministic per-burst variation from the kit's seeded scatter:
+ * the same seed replays the same spark sequence every match, so
+ * gameplay never touches Math.random. (Babylon's particle integrator
+ * still randomises inside a burst; the burst-level power/size/offset
+ * a player can read are seeded.)
+ */
+export function sparkJitter(seed: number, count: number): SparkJitter[] {
+  return scatter(seed, count, 1, 1).map((p) => ({
+    power: 0.85 + ((p.scale - 0.7) / 0.6) * 0.3,
+    size: 0.85 + (p.turn / (Math.PI * 2)) * 0.3,
+    offsetX: p.x * 0.12,
+    offsetY: p.z * 0.12,
+  }));
+}
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/** Unlit, textureless effect mesh: shed dead attributes, honest bounds. */
+function finishEffectMesh(mesh: Mesh, keepUv = false): Mesh {
+  mesh.isPickable = false;
+  mesh.alwaysSelectAsActiveMesh = false;
+  mesh.occlusionType = Mesh.OCCLUSION_TYPE_NONE;
+  mesh.removeVerticesData('normal');
+  if (!keepUv) mesh.removeVerticesData('uv');
+  mesh.refreshBoundingInfo();
+  return mesh;
+}
 
 export function createEffects(
   scene: Scene,
   opts: { lowDetail: boolean; reducedFlash: boolean },
 ): MotionEffects {
   const { lowDetail, reducedFlash } = opts;
+  const detail = effectsDetail(lowDetail);
   const alphaScale = reducedFlash ? 0.45 : 1;
   const countScale = (lowDetail ? 0.5 : 1) * (reducedFlash ? 0.55 : 1);
   const materials: StandardMaterial[] = [];
+
+  // Bounded hex->colour cache: bursts/rings reuse parsed colours
+  // instead of allocating Color3/Color4 objects per call.
+  const colourCache = new Map<string, Color3>();
+  const cachedColour = (hex: string): Color3 => {
+    let colour = colourCache.get(hex);
+    if (!colour) {
+      if (colourCache.size >= 32) colourCache.clear();
+      colour = Color3.FromHexString(hex);
+      colourCache.set(hex, colour);
+    }
+    return colour;
+  };
+  const coreScratch = new Color3();
+  const jitterTable = sparkJitter(20270101, 64);
+  let jitterIndex = 0;
 
   // Soft round particle sprite, painted in code.
   const spriteSize = 64;
@@ -74,8 +181,9 @@ export function createEffects(
     system: ParticleSystem;
     emitter: Vector3;
     busyUntilMs: number;
+    started: boolean;
   }
-  const burstCapacity = lowDetail ? 42 : 90;
+  const burstCapacity = detail.burstCapacity;
   const makeBurst = (): Burst => {
     const system = new ParticleSystem('mw burst', burstCapacity, scene);
     system.particleTexture = sprite;
@@ -96,8 +204,9 @@ export function createEffects(
     system.blendMode = reducedFlash
       ? ParticleSystem.BLENDMODE_STANDARD
       : ParticleSystem.BLENDMODE_ADD;
-    system.start();
-    return { system, emitter, busyUntilMs: 0 };
+    // Not started until first use, and stopped on retirement: an idle
+    // pooled system costs no per-frame particle update at all.
+    return { system, emitter, busyUntilMs: 0, started: false };
   };
   const burstPool = new Pool<Burst>(makeBurst, undefined, 8);
   const activeBursts: Burst[] = [];
@@ -113,16 +222,28 @@ export function createEffects(
       item = burstPool.acquire();
     }
     activeBursts.push(item);
-    const colour = Color3.FromHexString(colourHex);
-    const core = reducedFlash
-      ? colour
-      : Color3.Lerp(colour, Color3.White(), 0.65);
-    item.emitter.set(position.x, position.y, position.z);
-    item.system.color1 = new Color4(core.r, core.g, core.b, 0.95 * alphaScale);
-    item.system.color2 = new Color4(colour.r, colour.g, colour.b, 0.85 * alphaScale);
-    item.system.colorDead = new Color4(colour.r, colour.g, colour.b, 0);
-    item.system.minEmitPower = 1.1 * s;
-    item.system.maxEmitPower = 3.4 * s;
+    if (!item.started) {
+      item.system.start();
+      item.started = true;
+    }
+    const colour = cachedColour(colourHex);
+    if (reducedFlash) coreScratch.copyFrom(colour);
+    else
+      coreScratch.set(
+        colour.r + (1 - colour.r) * 0.65,
+        colour.g + (1 - colour.g) * 0.65,
+        colour.b + (1 - colour.b) * 0.65,
+      );
+    const jitter = jitterTable[jitterIndex]!;
+    jitterIndex = (jitterIndex + 1) % jitterTable.length;
+    item.emitter.set(position.x + jitter.offsetX, position.y + jitter.offsetY, position.z);
+    item.system.color1.set(coreScratch.r, coreScratch.g, coreScratch.b, 0.95 * alphaScale);
+    item.system.color2.set(colour.r, colour.g, colour.b, 0.85 * alphaScale);
+    item.system.colorDead.set(colour.r, colour.g, colour.b, 0);
+    item.system.minSize = 0.09 * jitter.size;
+    item.system.maxSize = 0.24 * jitter.size;
+    item.system.minEmitPower = 1.1 * s * jitter.power;
+    item.system.maxEmitPower = 3.4 * s * jitter.power;
     item.system.manualEmitCount = Math.max(
       4,
       Math.round(burstCapacity * countScale * clamp(s, 0.25, 1)),
@@ -151,24 +272,22 @@ export function createEffects(
     materials.push(material);
     const torus = CreateTorus(
       'mw ring',
-      { diameter: 2, thickness: 0.09, tessellation: lowDetail ? 28 : 44 },
+      { diameter: 2, thickness: 0.09, tessellation: detail.ringTess },
       scene,
     );
-    torus.material = material;
-    torus.isPickable = false;
-    torus.alwaysSelectAsActiveMesh = true;
-    torus.parent = root;
     const disc = CreateDisc(
       'mw ring disc',
-      { radius: 0.96, tessellation: lowDetail ? 24 : 36 },
+      { radius: 0.96, tessellation: detail.ringDiscTess },
       scene,
     );
     disc.rotation.x = -Math.PI / 2;
     disc.position.y = -0.01;
-    disc.material = material;
-    disc.isPickable = false;
-    disc.alwaysSelectAsActiveMesh = true;
-    disc.parent = root;
+    // Same material, same root, never move apart: one merged mesh
+    // (2 draws -> 1) at every tier, look unchanged.
+    const ring = finishEffectMesh(Mesh.MergeMeshes([torus, disc], true)!);
+    ring.name = 'mw ring';
+    ring.material = material;
+    ring.parent = root;
     root.setEnabled(false);
     return { root, material, startMs: 0, durationMs: 620, maxRadius: 2.3 };
   };
@@ -182,7 +301,7 @@ export function createEffects(
     ring.root.position.set(position.x, position.y + 0.04, position.z);
     ring.root.scaling.setAll(0.25);
     ring.root.setEnabled(true);
-    ring.material.emissiveColor = Color3.FromHexString(colourHex);
+    ring.material.emissiveColor.copyFrom(cachedColour(colourHex));
     ring.material.alpha = 0.75 * alphaScale;
     ring.startMs = now;
   };
@@ -218,50 +337,61 @@ export function createEffects(
     const coreMat = glowMaterial('mw wave core');
     const haloMat = glowMaterial('mw wave halo', 0.3 * alphaScale);
     const ringMat = glowMaterial('mw wave ring', 0.85 * alphaScale);
-    const core = CreateSphere('mw wave core', { diameter: 0.52, segments: lowDetail ? 10 : 16 }, scene);
+    const core = finishEffectMesh(
+      CreateSphere('mw wave core', { diameter: 0.52, segments: detail.waveSeg }, scene),
+    );
     core.material = coreMat;
-    core.isPickable = false;
-    core.alwaysSelectAsActiveMesh = true;
     core.parent = root;
-    const halo = CreateSphere('mw wave halo', { diameter: 1.05, segments: lowDetail ? 10 : 16 }, scene);
+    // Halo: a translucent sphere on high; on low a billboard impostor
+    // card textured from the same shared sprite the bursts use (the
+    // one texture in this file is the consolidated sheet — there is
+    // nothing else to atlas), tinted through diffuse x texture.
+    let halo: Mesh;
+    if (detail.haloBillboard) {
+      haloMat.diffuseTexture = sprite;
+      haloMat.useAlphaFromDiffuseTexture = true;
+      halo = finishEffectMesh(CreatePlane('mw wave halo', { width: 1.05, height: 1.05 }, scene), true);
+      makeBillboard(halo);
+    } else {
+      halo = finishEffectMesh(
+        CreateSphere('mw wave halo', { diameter: 1.05, segments: detail.waveSeg }, scene),
+      );
+    }
     halo.material = haloMat;
-    halo.isPickable = false;
-    halo.alwaysSelectAsActiveMesh = true;
     halo.parent = root;
     const spinner = new TransformNode('mw wave spinner', scene);
     spinner.parent = root;
     // Two tilted rings and four trailing spikes read for every element:
-    // flames, plasma hoops or orbiting earth shards, by colour.
+    // flames, plasma hoops or orbiting earth shards, by colour. Same
+    // material, same spinner, fixed relative transforms: merged into
+    // one mesh (wave total 9 meshes -> 4) at every tier.
+    const spinnerParts: Mesh[] = [];
     for (const tilt of [0, Math.PI / 2.4]) {
       const ring = CreateTorus(
         'mw wave ring',
-        { diameter: 0.95, thickness: 0.055, tessellation: lowDetail ? 22 : 34 },
+        { diameter: 0.95, thickness: 0.055, tessellation: detail.waveRingTess },
         scene,
       );
-      ring.material = ringMat;
-      ring.isPickable = false;
-      ring.alwaysSelectAsActiveMesh = true;
       ring.rotation.x = Math.PI / 2 + tilt;
-      ring.parent = spinner;
+      spinnerParts.push(ring);
     }
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2;
       const spike = CreateCylinder(
         'mw wave spike',
-        { diameterTop: 0.02, diameterBottom: 0.2, height: 0.72, tessellation: 7 },
+        { diameterTop: 0.02, diameterBottom: 0.2, height: 0.72, tessellation: detail.spikeTess },
         scene,
       );
-      spike.material = ringMat;
-      spike.isPickable = false;
-      spike.alwaysSelectAsActiveMesh = true;
       spike.position.set(Math.cos(a) * 0.34, Math.sin(a) * 0.34, -0.42);
       spike.rotation.x = -Math.PI / 2;
-      spike.parent = spinner;
+      spinnerParts.push(spike);
     }
-    const shard = CreatePolyhedron('mw wave shard', { type: 1, size: 0.2 }, scene);
+    const spinnerMesh = finishEffectMesh(Mesh.MergeMeshes(spinnerParts, true)!);
+    spinnerMesh.name = 'mw wave rings';
+    spinnerMesh.material = ringMat;
+    spinnerMesh.parent = spinner;
+    const shard = finishEffectMesh(CreatePolyhedron('mw wave shard', { type: 1, size: 0.2 }, scene));
     shard.material = coreMat;
-    shard.isPickable = false;
-    shard.alwaysSelectAsActiveMesh = true;
     shard.position.set(0.42, 0.3, 0.1);
     shard.parent = spinner;
     root.setEnabled(false);
@@ -287,12 +417,15 @@ export function createEffects(
       activeWaves.length >= 4 ? activeWaves.shift()! : wavePool.acquire();
     activeWaves.push(wave);
     const colours = ELEMENT_COLOURS[element];
+    const parsed = ELEMENT_PARSED[element];
     wave.element = element;
     wave.from.set(from.x, from.y, from.z);
     wave.to.set(to.x, to.y, to.z);
-    wave.coreMat.emissiveColor = Color3.FromHexString(reducedFlash ? colours.main : colours.core);
-    wave.haloMat.emissiveColor = Color3.FromHexString(colours.main);
-    wave.ringMat.emissiveColor = Color3.FromHexString(colours.main);
+    wave.coreMat.emissiveColor.copyFrom(reducedFlash ? parsed.main : parsed.core);
+    // Billboard halo tints through diffuse x sprite; sphere through emissive.
+    if (detail.haloBillboard) wave.haloMat.diffuseColor.copyFrom(parsed.main);
+    else wave.haloMat.emissiveColor.copyFrom(parsed.main);
+    wave.ringMat.emissiveColor.copyFrom(parsed.main);
     const distance = Vector3.Distance(wave.from, wave.to);
     wave.durationMs = clamp((distance / 13) * 1000, 320, 680);
     wave.startMs = now;
@@ -304,6 +437,7 @@ export function createEffects(
   };
 
   const tmp = new Vector3();
+  const ringScratch = { x: 0, y: 0, z: 0 };
 
   return {
     burst,
@@ -315,7 +449,10 @@ export function createEffects(
       // Retire finished bursts back to the pool.
       for (let i = activeBursts.length - 1; i >= 0; i--) {
         if (nowMs >= activeBursts[i]!.busyUntilMs) {
-          burstPool.release(activeBursts[i]!);
+          const item = activeBursts[i]!;
+          item.system.stop();
+          item.started = false;
+          burstPool.release(item);
           activeBursts.splice(i, 1);
         }
       }
@@ -351,10 +488,10 @@ export function createEffects(
           const colours = ELEMENT_COLOURS[wave.element];
           burst(wave.to, colours.main, 1.25);
           burst(wave.to, colours.deep, 0.8);
-          ringPulse(
-            { x: wave.to.x, y: wave.to.y - 1.4, z: wave.to.z },
-            colours.main,
-          );
+          ringScratch.x = wave.to.x;
+          ringScratch.y = wave.to.y - 1.4;
+          ringScratch.z = wave.to.z;
+          ringPulse(ringScratch, colours.main);
           wavePool.release(wave);
           activeWaves.splice(i, 1);
         }

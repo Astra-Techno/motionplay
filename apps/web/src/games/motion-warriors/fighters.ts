@@ -15,20 +15,35 @@
  * Guard, charge, victory and defeat are held states: they stay until
  * the next `setAction`. Everything else lasts 350-700 ms and returns
  * to idle by itself.
+ *
+ * Optimisations (docs/optimisations.md): joint-parented merged geometry
+ * has exact local bounds — unlike a skinned hero, a pose only moves the
+ * parent nodes — so nothing here is `alwaysSelectAsActiveMesh` and the
+ * stage sweep can frustum-cull cheaply; fighters move, so they never
+ * qualify for the sweep's occlusion queries (explicitly none, below).
+ * High detail is the shipped look, one merged mesh per material per
+ * joint. Low detail bakes every non-glow part of a joint into one
+ * vertex-colour mesh (light baking + batching; the glow parts stay
+ * separate so they can pulse), turns the aura sphere into a billboard
+ * glow card, and drops tessellation. Textureless meshes shed their UV
+ * attribute (8 bytes/vertex) and unlit ones their normals too.
  */
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCapsule } from '@babylonjs/core/Meshes/Builders/capsuleBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
+import { dequantizeUnit, makeBillboard, quantizeUnit } from '@mp/game-kit';
 import type { FighterAction, FighterDefinition } from './types';
 
 export interface FighterRig {
@@ -39,6 +54,33 @@ export interface FighterRig {
   /** 0..1; a hurt fighter droops, breathes harder and glows less. */
   setHealthFraction(f: number): void;
   dispose(): void;
+}
+
+/**
+ * Detail by tier. High is exactly the shipped look; low/lite (the TV
+ * tiers) cut tessellation, bake joint parts into vertex-colour meshes
+ * and swap the aura sphere for a billboard card. The hero himself is
+ * never LOD-dropped or impostored at any tier — only his glow is.
+ * There is no distance LOD: the camera framing is fixed, so a distance
+ * switch would either never fire or fire mid-fight.
+ */
+export interface FighterDetail {
+  readonly seg: number;
+  readonly segSmall: number;
+  /** Aura sphere segments; 0 when the aura is a billboard card. */
+  readonly auraSeg: number;
+  readonly auraRingTess: number;
+  readonly shadowTess: number;
+  readonly bakeVertexColours: boolean;
+  readonly auraBillboard: boolean;
+}
+
+export function fighterDetail(lowDetail: boolean): FighterDetail {
+  return lowDetail
+    ? { seg: 9, segSmall: 7, auraSeg: 0, auraRingTess: 16, shadowTess: 14,
+        bakeVertexColours: true, auraBillboard: true }
+    : { seg: 15, segSmall: 11, auraSeg: 15, auraRingTess: 32, shadowTess: 28,
+        bakeVertexColours: false, auraBillboard: false };
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -376,9 +418,23 @@ function specFor(action: FighterAction, facing: 1 | -1): ActionSpec {
 
 const POSE_KEYS = Object.keys(IDLE) as (keyof Pose)[];
 
-/** Collects primitives per material so each joint is a few merged meshes. */
+/**
+ * Collects primitives per material so each joint is a few merged meshes.
+ * On low detail (`bakeMaterial` set) every non-glow part of the joint
+ * merges into ONE vertex-colour mesh instead: the diffuse colours are
+ * baked per vertex (light baking — one lit material, no per-part
+ * emissive/specular nuance, which is the low-tier trade) and the draw
+ * count per joint drops to one, plus one for the glow parts that must
+ * keep pulsing on their own material. Parts of different joints never
+ * merge: they move against each other.
+ */
 class PartBag {
   private readonly byMaterial = new Map<StandardMaterial, Mesh[]>();
+
+  constructor(
+    private readonly bakeMaterial: StandardMaterial | null,
+    private readonly glowMaterial: StandardMaterial,
+  ) {}
 
   add(
     mesh: Mesh,
@@ -402,14 +458,65 @@ class PartBag {
   }
 
   build(parent: TransformNode, name: string): void {
-    for (const [material, parts] of this.byMaterial) {
-      const mesh = parts.length === 1 ? parts[0]! : Mesh.MergeMeshes(parts, true)!;
+    const finish = (mesh: Mesh, material: StandardMaterial): void => {
       mesh.name = name;
       mesh.material = material;
       mesh.isPickable = false;
-      // A punching hero's rest bounds lie; never cull him by them.
-      mesh.alwaysSelectAsActiveMesh = true;
+      // Frustum culling stays honest: the merged geometry lives in joint
+      // space and poses only transform the parent nodes, so these bounds
+      // are exact in every pose (no alwaysSelectAsActiveMesh needed).
+      // Occlusion queries are for large frozen set dressing; a moving
+      // fighter must never qualify, so say so explicitly.
+      mesh.alwaysSelectAsActiveMesh = false;
+      mesh.occlusionType = Mesh.OCCLUSION_TYPE_NONE;
+      // No fighter material samples a texture: the UV attribute is dead
+      // weight (8 bytes/vertex) on every merged part.
+      mesh.removeVerticesData('uv');
+      mesh.refreshBoundingInfo();
       mesh.parent = parent;
+    };
+    const merge = (parts: Mesh[]): Mesh =>
+      parts.length === 1 ? parts[0]! : Mesh.MergeMeshes(parts, true)!;
+
+    if (this.bakeMaterial) {
+      const baked: Mesh[] = [];
+      let bakedMaterial: StandardMaterial | null = null;
+      for (const [material, parts] of this.byMaterial) {
+        if (material === this.glowMaterial) continue;
+        bakedMaterial = material;
+        for (const part of parts) {
+          const positions = part.getVerticesData('position')!;
+          const colours = new Float32Array((positions.length / 3) * 4);
+          const { r, g, b } = material.diffuseColor;
+          for (let i = 0; i < colours.length; i += 4) {
+            colours[i] = r;
+            colours[i + 1] = g;
+            colours[i + 2] = b;
+            colours[i + 3] = 1;
+          }
+          // Baked colours stored at signed 16-bit precision (error under
+          // 1/32767). Honest limit, as in Brain Jump: Babylon has no
+          // normalized-int16 attribute path here, so the GPU upload is
+          // still Float32 — the memory win on this tier is the dropped
+          // UVs and the lower tessellation, not the quantization.
+          part.setVerticesData('color', dequantizeUnit(quantizeUnit(colours)), false, 4);
+          baked.push(part);
+        }
+      }
+      if (baked.length === 1 && bakedMaterial) {
+        // One part: keep its own material and look; nothing to batch.
+        baked[0]!.removeVerticesData('color');
+        finish(baked[0]!, bakedMaterial);
+      } else if (baked.length > 1) {
+        const mesh = merge(baked);
+        mesh.useVertexColors = true;
+        mesh.hasVertexAlpha = false;
+        finish(mesh, this.bakeMaterial);
+      }
+      const glow = this.byMaterial.get(this.glowMaterial);
+      if (glow) finish(merge(glow), this.glowMaterial);
+    } else {
+      for (const [material, parts] of this.byMaterial) finish(merge(parts), material);
     }
     this.byMaterial.clear();
   }
@@ -436,8 +543,9 @@ export function createFighter(
   const { facing, lowDetail } = opts;
   const c = definition.colours;
   const build = BUILDS[definition.id];
-  const seg = lowDetail ? 9 : 15;
-  const segSmall = lowDetail ? 7 : 11;
+  const detail = fighterDetail(lowDetail);
+  const seg = detail.seg;
+  const segSmall = detail.segSmall;
   const prefix = `mw ${definition.id} ${facing > 0 ? 'L' : 'R'}`;
 
   // One shared material set per fighter; emissive bases are kept so the
@@ -470,6 +578,12 @@ export function createFighter(
         : primary;
   const stone = mat('stone', '#7d7a6e', 0.06);
   const wood = mat('wood', '#6e4525', 0.05);
+  // Low detail only: the one lit material every baked vertex-colour joint
+  // mesh shares (white diffuse, colours live in the vertices; registered
+  // like the others so the hit flash still layers over it). Materials
+  // here cannot be frozen: emissive/alpha animate every frame.
+  const bakeMat = detail.bakeVertexColours ? mat('baked', '#ffffff', 0, 0.08) : null;
+  const newBag = () => new PartBag(bakeMat, glowMat);
 
   const node = (name: string, parent: TransformNode | null, x = 0, y = 0, z = 0) => {
     const n = new TransformNode(`${prefix} ${name}`, scene);
@@ -491,7 +605,7 @@ export function createFighter(
   materials.push(shadowMat);
   const shadow = CreateDisc(
     `${prefix} shadow`,
-    { radius: 0.85 * build.bulk, tessellation: lowDetail ? 18 : 28 },
+    { radius: 0.85 * build.bulk, tessellation: detail.shadowTess },
     scene,
   );
   shadow.rotation.x = -Math.PI / 2;
@@ -499,9 +613,20 @@ export function createFighter(
   shadow.position.y = 0.015;
   shadow.material = shadowMat;
   shadow.isPickable = false;
+  shadow.occlusionType = Mesh.OCCLUSION_TYPE_NONE;
+  // Unlit and textureless: normals and UVs are dead weight.
+  shadow.removeVerticesData('normal');
+  shadow.removeVerticesData('uv');
+  shadow.refreshBoundingInfo();
   shadow.parent = root;
 
   // Elemental aura, shown while charging / powering up / celebrating.
+  // High detail: a translucent sphere. Low detail: a billboard impostor
+  // card with a soft radial falloff (one 64x64 Uint8 texture — already
+  // quantized — instead of a sphere's worth of additive overdraw); the
+  // ground ring keeps its own material so the card's texture and tint
+  // never leak into it. There are no other fighter textures to atlas:
+  // the trim-sheet equivalent here is the vertex-colour bake above.
   const auraMat = new StandardMaterial(`${prefix} aura`, scene);
   auraMat.disableLighting = true;
   auraMat.diffuseColor.setAll(0);
@@ -512,24 +637,55 @@ export function createFighter(
   auraMat.disableDepthWrite = true;
   auraMat.backFaceCulling = false;
   materials.push(auraMat);
-  const aura = CreateSphere(`${prefix} aura`, { diameter: 2, segments: seg }, scene);
+  const auraRingMat = auraMat.clone(`${prefix} aura ring`);
+  materials.push(auraRingMat);
+  let auraTexture: RawTexture | null = null;
+  let aura: Mesh;
+  if (detail.auraBillboard) {
+    const size = 64;
+    const data = new Uint8Array(size * size * 4).fill(255);
+    for (let i = 0; i < size * size; i++) {
+      const x = ((i % size) - size / 2 + 0.5) / (size / 2);
+      const y = (Math.floor(i / size) - size / 2 + 0.5) / (size / 2);
+      data[i * 4 + 3] = Math.round(255 * Math.max(0, 1 - Math.hypot(x, y)) ** 1.6);
+    }
+    auraTexture = RawTexture.CreateRGBATexture(data, size, size, scene, true);
+    auraTexture.hasAlpha = true;
+    // Tint through diffuse x texture; emissive would add flat colour
+    // outside the falloff.
+    auraMat.diffuseColor = Color3.FromHexString(c.glow);
+    auraMat.emissiveColor.setAll(0);
+    auraMat.diffuseTexture = auraTexture;
+    auraMat.useAlphaFromDiffuseTexture = true;
+    aura = CreatePlane(`${prefix} aura`, { width: 2, height: 2 }, scene);
+    aura.removeVerticesData('normal');
+    makeBillboard(aura);
+  } else {
+    aura = CreateSphere(`${prefix} aura`, { diameter: 2, segments: detail.auraSeg }, scene);
+    aura.removeVerticesData('normal');
+    aura.removeVerticesData('uv');
+  }
   aura.position.y = 1.62;
   aura.scaling.set(0.95 * build.bulk, 1.55, 0.95 * build.bulk);
   aura.material = auraMat;
   aura.isPickable = false;
-  aura.alwaysSelectAsActiveMesh = true;
+  aura.occlusionType = Mesh.OCCLUSION_TYPE_NONE;
+  aura.refreshBoundingInfo();
   aura.setEnabled(false);
   aura.parent = body;
   const auraRing = CreateDisc(
     `${prefix} aura ring`,
-    { radius: 1.05 * build.bulk, tessellation: lowDetail ? 20 : 32 },
+    { radius: 1.05 * build.bulk, tessellation: detail.auraRingTess },
     scene,
   );
   auraRing.rotation.x = -Math.PI / 2;
   auraRing.position.y = 0.03;
-  auraRing.material = auraMat;
+  auraRing.material = auraRingMat;
   auraRing.isPickable = false;
-  auraRing.alwaysSelectAsActiveMesh = true;
+  auraRing.occlusionType = Mesh.OCCLUSION_TYPE_NONE;
+  auraRing.removeVerticesData('normal');
+  auraRing.removeVerticesData('uv');
+  auraRing.refreshBoundingInfo();
   auraRing.setEnabled(false);
   auraRing.parent = root;
 
@@ -537,7 +693,7 @@ export function createFighter(
   const makeLeg = (side: 1 | -1) => {
     // side +1 is the lead leg (towards the opponent in facing space).
     const hip = node(side > 0 ? 'hip lead' : 'hip rear', body, side * facing * 0.24 * build.bulk, IDLE.hipsY);
-    const bag = new PartBag();
+    const bag = newBag();
     const r = 0.15 * build.limb;
     // Trouser / armour thigh, skin shin, boot with the toe to the opponent.
     bag.add(
@@ -551,7 +707,7 @@ export function createFighter(
     );
     bag.build(hip, `${prefix} thigh`);
     const knee = node('knee', hip, 0, -0.72);
-    const shin = new PartBag();
+    const shin = newBag();
     shin.add(
       CreateCapsule('shin', { radius: r, height: 0.68, tessellation: segSmall }, scene),
       definition.id === 'cyber' ? secondary : skin,
@@ -577,7 +733,7 @@ export function createFighter(
   // ---- hips and torso ---------------------------------------------------
   const hips = node('hips', body, 0, IDLE.hipsY);
   {
-    const bag = new PartBag();
+    const bag = newBag();
     bag.add(
       CreateSphere('pelvis', { diameter: 0.78, segments: seg }, scene),
       primary, 0, 0.02, 0, 0, 0, 0, 1.02 * build.bulk, 0.72, 0.78,
@@ -598,7 +754,7 @@ export function createFighter(
 
   const torso = node('torso', hips, 0, 0.14);
   {
-    const bag = new PartBag();
+    const bag = newBag();
     bag.add(
       CreateCapsule('chest', { radius: 0.4 * build.bulk, height: 0.86, tessellation: seg }, scene),
       definition.id === 'titan' ? skin : primary,
@@ -642,7 +798,7 @@ export function createFighter(
       side * facing * 0.52 * build.bulk,
       0.74,
     );
-    const bag = new PartBag();
+    const bag = newBag();
     const r = 0.135 * build.limb;
     if (definition.id === 'titan') {
       // Stone shoulder pad: a flattened boulder with smaller rocks.
@@ -667,7 +823,7 @@ export function createFighter(
     bag.build(shoulder, `${prefix} upper arm`);
 
     const elbow = node('elbow', shoulder, 0, -0.52);
-    const fore = new PartBag();
+    const fore = newBag();
     fore.add(
       CreateCapsule('forearm', { radius: r * 0.92, height: 0.48, tessellation: segSmall }, scene),
       definition.id === 'cyber' ? secondary : skin,
@@ -709,7 +865,7 @@ export function createFighter(
   // ---- head -------------------------------------------------------------
   const head = node('head', torso, 0, 1.02);
   {
-    const bag = new PartBag();
+    const bag = newBag();
     const hs = build.head;
     bag.add(CreateCylinder('neck', { diameter: 0.26 * build.limb, height: 0.24, tessellation: segSmall }, scene), skin, 0, -0.22, 0);
     bag.add(
@@ -787,6 +943,9 @@ export function createFighter(
   let health = 1;
   let flash = 0;
   let shake = 0;
+  let auraShown = false;
+  let lastGlowScale = Number.NaN;
+  let lastFlash = Number.NaN;
   const current: Pose = { ...IDLE };
   const phase = definition.id === 'cyber' ? 2.1 : definition.id === 'titan' ? 4.2 : 0;
   const bounceHz = 1.35 + definition.speed * 0.16;
@@ -851,24 +1010,35 @@ export function createFighter(
     const pulse = action === 'charge' ? 0.75 + 0.25 * Math.sin(t * 6 + phase) : 1;
     const auraLevel = clamp01(p.aura) * pulse;
     const showAura = auraLevel > 0.02;
-    aura.setEnabled(showAura);
-    auraRing.setEnabled(showAura);
+    // Visibility toggles only on change: an idle aura costs nothing.
+    if (showAura !== auraShown) {
+      auraShown = showAura;
+      aura.setEnabled(showAura);
+      auraRing.setEnabled(showAura);
+    }
     if (showAura) {
       const s = 0.9 + auraLevel * 0.35;
       aura.scaling.set(0.95 * build.bulk * s, 1.55 * (0.92 + auraLevel * 0.18), 0.95 * build.bulk * s);
       auraRing.scaling.set(s, s, 1);
       auraMat.alpha = 0.16 * auraLevel;
+      auraRingMat.alpha = 0.16 * auraLevel;
     }
+    // Emissive writes only when flash/glow actually moved (idle frames
+    // allocate nothing and dirty no material).
     const glowScale = (0.55 + health * 0.45) * (1 + auraLevel * 0.9);
-    for (const m of materials) {
-      const base = baseEmissive.get(m);
-      if (!base) continue;
-      const k = m === glowMat ? glowScale : 1;
-      m.emissiveColor.set(
-        base.r * k + flash * 0.85,
-        base.g * k + flash * 0.8,
-        base.b * k + flash * 0.72,
-      );
+    if (glowScale !== lastGlowScale || flash !== lastFlash) {
+      lastGlowScale = glowScale;
+      lastFlash = flash;
+      for (const m of materials) {
+        const base = baseEmissive.get(m);
+        if (!base) continue;
+        const k = m === glowMat ? glowScale : 1;
+        m.emissiveColor.set(
+          base.r * k + flash * 0.85,
+          base.g * k + flash * 0.8,
+          base.b * k + flash * 0.72,
+        );
+      }
     }
     // The blob shadow shrinks as he leaves the ground.
     const lift = clamp01((p.rootY + victoryBounce) / 0.5);
@@ -912,6 +1082,7 @@ export function createFighter(
     dispose(): void {
       root.dispose(false, false);
       for (const m of materials) m.dispose();
+      auraTexture?.dispose();
     },
   };
 }
