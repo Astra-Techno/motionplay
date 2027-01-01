@@ -2,6 +2,7 @@
 /** Settings of this device: camera, picture, sound, the tracking test and the exhibition mode. */
 import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { setTracking, trackingSettings } from '../calibration/settings';
 import { useAppInfo } from '../game/registry';
 import { readMuted, saveMuted } from '../game/sounds';
 import { vFitScreen } from '../composables/fitScreen';
@@ -77,6 +78,22 @@ const languageNote = computed(() =>
 const subtitles = computed({
   get: () => voiceSettings.subtitles,
   set: (v: boolean) => void (voiceSettings.subtitles = v),
+});
+
+const profile = computed({
+  get: () => trackingSettings.profile,
+  set: (to) => void setTracking({ profile: to }),
+});
+const PROFILE_NOTES = {
+  auto: 'Balanced, and lighter by itself on a device that is too slow.',
+  balanced: 'Quick and calm enough for every game.',
+  low_latency: 'The quickest answer to a move. The figure may tremble a little.',
+  high_accuracy: 'Fewer moves by mistake, a little later. For good light and a fast device.',
+  low_device: 'Fewer and smaller pictures, so that a slow device keeps up.',
+} as const;
+const posture = computed({
+  get: () => trackingSettings.posture,
+  set: (to) => void setTracking({ posture: to }),
 });
 
 const ON_OFF = [
@@ -192,10 +209,34 @@ onMounted(() => {
         :options="ON_OFF"
       />
       <OptionRow
+        v-model="profile"
+        label="Camera tracking"
+        testid="tracking-profile"
+        :note="PROFILE_NOTES[profile]"
+        :options="[
+          { value: 'auto', label: 'Automatic' },
+          { value: 'balanced', label: 'Balanced' },
+          { value: 'low_latency', label: 'Low delay' },
+          { value: 'high_accuracy', label: 'Accurate' },
+          { value: 'low_device', label: 'Light' },
+        ]"
+      />
+      <OptionRow
+        v-model="posture"
+        label="Players"
+        testid="posture"
+        note="Automatic sees whether somebody sits. Seated players need smaller moves, and no jump or squat."
+        :options="[
+          { value: 'auto', label: 'Automatic' },
+          { value: 'standing', label: 'Standing' },
+          { value: 'seated', label: 'Seated' },
+        ]"
+      />
+      <OptionRow
         v-model="test"
         label="Tracking test numbers"
         testid="tracking-setting"
-        note="Shows how fast the camera, the body model and the picture are, over every game."
+        note="For whoever runs the evening: how fast the camera, the body model and the picture are, over every game."
         :options="ON_OFF"
       />
       <div class="line">
@@ -206,7 +247,7 @@ onMounted(() => {
         </div>
       </div>
       <div class="line">
-        <span class="name">Players</span>
+        <span class="name">Saved players</span>
         <div class="value" data-row>
           <button type="button" data-testid="forget-players" @click="forgetAll">
             {{ FORGET[forget] }}

@@ -226,11 +226,17 @@ export type TrackUnavailableReason = (typeof TRACK_UNAVAILABLE_REASONS)[number];
 export const TRACK_STATES = ['starting', 'running', 'unavailable', 'stopped'] as const;
 export type TrackState = (typeof TRACK_STATES)[number];
 
+/** How the phone's own tracking is set up; the same names as motion-core's `TRACKING_PROFILES`. */
+export const TRACK_PROFILES = ['balanced', 'low_latency', 'high_accuracy', 'low_device'] as const;
+export type TrackProfile = (typeof TRACK_PROFILES)[number];
+
 /** Host -> phone: run this model on the phone, or `off` to stop (video only). */
 export const trackRequestSchema = z.strictObject({
   v: version,
   type: z.literal('track_request'),
   task: z.enum([...TRACK_TASKS, 'off']),
+  /** Left out: balanced. */
+  profile: z.enum(TRACK_PROFILES).optional(),
 });
 /** Phone -> host: where its own tracking stands. */
 export const trackStatusSchema = z.strictObject({

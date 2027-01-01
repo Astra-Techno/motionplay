@@ -1,0 +1,144 @@
+.calibration {
+  display: flex;
+  align-items: center;
+  gap: 1.2em;
+  padding: 0.7em 1.1em;
+  border-radius: 1rem;
+  background: rgba(8, 12, 32, 0.84);
+  color: #fff;
+  font-size: max(1.15rem, 2.6vmin);
+  pointer-events: none;
+}
+.figure {
+  flex: none;
+  width: 4.2em;
+  height: 7em;
+}
+.beside {
+  display: grid;
+  gap: 0.5em;
+}
+.advice {
+  margin: 0;
+  font-size: 1.55em;
+  font-weight: 800;
+  line-height: 1.15;
+  text-wrap: balance;
+  max-width: 14em;
+}
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 0.9em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
+}
+.marks li {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.marks svg {
+  width: 1.25em;
+  height: 1.25em;
+  padding: 0.12em;
+  border-radius: 50%;
+  fill: none;
+  stroke: #06101f;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ok svg {
+  background: #4ee08a;
+}
+.warn svg {
+  background: #ffd23c;
+}
+.bad svg {
+  background: #ff8c7a;
+}
+.warm {
+  display: block;
+  height: 0.7em;
+  border-radius: 0.35em;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.28);
+}
+.warm i {
+  display: block;
+  height: 100%;
+  background: #ffd23c;
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+/* The same free corner as the camera's picture, and as wide: clear of every title, hint and card. */
+.calibration.corner {
+  position: fixed;
+  inset: var(--corner) var(--corner) auto auto;
+  z-index: 3;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.3em;
+  width: min(24vw, 36vh);
+  aspect-ratio: 4 / 3;
+  padding: 0.35em 0.5em;
+  border: 2px solid #ffd878;
+  font-size: 2.6vh;
+  text-align: center;
+}
+.corner .figure {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+}
+.corner .advice {
+  font-size: 1.1em;
+}
+.corner .beside {
+  justify-items: center;
+}
+.corner .marks {
+  gap: 0.35em;
+  flex-wrap: nowrap;
+}
+.corner .marks span {
+  display: none;
+}
+.corner .warm {
+  width: 90%;
+}
+/* The camera's picture is under it. */
+.corner.on-picture {
+  background: linear-gradient(transparent 45%, rgba(8, 12, 32, 0.9) 68%);
+}
+/* Over a game's own camera preview: the figure and the marks' signs, no words. */
+.calibration.plain {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: none;
+  font-size: max(0.8rem, 1.8vmin);
+}
+.plain .figure {
+  position: absolute;
+  inset: 6% auto 6% 3%;
+  width: 22%;
+  height: auto;
+  opacity: 0.92;
+}
+.plain .beside {
+  position: absolute;
+  right: 0.4em;
+  bottom: 0.4em;
+}
+.plain .marks {
+  gap: 0.3em;
+}
+.plain .marks span {
+  display: none;
+}

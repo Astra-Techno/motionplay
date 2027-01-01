@@ -152,7 +152,9 @@ class FakeTracker implements PhoneTracker {
   streams: MediaStream[] = [];
   failWith: unknown = null;
   private listeners = new Set<(r: PhoneTrackResult) => void>();
-  async start(task: 'body' | 'hand', stream: MediaStream): Promise<void> {
+  profile: string | undefined;
+  async start(task: 'body' | 'hand', stream: MediaStream, profile?: string): Promise<void> {
+    this.profile = profile;
     this.started = { task, stream };
     if (this.failWith) throw this.failWith;
   }
@@ -550,6 +552,20 @@ describe('phone: tracking on the phone', () => {
     expect(s.ofType('track_status').at(-1)).toMatchObject({ state: 'running' });
   });
 
+  it('starts the model again for another profile, and only then', async () => {
+    const p = phoneSetup();
+    const s = await phoneStreaming(p);
+    s.msg({ type: 'track_request', task: 'body' });
+    await flush();
+    expect(p.trackers[0]!.profile).toBe('balanced');
+    s.msg({ type: 'track_request', task: 'body', profile: 'low_latency' });
+    await flush();
+    expect(p.trackers[0]!.stopped).toBe(true);
+    expect(p.trackers[1]!.profile).toBe('low_latency');
+    s.msg({ type: 'track_request', task: 'body', profile: 'low_latency' });
+    expect(p.trackers).toHaveLength(2);
+  });
+
   it('switches the model when the game asks for hands instead', async () => {
     const p = phoneSetup();
     const s = await phoneStreaming(p);
@@ -616,6 +632,22 @@ describe('host: the phone tracks', () => {
     const snap = h.pairing.getSnapshot();
     expect(snap.state).toBe('streaming');
     expect(snap.phoneTracking).toEqual({ task: 'body', state: 'running', reason: null, hz: 28 });
+  });
+
+  it('tells the phone another profile, and nothing about the usual one', () => {
+    const h = hostSetup();
+    h.pairing.setTrackingProfile('balanced');
+    expect(h.s.ofType('track_request')).toHaveLength(1);
+    h.pairing.setTrackingProfile('low_device');
+    expect(h.s.ofType('track_request').at(-1)).toEqual({
+      type: 'track_request',
+      task: 'body',
+      profile: 'low_device',
+    });
+    // The phone goes on until it says otherwise.
+    h.s.msg({ type: 'track_status', task: 'body', state: 'running', hz: 15 });
+    h.pairing.setTrackingProfile('low_device');
+    expect(h.s.ofType('track_request')).toHaveLength(2);
   });
 
   it('sends no request when nothing asked for tracking', () => {

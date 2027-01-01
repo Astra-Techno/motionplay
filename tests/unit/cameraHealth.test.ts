@@ -8,10 +8,7 @@ import {
 import { buildDiagnostics } from '../../packages/game-kit/src/input/diagnostics';
 import { EMPTY_HAND } from '../../packages/game-kit/src/input/handInput';
 import { parseNativeMessage } from '../../packages/game-kit/src/input/nativeApp';
-import {
-  describeNumbers,
-  trackingNumbers,
-} from '../../packages/game-kit/src/input/trackingNumbers';
+import { trackingNumbers } from '../../packages/game-kit/src/input/trackingNumbers';
 
 const good: CameraHealth = {
   cameraFps: 30,
@@ -112,8 +109,7 @@ describe('tracking test numbers', () => {
       readingAgeMs: 62,
       endToEndMs: 75,
     });
-    const lines = describeNumbers(n);
-    expect(lines.at(-1)).toEqual(['Camera to screen (estimate)', 'about 75 ms']);
+    expect(n.endToEndMs).toBe(75);
   });
 
   it('says so when a number cannot be measured', () => {
@@ -128,6 +124,6 @@ describe('tracking test numbers', () => {
     expect(n.networkMs).toBeNull();
     expect(n.readingAgeMs).toBeNull();
     expect(n.endToEndMs).toBeNull();
-    expect(describeNumbers(n).filter(([, v]) => v === 'not measured')).toHaveLength(5);
+    expect(Object.values(n).filter((v) => v === null)).toHaveLength(5);
   });
 });

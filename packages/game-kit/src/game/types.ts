@@ -1,6 +1,12 @@
 /** What a game is, and what the kit gives it. Games need nothing else. */
 import type { Scene } from '@babylonjs/core/scene';
-import type { BodyEvent, BodySide, BodyState, SessionPhase } from '@mp/motion-core';
+import type {
+  BodyEvent,
+  BodySide,
+  BodyState,
+  CalibrationReport,
+  SessionPhase,
+} from '@mp/motion-core';
 import type { Stage } from '../stage/createStage';
 import type { Studio } from '../studio/studio';
 import type { PlayerRecordsInfo } from '../store/players';
@@ -145,8 +151,18 @@ export interface Game {
     readonly readingsPerSecond: number;
     readonly modelMs: number;
   } | null;
-  /** The player right now; all values 0 / false while nobody is seen. */
+  /**
+   * The player right now; all values 0 / false while nobody is seen. `player.seated`: they sit, so
+   * nothing may need a jump, a squat or a step from them (a raised hand, arms and leaning work).
+   * `player.drawn` has the joints for drawing hands or a figure, `player.joints` those for scoring.
+   */
   readonly player: BodyState;
+  /**
+   * What the camera makes of the player (see `calibrationReport.ts` in motion-core): how far they
+   * move with ease, how much room the camera's picture leaves them, whether they sit. Null before the
+   * camera runs and with the keyboard. The usual moves fit themselves to the player already.
+   */
+  readonly calibration?: CalibrationReport | null;
   /** A new round begins (at 3-2-1): put everything back to the start. */
   onRoundStart(callback: () => void): void;
   /** Every frame while playing, never while paused. `dtMs` is at most 100. */

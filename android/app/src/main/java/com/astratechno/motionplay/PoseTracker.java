@@ -83,6 +83,10 @@ final class PoseTracker {
     // Same settings as the web tracker (packages/motion-core/src/config.ts).
     static final int NUM_POSES = 2;
     static final float MIN_CONFIDENCE = 0.3f;
+    /** The profile "high accuracy": unsure bodies are left out. */
+    static final float SURE_CONFIDENCE = 0.5f;
+    /** The profile "low device": an even 15 or so readings a second leave room for the game. */
+    static final long LIGHT_GAP_MS = 62;
 
     private static final String TAG = "MotionPlayPose";
     private static final int WARM_UP = 10;
@@ -134,6 +138,8 @@ final class PoseTracker {
     private volatile boolean bat;
     /** Nobody uses the moves now (a phone whose TV is in the menu): look only now and then. */
     private volatile boolean rest;
+    /** The least time between two readings in the profile in use. */
+    private volatile long profileGapMs;
     private static final long REST_GAP_MS = 500;
     final RollingStats batSearch = new RollingStats(90);
     /** The picture rate asked for, for the overlay. */
@@ -174,6 +180,7 @@ final class PoseTracker {
 
     // Tracking thread only.
     private int poses = NUM_POSES;
+    private float confidence = MIN_CONFIDENCE;
     private PoseLandmarker gpu;
     private PoseLandmarker cpu;
     private PoseLandmarker active;
@@ -313,14 +320,43 @@ final class PoseTracker {
         worker.execute(() -> {
             if (poses == n) return;
             poses = n;
-            if (!modelReady) return; // loadModel comes later and uses it
-            closeModel(gpu);
-            closeModel(cpu);
-            gpu = cpu = active = null;
-            modelReady = false;
-            lastTimestampMs = -1;
-            loadModel();
+            loadAgain();
         });
+    }
+
+    static float confidenceFor(String profile) {
+        return "high_accuracy".equals(profile) ? SURE_CONFIDENCE : MIN_CONFIDENCE;
+    }
+
+    static long gapFor(String profile) {
+        return "low_device".equals(profile) ? LIGHT_GAP_MS : 0;
+    }
+
+    /**
+     * Any thread. How the page wants the tracking (motion-core's trackingProfile.ts). Most of a
+     * profile is the page's own work; here it is how sure the model must be, and how often it
+     * looks. A name from a newer page counts as balanced.
+     */
+    void useProfile(String profile) {
+        profileGapMs = gapFor(profile);
+        float sure = confidenceFor(profile);
+        if (worker.isShutdown()) return;
+        worker.execute(() -> {
+            if (confidence == sure) return;
+            confidence = sure;
+            loadAgain();
+        });
+    }
+
+    /** Tracking thread. The model with other settings; one that was never loaded comes later. */
+    private void loadAgain() {
+        if (!modelReady) return;
+        closeModel(gpu);
+        closeModel(cpu);
+        gpu = cpu = active = null;
+        modelReady = false;
+        lastTimestampMs = -1;
+        loadModel();
     }
 
     boolean batOn() {
@@ -551,9 +587,9 @@ final class PoseTracker {
                         .setBaseOptions(base)
                         .setRunningMode(RunningMode.VIDEO)
                         .setNumPoses(poses)
-                        .setMinPoseDetectionConfidence(MIN_CONFIDENCE)
-                        .setMinPosePresenceConfidence(MIN_CONFIDENCE)
-                        .setMinTrackingConfidence(MIN_CONFIDENCE)
+                        .setMinPoseDetectionConfidence(confidence)
+                        .setMinPosePresenceConfidence(confidence)
+                        .setMinTrackingConfidence(confidence)
                         .setOutputSegmentationMasks(false)
                         .build();
         return PoseLandmarker.createFromOptions(context, options);
@@ -570,7 +606,7 @@ final class PoseTracker {
     private void analyze(@NonNull ImageProxy image, boolean mirror) {
         try {
             if (!running || active == null) return;
-            long gap = rest ? REST_GAP_MS : health.leastGapMs();
+            long gap = rest ? REST_GAP_MS : Math.max(profileGapMs, health.leastGapMs());
             long arrivedMs = SystemClock.elapsedRealtime();
             if (gap > 0 && arrivedMs < dueMs) return; // hot, or resting: an even, lower rate
             dueMs = Math.max(dueMs, arrivedMs - gap) + gap;

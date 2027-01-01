@@ -43,6 +43,16 @@ public class HelpersTest {
     }
 
     @Test
+    public void aProfileFromANewerPageCountsAsBalanced() {
+        assertEquals(PoseTracker.SURE_CONFIDENCE, PoseTracker.confidenceFor("high_accuracy"), 0);
+        assertEquals(PoseTracker.MIN_CONFIDENCE, PoseTracker.confidenceFor("low_latency"), 0);
+        assertEquals(PoseTracker.MIN_CONFIDENCE, PoseTracker.confidenceFor("something new"), 0);
+        assertEquals(PoseTracker.LIGHT_GAP_MS, PoseTracker.gapFor("low_device"));
+        assertEquals(0, PoseTracker.gapFor("balanced"));
+        assertEquals(0, PoseTracker.gapFor(""));
+    }
+
+    @Test
     public void emptyFrameStillSendsAPose() {
         assertEquals("{\"t\":\"pose\",\"seq\":0,\"cap\":5,\"ms\":3,\"w\":4,\"h\":3,\"p\":[],\"wp\":[]}",
                 PoseJson.pose(0, 5, 3, 4, 3, new float[0][], new float[0][], null));

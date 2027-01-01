@@ -12,11 +12,13 @@ import {
 } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
+  WarmUp,
   parseDelegateMode,
   type BodyEvent,
   type BodyPlacement,
   type BodySide,
   type BodyState,
+  type CalibrationReport,
   type PlayerLockView,
 } from '@mp/motion-core';
 import { inLanguage, inWords, language, t, type TextKey } from '../i18n';
@@ -26,7 +28,14 @@ import PositionGuide from '../body/PositionGuide.vue';
 import { PLACEMENT_KEY } from '../composables/usePlacement';
 import { CAMERA_HELP_KEY, noCameraHelp, type CameraHelp } from '../composables/useCameraHelp';
 import CameraHelpView from '../body/CameraHelp.vue';
-import TrackingTest from '../body/TrackingTest.vue';
+import CalibrationGuide from '../calibration/CalibrationGuide.vue';
+import { AdviceGuide } from '../calibration/guide';
+import { noteSpeed, profileNow, trackingSettings } from '../calibration/settings';
+import { keepCalibration, keptCalibration } from '../calibration/store';
+import { CALIBRATION_KEY, type CalibrationView } from '../calibration/useCalibration';
+import { guideLines, warmUpButton } from '../calibration/words';
+import DiagnosticsPanel from '../diag/DiagnosticsPanel.vue';
+import { provideDiagnostics } from '../diag/collector';
 import { TrackerShare } from '../stage/trackerShare';
 import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
@@ -68,6 +77,7 @@ import { calmMoment } from '../venue/clock';
 import { getVoice } from '../input/voice';
 import { stopClips } from '../voice/clip';
 import { hushAll } from '../voice/hush';
+import { createMoti } from '../voice/moti';
 import { speakingNow } from '../voice/speaking';
 import type { CameraPicture } from '../studio/backdrop';
 import { createStudio } from '../studio/studio';
@@ -174,7 +184,6 @@ const highlight = ref('');
 const message = ref('');
 const sounds = createSounds();
 const muted = ref(sounds.muted);
-const showDiag = ref(true);
 const diag = ref<DiagnosticsView | null>(null);
 /** How many people the camera sees and whether it is locked on the player (diagnostics). */
 const people = shallowRef<PlayerLockView | null>(null);
@@ -279,15 +288,112 @@ provide(CAMERA_HELP_KEY, help);
 /** The camera's own rate, the light, the heat and the Wi-Fi, as far as this device can tell. */
 const test = useTrackingTest(source === 'webcam');
 const cameraProblem = test.problem;
-const testLines = test.lines;
+const report = test.report;
+provideDiagnostics(() =>
+  test.collector.exportDiagnostics({ game: entry.id, source: source ?? 'none' }),
+);
 let stopTest: (() => void) | null = null;
 /** The app says so: a phone on its back films the ceiling. */
 const flat = ref(false);
+
+/**
+ * The camera looks for the player, or measures them: the figure that fills, and one instruction. It
+ * waits for nothing. A game with hand-controlled screens of its own finds its visitors itself.
+ */
+const guide = new AdviceGuide();
+const calibration = shallowRef<CalibrationView | null>(null);
+provide(CALIBRATION_KEY, calibration);
+/** "Ready to play!" is there to be read, while the player plays on. */
+const READY_SHOWN_MS = 1200;
+/** A few lost readings are no reason to show it again. */
+const GUIDE_AFTER_MS = 600;
+const guideOn = ref(false);
+let guideWanted: number | null = null;
+let readySince: number | null = null;
+const warmUp = shallowRef<WarmUp | null>(null);
+let warmT: number | null = null;
+/** Moti says an instruction when nobody else has spoken for a moment. */
+const QUIET_BEFORE_MS = 2500;
+let spokeAt = -Infinity;
+watch(speakingNow, () => (spokeAt = performance.now()), { flush: 'sync' });
+const moti = createMoti({
+  lines: guideLines,
+  clips: { en: {}, ta: {} },
+  muted: () => sounds.muted,
+  ownWords: () => true, // they stand on the screen already
+});
+function updateGuide(body: BodyState): void {
+  const now = performance.now();
+  const { phase } = round.value;
+  const between = phase === 'ready' || phase === 'paused';
+  if (!camera || entry.handMenu || state.value !== 'running' || !between || phoneDown.value) {
+    guideOn.value = false;
+    guideWanted = readySince = null;
+    guide.clear();
+    if (warmUp.value) warmUp.value = null;
+    // A game hears of its player's calibration also while it is played.
+    if (camera && state.value === 'running') setCalibration(null);
+    return;
+  }
+  const report = setCalibration(now);
+  const wanted = shownHint.value !== 'ok' || warmUp.value !== null;
+  if (wanted) {
+    guideWanted ??= now;
+    readySince = null;
+    const first = phase === 'ready' && body.hint !== 'ok';
+    if (warmUp.value || first || now - guideWanted >= GUIDE_AFTER_MS) guideOn.value = true;
+  } else {
+    guideWanted = null;
+    readySince ??= now;
+    if (now - readySince >= READY_SHOWN_MS || !report?.ready) guideOn.value = false;
+  }
+}
+function setCalibration(now: number | null): CalibrationReport | null {
+  if (!camera) return null;
+  const report = camera.getCalibration(test.health(performance.now())?.dark === true);
+  const say = now === null ? null : guide.update(report, now);
+  calibration.value = {
+    report,
+    advice: guide.advice ?? report.advice,
+    warmUp: warmUp.value?.view() ?? null,
+  };
+  const silent = held.value || menuPaused.value || startHeld.value || warmUp.value !== null;
+  if (say && guideOn.value && !silent && performance.now() - spokeAt > QUIET_BEFORE_MS)
+    moti.say(say, { level: 'praise' });
+  return report;
+}
+/** Asked for in the menu, on the title screen: six seconds that fit the moves to the player. */
+function toggleWarmUp(event: MouseEvent): void {
+  letGo(event);
+  warmUp.value = warmUp.value ? null : new WarmUp(bodyState().seated === true);
+  warmT = null;
+  if (!warmUp.value) return;
+  const { step } = warmUp.value.view();
+  if (step) moti.say(`warm_${step}`, { level: 'call' });
+  controlsOpen.value = false;
+  if (event.detail === 0) void nextTick(leaveMenu);
+}
+function runWarmUp(body: BodyState): void {
+  const w = warmUp.value;
+  if (!w) return;
+  const dt = warmT === null ? 0 : Math.min(500, body.timestampMs - warmT);
+  warmT = body.timestampMs;
+  const before = w.view().step;
+  const { step } = w.update(body, dt);
+  if (step && step !== before) moti.say(`warm_${step}`, { level: 'call' });
+  if (step) return;
+  camera?.teachRange(w.range());
+  warmUp.value = null;
+  diagLog('warm_up', { ...w.range() });
+}
 function updateHelp(body: BodyState): void {
   const linked = phoneLink.value?.state !== 'lost' && !phoneDown.value && !stopped.value; // else that is the reason
   const on = !keyboard && linked && state.value === 'running' && shownHint.value !== 'ok';
   const progress = on && body.hint === 'stand_still' ? body.readyProgress : null;
-  const trouble = flat.value ? 'flat' : (body.trouble ?? null);
+  // The large instruction beside it says these better.
+  const said = guideOn.value && !previewTarget.value;
+  const own = said && (body.trouble === 'hidden' || body.trouble === 'slow') ? null : body.trouble;
+  const trouble = flat.value ? 'flat' : (own ?? null);
   // The device knows better why it is slow than the readings do.
   const known = trouble === null || trouble === 'slow' ? cameraProblem.value : '';
   const reason = on ? known || describeTrouble(trouble) : '';
@@ -408,6 +514,16 @@ const positionGuide = computed(() =>
     : null,
 );
 const recording = ref(false);
+/** Offered on the title screen only: it never stands between two rounds of a show. */
+const canWarmUp = computed(
+  () =>
+    !keyboard &&
+    !show.on &&
+    !entry.handMenu &&
+    state.value === 'running' &&
+    round.value.phase === 'ready' &&
+    (hint.value === 'ok' || warmUp.value !== null),
+);
 
 /** Exhibition mode: a hall, a queue and nobody at the remote. */
 const show = useShow(entry.id);
@@ -619,6 +735,7 @@ function remember(): void {
   if (!camera || !source) return;
   const inView = camera.getPlayerLock().people > 0;
   keepPlayer(camera.exportPlayer(), source, inView, performance.now());
+  keepCalibration(camera.exportCalibration(), source);
 }
 
 function errorMessage(err: unknown): string {
@@ -658,6 +775,8 @@ async function startCamera(): Promise<void> {
       dancing: entry.dancing === true,
       crowd: entry.crowd === true || show.on, // a hall is full of people who only watch
       newPlayerId,
+      profile: profileNow(),
+      posture: trackingSettings.posture,
       unattended: show.on,
       delegate: parseDelegateMode(route.query['delegate']),
       ...(trackers ? { trackers } : {}),
@@ -676,6 +795,8 @@ async function startCamera(): Promise<void> {
   c.setBattingSide(battingSide);
   const known = keptPlayer(source, performance.now());
   if (known) c.restorePlayer(known);
+  const measured = known && keptCalibration(source);
+  if (measured) c.restoreCalibration(measured);
   applyPlayerLock();
   cameraState.value = 'starting';
   c.subscribeCameraStatus((s) => onCameraStatus(c, s));
@@ -684,6 +805,8 @@ async function startCamera(): Promise<void> {
     runtime?.setPlayer(playerId);
     setHint(scripted?.hint ?? frame.state.hint);
     readyProgress.value = frame.state.readyProgress;
+    runWarmUp(frame.state);
+    if (guideOn.value) updateGuide(bodyState());
     updateHelp(bodyState());
     test.note(frame);
     bodyLog.note(frame.state);
@@ -749,9 +872,10 @@ function updateHud(): void {
   if (!stage || !built.value) return;
   recording.value = isRemoteLogOn();
   const body = bodyState();
-  feetHidden.value = body.joints !== null && !feetVisible(body);
+  feetHidden.value = body.joints !== null && !body.seated && !feetVisible(body);
   if (!keyboard) setHint(body.hint); // also changes when results stop arriving
   findTrouble();
+  updateGuide(body);
   updateHelp(body);
   wantView(
     state.value === 'running' &&
@@ -786,7 +910,22 @@ function updateHud(): void {
       quality: stage.getQualityInfo(),
       camera: running,
     });
-    test.update(diag.value, body, performance.now());
+    // "Automatic" gets lighter for a model that is too slow for this device, and back.
+    if (running) {
+      const speed = { readingsPerSecond: snap.stats.trackingHz, modelMs: snap.stats.inferenceMs };
+      const before = camera.getProfile();
+      const profile = noteSpeed(speed, performance.now());
+      if (profile !== before) {
+        camera.setProfile(profile);
+        diagLog('profile', { profile, ...speed });
+      }
+    }
+    test.update(
+      diag.value,
+      body,
+      { link: camera.linkStats(), profile: camera.getProfile() },
+      performance.now(),
+    );
   }
   bodyLog.write(body, () => ({
     game: entry.id,
@@ -899,6 +1038,9 @@ async function startGame(s: Stage): Promise<void> {
     get player() {
       return r.player;
     },
+    get calibration() {
+      return calibration.value?.report ?? null;
+    },
     get phase() {
       return r.getView().phase;
     },
@@ -950,12 +1092,12 @@ async function startGame(s: Stage): Promise<void> {
   overlay.value = definition.overlay;
   cardOnLeft.value = definition.cardOnLeft ?? false;
   compactHud.value = definition.compactHud ?? false;
-  if (compactHud.value) showDiag.value = false;
   scoreLabel.value = definition.scoreName;
   runtime = r;
   r.setPlayer(playerId);
   s.setLoading(false);
   s.onFrame((dtMs) => {
+    test.collector.frame(dtMs);
     // A shader compilation stall shouldn't consume a whole simulated start gesture.
     keyboard?.update(Math.min(dtMs, 100));
     const body = bodyState();
@@ -963,7 +1105,8 @@ async function startGame(s: Stage): Promise<void> {
     if (held.value || menuPaused.value) return;
     const noStart =
       show.startClosed(r.getView().phase) ||
-      ((startHeld.value || entry.handMenu === true) && r.getView().phase !== 'playing');
+      ((startHeld.value || warmUp.value !== null || entry.handMenu === true) &&
+        r.getView().phase !== 'playing');
     trackingInterrupted = r.getView().phase === 'playing' && playerInDoubt(body);
     const input =
       r.getView().phase === 'paused' && playerAway()
@@ -989,7 +1132,7 @@ function onKey(e: KeyboardEvent): void {
     e.preventDefault(); // no page scrolling
     return;
   }
-  if (!e.repeat && (e.key === 'd' || e.key === 'D')) showDiag.value = !showDiag.value;
+  if (!e.repeat && (e.key === 'd' || e.key === 'D')) showTrackingTest(!trackingTestShown.value);
 }
 
 /** The organiser's keys; a remote's Play/Pause stops everything too. */
@@ -1213,6 +1356,8 @@ onBeforeUnmount(() => {
   if (!built.value) tellBusy(false);
   phone.stop();
   stopPlayerWatch();
+  provideDiagnostics(null);
+  moti.dispose();
   remember();
   camera?.stop();
   // The phone stays connected for the next game; "Change camera" ends it.
@@ -1378,16 +1523,6 @@ onBeforeUnmount(() => {
         {{ changeLine.en }} <span lang="ta">{{ changeLine.ta }}</span>
       </button>
       <button
-        v-if="compactHud && source === 'phone'"
-        class="small-button"
-        type="button"
-        data-testid="tracking-details"
-        :aria-expanded="showDiag"
-        @click="showDiag = !showDiag"
-      >
-        {{ showDiag ? 'Hide tracking' : 'Show tracking' }}
-      </button>
-      <button
         v-if="!keyboard"
         class="small-button"
         type="button"
@@ -1397,65 +1532,31 @@ onBeforeUnmount(() => {
       >
         {{ trackingTestShown ? 'Hide test numbers' : 'Test numbers' }}
       </button>
+      <button
+        v-if="canWarmUp"
+        class="small-button player-button"
+        type="button"
+        data-testid="warm-up"
+        :aria-pressed="warmUp !== null"
+        @click="toggleWarmUp"
+      >
+        {{ inWords(warmUp ? warmUpButton.stop : warmUpButton.start) }}
+      </button>
       <span v-if="recording" class="recording" data-testid="recording">Test is being recorded</span>
-      <dl v-if="showDiag && diag" class="hud-details" data-testid="hud-details">
-        <dt>screen</dt>
-        <dd>
-          <span data-testid="hud-engine">{{ diag.engine }}</span> · {{ diag.fps }} fps ·
-          {{ diag.tier }}
-        </dd>
-        <template v-if="diag.phoneJitterMs !== undefined">
-          <dt>phone</dt>
-          <dd data-testid="diag-phone-route">
-            <template v-if="diag.processedHz === 0">Waiting for poses</template>
-            <template v-else>
-              {{ diag.backend === 'phone-direct' ? 'Direct' : 'Server relay' }} ·
-              {{ diag.videoWidth }}×{{ diag.videoHeight }} {{ diag.orientation }}
-            </template>
-          </dd>
-          <dt>delivery</dt>
-          <dd data-testid="diag-phone-delay">
-            {{ diag.phoneJitterMs }} ms jitter · {{ diag.phoneStaleFrames }} stale
-            {{ diag.phoneStaleFrames === 1 ? 'pose' : 'poses' }} skipped
-          </dd>
-        </template>
-        <template v-else-if="diag.appDelayMs">
-          <dt>camera</dt>
-          <dd data-testid="diag-app-delay">
-            app · {{ diag.videoWidth }}x{{ diag.videoHeight }} · camera to game
-            {{ diag.appDelayMs.p50 }} ms (p95 {{ diag.appDelayMs.p95 }})
-          </dd>
-        </template>
-        <template v-else>
-          <dt>camera</dt>
-          <dd>
-            <span data-testid="diag-camera-hz">{{ diag.cameraHz }}</span> frames/s ·
-            {{ diag.videoWidth }}x{{ diag.videoHeight }} {{ diag.orientation }} ·
-            {{ diag.delivery }}
-          </dd>
-        </template>
-        <dt>body</dt>
-        <dd>
-          <span data-testid="diag-processed-hz">{{ diag.processedHz }}</span> updates/s ·
-          {{ diag.inferenceMs }} ms inference
-          <template v-if="diag.phoneJitterMs === undefined"> · {{ diag.delegateChoice }}</template>
-          <span v-if="diag.stalled" class="warn">STALLED</span>
-        </dd>
-        <template v-if="diag.phoneJitterMs === undefined && !diag.appDelayMs">
-          <dt>dropped</dt>
-          <dd>{{ diag.dropped }} ({{ diag.dropReasons }})</dd>
-        </template>
-        <template v-if="people">
-          <dt>people</dt>
-          <dd data-testid="diag-people">
-            {{ people.people }} seen ·
-            {{ people.locked ? 'locked on the player' : 'not locked' }}
-            <span v-if="!people.following">· player not seen</span>
-          </dd>
-        </template>
-      </dl>
     </div>
-    <TrackingTest v-if="!keyboard && trackingTestShown && state === 'running'" :lines="testLines" />
+    <DiagnosticsPanel
+      v-if="!keyboard && trackingTestShown && state === 'running' && report && diag"
+      :report="report"
+      :diag="diag"
+      :people="people"
+    />
+    <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
+      <CalibrationGuide
+        v-if="guideOn || (previewTarget && round.phase === 'ready')"
+        :class="{ corner: !previewTarget, 'on-picture': setupPicture }"
+        :plain="previewTarget !== null"
+      />
+    </Teleport>
     <p
       v-if="notice && shownHint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
       class="camera-notice"

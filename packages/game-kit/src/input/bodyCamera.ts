@@ -5,16 +5,21 @@ import {
   createDetectionPipeline,
   crowdPlayerLock,
   defaultMirrorForSource,
-  defaultMotionConfig,
+  profileOptions,
   type BodyDetection,
   type BodyFrame,
   type BodySide,
   type BodyState,
   type BodyTracking,
+  type CalibrationReport,
+  type ComfortRange,
   type DelegateMode,
   type FrameProvider,
+  type PlayerCalibration,
   type PlayerIdentity,
   type PlayerLockView,
+  type PostureChoice,
+  type TrackingProfile,
 } from '@mp/motion-core';
 import { getActiveConnection } from '../transport/activeConnection';
 import { CameraRecovery, type CameraStatus } from './cameraRecovery';
@@ -57,6 +62,12 @@ export interface CameraLinkStats {
   readonly interruptions: number;
   /** ms since the newest reading arrived; Infinity before the first. */
   readonly readingAgeMs: number;
+  /** Uneven arrival of a phone's readings, ms. */
+  readonly jitterMs: number | null;
+  /** Readings left out because they came too late. */
+  readonly staleReadings: number | null;
+  /** How bright the picture is, 0..1, where this page sees it. */
+  readonly light: number | null;
 }
 
 export interface BodyCamera {
@@ -84,6 +95,17 @@ export interface BodyCamera {
   /** Who the player is, to hand on to the next game's camera. In memory only. */
   exportPlayer(): PlayerIdentity | null;
   restorePlayer(player: PlayerIdentity): void;
+  /** What was measured about them, for the same use. */
+  exportCalibration(): PlayerCalibration | null;
+  restoreCalibration(before: PlayerCalibration): void;
+  /** What the camera makes of the player now. `dark`: the app says so. */
+  getCalibration(dark?: boolean): CalibrationReport;
+  /** From the warm-up. */
+  teachRange(range: ComfortRange): void;
+  choosePosture(posture: PostureChoice): void;
+  /** Other settings while it runs; what the model itself needs counts from the next camera start. */
+  setProfile(profile: TrackingProfile): void;
+  getProfile(): TrackingProfile;
   /** Games with `batting`: the hand the player bats with; null lets their stance decide. */
   setBattingSide(side: BodySide | null): void;
   /** Keep following the current player only, so people walking past are ignored. */
@@ -113,6 +135,9 @@ export function createBodyCamera(
     protectPlayer?: boolean;
     /** Names a new player; without it each camera counts from p1. */
     newPlayerId?: () => string;
+    /** How the tracking is set up (default balanced). */
+    profile?: TrackingProfile;
+    posture?: PostureChoice;
     /** Nobody is there to press "Try again": a lost camera is looked for without end. */
     unattended?: boolean;
   } = {},
@@ -121,6 +146,10 @@ export function createBodyCamera(
   // In the app one body takes ~31 ms on the owner's laptop: 17 results/s alone, 29 with two.
   const parallelism = options.trackers ?? defaultTrackers(navigator.hardwareConcurrency);
   const model = `body ${parallelism}`;
+  let profile = options.profile ?? 'balanced';
+  const settings = profileOptions(profile);
+  const scheduler = { targetHz: settings.targetHz };
+  let light: number | null = null;
   const backendOptions = {
     delegateMode,
     parallelism,
@@ -129,6 +158,7 @@ export function createBodyCamera(
     // The shirt's coarse colour, read from the very picture the model saw, in every reading: the
     // live video has moved on by the time the result is here. The pixels go no farther.
     torsoColor: true,
+    onLight: (v: number) => void (light = v),
   } as const;
   let phone: PhonePipeline<BodyDetection> | null = null;
   let native: NativePipeline | null = null;
@@ -140,18 +170,22 @@ export function createBodyCamera(
     const meter = createFpsMeter();
     fpsMeter = meter;
     native = createNativePipeline(nativeLink, { fps: () => meter.read() });
+    native.setStaleMs(settings.staleMs);
   } else if (source === 'phone') {
     // The phone tracks by itself when it can and sends moves; otherwise this computer
     // tracks the phone's video. Throws NoPhoneConnectionError without a pairing.
     const conn = getActiveConnection();
     if (!conn || conn.pairing.getSnapshot().state === 'closed') throw new NoPhoneConnectionError();
+    conn.setTrackingProfile?.(profile);
     phone = createPhonePipeline<BodyDetection>(conn, {
       task: 'body',
       decode: bodyDetectionsFromTrack,
+      staleMs: settings.staleMs,
       createLocal: (p) =>
         createDetectionPipeline<BodyDetection>(p, {
-          config: defaultMotionConfig.tracking,
+          config: settings.tracking,
           task: 'body',
+          scheduler,
           backendOptions,
         }),
     });
@@ -162,22 +196,22 @@ export function createBodyCamera(
   // The app's camera frames are not mirrored, like a webcam's: mirror once here.
   const mirror = defaultMirrorForSource(native ? 'webcam' : (provider?.kind ?? 'webrtc'));
   const tracking: BodyTracking = createBodyTracking(provider, {
-    motion: options.positionSteering
-      ? {
-          mirror,
-          config: {
-            asideHoldMaxMs: Infinity,
-            jumpEnter: 0.16,
-            jumpQuickRise: 0.13,
-            duckEnter: 0.35,
-          },
-        }
-      : options.batting
-        ? // A batter crouches over the bat for a long time: never measured again because of it.
-          { mirror, batting: true, config: { heightHoldMaxMs: Infinity } }
-        : options.dancing
-          ? { mirror, dancing: true }
-          : { mirror },
+    config: settings.tracking,
+    scheduler,
+    motion: {
+      mirror,
+      ...(options.batting ? { batting: true } : options.dancing ? { dancing: true } : {}),
+      // The profile's part, and over it what the kind of game needs.
+      config: {
+        ...settings.body,
+        ...(options.positionSteering
+          ? { asideHoldMaxMs: Infinity, jumpEnter: 0.16, jumpQuickRise: 0.13, duckEnter: 0.35 }
+          : // A batter crouches over the bat for a long time: never measured again because of it.
+            options.batting
+            ? { heightHoldMaxMs: Infinity }
+            : {}),
+      },
+    },
     playerLock: {
       ...(options.crowd ? crowdPlayerLock : {}),
       ...(options.protectPlayer ? { protectPlayer: true } : {}),
@@ -186,6 +220,7 @@ export function createBodyCamera(
     backendOptions,
     ...(phone ? { pipeline: phone } : native ? { pipeline: native } : {}),
   });
+  if (options.posture && options.posture !== 'auto') tracking.choosePosture(options.posture);
   let timer: ReturnType<typeof setInterval> | null = null;
   let stopped = false;
   let one = false;
@@ -270,6 +305,10 @@ export function createBodyCamera(
       route: remote?.route ?? null,
       interruptions: remote?.interruptions ?? recovery.getStatus().interruptions,
       readingAgeMs: performance.now() - readingAt,
+      jitterMs: phone?.getPhoneStats()?.jitterMs ?? null,
+      staleReadings:
+        phone?.getPhoneStats()?.staleFrames ?? native?.getNativeStats()?.staleFrames ?? null,
+      light,
     };
   }
 
@@ -358,6 +397,7 @@ export function createBodyCamera(
         // The app keeps its tracker between games: one that had to look for one person only on a
         // slow spell finds both again from here.
         if (native) nativeLink?.send({ t: 'people', max: 2 });
+        if (native) nativeLink?.send({ t: 'profile', name: profile });
         // The app also looks for a real bat then, on this device or on the phone it uses.
         if (native && followBat) nativeLink?.send({ t: 'bat', on: true });
         try {
@@ -408,6 +448,31 @@ export function createBodyCamera(
     findPlayer: () => tracking.findPlayer(),
     exportPlayer: () => tracking.exportPlayer(),
     restorePlayer: (player) => tracking.restorePlayer(player),
+    exportCalibration: () => tracking.exportCalibration(),
+    restoreCalibration: (before) => tracking.restoreCalibration(before),
+    getCalibration(dark = false): CalibrationReport {
+      const s = linkStats();
+      return tracking.getCalibration({
+        light: s.light,
+        dark,
+        readingsPerSecond: stats().trackingHz,
+        roundTripMs: s.roundTripMs,
+        jitterMs: s.jitterMs,
+        readingAgeMs: Number.isFinite(s.readingAgeMs) ? s.readingAgeMs : null,
+        remote: source === 'phone' || native?.getNativeStats()?.delegate === 'phone',
+      });
+    },
+    teachRange: (range) => tracking.teachRange(range),
+    choosePosture: (posture) => tracking.choosePosture(posture),
+    setProfile(next): void {
+      if (next === profile || stopped) return;
+      profile = next;
+      const s = profileOptions(next);
+      tracking.setBodyConfig(s.body);
+      native?.setStaleMs(s.staleMs);
+      phone?.setStaleMs(s.staleMs);
+    },
+    getProfile: () => profile,
     setBattingSide: (side) => tracking.setBattingSide(side),
     followOne(): void {
       if (one) return;

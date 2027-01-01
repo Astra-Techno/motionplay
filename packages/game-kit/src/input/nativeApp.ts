@@ -18,6 +18,9 @@
  *                {"t":"photo","id"}              one camera frame as a JPEG
  *                {"t":"bat","on"}               also look for a bat or stick in the hands
  *                {"t":"people","max"}         look for one person only: a slow device is quicker
+ *                {"t":"profile","name"}         how the tracking is set up (motion-core's
+ *                                               trackingProfile.ts); apps without "profile" in `can`
+ *                                               ignore it, and the page's own part still counts
  *                {"t":"view","on","side"?,"every"?}  camera pictures for the start screen; larger and
  *                                               more often for the studio (long side, ms between)
  *                {"t":"save","id","part","data","last","name","mime"}  a clip or a picture for
@@ -64,6 +67,7 @@ import type {
   HeldThing,
   Unsubscribe,
 } from '@mp/motion-core';
+import { StaleGate } from '@mp/motion-core';
 import type { DetectionPipeline } from '@mp/motion-core';
 import type { CameraHealth } from './cameraHealth';
 import { WebcamTrackingError, type WebcamTrackingErrorCode } from './webcamTracking';
@@ -603,6 +607,8 @@ export interface NativeTrackingStats {
   readonly delayP95Ms: number;
   /** Poses whose capture time could not be compared with this page's clock. */
   readonly clockMisses: number;
+  /** Poses left out because they came much later than usual. */
+  readonly staleFrames: number;
   readonly delegate: string | null;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
@@ -612,6 +618,8 @@ export interface NativePipeline extends DetectionPipeline<BodyDetection> {
   getNativeStats(): NativeTrackingStats | null;
   /** An error the app reports after tracking had started, and null with the next pose. */
   subscribeTrouble(listener: (error: WebcamTrackingError | null) => void): Unsubscribe;
+  /** A pose this much later than usual is left out. */
+  setStaleMs(ms: number): void;
   /** ms since the last pose; Infinity before the first. */
   quietMs(): number;
   /** Closes the app's camera and opens it again; resolves with the next pose. */
@@ -631,6 +639,7 @@ export interface NativePipelineOptions {
 }
 
 const DELAY_WINDOW = 60;
+const STALE_MS = 160;
 
 export function createNativePipeline(
   link: NativeLink,
@@ -644,6 +653,7 @@ export function createNativePipeline(
   const listeners = new Set<(frame: DetectionFrame<BodyDetection>) => void>();
   const arrivals: number[] = [];
   const delays: number[] = [];
+  const gate = new StaleGate({ extraMs: STALE_MS });
   let lastTs = -Infinity;
   let lastSeq = -1;
   let lastPose: Extract<NativeMessage, { t: 'pose' }> | null = null;
@@ -667,7 +677,10 @@ export function createNativePipeline(
   function onPose(m: Extract<NativeMessage, { t: 'pose' }>, arrival: number): void {
     if (m.seq <= lastSeq && lastSeq - m.seq < 1000) return; // old (a restart counts from 0)
     lastSeq = m.seq;
+    lastArrival = arrival;
     const timing = poseTiming(m.cap, arrival, timeOrigin, lastTs);
+    // Held up on its way (a busy page, the Wi-Fi to a phone): what it shows is over.
+    if (timing.delayMs !== null && !gate.fresh(timing.delayMs, arrival)) return;
     lastTs = timing.timestampMs;
     if (timing.delayMs === null) clockMisses++;
     else {
@@ -677,7 +690,6 @@ export function createNativePipeline(
     arrivals.push(arrival);
     while (arrivals.length > 0 && arrivals[0]! < arrival - 1000) arrivals.shift();
     lastPose = m;
-    lastArrival = arrival;
     restarted?.(null);
     trouble(null);
     const frame: DetectionFrame<BodyDetection> = {
@@ -701,6 +713,7 @@ export function createNativePipeline(
       delayP50Ms: p50,
       delayP95Ms: p95,
       clockMisses,
+      staleFrames: gate.rejected,
       delegate,
       sourceWidth: lastPose.w,
       sourceHeight: lastPose.h,
@@ -793,6 +806,7 @@ export function createNativePipeline(
         troubleListeners.delete(listener);
       };
     },
+    setStaleMs: (ms) => gate.setExtra(ms),
     quietMs: () => now() - lastArrival,
     restart(): Promise<void> {
       if (stopped) return Promise.reject(new Error('tracking was stopped'));
@@ -807,6 +821,7 @@ export function createNativePipeline(
           if (error) reject(error);
           else resolve();
         };
+        gate.reset();
         // The app takes "start" for done while it still counts as running.
         link.send({ t: 'stop' });
         link.send({ t: 'start', task: 'body' });

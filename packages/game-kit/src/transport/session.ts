@@ -33,6 +33,7 @@ import {
   type ErrorCode,
   type ServerMessage,
   type TrackMessage,
+  type TrackProfile,
   type TrackTask,
   type TrackUnavailableReason,
 } from '../../../shared/src/index';
@@ -201,6 +202,8 @@ export interface HostPairing {
    * sent again whenever a phone (re)joins.
    */
   requestTracking(task: TrackTask | null): void;
+  /** How the phone's own tracking is set up; a phone that tracks already starts its model again. */
+  setTrackingProfile(profile: TrackProfile): void;
   /** Results from the phone's own tracking, for the task last requested. */
   subscribeTrack(listener: (message: TrackMessage, via: TrackRoute) => void): Unsubscribe;
   /** While `joinAsk`: the other phone becomes the camera, and the present one is sent away. */
@@ -233,6 +236,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   const trackListeners = new Set<(m: TrackMessage, via: TrackRoute) => void>();
   const link = new LinkMonitor(now);
   let wantedTask: TrackTask | null = deps.trackTask ?? null;
+  let wantedProfile: TrackProfile = 'balanced';
   let signaling: SignalingChannel | null = null;
   let unsubs: Unsubscribe[] = [];
   let peer: HostPeerHandle | null = null;
@@ -331,7 +335,11 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   /** `again`: a phone that already tracks goes on, so nothing changes until it says otherwise. */
   function sendTrackRequest(again = false): void {
     if (!paired || !roomLive) return;
-    signaling?.send({ type: 'track_request', task: wantedTask ?? 'off' });
+    signaling?.send({
+      type: 'track_request',
+      task: wantedTask ?? 'off',
+      ...(wantedProfile === 'balanced' ? {} : { profile: wantedProfile }),
+    });
     if (again && snapshot.phoneTracking.task === wantedTask) return;
     set({
       phoneTracking: wantedTask
@@ -830,6 +838,11 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       wantedTask = task;
       sendTrackRequest();
     },
+    setTrackingProfile(profile) {
+      if (disposed || profile === wantedProfile) return;
+      wantedProfile = profile;
+      if (wantedTask) sendTrackRequest(true);
+    },
     subscribeTrack(listener) {
       trackListeners.add(listener);
       return () => {
@@ -1138,6 +1151,7 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   let tracking: PhoneTrackingInfo = PHONE_TRACKING_OFF;
   /** What the game asked for (kept across reconnects; cleared by teardownAll). */
   let trackTask: TrackTask | null = null;
+  let trackProfile: TrackProfile = 'balanced';
   let tracker: PhoneTracker | null = null;
   let trackerUnsub: Unsubscribe | null = null;
   let trackerLoadedAt: number | null = null;
@@ -1379,7 +1393,7 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
     trackerUnsub = created.subscribe((r) => {
       if (tracker === created) onTrackResult(task, r);
     });
-    created.start(task, stream).then(
+    created.start(task, stream, trackProfile).then(
       () => {
         if (tracker !== created) return;
         trackerLoadedAt = now();
@@ -1405,7 +1419,9 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   }
 
   /** The game's track_request. */
-  function onTrackRequest(task: TrackTask | 'off'): void {
+  function onTrackRequest(task: TrackTask | 'off', profile: TrackProfile): void {
+    const sameProfile = profile === trackProfile;
+    trackProfile = profile;
     if (task === 'off') {
       trackTask = null;
       stopTracker();
@@ -1413,7 +1429,15 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
       return;
     }
     const rested = tracking.reason === 'too_slow' && now() >= restUntil;
-    if (task === trackTask && tracking.task === task && tracking.state !== 'off' && !rested) {
+    // A phone that can't run the model at all can't run it with other settings either.
+    const same = sameProfile || tracking.state === 'unavailable';
+    if (
+      task === trackTask &&
+      same &&
+      tracking.task === task &&
+      tracking.state !== 'off' &&
+      !rested
+    ) {
       sendTrackStatus(); // e.g. after a reconnect: tell the game where it stands
       return;
     }
@@ -1559,7 +1583,7 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
         void peer?.handleSignal({ type: 'ice_candidate', candidate: msg.candidate });
         return;
       case 'track_request':
-        onTrackRequest(msg.task);
+        onTrackRequest(msg.task, msg.profile ?? 'balanced');
         return;
       case 'peer_left':
         // The server keeps the room for a while: the game screen is coming back, and until then

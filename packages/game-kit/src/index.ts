@@ -36,6 +36,7 @@ export type {
   BodyPlacement,
   BodySide,
   BodySkeleton,
+  CalibrationReport,
   BodyState,
   SessionPhase,
   SwingReading,
@@ -51,6 +52,9 @@ export {
   useCameraHelp,
   type CameraHelp as CameraHelpView,
 } from './composables/useCameraHelp';
+export { default as CalibrationOutline } from './calibration/CalibrationOutline.vue';
+export { useCalibration, type CalibrationView } from './calibration/useCalibration';
+export { exportDiagnostics, type DiagnosticsExport } from './diag/collector';
 export { useQrDataUrl } from './composables/useQrDataUrl';
 export { vFitScreen, fitElement, MIN_FIT_SCALE } from './composables/fitScreen';
 export { usePlayerPhoto, headBox, type PictureBox, type TakePhoto } from './body/photo';

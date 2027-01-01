@@ -4,7 +4,7 @@
  * Disconnect, or the Home page). Framework-free.
  */
 import type { Unsubscribe } from '@mp/motion-core';
-import type { TrackMessage, TrackTask } from '../../../shared/src/index';
+import type { TrackMessage, TrackProfile, TrackTask } from '../../../shared/src/index';
 import { RemoteVideoFrameProvider } from '../input/frameProvider';
 import { createHostPeer } from './peer';
 import {
@@ -54,6 +54,8 @@ export interface ActiveConnection {
   ): Unsubscribe;
   /** Asks the phone to run this model (null: video only). The game's own pipeline calls this. */
   requestTracking(task: TrackTask | null): void;
+  /** How the phone's own tracking is set up (Settings, "Camera tracking"). */
+  setTrackingProfile?(profile: TrackProfile): void;
   linkStats(): LinkStats;
 }
 
@@ -248,6 +250,7 @@ function build(): ActiveConnection {
       return pairing.subscribeTrack((message, via) => listener(message, performance.now(), via));
     },
     requestTracking: (task) => pairing.requestTracking(task),
+    setTrackingProfile: (profile) => pairing.setTrackingProfile(profile),
     linkStats: () => ({ ...pairing.linkStats(), quietMs: quietMs(), interruptions }),
     subscribeLive(listener) {
       liveListeners.add(listener);
