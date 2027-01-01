@@ -55,27 +55,25 @@ const ready = () =>
   page.waitForFunction(
     () =>
       document.querySelector('[data-testid="playground"]') &&
-      !document.querySelector('.game-cover, [data-testid="status-allow"], [data-advice]'),
+      !document.querySelector('.game-cover, [data-testid="status-allow"], [data-ready="false"]'),
     undefined,
     { timeout: 120_000, polling: 50 },
   );
 
-/** In the page itself, as the menu does it: nothing is loaded that is loaded already. */
-const open = (path) =>
-  page.evaluate((to) => {
-    history.pushState({}, '', to);
-    dispatchEvent(new PopStateEvent('popstate', { state: {} }));
-  }, path);
+const press = (testid) =>
+  page.evaluate((id) => document.querySelector(`[data-testid="${id}"]`).click(), testid);
 
 await page.goto(`${base}/`);
 const rows = [];
 for (const round of ['first', 'again'])
   for (const game of GAMES) {
+    await page.waitForSelector(`[data-testid="game-${game}"]`, { state: 'attached' });
     const from = Date.now();
-    await open(`/play/${game}?source=webcam`);
-    await page.waitForFunction((g) => document.querySelector(`[data-game="${g}"]`), game);
+    await press(`game-${game}`);
+    await page.waitForSelector(`[data-game="${game}"]`, { state: 'attached', timeout: 60_000 });
     await ready();
     rows.push({ game, round, ms: Date.now() - from });
+    await press('back-button');
   }
 await browser.close();
 for (const game of GAMES) {

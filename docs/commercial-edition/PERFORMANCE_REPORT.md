@@ -11,8 +11,8 @@ cells say *pending* until the studio has measured them.
 | Movement to picture under 150 ms | Not measurable here. Tracking settings add at most one reading to a fast move (tested) | pending: film it, see below |
 | 60 pictures a second, never under 30 | Not meaningful: this computer draws in software | pending: diagnostics panel, **Drawing** and **Frame time** |
 | 20 to 30 readings a second | Given to the tests, not measured | pending: panel, **Tracking** |
-| Next game in under 5 s (warm) | SWITCH | pending |
-| Playing on within 2 s after a short gap | RECOVERY | pending |
+| Next game in under 5 s (warm) | 1.3 to 4.0 s here, see below | pending |
+| Playing on within 2 s after a short gap | Moves count with the first reading after gaps of up to 2 s, and within 0.15 s after 5 s. The game adds its own 1.2 s and 3-2-1 once it has paused | pending |
 | 8 hours without a break | not run | pending |
 | No crash | Browser tests only | pending: 8 hours, then the panel's **Interruptions** and **Memory** |
 | No switch to a wrong player | Simulated scenes: see `PLAYER_LOCKING_DESIGN.md` | pending: two people crossing, 50 times |
@@ -49,7 +49,13 @@ until the picture is there and the player is known:
 
 | Game | First time | Again |
 |---|---|---|
-SWITCHTABLE
+| Cricket | 2.5 s | 1.9 s |
+| Wall Volley | 2.2 s | 1.6 s |
+| Brain Jump | 1.5 s | 1.3 s |
+| Dance Twin | 1.7 s | 1.5 s |
+| Skybound | 4.7 s | 4.0 s |
+
+The slower of two runs, with other work going on beside it.
 
 ## Moves, by profile and readings a second
 
