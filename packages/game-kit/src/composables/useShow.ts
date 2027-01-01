@@ -26,6 +26,17 @@ export function useShow(game: string) {
   let playingMs = 0;
   let round = -1;
 
+  /** Whatever the director does, the clock, the day's numbers and the screen know it at once. */
+  function follow<T>(act: () => T): T {
+    const was = group.clock.running;
+    const result = act();
+    if (group.clock.running !== was) group.save();
+    const next = director.view();
+    if (next.groups > view.value.groups) noteGroup(Date.now());
+    view.value = next;
+    return result;
+  }
+
   return {
     on,
     held,
@@ -56,6 +67,7 @@ export function useShow(game: string) {
         place.value = null;
         lastScore.value = null;
       }
+      if (phase === 'playing') follow(() => director.begin());
       if (phase !== 'finished') return;
       lastScore.value = score;
       place.value = noteRound(game, score, playingMs / 1000, Date.now());
@@ -65,13 +77,7 @@ export function useShow(game: string) {
       const dt = lastMs === null ? 0 : nowMs - lastMs;
       lastMs = nowMs;
       if (!on || held.value) return 'none';
-      const was = group.clock.running;
-      const action = director.update(input, dt);
-      if (group.clock.running !== was) group.save();
-      const next = director.view();
-      if (next.groups > view.value.groups) noteGroup(Date.now());
-      view.value = next;
-      return action;
+      return follow(() => director.update(input, dt));
     },
     restart(): void {
       director.restart();

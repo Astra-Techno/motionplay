@@ -79,6 +79,16 @@ export class Director {
     };
   }
 
+  /** Somebody really plays: from now on the game is theirs. Says so at once, however short it is. */
+  begin(): void {
+    if (this.mode !== 'attract') return;
+    const { sessionMinutes } = this.rules();
+    this.mode = 'session';
+    this.groups++;
+    this.waited = this.empty = this.between = 0;
+    this.clock.start(sessionMinutes > 0 ? sessionMinutes * 60_000 : null);
+  }
+
   /** The organiser starts over. */
   restart(): void {
     this.mode = 'attract';
@@ -101,10 +111,7 @@ export class Director {
     if (this.mode === 'attract') {
       // Somebody who steps away during the 3-2-1 was no group, and has used no time.
       if (phase === 'playing') {
-        this.mode = 'session';
-        this.groups++;
-        this.waited = this.empty = this.between = 0;
-        this.clock.start(r.sessionMinutes > 0 ? r.sessionMinutes * 60_000 : null);
+        this.begin();
         return 'none';
       }
       if (phase === 'countdown') {
