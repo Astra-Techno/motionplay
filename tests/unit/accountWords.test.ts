@@ -53,6 +53,7 @@ describe('the words', () => {
     expect(troubleWords(freshSignIn().trouble, 'en')).toBe('');
     expect(errorWords('a_new_error', 'en')).toBe(troubleWords('unavailable' as Trouble, 'en'));
     expect(errorWords('toString', 'en')).toBe(troubleWords('unavailable' as Trouble, 'en'));
+    expect(errorWords('too_many_players', 'en')).toContain('as many players');
     expect(whyWords('device', 'en')).toContain('another one');
     expect(whyWords('', 'en')).toBe('');
   });

@@ -254,11 +254,11 @@ export function troubleWords(
   return `${text} ${left.replace('{n}', String(more.left))}`;
 }
 /** For a change that did not go through, from the server's word for it. */
-export const errorWords = (error: string, lang: Lang): string =>
-  troubleWords(
-    error === '' || Object.hasOwn(troubles, error) ? (error as Trouble) : 'unavailable',
-    lang,
-  );
+export function errorWords(error: string, lang: Lang): string {
+  if (error === 'too_many_players') return word('mostPlayers', lang);
+  const known = error === '' || Object.hasOwn(troubles, error);
+  return troubleWords(known ? (error as Trouble) : 'unavailable', lang);
+}
 
 /** Why somebody is signed out now: said once, on the sign-in page. */
 const whys: Readonly<Record<string, readonly [string, string]>> = {
