@@ -639,6 +639,24 @@ onBeforeUnmount(() => {
   border-radius: 1rem;
   overflow: hidden;
 }
+/* The app on a TV has 540 lines: less air instead of smaller words. */
+@media (max-height: 36rem) {
+  .setup {
+    gap: 0.7rem;
+    padding-block: 1rem;
+  }
+  .setup-title {
+    margin: 0;
+  }
+  .card {
+    min-height: 12rem;
+    padding: 1.1rem;
+    gap: 0.5rem;
+  }
+  .card-icon {
+    width: 4.2rem;
+  }
+}
 /* Phones: the three choices become short rows (upright) or sit side by side (on its side). */
 @media (orientation: portrait) and (max-width: 40rem) {
   .setup {

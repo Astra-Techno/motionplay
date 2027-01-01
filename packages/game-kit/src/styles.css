@@ -25,6 +25,8 @@
 }
 :root {
   color-scheme: dark;
+  /* The smallest words a player reads: 28 px on a TV of 1080 lines, seen from 3 metres. */
+  --least: max(1rem, 2.6vmin);
   --bg: #0a0d20;
   --ink: #f4f6ff;
   --cyan: #19d9ff;
@@ -130,8 +132,6 @@ body {
      keeps `--menu-room` free. */
   --menu-button: clamp(40px, 7vh, 76px);
   --menu-room: calc(2vw + var(--menu-button) + 1.4vw);
-  /* The smallest words a player reads: 28 px on a TV of 1080 lines, seen from 3 metres. */
-  --least: max(1rem, 2.6vmin);
 }
 
 /* In a hall the game makes room for the strip with the event's name; nothing is covered. */
@@ -205,7 +205,7 @@ body {
 
 .small-button {
   padding: 0.5em 1em;
-  font-size: var(--least, 1rem);
+  font-size: var(--least);
   font-weight: 600;
   color: var(--ink);
   text-decoration: none;
@@ -717,8 +717,8 @@ body {
 .hud.collapsed > :not(.hud-details, .recording) {
   display: none;
 }
-/* The open menu stands on its button. Two columns, so that it fits a phone and the long menu of a
-   hall too; the remote walks down the first and then down the second. */
+/* The open menu stands on its button. What does not fit goes into a second column; the remote walks
+   down the first and then down the second. */
 .hud-toggle + .hud:not(.collapsed) {
   z-index: 5;
   left: auto;
@@ -726,7 +726,7 @@ body {
   right: 2vw;
   bottom: calc(4vh + var(--menu-button) + 1.4vh);
   display: grid;
-  grid-template-rows: repeat(5, auto);
+  grid-template-rows: repeat(7, auto);
   grid-auto-flow: column;
   gap: 0.5rem 0.7rem;
   max-width: 96vw;
@@ -736,8 +736,17 @@ body {
 }
 .hud-toggle + .hud:not(.collapsed) > .hud-details,
 .hud-toggle + .hud:not(.collapsed) > .recording {
-  grid-row: 6;
+  grid-row: 8;
   grid-column: 1 / -1;
+}
+/* The long menu of a hall, and a phone on its side. */
+.in-show .hud-toggle + .hud:not(.collapsed) {
+  grid-template-rows: repeat(5, auto);
+}
+@media (max-height: 500px) {
+  .hud-toggle + .hud:not(.collapsed) {
+    grid-template-rows: repeat(5, auto);
+  }
 }
 /* Keep the optional tracker below the coin meter and opposite the action prompts. */
 [data-game='skybound'] .hud.collapsed {

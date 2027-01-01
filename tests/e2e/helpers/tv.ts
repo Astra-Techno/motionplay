@@ -27,7 +27,11 @@ export async function tvApp(page: Page, camera: 'runs' | 'fails', party = false)
         MotionPlayNative: {
           addEventListener: (_: string, l: (e: { data: string }) => void) => listeners.push(l),
           postMessage(raw: string) {
-            const { t } = JSON.parse(raw) as { t: string };
+            const { t, on: wanted } = JSON.parse(raw) as { t: string; on?: boolean };
+            if (t === 'view' && wanted) {
+              const picture = document.createElement('canvas');
+              tell({ t: 'view', data: picture.toDataURL('image/jpeg'), mirror: true });
+            }
             if (t === 'linkState') tell({ t: 'link', state: 'connected', phone: 'Galaxy' });
             if (t === 'stop') on = false;
             if (t !== 'start') return;
