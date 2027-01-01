@@ -40,6 +40,9 @@ export * from './personMatch';
 export * from './playerIdentity';
 export * from './playerLock';
 export * from './multiPlayerLock';
+export * from './pairScore';
+export * from './pairMeter';
+export * from './twoPlayers';
 export { mapPoseResult, DEFAULT_BODY_MODEL_PATH } from './bodyLandmarker';
 
 export interface BodyTrackingOptions extends PipelineOptions<BodyDetection> {
@@ -54,6 +57,12 @@ export interface BodyTrackingOptions extends PipelineOptions<BodyDetection> {
    * sends landmarks). The frame provider is then not used and may be null.
    */
   readonly pipeline?: DetectionPipeline<BodyDetection>;
+  /** Every body of every reading, before one player is chosen; for two players (`twoPlayers.ts`). */
+  readonly onBodies?: (
+    bodies: readonly BodyDetection[],
+    timestampMs: number,
+    arrivedMs: number,
+  ) => void;
 }
 
 export interface BodyTracking {
@@ -151,6 +160,7 @@ export function createBodyTracking(
   pipeline.subscribe((result) => {
     const arrivedMs = result.arrivedMs ?? result.timestampMs;
     lateMs = Math.max(0, arrivedMs - result.timestampMs);
+    options.onBodies?.(result.detections, result.timestampMs, arrivedMs);
     const pick = lock.pick(result.detections, result.timestampMs);
     // Someone else, or the player at another place: measure their standing pose.
     if (pick.switched || pick.remeasure) motion.reset();

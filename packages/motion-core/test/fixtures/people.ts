@@ -27,6 +27,8 @@ export interface Somebody {
   /** Shirt colour; missing when the camera gives none. */
   readonly shirt?: readonly [number, number, number];
   readonly handUp?: boolean;
+  /** Off the floor, metres. */
+  readonly lift?: number;
   /** 1 facing the camera, 0 side-on. */
   readonly facing?: number;
   readonly hideLeftShoulder?: boolean;
@@ -81,7 +83,7 @@ export function bodyOf(p: Somebody, t: number, random: () => number): BodyDetect
   const put = (joint: number, across: number, up: number, visibility = sure): void => {
     landmarks[joint] = {
       x: 0.5 + (p.x + across * facing * p.height) / p.z / ASPECT + (random() - 0.5) * noise,
-      y: 0.5 + (CAMERA_M - up * p.height) / p.z + (random() - 0.5) * noise,
+      y: 0.5 + (CAMERA_M - up * p.height - (p.lift ?? 0)) / p.z + (random() - 0.5) * noise,
       z: 0,
       visibility,
     };
@@ -111,10 +113,10 @@ export function bodyOf(p: Somebody, t: number, random: () => number): BodyDetect
 const inPicture = (p: Somebody): boolean => Math.abs(p.x / p.z / ASPECT) < 0.49;
 
 /**
- * The camera's view: at most two bodies, the nearer ones first. Somebody behind another person's
+ * The camera's view: at most two bodies (or as many as asked for), the nearer ones first. Somebody behind another person's
  * body is not reported at all, as the pose model does it.
  */
-export function seen(people: readonly Somebody[]): Somebody[] {
+export function seen(people: readonly Somebody[], most = 2): Somebody[] {
   const near = people.filter(inPicture).sort((a, b) => a.z - b.z);
   return near
     .filter(
@@ -124,7 +126,7 @@ export function seen(people: readonly Somebody[]): Somebody[] {
           return Math.abs(p.x / p.z - q.x / q.z) / ASPECT < half;
         }),
     )
-    .slice(0, 2);
+    .slice(0, most);
 }
 
 export interface Scene {

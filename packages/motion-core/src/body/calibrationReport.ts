@@ -136,6 +136,9 @@ export class CalibrationReader {
   private arms: number[] = [];
   private posture: PostureChoice = 'auto';
 
+  /** `middle`: where across the picture this player belongs; two players have a half each. */
+  constructor(private readonly middle = 0.5) {}
+
   /** Another player: everything is learned again. */
   clear(): void {
     this.state = null;
@@ -260,7 +263,7 @@ export class CalibrationReader {
       const unit = place.unit ?? this.unitInPicture();
       if (unit) {
         const steps = Math.max(0, Math.min(place.roomLeft, place.roomRight) / unit / stepLength);
-        const off = Math.abs(place.x - 0.5) > 0.12;
+        const off = Math.abs(place.x - this.middle) > 0.12;
         const narrow = !seated && steps < 1;
         items.area = item(steps, narrow ? 'warn' : 'ok', narrow ? (off ? 'centre' : 'back') : null);
       }
@@ -298,7 +301,7 @@ export class CalibrationReader {
   private position(x: number | null, asked: boolean): CalibrationItem {
     if (asked) return item(x, 'bad', 'centre');
     if (x === null) return item(null);
-    const off = Math.abs(x - 0.5) > 0.25;
+    const off = Math.abs(x - this.middle) > 0.25;
     return item(x, off ? 'warn' : 'ok', off ? 'centre' : null);
   }
 
