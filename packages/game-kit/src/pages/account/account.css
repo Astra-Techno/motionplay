@@ -1,0 +1,89 @@
+/* The account pages: the settings' calm list (settings.css), with fields, notes and cards. */
+.account-page {
+  font-size: clamp(1rem, 1.5vw, 1.85rem);
+}
+header .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.note {
+  grid-column: 2;
+  max-width: 38em;
+  margin: 0;
+  font-size: 0.85em;
+  line-height: 1.35;
+  opacity: 0.85;
+  text-wrap: pretty;
+}
+.lead {
+  max-width: 38em;
+  margin: 0;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.trouble {
+  max-width: 38em;
+  margin: 0;
+  color: #ffd23f;
+}
+input[type='text'],
+input[type='email'] {
+  min-width: 0;
+  width: min(100%, 17em);
+  padding: 0.4em 0.8em 0.35em;
+  font: inherit;
+  font-size: max(16px, 1em); /* an iPhone zooms into smaller ones */
+  color: var(--ink);
+  background: rgb(8 6 32 / 0.72);
+  border: 2px solid rgb(255 255 255 / 0.4);
+  border-radius: 0.6em;
+  outline: 3px solid transparent;
+  outline-offset: 3px;
+}
+input::placeholder {
+  color: rgb(244 246 255 / 0.6);
+}
+.button {
+  display: inline-flex;
+  gap: 0.5em;
+  align-items: center;
+  padding: 0.4em 1.1em 0.35em;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  background: rgb(255 255 255 / 0.14);
+  border: 0;
+  border-radius: 999px;
+  outline: 3px solid transparent;
+  outline-offset: 3px;
+}
+.button.main {
+  color: #1c0b3d;
+  background: #ffd23f;
+}
+.button.danger {
+  color: #2a0410;
+  background: #ff9aa6;
+}
+.button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+input:focus-visible,
+.button:focus-visible {
+  outline-color: #fff;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+  align-items: center;
+}
+@media (max-height: 32rem) {
+  .account-page {
+    font-size: 0.9rem;
+  }
+}

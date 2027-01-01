@@ -52,6 +52,7 @@ import { nothingFocused, onScreen } from '../composables/remoteFocus';
 import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
 import { nextGame, rotationOf } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
+import { gameNotes, gameOpened, type Controls } from '../account/hooks';
 import { notePlayed } from '../game/recent';
 import { getVoice } from '../input/voice';
 import { stopClips } from '../voice/clip';
@@ -86,6 +87,16 @@ function mountPreview(el: HTMLElement | null): void {
 const keyboard = source === 'keyboard' ? new KeyboardBody(onMove) : null;
 /** Inside the Android app, which tracks the camera itself. */
 const inApp = isNativeApp();
+// Nobody listens to these notes while there are no accounts.
+const openedAt = performance.now();
+gameOpened(entry.id);
+/** A phone is the camera: of this page, or of the TV's app. */
+const controls = (): Controls =>
+  source === 'keyboard'
+    ? 'keyboard'
+    : source === 'phone' || phoneLink.value?.state === 'connected'
+      ? 'phone'
+      : 'camera';
 const phone = usePhoneLink(source === 'phone');
 const phoneLive = phone.live;
 const phoneVideo = phone.video;
@@ -530,6 +541,7 @@ async function startCamera(): Promise<void> {
   }
   phone.watch();
   camera = c;
+  const askedAt = performance.now();
   c.setBattingSide(battingSide);
   applyPlayerLock();
   cameraState.value = 'starting';
@@ -546,9 +558,12 @@ async function startCamera(): Promise<void> {
     if (disposed || camera !== c) return;
     attachVideo(c);
     cameraState.value = 'running';
+    gameNotes.camera(entry.id, controls(), performance.now() - askedAt, null);
   } catch (err) {
     if (disposed || camera !== c) return;
     errorText.value = errorMessage(err);
+    const why = err instanceof WebcamTrackingError ? err.code : 'unknown';
+    gameNotes.camera(entry.id, controls(), performance.now() - askedAt, why);
     if (inApp && err instanceof WebcamTrackingError && err.code === 'no_camera') offerPhone();
     cameraState.value = 'error';
   }
@@ -692,6 +707,9 @@ function showRound(view: typeof round.value): void {
   if (view.phase !== round.value.phase) {
     show.phaseChanged(view.phase, round.value.phase, runtime.score);
     if (view.phase === 'playing' && !show.on) notePlayed(entry.id);
+    const { phase } = round.value;
+    const alone = hint.value === 'no_body';
+    gameNotes.phase(entry.id, view.phase, phase, runtime.score, alone, controls(), diag.value);
   }
   round.value = view;
   score.value = runtime.score;
@@ -997,6 +1015,7 @@ onMounted(async () => {
   }
   if (disposed) return;
   built.value = true;
+  gameNotes.loaded(entry.id, performance.now() - openedAt);
   tellBusy(false);
   void stage.whenDrawn(COVER_MOST_MS).then(() => (covered.value = false));
   timer = setInterval(updateHud, 250);
@@ -1032,6 +1051,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true;
+  gameNotes.left(entry.id, score.value);
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', onBlur);
