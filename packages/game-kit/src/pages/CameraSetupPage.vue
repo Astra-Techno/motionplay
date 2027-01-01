@@ -453,8 +453,8 @@ onBeforeUnmount(() => {
         <template v-if="state === 'failed'">
           <p class="note" data-testid="pair-failed">
             <template v-if="snap?.failure?.code === 'signaling_closed'">
-              MotionPlay’s server does not answer. Check the internet and Wi-Fi of this screen, then
-              try again.
+              The game server does not answer. Check the internet and Wi-Fi of this screen, then try
+              again.
             </template>
             <template v-else-if="snap?.failure?.code === 'no_secure_address'">
               A phone camera can’t open from this page: the game server didn’t send a secure address

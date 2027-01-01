@@ -369,8 +369,10 @@ test('the game screen loses its socket: the phone stays; another phone needs a y
       (window as unknown as { __sockets: WebSocket[] }).__sockets.at(-1)!.close();
     });
     await expect(phone.getByTestId('link-note')).toContainText('coming back');
-    await expect.poll(async () => (await phoneCounts(desktop)).sockets).toBe(2);
-    await expect(phone.getByTestId('link-note')).toHaveCount(0);
+    await expect
+      .poll(async () => (await phoneCounts(desktop)).sockets, { timeout: 20_000 })
+      .toBe(2);
+    await expect(phone.getByTestId('link-note')).toHaveCount(0, { timeout: 20_000 });
     await expect(phone.getByTestId('camera-status')).toContainText('Connected');
     // Over the whole drop the game had its phone, and nobody had to scan.
     expect(

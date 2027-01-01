@@ -7,6 +7,7 @@
 import {
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_TIMEOUT_MS,
+  PROTOCOL_VERSION,
   SIGNALING_PATH,
   encodeMessage,
   parseServerMessage,
@@ -127,7 +128,17 @@ export class SignalingClient implements SignalingChannel {
     socket.onmessage = (ev) => {
       this.lastReceivedAt = this.now();
       const parsed = parseServerMessage(ev.data);
-      if (!parsed.ok) return; // drop malformed frames silently (never echo payloads)
+      if (!parsed.ok) {
+        // The server was updated while this page stayed open: nothing it says can be read here.
+        if (parsed.code === 'version_mismatch')
+          this.emit('message', {
+            v: PROTOCOL_VERSION,
+            type: 'error',
+            code: 'version_mismatch',
+            fatal: true,
+          });
+        return; // drop malformed frames silently (never echo payloads)
+      }
       const msg = parsed.message;
       if (msg.type === 'ping') {
         this.send(msg.nonce === undefined ? { type: 'pong' } : { type: 'pong', nonce: msg.nonce });

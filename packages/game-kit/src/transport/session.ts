@@ -1061,6 +1061,10 @@ const PHONE_SERVER_ERRORS: Partial<Record<ErrorCode, { code: PhoneErrorCode; mes
     code: 'rejected',
     message: 'The game declined this phone.',
   },
+  version_mismatch: {
+    code: 'unknown',
+    message: 'MotionPlay was updated. Scan the QR code on the screen again.',
+  },
 };
 
 function documentVisibility(): VisibilityLike {
@@ -1202,8 +1206,7 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
    */
   function watchHost(): void {
     watchTimer ??= setInterval(() => {
-      if (wasIn && !hostAway && now() - heardAt > LINK_QUIET_CHECK_MS)
-        signaling?.check?.();
+      if (wasIn && !hostAway && now() - heardAt > LINK_QUIET_CHECK_MS) signaling?.check?.();
     }, LINK_QUIET_CHECK_MS / 2);
   }
 

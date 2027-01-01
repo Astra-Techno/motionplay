@@ -78,6 +78,9 @@ describe('SignalingClient', () => {
       data: JSON.stringify({ v: PROTOCOL_VERSION, type: 'peer_left', reason: 'left' }),
     });
     expect(got).toEqual([{ v: PROTOCOL_VERSION, type: 'peer_left', reason: 'left' }]);
+    // A server of another version: said once and plainly, instead of endless silence.
+    socket.onmessage?.({ data: JSON.stringify({ v: PROTOCOL_VERSION + 1, type: 'whatever' }) });
+    expect(got.at(-1)).toMatchObject({ type: 'error', code: 'version_mismatch', fatal: true });
   });
 
   it('answers server pings, heartbeats, and times out a silent socket', () => {

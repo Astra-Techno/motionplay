@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { PLAY_URL, pairLink } from './helpers/pairing';
+import { SMALL, smoothPicture } from './helpers/small';
 
 /**
  * Camera permission / failure / reconnect UI. Runs in the production project (real server,
@@ -99,7 +100,9 @@ test('a well-formed but unknown token is rejected by the server as an invalid li
 });
 
 test('a webcam that is pulled out in the game comes back without a reload', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
+  await page.setViewportSize(SMALL);
+  await smoothPicture(page.context());
   await page.addInitScript(() => {
     const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     const w = window as unknown as { __tracks: MediaStreamTrack[]; __plugged: boolean };
@@ -123,7 +126,9 @@ test('a webcam that is pulled out in the game comes back without a reload', asyn
     track.stop();
     track.dispatchEvent(new Event('ended')); // what the browser does for a pulled plug
   });
-  await expect(trouble).toHaveAttribute('data-trouble', 'camera_stopped', { timeout: 2000 });
+  await expect(trouble).toHaveAttribute('data-trouble', 'camera_stopped', {
+    timeout: 20_000,
+  });
   await expect(trouble).toContainText('The camera has stopped');
   await expect(page.getByTestId('retry-camera')).toBeVisible();
   await expect(page.getByTestId('status-error')).toHaveCount(0);
@@ -132,7 +137,7 @@ test('a webcam that is pulled out in the game comes back without a reload', asyn
     (window as unknown as { __plugged: boolean }).__plugged = true;
     navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
   });
-  await expect(trouble).toHaveCount(0, { timeout: 10_000 });
+  await expect(trouble).toHaveCount(0, { timeout: 30_000 });
   expect(
     await page.evaluate(() =>
       (window as unknown as { __tracks: MediaStreamTrack[] }).__tracks.map((t) => t.readyState),

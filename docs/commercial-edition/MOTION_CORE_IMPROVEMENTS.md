@@ -15,8 +15,9 @@ in a browser. The Android TV and phone app keep their own link (see `docs/androi
 | `resume` | The game screen only | Takes the same room back after its socket dropped | Host page memory |
 | `rejoin` | The paired phone (and its host) | Shows that this is the phone that was here; finds the room under a new token | Phone: page memory and `localStorage`. Host: page memory |
 
-All three are 128-bit random values from the server. None is logged. Protocol version 3: an old page
-that is still open is told to reload.
+All three are 128-bit random values from the server. None is logged. This is protocol version 3: both pages
+and the server have to be of the same version, so after this update open pages must be reloaded once. From
+this version on a page says so itself when the server is of another version.
 
 ### What happens when something drops
 
