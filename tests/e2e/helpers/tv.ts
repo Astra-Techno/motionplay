@@ -27,7 +27,24 @@ export async function tvApp(page: Page, camera: 'runs' | 'fails', party = false)
         MotionPlayNative: {
           addEventListener: (_: string, l: (e: { data: string }) => void) => listeners.push(l),
           postMessage(raw: string) {
-            const { t, on: wanted } = JSON.parse(raw) as { t: string; on?: boolean };
+            const {
+              t,
+              on: wanted,
+              do: what,
+            } = JSON.parse(raw) as { t: string; on?: boolean; do?: string };
+            // As an app without accounts (AccountJson.OFF); nativePart() gives it some.
+            if (t === 'account' && what === 'hello')
+              tell({
+                t: 'account',
+                state: 'ready',
+                on: false,
+                google: false,
+                signedIn: false,
+                install: '',
+                device: { kind: 'other', name: '', os: '' },
+                version: '',
+                remember: true,
+              });
             if (t === 'view' && wanted) {
               const picture = document.createElement('canvas');
               tell({ t: 'view', data: picture.toDataURL('image/jpeg'), mirror: true });

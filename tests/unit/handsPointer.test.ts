@@ -149,6 +149,21 @@ describe('the cursor of a hand in the air', () => {
     replay(right(0.3, 0), 500, { p, from: 1300, player: 'p2', body: () => ({ hint: 'no_body' }) });
     expect(p.now.active).toBe(false);
   });
+
+  it('a page that stood still is no hand that went down and came back', () => {
+    const p = replay(right(0.3, 0), 800);
+    const { since } = p.now;
+    // After half a second without a picture the first look finds the camera not ready yet.
+    replay(right(0.3, 0), 100, { p, from: 1300, body: () => ({ hint: 'no_body' }) });
+    expect(p.now).toMatchObject({ active: true, idle: true });
+    replay(right(0.3, 0), 200, { p, from: 1400 });
+    expect(p.now).toMatchObject({ active: true, idle: false, since });
+  });
+  it('a hand that came up just before the page stood still was not held up yet', () => {
+    const p = replay(right(0.3, 0), 50);
+    replay(right(0.3, 0), 50, { p, from: 900 });
+    expect(p.now.active).toBe(false);
+  });
 });
 
 describe('arms crossed for a pause', () => {

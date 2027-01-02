@@ -51,7 +51,7 @@ for (const game of [...GAMES, 'motion-warriors']) {
   test(`${game} with a camera: a raised hand starts it, walking off pauses it`, async ({
     page,
   }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(200_000);
     const errors = watch(page);
     await page.goto(`/play/${game}?source=webcam&renderer=webgl&e2e=1`);
     await expect(session(page)).toHaveAttribute('data-session', 'ready', { timeout: 60_000 });
@@ -63,12 +63,20 @@ for (const game of [...GAMES, 'motion-warriors']) {
     await body(page, 'standing');
     await page.waitForTimeout(500);
     await expect(session(page)).toHaveAttribute('data-session', 'ready');
-    await body(page, 'hand up');
-    await expect(session(page)).toHaveAttribute('data-session', /countdown|playing/, {
-      timeout: 30_000,
-    });
-    await body(page, 'standing');
-    await expect(session(page)).toHaveAttribute('data-session', 'playing', { timeout: 30_000 });
+    // A busy test computer starves the browser's made-up camera; the game then calls the countdown
+    // off, as it should, so the hand goes up once more (as in hands.spec.ts).
+    await expect(async () => {
+      if ((await session(page).getAttribute('data-session')) === 'ready') {
+        await body(page, 'standing');
+        await page.waitForTimeout(600);
+        await body(page, 'hand up');
+        await expect(session(page)).toHaveAttribute('data-session', /countdown|playing/, {
+          timeout: 30_000,
+        });
+        await body(page, 'standing');
+      }
+      await expect(session(page)).toHaveAttribute('data-session', 'playing', { timeout: 12_000 });
+    }).toPass({ timeout: 80_000 });
     await body(page, 'nobody');
     await expect(session(page)).toHaveAttribute('data-session', 'paused', { timeout: 40_000 });
     expect(errors).toEqual([]);

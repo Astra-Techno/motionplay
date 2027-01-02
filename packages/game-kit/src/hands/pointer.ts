@@ -75,6 +75,11 @@ interface Seen {
 /** A hand counts once it was held up this long, and one that is gone may come back this fast. */
 const APPEAR_MS = 160;
 const BRIDGE_MS = 160;
+/**
+ * A page that stood still for a moment has not looked either: a hand is neither gone nor held up
+ * through that time. Otherwise a stutter would be "down and up again", and choose a second time.
+ */
+const LONGEST_LOOK_MS = 80;
 /** The other hand takes over only when this one has been down for a moment. */
 const SWITCH_MS = 450;
 /** The player has a favourite hand, and only the other one is up: a little longer. */
@@ -130,6 +135,9 @@ export class HandPointer {
   private player: string | null = null;
   private view: PointerView = NOWHERE;
   private since = 0;
+  /** The time in which the page looked; never more than a short step with one picture. */
+  private looked = 0;
+  private lookedAt: number | null = null;
   private readonly filter = new OneEuroFilter2D(CURSOR_FILTER);
   private lastRead = '';
   /** Slowly learned, so that the box does not swing with a nod or a turn. */
@@ -150,12 +158,16 @@ export class HandPointer {
   }
 
   update(s: PointerSample): PointerView {
+    const step = this.lookedAt === null ? 0 : s.nowMs - this.lookedAt;
+    this.lookedAt = s.nowMs;
+    this.looked += Math.max(0, Math.min(LONGEST_LOOK_MS, step));
+    const now = this.looked;
     if (s.playerId !== this.player) {
       this.player = s.playerId;
       this.reset();
     }
     const j = s.sure && s.body.hint === 'ok' ? s.body.joints : null;
-    if (!j || !j.leftShoulder.visible || !j.rightShoulder.visible) return this.lose(s.nowMs, false);
+    if (!j || !j.leftShoulder.visible || !j.rightShoulder.visible) return this.lose(now, false);
     const cx = (j.leftShoulder.x + j.rightShoulder.x) / 2;
     const cy = (j.leftShoulder.y + j.rightShoulder.y) / 2;
     const unit = (p: Point): Point => ({ x: (p.x - cx) / PX, y: (p.y - cy) / PX });
@@ -173,7 +185,7 @@ export class HandPointer {
       const elbow = side === 'left' ? j.leftElbow : j.rightElbow;
       const track = this.tracks[side];
       if (!at) {
-        if (s.nowMs - track.upAt > BRIDGE_MS) this.tracks[side] = fresh();
+        if (now - track.upAt > BRIDGE_MS) this.tracks[side] = fresh();
         continue;
       }
       const box = handBox(side, reach);
@@ -183,10 +195,10 @@ export class HandPointer {
       const hangs = elbow.visible && (elbow.y - cy) / PX - at.y < (was ? -0.1 : 0.05);
       const raised = s.body.raised === side || (nose !== null && at.y < nose.y - 0.1);
       const up = !low && !hangs && !raised;
-      if (up && !was) track.upSince ??= s.nowMs;
+      if (up && !was) track.upSince ??= now;
       if (!up) track.upSince = null;
-      track.up = up && s.nowMs - (track.upSince ?? s.nowMs) >= (was ? 0 : APPEAR_MS);
-      if (track.up) track.upAt = s.nowMs;
+      track.up = up && now - (track.upSince ?? now) >= (was ? 0 : APPEAR_MS);
+      if (track.up) track.upAt = now;
       const together =
         left !== null &&
         right !== null &&
@@ -196,8 +208,8 @@ export class HandPointer {
     }
 
     const before = this.hand;
-    const hand = this.pick(s.hand, s.nowMs);
-    if (!hand) return this.lose(s.nowMs);
+    const hand = this.pick(s.hand, now);
+    if (!hand) return this.lose(now);
     this.hand = hand;
     const track = this.tracks[this.hand];
     if (this.hand !== before || !this.view.active) {

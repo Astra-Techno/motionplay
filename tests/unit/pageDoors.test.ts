@@ -38,12 +38,31 @@ async function go(path: string): Promise<string> {
   return here();
 }
 
+/** AccountJson.OFF */
+const NO_ACCOUNTS = {
+  t: 'account',
+  state: 'ready',
+  on: false,
+  google: false,
+  signedIn: false,
+  install: '',
+  device: { kind: 'other', name: '', os: '' },
+  version: '',
+  remember: true,
+};
+const listeners: ((e: { data: string }) => void)[] = [];
+
 beforeAll(async () => {
   window.matchMedia ??= (() => ({ matches: false, addEventListener() {} })) as never;
   // The Android app, which has one camera and no accounts here.
   (window as unknown as Record<string, unknown>)['MotionPlayNative'] = {
-    postMessage: (m: string) => sent.push(JSON.parse(m) as Record<string, unknown>),
-    addEventListener: () => undefined,
+    postMessage(raw: string) {
+      const m = JSON.parse(raw) as Record<string, unknown>;
+      sent.push(m);
+      if (m['t'] === 'account' && m['do'] === 'hello')
+        for (const l of listeners) l({ data: JSON.stringify(NO_ACCOUNTS) });
+    },
+    addEventListener: (_: string, l: (e: { data: string }) => void) => listeners.push(l),
   };
   document.body.innerHTML = '<div id="app"></div>';
   const app = await import('../../packages/game-kit/src/app');
