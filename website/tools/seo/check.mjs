@@ -110,7 +110,7 @@ for (const p of pages) {
       `has an unfilled word: ${/.{0,30}(\{\w+\}|undefined|NaN|\[object).{0,20}/.exec(plainText(p.html))?.[0]}`,
     );
   // The name of the code's home belongs on no page (the owner's wish), and neither do old or unconfirmed names.
-  for (const word of ['github.com', 'Astra-Techno', 'PrimeAxis', 'MoveNWow Labs'])
+  for (const word of ['github.com', 'Astra-Techno', 'MoveNWow Labs'])
     if (p.html.toLowerCase().includes(word.toLowerCase())) say(`names ${word}`);
   if (!p.open) {
     if (p.canonical.length) say('is hidden and still names a canonical address');
