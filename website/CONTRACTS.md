@@ -233,11 +233,13 @@ While working: `php -S 127.0.0.1:8090 -t website/server/public website/server/de
 The front end looks each one up by name (`src/media.ts`) and shows the game's cover while it is
 missing, so they can come one by one. Pictures are WebP (quality about 80) in two widths: `name.webp`
 and `name-800.webp`. Films are MP4 (H.264, yuv420p, faststart, no sound), with a poster of the same
-name. No text, logo or name laid over any of them: the page writes its own words in two languages.
+name. No text, logo or name laid over any of them, except in `share/`: the page writes its own words in two languages.
 
 | Name                                                                                                                       | Size                                                        | For                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `skybound`, `cricket`, `wall-volley`, `brain-jump`, `dance-twin`, `dance-studio` (`.mp4`, `.webp`, `-800.webp`)            | 1280x720, 10 to 15 s, up to 2.5 MB; poster 1600x900         | home, experiences, industry pages                                                                    |
+| `ring-rivals`, `motion-warriors` (`.mp4`, `.webp`, `-800.webp`) | 1280x720, 10 to 15 s, up to 2.5 MB; poster 1600x900 | their pages, home, experiences |
+| `ring-rivals-duck`, `ring-rivals-power`, `motion-warriors-dodge`, `motion-warriors-plasma` (`.webp`, `-800.webp`) | 1600x900 | pictures from the two games for their pages |
 | `hero.mp4`, `hero.webp`                                                                                                    | 1920x1080, 12 to 18 s that loops without a jump, up to 5 MB | home, first screen: the technology in use. The left 45 % is calm, words stand there                  |
 | `hero-tall.mp4`, `hero-tall.webp`                                                                                          | 900x1200, the same film cut for phones, up to 2.5 MB        | home on a phone; the lower half is calm                                                              |
 | `tracking.mp4`, `tracking.webp`                                                                                            | 1280x720, 8 to 12 s                                         | home and technology: a player from behind or the side and the points and lines that the tracker sees |
@@ -251,6 +253,7 @@ name. No text, logo or name laid over any of them: the page writes its own words
 | `step-camera`, `step-points`, `step-gesture` (`.webp`, `-800.webp`)                                                        | 1000x1250                                                   | technology page, the steps from camera to game                                                       |
 | `technology.mp4`, `technology.webp`                                                                                        | 1920x960, 3 to 10 s                                         | technology page, first screen: player, points and game side by side, called an illustration there    |
 | `share.jpg`, `share-<solution id>.jpg`                                                                                     | 1200x630, up to 300 KB                                      | link previews, without any name on them                                                              |
+| `share/<page>-<en or ta>.jpg` | 1200x630, up to 300 KB | link previews with the page's name, one for each page and language, by `tools/media/share.mjs`; `<page>` is the English address with `--` for a slash, `home` for the front page |
 
 Every `scene-*`, `config-*`, `business` and rendered part of `hero` is a **concept picture**; the
 page says so beside it ("Concept picture, not a real installation"). People in them are rendered,

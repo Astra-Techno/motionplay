@@ -25,6 +25,10 @@
       "seconds": 15.6,
       "online": "2027-01-02T00:07:00+05:30"
     },
+    "motion-warriors": {
+      "seconds": 12.3,
+      "online": "2027-01-02T12:00:00+05:30"
+    },
     "paint-celebration": {
       "seconds": 12,
       "online": "2027-01-02T00:07:00+05:30"
@@ -48,6 +52,10 @@
     "paint-world": {
       "seconds": 23.2,
       "online": "2027-01-02T00:07:00+05:30"
+    },
+    "ring-rivals": {
+      "seconds": 13.1,
+      "online": "2027-01-02T12:00:00+05:30"
     },
     "skybound": {
       "seconds": 10.4,

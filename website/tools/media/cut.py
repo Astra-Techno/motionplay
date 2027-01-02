@@ -1,10 +1,10 @@
 """Cuts the raw pictures into the website's films and pictures (sizes and names: CONTRACTS.md, 5).
 
-    python cut.py film   <name> <folder> <first> <count> [poster]     1280x720 film, poster, small poster
+    python cut.py film   <name> <folder> <first> <count> [poster] [x y [zoom]]     1280x720 film, poster, small poster
     python cut.py hero   <folder>                                     hero and hero-tall
     python cut.py reel   <folder> [<folder> ...]                      hero.mp4 and hero-tall.mp4 out of several scenes
     python cut.py first  <picture>                                    hero.webp and hero-tall.webp
-    python cut.py still  <name> <picture>                             name.webp and name-800.webp
+    python cut.py still  <name> <picture> [x y zoom]                  name.webp and name-800.webp; with a cut 1600x900
     python cut.py answer <name> <folder> [poster]                 a film in its own size, two pictures side by side
     python cut.py share  <name> <picture> [x y]                       1200x630, x y: middle of the cut
 Films loop: the last pictures melt into the first ones."""
@@ -21,9 +21,9 @@ MEDIA = Path(__file__).resolve().parents[2] / 'media'
 FPS = int(os.environ.get('FPS', 30))
 
 
-def fit(im, w, h, cx=0.5, cy=0.5):
-    """The largest cut of that shape round (cx, cy), then sized."""
-    k = min(im.width / w, im.height / h)
+def fit(im, w, h, cx=0.5, cy=0.5, zoom=1.0):
+    """The largest cut of that shape round (cx, cy), or a closer one, then sized."""
+    k = min(im.width / w, im.height / h) / zoom
     cw, ch = w * k, h * k
     x = min(max(im.width * cx - cw / 2, 0), im.width - cw)
     y = min(max(im.height * cy - ch / 2, 0), im.height - ch)
@@ -88,18 +88,18 @@ def pictures(folder):
     return sorted(p for p in Path(folder).iterdir() if p.stem.isdigit())
 
 
-def film(name, folder, first, count, poster=None, cx=0.5, cy=0.5, melt=18):
+def film(name, folder, first, count, poster=None, cx=0.5, cy=0.5, zoom=1.0, melt=18):
     files = pictures(folder)
-    encode(looped(files[first : first + count + melt], melt, lambda im: fit(im, 1280, 720, cx, cy)), MEDIA / f'{name}.mp4', 1280, 720, 2.4e6)
+    encode(looped(files[first : first + count + melt], melt, lambda im: fit(im, 1280, 720, cx, cy, zoom)), MEDIA / f'{name}.mp4', 1280, 720, 2.4e6)
     im = Image.open(files[poster if poster is not None else first + count // 2])
-    still(name, im, (1600, 900), cx, cy)
+    still(name, im, (1600, 900), cx, cy, zoom)
 
 
-def still(name, im, size=None, cx=0.5, cy=0.5):
+def still(name, im, size=None, cx=0.5, cy=0.5, zoom=1.0):
     im = im if isinstance(im, Image.Image) else Image.open(im)
     w, h = size or im.size
-    webp(fit(im, w, h, cx, cy), MEDIA / f'{name}.webp', 88, 330_000)
-    webp(fit(im, 800, round(800 * h / w), cx, cy), MEDIA / f'{name}-800.webp', 84, 90_000)
+    webp(fit(im, w, h, cx, cy, zoom), MEDIA / f'{name}.webp', 88, 330_000)
+    webp(fit(im, 800, round(800 * h / w), cx, cy, zoom), MEDIA / f'{name}-800.webp', 84, 90_000)
 
 
 WIDE = lambda im: im.convert('RGB').crop((0, 0, 1920, 1080))  # noqa: E731
@@ -176,7 +176,7 @@ if __name__ == '__main__':
     MEDIA.mkdir(exist_ok=True)
     what, *a = sys.argv[1:]
     if what == 'film':
-        film(a[0], a[1], int(a[2]), int(a[3]), int(a[4]) if len(a) > 4 else None, *(float(q) for q in a[5:7]))
+        film(a[0], a[1], int(a[2]), int(a[3]), int(a[4]) if len(a) > 4 else None, *(float(q) for q in a[5:8]))
     elif what == 'hero':
         hero(a[0], poster=int(a[1]) if len(a) > 1 else None)
     elif what == 'reel':
@@ -184,7 +184,8 @@ if __name__ == '__main__':
     elif what == 'first':
         first(a[0])
     elif what == 'still':
-        still(a[0], a[1], (1600, 1200) if a[0].startswith('config') else (2000, 1250) if a[0].startswith(('scene', 'business')) else None)
+        cut = [float(q) for q in a[2:5]]
+        still(a[0], a[1], (1600, 900) if cut else (1600, 1200) if a[0].startswith('config') else (2000, 1250) if a[0].startswith(('scene', 'business')) else None, *cut)
     elif what == 'answer':
         answer(a[0], a[1], *(int(q) for q in a[2:3]))
     elif what == 'share':

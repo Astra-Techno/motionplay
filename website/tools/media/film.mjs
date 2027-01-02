@@ -6,7 +6,8 @@
 //
 // The games are not changed: only what this browser loads for boards and shirts is. cut.mjs makes
 // the films from the raw pictures. Needs Playwright's Chromium.
-// Options by environment: W, H (picture), FPS, SECONDS, SKIP, FRAMES, OUT, NAMES=1 keeps the boards.
+// Options by environment: W, H (picture), FPS, SECONDS, SKIP, FRAMES, OUT, NAMES=1 keeps the boards, SEED (a number)
+// gives the same round again.
 import { chromium } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
@@ -125,7 +126,191 @@ const games = {
       }
     },
   },
+  // Keys as in docs/ring-rivals.md: arrows for getting out of the way, F punches, K kicks.
+  'ring-rivals': {
+    skip: 1,
+    seconds: 40,
+    every: every(1 / 30),
+    ready: (page) =>
+      page.evaluate(async (rival) => {
+        (await import('/src/games/ring-rivals/hud.ts')).hud.rival = rival;
+      }, env.RIVAL ?? 'volt'),
+    async play(page, i, memory) {
+      const h = await read(page, '/src/games/ring-rivals/hud.ts');
+      const now = i / fps;
+      if (h.phase !== memory.phase) {
+        // A second blow that follows at once glows for a shorter time.
+        memory.windup = memory.phase === 'strike' ? 0.6 : 0.95;
+        memory.phase = h.phase;
+        memory.since = now;
+      }
+      const age = now - memory.since;
+      const press = async (k, name) => {
+        await key(page, k);
+        memory.moves.push([i, name]);
+      };
+      // Down just before the glove comes, and up again when it has gone past.
+      if (h.phase === 'windup' && h.cue && !memory.held && age > memory.windup) {
+        memory.side = memory.side === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
+        memory.held = { duck: 'ArrowDown', dodge: memory.side, jump: 'ArrowUp' }[h.cue];
+        memory.until = now + 0.95;
+        await page.keyboard.down(memory.held);
+        memory.moves.push([i, h.cue]);
+      }
+      if (memory.held && now >= memory.until) {
+        await page.keyboard.up(memory.held);
+        memory.held = null;
+      }
+      // While it is off balance: a row of punches.
+      if (h.phase === 'open' && !memory.held && now >= (memory.next ?? 0) && age < 1.55) {
+        await press('f', 'punch');
+        memory.next = now + 0.36;
+      }
+    },
+  },
+  // A guard is a pose that is held, and the keyboard has none: so a made-up player's points go through the game's own
+  // recognition of gestures (`gestures.ts`, as in its tests), and the other moves come as the moves that the kit sends.
+  'motion-warriors': {
+    source: 'webcam',
+    skip: 0,
+    seconds: 45,
+    every: every(1 / 30),
+    before: (page) => page.addInitScript(phoneThatSeesNobody),
+    async ready(page) {
+      await page.evaluate(
+        async ({ you, rival, arena, level }) => {
+          const { ui } = await import('/src/games/motion-warriors/ui.ts');
+          ui.onAction({ type: 'mode', mode: 'quick' });
+          ui.onAction({ type: 'fighter', id: you });
+          ui.rivalFighter = rival;
+          ui.onAction({ type: 'arena', id: arena });
+          ui.onAction({ type: 'difficulty', difficulty: level });
+          ui.onAction({ type: 'begin-fight' });
+        },
+        {
+          you: env.YOU ?? 'agni',
+          rival: env.RIVAL ?? 'cyber',
+          arena: env.ARENA ?? 'temple',
+          level: env.LEVEL ?? 'normal',
+        },
+      );
+      await stand(page, 'idle');
+    },
+    async start(page, step) {
+      await stand(page, 'idle', { raised: 'right' });
+      for (let i = 0; i < 40; i++) await step(50);
+      await stand(page, 'idle');
+    },
+    async play(page, i, memory) {
+      const now = i / fps;
+      const { cue, match, p } = await page.evaluate(async () => {
+        const { ui } = await import('/src/games/motion-warriors/ui.ts');
+        return { cue: ui.cue, match: ui.match?.phase, p: { ...ui.match?.player } };
+      });
+      if (match !== 'fighting') return;
+      const move = async (m, name) => {
+        await page.evaluate((m) => window.__mpBody.move(m), m);
+        memory.moves.push([i, name]);
+      };
+      if (memory.pose && now >= memory.until) {
+        memory.pose = null;
+        await stand(page, 'idle');
+        memory.next = now + 0.15;
+      }
+      const warned = cue === 'BLOCK!' || cue === 'DUCK!';
+      if (warned && !memory.warned) {
+        memory.n = (memory.n ?? 0) + 1;
+        if (cue === 'DUCK!') memory.answer = [now + 0.35, { type: 'duck' }, 'duck'];
+        else if (memory.n % 2) {
+          memory.pose = 'guard';
+          memory.until = now + 1.1;
+          await stand(page, 'guard');
+          memory.moves.push([i, 'guard']);
+        } else
+          memory.answer = [
+            now + 0.12,
+            { type: 'dodge', side: memory.n % 4 ? 'left' : 'right' },
+            'dodge',
+          ];
+      }
+      memory.warned = warned;
+      if (memory.answer && now >= memory.answer[0]) {
+        await move(memory.answer[1], memory.answer[2]);
+        memory.answer = null;
+        memory.next = now + 0.7;
+      }
+      if (memory.pose || memory.answer || warned || now < (memory.next ?? 0)) return;
+      if (p.special >= 50) {
+        await move({ type: 'kick', leg: 'right' }, 'power');
+        memory.next = now + 1.6;
+      } else if ((memory.row = (memory.row ?? 0) + 1) % 5 === 0) {
+        memory.pose = 'charge';
+        memory.until = now + 1.3;
+        await stand(page, 'charge');
+        memory.moves.push([i, 'charge']);
+      } else {
+        memory.hand = memory.hand === 'left' ? 'right' : 'left';
+        await move({ type: 'punch', hand: memory.hand, direction: 'forward' }, 'punch');
+        memory.next = now + 0.55;
+      }
+    },
+  },
 };
+
+/** Motion Warriors' made-up player: where the joints are in the game's picture of 1280 x 720. */
+const stand = (page, pose, more = {}) =>
+  page.evaluate(
+    async ([pose, more]) => {
+      const { makeFrame, FIXTURE_POSES } = await import('/src/games/motion-warriors/fixtures.ts');
+      const { joints, arms, bothRaised } = makeFrame(FIXTURE_POSES[pose]);
+      const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, visible: true });
+      const seen = (x, y) => ({ x, y, visible: true });
+      const own = {
+        leftElbow: mid(joints.leftShoulder, joints.leftWrist),
+        rightElbow: mid(joints.rightShoulder, joints.rightWrist),
+        leftKnee: seen(580, 580),
+        rightKnee: seen(700, 580),
+        leftAnkle: seen(580, 690),
+        rightAnkle: seen(700, 690),
+        ...joints,
+      };
+      window.__mpBody.setBody({
+        hint: 'ok',
+        readyProgress: 1,
+        raised: null,
+        confidence: 0.95,
+        joints: own,
+        arms,
+        bothRaised,
+        ...more,
+      });
+    },
+    [pose, more],
+  );
+
+/** Stands in for the phone as the camera: it runs and sees nobody. Runs inside the page. */
+function phoneThatSeesNobody() {
+  const listeners = [];
+  const tell = (m) => listeners.forEach((listen) => listen({ data: JSON.stringify(m) }));
+  let on = false;
+  let seq = 0;
+  setInterval(() => {
+    const cap = performance.timeOrigin + performance.now();
+    if (on) tell({ t: 'pose', seq: ++seq, cap, ms: 20, w: 640, h: 480, p: [] });
+  }, 50);
+  window.MotionPlayNative = {
+    addEventListener: (_, listen) => listeners.push(listen),
+    postMessage(raw) {
+      const { t } = JSON.parse(raw);
+      if (t === 'linkState') tell({ t: 'link', state: 'connected', phone: 'Phone' });
+      if (t === 'stop') on = false;
+      if (t === 'start') {
+        on = true;
+        tell({ t: 'status', state: 'running', code: '' });
+      }
+    },
+  };
+}
 
 const wanted = process.argv.slice(2).filter((n) => n in games);
 const browser = await chromium.launch({
@@ -165,6 +350,13 @@ for (const name of wanted) {
   const cdp = await page.context().newCDPSession(page);
   await page.addInitScript(clock);
   await withoutName(page);
+  // The same chances each time: a take that was found in small pictures can be filmed again in large ones.
+  if (env.SEED)
+    await page.route(/\/pages\/GamePage\.vue/, async (route) => {
+      const answer = await route.fetch();
+      const body = (await answer.text()).replace('seed: Date.now()', `seed: ${Number(env.SEED)}`);
+      return route.fulfill({ response: answer, body });
+    });
   if (g.show)
     await page.addInitScript(() =>
       localStorage.setItem(
@@ -173,7 +365,9 @@ for (const name of wanted) {
       ),
     );
   await g.before?.(page);
-  await page.goto(`${base}/play/${name}?source=keyboard&renderer=webgl&graphics=full&e2e=1`);
+  await page.goto(
+    `${base}/play/${name}?source=${g.source ?? 'keyboard'}&renderer=webgl&graphics=full&e2e=1`,
+  );
   await page.waitForFunction(() => '__mpBody' in window, null, { timeout: 300_000 });
   await g.ready?.(page);
   await page.waitForTimeout(3000);
@@ -182,7 +376,8 @@ for (const name of wanted) {
   const step = (ms) => page.evaluate((ms) => window.__film.step(ms), ms);
   if (!g.show) {
     await step(40);
-    await key(page, 'Enter');
+    if (g.start) await g.start(page, step);
+    else await key(page, 'Enter');
     for (let i = 0; i < 200; i++) {
       await step(50);
       if ((await page.evaluate(() => window.__mpBody.session.phase)) === 'playing') break;
