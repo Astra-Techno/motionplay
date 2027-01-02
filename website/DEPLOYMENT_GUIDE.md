@@ -88,8 +88,9 @@ Good to know:
   replace the hosting's own backup.
 - If a step fails, the run on GitHub turns red and the copy is there. MySQL cannot take half a step back by itself:
   look at the hosting's error log before you start it again.
-- It builds with `site.config.ts`. Settings changed in the dashboard reach titles and link previews only when they
-  are written there too.
+- It builds with `site.config.ts`. A name or colour changed in the dashboard reaches the finished pages only when it is written
+  there too. Titles and descriptions from the dashboard ("Search") are put into the new pages at the end of the upload by
+  themselves. If that fails, the run shows a warning: press "Publish again" there.
 - To stop it, delete the variable `HOSTING_FTP_HOST`. To go back, revert the change on `main`.
 
 ## Go back

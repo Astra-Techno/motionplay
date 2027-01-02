@@ -133,8 +133,9 @@ The page shows the reference, and offers WhatsApp with the reference in the text
 
 The build bakes `site.config.ts` into the pages. After a page is shown, it asks
 `GET /api/settings` once per visit and lays the answer over the baked values, so a change in the
-admin shows without a new build. Titles and search descriptions change with the next build:
-`node tools/build.mjs --settings settings.json` takes a file that the admin can export.
+admin shows without a new build. Names and colours in the finished pages change with the next build:
+`node tools/build.mjs --settings settings.json` takes a file that the admin can export. Titles and descriptions of single
+pages are published from the dashboard ("Search") into the finished pages themselves (docs/website-discovery/SEO_ADMIN.md).
 
 The answer has the same shape as `SiteSettings` in `src/settings.ts`, every part optional, with only
 public values:
@@ -159,6 +160,10 @@ public values:
   "seo": { "title": { "en": "", "ta": "" }, "about": { "en": "", "ta": "" }, "google": "" }
 }
 ```
+
+`seo.pages` is in the answer only when the owner has published something for single pages, by address, with only what differs:
+`{"/ta/faq/": {"title": "", "about": "", "image": "/assets/....jpg", "hidden": true}}`. The finished pages hold the same; the browser
+uses it on the way from one page to the next. `hidden`: not to be found by searching. It is not in the exported file.
 
 `whatsapp` is digits with the country code. `logo` is an address on the same site (SVG or PNG), or
 null for the drawn mark. An empty text means "not set" and leaves the baked value. If the server
@@ -214,6 +219,7 @@ GET  /api/top10?week=3&how=moves                                     200 [ {"nam
 | ----------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `/`, `/solutions/...`, `/experiences/...`, `/technology/`, `/business/...`, `/about/` ... | prerendered pages; Tamil under `/ta/`               |
 | `/api/...`                                                                                | the server, `Cache-Control: no-store`               |
+| any other ordinary address at which nothing lies | `lost.php`: a redirect from the dashboard, else `404.html` with status 404 |
 | `/account/`                                                                               | the customer's account; `noindex`, links to it only while accounts are on |
 | `/account/delete/`                                                                        | deleting an account without the app; can be found by search engines |
 | `/admin/`                                                                                 | the dashboard, `noindex`, no link to it on the site |
