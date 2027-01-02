@@ -27,7 +27,8 @@ One unit test is skipped on purpose: it does not check, it writes the tables of 
 | Run | Where | Commit | Result |
 | --- | --- | --- | --- |
 | Unit and integration | this computer, by hand | `5de317a`, before this report | **3,012 passed, 0 failed, 1 skipped**, in 1 min 48 s |
-| The same, with the tests added for this report | this computer, while another job kept all four cores busy | this branch | 3,101 passed, 1 skipped, **6 ran into the time limit of 5 seconds**. Their five files, run alone afterwards: all passed |
+| The same, with the program changes and tests of this report | this computer | `fb293d5` | 3,103 passed, 1 skipped, 2 failed: both were the check of the links, because two documents were not written yet. With them it passes (89 of 89) |
+| The same again | this computer, while another job kept it at four to five times its load | `a27b955` | **Not clean:** 19, then 6 long tests ran into their time limit, a different set each time. No other kind of failure. The eight files of the first set passed when run alone; `ringRivalsGame.test.ts` ("is won by ducking and punching") still missed its 5 seconds alone, by 0.2 s and by 3.2 s, as long as the other job ran. **To do: one more full run on a quiet computer, or GitHub's run of this commit** |
 | Java, those that need no Android | this computer, with a compiler and small stand-ins for Android's classes | the same | **169 of 169 passed** (18 of 20 files) |
 | Java, all | GitHub, "Commercial test app" | `5de317a` | built and passed |
 | Lint, types, unit | GitHub, "Checks" | `5de317a` | passed (3,012 and 1 skipped) |
