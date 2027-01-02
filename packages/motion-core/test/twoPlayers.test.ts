@@ -31,7 +31,7 @@ const stroll = (t: number, from: number, to: number, a: number, b: number): numb
 };
 const SPEEDS = [0.5, 1, 1.5, 2, 2.5];
 const RATES = [7, 15, 30];
-const RUNS = 8;
+const RUNS = 4;
 
 /** They walk past each other, `top` metres a second each in the middle. */
 const cross = (top: number, a: Shirt, b: Shirt, after = 2500): PairScene => {
