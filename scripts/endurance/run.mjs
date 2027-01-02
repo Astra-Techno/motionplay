@@ -232,6 +232,7 @@ async function play(timeout = 60_000) {
   }
   return phase('playing', 1000); // says that it is stuck, and where
 }
+const round = () => game.evaluate(() => document.querySelector('.playground')?.dataset['session']);
 const move = async (ms) => {
   for (const end = Date.now() + ms; Date.now() < end;) {
     await crowd({ player: { does: pick(['jump', 'squat', 'punch', 'hand', 'stand']) } });
@@ -344,6 +345,12 @@ const scenarios = {
     await phase('paused', 30_000);
     await standsStill('while nobody was there');
     await crowd({ player: { x: 0.5, does: 'stand' } });
+    // With others about it may be somebody else who stands there now: then a hand is asked for.
+    for (let i = 0; i < 12 && /paused/.test((await round()) ?? ''); i++) {
+      await sleep(1000);
+      if (i > 7) await crowd({ player: { does: i % 2 ? 'hand' : 'stand' } });
+    }
+    await crowd({ player: { does: 'stand' } });
     // A short round may be over by then.
     if (!(await phase('playing|countdown|finished', 40_000))) return clear();
     await order({ do: 'change_player' });

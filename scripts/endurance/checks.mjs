@@ -14,26 +14,29 @@ export async function watchClock(context, venue) {
       if (was.bad.length < 20) was.bad.push(what);
     };
     let desk = null;
+    let clock = null;
     setInterval(async () => {
       if (!document.querySelector('.playground')) return;
       try {
         desk ??= (await import(`${venue}/controller.ts`)).desk();
+        clock ??= (await import(`${venue}/playClock.ts`)).studioClock();
       } catch {
         return; // the page is on its way out
       }
       const s = desk.session();
       const at = Date.now();
-      if (!s) was.id = null;
+      // The clock itself: what the desk shows of it comes a second later, or more on a busy computer.
+      if (!s || clock.owner !== s.id) was.id = null;
       else {
+        const ms = Math.round(clock.clock.playedMs);
         if (was.id === s.id) {
-          const more = s.playedMs - was.ms;
+          const more = ms - was.ms;
           // Up to two seconds can be lost with the page; they are the player's.
-          if (more < (was.fresh ? -2100 : 0))
-            bad(`paid time went back: ${was.ms} -> ${s.playedMs} ms`);
+          if (more < (was.fresh ? -2100 : 0)) bad(`paid time went back: ${was.ms} -> ${ms} ms`);
           if (more > at - was.at + 1500)
             bad(`${more} ms were counted in ${at - was.at} ms of real time`);
         }
-        Object.assign(was, { id: s.id, ms: s.playedMs, at, fresh: false });
+        Object.assign(was, { id: s.id, ms, at, fresh: false });
       }
       keep();
     }, 1000);
