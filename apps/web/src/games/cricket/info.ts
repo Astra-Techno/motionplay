@@ -4,6 +4,7 @@ import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Six Ball Challenge',
   category: 'gaming',
+  shelves: ['quick', 'sports'],
   // True everywhere, also in a hall where no bat is allowed; the game's own title says more.
   description:
     'Cricket in your room: empty hands are enough. Swing as the ring closes on the ball.',

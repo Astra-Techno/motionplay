@@ -130,7 +130,7 @@ watch(
   white-space: nowrap;
   background: rgb(8 6 32 / 0.62);
   border-radius: 999px;
-  outline: 3px solid transparent;
+  outline: var(--ring, 3px) solid transparent;
   outline-offset: 3px;
 }
 .who {
@@ -179,7 +179,7 @@ watch(
   background: rgb(255 255 255 / 0.16);
   border: 0;
   border-radius: 999px;
-  outline: 3px solid transparent;
+  outline: var(--ring, 3px) solid transparent;
   outline-offset: 2px;
 }
 .chip:focus-visible,

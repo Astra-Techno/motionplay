@@ -5,6 +5,7 @@
  */
 import { clearTally } from '../exhibition/tally';
 import type { GameEntry } from '../game/types';
+import { profiles } from '../profiles/store';
 import { forgetGoals } from '../progress/store';
 import { clearBoards } from '../venue/boards';
 import { forgetMoments } from '../venue/moments';
@@ -40,6 +41,7 @@ const remove = (key: string): void => {
 
 /** Everybody, in every game, on the boards, their goals, and the day's numbers. */
 export async function forgetPlayers(games: readonly WithPlayers[]): Promise<void> {
+  profiles.forget();
   clearTally();
   clearBoards();
   forgetMoments();

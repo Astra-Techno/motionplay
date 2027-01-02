@@ -30,7 +30,7 @@ import {
   settingsKey,
   change,
 } from '../../apps/web/src/games/brain-jump/hud';
-import { Lesson, least } from '../../apps/web/src/games/brain-jump/lesson';
+import { Lesson, least, longLook } from '../../apps/web/src/games/brain-jump/lesson';
 import { corners } from '../../apps/web/src/games/brain-jump/paint';
 
 const q = (id: string) => questions.find((x) => x.id === id)!;
@@ -70,6 +70,8 @@ describe('puzzles and what stood where', () => {
     };
     expect(shownFor(false)).toBeCloseTo(least.look, 0);
     expect(shownFor(true)).toBeCloseTo(least.look * 1.5, 0);
+    expect(longLook({ slower: false, longerWindows: true })).toBe(true);
+    expect(longLook({ slower: false, longerWindows: false })).toBe(false);
   });
 
   it('draws the new shapes inside their slate', () => {

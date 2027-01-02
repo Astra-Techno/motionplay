@@ -84,6 +84,14 @@ export {
   type PlayLevel,
   type PlayStyle,
 } from './player/style';
+/** Who plays: keep what belongs to one player under `currentPlayer.id` ('guest' without a player). */
+export {
+  choosePlayer,
+  currentPlayer,
+  newPlayerIn,
+  onPlayerSwitch,
+  type CurrentPlayer,
+} from './profiles/store';
 export {
   lastRoundReport,
   onRoundReport,

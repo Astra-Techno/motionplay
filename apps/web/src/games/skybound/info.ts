@@ -6,6 +6,7 @@ import { laneEdge } from './run';
 export default defineInfo({
   title: 'Skybound',
   category: 'gaming',
+  shelves: ['quick', 'adventure', 'family'],
   description:
     'Race across a broken jungle bridge. Change lanes, leap across gaps and slide under gates.',
   descriptionTa:

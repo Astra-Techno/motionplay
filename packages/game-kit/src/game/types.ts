@@ -16,6 +16,9 @@ import type { Band } from './band';
 import type { RoundResult } from './report';
 
 export type GameCategory = 'gaming' | 'learning' | 'entertainment' | 'relaxation';
+/** The menu's shelves that a game can stand on (`game/shelves.ts`). */
+export type ShelfId =
+  'quick' | 'sports' | 'adventure' | 'learning' | 'dance' | 'creativity' | 'relaxation' | 'family';
 
 /** Shown in the menu. Kept apart from the game code, so the menu loads no game. */
 export interface GameInfo {
@@ -68,8 +71,10 @@ export interface GameInfo {
   /** Start in the centre and protect a live round during a short occlusion. */
   readonly protectPlayer?: boolean;
   readonly title: string;
-  /** The menu's shelf for it (default gaming). */
+  /** What kind of game it is (default gaming). Without `shelves` it also picks the menu's shelf. */
   readonly category?: GameCategory;
+  /** Every shelf of the menu it stands on. `quick`: a first round is over within a few minutes. */
+  readonly shelves?: readonly ShelfId[];
   /** One short line: how to play. */
   readonly description: string;
   /** The same in Tamil: the menu shows it on a device whose language is Tamil. */
@@ -80,6 +85,8 @@ export interface GameInfo {
   readonly cover?: string;
   /** The same picture, 640 x 360, for the menu card. */
   readonly coverSmall?: string;
+  /** A few silent seconds of the real game, for the menu. Only a true recording; most have none. */
+  readonly clip?: string;
   /**
    * What this game keeps about players, if anything: names, photos, limits, scores. Needed so that
    * "Forget all players" and the clean-up of old evenings reach it (see `store/players.ts`).

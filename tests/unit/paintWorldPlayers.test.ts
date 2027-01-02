@@ -27,11 +27,14 @@ describe('Paint Your World and its players', () => {
     expect([settings.language, language.value]).toEqual(['ta', 'ta']);
   });
   it('forgets the arms, the hand and the chair of the last painter, and not how the studio is set up', async () => {
-    const { settings, forgetPainter } = await load();
+    const { settings, forgetPainter, anotherPainter } = await load();
     Object.assign(settings, { reach, hand: 'left', seated: true, music: 0.2, contrast: true });
     forgetPainter({ ...defaultStyle, calmEffects: true });
     expect(settings).toMatchObject({ reach: null, hand: 'right', seated: false });
     expect(settings).toMatchObject({ music: 0.2, contrast: true, calmMotion: true });
+    // Somebody else was chosen in the menu: the calm picture was a wish of the last one.
+    anotherPainter({ ...defaultStyle });
+    expect(settings).toMatchObject({ calmMotion: false, music: 0.2 });
     settings.reach = reach;
     (await import('../../apps/web/src/games/paint-your-world/players')).default.forget();
     expect(settings.reach).toBeNull();

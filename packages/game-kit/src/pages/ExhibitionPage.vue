@@ -13,7 +13,6 @@ import { forgetPlayers } from '../store/players';
 import { boardRows, boardsOf } from '../venue/boards';
 import { groupClock } from '../venue/playClock';
 import { useAppInfo } from '../game/registry';
-import { shelvesOf } from '../game/shelves';
 import { gameRoute, setupRoute } from '../input/cameraSource';
 import { pictureToLogo } from './logo';
 import MenuBackdrop from './MenuBackdrop.vue';
@@ -21,7 +20,7 @@ import OptionRow from './OptionRow.vue';
 
 const router = useRouter();
 const info = useAppInfo();
-const games = shelvesOf(info.games).flatMap((s) => s.games);
+const { games } = info;
 const all = games.map((g) => g.id);
 const { words: camera, quick } = useCameraState();
 const tab = ref<'show' | 'numbers'>('show');

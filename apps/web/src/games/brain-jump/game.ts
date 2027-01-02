@@ -13,7 +13,7 @@ import { noteRound } from './class';
 import { Follow, fitOf } from './fit';
 import { fontsReady } from './font';
 import { forgetVisitor, hud, letVisitorsChoose, levelNow, settings, wishes } from './hud';
-import { Lesson } from './lesson';
+import { Lesson, longLook } from './lesson';
 import { Moti, type Act } from './moti';
 import { chimeWav } from './optimise';
 import { createYard, laneX, standAt } from './stage';
@@ -104,7 +104,7 @@ export default defineGame({
         // The questions still to come, each from its own topic.
         for (let i = at; i < round.length; i++) round[i] = deck.instead(round, i, { ...plan, fit });
       };
-      return new Lesson(round, game.random, coming, game.style.slower);
+      return new Lesson(round, game.random, coming, longLook(game.style));
     }
     let lesson = newLesson();
     const chooser = new Chooser();

@@ -4,8 +4,12 @@ import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Dance Twin',
   category: 'entertainment',
+  shelves: ['quick', 'dance', 'family'],
   description:
     'Your cartoon twin copies every move you make. Dance, and light up the three arches, or join in with one of three short dances.',
+  // No Tamil reader has checked it yet.
+  descriptionTa:
+    'உங்கள் ஒவ்வோர் அசைவையும் ஒரு கார்ட்டூன் இரட்டையர் அப்படியே ஆடும். ஆடி மூன்று வளைவுகளையும் ஒளிரச் செய்யுங்கள்.',
   // Dancers turn round, come nearer and never stand still.
   dancing: true,
   levels: ['easy', 'normal', 'advanced'],

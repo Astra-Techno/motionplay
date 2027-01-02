@@ -19,6 +19,8 @@ import { showStart, watchForIdle } from './exhibition/showReturn';
 import { language } from './i18n';
 import { buildNumber } from './pages/rebuild';
 import { watchRounds } from './progress/live';
+import { playsNow } from './progress/who';
+import { currentPlayer, findPlayers, profiles } from './profiles/store';
 import { tidyPlayers } from './store/players';
 import { setDeskApp } from './venue/controller';
 import { guardDesk } from './venue/lock';
@@ -37,6 +39,7 @@ function addMenuTransitions(router: Router): void {
   const pages: readonly unknown[] = [
     'home',
     'setup',
+    'players',
     'settings',
     'exhibition',
     'update',
@@ -131,6 +134,17 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
         path: '/settings',
         name: 'settings',
         component: () => import('./pages/SettingsPage.vue'),
+      },
+      {
+        // Who is playing? An account's players have a page of their own; a hall has visitors.
+        path: '/players',
+        name: 'players',
+        component: () => import('./profiles/PlayersPage.vue'),
+        async beforeEnter() {
+          if (exhibition.on) return '/';
+          await findPlayers();
+          return profiles.byAccount ? '/account/players' : true;
+        },
       },
       {
         path: '/exhibition',
@@ -243,6 +257,8 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
   void initRemoteLog(location.pathname.startsWith('/camera') ? 'phone' : 'desktop');
   watchStudio(router, () => showStart(options));
   watchForIdle(router, options);
+  // Goals are counted for whoever plays now.
+  watch(() => currentPlayer.id, playsNow, { immediate: true, flush: 'sync' });
   watchRounds(options.games);
   const tidy = (): void => void tidyPlayers(options.games, Date.now());
   setTimeout(tidy, TIDY_FIRST_MS);

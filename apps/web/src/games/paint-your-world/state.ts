@@ -213,6 +213,11 @@ export function forgetPainter(style?: Readonly<PlayStyle>): void {
   Object.assign(settings, { reach, range, hand, seated, reachSeen });
   if (style) suitPainter(style);
 }
+/** Another player was chosen in the menu: the calm picture was the last one's wish, too. */
+export function anotherPainter(style: Readonly<PlayStyle>): void {
+  settings.calmMotion = deviceIsCalm();
+  forgetPainter(style);
+}
 /** The player's wishes for all games, where this one has something for them. */
 export function suitPainter(style: Readonly<PlayStyle>): void {
   if (style.seated) settings.seated = true;

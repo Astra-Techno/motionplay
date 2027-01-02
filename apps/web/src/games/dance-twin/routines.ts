@@ -109,9 +109,16 @@ export function apart(shown: BodySkeleton, seen: BodySkeleton): number {
 
 const hanging = poseOf(steps.stand);
 /** The arms do the move, and do not just hang: hands on the hips are not far from that. */
-export const joins = (shown: BodySkeleton, seen: BodySkeleton, level: DanceLevel): boolean => {
+/** With "bigger targets" or "more time" the arms may be this much farther away. */
+const ROOMY = 1.25;
+export const joins = (
+  shown: BodySkeleton,
+  seen: BodySkeleton,
+  level: DanceLevel,
+  roomy = false,
+): boolean => {
   const off = apart(shown, seen);
-  return off < loose[level] && off < 0.7 * apart(hanging, seen);
+  return off < loose[level] * (roomy ? ROOMY : 1) && off < 0.7 * apart(hanging, seen);
 };
 
 /** Close for this long (s) is joining in; passing through a pose is not. */
@@ -148,6 +155,7 @@ export class Routine {
     dance: DanceId,
     readonly level: DanceLevel,
     beats: number,
+    private readonly roomy = false,
   ) {
     this.plan = planOf(dance, level, beats);
     this.close = this.plan.map(() => 0);
@@ -179,7 +187,8 @@ export class Routine {
         missed ||= this.close[i]! < heldFor;
         return;
       }
-      if (this.close[i]! >= heldFor || !seen || !joins(s.pose, seen, this.level)) return;
+      if (this.close[i]! >= heldFor || !seen || !joins(s.pose, seen, this.level, this.roomy))
+        return;
       joined ||= this.hold(i, dt);
     });
     const now = plan.findIndex((s) => at >= s.from && at < s.from + s.beats);

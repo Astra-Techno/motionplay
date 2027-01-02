@@ -31,6 +31,7 @@ const { ui, setUi } = await import('../../apps/web/src/games/motion-warriors/ui'
 const { loadSave, SAVE_KEY, storeSave, defaultSave } =
   await import('../../apps/web/src/games/motion-warriors/persistence');
 const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
+const { choosePlayer, profiles } = await import('../../packages/game-kit/src/profiles/store');
 const { chooseLanguage } = await import('../../packages/game-kit/src/i18n');
 
 noCanvas();
@@ -208,6 +209,19 @@ describe('Motion Warriors and the next player', () => {
     g.fight();
     g.run(13_000, NO_BODY);
     expect(reports.at(-1)).toMatchObject({ level: 'advanced' });
+  });
+  it('starts at the next player’s own level, and keeps the career of the device', async () => {
+    const save = defaultSave();
+    storeSave({
+      ...save,
+      career: { ...save.career, xp: 900 },
+      settings: { ...save.settings, difficulty: 'hard', seated: true },
+    });
+    choosePlayer(profiles.add({ name: 'Zoom Zoom', avatar: 'rocket', age: 'adults' })!);
+    await start();
+    expect([ui.difficulty, ui.seated]).toEqual([defaultSave().settings.difficulty, false]);
+    expect(loadSave().career.xp).toBe(900);
+    profiles.forget();
   });
   it('is forgotten with all players, but not how loud the device is', async () => {
     const save = defaultSave();

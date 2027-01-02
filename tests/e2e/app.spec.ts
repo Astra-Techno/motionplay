@@ -389,47 +389,56 @@ test('orbs stay fully on screen at every edge and are smaller than before', asyn
   }
 });
 
-test('menu: eight games on their shelves, walked with a remote, and the choice stays', async ({
+/** What stands on each shelf of the menu. A game may stand on several. */
+const SHELVES = {
+  quick: ['motion-warriors', 'skybound', 'wall-volley', 'dance-twin', 'cricket'],
+  sports: ['wall-volley', 'cricket', 'ring-rivals'],
+  adventure: ['motion-warriors', 'skybound', 'ring-rivals'],
+  learning: ['brain-jump'],
+  dance: ['dance-twin'],
+  creativity: ['paint-your-world'],
+  relaxation: ['paint-your-world'],
+  family: ['skybound', 'wall-volley', 'dance-twin', 'paint-your-world', 'brain-jump'],
+} as const;
+
+test('menu: every kind of game and its shelf, walked with a remote, and the choice stays', async ({
   page,
 }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(new URL(r.url()).pathname));
   await page.goto('/');
-  const games = {
-    gaming: ['motion-warriors', 'skybound', 'wall-volley', 'cricket', 'ring-rivals'],
-    learning: ['brain-jump'],
-    entertainment: ['dance-twin'],
-    relaxation: ['paint-your-world'],
-  };
-  for (const [shelf, ids] of Object.entries(games)) {
+  const chosen = page.getByTestId('chosen-game');
+  await expect(page.getByTestId('play-button')).toBeFocused();
+  await expect(chosen).toContainText('Motion Warriors');
+  // Nobody has played yet: no "Recently Played", and no empty shelf.
+  await expect(page.locator('.kind')).toHaveCount(Object.keys(SHELVES).length);
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('game-motion-warriors')).toBeFocused();
+  await page.keyboard.press('ArrowLeft'); // over to the kinds of games
+  for (const [shelf, ids] of Object.entries(SHELVES)) {
+    await expect(page.getByTestId(`kind-${shelf}`)).toBeFocused();
     const links = page.getByTestId(`shelf-${shelf}`).getByRole('link');
     await expect(links).toHaveCount(ids.length);
     for (const [i, id] of ids.entries())
       await expect(links.nth(i)).toHaveAttribute('data-testid', `game-${id}`);
+    await page.keyboard.press('ArrowDown');
   }
-  const chosen = page.getByTestId('chosen-game');
-  await expect(chosen).toContainText('Motion Warriors');
-  await page.keyboard.press('ArrowDown');
-  await expect(page.getByTestId('game-motion-warriors')).toBeFocused();
-  for (const name of [
-    'Skybound',
-    'Wall Volley',
-    'Six Ball Challenge',
-    'Ring Rivals',
-    'Brain Jump',
-    'Dance Twin',
-    'Paint Your World',
-  ]) {
-    await page.keyboard.press('ArrowRight');
-    await expect(chosen).toContainText(name);
-  }
-  await page.keyboard.press('ArrowRight'); // the last one: stays
-  await expect(chosen).toContainText('Paint Your World');
+  await expect(page.getByTestId('kind-family')).toBeFocused(); // the last one: stays
+  await page.keyboard.press('ArrowRight'); // to the game that is chosen there
+  await expect(page.getByTestId('game-paint-your-world')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(chosen).toContainText('Brain Jump');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/play\/setup\?game=paint-your-world$/);
+  await expect(page).toHaveURL(/\/play\/setup\?game=brain-jump$/);
+  // The menu itself has loaded no game: only what each says about itself.
+  const code = asked.filter((p) => /\/games\/[^/]+\/game\.ts$/.test(p));
+  expect(code).toEqual([]);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   await page.goBack();
-  await expect(chosen).toContainText('Paint Your World');
+  await expect(chosen).toContainText('Brain Jump');
+  await expect(page.getByTestId('shelf-family')).toBeVisible();
   await page.getByTestId('play-button').click();
-  await expect(page).toHaveURL(/\/play\/setup\?game=paint-your-world$/);
+  await expect(page).toHaveURL(/\/play\/setup\?game=brain-jump$/);
 });
 
 test('menu: with a known camera Play starts at once, and games played last come back', async ({
@@ -439,6 +448,7 @@ test('menu: with a known camera Play starts at once, and games played last come 
     localStorage.setItem('motionplay.cameraSource.v1', '{"source":"webcam"}');
     localStorage.setItem('motionplay.recent.v1', '["brain-jump","gone","cricket"]');
   });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
   await expect(page.getByTestId('camera-state')).toHaveText('Camera ready');
   await expect(page.getByTestId('chosen-game')).toContainText('Brain Jump');
@@ -446,10 +456,76 @@ test('menu: with a known camera Play starts at once, and games played last come 
     'href',
     '/play/brain-jump?source=webcam',
   );
-  await expect(page.getByTestId('recent-cricket')).toHaveAttribute(
+  await page.getByTestId('kind-recent').click();
+  await expect(page.getByTestId('shelf-recent').getByRole('link')).toHaveCount(2);
+  await expect(page.getByTestId('game-cricket')).toHaveAttribute(
     'href',
     '/play/cricket?source=webcam',
   );
+  // Another game is chosen: the last one waits beside Play.
+  await page.getByTestId('game-cricket').hover();
+  await expect(page.getByTestId('go-on')).toContainText('Brain Jump');
+  await expect(page.getByTestId('go-on')).toHaveAttribute('href', '/play/brain-jump?source=webcam');
   await page.getByTestId('other-camera').click();
-  await expect(page).toHaveURL(/\/play\/setup\?game=brain-jump&change=1$/);
+  await expect(page).toHaveURL(/\/play\/setup\?game=cricket&change=1$/);
+});
+
+test('players: added with a remote and without typing, each with their own wishes, and gone for good', async ({
+  page,
+}) => {
+  const style = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('motionplay.playStyle.v1') ?? '{}') as object,
+    );
+  await page.goto('/');
+  await expect(page.getByTestId('player-chip')).toHaveText('Guest');
+  await page.getByTestId('player-chip').click();
+  await expect(page.getByTestId('play-as-guest')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('player-save')).toBeFocused();
+  await page.getByTestId('age-preschool').click();
+  await page.getByTestId('player-save').press('Enter');
+  // Back in the menu as that player, with the calm start of their age.
+  await expect(page.getByTestId('player-chip')).toHaveText('Foxy Socks');
+  await expect(page.getByTestId('hardness')).toContainText('Easy');
+  await expect(page.getByTestId('home')).toHaveClass(/still/);
+  expect(await style()).toMatchObject({ level: 'easy', slower: true, calmEffects: true });
+  await page.reload();
+  await expect(page.getByTestId('player-chip')).toHaveText('Foxy Socks');
+  // How hard, from the menu.
+  await page.getByTestId('hardness').click();
+  await expect(page.getByTestId('easier-done')).toBeFocused();
+  await page.getByTestId('level-adaptive').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('easier-panel')).toHaveCount(0);
+  await expect(page.getByTestId('hardness')).toBeFocused();
+  // The guest's wishes were never touched.
+  await page.goto('/players');
+  await page.getByTestId('play-as-guest').click();
+  await expect(page.getByTestId('hardness')).toContainText('The game decides');
+  expect(await style()).toMatchObject({ level: null, slower: false });
+  // Removed with a second press: no name, no age, nothing.
+  await page.goto('/players');
+  await page.getByTestId('players-edit').click();
+  await page.getByTestId('player-Foxy Socks').click();
+  await page.getByTestId('player-remove').click();
+  await page.getByTestId('player-remove').click();
+  await expect(page.getByTestId('player-Foxy Socks')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toMatch(
+    /Foxy|preschool/,
+  );
+});
+
+test('players: none in a hall', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'motionplay.exhibition.v1',
+      JSON.stringify({ on: true, eventName: 'Expo', demoSeconds: 0 }),
+    ),
+  );
+  await page.goto('/players');
+  await expect(page.getByTestId('home')).toBeVisible();
+  await expect(page.getByTestId('player-chip')).toHaveCount(0);
+  await expect(page.getByTestId('hardness')).toHaveCount(0);
 });

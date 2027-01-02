@@ -50,7 +50,8 @@ export const defaultStyle: Readonly<PlayStyle> = Object.freeze({
 });
 
 const no = z.boolean().catch(false);
-const schema = z.object({
+/** Also for the wishes that are kept with a player (`profiles/`). */
+export const styleSchema = z.object({
   level: z.enum(PLAY_LEVELS).nullable().catch(null),
   noJump: no,
   noSquat: no,
@@ -64,7 +65,7 @@ const schema = z.object({
 
 /** For a test, or for the one shared style below. `visitors`: this device is in a hall now. */
 export function createPlayStyle(visitors: () => boolean, store: Store | null = defaultStore()) {
-  const kept = createStore<PlayStyle>(STYLE_KEY, schema, { ...defaultStyle }, store);
+  const kept = createStore<PlayStyle>(STYLE_KEY, styleSchema, { ...defaultStyle }, store);
   const fresh = (): void => {
     if (visitors()) Object.assign(kept.state, defaultStyle);
     else kept.reload();
