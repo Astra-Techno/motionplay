@@ -164,6 +164,23 @@ export const homeSolution: Local<HomeText> = {
       ['/business/', 'Earn money with it instead', 'The business models, and what they need'],
       ['/faq/#devices', 'Questions about devices', 'TVs, phones, iPhone, space'],
     ],
+    guides: [
+      {
+        to: '/guides/active-indoor-games-for-kids/',
+        title: 'Active indoor games for kids',
+        line: 'Ten games by age, most without any device',
+      },
+      {
+        to: '/guides/how-to-play-motion-games-on-tv/',
+        title: 'Motion games on your TV',
+        line: 'Which way suits the TV you have',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'Camera games and children',
+        line: 'Ten questions to ask before they play',
+      },
+    ],
     faq: {
       title: 'What families ask',
       list: [
@@ -344,6 +361,23 @@ export const homeSolution: Local<HomeText> = {
       ['/safety/', 'பாதுகாப்பு வழிகாட்டுதல்கள்', 'தரை, காலணி, விளக்குகள், குழந்தைகள்'],
       ['/business/', 'இதைக் கொண்டு வருவாய் ஈட்ட', 'வணிக மாதிரிகளும் அவற்றுக்குத் தேவையானவையும்'],
       ['/faq/#devices', 'சாதனங்கள் பற்றிய கேள்விகள்', 'டிவி, ஃபோன், iPhone, இடம்'],
+    ],
+    guides: [
+      {
+        to: '/guides/active-indoor-games-for-kids/',
+        title: 'குழந்தைகளுக்கான வீட்டு விளையாட்டுகள்',
+        line: 'வயது வாரியாகப் பத்து விளையாட்டுகள்; பெரும்பாலும் சாதனம் இல்லாமல்',
+      },
+      {
+        to: '/guides/how-to-play-motion-games-on-tv/',
+        title: 'உங்கள் டிவியில் அசைவு விளையாட்டுகள்',
+        line: 'உங்கள் டிவிக்கு எந்த வழி பொருந்தும்',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'கேமரா விளையாட்டுகளும் குழந்தைகளும்',
+        line: 'விளையாடும் முன் கேட்க வேண்டிய பத்துக் கேள்விகள்',
+      },
     ],
     faq: {
       title: 'குடும்பங்கள் கேட்பவை',

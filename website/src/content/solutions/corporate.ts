@@ -224,6 +224,13 @@ export const corporate: Local<CorporateText> = {
       ['/safety/', 'Safety guidelines', 'For whoever is responsible on the day'],
       ['/faq/', 'Questions and answers', 'About the games, devices and licence'],
     ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'Motion games at an event',
+        line: 'Turns in an hour, space, power, queue and staff',
+      },
+    ],
     faq: {
       title: 'What companies ask',
       list: [
@@ -419,6 +426,13 @@ export const corporate: Local<CorporateText> = {
       ['/camera-privacy/', 'கேமரா பயன்படுத்தப்படும் விதம்', 'தரவுப் பாதுகாப்புப் பொறுப்பாளருக்கு'],
       ['/safety/', 'பாதுகாப்பு வழிகாட்டுதல்கள்', 'அன்று பொறுப்பில் இருப்பவருக்கு'],
       ['/faq/', 'கேள்விகளும் பதில்களும்', 'விளையாட்டுகள், சாதனங்கள், உரிமம்'],
+    ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'நிகழ்ச்சியில் அசைவு விளையாட்டுகள்',
+        line: 'மணிக்கு எத்தனை பேர், இடம், மின்சாரம், வரிசை, பணியாளர்கள்',
+      },
     ],
     faq: {
       title: 'நிறுவனங்கள் கேட்பவை',

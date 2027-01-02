@@ -218,6 +218,18 @@ export const schools: Local<SchoolsText> = {
       ],
       ['/faq/#schools', 'Questions about schools', 'Own questions, smart boards, licence'],
     ],
+    guides: [
+      {
+        to: '/guides/movement-based-learning/',
+        title: 'Movement-based learning',
+        line: 'Six classroom activities without a screen, and what research shows',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'Camera games and children',
+        line: 'Ten questions to ask before they play',
+      },
+    ],
     faq: {
       title: 'What schools ask',
       list: [
@@ -391,6 +403,18 @@ export const schools: Local<SchoolsText> = {
       ['/solutions/events/', 'நிகழ்ச்சிகளுக்கான அசைவு விளையாட்டுகள்', 'ஆண்டு விழாவிற்கு, ஆபரேட்டருடன்'],
       ['/business/', 'பள்ளிகளுக்கு வழங்கும் தொழில்', 'ஆறு மாதிரிகளின் ஒப்பீடு; பள்ளிகளும் அதில் ஒன்று'],
       ['/faq/#schools', 'பள்ளிகள் பற்றிய கேள்விகள்', 'சொந்தக் கேள்விகள், ஸ்மார்ட் போர்டு, உரிமம்'],
+    ],
+    guides: [
+      {
+        to: '/guides/movement-based-learning/',
+        title: 'அசைவு வழிக் கற்றல்',
+        line: 'திரை இல்லாமல் ஆறு வகுப்பறைச் செயல்பாடுகள்; ஆய்வுகள் சொல்வது என்ன',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'கேமரா விளையாட்டுகளும் குழந்தைகளும்',
+        line: 'விளையாடும் முன் கேட்க வேண்டிய பத்துக் கேள்விகள்',
+      },
     ],
     faq: {
       title: 'பள்ளிகள் கேட்பவை',
