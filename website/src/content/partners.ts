@@ -1,5 +1,6 @@
 import type { Local } from '../i18n';
 import type { PartnerId } from '../nav';
+import type { Asked } from './faq';
 
 interface Named {
   readonly name: string;
@@ -20,7 +21,7 @@ export interface PartnerText {
   };
   readonly need?: { rows: readonly (readonly [string, string])[]; alt: string };
   readonly decide?: readonly Named[];
-  readonly faq: readonly { q: string; a: string }[];
+  readonly faq: readonly Asked[];
   readonly form: { title: string; lead: string };
 }
 interface PartnerLook {
@@ -33,6 +34,8 @@ interface PartnerLook {
   readonly own?: 'phases' | 'table';
   /** Leads to the calculator where both sides decide, to the hardware beneath `own`. */
   readonly link?: '/business/calculator/' | '/hardware/';
+  /** Pages for the partner's own customers, and the next one to compare with (parts/pages/ways.ts). */
+  readonly related: readonly string[];
 }
 export const partnerLooks: Readonly<Record<PartnerId, PartnerLook>> = {
   'event-partner': {
@@ -40,22 +43,48 @@ export const partnerLooks: Readonly<Record<PartnerId, PartnerLook>> = {
     image: 'scene-events',
     config: 'arena',
     link: '/business/calculator/',
+    related: ['/solutions/events/', '/solutions/corporate/', '/business/operator/', '/business/'],
   },
   operator: {
     category: 'play_area',
     image: 'business',
     config: 'station',
-
     link: '/business/calculator/',
+    related: [
+      '/solutions/play-areas/',
+      '/solutions/malls/',
+      '/business/event-partner/',
+      '/business/',
+    ],
   },
-  distributor: { category: 'distributor', image: 'scene-play-areas', own: 'phases' },
+  distributor: {
+    category: 'distributor',
+    image: 'scene-play-areas',
+    own: 'phases',
+    related: [
+      '/business/installation/',
+      '/business/international/',
+      '/solutions/schools/',
+      '/business/calculator/',
+    ],
+  },
   installation: {
     category: 'installer',
     image: 'scene-malls',
     own: 'table',
     link: '/hardware/',
+    related: ['/solutions/malls/', '/solutions/schools/', '/business/distributor/', '/business/'],
   },
-  international: { category: 'distributor', own: 'table' },
+  international: {
+    category: 'distributor',
+    own: 'table',
+    related: [
+      '/business/distributor/',
+      '/business/installation/',
+      '/business/calculator/',
+      '/business/',
+    ],
+  },
 };
 
 /** The same on every page. */
@@ -260,6 +289,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         {
           q: 'What does the licence cost?',
           a: 'The commercial licence is in preparation and has no fixed price yet. Enter different amounts in the calculator to see what your place can carry.',
+          link: { to: '/business/calculator/', text: 'Open the revenue calculator' },
         },
         {
           q: 'How many players can I serve in an hour?',
@@ -268,6 +298,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         {
           q: 'Is it safe for children?',
           a: 'Our safety page describes the space and the supervision that children need. Your local rules and your insurance come on top.',
+          link: { to: '/safety/', text: 'Safety guidelines, with a daily checklist' },
         },
         {
           q: 'Can I run several stations?',
@@ -459,6 +490,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         {
           q: 'Which cameras and projectors have you tested?',
           a: 'We have used a TV with an Android phone as the camera on real devices. Projectors, LED walls and other cameras are designed for, not yet verified by us.',
+          link: { to: '/hardware/', text: 'Verification status of each configuration' },
         },
         {
           q: 'Is there an interface to show control or signage?',
@@ -743,6 +775,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         {
           q: 'உரிமத்தின் விலை என்ன?',
           a: 'வணிக உரிமம் தயாரிப்பில் உள்ளது; நிலையான விலை இன்னும் இல்லை. உங்கள் இடம் எவ்வளவு தாங்கும் என்பதைக் கணிப்பானில் பல தொகைகளை உள்ளிட்டுப் பாருங்கள்.',
+          link: { to: '/business/calculator/', text: 'வருவாய்க் கணிப்பானைத் திறக்க' },
         },
         {
           q: 'ஒரு மணி நேரத்தில் எத்தனை பேர் விளையாடலாம்?',
@@ -751,6 +784,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         {
           q: 'குழந்தைகளுக்குப் பாதுகாப்பானதா?',
           a: 'குழந்தைகளுக்குத் தேவையான இடத்தையும் மேற்பார்வையையும் எங்கள் பாதுகாப்புப் பக்கம் விளக்குகிறது. உள்ளூர் விதிகளும் காப்பீடும் கூடுதலாகப் பொருந்தும்.',
+          link: { to: '/safety/', text: 'பாதுகாப்பு வழிகாட்டுதல்கள், தினசரிச் சரிபார்ப்புப் பட்டியலுடன்' },
         },
         {
           q: 'பல நிலையங்களை நடத்தலாமா?',
@@ -939,6 +973,7 @@ export const partners: Local<Readonly<Record<PartnerId, PartnerText>>> = {
         {
           q: 'எந்தக் கேமராக்களையும் புரொஜெக்டர்களையும் சோதித்துள்ளீர்கள்?',
           a: 'Android ஃபோனைக் கேமராவாகக் கொண்ட டிவியை உண்மையான சாதனங்களில் பயன்படுத்தியுள்ளோம். புரொஜெக்டர், LED சுவர், பிற கேமராக்களுக்கு ஏற்ப வடிவமைத்துள்ளோம்; இன்னும் உறுதி செய்யவில்லை.',
+          link: { to: '/hardware/', text: 'ஒவ்வோர் அமைப்பின் சரிபார்ப்பு நிலை' },
         },
         {
           q: 'show control அல்லது signage அமைப்புடன் இணைக்க முடியுமா?',

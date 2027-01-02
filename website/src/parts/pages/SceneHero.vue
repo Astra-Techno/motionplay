@@ -6,7 +6,6 @@
  */
 import { computed } from 'vue';
 import { picture } from '../../media';
-import { named } from '../../settings';
 import { useSite } from '../../site';
 
 const props = defineProps<{
@@ -20,10 +19,10 @@ const props = defineProps<{
   /** A figure or a few words, and what they stand for. */
   facts?: readonly (readonly [string, string])[];
 }>();
-const { ui } = useSite();
+const { ui, say } = useSite();
 const shown = computed(() => picture(props.image));
 /** Measures stay on one line. */
-const whole = (s: string) => named(s).replace(/(\d) x (\d+)/g, '$1\u00a0x\u00a0$2');
+const whole = (s: string) => say(s).replace(/(\d) x (\d+)/g, '$1\u00a0x\u00a0$2');
 </script>
 
 <template>
@@ -42,9 +41,9 @@ const whole = (s: string) => named(s).replace(/(\d) x (\d+)/g, '$1\u00a0x\u00a0$
       />
     </div>
     <div class="wrap says">
-      <h1>{{ named(title) }}</h1>
+      <h1>{{ say(title) }}</h1>
       <div class="side">
-        <p class="lead">{{ named(lead) }}</p>
+        <p class="lead">{{ say(lead) }}</p>
         <div class="row"><slot /></div>
       </div>
     </div>

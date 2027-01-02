@@ -9,10 +9,11 @@ import { overview } from '../content/solutions-overview';
 import { picture } from '../media';
 import { solutionIds, solutionPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
+import RelatedPages from '../parts/pages/RelatedPages.vue';
 import { settings } from '../settings';
 import { useSite } from '../site';
 
-const { ui, to, words } = useSite();
+const { ui, to, words, say } = useSite();
 const t = words(overview);
 
 const ids = computed(() => solutionIds.filter((id) => !settings.hiddenCategories.includes(id)));
@@ -28,7 +29,7 @@ const whole = (s: string) => s.replace(/(\d) (x|by) (\d+)/g, '$1\u00a0$2\u00a0$3
       <div class="wrap">
         <div class="cols">
           <h1 class="c8">{{ t.title }}</h1>
-          <p class="lead end4 low">{{ t.lead }}</p>
+          <p class="lead end4 low">{{ say(t.lead) }}</p>
         </div>
 
         <div class="list">
@@ -93,6 +94,7 @@ const whole = (s: string) => s.replace(/(\d) (x|by) (\d+)/g, '$1\u00a0$2\u00a0$3
       </div>
     </section>
 
+    <RelatedPages alone :links="t.related" />
     <EndCall :title="t.end.title" :lead="t.end.lead" />
   </div>
 </template>

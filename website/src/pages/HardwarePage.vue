@@ -4,17 +4,19 @@
  * decide, then plans and parts side by side for the person who installs. Prices only on request.
  */
 import { computed, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { configIds, hardware, plans, type ConfigId } from '../content/hardware';
 import { home } from '../content/home';
 import FloorPlan from '../parts/FloorPlan.vue';
 import FloorScale from '../parts/pages/FloorScale.vue';
 import PageEnquiry from '../parts/pages/PageEnquiry.vue';
+import RelatedPages from '../parts/pages/RelatedPages.vue';
 import PicView from '../parts/PicView.vue';
 import SpecList from '../parts/SpecList.vue';
 import { named, settings } from '../settings';
 import { useSite } from '../site';
 
-const { words } = useSite();
+const { to, words } = useSite();
 const t = words(hardware);
 const h = words(home);
 const asked = ref<ConfigId>();
@@ -62,6 +64,10 @@ const print = () => window.print();
           <h1>{{ t.hero.title }}</h1>
           <p class="lead">{{ t.hero.lead }}</p>
           <a class="btn" href="#enquiry">{{ t.hero.go }}</a>
+          <p class="small">
+            {{ t.hero.home }}{{ ' '
+            }}<RouterLink class="link" :to="to('/solutions/home/')">{{ t.hero.homeGo }}</RouterLink>
+          </p>
         </div>
         <div class="end6 floors">
           <a v-for="id in configIds" :key="id" :href="`#${id}`" :style="{ flex: plans[id].wide }">
@@ -163,6 +169,7 @@ const print = () => window.print();
       </div>
     </section>
 
+    <RelatedPages :links="t.related" />
     <PageEnquiry :title="t.form.title" :lead="t.form.lead" kind="quote" :setup="asked" />
   </div>
 </template>

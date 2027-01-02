@@ -14,6 +14,7 @@ import {
   deletePath,
   demoIds,
   demoPath,
+  faqPath,
   paintPath,
   partnerIds,
   partnerPath,
@@ -73,6 +74,7 @@ const pages: readonly Page[] = [
   { path: '/about/', name: 'about', component: () => import('./pages/AboutPage.vue') },
   { path: '/contact/', name: 'contact', component: () => import('./pages/ContactPage.vue') },
   { path: '/download/', name: 'download', component: () => import('./pages/DownloadPage.vue') },
+  { path: faqPath, name: 'faq', component: () => import('./pages/FaqPage.vue') },
   {
     path: `/${one(['privacy', 'camera-privacy', 'terms', 'safety'])}/`,
     name: 'legal',
@@ -136,6 +138,7 @@ export const addresses: readonly string[] = [
   '/about/',
   '/contact/',
   '/download/',
+  faqPath,
   '/privacy/',
   '/camera-privacy/',
   '/terms/',

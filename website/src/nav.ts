@@ -42,6 +42,8 @@ export function contactPath(
 ) {
   return `/contact/?kind=${kind}${solution ? `&solution=${solution}` : ''}${setup ? `&setup=${setup}` : ''}`;
 }
+/** All questions and answers; `/faq/#iphone` leads to one of them. */
+export const faqPath = '/faq/';
 /** The customer's account: links to it show only while the server has accounts on. */
 export const accountPath = '/account/';
 /** What a deletion removes, and the deletion: an app store asks for such an address. */

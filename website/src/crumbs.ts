@@ -1,7 +1,15 @@
 /** The way to a page in short names, for the line above the foot and for search engines. */
 import { games, modes } from './catalogue';
 import { inLang, langOf, type Lang } from './i18n';
-import { demoIds, demoPath, partnerIds, partnerPath, solutionIds, solutionPath } from './nav';
+import {
+  demoIds,
+  demoPath,
+  faqPath,
+  partnerIds,
+  partnerPath,
+  solutionIds,
+  solutionPath,
+} from './nav';
 import { settings } from './settings';
 import { ui } from './words/ui';
 
@@ -20,6 +28,7 @@ function names(lang: Lang): Readonly<Record<string, string>> {
     '/about/': u.menu.about,
     '/contact/': u.foot.contact,
     '/download/': u.menu.download,
+    [faqPath]: u.foot.questions,
     '/privacy/': u.foot.privacy,
     '/camera-privacy/': u.foot.camera,
     '/terms/': u.foot.terms,

@@ -5,86 +5,86 @@ import type { Metas } from '../../head';
 export const businessMeta: Local<Metas> = {
   en: {
     '/business/': {
-      title: 'Start an interactive entertainment business',
+      title: 'Motion gaming business models and partnerships',
       about:
-        'Six business models compared: event rental, gaming stations, schools, malls, distribution and AV installation. Equipment, daily work, income and support.',
+        'Event rental, gaming stations, schools, malls, distribution and AV installation compared: equipment, daily work, income sources and our part.',
     },
     '/business/event-partner/': {
-      title: 'Become an event partner',
+      title: 'Event planners: add motion games to your service',
       about:
         'Add motion games and dance to the weddings, parties and company events you plan. What you do, what we do and how a first event is prepared.',
     },
     '/business/operator/': {
-      title: 'Become a commercial operator',
+      title: 'Run a paid motion gaming station',
       about:
-        'Run paid motion gaming stations in your play area, gaming centre or café. Space, staff, trial period and the numbers to watch.',
+        'For owners of play areas, gaming centres and cafés: space, staff, a trial period, the written agreement and the numbers to watch.',
     },
     '/business/distributor/': {
-      title: 'Become a regional distributor',
+      title: 'Become a distributor of motion games',
       about:
-        'Demonstrate, sell, install and support interactive entertainment in your region. How a region grows and what is agreed.',
+        'Demonstrate, sell, install and support motion games in your region. How a region grows, what is agreed and what we expect from each other.',
     },
     '/business/installation/': {
-      title: 'Become an AV and installation partner',
+      title: 'AV and installation partners for motion gaming',
       about:
-        'For AV integrators and display companies: what the software needs from screen, camera, light and computer, and how a joint trial works.',
+        'What the software needs from screen, camera, light and computer, what is not yet verified on projectors and LED walls, and how a joint trial works.',
     },
     '/business/international/': {
-      title: 'International partnerships',
+      title: 'International partners for motion gaming',
       about:
-        'Bring movement-based games and learning to your country: languages, currencies, equipment bought locally, rules, and a trial from a distance.',
+        'Bring motion games and learning to your country: languages, currencies, equipment bought locally, rules, and a trial from a distance.',
     },
     '/business/calculator/': {
-      title: 'Revenue calculator for interactive gaming',
+      title: 'Gaming zone revenue calculator',
       about:
-        'Enter prices, paid rounds or events and monthly costs. See surplus, break-even and equipment payback for low, expected and high demand in five currencies.',
+        'Enter prices, paid rounds or events and monthly costs. See surplus, break-even and payback for low, expected and high demand. Your figures, no forecast.',
     },
     '/hardware/': {
-      title: 'Installation configurations: Station, Arena and Mega',
+      title: 'Venue setups: Station, Arena and Mega',
       about:
-        'Floor plans, displays, cameras, light, power, transport and setup of three configurations, verification status, and a checklist for your site.',
+        'Floor plans, displays, cameras, light, power and transport for three configurations, what has been verified so far, and a checklist for your site.',
     },
   },
   ta: {
     '/business/': {
-      title: 'ஊடாடும் பொழுதுபோக்குத் தொழிலைத் தொடங்குங்கள்',
+      title: 'அசைவு விளையாட்டுத் தொழில்: வணிக மாதிரிகளும் கூட்டாண்மையும்',
       about:
-        'ஆறு வணிக மாதிரிகளின் ஒப்பீடு: நிகழ்ச்சி வாடகை, விளையாட்டு நிலையம், பள்ளி, வணிக வளாகம், விநியோகம், AV நிறுவல். உபகரணங்கள், அன்றாட வேலை, வருவாய், ஆதரவு.',
+        'நிகழ்ச்சி வாடகை, விளையாட்டு நிலையம், பள்ளி, வணிக வளாகம், விநியோகம், AV நிறுவல் ஆகியவற்றின் ஒப்பீடு: உபகரணங்கள், அன்றாட வேலை, வருவாய் வழிகள், எங்கள் பங்கு.',
     },
     '/business/event-partner/': {
-      title: 'நிகழ்ச்சிக் கூட்டாளர் ஆகுங்கள்',
+      title: 'நிகழ்ச்சி ஏற்பாட்டாளர்கள்: உங்கள் சேவையில் அசைவு விளையாட்டுகள்',
       about:
         'நீங்கள் நடத்தும் திருமணம், விழா, நிறுவன நிகழ்ச்சிகளில் அசைவு விளையாட்டுகளையும் நடனத்தையும் சேருங்கள். யார் எதைச் செய்கிறார்கள், முதல் நிகழ்ச்சி எப்படித் தயாராகிறது.',
     },
     '/business/operator/': {
-      title: 'கட்டண விளையாட்டு நிலையம் நடத்துங்கள்',
+      title: 'கட்டண அசைவு விளையாட்டு நிலையம் நடத்த',
       about:
-        'உங்கள் விளையாட்டு மையத்தில் அல்லது உணவகத்தில் கட்டண விளையாட்டு நிலையங்களை நடத்துங்கள். இடம், ஊழியர்கள், சோதனைக் காலம், கவனிக்க வேண்டிய எண்கள்.',
+        'விளையாட்டு மையம், கேமிங் சென்டர், உணவகம் நடத்துபவர்களுக்கு: இடம், பணியாளர், சோதனைக் காலம், எழுத்து வடிவ ஒப்பந்தம், கவனிக்க வேண்டிய எண்கள்.',
     },
     '/business/distributor/': {
-      title: 'பிராந்திய விநியோகஸ்தர் ஆகுங்கள்',
+      title: 'உங்கள் பகுதிக்கு அசைவு விளையாட்டுகளின் விநியோகஸ்தர் ஆக',
       about:
-        'உங்கள் பகுதியில் ஊடாடும் பொழுதுபோக்கைச் செய்து காட்டி, விற்று, நிறுவி, ஆதரவளியுங்கள். ஒரு பகுதி எப்படி வளர்கிறது, எது ஒப்பந்தமாகிறது.',
+        'உங்கள் பகுதியில் அசைவு விளையாட்டுகளைச் செய்து காட்டி, விற்று, நிறுவி, ஆதரவளியுங்கள். ஒரு பகுதி எப்படி வளர்கிறது, எது ஒப்பந்தமாகிறது, இரு தரப்பும் எதிர்பார்ப்பவை.',
     },
     '/business/installation/': {
-      title: 'AV, நிறுவல் கூட்டாளர் ஆகுங்கள்',
+      title: 'அசைவு விளையாட்டுகளுக்கான AV, நிறுவல் கூட்டாண்மை',
       about:
-        'AV மற்றும் திரை நிறுவனங்களுக்கு: திரை, கேமரா, வெளிச்சம், கணினியில் மென்பொருளுக்குத் தேவையானவை, இணைந்த சோதனை நடக்கும் முறை.',
+        'திரை, கேமரா, வெளிச்சம், கணினியில் மென்பொருளுக்குத் தேவையானவை; புரொஜெக்டரிலும் LED சுவரிலும் இன்னும் உறுதி செய்யப்படாதவை; இணைந்த சோதனை நடக்கும் முறை.',
     },
     '/business/international/': {
-      title: 'சர்வதேசக் கூட்டாண்மை',
+      title: 'அசைவு விளையாட்டுகளுக்கான வெளிநாட்டுக் கூட்டாளர்கள்',
       about:
-        'உடலசைவு விளையாட்டுகளையும் கற்றலையும் உங்கள் நாட்டிற்குக் கொண்டு செல்லுங்கள்: மொழிகள், நாணயங்கள், உள்ளூர் உபகரணங்கள், விதிகள், தொலைவிலிருந்து ஒரு சோதனை.',
+        'அசைவு விளையாட்டுகளையும் கற்றலையும் உங்கள் நாட்டிற்குக் கொண்டு செல்லுங்கள்: மொழிகள், நாணயங்கள், உள்ளூர் உபகரணங்கள், விதிகள், தொலைவிலிருந்து ஒரு சோதனை.',
     },
     '/business/calculator/': {
-      title: 'ஊடாடும் விளையாட்டுக்கான வருவாய்க் கணிப்பான்',
+      title: 'கேமிங் ஸோன் வருவாய்க் கணிப்பான்',
       about:
-        'கட்டணம், சுற்றுகள் அல்லது நிகழ்ச்சிகள், மாதாந்திரச் செலவுகளை உள்ளிடுங்கள். குறைந்த, எதிர்பார்த்த, அதிகத் தேவையில் உபரியையும் உபகரணச் செலவு திரும்பும் காலத்தையும் ஐந்து நாணயங்களில் பாருங்கள்.',
+        'கட்டணம், சுற்றுகள் அல்லது நிகழ்ச்சிகள், மாதாந்திரச் செலவுகளை உள்ளிட்டு, குறைந்த, எதிர்பார்த்த, அதிகத் தேவையில் உபரியையும் செலவு திரும்பும் காலத்தையும் பாருங்கள். உங்கள் எண்கள்; கணிப்பு வாக்குறுதி அல்ல.',
     },
     '/hardware/': {
-      title: 'நிறுவல் அமைப்புகள்: Station, Arena, Mega',
+      title: 'பொது இடங்களுக்கான அமைப்புகள்: Station, Arena, Mega',
       about:
-        'மூன்று அமைப்புகளின் தள வரைபடங்கள், திரை, கேமரா, வெளிச்சம், மின்சாரம், போக்குவரத்து, அமைக்கும் நேரம்; சரிபார்ப்பின் நிலை; உங்கள் இடத்திற்கான சரிபார்ப்புப் பட்டியல்.',
+        'மூன்று அமைப்புகளின் தள வரைபடங்கள், திரை, கேமரா, வெளிச்சம், மின்சாரம், போக்குவரத்து; இதுவரை உறுதி செய்யப்பட்டவை; உங்கள் இடத்திற்கான சரிபார்ப்புப் பட்டியல்.',
     },
   },
 };

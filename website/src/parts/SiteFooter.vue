@@ -5,6 +5,7 @@ import { langs, languages } from '../i18n';
 import {
   accountPath,
   deletePath,
+  faqPath,
   partnerIds,
   partnerPath,
   solutionIds,
@@ -52,6 +53,7 @@ const columns = computed(() => [
     links: [
       ['/about/', ui.value.menu.about],
       ['/contact/', ui.value.foot.contact],
+      [faqPath, ui.value.foot.questions],
       ['/privacy/', ui.value.foot.privacy],
       ['/camera-privacy/', ui.value.foot.camera],
       ['/terms/', ui.value.foot.terms],
