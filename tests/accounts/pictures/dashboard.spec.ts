@@ -101,6 +101,14 @@ for (const size of [PHONE, WIDE, TABLET, TV_BROWSER, DESKTOP])
     await page.goto(`${SITE}/admin/?p=feedback-figures`);
     await shot('feedback-figures');
 
+    expect(await deskOpen(page, 'Search')).toBe(true);
+    await shot('search');
+    for (const tab of ['pages', 'guides', 'redirects', 'engines', 'history']) {
+      const answer = await page.goto(`${SITE}/admin/?p=search-${tab}`);
+      expect(answer?.status(), tab).toBe(200);
+      await shot(`search-${tab}`);
+    }
+
     expect(await deskOpen(page, 'Activity log')).toBe(true);
     await shot('activity-log');
     if (size.touch) {
