@@ -343,6 +343,7 @@ describe('the one shared list', () => {
 it('the account’s own state is followed from the door on', async () => {
   const state = reactive({
     signedIn: false,
+    signedOutWhy: '',
     playerId: null as string | null,
     players: [] as Player[],
   });
@@ -370,4 +371,29 @@ it('the account’s own state is followed from the door on', async () => {
   expect(p.current).toMatchObject({ name: 'Ravi', ageGroup: 'teens', kind: 'account' });
   state.signedIn = false;
   expect(p.current.id).toBe('guest');
+
+  // Their goals: a sign-out keeps them, a player or an account that is deleted takes them along.
+  const { bookOf, putBook } = await import('../../packages/game-kit/src/progress/store');
+  const { emptyBook } = await import('../../packages/game-kit/src/progress/book');
+  const ravi = state.players[0]!;
+  const id = ravi.id;
+  const reached = { ...emptyBook, menu: 'x' };
+  const has = (who: string) => bookOf(who).menu === 'x';
+  const leave = (why: string): void => {
+    state.signedIn = false;
+    state.signedOutWhy = why;
+    state.players = [];
+  };
+  putBook(id, reached);
+  putBook('guest', reached);
+  leave('');
+  expect(has(id)).toBe(true);
+  Object.assign(state, { players: [ravi], signedIn: true });
+  state.players = [{ ...ravi, id: '33333333-3333-4333-8333-333333333333' }];
+  expect(has(id)).toBe(false);
+  state.players = [ravi];
+  putBook(id, reached);
+  leave('deleted');
+  expect(has(id)).toBe(false);
+  expect(has('guest')).toBe(true);
 });

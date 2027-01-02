@@ -169,6 +169,69 @@ describe('the game page inside the app', () => {
     delete (window as unknown as Record<string, unknown>)['MotionPlayNative'];
   });
 
+  /** The page of a game that builds nothing, in the app. */
+  async function openGame(): Promise<HTMLElement> {
+    const { default: GamePage } = await import('../../packages/game-kit/src/pages/GamePage.vue');
+    const page = { render: () => null };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: page },
+        { path: '/games/:id', component: GamePage },
+        { path: '/:rest(.*)', component: page },
+      ],
+    });
+    await router.push('/games/g?source=webcam');
+    const load = () => Promise.resolve({ setup: () => undefined });
+    const el = document.body.appendChild(document.createElement('div'));
+    const app = createApp({ render: () => h(GamePage) });
+    app.use(router);
+    app.provide(APP_INFO, { games: [{ id: 'g', title: 'G', description: '', load }] } as never);
+    app.mount(el);
+    unmount.push(() => app.unmount());
+    await vi.advanceTimersByTimeAsync(50);
+    return el;
+  }
+
+  it('a slow device goes on looking for two people in a hall, where others stand about', async () => {
+    const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
+    changeExhibition({ on: true });
+    try {
+      await openGame();
+      for (let seq = 0; seq < 15; seq++) {
+        const cap = performance.timeOrigin + performance.now() - 300;
+        receive({ t: 'pose', seq, cap, ms: 90, w: 640, h: 480, p: [] });
+        await vi.advanceTimersByTimeAsync(400);
+      }
+      expect(giveWay).toHaveBeenCalledWith(WAITING_FPS);
+      expect(sent.filter((m) => m['t'] === 'people')).toEqual([{ t: 'people', max: 2 }]);
+    } finally {
+      changeExhibition({ on: false });
+    }
+  });
+
+  it('a TV whose own camera fails, or is refused, still shows the code for a phone', async () => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get');
+    for (const [ua, code, phone] of [
+      ['Android 11; BRAVIA 4K', 'permission_denied', true],
+      ['Android 11; BRAVIA 4K', 'tracking_failed', true],
+      ['Android 14; Pixel 8', 'permission_denied', false],
+    ] as const) {
+      agent.mockReturnValue(ua);
+      sent.length = 0;
+      const el = await openGame();
+      receive({ t: 'status', state: 'error', code, message: 'no' });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(el.querySelector('[data-testid="phone-camera-panel"]') !== null, code).toBe(phone);
+      expect(
+        sent.some((m) => m['t'] === 'linkStart'),
+        code,
+      ).toBe(phone);
+      unmount.pop()!();
+    }
+    agent.mockRestore();
+  });
+
   it('shows no empty box, then the real picture, and says that the phone lies flat', async () => {
     const { default: GamePage } = await import('../../packages/game-kit/src/pages/GamePage.vue');
     const router = createRouter({
