@@ -243,6 +243,20 @@ body {
   width: fit-content;
   margin: 0.9em auto 0.3em;
 }
+/* Under a pause card there is only room for one line: the button stands beside the words. */
+@media (orientation: landscape) {
+  .banner:has(> .player-button) {
+    display: flex;
+    gap: 1.2em;
+    align-items: center;
+    max-width: 90%;
+    text-align: left;
+  }
+  .banner > .player-button {
+    flex: none;
+    margin: 0;
+  }
+}
 /* Nothing else can be done now: in the middle, where a pause stands. */
 .banner.middle,
 .banner.error {

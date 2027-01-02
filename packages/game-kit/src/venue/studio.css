@@ -458,6 +458,12 @@
 .stopped.calm-enter-from {
   opacity: 1;
 }
+.welcome {
+  gap: 1.9vh;
+}
+.welcome h1 {
+  font-size: min(9.6vh, 5.6vw);
+}
 .stopped {
   z-index: 20;
   background: #10132e;
@@ -493,6 +499,9 @@
   .cover:lang(ta) {
     padding-bottom: 14vh;
     font-size: min(2.7vh, 4.5vw);
+  }
+  .cover [data-row] {
+    gap: 1.6vh 4vw;
   }
   .cover h1,
   .cover:lang(ta) h1 {
@@ -538,6 +547,7 @@
   }
   .showing {
     right: 4vw;
+    bottom: calc(4vh + var(--menu-button) + 2vh);
     max-width: none;
     font-size: min(2.2vh, 3.8vw);
   }

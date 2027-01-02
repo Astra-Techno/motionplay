@@ -1524,7 +1524,7 @@ input {
 }
 .settings {
   position: absolute;
-  inset: 12% 22%;
+  inset: 12% 22% auto;
   display: flex;
   flex-direction: column;
   gap: 0.7em;
@@ -1836,7 +1836,7 @@ input {
     flex-wrap: nowrap;
   }
   .settings {
-    inset: 8% 4%;
+    inset: 8% 4% auto;
     padding: 1.4em 1.4em;
   }
   .results {

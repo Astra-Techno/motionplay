@@ -420,8 +420,10 @@ export const flows = {
       await phase(ui, 'playing', 90_000);
       await point(null);
       await sleep(1000);
-      await ui.page.locator('.hud-toggle').evaluate((el) => el.click());
-      await phase(ui, 'paused');
+      // The forearms crossed in front of the chest: the sign for a pause.
+      await point('crossed');
+      await ui.page.locator('.hud.board').waitFor();
+      await point(null);
       await ui.snap('3-large-menu');
       await ui.snap('4-large-menu-cursor', {
         sizes: ['app', 'tv'],
@@ -1021,8 +1023,10 @@ function madeUpHand() {
   const box = { left: -0.3, right: 0.9, top: -0.34, bottom: 0.32 };
   const at = ([x, y]) => ({ x: 640 + x * 165, y: 300 + y * 165, visible: true });
   setInterval(() => {
-    let right = [0.42, 0.98];
-    const to = window.__at && document.querySelector(window.__at)?.getBoundingClientRect();
+    const crossed = window.__at === 'crossed';
+    let right = crossed ? [-0.16, 0] : [0.42, 0.98];
+    const to =
+      window.__at && !crossed && document.querySelector(window.__at)?.getBoundingClientRect();
     if (to)
       right = [
         box.left + ((to.left + to.width / 2) / innerWidth) * (box.right - box.left),
@@ -1034,7 +1038,11 @@ function madeUpHand() {
       joints: Object.fromEntries(
         Object.entries({
           ...{ nose: [0, -0.42], leftShoulder: [-0.36, 0], rightShoulder: [0.36, 0] },
-          ...{ leftElbow: [-0.4, 0.5], rightElbow: [0.4, 0.5], leftWrist: [-0.42, 0.98] },
+          ...{
+            leftElbow: crossed ? [-0.3, 0.42] : [-0.4, 0.5],
+            rightElbow: crossed ? [0.3, 0.42] : [0.4, 0.5],
+          },
+          ...{ leftWrist: crossed ? [0.16, -0.02] : [-0.42, 0.98] },
           ...{ rightWrist: right, leftHip: [-0.22, 1], rightHip: [0.22, 1], leftKnee: [-0.2, 1.8] },
           ...{ rightKnee: [0.2, 1.8], leftAnkle: [-0.2, 2.5], rightAnkle: [0.2, 2.5] },
         }).map(([name, place]) => [name, at(place)]),
