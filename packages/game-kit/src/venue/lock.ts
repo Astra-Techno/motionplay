@@ -3,9 +3,10 @@
  * but the games, the camera choice and the phone's own page asks for a PIN first. One guard for the
  * whole app; the game's menu asks `visitorsOnly` for what it may show.
  */
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import type { Router } from 'vue-router';
 import { exhibition } from '../exhibition/store';
+import { getNativeLink, isNativeApp } from '../input/nativeApp';
 import { createAccess, type Access } from './access';
 import { desk } from './controller';
 import { studio } from './store';
@@ -32,9 +33,6 @@ export function access(): Access {
 export const visitorsOnly = computed(
   () => (studio.on || exhibition.on) && !access().needsOwner.value && access().who.value === null,
 );
-
-/** Staff are signed in, or there is nothing to keep visitors from. */
-export const staffHere = (): boolean => !visitorsOnly.value;
 
 let restored: Promise<void> | null = null;
 /**
@@ -77,7 +75,16 @@ function holdCorner(held: () => void): void {
 }
 
 export function guardDesk(router: Router): void {
-  router.beforeEach(async (to) => {
+  // The Back key of a remote or a phone would end a visitor's round and show them the desk's door.
+  let back = false;
+  router.options.history.listen(() => void (back = true));
+  // And on the first page of the Android app it would close the app.
+  if (isNativeApp())
+    watch(visitorsOnly, (on) => getNativeLink()?.send({ t: 'stay', on }), { immediate: true });
+  router.beforeEach(async (to, from) => {
+    const pressed = back;
+    back = false;
+    if (pressed && from.name === 'game' && visitorsOnly.value) return false;
     if (OPEN.includes(String(to.name)) || !(studio.on || exhibition.on)) return true;
     // A studio always has a PIN, so it is worth the wait. A hall may have none and must open at once.
     if (studio.on) await accessReady();

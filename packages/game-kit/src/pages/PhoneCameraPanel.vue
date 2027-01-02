@@ -9,7 +9,9 @@
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
 import { getNativeLink, type PhoneLinkMessage } from '../input/nativeApp';
+import { BRAND } from '../brand';
 import { phoneLinkStatus } from './phoneLinkStatus';
+import { sw, swParts } from './setupWords';
 
 const props = defineProps<{
   link: PhoneLinkMessage | null;
@@ -20,6 +22,23 @@ const emit = defineEmits<{ retry: []; close: [] }>();
 
 const qr = useQrDataUrl(() => (props.link?.state === 'off' ? null : props.link?.url), 300);
 const status = computed(() => phoneLinkStatus(props.link));
+const scan = computed(() =>
+  swParts(
+    "Scan this code with the phone's camera and tap *Open {brand}*. No app on the phone? The page offers the download.",
+    { brand: BRAND.name },
+  ),
+);
+const orOpen = computed(() => {
+  const { tv, address } = props.link ?? {};
+  const name = tv ?? sw('this TV');
+  return swParts(
+    'Or open {brand} on the phone, tap *TV camera* at the bottom left, and pick {tv}.',
+    {
+      brand: BRAND.name,
+      tv: address ? `${name} (${sw('address {n}', { n: address })})` : name,
+    },
+  );
+});
 const retry = ref<HTMLButtonElement | null>(null);
 /** Another phone can't take the TV while one is the camera: the operator frees it here. */
 const letGo = (): void => getNativeLink()?.send({ t: 'linkRelease' });
@@ -44,25 +63,32 @@ onMounted(() => {
         :src="qr"
         width="300"
         height="300"
-        alt="QR code that opens MotionPlay on your phone as this TV's camera"
+        :alt="`QR code that opens ${BRAND.name} on your phone as this TV's camera`"
         data-testid="phone-camera-qr"
       />
-      <p v-else class="no-code">No code yet</p>
+      <p v-else class="no-code">{{ sw('No code yet') }}</p>
     </div>
     <div class="steps">
-      <h2 id="phone-panel-title">No camera on this TV. Use your phone as the camera</h2>
+      <h2 id="phone-panel-title">
+        {{ sw('No camera on this TV. Use your phone as the camera') }}
+      </h2>
       <ol>
-        <li>Put the phone on the same Wi-Fi as this TV.</li>
+        <li>{{ sw('Put the phone on the same Wi-Fi as this TV.') }}</li>
         <li>
-          Scan this code with the phone's camera and tap <b>Open MotionPlay</b>. No app on the
-          phone? The page offers the download.
+          <template v-for="(part, i) in scan" :key="i"
+            ><b v-if="i % 2">{{ part }}</b
+            ><template v-else>{{ part }}</template></template
+          >
         </li>
-        <li>Stand the phone sideways near the TV, front camera facing the players.</li>
+        <li>
+          {{ sw('Stand the phone sideways near the TV, front camera facing the players.') }}
+        </li>
       </ol>
       <p class="alt" data-testid="phone-camera-address">
-        Or open MotionPlay on the phone, tap <b>TV camera</b> at the bottom left, and pick
-        {{ link?.tv ?? 'this TV'
-        }}<template v-if="link?.address"> (address {{ link.address }})</template>.
+        <template v-for="(part, i) in orOpen" :key="i"
+          ><b v-if="i % 2">{{ part }}</b
+          ><template v-else>{{ part }}</template></template
+        >
       </p>
       <p
         class="status"
@@ -80,7 +106,7 @@ onMounted(() => {
           data-testid="retry-button"
           @click="closable ? emit('close') : emit('retry')"
         >
-          {{ closable ? 'Close' : "Try the TV's camera again" }}
+          {{ sw(closable ? 'Close' : "Try the TV's camera again") }}
         </button>
         <button
           v-if="closable && link?.phone && link.state !== 'waiting'"
@@ -89,7 +115,7 @@ onMounted(() => {
           data-testid="release-phone"
           @click="letGo"
         >
-          Let {{ link.phone }} go
+          {{ sw('Let {n} go', { n: link.phone }) }}
         </button>
       </div>
     </div>

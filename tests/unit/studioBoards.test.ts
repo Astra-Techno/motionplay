@@ -4,6 +4,7 @@ import {
   boardRows,
   boardsOf,
   clearBoards,
+  forgetAliases,
   noteBoard,
   weekOf,
 } from '../../packages/game-kit/src/venue/boards';
@@ -81,6 +82,18 @@ describe('the boards of a studio', () => {
     expect(boardRows(volley, 'week', wednesday, s)).toEqual([]);
     s.data.set('motionplay.boards.v1', '[{"day":"x"},{"day":"2026-12-30","lists":[{"rows":7}]}]');
     expect(boardRows(volley, 'day', wednesday, s)).toEqual([]);
+  });
+
+  it('loses the names alone, where names are deleted', () => {
+    const s = memory();
+    noteBoard({ ...volley, score: 9, ended: 'done' }, 'Kite', wednesday - DAY, s);
+    noteBoard({ ...volley, score: 7, ended: 'done' }, 'Fox', wednesday, s);
+    forgetAliases((r) => r.at < wednesday, s);
+    expect(boardRows(volley, 'week', wednesday, s).map((r) => [r.score, r.alias])).toEqual([
+      [9, ''],
+      [7, 'Fox'],
+    ]);
+    expect([...s.data.values()].join()).not.toContain('Kite');
   });
 
   it('a week goes over the end of a year', () => {

@@ -7,6 +7,8 @@ import {
   type PhoneLinkMessage,
 } from '../../packages/game-kit/src/input/nativeApp';
 import PhoneCameraPanel from '../../packages/game-kit/src/pages/PhoneCameraPanel.vue';
+import { chooseLanguage } from '../../packages/game-kit/src/i18n';
+import { TAMIL } from '../../packages/game-kit/src/pages/setupWords';
 import { phoneLinkStatus } from '../../packages/game-kit/src/pages/phoneLinkStatus';
 
 describe('phone camera link messages from the TV app', () => {
@@ -67,6 +69,22 @@ describe('phone camera link messages from the TV app', () => {
       'Phone: camera blocked',
     );
   });
+});
+
+it('speaks the language chosen on this device, with the same blanks to fill', () => {
+  try {
+    chooseLanguage('ta');
+    expect(phoneLinkStatus({ t: 'link', state: 'waiting' })).toMatch(/[\u0B80-\u0BFF]/);
+    expect(phoneLinkStatus({ t: 'link', state: 'connected', phone: 'Galaxy' })).toContain('Galaxy');
+    // What a phone wrote itself stays as it came.
+    expect(phoneLinkStatus({ t: 'link', state: 'waiting', note: 'Phone: dark' })).toBe(
+      'Phone: dark',
+    );
+  } finally {
+    chooseLanguage('en');
+  }
+  const marks = (text: string) => text.match(/\{\w+\}|\*/g)?.sort() ?? [];
+  for (const [en, ta] of Object.entries(TAMIL)) expect(marks(ta), en).toEqual(marks(en));
 });
 
 describe('phone camera panel on the TV', () => {

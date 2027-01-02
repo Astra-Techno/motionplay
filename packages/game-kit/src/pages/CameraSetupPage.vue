@@ -25,7 +25,9 @@ import type { HostPairingSnapshot } from '../transport/session';
 import { diagLog } from '../diag/remoteLog';
 import { isNativeApp } from '../input/nativeApp';
 import { useAppInfo } from '../game/registry';
+import { t } from '../i18n';
 import PhoneJoinAsk from './PhoneJoinAsk.vue';
+import { sw } from './setupWords';
 
 const router = useRouter();
 const route = useRoute();
@@ -115,17 +117,17 @@ const statusText = computed(() => {
   switch (statusKind.value) {
     case 'starting':
       return snap.value?.slowStart
-        ? 'Still connecting. A server that was asleep can take up to a minute to start…'
-        : 'Connecting to the pairing server…';
+        ? sw('Still connecting. A server that was asleep can take up to a minute to start…')
+        : sw('Connecting to the pairing server…');
     case 'waiting':
       if (showLocalHelp.value) return 'Your phone can’t open localhost';
       return state.value === 'phone_left'
-        ? 'Phone disconnected. Scan the code again to reconnect.'
-        : 'Waiting for your phone';
+        ? sw('Phone disconnected. Scan the code again to reconnect.')
+        : sw('Waiting for your phone');
     case 'connected':
-      return 'Phone connected';
+      return sw('Phone connected');
     case 'camera-on':
-      return phoneTracks.value ? 'Your phone is tracking your moves' : 'Phone camera is on';
+      return phoneTracks.value ? sw('Your phone is tracking your moves') : sw('Phone camera is on');
     default:
       return snap.value?.failure?.message ?? 'Pairing failed.';
   }
@@ -290,12 +292,14 @@ onBeforeUnmount(() => {
     <div class="menu-shade full" aria-hidden="true" data-fit-ignore></div>
     <p class="setup-game">{{ game.title }}</p>
     <h1 ref="heading" class="setup-title" tabindex="-1">
-      {{ step === 'choose' ? 'How do you want to play?' : 'Connect your phone' }}
+      {{ sw(step === 'choose' ? 'How do you want to play?' : 'Connect your phone') }}
     </h1>
 
     <template v-if="step === 'choose'">
-      <p v-if="hasWebcam === null" role="status" data-testid="detecting">Looking for cameras…</p>
-      <div v-else ref="cards" class="cards" role="group" aria-label="Camera choices">
+      <p v-if="hasWebcam === null" role="status" data-testid="detecting">
+        {{ sw('Looking for cameras…') }}
+      </p>
+      <div v-else ref="cards" class="cards" role="group" :aria-label="sw('Camera choices')">
         <template v-for="c in order" :key="c">
           <button
             v-if="c === 'webcam'"
@@ -313,12 +317,16 @@ onBeforeUnmount(() => {
               <path d="M4 54h56" />
             </svg>
             <span class="card-title">{{
-              withKeyboard ? "Use this computer's camera" : "Use this device's camera"
+              sw(withKeyboard ? "Use this computer's camera" : "Use this device's camera")
             }}</span>
-            <span v-if="!hasWebcam" class="card-note" data-testid="no-webcam"
-              >No camera found on this {{ withKeyboard ? 'computer' : 'device' }}</span
-            >
-            <span v-else-if="last === 'webcam'" class="card-note">Used last time</span>
+            <span v-if="!hasWebcam" class="card-note" data-testid="no-webcam">{{
+              sw(
+                withKeyboard
+                  ? 'No camera found on this computer'
+                  : 'No camera found on this device',
+              )
+            }}</span>
+            <span v-else-if="last === 'webcam'" class="card-note">{{ sw('Used last time') }}</span>
           </button>
           <button
             v-else
@@ -334,10 +342,10 @@ onBeforeUnmount(() => {
               <circle cx="32" cy="25" r="7" />
               <path d="M28 51h8" />
             </svg>
-            <span class="card-title">Use my phone as camera</span>
-            <span v-if="last === 'phone'" class="card-note">Used last time</span>
+            <span class="card-title">{{ sw('Use my phone as camera') }}</span>
+            <span v-if="last === 'phone'" class="card-note">{{ sw('Used last time') }}</span>
             <span v-else-if="isLoopback" class="card-note">Phone setup requires HTTPS</span>
-            <span v-else class="card-note">Scan a code, no app needed</span>
+            <span v-else class="card-note">{{ sw('Scan a code, no app needed') }}</span>
           </button>
         </template>
         <button
@@ -353,12 +361,14 @@ onBeforeUnmount(() => {
               d="M14 27h2M23 27h2M32 27h2M41 27h2M50 27h1M14 34h2M23 34h2M32 34h2M41 34h2M50 34h1M20 42h24"
             />
           </svg>
-          <span class="card-title">Use the keyboard</span>
-          <span class="card-note">Try the game without a camera</span>
+          <span class="card-title">{{ sw('Use the keyboard') }}</span>
+          <span class="card-note">{{ sw('Try the game without a camera') }}</span>
         </button>
       </div>
-      <p class="privacy">Camera pictures stay on your own devices</p>
-      <RouterLink class="small-button" to="/" data-testid="setup-home">Home</RouterLink>
+      <p class="privacy">{{ sw('Camera pictures stay on your own devices') }}</p>
+      <RouterLink class="small-button" to="/" data-testid="setup-home">{{
+        t('menu.home')
+      }}</RouterLink>
     </template>
 
     <template v-else>
@@ -415,7 +425,7 @@ onBeforeUnmount(() => {
             rel="noopener noreferrer"
             >Open the test camera in a new tab</a
           >
-          <p v-else class="lead">Scan with your phone camera</p>
+          <p v-else class="lead">{{ sw('Scan with your phone camera') }}</p>
           <img
             v-if="qrDataUrl"
             class="qr"
@@ -426,15 +436,15 @@ onBeforeUnmount(() => {
             data-testid="qr"
           />
           <p class="url">
-            Or open: <code data-testid="camera-url">{{ cameraUrl }}</code>
+            {{ sw('Or open:') }} <code data-testid="camera-url">{{ cameraUrl }}</code>
           </p>
           <p v-if="secondsLeft !== null" class="note" data-testid="countdown">
-            Code renews by itself ({{ secondsLeft }}s)
+            {{ sw('Code renews by itself ({n}s)', { n: secondsLeft }) }}
           </p>
           <p v-if="cameraHostIsLoopback" class="note">
             Local test only. This code works on this computer.
           </p>
-          <p v-else class="note">It works best with both on the same Wi-Fi.</p>
+          <p v-else class="note">{{ sw('It works best with both on the same Wi-Fi.') }}</p>
         </template>
 
         <template v-if="state === 'streaming'">
@@ -446,26 +456,33 @@ onBeforeUnmount(() => {
             data-testid="resume-video"
             @click="resume"
           >
-            Click to start video
+            {{ sw('Click to start video') }}
           </button>
         </template>
 
         <template v-if="state === 'failed'">
           <p class="note" data-testid="pair-failed">
             <template v-if="snap?.failure?.code === 'signaling_closed'">
-              The game server does not answer. Check the internet and Wi-Fi of this screen, then try
-              again.
+              {{
+                sw(
+                  'The game server does not answer. Check the internet and Wi-Fi of this screen, then try again.',
+                )
+              }}
             </template>
             <template v-else-if="snap?.failure?.code === 'no_secure_address'">
               A phone camera can’t open from this page: the game server didn’t send a secure address
               for it. Try again, or ask the person who set up the game.
             </template>
             <template v-else>
-              Check that your phone and this computer are on the same Wi-Fi network, then try again.
+              {{
+                sw(
+                  'Check that your phone and this computer are on the same Wi-Fi network, then try again.',
+                )
+              }}
             </template>
           </p>
           <button type="button" class="big-button" data-testid="retry-pairing" @click="retry">
-            Try again
+            {{ t('menu.retry') }}
           </button>
         </template>
 
@@ -475,7 +492,7 @@ onBeforeUnmount(() => {
           @refuse="connection?.pairing.refusePhone()"
         />
         <button type="button" class="small-button" data-testid="pair-back" @click="back">
-          Back
+          {{ sw('Back') }}
         </button>
       </section>
     </template>

@@ -5,6 +5,7 @@
 import { watch } from 'vue';
 import { openAccount } from '../account/main';
 import type { Player } from '../account/players';
+import { forgetGoals } from '../progress/store';
 import { accountAge, accountStyle } from './core';
 import type { ForeignPlayer, Profiles } from './store';
 
@@ -23,9 +24,16 @@ export async function followAccount(to: Profiles): Promise<void> {
   following = true;
   const { account } = here;
   const { state } = account;
+  let known: readonly string[] = [];
   watch(
     () => [state.signedIn, state.playerId, JSON.stringify(state.players)] as const,
-    () =>
+    () => {
+      const now = state.players.map((p) => p.id);
+      // A player taken out of the family, or the whole account deleted: their goals go as well. After
+      // a plain sign-out they wait, under a number without a name, for the next sign-in.
+      if (state.signedIn || state.signedOutWhy === 'deleted')
+        for (const id of known) if (!now.includes(id)) forgetGoals(id);
+      if (state.signedIn) known = now;
       to.use(
         state.signedIn
           ? {
@@ -34,7 +42,8 @@ export async function followAccount(to: Profiles): Promise<void> {
               choose: (id) => account.choosePlayer(id),
             }
           : null,
-      ),
+      );
+    },
     { immediate: true, flush: 'sync' },
   );
 }

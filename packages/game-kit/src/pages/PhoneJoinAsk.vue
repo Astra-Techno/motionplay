@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Another phone scanned the code while one is the camera, or was a moment ago: who may stay? */
 import { LINK_WORDS } from '../input/cameraTrouble';
+import { sw } from './setupWords';
 defineEmits<{ allow: []; refuse: [] }>();
 const words = LINK_WORDS.anotherPhone;
 </script>
@@ -12,10 +13,10 @@ const words = LINK_WORDS.anotherPhone;
     <div class="join-buttons">
       <!-- "No" comes first, so that a hasty OK on a remote changes nothing. -->
       <button class="small-button" type="button" data-testid="join-refuse" @click="$emit('refuse')">
-        No, keep ours
+        {{ sw('No, keep ours') }}
       </button>
       <button class="small-button" type="button" data-testid="join-allow" @click="$emit('allow')">
-        Allow
+        {{ sw('Allow') }}
       </button>
     </div>
   </section>

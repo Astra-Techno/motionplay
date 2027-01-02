@@ -4,6 +4,7 @@
  * (on the device where it can); in a browser the Web Speech API where it exists. Nothing is
  * recorded or kept: only the recognised text comes back.
  */
+import { exhibition } from '../exhibition/store';
 import { voiceSettings } from '../voice/settings';
 import { getNativeLink, type NativeLink, type NativeMessage } from './nativeApp';
 
@@ -205,12 +206,23 @@ const silent: Voice = {
   cancel: () => undefined,
 };
 
+/**
+ * In a hall or a studio nobody's voice is listened to: what is said goes to the speech service of the
+ * device, which may send it to its maker, and a visitor was never asked. Names come from the desk.
+ */
+export const quietInHalls = (voice: Voice, hall: () => boolean): Voice => ({
+  ...voice,
+  canListen: () => !hall() && voice.canListen(),
+  listen: (options) => (hall() ? Promise.resolve([]) : voice.listen(options)),
+});
+
 let shared: Voice | null = null;
 /** The app's voice inside the Android app, otherwise the browser's, otherwise a silent one. */
 export function getVoice(): Voice {
   if (shared) return shared;
   if (typeof window === 'undefined') return silent;
   const link = getNativeLink();
-  shared = link ? createNativeVoice(link) : createWebVoice(window);
+  const own = link ? createNativeVoice(link) : createWebVoice(window);
+  shared = quietInHalls(own, () => exhibition.on);
   return shared;
 }

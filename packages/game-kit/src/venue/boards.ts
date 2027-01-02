@@ -146,6 +146,29 @@ export function boardsOf(
   return [...lastAt.values()].sort((a, b) => b.at - a.at).map((l) => l.of);
 }
 
+/**
+ * The names of these lines are deleted, the scores stay: names go from the lists on the big screen
+ * when they go from the desk.
+ */
+export function forgetAliases(
+  which: (row: BoardRow) => boolean,
+  store: Store | null = defaultStore(),
+): void {
+  const days = load(store);
+  if (!days.some((d) => d.lists.some((l) => l.rows.some((r) => r.alias && which(r))))) return;
+  writeStored(
+    BOARDS_KEY,
+    days.map((d) => ({
+      ...d,
+      lists: d.lists.map((l) => ({
+        ...l,
+        rows: l.rows.map((r) => (r.alias && which(r) ? { ...r, alias: '' } : r)),
+      })),
+    })),
+    store,
+  );
+}
+
 /** Nobody is on any list any more. */
 export function clearBoards(store: Store | null = defaultStore()): void {
   writeStored(BOARDS_KEY, [], store);

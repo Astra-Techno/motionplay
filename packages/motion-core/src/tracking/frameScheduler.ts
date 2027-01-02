@@ -442,7 +442,7 @@ export class FrameScheduler<D = HandDetection> {
     this.lastArrival = now;
 
     if (this.restarting) {
-      this.reasons.restarting++;
+      this.drop('restarting');
       return;
     }
     if (this.runs.size >= this.capacity()) {

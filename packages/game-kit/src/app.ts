@@ -124,7 +124,8 @@ export interface GameAppOptions extends AppInfo {
   readonly routes?: readonly RouteRecordRaw[];
 }
 
-export function startGameApp(options: GameAppOptions, selector = '#app'): void {
+/** Returns the router, for a test. */
+export function startGameApp(options: GameAppOptions, selector = '#app'): Router {
   if (isNativeApp()) document.documentElement.classList.add('in-app');
   const router = createRouter({
     history: createWebHistory(),
@@ -271,4 +272,5 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
   );
   watch(language, (now) => (document.documentElement.lang = now), { immediate: true });
   createApp(Root).provide(APP_INFO, options).use(router).mount(selector);
+  return router;
 }

@@ -28,6 +28,7 @@ import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
 import type { Talk } from '../voice/chatter';
 import { licence, licenceKnown } from '../venue/licence';
+import { studio } from '../venue/store';
 import { describeLicence } from '../venue/licenceWords';
 import { voiceSettings } from '../voice/settings';
 import MenuBackdrop from './MenuBackdrop.vue';
@@ -367,7 +368,9 @@ onMounted(() => {
               {{ FORGET[forget] }}
             </button>
             <span class="small"
-              >Names, photos, body limits, goals and every score list, in all games.</span
+              >Names, photos, body limits, goals and every score list, in all games.{{
+                studio.on ? ' The names of a studio are deleted at its desk, under Privacy.' : ''
+              }}</span
             >
           </div>
         </div>

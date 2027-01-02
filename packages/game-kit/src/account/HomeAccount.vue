@@ -9,6 +9,7 @@ import AvatarPicture from './AvatarPicture.vue';
 import { reason } from './decide';
 import { openAccount, type Here } from './main';
 import { nothingFocused } from '../composables/remoteFocus';
+import { chosenLanguage } from '../i18n';
 import { word } from './words';
 
 const props = defineProps<{ game: string; title: string }>();
@@ -16,7 +17,7 @@ const router = useRouter();
 const here = shallowRef<Here | null>(null);
 const account = computed(() => here.value?.account ?? null);
 const state = computed(() => account.value?.state ?? null);
-const lang = computed(() => state.value?.lang ?? 'en');
+const lang = computed(() => chosenLanguage.value ?? state.value?.lang ?? 'en');
 
 const chip = computed(() => {
   const s = state.value;

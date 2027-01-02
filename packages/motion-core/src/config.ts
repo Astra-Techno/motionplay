@@ -40,7 +40,7 @@ export interface TrackingConfig {
   readonly minTrackingConfidence: number;
   readonly inferenceWidth: number;
   readonly inferenceHeight: number;
-  /** Inference rate band; the scheduler adapts within it. */
+  /** The rate wanted (`max`) and the least worth asking for; a slow machine still goes down to 10. */
   readonly inferenceHz: Range;
   /** Frames older than this (measured from their arrival) when inference could start are dropped. */
   readonly maxFrameAgeMs: number;

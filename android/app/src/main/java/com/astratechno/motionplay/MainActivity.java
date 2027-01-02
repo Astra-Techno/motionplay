@@ -97,7 +97,7 @@ public class MainActivity extends ComponentActivity
     /** What the page may ask of this app; told to it in the answer to its hello. */
     private static final String[] CAN = {"say", "listen", "hush", "linkStart", "linkState",
             "linkRelease", "tvCamera", "photo", "start", "stop", "warm", "busy", "bat", "people",
-            "profile", "view", "save", "documents", "store", "update", "report"};
+            "stay", "profile", "view", "save", "documents", "store", "update", "report"};
     /** Only the commercial app. */
     private static final String[] CAN_TOO = {"licence", "console"};
 
@@ -106,6 +106,8 @@ public class MainActivity extends ComponentActivity
     private WebView web;
     private NoticePanel notice;
     private final RestartGuard restarts = new RestartGuard();
+    /** The page belongs to visitors: their Back key must not close the app. */
+    private boolean stay;
     /** The page's path in the app, as the player sees it now. */
     private String path = "/";
     /** Where the page was when Android stopped it, until the new one has been told; or null. */
@@ -266,7 +268,7 @@ public class MainActivity extends ComponentActivity
             public void handleOnBackPressed() {
                 if (cameraMode) leaveCameraMode();
                 else if (web != null && web.canGoBack()) web.goBack();
-                else finish();
+                else if (web == null || !stay) finish();
             }
         });
 
@@ -726,6 +728,9 @@ public class MainActivity extends ComponentActivity
                     // The camera stays closed. A TV's phone has a model of its own.
                     if (!cameraMode && host == null && getPackageManager()
                             .hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) tracker.warm();
+                    break;
+                case "stay":
+                    stay = m.optBoolean("on");
                     break;
                 case "busy":
                     tracker.pageBusy(m.optBoolean("on"));

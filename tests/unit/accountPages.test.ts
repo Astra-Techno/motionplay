@@ -216,6 +216,14 @@ describe('the question about usage figures on the menu', () => {
     expect(at('usage-yes')!.textContent.trim()).toBe('ஆம்');
   });
 
+  it('reads the language chosen on this device, also where the account has another one', async () => {
+    const { chooseLanguage } = await import('../../packages/game-kit/src/i18n');
+    localStorage.setItem(KEYS.hints, JSON.stringify({ lang: 'en', played: true }));
+    chooseLanguage('ta');
+    await menu();
+    expect(at('usage-question')!.getAttribute('lang')).toBe('ta');
+  });
+
   it('goes to the account of somebody who is signed in', async () => {
     signedIn = true;
     localStorage.setItem(KEYS.hints, JSON.stringify({ signedIn: true, lang: 'en', played: true }));

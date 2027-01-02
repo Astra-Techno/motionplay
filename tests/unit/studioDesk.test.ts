@@ -11,6 +11,7 @@ import {
   type DeskOptions,
   type Who,
 } from '../../packages/game-kit/src/venue/controller';
+import { boardRows, noteBoard } from '../../packages/game-kit/src/venue/boards';
 import { defaultPackages } from '../../packages/game-kit/src/venue/settings';
 import type { DeskCommand } from '../../packages/game-kit/src/venue/types';
 
@@ -191,6 +192,34 @@ describe('the desk of a station', () => {
     });
     d.pass(6000);
     expect(desk.view().game).toBeNull(); // that window was closed
+  });
+
+  it('a deleted name is gone from the lists on the big screen too', async () => {
+    const d = device();
+    const store = {
+      getItem: (k: string) => d.kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void d.kept.set(k, v),
+    };
+    const list = { game: 'cricket', mode: '', level: 'normal' };
+    const names = () => boardRows(list, 'week', T0, store).map((r) => r.alias);
+    const played = (alias: string, score: number) =>
+      noteBoard({ ...list, score, ended: 'done' }, alias, d.now(), store);
+    const desk = await d.open();
+    priced(desk);
+    desk.change({ visitCodesOn: true, forgetDays: 1 });
+    await desk.run(start({ alias: 'Kite', visitCode: 'KITE7' }), op);
+    played('Kite', 9);
+    played('Fox', 8);
+    await desk.forgetVisitCode('KITE7', owner);
+    expect(names()).toEqual(['', 'Fox']);
+    await desk.forget(d.now() + 86_400_000, true, owner);
+    expect(names()).toEqual(['', '']);
+    // By themselves after the chosen days, while the scores of the week stay.
+    played('Owl', 7);
+    d.pass(2 * 86_400_000);
+    await d.open();
+    expect(names()).toEqual(['', '', '']);
+    expect([...d.kept.values()].join()).not.toMatch(/Kite|Fox|Owl/);
   });
 
   it('a session from yesterday is closed with the time that was played', async () => {

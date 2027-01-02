@@ -23,6 +23,7 @@ import {
 } from '@mp/motion-core';
 import { inLanguage, inWords, language, t, type TextKey } from '../i18n';
 import { createStage, currentGraphics, type Stage } from '../stage';
+import { isTvBrowser } from '../stage/graphics';
 import { describeHint, describePhase, describeTrouble } from '../body/moves';
 import PositionGuide from '../body/PositionGuide.vue';
 import { PLACEMENT_KEY } from '../composables/usePlacement';
@@ -980,7 +981,8 @@ async function startCamera(): Promise<void> {
     errorText.value = errorMessage(err);
     const why = err instanceof WebcamTrackingError ? err.code : 'unknown';
     gameNotes.camera(entry.id, controls(), performance.now() - askedAt, why);
-    if (inApp && err instanceof WebcamTrackingError && err.code === 'no_camera') offerPhone();
+    // A TV may also claim a camera it does not have, or somebody said no to it: a phone still can.
+    if (inApp && (why === 'no_camera' || isTvBrowser(navigator.userAgent))) offerPhone();
     cameraState.value = 'error';
   }
 }
@@ -1058,8 +1060,9 @@ function updateHud(): void {
       );
       if (most !== null) {
         stage.giveWay(most);
-        // The app loads its model again for this: never in the middle of a round.
-        if (waiting) camera.followOne();
+        // The app loads its model again for this: never in the middle of a round. Nor in a hall,
+        // where people stand about: there the player must be told apart from them first of all.
+        if (waiting && !show.on) camera.followOne();
       }
     }
     stage.setTrackingHz(trackerRateForQuality(snap, running));
@@ -2017,7 +2020,7 @@ onBeforeUnmount(() => {
         data-testid="retry-camera"
         @click="camera?.retryCamera()"
       >
-        Try again
+        {{ t('menu.retry') }}
       </button>
     </p>
     <p

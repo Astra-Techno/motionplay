@@ -22,7 +22,7 @@ import type { BoardOf, BoardRow } from './boards';
 import { changeComfort, comfort, COMFORTS } from './comfort';
 import { desk } from './controller';
 import StudioFeast from './StudioFeast.vue';
-import { SAFE_PLAY, SPECTATORS } from './safety';
+import { PRIVACY, SAFE_PLAY, SPECTATORS } from './safety';
 import type { StudioShow } from './useStudio';
 
 const props = defineProps<{
@@ -312,6 +312,7 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
         <p class="lead">{{ yourTime }}</p>
         <ol class="safe small">
           <li v-for="rule in SAFE_PLAY" :key="rule.en">{{ inWords(rule) }}</li>
+          <li data-testid="studio-privacy">{{ inWords(PRIVACY) }}</li>
         </ol>
         <div data-row>
           <button type="button" data-primary data-testid="studio-begin" @click="studio.begin()">

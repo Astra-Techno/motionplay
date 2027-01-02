@@ -99,7 +99,7 @@ export const LINK_WORDS = {
   },
   askAtScreen: {
     en: 'Ask at the game screen: choose Allow there.',
-    ta: 'விளையாட்டுத் திரையில் Allow என்பதைத் தேர்வு செய்யுங்கள்.',
+    ta: 'விளையாட்டுத் திரையில் அனுமதி (Allow) என்பதைத் தேர்வு செய்யுங்கள்.',
   },
   screenAway: {
     en: 'The game screen is coming back. Keep this page open.',

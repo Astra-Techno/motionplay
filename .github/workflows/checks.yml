@@ -4,7 +4,7 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main, 'claude/**', 'feature/commercial-edition-**']
+    branches: [main, 'claude/**', 'feature/**']
 
 permissions:
   contents: read

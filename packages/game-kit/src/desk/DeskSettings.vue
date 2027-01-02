@@ -27,7 +27,6 @@ const leaderboardOn = on('leaderboardOn');
 const dayChallengeOn = on('dayChallengeOn');
 const aliasesOn = on('aliasesOn');
 const visitCodesOn = on('visitCodesOn');
-const childRecordings = on('childRecordings');
 const operatorsSeeMoney = on('operatorsSeeMoney');
 const discounts = on('discounts');
 const musicVolume = on('musicVolume');
@@ -444,12 +443,9 @@ async function forgetOne(): Promise<void> {
       />
       <button type="button" @click="forgetOne">{{ w('Forget this player') }}</button>
     </div>
-    <OptionRow
-      v-model="childRecordings"
-      :label="w('Recordings of children')"
-      :note="w('Leave this off unless you ask a parent every time, before you record.')"
-      :options="YES_NO"
-    />
+    <p class="small" data-testid="no-filming">
+      {{ w('No game films or listens to anybody while the studio is on.') }}
+    </p>
     <div data-row>
       <button type="button" class="danger" data-testid="forget-all" @click="forget">
         {{ sure ? w('Press again: every name and code, for good') : w('Delete all names now') }}

@@ -11,6 +11,7 @@ import { exportDiagnostics, type DiagnosticsExport } from '../diag/collector';
 import { dayOf } from '../exhibition/tally';
 import { createStore, type LocalStore, type Store } from '../store/local';
 import { bestBackend, isEntry, memoryBackend, type DeskBackend, type DeskEntry } from './backend';
+import { forgetAliases } from './boards';
 import { apply, emptyLedger, type Ledger } from './ledger';
 import {
   forgetCode,
@@ -401,12 +402,19 @@ export function createDesk(options: DeskOptions = {}): DeskController {
     }
   }
 
+  /** As the table of names does it: whole days, those before the day of `before`. */
+  function forgetOnBoards(before: number): void {
+    const until = dayOf(before);
+    forgetAliases((r) => dayOf(r.at) < until, options.store);
+  }
   let tidied = '';
   /** Names that are old enough go by themselves: at the start, and each day a device stays on. */
   async function forgetOld(): Promise<void> {
     const today = dayOf(now());
     if (settings.forgetDays <= 0 || tidied === today) return;
-    names = await forgetNames(backend, now() - settings.forgetDays * 86_400_000, false, now());
+    const before = now() - settings.forgetDays * 86_400_000;
+    names = await forgetNames(backend, before, false, now());
+    forgetOnBoards(before);
     tidied = today;
     renameAll(ledger, names);
     show();
@@ -688,6 +696,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
       inTurn(async () => {
         await ready;
         names = await forgetNames(backend, before, codes, now());
+        forgetOnBoards(before);
         renameAll(ledger, names);
         show();
         note({ kind: 'names_forgotten', before, codes }, who);
@@ -696,7 +705,12 @@ export function createDesk(options: DeskOptions = {}): DeskController {
     forgetVisitCode: (code, who) =>
       inTurn(async () => {
         await ready;
+        // Somebody else with the same made-up name loses it on the lists too: better than one left.
+        const theirs = new Set(
+          [...ledger.sessions.values()].filter((s) => s.visitCode === code).map((s) => s.alias),
+        );
         names = await forgetCode(backend, code);
+        forgetAliases((r) => theirs.has(r.alias), options.store);
         renameAll(ledger, names);
         show();
         note({ kind: 'names_forgotten', before: 0, codes: true }, who);

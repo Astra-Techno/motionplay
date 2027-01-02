@@ -59,8 +59,6 @@ export const studioSchema = z.object({
   aliasesOn: z.boolean().catch(true),
   /** A code that finds a player's earlier visits, only after their own yes. */
   visitCodesOn: z.boolean().catch(false),
-  /** Recording of children: off until the studio asks every parent. */
-  childRecordings: z.boolean().catch(false),
   /** Nobody touched the desk for this long: signed out. */
   quietMinutes: z.number().min(1).max(60).catch(5),
   /** Aliases and greetings older than this are deleted; 0 keeps them until somebody deletes them. */
