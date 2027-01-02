@@ -31,7 +31,7 @@ await page.evaluate(
     };
     /** Puts the list and the small values into the browser's database, each row chained. */
     async function fill(name, log, kv) {
-      (await backends.indexedDbBackend(name)).kind;
+      await backends.indexedDbBackend(name); // makes the database
       const db = await new Promise((done) => {
         const o = indexedDB.open(name);
         o.onsuccess = () => done(o.result);
