@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROTOCOL_VERSION, type ServerMessage } from '../../packages/shared/src/index';
-import type { PeerEvents, HostPeerHandle } from '../../packages/game-kit/src/transport/peer';
+import type { PeerEvents, PeerOptions } from '../../packages/game-kit/src/transport/peer';
 import {
   RETRY_BUDGET_MS,
   createHostPairing,
@@ -53,7 +53,12 @@ class FakeSignaling implements SignalingChannel {
 
 function hostSetup(extra: Partial<HostPairingDeps> = {}) {
   const sockets: FakeSignaling[] = [];
-  const peers: HostPeerHandle[] = [];
+  const peers: {
+    events: PeerEvents;
+    options?: PeerOptions;
+    sentData: string[];
+    disposed: boolean;
+  }[] = [];
   let t = 1000;
   let visible = true;
   const visibilityListeners = new Set<() => void>();
@@ -64,14 +69,20 @@ function hostSetup(extra: Partial<HostPairingDeps> = {}) {
       sockets.push(s);
       return s;
     },
-    peerFactory: (events: PeerEvents) => {
-      const peer: HostPeerHandle = {
+    peerFactory: (events: PeerEvents, options?: PeerOptions) => {
+      const record = { events, options, sentData: [] as string[], disposed: false };
+      peers.push(record);
+      return {
         start: async () => events.onSignal({ type: 'offer', sdp: 'o' }),
         handleSignal: async () => undefined,
-        dispose: () => undefined,
+        sendData: (text: string) => {
+          record.sentData.push(text);
+          return true;
+        },
+        dispose: () => {
+          record.disposed = true;
+        },
       };
-      peers.push(peer);
-      return peer;
     },
     origin: 'https://play.example.test',
     now: () => t,
@@ -126,13 +137,14 @@ afterEach(() => {
 });
 
 describe('tv pairing: moves only, no video', () => {
-  it('never opens a video peer; streaming starts when the phone tracks', () => {
+  it('opens a data-only peer (no video); streaming starts when the phone tracks', () => {
     const h = hostSetup({ movesOnly: true });
     const s = toWaiting(h);
     expect(h.pairing.getSnapshot().state).toBe('waiting_for_phone');
     joinPhone(s);
-    expect(h.peers).toHaveLength(0); // no WebRTC offer, so no video can flow
-    expect(s.sent.filter((m) => m.type === 'offer')).toEqual([]);
+    expect(h.peers).toHaveLength(1);
+    expect(h.peers[0]!.options).toEqual({ dataOnly: true }); // no video m-line can flow
+    expect(s.sent.filter((m) => m.type === 'offer')).toHaveLength(1);
     expect(s.sent.at(-1)).toEqual({ type: 'track_request', task: 'body' });
     expect(h.pairing.getSnapshot().state).toBe('negotiating');
 
@@ -157,7 +169,7 @@ describe('tv pairing: moves only, no video', () => {
     let snap = h.pairing.getSnapshot();
     expect(snap.state).toBe('failed');
     expect(snap.failure?.code).toBe('tracking_unavailable');
-    expect(h.peers).toHaveLength(0); // still no video fallback
+    expect(h.peers.every((p) => p.options?.dataOnly)).toBe(true); // still no video fallback
     expect(s.closed).toBe(false); // room and phone kept
 
     h.pairing.retry();
@@ -192,10 +204,71 @@ describe('tv pairing: moves only, no video', () => {
     expect(h.pairing.getSnapshot().cameraUrl).toContain(TOKEN);
 
     joinPhone(s);
-    expect(h.peers).toHaveLength(0);
+    expect(h.peers.at(-1)!.options).toEqual({ dataOnly: true });
     expect(s.sent.at(-1)).toEqual({ type: 'track_request', task: 'body' });
     s.msg({ type: 'track_status', task: 'body', state: 'running', hz: 24 });
     expect(h.pairing.getSnapshot().state).toBe('streaming');
+    h.pairing.dispose();
+  });
+});
+
+describe('tv pairing: same-WiFi local first, relay fallback', () => {
+  const trackMsg = (seq: number) => ({
+    type: 'track',
+    task: 'body',
+    seq,
+    t: 100 + seq * 33,
+    w: 640,
+    h: 480,
+    ms: 10,
+    n: 0,
+    wl: 0,
+    d: '',
+  });
+
+  it('direct channel open reads local; ping measures round-trip', () => {
+    const h = hostSetup({ movesOnly: true });
+    const s = toWaiting(h);
+    joinPhone(s);
+    s.msg({ type: 'track_status', task: 'body', state: 'running', hz: 24 });
+    const peer = h.peers[0]!;
+    peer.events.onDataChannel?.(true);
+    expect(h.pairing.getSnapshot().link.mode).toBe('local');
+    // A ping went out at once; the phone echoes it 12 ms later.
+    expect(peer.sentData).toHaveLength(1);
+    const ping = JSON.parse(peer.sentData[0]!) as { type: string; id: number };
+    expect(ping.type).toBe('mp_ping');
+    h.advance(12);
+    peer.events.onData?.(JSON.stringify({ type: 'mp_pong', id: ping.id }));
+    h.advance(1100);
+    peer.events.onDataChannel?.(true); // force republish after throttle window
+    expect(h.pairing.getSnapshot().link.rttMs).toBeCloseTo(12);
+    h.pairing.dispose();
+  });
+
+  it('local failure falls back to relay, keeps streaming, retries local in 15 s', () => {
+    const h = hostSetup({ movesOnly: true });
+    const s = toWaiting(h);
+    joinPhone(s);
+    s.msg({ type: 'track_status', task: 'body', state: 'running', hz: 24 });
+    h.peers[0]!.events.onState('failed');
+    let snap = h.pairing.getSnapshot();
+    expect(snap.state).toBe('streaming'); // relay carries play
+    expect(snap.failure).toBeNull();
+    // Relayed landmarks still arrive and read as internet.
+    const routes: string[] = [];
+    h.pairing.subscribeTrack((_m, via) => routes.push(via));
+    s.msg(trackMsg(1));
+    expect(routes).toEqual(['server']);
+    h.advance(1100);
+    s.msg(trackMsg(2));
+    expect(h.pairing.getSnapshot().link.mode).toBe('internet');
+    // Background upgrade attempt after 15 s: a fresh data-only offer.
+    vi.advanceTimersByTime(15_000);
+    expect(h.peers).toHaveLength(2);
+    expect(h.peers[1]!.options).toEqual({ dataOnly: true });
+    snap = h.pairing.getSnapshot();
+    expect(snap.state).toBe('streaming');
     h.pairing.dispose();
   });
 });

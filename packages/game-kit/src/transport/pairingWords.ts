@@ -4,6 +4,7 @@
  * the language (today from the device language, as the home page does for
  * game descriptions).
  */
+import type { LinkMode } from './localLink';
 import type { HostPairingState } from './session';
 
 export type PairingLanguage = 'en' | 'ta';
@@ -70,4 +71,24 @@ export function pairingStatusWords(
     case 'closed':
       return words['closed']!;
   }
+}
+
+const LINK_WORDS: Readonly<Record<PairingLanguage, Readonly<Record<LinkMode, string>>>> = {
+  en: {
+    none: '',
+    connecting: 'Finding the fastest link…',
+    local: 'Same Wi-Fi · direct link',
+    internet: 'Internet link',
+  },
+  ta: {
+    none: '',
+    connecting: 'வேகமான இணைப்பைத் தேடுகிறோம்…',
+    local: 'ஒரே Wi-Fi · நேரடி இணைப்பு',
+    internet: 'இணைய இணைப்பு',
+  },
+};
+
+/** How the phone's moves are reaching this screen; '' when there is no link. */
+export function linkModeWords(mode: LinkMode, language: PairingLanguage): string {
+  return LINK_WORDS[language][mode];
 }

@@ -22,7 +22,7 @@ import {
   type ActiveConnection,
 } from '../transport/activeConnection';
 import type { HostPairingSnapshot } from '../transport/session';
-import { pairingStatusWords } from '../transport/pairingWords';
+import { linkModeWords, pairingStatusWords } from '../transport/pairingWords';
 import { useTvRemoteKeys } from '../composables/useTvRemoteKeys';
 import { diagLog } from '../diag/remoteLog';
 import { isNativeApp } from '../input/nativeApp';
@@ -113,6 +113,27 @@ const statusKind = computed<'waiting' | 'connected' | 'camera-on' | 'failed' | '
   }
 });
 const pairingLanguage = navigator.language.startsWith('ta') ? 'ta' : 'en';
+/** Same Wi-Fi direct vs internet relay, with measured round-trip when local. */
+const linkText = computed(() => {
+  const link = snap.value?.link;
+  if (!link || link.mode === 'none') return '';
+  const words = linkModeWords(link.mode, pairingLanguage);
+  return link.mode === 'local' && link.rttMs !== null
+    ? `${words} · ${Math.round(link.rttMs)} ms`
+    : words;
+});
+watch(
+  () => snap.value?.link.mode,
+  (mode) => {
+    if (mode && mode !== 'none')
+      diagLog('pairing_link', {
+        mode,
+        rttMs: snap.value?.link.rttMs ?? null,
+        jitterMs: snap.value?.link.jitterMs ?? null,
+        directShare: snap.value?.link.directShare ?? null,
+      });
+  },
+);
 useTvRemoteKeys();
 const statusText = computed(() => {
   if (statusKind.value === 'waiting' && showLocalHelp.value)
@@ -360,6 +381,7 @@ onBeforeUnmount(() => {
         <p class="status" :data-state="statusKind" role="status" data-testid="pair-status">
           {{ statusText }}
         </p>
+        <p v-if="linkText" class="note" data-testid="pair-link">{{ linkText }}</p>
 
         <template v-if="showLocalHelp">
           <p class="local-help" data-testid="loopback-note">
@@ -429,7 +451,7 @@ onBeforeUnmount(() => {
           <p v-if="cameraHostIsLoopback" class="note">
             Local test only. This code works on this computer.
           </p>
-          <p v-else class="note">For video fallback, connect both devices to the same Wi-Fi.</p>
+          <p v-else class="note">Connect both devices to the same Wi-Fi for the fastest direct link.</p>
         </template>
 
         <template v-if="state === 'streaming'">

@@ -13,6 +13,7 @@ import {
 import { createPhoneTracker, phoneTrackerDiagnostics } from '../input/phoneTracker';
 import { SignalingClient } from '../transport/signaling';
 import { diagLog, isRemoteLogOn, livePeers, rtcVideoStats } from '../diag/remoteLog';
+import { linkModeWords } from '../transport/pairingWords';
 
 const torsoColor = new URLSearchParams(location.hash.slice(1)).get('torso') === '1';
 // Creating the session reads the token and strips the fragment from the address bar immediately.
@@ -56,6 +57,11 @@ const trackingText = computed(() => {
 });
 
 const state = computed(() => snap.value.state);
+const linkText = computed(() => {
+  const link = snap.value.link;
+  if (state.value !== 'streaming' || link.mode === 'none') return '';
+  return linkModeWords(link.mode, navigator.language.startsWith('ta') ? 'ta' : 'en');
+});
 const errorCode = computed(() => snap.value.error?.code ?? null);
 
 const statusText = computed(() => {
@@ -241,6 +247,7 @@ onBeforeUnmount(() => {
     >
       {{ trackingText }}
     </p>
+    <p v-if="linkText" class="hint" data-testid="phone-link">{{ linkText }}</p>
     <p v-if="state === 'streaming'" class="hint landscape-hint">
       Tip: turn your phone sideways (landscape) and keep this page open.
     </p>

@@ -7,7 +7,9 @@
  * that dropped can rejoin the same room without anyone touching the desktop.
  * Expired rooms and lost signaling sockets are renewed automatically. On a TV
  * (`movesOnly`) no video link is ever opened: the phone must track itself and
- * send landmarks/moves only, and waking from sleep (or the network coming
+ * send landmarks/moves only over a data-only peer when both share one Wi-Fi
+ * (local-first), falling back to the server relay and retrying local in the
+ * background. Waking from sleep (or the network coming
  * back) retries at once instead of waiting out a backoff the sleep froze.
  * Phone: idle -> connecting -> joining -> starting_camera -> streaming, plus
  * reconnecting (automatic retry with capped backoff) / camera_paused (the
@@ -41,6 +43,14 @@ import type {
   PhonePeerHandle,
 } from './peer';
 import type { SignalingChannel } from './signaling';
+import {
+  LINK_NONE,
+  LinkStatsTracker,
+  encodeLinkPing,
+  encodeLinkPong,
+  parseLinkPing,
+  type LinkStats,
+} from './localLink';
 import type { PhoneTracker, PhoneTrackResult } from '../input/phoneTracker';
 
 // ===========================================================================
@@ -135,6 +145,8 @@ export interface HostPairingSnapshot {
   readonly leftReason: string | null;
   /** The phone's own tracking. While it runs, `streaming` needs no video. */
   readonly phoneTracking: PhoneTrackingInfo;
+  /** Local (same Wi-Fi direct) vs internet relay, with measured RTT/jitter. */
+  readonly link: LinkStats;
   /** The first room is taking longer than one socket's limit (the server may be starting). */
   readonly slowStart: boolean;
 }
@@ -174,7 +186,8 @@ export interface HostPairingDeps {
   /**
    * TV mode: never open the video link. The phone tracks itself and sends
    * landmarks/moves only (video is never uploaded, and on webOS/Tizen there
-   * is no usable TV-side WebRTC video anyway). A phone that cannot track
+   * is no usable TV-side WebRTC video anyway) over a data-only peer when both
+   * share one Wi-Fi, else through the server relay. A phone that cannot track
    * fails with `tracking_unavailable` instead of falling back to video;
    * `retry()` asks it to track again. Defaults the task to 'body'.
    */
@@ -220,6 +233,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     failure: null,
     leftReason: null,
     phoneTracking: PHONE_TRACKING_OFF,
+    link: LINK_NONE,
     slowStart: false,
   };
   const trackListeners = new Set<(m: TrackMessage, via: TrackRoute) => void>();
@@ -249,6 +263,12 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   let lastFailureAt: number | null = null;
   /** A reconnect is scheduled (as opposed to a socket attempt in flight). */
   let awaitingReconnect = false;
+  const linkTracker = new LinkStatsTracker(now);
+  let linkPublishedAt = -Infinity;
+  let pingTimer: ReturnType<typeof setInterval> | null = null;
+  let pingSeq = 0;
+  const pingSentAt = new Map<number, number>();
+  let localRetryTimer: ReturnType<typeof setTimeout> | null = null;
 
   function set(patch: Partial<HostPairingSnapshot>): void {
     if (disposed) return;
@@ -273,6 +293,54 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     peer = null;
   }
 
+  /** Publish link stats at most once a second, or at once when the mode flips. */
+  function publishLink(force = false): void {
+    const link = linkTracker.snapshot();
+    const t = now();
+    if (!force && link.mode === snapshot.link.mode && t - linkPublishedAt < 1000) return;
+    linkPublishedAt = t;
+    set({ link });
+  }
+
+  function stopPing(): void {
+    if (pingTimer !== null) clearInterval(pingTimer);
+    pingTimer = null;
+    pingSentAt.clear();
+  }
+
+  function startPing(): void {
+    stopPing();
+    const send = (): void => {
+      const id = pingSeq++;
+      if (peer?.sendData?.(encodeLinkPing(id))) pingSentAt.set(id, now());
+      for (const [old, at] of pingSentAt) if (now() - at > 10_000) pingSentAt.delete(old);
+    };
+    send();
+    pingTimer = setInterval(send, 2000);
+  }
+
+  function clearLocalRetry(): void {
+    if (localRetryTimer !== null) clearTimeout(localRetryTimer);
+    localRetryTimer = null;
+  }
+
+  /** Local path unavailable: relay carries play; retry local in the background (upgrade). */
+  function scheduleLocalRetry(): void {
+    clearLocalRetry();
+    if (!paired || !roomLive) return;
+    localRetryTimer = setTimeout(() => {
+      localRetryTimer = null;
+      if (!disposed && paired && roomLive && !peer) beginNegotiation();
+    }, 15_000);
+  }
+
+  function resetLink(): void {
+    stopPing();
+    clearLocalRetry();
+    linkTracker.reset();
+    linkPublishedAt = -Infinity;
+  }
+
   function dropSignaling(): void {
     for (const u of unsubs.splice(0)) u();
     signaling?.close();
@@ -282,6 +350,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   function fail(code: HostFailureCode, message: string): void {
     clearSetupTimer();
     clearTimer();
+    resetLink();
     dropPeer();
     dropSignaling();
     paired = false;
@@ -291,6 +360,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       failure: { code, message },
       remoteStream: null,
       phoneTracking: PHONE_TRACKING_OFF,
+      link: LINK_NONE,
       slowStart: false,
     });
   }
@@ -339,7 +409,21 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   /** ICE or negotiation failed. With the phone still in the room, send a fresh offer after a short wait. */
   function peerFailed(message: string): void {
     dropPeer();
+    stopPing();
     clearTimer();
+    if (movesOnly && paired && roomLive) {
+      // No local path (different networks, AP isolation, TV WebRTC limits):
+      // landmarks keep flowing through the relay; retry local in background.
+      linkTracker.setChannelOpen(false);
+      scheduleLocalRetry();
+      set({
+        state: phoneTracks() ? 'streaming' : 'negotiating',
+        remoteStream: null,
+        failure: null,
+      });
+      publishLink(true);
+      return;
+    }
     if (paired && roomLive && phoneTracks()) {
       // No video link (normal across networks), but the phone sends its moves: keep playing.
       set({ state: 'streaming', remoteStream: null, failure: null });
@@ -368,8 +452,10 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   }
 
   function beginNegotiation(): void {
-    if (movesOnly) return; // landmarks/moves only: no video link is ever opened
+    clearLocalRetry();
+    stopPing();
     dropPeer();
+    linkTracker.setConnecting();
     const live = (): boolean =>
       peer === created && (snapshot.state === 'negotiating' || snapshot.state === 'streaming');
     const events: PeerEvents = {
@@ -390,16 +476,34 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       },
       onData: (text) => {
         if (peer !== created) return;
+        const ping = parseLinkPing(text);
+        if (ping?.kind === 'pong') {
+          const sentAt = pingSentAt.get(ping.id);
+          if (sentAt !== undefined) {
+            pingSentAt.delete(ping.id);
+            linkTracker.recordRtt(now() - sentAt);
+            publishLink();
+          }
+          return;
+        }
         const parsed = parseTrackMessage(text);
         if (parsed.ok) onTrackMessage(parsed.message, 'direct');
+      },
+      onDataChannel: (open) => {
+        if (peer !== created) return;
+        linkTracker.setChannelOpen(open);
+        if (open) startPing();
+        else stopPing();
+        publishLink(true);
       },
       onError: (error) => {
         if (live()) peerFailed(error.message);
       },
     };
-    const created = deps.peerFactory(events);
+    const created = deps.peerFactory(events, { dataOnly: movesOnly });
     peer = created;
     set({ state: phoneTracks() ? 'streaming' : 'negotiating', remoteStream: null, failure: null });
+    publishLink(true);
     void created.start();
   }
 
@@ -411,6 +515,8 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     if (snapshot.phoneTracking.state !== 'running') {
       onTrackStatus({ v: msg.v, type: 'track_status', task: msg.task, state: 'running' });
     }
+    linkTracker.recordRoute(via);
+    publishLink();
     for (const l of [...trackListeners]) l(msg, via);
   }
 
@@ -459,6 +565,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
         // The token is the authorization: approve at once, first join and rejoin alike.
         if (!roomLive) return;
         clearTimer();
+        resetLink();
         dropPeer();
         paired = false;
         signaling?.send({ type: 'approve_join', requestId: msg.requestId, approved: true });
@@ -476,7 +583,8 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
           renegotiations = 0;
           set({ expiresAtMs: null });
           if (movesOnly) {
-            set({ state: 'negotiating', remoteStream: null, failure: null });
+            // Local-first: data-only peer (no video) + relay fallback in parallel.
+            beginNegotiation();
             sendTrackRequest();
           } else {
             beginNegotiation();
@@ -506,6 +614,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       case 'peer_left': {
         paired = false;
         clearTimer();
+        resetLink();
         dropPeer();
         const s = snapshot.state;
         if (s === 'negotiating' || s === 'streaming' || (s === 'failed' && roomLive)) {
@@ -518,7 +627,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
             expiresAtMs: now() + snapshot.ttlSeconds * 1000,
           });
         }
-        set({ phoneTracking: PHONE_TRACKING_OFF });
+        set({ phoneTracking: PHONE_TRACKING_OFF, link: LINK_NONE });
         return;
       }
       case 'error':
@@ -551,6 +660,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       return;
     }
     clearTimer();
+    resetLink();
     dropPeer();
     dropSignaling();
     paired = false;
@@ -563,6 +673,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       failure: null,
       leftReason: null,
       phoneTracking: PHONE_TRACKING_OFF,
+      link: LINK_NONE,
     });
     awaitingReconnect = true;
     timer = setTimeout(() => {
@@ -613,6 +724,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   function connect(): void {
     awaitingReconnect = false;
     clearTimer();
+    resetLink();
     dropPeer();
     dropSignaling();
     roomLive = false;
@@ -638,6 +750,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       failure: null,
       leftReason: null,
       phoneTracking: PHONE_TRACKING_OFF,
+      link: LINK_NONE,
     });
     // A new socket may hang before opening or never answer create_room: open another.
     // During setup the overall deadline still ends the attempts.
@@ -697,6 +810,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       trackListeners.clear();
       clearSetupTimer();
       clearTimer();
+      resetLink();
       dropPeer();
       dropSignaling();
       snapshot = { ...snapshot, state: 'closed', remoteStream: null };
@@ -770,6 +884,8 @@ export interface PhoneSnapshot {
   readonly state: PhoneSessionState;
   /** Set in `error`, and in `reconnecting` (what is being recovered from). */
   readonly error: { readonly code: PhoneErrorCode; readonly message: string } | null;
+  /** Local (same Wi-Fi direct) vs internet relay for the moves this phone sends. */
+  readonly link: LinkStats;
 }
 
 /**
@@ -892,8 +1008,12 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   }
 
   const listeners = new Set<(s: PhoneSnapshot) => void>();
+  const linkTracker = new LinkStatsTracker(now);
+  let linkPublishedAt = -Infinity;
   let snapshot: PhoneSnapshot =
-    token === null ? { state: 'no_token', error: null } : { state: 'idle', error: null };
+    token === null
+      ? { state: 'no_token', error: null, link: LINK_NONE }
+      : { state: 'idle', error: null, link: LINK_NONE };
   let signaling: SignalingChannel | null = null;
   let unsubs: Unsubscribe[] = [];
   let peer: PhonePeerHandle | null = null;
@@ -937,8 +1057,18 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   let trackTokensAt = -Infinity;
   const trackArrivals: number[] = [];
 
-  function set(next: PhoneSnapshot): void {
-    snapshot = next;
+  function set(next: { state: PhoneSessionState; error: PhoneSnapshot['error'] }): void {
+    snapshot = { ...next, link: linkTracker.snapshot() };
+    for (const l of [...listeners]) l(snapshot);
+  }
+
+  /** Refresh the link in the snapshot at most once a second, or on a mode flip. */
+  function publishLink(force = false): void {
+    const link = linkTracker.snapshot();
+    const t = now();
+    if (!force && link.mode === snapshot.link.mode && t - linkPublishedAt < 1000) return;
+    linkPublishedAt = t;
+    snapshot = { ...snapshot, link };
     for (const l of [...listeners]) l(snapshot);
   }
 
@@ -1036,11 +1166,17 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
     // a lost packet to be sent again); otherwise through the server, as before.
     if (peer?.sendData?.(encodeMessage(message))) {
       trackTokens -= 1;
+      linkTracker.recordRoute('direct');
+      publishLink();
       return;
     }
     if ((signaling.bufferedAmount?.() ?? 0) > PHONE_TRACK_MAX_BUFFERED) return; // slow uplink
     const sent = signaling.send(message);
-    if (sent) trackTokens -= 1;
+    if (sent) {
+      trackTokens -= 1;
+      linkTracker.recordRoute('server');
+      publishLink();
+    }
   }
 
   /** Starts the model for the requested task once the camera runs. */
@@ -1132,6 +1268,8 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   function teardownLink(): void {
     epoch++;
     clearTimers();
+    linkTracker.reset();
+    linkPublishedAt = -Infinity;
     peer?.dispose();
     peer = null;
     peerUsed = false;
@@ -1268,6 +1406,16 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
       },
       onError: (error) => {
         if (peer === created && myEpoch === epoch) videoLinkFailed(error.message);
+      },
+      onData: (text) => {
+        if (peer !== created || myEpoch !== epoch) return;
+        const ping = parseLinkPing(text);
+        if (ping?.kind === 'ping') created.sendData?.(encodeLinkPong(ping.id));
+      },
+      onDataChannel: (open) => {
+        if (peer !== created || myEpoch !== epoch) return;
+        linkTracker.setChannelOpen(open);
+        publishLink(true);
       },
     });
     peer = created;
