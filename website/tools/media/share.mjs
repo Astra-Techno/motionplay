@@ -101,8 +101,8 @@ const looks = {
 
   // Guides: the name carries them, a picture stands beside it where there is a fitting one.
   'guides--what-is-motion-gaming': guide('play-wall-volley', '72% 50%'),
-  'guides--how-motion-gaming-works': guide('step-points', '50% 20%'),
-  'guides--motion-gaming-vs-controllers': guide('play-cricket', '70% 50%'),
+  'guides--motion-gaming-privacy-and-safety': guide('step-gesture', '50% 20%'),
+  'guides--kinect-and-nex-playground-alternatives': guide('play-cricket', '70% 50%'),
   'guides--how-to-play-motion-games-on-tv': guide('scene-home', '60% 50%'),
   'guides--android-tv-motion-gaming-setup': guide('config-station', '70% 50%'),
   'guides--use-your-phone-as-a-gaming-camera': guide('step-camera', '50% 20%'),
@@ -110,7 +110,6 @@ const looks = {
   'guides--camera-tracking-troubleshooting': guide('tracking', '50% 50%'),
   'guides--active-indoor-games-for-kids': guide('dance-twin', '50% 50%', false),
   'guides--movement-based-learning': guide('play-brain-jump', '50% 50%'),
-  'guides--motion-gaming-for-schools': guide('scene-schools', '55% 50%'),
   'guides--start-a-motion-gaming-business': guide('business', '60% 50%'),
   'guides--motion-gaming-for-events': guide('scene-events', '55% 50%'),
 };

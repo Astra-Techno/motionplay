@@ -54,6 +54,7 @@ if (!mine) {
     closed,
     colours,
     describe,
+    llms,
     indexed,
     inLang,
     langOf,
@@ -115,6 +116,7 @@ if (!mine) {
       path.join(dist, 'sitemap.xml'),
       siteMap({ site: address(), pages: all.filter(indexed), langs, inLang, dates: known }),
     );
+  if (address()) await writeFile(path.join(dist, 'llms.txt'), llms());
   // For the dashboard: server/bin/package.mjs takes it out of what becomes public.
   if (address())
     await writePages({

@@ -11,6 +11,7 @@ export const training = (): string => settings.seo.training;
 export { addresses } from './router';
 export { address, inLang, langOf, langs };
 export { describe } from './seo/describe';
+export { llms } from './seo/llms';
 export { sharePictures } from './media';
 
 /** The brand's colours when they are not those of style.css. */

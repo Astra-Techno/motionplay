@@ -19,7 +19,7 @@ test('all pages were built', () => expect(pages.length).toBeGreaterThan(70));
 
 for (const address of pages)
   test(address, async ({ browser }) => {
-    const context = await browser.newContext({ baseURL: 'http://localhost:4190' });
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
     const page = await context.newPage();
     const faults: string[] = [];
     const heavy: string[] = [];
