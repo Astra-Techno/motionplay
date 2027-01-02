@@ -45,7 +45,7 @@ const shown = computed(() => goalsHere() && today.value.length > 0);
 
 <style scoped>
 .home-today {
-  font-size: clamp(0.85rem, 1.3vw, 1.7rem);
+  font-size: max(0.85rem, min(1.5vw, 2.7vh));
 }
 header {
   display: flex;

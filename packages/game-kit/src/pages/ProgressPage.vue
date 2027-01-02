@@ -421,7 +421,7 @@ onMounted(() => remote.focusPrimary());
     max(4.5vw, env(safe-area-inset-right))
     calc(max(clamp(0.8rem, 2.6vh, 2rem), env(safe-area-inset-bottom)) + var(--app-buttons, 0px))
     max(4.5vw, env(safe-area-inset-left));
-  font: 600 clamp(0.95rem, 1.35vw, 1.75rem) / 1.3 var(--text);
+  font: 600 clamp(0.95rem, 1.5vw, 2rem) / 1.3 var(--text);
 }
 /* Much to read here: the picture behind it steps back further than on the other pages. */
 .progress-page :deep(.menu-backdrop) {
@@ -456,7 +456,7 @@ dd {
   list-style: none;
 }
 .note {
-  font-size: 0.86em;
+  font-size: max(0.86em, 2.6vmin);
   opacity: 0.85;
 }
 .me {
@@ -600,7 +600,7 @@ a:focus-visible {
 .path li {
   position: relative;
   padding-top: 1.5em;
-  font-size: 0.9em;
+  font-size: max(0.9em, 2.6vmin);
   line-height: 1.2;
   opacity: 0.85;
 }
@@ -696,7 +696,7 @@ a:focus-visible {
   display: block;
 }
 .marks small {
-  font-size: 0.8em;
+  font-size: max(0.8em, 2.6vmin);
   opacity: 0.85;
 }
 .small-goals {
@@ -706,7 +706,7 @@ a:focus-visible {
 .small-goals li {
   display: flex;
   gap: 0.6em;
-  font-size: 0.9em;
+  font-size: max(0.9em, 2.6vmin);
   line-height: 1.2;
 }
 .small-goals i {
@@ -715,11 +715,11 @@ a:focus-visible {
 .bests {
   display: grid;
   gap: 0.5em;
-  font-size: 0.9em;
+  font-size: max(0.9em, 2.6vmin);
   line-height: 1.2;
 }
 .bests dt {
-  font-size: 0.88em;
+  font-size: max(0.88em, 2.6vmin);
   opacity: 0.85;
 }
 .bests b {
@@ -766,7 +766,7 @@ a:focus-visible {
 }
 .swatches small {
   display: block;
-  font-size: 0.8em;
+  font-size: max(0.8em, 2.6vmin);
   opacity: 0.85;
 }
 .swatches i {
@@ -804,7 +804,7 @@ td {
   text-align: right;
 }
 thead th {
-  font-size: 0.84em;
+  font-size: max(0.84em, 2.6vmin);
   opacity: 0.85;
 }
 tbody th,
@@ -819,7 +819,7 @@ th.left {
   padding-left: 2em;
 }
 td small {
-  font-size: 0.82em;
+  font-size: max(0.82em, 2.6vmin);
   opacity: 0.85;
 }
 .delete {

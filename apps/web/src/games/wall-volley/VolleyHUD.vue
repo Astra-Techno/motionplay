@@ -12,7 +12,7 @@ import {
 import { actions, hud } from './hud';
 import { play, secondsOf, ways } from './play';
 import { settings, type VoiceChoice } from './settings';
-import { words } from './words';
+import { say, words } from './words';
 import { lessons } from './practice';
 import { checkSteps } from './bodyCheck';
 import {
@@ -88,7 +88,7 @@ const tracking = computed(
       no_body: { text: 'Step into view', detail: 'The camera cannot see you', ok: false },
       stand_still: {
         text: 'Hold still',
-        detail: 'Measuring · ' + Math.round((props.progress ?? 0) * 100) + '%',
+        detail: say('Measuring · {n}%', { n: Math.round((props.progress ?? 0) * 100) }),
         ok: false,
       },
       step_back: { text: 'Step back', detail: 'Show your hips and hands', ok: false },
@@ -141,18 +141,22 @@ const headline = computed(() =>
   last.value
     ? `${last.value.name.toLocaleUpperCase()}: ${hud.bestRally} IN A ROW!`
     : hud.newBest
-      ? 'NEW BEST RALLY!'
+      ? say('NEW BEST RALLY!')
       : stars.value >= 2
-        ? 'GREAT RALLY!'
-        : 'NICE PLAY!',
+        ? say('GREAT RALLY!')
+        : say('NICE PLAY!'),
 );
 const badges = computed(() =>
   [
     hud.bestRally >= 20 && { name: 'Rally Master', tone: 'gold', icon: 'cup' },
     hud.targets >= 5 && { name: 'Sharp Shooter', tone: 'orange', icon: 'ring' },
-    hud.smashes >= 5 && { name: 'Smash ×' + hud.smashes, tone: 'pink', icon: 'bolt' },
+    hud.smashes >= 5 && { name: say('Smash ×{n}', { n: hud.smashes }), tone: 'pink', icon: 'bolt' },
     hud.danceStar && { name: 'Dance Star', tone: 'pink', icon: 'star' },
-    hud.perfects >= 10 && { name: 'Perfect ×' + hud.perfects, tone: 'green', icon: 'star' },
+    hud.perfects >= 10 && {
+      name: say('Perfect ×{n}', { n: hud.perfects }),
+      tone: 'green',
+      icon: 'star',
+    },
   ].filter((b): b is { name: string; tone: string; icon: string } => !!b),
 );
 // ---- Practice, and hints in the first balls: one picture and one short line per move.
@@ -224,9 +228,11 @@ function nextVoice() {
 }
 const voiceNote = computed(() => {
   if (settings.voice === 'off' || hud.voice === 'ok') return '';
-  return hud.voice === 'english'
-    ? 'This device has no Tamil voice, so the game speaks English.'
-    : 'This device has no voice. Follow the tips on the screen.';
+  return say(
+    hud.voice === 'english'
+      ? 'This device has no Tamil voice, so the game speaks English.'
+      : 'This device has no voice. Follow the tips on the screen.',
+  );
 });
 
 // ---- Turns.
@@ -293,7 +299,7 @@ const nameNote = computed(() => {
   switch (turnState.asking) {
     case 'asking':
     case 'listening':
-      return 'Say your name now';
+      return say('Say your name now');
     case 'missed':
       return `I didn't catch that. Playing as ${current.value}`;
     default:
@@ -343,9 +349,8 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         <h1>WALL <span>VOLLEY</span></h1>
         <div v-if="settings.teams" class="turns" data-testid="wv-teams">
           <p class="turn-now">
-            <span>Next up</span
-            ><b data-testid="wv-team-up">{{
-              isOver(battle) ? 'New battle' : nextTeam.name + ' team'
+            <span>{{ say('Next up') }}</span><b data-testid="wv-team-up">{{
+              isOver(battle) ? say('New battle') : nextTeam.name + ' team'
             }}</b>
           </p>
           <div class="versus">
@@ -368,20 +373,20 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
               data-testid="wv-new-battle"
               @click="commitBattle(newBattle)"
             >
-              Start over
+              {{ say('Start over') }}
             </button>
           </div>
         </div>
         <ul v-else-if="!settings.turns" class="shots" aria-label="Moves">
           <li v-for="m in moves" :key="m.name" :class="m.tone">
             <img :src="m.img" alt="" />
-            <b>{{ m.name }}</b>
-            <span :class="{ key: !body }">{{ m.how }}</span>
+            <b>{{ say(m.name) }}</b>
+            <span :class="{ key: !body }">{{ say(m.how) }}</span>
           </li>
         </ul>
         <div v-else class="turns" data-testid="wv-turns">
           <p class="turn-now">
-            <span>Next up</span><b data-testid="wv-current">{{ current }}</b>
+            <span>{{ say('Next up') }}</span><b data-testid="wv-current">{{ current }}</b>
             <em v-if="nameNote" role="status" data-testid="wv-name-note">{{ nameNote }}</em>
           </p>
           <form v-if="typing" class="type" data-row @submit.prevent="saveName">
@@ -391,7 +396,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
               data-testid="wv-name-input"
               :maxlength="nameLength"
               aria-label="Player name"
-              placeholder="Type a name"
+              :placeholder="say('Type a name')"
               autocomplete="off"
               enterkeyhint="done"
               @keydown="keepKeys"
@@ -414,13 +419,13 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             </div>
             <div class="chips" data-row>
               <button type="button" class="chip" data-testid="wv-new-player" @click="newPlayer()">
-                + New player
+                {{ say('+ New player') }}
               </button>
               <button type="button" class="chip" data-testid="wv-type-name" @click="typeName">
-                Type name
+                {{ say('Type name') }}
               </button>
               <button type="button" class="chip" data-testid="wv-shirt" @click="nextShirt">
-                Change shirt
+                {{ say('Change shirt') }}
               </button>
               <button
                 v-if="turnState.data.players.length > 1"
@@ -431,7 +436,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
                   newPlayer(false);
                 "
               >
-                Clear all
+                {{ say('Clear all') }}
               </button>
             </div>
           </template>
@@ -445,16 +450,18 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             @click="emit('start')"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
-            PLAY
+            {{ say('PLAY') }}
             <small v-if="!body">Enter ↵</small>
           </button>
-          <p v-if="!body" class="camera steer"><kbd>←</kbd><kbd>→</kbd> move · hold to run</p>
+          <p v-if="!body" class="camera steer">
+            <kbd>←</kbd><kbd>→</kbd> {{ say('move · hold to run') }}
+          </p>
           <p v-else class="camera" :class="{ ok: hint === 'ok' }" data-testid="wv-camera">
-            {{ hint === 'ok' ? 'Raise a hand to start' : tracking.text }}
+            {{ hint === 'ok' ? say('Raise a hand to start') : say(tracking.text) }}
             <CameraHelp />
           </p>
           <div v-if="hud.best && !settings.turns && !settings.teams" class="best-chip">
-            <span>Best rally</span><b>{{ hud.best }}</b>
+            <span>{{ say('Best rally') }}</span><b>{{ hud.best }}</b>
           </div>
         </div>
         <div class="chips options" data-row role="group" aria-label="Choices">
@@ -465,16 +472,16 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             data-testid="wv-players"
             @click="nextMode"
           >
-            <small>Players</small>{{ modeName }}
+            <small>{{ say('Players') }}</small>{{ say(modeName) }}
           </button>
           <button type="button" class="chip" data-testid="wv-voice" @click="nextVoice">
-            <small>Voice</small>{{ voiceNames[settings.voice] }}
+            <small>{{ say('Voice') }}</small>{{ say(voiceNames[settings.voice]) }}
           </button>
           <button type="button" class="chip" data-testid="wv-practice" @click="practise">
-            <small>Slow balls</small>Practice
+            <small>{{ say('Slow balls') }}</small>{{ say('Practice') }}
           </button>
           <button type="button" class="chip" data-testid="wv-music" @click="nextMusic">
-            <small>Music</small>{{ musicName }}
+            <small>{{ say('Music') }}</small>{{ say(musicName) }}
           </button>
         </div>
         <div class="chips options" data-row role="group" aria-label="How to play">
@@ -528,7 +535,9 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           <template v-else-if="sum"
             ><b data-testid="wv-sum">{{ sum }}</b> · {{ inWords(words[play.level]) }}</template
           >
-          <template v-else><b>Endless Rally</b> · Training Arena</template>
+          <template v-else
+            ><b>{{ say('Endless Rally') }}</b> · {{ say('Training Arena') }}</template
+          >
         </p>
         <div v-if="teamResult" class="versus" data-testid="wv-battle">
           <div
@@ -555,16 +564,16 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         </ol>
         <div v-else class="stats">
           <div>
-            <span>Final score</span><b>{{ fmt(score) }}</b>
+            <span>{{ say('Final score') }}</span><b>{{ fmt(score) }}</b>
           </div>
           <div>
-            <span>Best rally</span><b class="green">{{ hud.bestRally }}</b>
+            <span>{{ say('Best rally') }}</span><b class="green">{{ hud.bestRally }}</b>
           </div>
           <div>
-            <span>Perfect hits</span><b class="gold">{{ hud.perfects }}</b>
+            <span>{{ say('Perfect hits') }}</span><b class="gold">{{ hud.perfects }}</b>
           </div>
           <div>
-            <span>Targets hit</span><b class="orange">{{ hud.targets }}</b>
+            <span>{{ say('Targets hit') }}</span><b class="orange">{{ hud.targets }}</b>
           </div>
         </div>
         <ul v-if="badges.length && !last && !teamResult" class="badges">
@@ -586,14 +595,16 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
                 />
               </svg>
             </i>
-            <span>{{ b.name }}</span>
+            <span>{{ say(b.name) }}</span>
           </li>
         </ul>
         <p v-if="teamResult && outcome === null" class="turn-now">
-          <span>Next up</span><b data-testid="wv-next-team">{{ nextTeam.name }} team</b>
+          <span>{{ say('Next up') }}</span><b data-testid="wv-next-team"
+            >{{ nextTeam.name }} team</b
+          >
         </p>
         <p v-if="last" class="turn-now">
-          <span>Next up</span><b data-testid="wv-next">{{ current }}</b>
+          <span>{{ say('Next up') }}</span><b data-testid="wv-next">{{ current }}</b>
           <em v-if="nameNote" role="status">{{ nameNote }}</em>
         </p>
         <div class="actions" data-row>
@@ -607,7 +618,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 3.5v5h-5" class="stroke" />
             </svg>
-            {{ last || (teamResult && outcome === null) ? 'NEXT' : 'AGAIN' }}
+            {{ say(last || (teamResult && outcome === null) ? 'NEXT' : 'AGAIN') }}
             <small v-if="!body">Enter ↵</small>
           </button>
           <template v-if="last">
@@ -630,7 +641,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             v-model="typed"
             :maxlength="nameLength"
             aria-label="Player name"
-            placeholder="Type a name"
+            :placeholder="say('Type a name')"
             autocomplete="off"
             enterkeyhint="done"
             @keydown="keepKeys"
@@ -640,12 +651,12 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         <p v-if="body" class="camera" :class="{ ok: hint === 'ok' }">
           {{
             hint !== 'ok'
-              ? tracking.text
+              ? say(tracking.text)
               : last
                 ? `${current}, raise a hand to start`
                 : teamResult && outcome === null
                   ? `${nextTeam.name} team, raise a hand to start`
-                  : 'Raise a hand to play again'
+                  : say('Raise a hand to play again')
           }}
           <CameraHelp />
         </p>
@@ -666,9 +677,9 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         />
         <circle cx="100" cy="30" r="11" />
       </svg>
-      <h1>{{ hint === 'ok' ? 'GET READY!' : 'PAUSED' }}</h1>
+      <h1>{{ say(hint === 'ok' ? 'GET READY!' : 'PAUSED') }}</h1>
       <p>
-        {{ hint === 'ok' ? 'Here we go again' : tracking.text }}
+        {{ say(hint === 'ok' ? 'Here we go again' : tracking.text) }}
         <CameraHelp />
       </p>
     </div>
@@ -684,10 +695,10 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
       data-testid="wv-check-card"
       :data-step="hud.check"
     >
-      <p>Body check {{ hud.checkNumber }} of {{ checkSteps.length }}</p>
+      <p>{{ say('Body check {n} of {all}', { n: hud.checkNumber, all: checkSteps.length }) }}</p>
       <img :src="checking.img" alt="" />
-      <b>{{ checking.name }}</b>
-      <span>{{ checking.how }}</span>
+      <b>{{ say(checking.name) }}</b>
+      <span>{{ say(checking.how) }}</span>
       <div class="hold" :aria-label="'Held ' + Math.round(hud.checkHeld * 100) + '%'">
         <i :style="{ transform: `scaleX(${hud.checkHeld})` }"></i>
       </div>
@@ -715,13 +726,13 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
         data-testid="wv-practice-card"
         :data-lesson="hud.lesson"
       >
-        <p>Practice {{ hud.lessonNumber }} of {{ lessons.length }}</p>
+        <p>{{ say('Practice {n} of {all}', { n: hud.lessonNumber, all: lessons.length }) }}</p>
         <img v-if="lesson.img" :src="lesson.img" alt="" />
         <svg v-else class="arrows" viewBox="0 0 64 32" aria-hidden="true">
           <path d="M22 4L8 16l14 12M42 4l14 12-14 12M8 16h48" />
         </svg>
-        <b>{{ lesson.name }}</b>
-        <span>{{ lesson.how }}</span>
+        <b>{{ say(lesson.name) }}</b>
+        <span>{{ say(lesson.how) }}</span>
       </div>
       <div class="skip" data-row>
         <button
@@ -731,18 +742,18 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           data-testid="wv-skip"
           @click="actions.skipPractice()"
         >
-          {{ hud.check ? 'Skip check' : 'Skip practice' }}
+          {{ say(hud.check ? 'Skip check' : 'Skip practice') }}
         </button>
       </div>
     </template>
 
     <template v-if="dancing">
       <div class="dance" data-testid="wv-dance-card">
-        <h1>DANCE!</h1>
+        <h1>{{ say('DANCE!') }}</h1>
         <b class="count">{{ hud.dance }}</b>
       </div>
       <div class="dance-bar" :class="{ full: hud.danceStar }">
-        <p>{{ hud.danceStar ? 'DANCE STAR!' : 'Move to fill the bar' }}</p>
+        <p>{{ say(hud.danceStar ? 'DANCE STAR!' : 'Move to fill the bar') }}</p>
         <div><i :style="{ transform: `scaleX(${hud.dancePower})` }"></i></div>
       </div>
       <div class="skip" data-row>
@@ -753,7 +764,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           data-testid="wv-skip-dance"
           @click="actions.skipPractice()"
         >
-          Skip dance
+          {{ say('Skip dance') }}
         </button>
       </div>
     </template>
@@ -761,10 +772,10 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
     <template v-if="playing && !dancing">
       <div v-if="!teaching" class="panel score-box" data-testid="wv-score">
         <div class="cell">
-          <span>Score</span><b>{{ fmt(score) }}</b>
+          <span>{{ say('Score') }}</span><b>{{ fmt(score) }}</b>
         </div>
         <div class="cell level">
-          <span>Level</span><b>{{ hud.level }}</b>
+          <span>{{ say('Level') }}</span><b>{{ hud.level }}</b>
         </div>
         <div v-if="hud.team !== null" class="cell who">
           <span
@@ -791,15 +802,15 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           </svg>
           <b>{{ clock }}</b>
         </div>
-        <span>Time left</span>
+        <span>{{ say('Time left') }}</span>
       </div>
       <div v-if="!teaching" class="right">
         <div class="panel rally-box">
           <div class="cell">
-            <span class="green">Rally</span><b>{{ hud.rally }}</b>
+            <span class="green">{{ say('Rally') }}</span><b>{{ hud.rally }}</b>
           </div>
           <div class="cell best">
-            <span>Best</span><b>{{ hud.best }}</b>
+            <span>{{ say('Best') }}</span><b>{{ hud.best }}</b>
           </div>
         </div>
         <div v-if="hud.way === 'rally'" class="lives" :aria-label="hud.lives + ' lives'">
@@ -818,8 +829,8 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           </svg>
           <i v-if="tracking.ok" class="dot" aria-label="The camera sees you"></i>
           <div v-else>
-            <b><i class="dot"></i>{{ tracking.text }}</b>
-            <span>{{ tracking.detail }}</span>
+            <b><i class="dot"></i>{{ say(tracking.text) }}</b>
+            <span>{{ say(tracking.detail) }}</span>
           </div>
         </template>
         <div v-else class="keys">
@@ -848,7 +859,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           </svg>
         </i>
         <p v-if="hinted">
-          <em>{{ hinted.name }}</em>{{ hinted.how }}
+          <em>{{ say(hinted.name) }}</em>{{ say(hinted.how) }}
         </p>
         <p v-else>
           {{ cue.lead }} <em>{{ cue.key }}</em> {{ cue.tail }}
@@ -901,7 +912,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
 }
 .wv {
   --u: min(1vw, 1.78vh);
-  --display: 'WV Lilita', 'Lilita One', 'Arial Black', sans-serif;
+  --display: 'WV Lilita', 'Lilita One', 'MP Display Tamil', 'Arial Black', sans-serif;
   --orange: #ff6a13;
   --blue: #1e8bff;
   --green: #39ff6a;
@@ -914,7 +925,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
   z-index: 2;
   pointer-events: none;
   color: #fff;
-  font-family: 'WV Baloo', 'Baloo 2', system-ui, sans-serif;
+  font-family: 'WV Baloo', 'Baloo 2', 'MP Display Tamil', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   overflow: hidden;
@@ -1013,10 +1024,10 @@ h1 span {
 }
 .options .chip {
   padding-inline: calc(1.2 * var(--u));
-  font-size: calc(1.75 * var(--u));
+  font-size: max(1.75 * var(--u), var(--tiny));
 }
 .chip small {
-  font-size: 0.78em;
+  font-size: max(0.78em, var(--tiny));
   font-weight: 700;
   color: #9cc8ff;
 }
@@ -1037,7 +1048,7 @@ h1 span {
   outline-color: #fff;
 }
 .note {
-  font-size: calc(1.7 * var(--u));
+  font-size: max(1.7 * var(--u), var(--tiny));
   font-weight: 700;
   color: var(--gold);
 }
@@ -1358,7 +1369,7 @@ h1 span {
   color: var(--tone, #fff);
 }
 .shots span {
-  font-size: calc(1.7 * var(--u));
+  font-size: max(1.7 * var(--u), var(--tiny));
   font-weight: 700;
   white-space: nowrap;
   color: #dbe8ff;
@@ -1430,7 +1441,8 @@ kbd {
   min-height: 44px;
 }
 .btn.play {
-  background: var(--orange);
+  /* Dark enough for white letters. */
+  background: #c94a06;
   box-shadow: 0 calc(0.6 * var(--u)) 0 #7a2600;
 }
 .btn:focus-visible {

@@ -83,7 +83,7 @@ onMounted(() => {
         {{ words.button.label }}
       </button>
       <button type="button" data-testid="update-other" @click="other">
-        {{ update?.state === 'getting' ? 'Stop' : 'Back to the games' }}
+        {{ update?.state === 'getting' ? 'Stop' : 'To the games' }}
       </button>
     </div>
   </main>

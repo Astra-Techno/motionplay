@@ -245,7 +245,7 @@ p {
   margin: 0;
 }
 .small {
-  font-size: 0.82em;
+  font-size: max(0.82em, 2.6vmin);
   opacity: 0.85;
 }
 ul {
@@ -257,7 +257,7 @@ ul {
   list-style: none;
 }
 .no {
-  opacity: 0.55;
+  opacity: 0.72;
 }
 .hidden {
   position: absolute;

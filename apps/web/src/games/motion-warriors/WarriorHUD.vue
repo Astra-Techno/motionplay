@@ -879,6 +879,13 @@ h2 {
   font-size: calc(4.2 * var(--u));
   line-height: 1.12;
 }
+/* Wide screens: the name keeps clear of the corner with the camera's picture. */
+@media (min-aspect-ratio: 4/3) {
+  .panel.home > :is(h1, .tagline) {
+    align-self: flex-start;
+    text-align: left;
+  }
+}
 .tagline {
   font-size: calc(2.6 * var(--u));
   color: var(--muted);

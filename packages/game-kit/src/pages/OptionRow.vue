@@ -77,7 +77,7 @@ button:focus-visible {
 .option-note {
   grid-column: var(--note-column, 2);
   margin: 0;
-  font-size: 0.82em;
+  font-size: max(0.82em, 2.6vmin);
   line-height: 1.3;
   opacity: 0.85;
 }

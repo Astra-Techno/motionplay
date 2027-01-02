@@ -65,6 +65,8 @@ export const ta: Readonly<Record<TextKey, string>> = {
   'menu.soundOn': 'ஒலி: உண்டு',
   'menu.soundOff': 'ஒலி: இல்லை',
   'menu.retry': 'மீண்டும் முயற்சி செய்',
+  'menu.numbers': 'சோதனை எண்கள்',
+  'menu.numbersOff': 'சோதனை எண்களை மறை',
   'start.loading': 'விளையாட்டு வருகிறது…',
   'start.phone': 'ஃபோன் கேமரா தொடங்குகிறது…',
   'start.camera': 'கேமரா தொடங்குகிறது…',

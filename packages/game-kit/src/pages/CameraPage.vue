@@ -132,7 +132,7 @@ const detail = computed(() => {
     case 'connection_lost':
       return state.value === 'reconnecting'
         ? 'Keep this page open. It reconnects by itself.'
-        : 'Make sure the game is still open on the screen, then tap Retry.';
+        : 'Make sure the game is still open on the screen, then tap Try again.';
     case 'invalid_link':
     case 'expired_room':
     case 'host_left':
@@ -161,8 +161,8 @@ const retryLabel = computed(() =>
   errorCode.value === 'permission_denied' || state.value === 'stopped'
     ? 'Start camera'
     : state.value === 'reconnecting'
-      ? 'Retry now'
-      : 'Retry',
+      ? 'Try again now'
+      : 'Try again',
 );
 const showScanAgain = needsNewCode;
 const active = computed(
@@ -324,7 +324,7 @@ onBeforeUnmount(() => {
       Stop
     </button>
     <p v-if="showScanAgain" class="hint">Close this page and scan the QR code again.</p>
-    <RouterLink v-if="state === 'no_token'" class="small-button" to="/">Back to home</RouterLink>
+    <RouterLink v-if="state === 'no_token'" class="small-button" to="/">Home</RouterLink>
   </main>
 </template>
 
@@ -351,7 +351,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   max-height: 50vh;
   background: #000;
-  border-radius: var(--radius);
+  border-radius: 1rem;
   object-fit: contain;
 }
 .resume-camera {

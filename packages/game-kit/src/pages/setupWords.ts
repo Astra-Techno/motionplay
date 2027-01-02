@@ -18,6 +18,7 @@ export const TAMIL = {
   'Used last time': 'கடந்த முறை பயன்படுத்தியது',
   'Use my phone as camera': 'என் ஃபோனே கேமரா',
   'Scan a code, no app needed': 'குறியீட்டை ஸ்கேன் செய்யுங்கள், செயலி வேண்டாம்',
+  'Needs a secure address (https)': 'பாதுகாப்பான முகவரி (https) தேவை',
   'Use the keyboard': 'விசைப்பலகை',
   'Try the game without a camera': 'கேமரா இல்லாமல் விளையாடிப் பாருங்கள்',
   'Camera pictures stay on your own devices': 'கேமராப் படங்கள் உங்கள் சாதனங்களிலேயே இருக்கும்',
@@ -69,7 +70,6 @@ export const TAMIL = {
   'No, keep ours': 'வேண்டாம், எங்களுடையதே போதும்',
   Allow: 'அனுமதி',
   'Oops, nothing here': 'இங்கே எதுவும் இல்லை',
-  'Back to Home': 'முகப்புக்குச் செல்',
 } as const;
 export type SetupText = keyof typeof TAMIL;
 

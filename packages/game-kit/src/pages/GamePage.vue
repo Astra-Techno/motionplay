@@ -227,6 +227,10 @@ const prompt = computed(() =>
     ? describePhase(round.value.phase, keyboard !== null)
     : null,
 );
+/** The game is still on its way: nothing could begin again, make a sound or have a player. */
+const notYet = computed(
+  () => !compactHud.value && (state.value === 'loading' || state.value === 'starting'),
+);
 const inRound = computed(() => ['countdown', 'playing', 'paused'].includes(round.value.phase));
 /** The round waits for its player while somebody is in view who is not surely them. */
 const missingPlayer = computed(
@@ -237,7 +241,7 @@ const missingPlayer = computed(
     people.value.certainty !== 'sure' &&
     people.value.people > 0,
 );
-/** The hints about who the player is, in both languages. */
+/** The hints about who the player is. */
 const playerLine = computed((): PlayerLine | null => {
   if (shownHint.value === 'move_to_middle') return playerWords.toMiddle;
   if (!missingPlayer.value) return null;
@@ -1579,7 +1583,12 @@ onBeforeUnmount(() => {
     data-testid="playground"
     :data-game="entry.id"
     :data-session="round.phase"
-    :class="{ 'in-show': show.on, 'in-studio': venue !== null, 'hands-on': handsOn }"
+    :class="{
+      'in-show': show.on,
+      'in-studio': venue !== null,
+      'hands-on': handsOn,
+      'menu-paused': menuPaused,
+    }"
     :lang="language"
     :data-source="source ?? 'none'"
     :data-phone="source === 'phone' ? (phoneLive ? 'live' : 'down') : undefined"
@@ -1600,7 +1609,8 @@ onBeforeUnmount(() => {
     </Transition>
     <component
       :is="overlay"
-      v-if="overlay && state === 'running' && !phoneDown && !studioCovers"
+      v-if="overlay && state === 'running' && !phoneDown && !stopped && !studioCovers"
+      class="game-screen"
       :source="source"
       :phase="round.phase"
       :remaining="round.remainingMs"
@@ -1760,6 +1770,7 @@ onBeforeUnmount(() => {
         >{{ t('menu.staff') }}</RouterLink
       >
       <button
+        v-if="!notYet"
         class="small-button"
         type="button"
         data-testid="recentre"
@@ -1769,6 +1780,7 @@ onBeforeUnmount(() => {
         {{ t('menu.again') }}
       </button>
       <button
+        v-if="!notYet"
         class="small-button"
         type="button"
         data-testid="sound-button"
@@ -1784,20 +1796,20 @@ onBeforeUnmount(() => {
         data-testid="menu-find-player"
         @click="findPlayer"
       >
-        {{ playerWords.findMe.en }} <span lang="ta">{{ playerWords.findMe.ta }}</span>
+        {{ inWords(playerWords.findMe) }}
       </button>
       <button
-        v-if="!keyboard && !show.on"
+        v-if="!keyboard && !show.on && !notYet"
         class="small-button player-button"
         type="button"
         data-testid="change-player"
         :data-asked="changeAsked"
         @click="changePlayer"
       >
-        {{ changeLine.en }} <span lang="ta">{{ changeLine.ta }}</span>
+        {{ inWords(changeLine) }}
       </button>
       <button
-        v-if="!keyboard"
+        v-if="!keyboard && !notYet"
         class="small-button not-on-board"
         type="button"
         data-hands="off"
@@ -1805,7 +1817,7 @@ onBeforeUnmount(() => {
         :aria-pressed="trackingTestShown"
         @click="showTrackingTest(!trackingTestShown)"
       >
-        {{ trackingTestShown ? 'Hide test numbers' : 'Test numbers' }}
+        {{ t(trackingTestShown ? 'menu.numbersOff' : 'menu.numbers') }}
       </button>
       <button
         v-if="canWarmUp"
@@ -1842,13 +1854,18 @@ onBeforeUnmount(() => {
     />
     <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
       <CalibrationGuide
-        v-if="guideOn || (previewTarget && round.phase === 'ready')"
+        v-if="!stopped && (guideOn || (previewTarget && round.phase === 'ready'))"
         :class="{ corner: !previewTarget, 'on-picture': setupPicture }"
         :plain="previewTarget !== null"
       />
     </Teleport>
     <p
-      v-if="notice && shownHint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
+      v-if="
+        notice &&
+        !controlsOpen &&
+        shownHint === 'ok' &&
+        !['countdown', 'playing'].includes(round.phase)
+      "
       class="camera-notice"
       data-testid="camera-notice"
       role="status"
@@ -1955,10 +1972,7 @@ onBeforeUnmount(() => {
       </div>
     </Teleport>
     <section v-if="phoneDown" class="rescan" data-testid="phone-down" role="status">
-      <template v-if="serverDown">
-        <p data-testid="server-down">{{ TROUBLE_WORDS.network.en }}</p>
-        <p lang="ta">{{ TROUBLE_WORDS.network.ta }}</p>
-      </template>
+      <p v-if="serverDown" data-testid="server-down">{{ inWords(TROUBLE_WORDS.network) }}</p>
       <p v-else>{{ t('phone.lost') }}</p>
       <img
         v-if="reconnectQr"
@@ -2008,13 +2022,12 @@ onBeforeUnmount(() => {
     </p>
     <p
       v-else-if="state === 'running' && stopped"
-      class="banner"
+      class="banner middle"
       data-testid="camera-trouble"
       :data-trouble="trouble"
       role="alert"
     >
-      {{ stopped.en }}<br />
-      <span lang="ta">{{ stopped.ta }}</span>
+      {{ inWords(stopped) }}
       <button
         v-if="trouble === 'camera_stopped'"
         class="small-button"
@@ -2033,9 +2046,6 @@ onBeforeUnmount(() => {
       role="status"
     >
       {{ hintText }}
-      <span v-if="playerLine && hintText === playerLine.en" class="player-line" lang="ta">{{
-        playerLine.ta
-      }}</span>
       <button
         v-if="missingPlayer"
         class="small-button player-button"
@@ -2043,7 +2053,7 @@ onBeforeUnmount(() => {
         data-testid="find-player"
         @click="findPlayer"
       >
-        {{ playerWords.findMe.en }} <span lang="ta">{{ playerWords.findMe.ta }}</span>
+        {{ inWords(playerWords.findMe) }}
       </button>
       <CameraHelpView />
     </p>

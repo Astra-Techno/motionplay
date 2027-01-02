@@ -90,6 +90,13 @@
   font-size: 2.6vh;
   text-align: center;
 }
+/* A screen held upright: a part of its width, and words that still fit the box. */
+@media (orientation: portrait) {
+  .calibration.corner {
+    width: 40vw;
+    font-size: 2.95vw;
+  }
+}
 .corner .figure {
   flex: 1 1 0;
   width: 100%;

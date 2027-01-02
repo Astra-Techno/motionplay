@@ -390,7 +390,7 @@ onMounted(() => {
 <style scoped src="./settings.css"></style>
 <style scoped>
 .small {
-  font-size: 0.82em;
+  font-size: max(0.82em, 2.6vmin);
 }
 /* Asked for the camera: its row is marked, also where it has no button of its own. */
 .asked .name {

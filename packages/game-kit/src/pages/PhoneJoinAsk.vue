@@ -1,15 +1,14 @@
 <script setup lang="ts">
 /** Another phone scanned the code while one is the camera, or was a moment ago: who may stay? */
 import { LINK_WORDS } from '../input/cameraTrouble';
+import { inWords } from '../i18n';
 import { sw } from './setupWords';
 defineEmits<{ allow: []; refuse: [] }>();
-const words = LINK_WORDS.anotherPhone;
 </script>
 
 <template>
   <section class="join-ask" data-hands="off" data-testid="join-ask" role="status">
-    <p>{{ words.en }}</p>
-    <p class="tamil" lang="ta">{{ words.ta }}</p>
+    <p>{{ inWords(LINK_WORDS.anotherPhone) }}</p>
     <div class="join-buttons">
       <!-- "No" comes first, so that a hasty OK on a remote changes nothing. -->
       <button class="small-button" type="button" data-testid="join-refuse" @click="$emit('refuse')">
@@ -38,12 +37,8 @@ const words = LINK_WORDS.anotherPhone;
 }
 .join-ask p {
   margin: 0 0 0.5rem;
-  font-size: 1.15rem;
+  font-size: max(1.15rem, 3vmin);
   font-weight: 700;
-}
-.join-ask .tamil {
-  font-size: 1rem;
-  font-weight: 500;
 }
 .join-buttons {
   display: flex;

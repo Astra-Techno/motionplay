@@ -344,7 +344,9 @@ onBeforeUnmount(() => {
             </svg>
             <span class="card-title">{{ sw('Use my phone as camera') }}</span>
             <span v-if="last === 'phone'" class="card-note">{{ sw('Used last time') }}</span>
-            <span v-else-if="isLoopback" class="card-note">Phone setup requires HTTPS</span>
+            <span v-else-if="isLoopback" class="card-note">{{
+              sw('Needs a secure address (https)')
+            }}</span>
             <span v-else class="card-note">{{ sw('Scan a code, no app needed') }}</span>
           </button>
         </template>
@@ -542,8 +544,7 @@ onBeforeUnmount(() => {
   transform: translateY(-0.5rem);
 }
 .card.preselected {
-  border-color: var(--cyan);
-  box-shadow: 0 0 28px rgba(25, 217, 255, 0.35);
+  border-color: #ffd23f;
 }
 .card:disabled {
   cursor: not-allowed;
@@ -556,14 +557,16 @@ onBeforeUnmount(() => {
 .card-icon {
   width: 5.5rem;
   fill: none;
-  stroke: var(--cyan);
+  stroke: #ffd23f;
   stroke-width: 4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .card-title {
-  font-size: max(1.7rem, 3.4vmin);
-  font-weight: 700;
+  font-size: max(1.5rem, 3.4vmin);
+  font-weight: 800;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 .card-note {
   font-size: max(1.1rem, 2.6vmin);
@@ -573,13 +576,12 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: clamp(1.2rem, 2vw, 1.8rem);
   font-weight: 800;
-  color: var(--cyan);
+  color: #ffd23f;
 }
 .setup-title {
   margin: 0 0 1rem;
-  font-size: clamp(2rem, 4.6vw, 4rem);
-  font-weight: 900;
-  line-height: 1.05;
+  font: 800 clamp(2rem, 4.2vw, 4.6rem) / 1.05 var(--display);
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 .setup-title:focus {
@@ -620,7 +622,7 @@ onBeforeUnmount(() => {
 }
 .local-help summary,
 .local-test {
-  color: var(--cyan);
+  color: #ffd23f;
   cursor: pointer;
 }
 .local-help[open] p {

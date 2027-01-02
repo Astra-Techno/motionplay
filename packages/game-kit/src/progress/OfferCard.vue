@@ -93,7 +93,7 @@ img {
 }
 small {
   overflow: hidden;
-  font-size: 0.8em;
+  font-size: max(0.8em, 2.6vmin);
   text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0.85;
@@ -106,14 +106,14 @@ strong {
 }
 /* Tamil words are long: a little smaller before one is broken. */
 strong:lang(ta) {
-  font-size: 0.88em;
+  font-size: max(0.88em, 2.6vmin);
 }
 .state {
   display: flex;
   gap: 0.5em;
   align-items: center;
-  font-size: 0.82em;
-  white-space: nowrap;
+  font-size: max(0.82em, 2.6vmin);
+  line-height: 1.15;
 }
 progress {
   flex: 0 1 5em;

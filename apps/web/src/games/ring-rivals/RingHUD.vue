@@ -394,7 +394,7 @@ h1 span {
   color: var(--gold);
 }
 .safe {
-  font-size: calc(1.7 * var(--u));
+  font-size: max(1.7 * var(--u), var(--tiny));
   color: #a9b7d9;
 }
 .rivals {
@@ -422,7 +422,7 @@ h1 span {
   font-size: calc(2.4 * var(--u));
 }
 .rival small {
-  font-size: calc(1.6 * var(--u));
+  font-size: max(1.6 * var(--u), var(--tiny));
   color: #c6d2ee;
 }
 .rival.on {
@@ -460,8 +460,9 @@ h1 span {
   pointer-events: auto;
 }
 .chip.go {
-  background: var(--red);
-  border-color: var(--red);
+  /* A little darker than the red of the bars, for the white letters on it. */
+  background: #d3271d;
+  border-color: #ff6a62;
   color: #fff;
 }
 .chip:focus-visible,
