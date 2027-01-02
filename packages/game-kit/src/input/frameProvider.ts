@@ -335,6 +335,8 @@ export class RemoteVideoFrameProvider implements FrameProvider {
     const direct = new TrackFrameLoop(track, (f) => this.onDirectFrame(f));
     if (direct.start()) this.direct = direct;
     const onEnded = (): void => {
+      // A picture that was still on its way would count as a camera that is back.
+      this.direct?.stop();
       if (this.status.state !== 'error') this.setStatus({ state: 'ended' });
     };
     track.addEventListener('ended', onEnded);

@@ -304,6 +304,30 @@ describe.each(factories)('%s (shared FrameProvider behaviour)', (_name, make) =>
     expect(h.provider.getStatus().state).toBe('ended');
   });
 
+  it('a picture that was still on its way does not bring an ended camera back', async () => {
+    let bring: (frame: object) => void = () => undefined;
+    vi.stubGlobal(
+      'MediaStreamTrackProcessor',
+      class {
+        readable = new ReadableStream({ start: (c) => void (bring = (f) => c.enqueue(f)) });
+      },
+    );
+    const h = make(true);
+    // The loop reads a track of its own, as in the browser.
+    Object.assign(h.stream.track, { clone: () => new FakeTrack() });
+    await h.begin();
+    const frame = () => ({ displayWidth: 1280, displayHeight: 720, close: vi.fn() });
+    bring(frame());
+    await vi.advanceTimersByTimeAsync(10);
+    expect(h.provider.getStatus().state).toBe('live');
+    h.stream.track.end();
+    const late = frame();
+    bring(late);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(h.provider.getStatus().state).toBe('ended');
+    expect(late.close).toHaveBeenCalledTimes(1);
+  });
+
   it('autoplay rejection -> error, resumePlayback() recovers', async () => {
     const h = make(true);
     const spy = vi
