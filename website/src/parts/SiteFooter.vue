@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
+import { askAgain, counting, isApart } from '../analytics/base';
 import { langs, languages } from '../i18n';
 import {
   accountPath,
   deletePath,
+  faqPath,
+  guidesPath,
   partnerIds,
   partnerPath,
   solutionIds,
@@ -13,8 +16,10 @@ import {
 import { companyName, hasDrawnName, inWords, settings } from '../settings';
 import { useSite } from '../site';
 import BrandMark from './BrandMark.vue';
+import CrumbLine from './CrumbLine.vue';
 
 const { ui, to, as, lang } = useSite();
+const route = useRoute();
 const columns = computed(() => [
   {
     title: ui.value.foot.solutions,
@@ -51,6 +56,8 @@ const columns = computed(() => [
     links: [
       ['/about/', ui.value.menu.about],
       ['/contact/', ui.value.foot.contact],
+      [guidesPath, ui.value.menu.guides],
+      [faqPath, ui.value.foot.questions],
       ['/privacy/', ui.value.foot.privacy],
       ['/camera-privacy/', ui.value.foot.camera],
       ['/terms/', ui.value.foot.terms],
@@ -70,6 +77,7 @@ const socialNames: Record<string, string> = {
 
 <template>
   <footer>
+    <CrumbLine />
     <div class="wrap">
       <div class="top">
         <div class="who">
@@ -97,10 +105,18 @@ const socialNames: Record<string, string> = {
       </div>
       <div class="end">
         <p>
-          © 2026 {{ companyName() }}. {{ ui.foot.rights }} {{ ui.foot.made }}
+          © 2026–2027 {{ companyName() }}. {{ ui.foot.rights }} {{ ui.foot.made }}
           {{ inWords(settings.company.place, lang) }}.
         </p>
         <p class="ways">
+          <button
+            v-if="counting && !isApart(route.path)"
+            type="button"
+            data-testid="statistics"
+            @click="askAgain"
+          >
+            {{ ui.foot.statistics }}
+          </button>
           <a v-for="[id, link] in social" :key="id" :href="link" rel="noopener">{{
             socialNames[id] ?? id
           }}</a>
@@ -120,7 +136,7 @@ const socialNames: Record<string, string> = {
 
 <style scoped>
 footer {
-  padding-block: clamp(56px, 6vw, 96px) 36px;
+  padding-block: clamp(40px, 4.4vw, 72px) 36px;
   border-top: 1px solid var(--line);
   background: var(--ink);
   font-size: 15px;
@@ -133,7 +149,7 @@ footer {
 }
 .who {
   display: grid;
-  gap: 14px;
+  gap: 8px;
   align-content: start;
   max-width: 300px;
   color: var(--mute);
@@ -162,7 +178,24 @@ nav a {
   color: var(--mute);
   text-decoration: none;
 }
-:is(nav, .ways, .who) a:hover {
+:is(.ways, .who) a,
+.ways button {
+  display: inline-block;
+  padding-block: 4px;
+}
+.ways button {
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.who .brand {
+  display: inline-flex;
+}
+:is(nav, .ways, .who) a:hover,
+.ways button:hover {
   color: var(--white);
   text-decoration: underline;
   text-underline-offset: 5px;
@@ -181,6 +214,7 @@ nav a {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 22px;
+  align-items: baseline;
 }
 .ways a {
   text-decoration: none;

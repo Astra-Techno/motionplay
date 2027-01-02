@@ -1,11 +1,11 @@
 <script setup lang="ts">
-/** The experiences over the whole screen, run by the visitor's body, by keys, or by touch. */
+/** The games over the whole screen, run by the visitor's body, by keys, or by touch. */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { liveAct } from '../../body/live';
 import { useCamera } from '../../body/useCamera';
 import { experiences } from '../../content/experiences';
-import { experienceIds, experiencePath, filmOf, posterOf } from '../../experiences';
+import { experiencePath, filmOf, posterOf, shownIds } from '../../experiences';
 import { MovePage, type Wish } from '../../lib/movePage';
 import { useSite } from '../site';
 import CameraHelp from './CameraHelp.vue';
@@ -26,8 +26,9 @@ const side = ref<-1 | 0 | 1>(0);
 const from = ref<'left' | 'right'>('right');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const page = new MovePage();
-const many = experienceIds.length;
-const id = computed(() => experienceIds[at.value]!);
+/** Each one is a film here, so a game without one is left out. */
+const many = shownIds.length;
+const id = computed(() => shownIds[at.value]!);
 const watch = computed(() => camera.watch.value);
 const live = () => (watch.value ? liveAct(watch.value.state) : null);
 const hint = ref<keyof typeof t.value.camera.hint>('no_body');
@@ -235,20 +236,20 @@ const tells = computed(() => {
   inset: 0;
   background: linear-gradient(
     78deg,
-    rgb(9 13 23 / 92%) 8%,
-    rgb(9 13 23 / 62%) 36%,
-    rgb(9 13 23 / 0%) 68%
+    rgb(23 32 51 / 92%) 8%,
+    rgb(23 32 51 / 62%) 36%,
+    rgb(23 32 51 / 0%) 68%
   );
 }
 .shade::after {
   position: absolute;
   inset: auto 0 0;
   height: 150px;
-  background: rgb(9 13 23 / 86%);
+  background: rgb(23 32 51 / 86%);
   content: '';
 }
 .shade.opened {
-  background: rgb(9 13 23 / 86%);
+  background: rgb(23 32 51 / 86%);
 }
 .text {
   position: absolute;
@@ -351,7 +352,7 @@ svg {
     max-height: 62dvh;
   }
   .shade {
-    background: linear-gradient(rgb(9 13 23 / 20%) 24%, var(--ink) 56dvh);
+    background: linear-gradient(rgb(23 32 51 / 20%) 24%, var(--ink) 56dvh);
   }
   .text {
     bottom: 170px;

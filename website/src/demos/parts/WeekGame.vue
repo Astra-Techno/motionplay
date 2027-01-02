@@ -78,10 +78,10 @@ function handsOf(now: ActNow): Touch[] {
 const px = (p: { x: number; y: number }) =>
   [view.x + p.x * view.unit, view.y - p.y * view.unit] as const;
 
-const ink = '#090d17';
+const ink = '#172033';
 const white = '#ffffff';
 /** Blue and sky come from the settings (style.css). */
-let [blue, sky] = ['#2563eb', '#38bdf8'];
+let [blue, sky] = ['#4666eb', '#ffe7a3'];
 
 function target(g: CanvasRenderingContext2D, s: Star) {
   const age = round.time - s.from;

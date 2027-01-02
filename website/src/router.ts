@@ -7,14 +7,17 @@ import {
   type Router,
 } from 'vue-router';
 import { solutionTexts } from './content/solution';
-import { experienceIds, experiencePath } from './experiences';
+import { experienceIds, experiencePath, playedIds } from './experiences';
 import { inLang, langs } from './i18n';
+import { guideIds, guidePath } from './guides';
 import {
   accountPath,
   appPath,
   deletePath,
   demoIds,
   demoPath,
+  faqPath,
+  guidesPath,
   paintPath,
   partnerIds,
   partnerPath,
@@ -50,7 +53,7 @@ const pages: readonly Page[] = [
     component: () => import('./pages/ExperiencesPage.vue'),
   },
   {
-    path: `/experiences/${one(experienceIds)}/`,
+    path: `/experiences/${one(playedIds)}/`,
     name: 'experience',
     component: () => import('./pages/ExperiencePage.vue'),
   },
@@ -75,6 +78,13 @@ const pages: readonly Page[] = [
   { path: '/about/', name: 'about', component: () => import('./pages/AboutPage.vue') },
   { path: '/contact/', name: 'contact', component: () => import('./pages/ContactPage.vue') },
   { path: '/download/', name: 'download', component: () => import('./pages/DownloadPage.vue') },
+  { path: guidesPath, name: 'guides', component: () => import('./pages/GuidesPage.vue') },
+  {
+    path: `${guidesPath}${one(guideIds)}/`,
+    name: 'guide',
+    component: () => import('./pages/GuidePage.vue'),
+  },
+  { path: faqPath, name: 'faq', component: () => import('./pages/FaqPage.vue') },
   // Android never sees this page: the server gives it the app file at /app (see .htaccess).
   { path: appPath, name: 'app', component: () => import('./pages/AppPage.vue') },
   { path: tvTestPath, name: 'tv-test', component: () => import('./pages/TvTestPage.vue') },
@@ -133,7 +143,6 @@ export const addresses: readonly string[] = [
   ...solutionIds.map(solutionPath),
   '/experiences/',
   ...experienceIds.map(experiencePath),
-  paintPath,
   '/technology/',
   '/hardware/',
   '/business/',
@@ -142,6 +151,9 @@ export const addresses: readonly string[] = [
   '/about/',
   '/contact/',
   '/download/',
+  guidesPath,
+  ...guideIds.map(guidePath),
+  faqPath,
   appPath,
   tvTestPath,
   '/privacy/',

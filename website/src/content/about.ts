@@ -1,3 +1,4 @@
+import { counted } from '../catalogue';
 import type { ExperienceId } from '../experiences';
 import type { Local } from '../i18n';
 
@@ -51,13 +52,13 @@ export const about: Local<AboutText> = {
       alt: '{founder}, founder of {brand}',
     },
     engine: {
-      title: 'One engine beneath every experience',
-      lead: 'New experiences are to come without new hardware. That is why the software is built in layers.',
+      title: 'One engine beneath every game',
+      lead: 'New games are to come without new hardware. That is why the software is built in layers.',
       alt: 'Wall Volley, recorded in the software: a player returns a ball against a wall of light',
       points: [
         {
           name: 'Shared parts are written once',
-          text: 'Tracking, camera, menus, sound and scores belong to the engine. Each experience is a module on top of it.',
+          text: 'Tracking, camera, menus, sound and scores belong to the engine. Each game is a module on top of it.',
         },
         {
           name: 'The work happens on the spot',
@@ -80,7 +81,7 @@ export const about: Local<AboutText> = {
           when: 'Today',
           title: 'A product you can play',
           list: [
-            'Six experiences and an exhibition mode for halls',
+            counted('{Games} games and an exhibition mode for halls', 'en'),
             'An Android app for TV and phone, as a preview build',
             '217 learning questions, and rounds that teachers write themselves',
           ],
@@ -150,13 +151,13 @@ export const about: Local<AboutText> = {
       alt: '{founder}, {brand} நிறுவனர்',
     },
     engine: {
-      title: 'ஒவ்வோர் அனுபவத்திற்கும் அடியில் ஒரே இயங்குதளம்',
-      lead: 'புதிய உபகரணம் இல்லாமலே புதிய அனுபவங்கள் வர வேண்டும். அதனால்தான் மென்பொருள் அடுக்குகளாக உருவாக்கப்பட்டுள்ளது.',
+      title: 'ஒவ்வொரு விளையாட்டிற்கும் அடியில் ஒரே இயங்குதளம்',
+      lead: 'புதிய உபகரணம் இல்லாமலே புதிய விளையாட்டுகள் வர வேண்டும். அதனால்தான் மென்பொருள் அடுக்குகளாக உருவாக்கப்பட்டுள்ளது.',
       alt: 'மென்பொருளில் பதிவு செய்யப்பட்ட Wall Volley: ஒளிரும் சுவரை நோக்கிப் பந்தைத் திருப்பி அடிக்கும் ஒருவர்',
       points: [
         {
           name: 'பொதுவான பகுதிகள் ஒருமுறை மட்டுமே',
-          text: 'அசைவுக் கண்காணிப்பு, கேமரா, மெனு, ஒலி, புள்ளிகள் ஆகியவை இயங்குதளத்தில் உள்ளன. ஒவ்வோர் அனுபவமும் அதன் மேல் இயங்கும் தனித் தொகுதி.',
+          text: 'அசைவுக் கண்காணிப்பு, கேமரா, மெனு, ஒலி, புள்ளிகள் ஆகியவை இயங்குதளத்தில் உள்ளன. ஒவ்வொரு விளையாட்டும் அதன் மேல் இயங்கும் தனித் தொகுதி.',
         },
         {
           name: 'செயலாக்கம் அதே இடத்தில்',
@@ -179,7 +180,7 @@ export const about: Local<AboutText> = {
           when: 'இன்று',
           title: 'விளையாடிப் பார்க்கக்கூடிய தயாரிப்பு',
           list: [
-            'ஆறு அனுபவங்களும், அரங்குகளுக்கான கண்காட்சி முறையும்',
+            counted('{games} விளையாட்டுகளும், அரங்குகளுக்கான கண்காட்சி முறையும்', 'ta'),
             'டிவிக்கும் ஃபோனுக்குமான Android செயலி, முன்னோட்டப் பதிப்பாக',
             '217 கற்றல் கேள்விகள்; ஆசிரியர்களே எழுதும் சுற்றுகள்',
           ],

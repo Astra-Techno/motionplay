@@ -11,7 +11,9 @@ import type { PartnerId } from '../nav';
 import FaqList from '../parts/FaqList.vue';
 import PageHero from '../parts/PageHero.vue';
 import PageEnquiry from '../parts/pages/PageEnquiry.vue';
+import RelatedPages from '../parts/pages/RelatedPages.vue';
 import SceneHero from '../parts/pages/SceneHero.vue';
+import { waysTo } from '../parts/pages/ways';
 import PicView from '../parts/PicView.vue';
 import SpecList from '../parts/SpecList.vue';
 import { useSite } from '../site';
@@ -158,6 +160,7 @@ const w = words(partnerWords);
     </section>
 
     <FaqList :title="w.faq" :list="t.faq" />
+    <RelatedPages :links="waysTo(ui, ...look.related)" />
     <PageEnquiry
       :title="t.form.title"
       :lead="t.form.lead"

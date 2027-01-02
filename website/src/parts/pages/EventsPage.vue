@@ -9,10 +9,14 @@ import { demoPath } from '../../nav';
 import { useSite } from '../../site';
 import FaqList from '../FaqList.vue';
 import FilmView from '../FilmView.vue';
+import AlsoGames from './AlsoGames.vue';
 import FactGrid from './FactGrid.vue';
 import GameFilm from './GameFilm.vue';
+import NeedList from './NeedList.vue';
 import OfferList from './OfferList.vue';
 import PageEnquiry from './PageEnquiry.vue';
+import RelatedPages from './RelatedPages.vue';
+import RunPart from './RunPart.vue';
 import SceneHero from './SceneHero.vue';
 
 const { ui, to, words } = useSite();
@@ -34,6 +38,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
     <SceneHero v-bind="t.hero" image="scene-events" keep="50% 52%">
       <a class="btn" href="#enquiry">{{ t.form.title }}</a>
     </SceneHero>
+    <NeedList v-bind="t.needs" />
 
     <section class="sec on-white">
       <div class="wrap">
@@ -117,6 +122,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
           <GameFilm id="cricket" :text="t.contest.cricket" />
           <GameFilm id="skybound" :text="t.contest.run" />
         </div>
+        <AlsoGames :list="t.also" />
       </div>
     </section>
 
@@ -129,7 +135,10 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
       </div>
     </section>
 
+    <RunPart v-bind="t.run" />
+
     <FaqList :title="t.faq.title" :list="t.faq.list" />
+    <RelatedPages :links="t.related" :guides="t.guides" />
     <PageEnquiry v-bind="t.form" kind="demo" category="event_planner" solution="events" />
   </div>
 </template>
@@ -210,7 +219,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
   overflow-wrap: anywhere;
 }
 .line .on {
-  background: var(--blue);
+  background: var(--blue-dark);
   color: #fff;
   font-weight: 600;
 }
@@ -290,6 +299,9 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
   .line span {
     display: inline;
     opacity: 0.8;
+  }
+  .line .on span {
+    opacity: 1;
   }
   .contest {
     grid-template-columns: minmax(0, 1fr);

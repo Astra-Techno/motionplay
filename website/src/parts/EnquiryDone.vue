@@ -37,6 +37,7 @@ const chat = computed(() => whatsappLink(`${f.value.whatsappText} ${reference.va
         v-if="chat"
         :class="sentAs === 'quick' ? 'btn line' : 'btn'"
         :href="chat"
+        data-place="after-enquiry"
         target="_blank"
         rel="noopener"
         >{{ f.whatsapp }}</a

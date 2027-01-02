@@ -224,7 +224,7 @@ dd {
   .engine .film::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(0deg, var(--ink) 4%, rgb(9 13 23 / 74%) 26%, transparent 56%);
+    background: linear-gradient(0deg, var(--ink) 4%, rgb(23 32 51 / 74%) 26%, transparent 56%);
     content: '';
   }
 }

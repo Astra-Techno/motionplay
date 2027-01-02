@@ -1,0 +1,71 @@
+name: Website discovery
+
+# What search engines meet. On a pull request the finished pages are read as they read them, and a real Apache with PHP
+# is asked what the rules in .htaccess do (about four minutes, no outside service). "live" only reads movenwow.com, to
+# compare before and after a change went online: by hand, or when its script changes.
+on:
+  pull_request:
+    paths:
+      - 'website/**'
+      - '.github/workflows/website-discovery.yml'
+  push:
+    branches: ['feature/website-seo-**']
+    paths:
+      - 'website/tools/seo/live.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: The website as it stands online
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node website/tools/seo/live.mjs https://movenwow.com
+
+  pages:
+    name: Pages, addresses and rules
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:assets
+      - name: Build and pack
+        working-directory: website
+        run: |
+          npm run build
+          node server/bin/package.mjs
+      - name: Titles, descriptions, languages, links, structured data
+        working-directory: website
+        run: node tools/seo/check.mjs
+      - name: Apache with PHP serves the package
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq apache2 libapache2-mod-php
+          sudo mkdir -p /srv/site
+          sudo cp -r website/dist-package/. /srv/site/
+          # The app itself comes from another build: a file with its name is enough here.
+          echo app | sudo tee /srv/site/public/movenwow.apk >/dev/null
+          sudo chmod -R a+rX /srv/site
+          printf '%s\n' '<VirtualHost *:80>' 'DocumentRoot /srv/site/public' '<Directory /srv/site/public>' \
+            'AllowOverride All' 'Require all granted' '</Directory>' '</VirtualHost>' \
+            | sudo tee /etc/apache2/sites-available/000-default.conf >/dev/null
+          sudo a2enmod -q rewrite headers setenvif deflate mime dir
+          sudo systemctl restart apache2
+      - run: node website/tools/seo/rules.mjs 127.0.0.1:80 movenwow.com
+      - if: failure()
+        run: sudo tail -n 40 /var/log/apache2/error.log

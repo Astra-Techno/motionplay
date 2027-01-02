@@ -1,12 +1,34 @@
-/** Title, description and what search engines and chats show for each page. */
+/**
+ * Title, description and what search engines and chats show for each page. The build writes it into the finished
+ * page (`headLines`), and the running page keeps it right when somebody goes on to another one (`applyHead`).
+ */
+import { counted, gameAt, modeAt, released } from './catalogue';
 import { businessMeta } from './content/meta/business';
 import { companyMeta } from './content/meta/company';
+import { guidesMeta } from './content/meta/guides';
 import { homeMeta } from './content/meta/home';
 import { productMeta } from './content/meta/product';
+import { crumbsOf } from './crumbs';
 import { inLang, langOf, langs, languages } from './i18n';
 import { shareImage } from './media';
-import { accountPath, appPath, tvTestPath } from './nav';
-import { address, companyName, inWords, named, settings } from './settings';
+import { collected } from './seo/collect';
+import { indexed, robotsOf } from './seo/indexing';
+import {
+  application,
+  breadcrumbs,
+  ids,
+  inScript,
+  itemList,
+  organization,
+  service,
+  videoGame,
+  webPage,
+  website,
+  whole,
+  type Node,
+  type PageType,
+} from './seo/schema';
+import { address, inWords, named, settings } from './settings';
 
 export interface Meta {
   readonly title: string;
@@ -14,14 +36,16 @@ export interface Meta {
 }
 /** By address, without the language. */
 export type Metas = Readonly<Record<string, Meta>>;
-
-/** Pages that nobody should find by searching: about one event, or only about the visitor. */
-const hidden = new Set(['/demos/party-page/', accountPath, appPath, tvTestPath]);
+/** Real dates only (contracts/pages.json): when a page first came online, and when its words last changed. */
+export interface Dates {
+  readonly published?: string;
+  readonly modified?: string;
+}
 
 export function metaOf(path: string): Meta | undefined {
   const lang = langOf(path);
   const plain = inLang(path, 'en');
-  const all = [homeMeta, businessMeta, productMeta, companyMeta];
+  const all = [homeMeta, businessMeta, productMeta, companyMeta, guidesMeta];
   const own = homeMeta[lang]['/'];
   if (plain === '/' && own)
     return {
@@ -30,111 +54,173 @@ export function metaOf(path: string): Meta | undefined {
     };
   return all.map((m) => m[lang][plain]).find(Boolean) ?? all.map((m) => m.en[plain]).find(Boolean);
 }
+const filled = (text: string, path: string) => counted(named(text), langOf(path));
 export function titleOf(path: string): string {
+  // What the owner published in the dashboard stands as it is, without the name of the brand behind it.
+  const given = settings.seo.pages[path]?.title;
+  if (given) return given;
   const meta = metaOf(path);
   if (!meta) return settings.brand.name;
+  const title = filled(meta.title, path);
   return inLang(path, 'en') === '/'
-    ? `${settings.brand.name}: ${named(meta.title)}`
-    : `${named(meta.title)} | ${settings.brand.name}`;
+    ? `${settings.brand.name} – ${title}`
+    : title.includes(settings.brand.name)
+      ? title
+      : `${title} | ${settings.brand.name}`;
+}
+export const aboutOf = (path: string): string =>
+  settings.seo.pages[path]?.about ||
+  filled(metaOf(path)?.about ?? inWords(settings.brand.tagline, langOf(path)), path);
+
+const types: Readonly<Record<string, PageType>> = {
+  '/about/': 'AboutPage',
+  '/contact/': 'ContactPage',
+  '/experiences/': 'CollectionPage',
+  '/solutions/': 'CollectionPage',
+  '/guides/': 'CollectionPage',
+};
+/** What this page tells search engines about itself, the brand, and the thing it shows. */
+export function structured(path: string, dates: Dates = {}): Node[] {
+  const lang = langOf(path);
+  const plain = inLang(path, 'en');
+  const about = aboutOf(path);
+  const meta = metaOf(path);
+  const crumbs = crumbsOf(path);
+  const own = collected(path);
+  const out: Node[] = [organization(lang), website()];
+  let main: string | undefined;
+
+  const game = gameAt(plain);
+  if (plain === '/' || plain === '/download/') {
+    out.push(application(lang, about));
+    main = ids.app();
+  } else if (game?.status === 'released') {
+    out.push(videoGame(game, lang, about));
+    main = ids.game(plain);
+  } else if (modeAt(plain)) {
+    main = undefined;
+  } else if (plain === '/experiences/') {
+    const list = itemList(
+      path,
+      filled(meta!.title, path),
+      released.map((g) => ({ path: inLang(g.path, lang), name: g.name })),
+    );
+    out.push(list);
+    main = list['@id'];
+  } else if (/^\/solutions\/.+/.test(plain)) {
+    const one = service(path, lang, crumbs.at(-1)!.name, about);
+    out.push(one);
+    main = one['@id'];
+  }
+  const first = own.find((n) => n['@type'] === 'Article');
+  out.splice(
+    2,
+    0,
+    webPage({
+      path,
+      lang,
+      type: own.some((n) => n['@type'] === 'FAQPage') ? 'FAQPage' : (types[plain] ?? 'WebPage'),
+      title: titleOf(path),
+      about,
+      image: shareImage(path),
+      ...dates,
+      crumbs: crumbs.length > 1,
+      main: first?.['@id'] ?? main,
+    }),
+  );
+  if (crumbs.length > 1) out.push(breadcrumbs(path, crumbs));
+  // The questions of a page belong to the page itself: one thing with one id.
+  for (const n of own)
+    if (n['@type'] === 'FAQPage') Object.assign(out[2]!, { mainEntity: n.mainEntity });
+    else out.push(n);
+  return out;
+}
+
+type Tag = readonly [
+  'title' | 'meta' | 'link' | 'script',
+  Readonly<Record<string, string>>,
+  string?,
+];
+/** All that belongs to this one page, in the order in which it is written. */
+export function headTags(path: string, dates: Dates = {}): Tag[] {
+  const meta = metaOf(path);
+  const lang = langOf(path);
+  const plain = inLang(path, 'en');
+  const title = titleOf(path);
+  const about = aboutOf(path);
+  const open = !!meta && indexed(path);
+  const say = (name: string, content: string): Tag => ['meta', { name, content }];
+  const show = (property: string, content: string): Tag => ['meta', { property, content }];
+  const out: Tag[] = [
+    ['title', {}, title],
+    say('description', about),
+    say('robots', robotsOf(path, !!meta)),
+    show('og:type', collected(path).some((n) => n['@type'] === 'Article') ? 'article' : 'website'),
+    show('og:title', title),
+    show('og:description', about),
+    show('og:site_name', settings.brand.name),
+    show('og:locale', languages[lang].og),
+    ...langs.filter((l) => l !== lang).map((l) => show('og:locale:alternate', languages[l].og)),
+    say('twitter:card', 'summary_large_image'),
+    say('twitter:title', title),
+    say('twitter:description', about),
+  ];
+  if (path === '/' && settings.seo.google)
+    out.push(say('google-site-verification', settings.seo.google));
+  if (path === '/' && settings.seo.bing) out.push(say('msvalidate.01', settings.seo.bing));
+  if (!open || !address()) return out;
+  const image = shareImage(path);
+  out.push(
+    ['link', { rel: 'canonical', href: whole(path) }],
+    // A language that may not be found leaves the group.
+    ...langs
+      .filter((l) => indexed(inLang(path, l)))
+      .map((l): Tag => ['link', { rel: 'alternate', hreflang: l, href: whole(inLang(path, l)) }]),
+    ...(indexed(plain)
+      ? [['link', { rel: 'alternate', hreflang: 'x-default', href: whole(plain) }] as Tag]
+      : []),
+    show('og:url', whole(path)),
+  );
+  if (image)
+    out.push(
+      show('og:image', whole(image)),
+      show('og:image:type', 'image/jpeg'),
+      show('og:image:width', '1200'),
+      show('og:image:height', '630'),
+      show('og:image:alt', title),
+      say('twitter:image', whole(image)),
+    );
+  out.push(['script', { type: 'application/ld+json' }, inScript(structured(path, dates))]);
+  return out;
 }
 
 const safe = (s: string) =>
   s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
-
-/** The company and the site; on inner pages also the way that leads there. No invented ratings. */
-export function structured(path: string): object[] {
-  const lang = langOf(path);
-  const at = (p: string) => address() + p;
-  const site = {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: companyName(),
-    brand: settings.brand.name,
-    url: at('/'),
-    description: inWords(settings.brand.tagline, lang),
-    address: { '@type': 'PostalAddress', addressLocality: settings.company.place.en },
-    ...(settings.contact.email ? { email: settings.contact.email } : {}),
-    ...(settings.contact.phone ? { telephone: settings.contact.phone } : {}),
-    sameAs: Object.values(settings.social).filter(Boolean),
-  };
-  const steps = inLang(path, 'en').split('/').filter(Boolean);
-  const crumbs = ['/', ...steps.map((_, i) => `/${steps.slice(0, i + 1).join('/')}/`)]
-    .map((p) => ({ path: p, meta: metaOf(inLang(p, lang)) }))
-    .filter((c) => c.path === '/' || c.meta);
-  if (crumbs.length < 2)
-    return [
-      site,
-      {
-        '@context': 'https://schema.org',
-        '@type': 'WebSite',
-        name: settings.brand.name,
-        url: at('/'),
-        inLanguage: langs,
-      },
-    ];
-  return [
-    site,
-    {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: crumbs.map((c, i) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        name: c.path === '/' ? settings.brand.name : named(c.meta!.title),
-        item: at(inLang(c.path, lang)),
-      })),
-    },
-  ];
-}
-
 /** The lines for the page's <head>, for the build. */
-export function headLines(path: string): string {
-  const meta = metaOf(path);
-  const lang = langOf(path);
-  const title = safe(titleOf(path));
-  const about = safe(named(meta?.about ?? inWords(settings.brand.tagline, lang)));
-  const plain = inLang(path, 'en');
-  const [first, id] = plain.split('/').filter(Boolean);
-  const out = [
-    `<title>${title}</title>`,
-    `<meta name="description" content="${about}" />`,
-    `<meta property="og:type" content="website" />`,
-    `<meta property="og:title" content="${title}" />`,
-    `<meta property="og:description" content="${about}" />`,
-    `<meta property="og:site_name" content="${safe(settings.brand.name)}" />`,
-    `<meta property="og:locale" content="${languages[lang].og}" />`,
-    ...langs
-      .filter((l) => l !== lang)
-      .map((l) => `<meta property="og:locale:alternate" content="${languages[l].og}" />`),
-    `<meta name="twitter:card" content="summary_large_image" />`,
-    ...(path === '/' && settings.seo.google
-      ? [`<meta name="google-site-verification" content="${safe(settings.seo.google)}" />`]
-      : []),
-  ];
-  if (!meta || hidden.has(plain)) {
-    out.push(`<meta name="robots" content="noindex, nofollow" />`);
-    return out.join('\n    ');
-  }
-  if (address()) {
-    const at = (p: string) => safe(address() + p);
-    const image = shareImage(first === 'solutions' ? id : undefined);
-    out.push(
-      `<link rel="canonical" href="${at(path)}" />`,
-      ...langs.map((l) => `<link rel="alternate" hreflang="${l}" href="${at(inLang(path, l))}" />`),
-      `<link rel="alternate" hreflang="x-default" href="${at(plain)}" />`,
-      `<meta property="og:url" content="${at(path)}" />`,
-      ...(image
-        ? [
-            `<meta property="og:image" content="${at(image)}" />`,
-            `<meta property="og:image:width" content="1200" />`,
-            `<meta property="og:image:height" content="630" />`,
-          ]
-        : []),
-      ...structured(path).map(
-        (s) =>
-          `<script type="application/ld+json">${JSON.stringify(s).replaceAll('<', '\\u003c')}</script>`,
-      ),
-    );
-  }
-  return out.join('\n    ');
+export const headLines = (path: string, dates?: Dates): string =>
+  headTags(path, dates)
+    .map(([tag, attributes, text]) => {
+      const inside = Object.entries(attributes)
+        .map(([k, v]) => ` ${k}="${safe(v)}"`)
+        .join('');
+      return text === undefined
+        ? `<${tag}${inside} />`
+        : `<${tag}${inside}>${tag === 'script' ? text : safe(text)}</${tag}>`;
+    })
+    .join('\n    ');
+
+const mine =
+  'title, meta[name=description], meta[name=robots], meta[property^="og:"], meta[name^="twitter:"], link[rel=canonical], link[rel=alternate][hreflang], script[type="application/ld+json"]';
+/** The same in the running page, after a way from one page to the next. */
+export function applyHead(path: string): void {
+  const now = headTags(path).filter(([, a]) => !/verification|msvalidate/.test(a.name ?? ''));
+  const old = document.head.querySelectorAll(mine);
+  const fresh = now.map(([tag, attributes, text]) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  });
+  old.forEach((e) => e.remove());
+  document.head.append(...fresh);
 }

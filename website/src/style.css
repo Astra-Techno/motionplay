@@ -32,19 +32,26 @@
 }
 
 :root {
-  --ink: #090d17;
-  --deep: #182231;
-  --blue: #2563eb;
-  --blue-dark: #1d4fc4;
-  --sky: #38bdf8;
-  --paper: #f5f7fa;
+  --ink: #172033;
+  --deep: #202c45;
+  --blue: #4666eb;
+  --blue-dark: #3a59db;
+  --sky: #ffe7a3;
+  /* The owner's colours as they are. White words on the blue or the red only when they are large (24 px, or 19 px
+     bold); smaller ones stand on `--blue` and `--red`, which are a little darker for that. */
+  --cornflower: #5b7cfa;
+  --coral: #e94b4b;
+  --red: #cf3535;
+  --red-dark: #b32929;
+  --cream: #ffe7a3;
+  --paper: #fafaf7;
   --white: #ffffff;
-  --text: #111827;
+  --text: #172033;
   /* Quiet words: on dark, and on light (dark enough to be read). */
-  --mute: #94a3b8;
-  --mute-light: #4a5768;
+  --mute: #b4bed0;
+  --mute-light: #4b566b;
   --line: rgb(148 163 184 / 26%);
-  --line-light: #d3dae4;
+  --line-light: #dcdcd3;
   --bad: #c62828;
   --head: 'Space Grotesk', 'Anek Tamil', 'Head first', 'Noto Sans Tamil', system-ui, sans-serif;
   --body: 'Inter', 'Anek Tamil', 'Body first', 'Noto Sans Tamil', system-ui, sans-serif;
@@ -55,19 +62,21 @@
   /* Under words that stand on a picture: from below, and from the side. */
   --shade-foot: linear-gradient(
     0deg,
-    rgb(9 13 23 / 92%) 0%,
-    rgb(9 13 23 / 68%) 32%,
-    rgb(9 13 23 / 14%) 66%,
+    rgb(23 32 51 / 92%) 0%,
+    rgb(23 32 51 / 68%) 32%,
+    rgb(23 32 51 / 14%) 66%,
     transparent
   );
   --shade-side: linear-gradient(
     90deg,
-    rgb(9 13 23 / 94%) 0%,
-    rgb(9 13 23 / 78%) 34%,
-    rgb(9 13 23 / 20%) 68%,
+    rgb(23 32 51 / 94%) 0%,
+    rgb(23 32 51 / 78%) 34%,
+    rgb(23 32 51 / 20%) 68%,
     transparent
   );
-  --round: 4px;
+  --round: 8px;
+  /* Words on a picture, a little quieter than white. */
+  --soft: #dbe3ee;
 }
 * {
   box-sizing: border-box;
@@ -203,6 +212,16 @@ fieldset {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(10px, 1.1vw, 18px);
 }
+@media (max-width: 1100px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .tiles:not(.rail) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 /* On a phone a row that is moved with the finger, instead of a long column. */
 @media (max-width: 760px) {
   .rail {
@@ -223,18 +242,16 @@ fieldset {
     scroll-snap-align: start;
   }
 }
-@media (max-width: 1100px) {
-  .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 620px) {
-  .tiles:not(.rail) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
-/* Grounds. Dark is the page itself. */
+/* Grounds. Dark is the page itself. `.on-ink`: a dark part inside a light section. */
+.on-ink {
+  --line: rgb(148 163 184 / 26%);
+  --mute: #b4bed0;
+
+  background: var(--ink);
+  color: var(--white);
+  color-scheme: dark;
+}
 .on-deep {
   background: var(--deep);
 }
@@ -248,9 +265,31 @@ fieldset {
   color: var(--text);
   color-scheme: light;
 }
+.on-cream {
+  background: var(--cream);
+  color: var(--text);
+  color-scheme: light;
+}
+/* Only large words stand on these two: 24 px, or 19 px bold (DESIGN_SYSTEM.md, Colour). */
+.on-cornflower {
+  background: var(--cornflower);
+  color: var(--white);
+}
+.on-coral {
+  background: var(--coral);
+  color: var(--white);
+}
 :is(.on-light, .on-white) {
   --line: var(--line-light);
   --mute: var(--mute-light);
+}
+.on-cream {
+  --line: rgb(23 32 51 / 24%);
+  --mute: var(--mute-light);
+}
+:is(.on-cornflower, .on-coral) {
+  --line: rgb(255 255 255 / 50%);
+  --mute: var(--white);
 }
 
 /* Words. */
@@ -291,7 +330,9 @@ fieldset {
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.18s;
+  transition:
+    background-color 0.18s,
+    color 0.18s;
 }
 .btn:hover {
   background: var(--blue-dark);
@@ -305,20 +346,27 @@ fieldset {
   border-color: #fff;
   background: rgb(255 255 255 / 8%);
 }
-:is(.on-light, .on-white) .btn.line {
-  border-color: #9aa7b8;
+:is(.on-light, .on-white, .on-cream) .btn.line {
+  border-color: #7b8799;
 }
-:is(.on-light, .on-white) .btn.line:hover {
+:is(.on-light, .on-white, .on-cream) .btn.line:hover {
   border-color: var(--text);
   background: rgb(17 24 39 / 5%);
 }
-/* The main button on a blue ground or a picture. */
+/* Getting the free app, and nothing else: the one coral button. */
+.btn.get {
+  background: var(--red);
+}
+.btn.get:hover {
+  background: var(--red-dark);
+}
+/* The main button on a blue or coral ground or a picture. */
 .btn.light {
   background: #fff;
   color: var(--ink);
 }
 .btn.light:hover {
-  background: #dfe8f7;
+  background: var(--cream);
 }
 .btn[disabled] {
   opacity: 0.5;
@@ -332,7 +380,7 @@ fieldset {
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: var(--blue);
+  text-decoration-color: var(--cornflower);
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
   cursor: pointer;
@@ -346,6 +394,7 @@ fieldset {
   display: inline-flex;
   gap: 12px;
   align-items: center;
+  min-height: 28px;
   color: inherit;
   font: 600 16px/1.35 var(--body);
   text-decoration: none;
@@ -366,9 +415,19 @@ fieldset {
 :focus-visible {
   outline: 3px solid var(--sky);
   outline-offset: 3px;
+  /* A dark band between the thing and its light ring: one of the two is seen on every ground. */
+  box-shadow: 0 0 0 3px var(--ink);
 }
-:is(.on-light, .on-white) :focus-visible {
+:is(.on-light, .on-white, .on-cream) :focus-visible {
   outline-color: var(--blue);
+  box-shadow: none;
+}
+:is(.on-cornflower, .on-coral) :focus-visible {
+  outline-color: var(--white);
+  box-shadow: none;
+}
+.on-ink :focus-visible {
+  outline-color: var(--sky);
 }
 
 /* Forms. */
@@ -387,7 +446,7 @@ textarea {
   width: 100%;
   min-height: 52px;
   padding: 12px 14px;
-  border: 1px solid #55637a;
+  border: 1px solid #7f8da6;
   border-radius: var(--round);
   background: var(--ink);
   color: var(--white);
@@ -398,15 +457,19 @@ select {
   text-overflow: ellipsis;
 }
 :is(.on-light, .on-white) :is(input, select, textarea) {
-  border-color: #8b98aa;
+  border-color: #7b8799;
   background: #fff;
   color: var(--text);
   color-scheme: light;
 }
 :is(input, select, textarea):focus-visible {
-  border-color: var(--blue);
-  outline: 2px solid var(--blue);
+  border-color: var(--sky);
+  outline: 2px solid var(--sky);
   outline-offset: 0;
+}
+:is(.on-light, .on-white) :is(input, select, textarea):focus-visible {
+  border-color: var(--blue);
+  outline-color: var(--blue);
 }
 :is(input, select, textarea)[aria-invalid='true'] {
   border-color: var(--bad);
@@ -444,8 +507,8 @@ input[type='range'] {
   line-height: 1.5;
 }
 :is(.on-light, .on-white) .note {
-  border-color: var(--blue);
-  background: #e3ebf9;
+  border-color: var(--text);
+  background: var(--cream);
   color: var(--text);
 }
 

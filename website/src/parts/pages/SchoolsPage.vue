@@ -2,23 +2,27 @@
 /** Schools: a question to answer, the teacher's own round, a morning at the school. */
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { offerWords } from '../../content/solution';
+import { frameWords, offerWords } from '../../content/solution';
 import { boardQuestions, schools } from '../../content/solutions/schools';
 import { filmOf, posterOf } from '../../experiences';
 import { demoPath } from '../../nav';
-import { named } from '../../settings';
 import { useSite } from '../../site';
 import FaqList from '../FaqList.vue';
 import FilmView from '../FilmView.vue';
+import AlsoGames from './AlsoGames.vue';
 import FactGrid from './FactGrid.vue';
 import GameFilm from './GameFilm.vue';
+import NeedList from './NeedList.vue';
 import OfferList from './OfferList.vue';
 import PageEnquiry from './PageEnquiry.vue';
+import RelatedPages from './RelatedPages.vue';
+import RunPart from './RunPart.vue';
 import SceneHero from './SceneHero.vue';
 
-const { ui, to, words, lang } = useSite();
+const { to, words, lang } = useSite();
 const t = words(schools);
 const o = words(offerWords);
+const w = words(frameWords);
 
 const age = ref(1);
 const chosen = ref<number | null>(null);
@@ -35,6 +39,7 @@ function turn(to: number) {
     <SceneHero v-bind="t.hero" image="scene-schools" keep="50% 34%">
       <a class="btn" href="#enquiry">{{ t.form.title }}</a>
     </SceneHero>
+    <NeedList v-bind="t.needs" />
 
     <section class="sec on-white">
       <div class="wrap">
@@ -128,6 +133,7 @@ function turn(to: number) {
           <GameFilm id="wall-volley" :text="t.more.volley" />
           <GameFilm id="dance-twin" :text="t.more.dance" />
         </div>
+        <AlsoGames :list="t.also" />
       </div>
     </section>
 
@@ -138,12 +144,15 @@ function turn(to: number) {
         <div class="room">
           <h3>{{ t.room.title }}</h3>
           <FactGrid :rows="t.room.rows" />
-          <RouterLink class="go" :to="to('/hardware/')">{{ named(ui.menu.hardware) }}</RouterLink>
+          <RouterLink class="go" :to="to('/hardware/')">{{ w.hardware }}</RouterLink>
         </div>
       </div>
     </section>
 
+    <RunPart v-bind="t.run" />
+
     <FaqList :title="t.faq.title" :list="t.faq.list" />
+    <RelatedPages :links="t.related" :guides="t.guides" />
     <PageEnquiry v-bind="t.form" kind="demo" category="school" solution="schools" />
   </div>
 </template>

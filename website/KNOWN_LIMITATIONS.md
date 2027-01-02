@@ -33,8 +33,8 @@
   called back. Links from the first version of this page do not open any more.
 - **Live demonstrations** load 15 to 25 MB after the press on the button, need a recent browser and do not run
   well on slow phones; there is a way without the camera for each.
-- **Settings from the dashboard** change what pages show at once; titles, link previews and the search
-  description change with the next build.
+- **Settings from the dashboard** change what pages show at once; titles, descriptions, share pictures and redirects
+  change when they are published under Search (`docs/website-discovery/SEO_ADMIN.md`).
 - **Accounts:** the pages were written against the contract and a played server. Not tried: a real mailbox, Google's own
   sign-in, password managers and phones that fill in a code. The email address of an account cannot be changed on the page.
 - **Dashboard:** English only. The second step at sign-in guards the pages about customers, games and app settings; for

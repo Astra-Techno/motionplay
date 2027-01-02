@@ -133,8 +133,9 @@ The page shows the reference, and offers WhatsApp with the reference in the text
 
 The build bakes `site.config.ts` into the pages. After a page is shown, it asks
 `GET /api/settings` once per visit and lays the answer over the baked values, so a change in the
-admin shows without a new build. Titles and search descriptions change with the next build:
-`node tools/build.mjs --settings settings.json` takes a file that the admin can export.
+admin shows without a new build. Names and colours in the finished pages change with the next build:
+`node tools/build.mjs --settings settings.json` takes a file that the admin can export. Titles and descriptions of single
+pages are published from the dashboard ("Search") into the finished pages themselves (docs/website-discovery/SEO_ADMIN.md).
 
 The answer has the same shape as `SiteSettings` in `src/settings.ts`, every part optional, with only
 public values:
@@ -156,13 +157,24 @@ public values:
   "hiddenCategories": [],
   "calculator": { "INR": { "gaming-centre": { "investment": 350000 } } },
   "packages": { "station": { "space": "", "screen": "", "setup": "", "power": "", "needs": "" } },
-  "seo": { "title": { "en": "", "ta": "" }, "about": { "en": "", "ta": "" }, "google": "" }
+  "seo": { "title": { "en": "", "ta": "" }, "about": { "en": "", "ta": "" }, "google": "" },
+  "analytics": { "ga4": "", "gtm": "" }
 }
 ```
+
+`seo.pages` is in the answer only when the owner has published something for single pages, by address, with only what differs:
+`{"/ta/faq/": {"title": "", "about": "", "image": "/assets/....jpg", "hidden": true}}`. The finished pages hold the same; the browser
+uses it on the way from one page to the next. `hidden`: not to be found by searching. It is not in the exported file.
 
 `whatsapp` is digits with the country code. `logo` is an address on the same site (SVG or PNG), or
 null for the drawn mark. An empty text means "not set" and leaves the baked value. If the server
 does not answer, the page keeps the baked values and says nothing.
+
+`analytics` switches visitor statistics on: an ID of Google Analytics (`G-` and ten signs) or of a Tag Manager (`GTM-` and six
+to eight); `Site\Seo\Ids` checks it on the server, `safe()` in `src/settings.ts` again in the browser. Only the running server
+can say it: a built page never does, also not with exported settings, so an ID that is taken out is gone at once. Without an ID
+there is no question, no script and no request; with one, `src/analytics/` asks the visitor first. Events come from the table in
+`src/analytics/events.ts` and nowhere else.
 
 `"accounts": {"on": true}` stands in the answer only when `accounts.on` is set in the server's `config.php`. It is the one
 thing that opens accounts on the website: a built page never does, also not with settings exported from the dashboard. Until
@@ -214,6 +226,7 @@ GET  /api/top10?week=3&how=moves                                     200 [ {"nam
 | ----------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `/`, `/solutions/...`, `/experiences/...`, `/technology/`, `/business/...`, `/about/` ... | prerendered pages; Tamil under `/ta/`               |
 | `/api/...`                                                                                | the server, `Cache-Control: no-store`               |
+| any other ordinary address at which nothing lies | `lost.php`: a redirect from the dashboard, else `404.html` with status 404 |
 | `/account/`                                                                               | the customer's account; `noindex`, links to it only while accounts are on |
 | `/account/delete/`                                                                        | deleting an account without the app; can be found by search engines |
 | `/admin/`                                                                                 | the dashboard, `noindex`, no link to it on the site |
@@ -223,7 +236,8 @@ everything else of `website/server` lies next to it, outside, with the private s
 `website/server/public/.htaccess` holds the rules for `/api`, caching, security headers and the 404
 page. Its content policy must allow, for the camera demos: `script-src 'self' 'wasm-unsafe-eval'`,
 `worker-src 'self' blob:`, `media-src 'self' blob:`, `img-src 'self' data: blob:`,
-`connect-src 'self'`, and `Permissions-Policy: camera=(self)`.
+`connect-src 'self'`, and `Permissions-Policy: camera=(self)`. For visitor statistics it also names the hosts that Google
+Analytics needs without advertising, and no others; they are used only after a visitor's yes.
 
 While working: `php -S 127.0.0.1:8090 -t website/server/public website/server/dev-router.php`;
 `npm run dev` hands `/api` and `/admin` on to it.
@@ -233,11 +247,13 @@ While working: `php -S 127.0.0.1:8090 -t website/server/public website/server/de
 The front end looks each one up by name (`src/media.ts`) and shows the game's cover while it is
 missing, so they can come one by one. Pictures are WebP (quality about 80) in two widths: `name.webp`
 and `name-800.webp`. Films are MP4 (H.264, yuv420p, faststart, no sound), with a poster of the same
-name. No text, logo or name laid over any of them: the page writes its own words in two languages.
+name. No text, logo or name laid over any of them, except in `share/`: the page writes its own words in two languages.
 
 | Name                                                                                                                       | Size                                                        | For                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `skybound`, `cricket`, `wall-volley`, `brain-jump`, `dance-twin`, `dance-studio` (`.mp4`, `.webp`, `-800.webp`)            | 1280x720, 10 to 15 s, up to 2.5 MB; poster 1600x900         | home, experiences, industry pages                                                                    |
+| `ring-rivals`, `motion-warriors` (`.mp4`, `.webp`, `-800.webp`) | 1280x720, 10 to 15 s, up to 2.5 MB; poster 1600x900 | their pages, home, experiences |
+| `ring-rivals-duck`, `ring-rivals-power`, `motion-warriors-dodge`, `motion-warriors-plasma` (`.webp`, `-800.webp`) | 1600x900 | pictures from the two games for their pages |
 | `hero.mp4`, `hero.webp`                                                                                                    | 1920x1080, 12 to 18 s that loops without a jump, up to 5 MB | home, first screen: the technology in use. The left 45 % is calm, words stand there                  |
 | `hero-tall.mp4`, `hero-tall.webp`                                                                                          | 900x1200, the same film cut for phones, up to 2.5 MB        | home on a phone; the lower half is calm                                                              |
 | `tracking.mp4`, `tracking.webp`                                                                                            | 1280x720, 8 to 12 s                                         | home and technology: a player from behind or the side and the points and lines that the tracker sees |
@@ -251,6 +267,7 @@ name. No text, logo or name laid over any of them: the page writes its own words
 | `step-camera`, `step-points`, `step-gesture` (`.webp`, `-800.webp`)                                                        | 1000x1250                                                   | technology page, the steps from camera to game                                                       |
 | `technology.mp4`, `technology.webp`                                                                                        | 1920x960, 3 to 10 s                                         | technology page, first screen: player, points and game side by side, called an illustration there    |
 | `share.jpg`, `share-<solution id>.jpg`                                                                                     | 1200x630, up to 300 KB                                      | link previews, without any name on them                                                              |
+| `share/<page>-<en or ta>.jpg` | 1200x630, up to 300 KB | link previews with the page's name, one for each page and language, by `tools/media/share.mjs`; `<page>` is the English address with `--` for a slash, `home` for the front page |
 
 Every `scene-*`, `config-*`, `business` and rendered part of `hero` is a **concept picture**; the
 page says so beside it ("Concept picture, not a real installation"). People in them are rendered,

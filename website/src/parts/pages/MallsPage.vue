@@ -1,23 +1,28 @@
 <script setup lang="ts">
 /** Malls: a tournament, a year in the atrium, the sponsor's screen, from a weekend to an LED wall. */
 import { RouterLink } from 'vue-router';
-import { offerWords } from '../../content/solution';
+import { frameWords, offerWords } from '../../content/solution';
 import { malls } from '../../content/solutions/malls';
-import { filmOf, posterOf } from '../../experiences';
+import { experiencePath, filmOf, posterOf } from '../../experiences';
 import { demoPath } from '../../nav';
 import { useSite } from '../../site';
 import FaqList from '../FaqList.vue';
 import FilmView from '../FilmView.vue';
+import AlsoGames from './AlsoGames.vue';
 import FactGrid from './FactGrid.vue';
 import FloorScale from './FloorScale.vue';
 import GameFilm from './GameFilm.vue';
+import NeedList from './NeedList.vue';
 import OfferList from './OfferList.vue';
 import PageEnquiry from './PageEnquiry.vue';
+import RelatedPages from './RelatedPages.vue';
+import RunPart from './RunPart.vue';
 import SceneHero from './SceneHero.vue';
 
 const { ui, to, words } = useSite();
 const t = words(malls);
 const o = words(offerWords);
+const w = words(frameWords);
 </script>
 
 <template>
@@ -25,6 +30,7 @@ const o = words(offerWords);
     <SceneHero v-bind="t.hero" image="scene-malls" keep="50% 42%">
       <a class="btn" href="#enquiry">{{ t.form.title }}</a>
     </SceneHero>
+    <NeedList v-bind="t.needs" />
 
     <section class="sec on-white">
       <div class="wrap">
@@ -71,6 +77,9 @@ const o = words(offerWords);
             <p>{{ text }}</p>
           </li>
         </ol>
+        <RouterLink class="go" :to="to(experiencePath('cricket'))">{{
+          t.tournament.go
+        }}</RouterLink>
       </div>
     </section>
 
@@ -124,7 +133,7 @@ const o = words(offerWords);
         <p class="small ways">
           {{ t.grow.scale }}.
           <RouterLink class="link" :to="to(demoPath('room'))">{{ ui.demo.room.name }}</RouterLink>
-          <RouterLink class="link" :to="to('/hardware/')">{{ ui.menu.hardware }}</RouterLink>
+          <RouterLink class="link" :to="to('/hardware/')">{{ w.hardware }}</RouterLink>
         </p>
       </div>
     </section>
@@ -138,15 +147,21 @@ const o = words(offerWords);
       </div>
     </section>
 
+    <RunPart v-bind="t.run" />
+
     <section class="sec on-deep">
       <div class="wrap cols evening">
         <h2 v-reveal class="c4">{{ t.evening.title }}</h2>
         <GameFilm id="dance-twin" class="four" :text="t.evening.dance" />
         <GameFilm id="skybound" class="four" :text="t.evening.run" />
       </div>
+      <div class="wrap">
+        <AlsoGames :list="t.also" />
+      </div>
     </section>
 
     <FaqList :title="t.faq.title" :list="t.faq.list" />
+    <RelatedPages :links="t.related" :guides="t.guides" />
     <PageEnquiry v-bind="t.form" kind="demo" category="mall" solution="malls" />
   </div>
 </template>
@@ -219,6 +234,10 @@ const o = words(offerWords);
   gap: clamp(24px, 2.6vw, 44px);
   padding-block: clamp(120px, 20vw, 320px) clamp(48px, 5vw, 84px);
   pointer-events: none;
+}
+.says .go {
+  justify-self: start;
+  pointer-events: auto;
 }
 .says h2 {
   max-width: 12em;

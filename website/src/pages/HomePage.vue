@@ -1,16 +1,12 @@
 <script setup lang="ts">
+/** The front page: first what it is and how to play today, then what schools, venues and partners can do with it. */
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { experiences } from '../content/experiences';
+import app from '../../contracts/app.json';
+import { counted, gameOf, released, type Game } from '../catalogue';
+import { guideWords } from '../content/guides/list';
 import { home } from '../content/home';
-import {
-  coverOf,
-  experiencePath,
-  filmOf,
-  played,
-  posterOf,
-  type ExperienceId,
-} from '../experiences';
+import { guidePath, type GuideId } from '../guides';
 import { useAppVersion } from '../lib/appVersion';
 import type { Model } from '../lib/calculator';
 import { kinds, type Calculation, type Kind } from '../lib/enquiry';
@@ -22,48 +18,40 @@ import FilmView from '../parts/FilmView.vue';
 import FloorLine from '../parts/FloorLine.vue';
 import PhotoPanel from '../parts/PhotoPanel.vue';
 import PicView from '../parts/PicView.vue';
+import PoseFigure from '../parts/PoseFigure.vue';
 import QuickEnquiry from '../parts/QuickEnquiry.vue';
 import SpecList from '../parts/SpecList.vue';
 import { inWords, named, settings } from '../settings';
 import { useSite } from '../site';
 
-const { ui, to, words, lang } = useSite();
+const { ui, to, words, lang, say } = useSite();
 const t = words(home);
-const e = words(experiences);
+const guideNames = words(guideWords);
+const guidesHere: readonly GuideId[] = ['what-is-motion-gaming', 'android-tv-motion-gaming-setup'];
 const newest = useAppVersion();
+/** Words with the brand and the number of games in them. */
+const full = (text: string) => named(counted(text, lang.value));
 
 // The finished page has the wide film's picture; a phone changes to its own cut when it runs.
 const tall = ref(false);
 onMounted(() => (tall.value = matchMedia(uprightScreen).matches));
-const heroFilm = computed(
-  () =>
-    (tall.value && film('hero-tall')) ||
-    film('hero') ||
-    // Its still stands alone until its film is there: another film would not go on from it.
-    (picture('hero') ? undefined : filmOf('skybound')),
-);
-const heroPoster = computed(() => picture('hero', 1920) ?? posterOf('skybound'));
+const heroFilm = computed(() => (tall.value && film('hero-tall')) || film('hero'));
+
+/** The bodies on the blue ground, and the pictures of the three steps. */
+const moves = ['raise', 'step', 'jump', 'smash', 'squat'] as const;
+const steps = ['step-camera', 'step-points', 'step-gesture'] as const;
+
+/** One game stands large, the others beneath it in rows of four; what does not fill a row stands first and wider. */
+const large = gameOf('skybound');
+const others = released.filter((g) => g.id !== large.id);
+const wider = others.length % 4;
+/** Recorded in the game itself. A game without a picture yet shows a drawn player, never a picture of something else. */
+const shot = (g: Game) => picture(g.film ?? g.id, 1600);
 
 const industries = computed(() =>
   solutionIds.filter((id) => !settings.hiddenCategories.includes(id)),
 );
-
-/**
- * Skybound stands large (cricket opens the page already), the others under it, each with its group. The studio's film
- * stands beside the live demonstration as long as that has no picture of its own: never twice.
- */
 const live = hasPicture('live');
-const others = computed(() =>
-  (
-    [
-      ['cricket', t.value.experiences.groups.sports],
-      ['wall-volley', t.value.experiences.groups.sports],
-      ['brain-jump', t.value.experiences.groups.learning],
-      ['dance-twin', t.value.experiences.groups.entertainment],
-      ['dance-studio', t.value.experiences.groups.entertainment],
-    ] as const satisfies readonly (readonly [ExperienceId, string])[]
-  ).filter(([id]) => live || id !== 'dance-studio'),
-);
 
 /** On a phone the configurations are looked at one by one. */
 const config = ref<'station' | 'arena' | 'mega'>('station');
@@ -87,11 +75,11 @@ function worked(calculation: Calculation, model: Model) {
 
 <template>
   <div>
-    <!-- 1: what it is -->
+    <!-- 1: what it is, and the way to play -->
     <section class="hero">
       <FilmView
         :src="heroFilm"
-        :poster="heroPoster"
+        :poster="picture('hero', 1920)"
         :tall="picture('hero-tall', 900)"
         :alt="t.hero.alt"
         fill
@@ -99,30 +87,215 @@ function worked(calculation: Calculation, model: Model) {
         :begin="0"
       />
       <div class="shade"></div>
-      <p v-if="hasPicture('hero')" class="small mark">{{ ui.concept }}</p>
+      <p class="small mark">{{ ui.concept }}</p>
       <div class="wrap says">
-        <h1>
-          <span v-for="line in t.hero.title" :key="line">{{ line }} </span>
-        </h1>
+        <h1>{{ t.hero.title }}</h1>
+        <p class="shout">
+          <span v-for="s in t.hero.shout" :key="s">{{ s + ' ' }}</span>
+        </p>
         <p class="lead">{{ t.hero.lead }}</p>
         <div class="row">
-          <RouterLink class="btn" :to="to('/business/')">{{ t.hero.go }}</RouterLink>
-          <RouterLink class="btn line" :to="to(contactPath('demo'))">{{ t.hero.demo }}</RouterLink>
-          <RouterLink class="go watch" :to="{ path: to('/'), hash: '#in-action' }">{{
-            named(t.hero.watch)
+          <RouterLink class="btn get" :to="to('/download/')" data-testid="home-get">{{
+            t.hero.get
           }}</RouterLink>
+          <RouterLink class="btn line" :to="to(contactPath('demo'))">{{ t.hero.demo }}</RouterLink>
+        </div>
+        <p class="row under-it">
+          <span data-testid="home-free">{{ t.hero.free }}</span>
+          <RouterLink class="go" :to="{ path: to('/'), hash: '#in-action' }">{{
+            t.hero.first
+          }}</RouterLink>
+        </p>
+      </div>
+    </section>
+
+    <!-- 2: the direct answer -->
+    <section class="what on-cornflower">
+      <div class="wrap">
+        <h2>{{ named(t.what.title) }}</h2>
+        <p class="answer">{{ named(t.what.answer) }}</p>
+        <p class="today">{{ full(t.what.today) }}</p>
+        <div class="moves" aria-hidden="true">
+          <PoseFigure v-for="m in moves" :key="m" :pose="m" />
         </div>
       </div>
     </section>
 
-    <!-- 2: for whom -->
-    <section class="sec on-white">
+    <!-- 3: how it works -->
+    <section class="sec on-light">
+      <div class="wrap">
+        <h2 v-reveal class="alone">{{ t.steps.title }}</h2>
+        <ol class="steps">
+          <li v-for="(s, i) in t.steps.list" :key="s.name">
+            <img
+              v-if="picture(steps[i]!)"
+              :src="picture(steps[i]!)!.src"
+              :srcset="picture(steps[i]!, 1000)!.set"
+              sizes="(min-width: 760px) 32vw, 40vw"
+              :alt="s.alt"
+              width="1000"
+              height="1250"
+              loading="lazy"
+              decoding="async"
+            />
+            <div>
+              <h3>
+                <span>{{ i + 1 }}</span> {{ s.name }}
+              </h3>
+              <p class="quiet">{{ s.text }}</p>
+            </div>
+          </li>
+        </ol>
+        <div class="row on-from">
+          <RouterLink class="go" :to="to('/technology/')">{{ t.steps.go }}</RouterLink>
+          <RouterLink class="go" :to="to('/camera-privacy/')">{{ t.steps.camera }}</RouterLink>
+        </div>
+        <p class="small once">{{ t.steps.caption }}</p>
+      </div>
+    </section>
+
+    <!-- 4: what you need, and how to get it -->
+    <section class="ready">
+      <div class="need on-cream">
+        <h2 v-reveal>{{ t.need.title }}</h2>
+        <p class="lead">{{ t.need.lead }}</p>
+        <dl>
+          <div v-for="r in t.need.rows" :key="r.name">
+            <dt>{{ r.name }}</dt>
+            <dd>{{ r.text }}</dd>
+          </div>
+        </dl>
+        <p class="small">{{ t.need.note }}</p>
+        <div class="row">
+          <RouterLink class="go" :to="to('/download/')">{{ t.need.install }}</RouterLink>
+          <RouterLink class="go" :to="to('/hardware/')">{{ t.need.hardware }}</RouterLink>
+        </div>
+      </div>
+      <div class="free on-coral app">
+        <h2 v-reveal>{{ t.free.title }}</h2>
+        <p class="large-words">{{ full(t.free.text) }}</p>
+        <p class="label">{{ t.free.tv }}</p>
+        <p class="address" lang="en">{{ app.short }}</p>
+        <p class="label">{{ t.free.phone }}</p>
+        <RouterLink class="btn light" :to="to('/download/')" data-testid="home-app">{{
+          t.free.get
+        }}</RouterLink>
+        <p v-if="newest?.version" class="label">{{ t.free.version }} {{ newest.version }}</p>
+      </div>
+    </section>
+
+    <!-- 5: what is played -->
+    <section id="games" class="sec games">
+      <div class="wrap cols head">
+        <h2 v-reveal class="c7">{{ full(t.games.title) }}</h2>
+        <p class="lead end5">{{ t.games.lead }}</p>
+      </div>
+      <div class="large">
+        <FilmView :src="film(large.film!)" :poster="shot(large)" :alt="large.name" fill />
+        <div class="wrap">
+          <p class="group">{{ t.experiences.groups[large.group] }}</p>
+          <h3>{{ large.name }}</h3>
+          <p>{{ t.games.large }}</p>
+          <RouterLink class="btn light" :to="to(large.path)">{{ t.games.see }}</RouterLink>
+        </div>
+      </div>
+      <div class="wrap">
+        <ul class="gallery" :class="`wide${wider}`">
+          <li v-for="g in others" :key="g.id">
+            <RouterLink :to="to(g.path)">
+              <img
+                v-if="shot(g)"
+                :src="shot(g)!.src"
+                :srcset="shot(g)!.set"
+                sizes="(min-width: 900px) 32vw, (min-width: 620px) 46vw, 42vw"
+                alt=""
+                width="1600"
+                height="900"
+                loading="lazy"
+                decoding="async"
+              />
+              <span v-else class="drawn on-cornflower"><PoseFigure pose="smash" /></span>
+              <span class="group">{{ t.experiences.groups[g.group] }}</span>
+              <h3>{{ g.name }}</h3>
+              <span class="quiet">{{ t.games.of[g.id as keyof typeof t.games.of] }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+        <RouterLink class="go" :to="to('/experiences/')">{{ t.games.all }}</RouterLink>
+        <p class="small once">{{ t.games.note }}</p>
+      </div>
+    </section>
+
+    <!-- 6: trying it at once -->
+    <section id="in-action" class="sec on-white">
+      <div class="wrap cols action">
+        <div class="c7">
+          <PicView
+            v-if="live"
+            name="live"
+            :alt="t.action.picture"
+            concept
+            :wide="1600"
+            sizes="(min-width: 900px) 58vw, 100vw"
+            shape="16 / 9"
+          />
+          <FilmView
+            v-else
+            :src="film('dance-studio')"
+            :poster="picture('dance-studio', 1600)"
+            :alt="t.action.alt"
+            sizes="(min-width: 900px) 58vw, 100vw"
+          />
+          <p v-if="!live" class="small once">{{ t.action.caption }}</p>
+        </div>
+        <div class="end5 stack">
+          <h2 v-reveal>{{ t.action.title }}</h2>
+          <p class="lead">{{ t.action.lead }}</p>
+          <RouterLink class="btn" :to="to('/demos/dance/')">{{ t.action.live }}</RouterLink>
+          <p class="small">{{ t.action.liveText }}</p>
+          <RouterLink class="link" :to="`${to('/experiences/')}#demos`">{{
+            t.action.all
+          }}</RouterLink>
+        </div>
+      </div>
+      <!-- Films of real players, once there are some and they have agreed. -->
+      <ul v-if="settings.clips.length" class="wrap clips">
+        <li v-for="c in settings.clips" :key="c.file">
+          <video :src="c.file" :poster="c.poster" controls playsinline preload="none"></video>
+          <p class="small">{{ inWords(c.words, lang) }}</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- 7: short answers -->
+    <section class="sec on-light">
+      <div class="wrap">
+        <h2 v-reveal class="alone">{{ t.answers.title }}</h2>
+        <div class="answers">
+          <div v-for="a in t.answers.list" :key="a.q">
+            <h3>{{ a.q }}</h3>
+            <p class="quiet">{{ a.a }}</p>
+            <RouterLink v-if="a.path" class="link" :to="to(a.path)">{{ a.go }}</RouterLink>
+          </div>
+        </div>
+        <div class="row on-from">
+          <RouterLink class="go" :to="to('/faq/')">{{ t.answers.all }}</RouterLink>
+          <RouterLink v-for="g in guidesHere" :key="g" class="go" :to="to(guidePath(g))">{{
+            say(guideNames.names[g].name)
+          }}</RouterLink>
+          <RouterLink class="go" :to="to('/guides/')">{{ say(guideNames.title) }}</RouterLink>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8: for whom else -->
+    <section class="sec on-deep">
       <div class="wrap">
         <div class="cols head">
-          <h2 v-reveal class="c7">{{ t.industries.title }}</h2>
-          <p class="lead end4">{{ t.industries.lead }}</p>
+          <h2 v-reveal class="c6">{{ t.industries.title }}</h2>
+          <p class="lead end5">{{ t.industries.lead }}</p>
         </div>
-        <div class="tiles">
+        <div class="tiles rail">
           <PhotoPanel
             v-for="id in industries"
             :key="id"
@@ -139,7 +312,7 @@ function worked(calculation: Calculation, model: Model) {
       </div>
     </section>
 
-    <!-- 3: a business of one's own -->
+    <!-- 9: a business of one's own -->
     <section class="business">
       <div class="opening">
         <img
@@ -191,7 +364,7 @@ function worked(calculation: Calculation, model: Model) {
       </div>
     </section>
 
-    <!-- 4: what it could bring in -->
+    <!-- 10: what it could bring in -->
     <section id="calculator" class="sec on-light">
       <div class="wrap">
         <div class="cols head">
@@ -202,53 +375,7 @@ function worked(calculation: Calculation, model: Model) {
       </div>
     </section>
 
-    <!-- 5: what is played -->
-    <section class="sec">
-      <div class="wrap">
-        <div class="cols head">
-          <h2 v-reveal class="c8">{{ t.experiences.title }}</h2>
-          <p class="lead end4">{{ played ? t.experiences.leadPlayed : t.experiences.lead }}</p>
-        </div>
-      </div>
-      <div class="large">
-        <FilmView
-          :src="filmOf('skybound')"
-          :poster="posterOf('skybound')"
-          :alt="ui.experience.skybound.name"
-          fill
-        />
-        <div class="wrap">
-          <p class="group">{{ t.experiences.groups.adventure }}</p>
-          <h3>{{ ui.experience.skybound.name }}</h3>
-          <p>{{ t.experiences.large }}</p>
-          <RouterLink class="go" :to="to(experiencePath('skybound'))">{{
-            t.experiences.see
-          }}</RouterLink>
-        </div>
-      </div>
-      <div class="wrap">
-        <ul class="gallery rail" :class="{ five: live }">
-          <li v-for="[id, group] in others" :key="id">
-            <RouterLink :to="to(experiencePath(id))">
-              <img
-                :src="coverOf(id).src"
-                :srcset="coverOf(id).set"
-                sizes="(min-width: 760px) 40vw, 82vw"
-                alt=""
-                loading="lazy"
-                decoding="async"
-              />
-              <span class="group">{{ group }}</span>
-              <h3>{{ ui.experience[id].name }}</h3>
-              <span class="quiet">{{ e[id].about }}</span>
-            </RouterLink>
-          </li>
-        </ul>
-        <RouterLink class="go" :to="to('/experiences/')">{{ t.experiences.all }}</RouterLink>
-      </div>
-    </section>
-
-    <!-- 6: what it stands on -->
+    <!-- 11: what it stands on -->
     <section class="sec on-white">
       <div class="wrap">
         <div class="cols head">
@@ -284,8 +411,6 @@ function worked(calculation: Calculation, model: Model) {
                 [t.hardware.rows.screen, settings.packages[c.id]?.screen || c.screen],
                 [t.hardware.rows.needs, settings.packages[c.id]?.needs || c.needs],
                 [t.hardware.rows.space, settings.packages[c.id]?.space || c.space],
-                [t.hardware.rows.carry, c.carry],
-                [t.hardware.rows.suits, c.suits],
                 [t.hardware.rows.setup, settings.packages[c.id]?.setup || c.setup],
               ]"
             />
@@ -306,81 +431,7 @@ function worked(calculation: Calculation, model: Model) {
       </div>
     </section>
 
-    <!-- 7: how it works -->
-    <section class="technology">
-      <div class="seen">
-        <FilmView
-          :src="film('tracking')"
-          :poster="picture('tracking', 1600)"
-          :alt="t.technology.alt"
-          fill
-        />
-        <div class="wrap">
-          <h2 v-reveal>{{ t.technology.title }}</h2>
-          <p class="lead">{{ t.technology.lead }}</p>
-          <RouterLink class="go" :to="to('/technology/')">{{ t.technology.go }}</RouterLink>
-        </div>
-        <p class="small mark">{{ t.technology.caption }}</p>
-      </div>
-      <dl class="wrap points">
-        <div v-for="p in t.technology.points" :key="p.name">
-          <dt>{{ p.name }}</dt>
-          <dd>{{ p.text }}</dd>
-        </div>
-      </dl>
-    </section>
-
-    <!-- 8: seeing it move -->
-    <section id="in-action" class="sec on-light">
-      <div class="wrap cols action">
-        <div class="c7">
-          <PicView
-            v-if="live"
-            name="live"
-            :alt="t.action.picture"
-            concept
-            :wide="1600"
-            sizes="(min-width: 900px) 58vw, 100vw"
-            shape="16 / 9"
-          />
-          <FilmView
-            v-else
-            :src="film('dance-studio')"
-            :poster="picture('dance-studio', 1600)"
-            :alt="t.action.alt"
-            sizes="(min-width: 900px) 58vw, 100vw"
-          />
-          <p v-if="!live" class="small once">{{ t.action.caption }}</p>
-        </div>
-        <div class="end5 stack">
-          <h2 v-reveal>{{ named(t.action.title) }}</h2>
-          <p class="lead">{{ t.action.lead }}</p>
-          <RouterLink class="btn" :to="to('/demos/dance/')">{{ t.action.live }}</RouterLink>
-          <p class="small">{{ t.action.liveText }}</p>
-          <RouterLink class="link" :to="`${to('/experiences/')}#demos`">{{
-            t.action.all
-          }}</RouterLink>
-          <p class="app">
-            <RouterLink class="go" :to="to('/download/')" data-testid="home-app">{{
-              t.action.app
-            }}</RouterLink>
-            <span v-if="newest?.version" class="small"
-              >{{ t.action.version }} {{ newest.version }}</span
-            >
-            <span class="small free" data-testid="home-free">{{ t.action.free }}</span>
-          </p>
-        </div>
-      </div>
-      <!-- Films of real players, once there are some and they have agreed. -->
-      <ul v-if="settings.clips.length" class="wrap clips">
-        <li v-for="c in settings.clips" :key="c.file">
-          <video :src="c.file" :poster="c.poster" controls playsinline preload="none"></video>
-          <p class="small">{{ inWords(c.words, lang) }}</p>
-        </li>
-      </ul>
-    </section>
-
-    <!-- 9: together -->
+    <!-- 12: together -->
     <section class="sec partners">
       <FloorLine />
       <div class="wrap cols">
@@ -402,7 +453,7 @@ function worked(calculation: Calculation, model: Model) {
       </div>
     </section>
 
-    <!-- 10: getting in touch -->
+    <!-- 13: getting in touch -->
     <QuickEnquiry
       :title="named(t.end.title)"
       :lead="t.end.lead"
@@ -434,15 +485,22 @@ h2 {
   align-items: end;
   padding-bottom: clamp(26px, 3.2vw, 52px);
 }
+.alone {
+  padding-bottom: clamp(26px, 3.2vw, 52px);
+}
 .once {
   margin-top: 12px;
+}
+.on-from {
+  gap: 10px 34px;
+  margin-top: clamp(24px, 2.4vw, 40px);
 }
 .mark {
   position: absolute;
   right: 72px;
   bottom: 18px;
   z-index: 1;
-  color: #dbe3ee;
+  color: var(--soft);
   font-size: 13px;
 }
 
@@ -452,41 +510,208 @@ h2 {
   display: grid;
   align-items: end;
   min-height: min(100svh, 1100px);
-  padding: calc(var(--bar) + 48px) 0 clamp(40px, 5.4vw, 88px);
+  padding: calc(var(--bar) + 48px) 0 clamp(40px, 5vw, 84px);
 }
 /* The words stay readable whatever the film shows behind them. */
 .shade {
   position: absolute;
   inset: 0;
-  --top: linear-gradient(rgb(9 13 23 / 72%), transparent 150px);
+  --top: linear-gradient(rgb(23 32 51 / 72%), transparent 150px);
 
   background:
-    var(--top), var(--shade-side), linear-gradient(0deg, rgb(9 13 23 / 60%), transparent 40%);
+    var(--top), var(--shade-side), linear-gradient(0deg, rgb(23 32 51 / 60%), transparent 40%);
   pointer-events: none;
 }
 .hero .says {
   position: relative;
+  z-index: 0;
   display: grid;
-  gap: clamp(18px, 1.9vw, 30px);
+  gap: clamp(16px, 1.6vw, 26px);
 }
 .hero h1 {
-  font-size: clamp(min(38px, 9.6vw), 5.1vw, 88px);
-}
-.hero h1 span {
-  display: block;
+  max-width: 7.6em;
+  font-size: clamp(min(46px, 11.8vw), 6.8vw, 116px);
+  line-height: 0.96;
 }
 :lang(ta) .hero h1 {
-  font-size: clamp(24px, 3.4vw, 58px);
+  max-width: 8em;
+  font-size: clamp(min(36px, 9.4vw), 5vw, 84px);
+  line-height: 1.16;
+}
+.shout {
+  max-width: none;
+  color: var(--cream);
+  font: 500 clamp(22px, 2.3vw, 38px) / 1.2 var(--head);
+  letter-spacing: -0.02em;
+}
+.shout span {
+  display: inline-block;
+  margin-right: 0.3em;
+}
+:lang(ta) .shout {
+  max-width: 21em;
+  font-size: clamp(19px, 1.7vw, 28px);
+  line-height: 1.4;
+  letter-spacing: 0;
 }
 .hero .lead {
   max-width: 46ch;
-  color: #dbe3ee;
+  color: var(--soft);
 }
-.watch {
-  margin-left: 10px;
+.under-it {
+  gap: 6px 26px;
+  max-width: 640px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.under-it .go {
+  color: var(--white);
+}
+
+/* 2. Every word here is large: white on this blue is 3.7. */
+.what {
+  padding-block: clamp(56px, 6vw, 104px) 0;
+  overflow: hidden;
+}
+.what h2 {
+  font-size: clamp(24px, 1.9vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.answer {
+  max-width: 25em;
+  margin-block: 18px 22px;
+  font: 500 clamp(29px, 3.7vw, 60px) / 1.12 var(--head);
+  letter-spacing: -0.03em;
+}
+.today {
+  max-width: 40em;
+  font-size: 24px;
+  line-height: 1.4;
+}
+:lang(ta) .what h2 {
+  font-size: 24px;
+  letter-spacing: 0;
+}
+:lang(ta) .answer {
+  max-width: 31em;
+  font-size: clamp(25px, 2.7vw, 44px);
+  line-height: 1.36;
+  letter-spacing: 0;
+}
+/* Five bodies: the edge of the section is their floor. */
+.moves {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+  margin-top: clamp(20px, 2vw, 36px);
+}
+.moves > * {
+  max-width: 260px;
+  margin: 0 auto -2.2%;
 }
 
 /* 3 */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 2.4vw, 40px);
+}
+.steps li {
+  display: grid;
+  gap: 22px;
+  align-content: start;
+}
+.steps img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+.steps h3 {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.5em;
+  padding-bottom: 10px;
+}
+.steps h3 span {
+  color: var(--blue);
+}
+
+/* 4: two grounds side by side, to both edges of the screen. */
+.ready {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+.ready > * {
+  --edge: max(var(--gap), calc((100vw - var(--wide)) / 2));
+
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  padding-block: var(--space);
+}
+.need {
+  gap: 18px;
+  padding-inline: var(--edge) clamp(28px, 4.6vw, 88px);
+}
+.need dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 clamp(20px, 2.8vw, 48px);
+  width: 100%;
+  margin-block: 12px 8px;
+}
+.need dl > div {
+  padding-block: 18px 22px;
+  border-top: 2px solid var(--text);
+}
+.need dt {
+  font: 600 clamp(22px, 1.9vw, 30px) / 1.2 var(--head);
+  letter-spacing: -0.015em;
+}
+:lang(ta) .need dt {
+  font-size: clamp(19px, 1.5vw, 24px);
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+.need dd {
+  margin-top: 6px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.need .row {
+  gap: 8px 30px;
+}
+/* White on coral is 3.8: nothing under 24 px, or 19 px bold. */
+.free {
+  gap: 14px;
+  padding-inline: clamp(28px, 3.4vw, 64px) var(--edge);
+}
+.free .large-words {
+  margin-bottom: clamp(10px, 1.6vw, 28px);
+  font-size: 24px;
+  line-height: 1.35;
+}
+.free .label {
+  margin-top: 10px;
+  font: 700 19px/1.35 var(--body);
+}
+/* As in the address line of a browser. */
+.address {
+  width: 100%;
+  max-width: 460px;
+  padding: 12px 20px;
+  border-radius: var(--round);
+  background: #fff;
+  color: var(--ink);
+  font: 600 clamp(22px, 2.3vw, 36px) / 1.3 var(--head);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* 9 */
 .business {
   background: var(--ink);
 }
@@ -532,7 +757,7 @@ h2 {
 }
 .opening .lead {
   max-width: 44ch;
-  color: #dbe3ee;
+  color: var(--soft);
 }
 .models {
   display: grid;
@@ -624,7 +849,7 @@ h2 {
 .large::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(9 13 23 / 82%), rgb(9 13 23 / 40%) 34%, transparent 58%);
+  background: linear-gradient(90deg, rgb(23 32 51 / 82%), rgb(23 32 51 / 40%) 34%, transparent 58%);
   content: '';
   pointer-events: none;
 }
@@ -653,30 +878,47 @@ h2 {
 }
 .gallery {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: clamp(28px, 3vw, 48px) clamp(10px, 1.1vw, 18px);
-  margin-block: clamp(10px, 1.1vw, 18px) 36px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: clamp(28px, 2.8vw, 44px) clamp(10px, 1.1vw, 18px);
+  margin-block: clamp(16px, 1.6vw, 26px) 30px;
 }
 .gallery li {
   grid-column: span 3;
 }
-.five li:nth-child(n + 3) {
-  grid-column: span 2;
+.wide3 li:nth-child(-n + 3) {
+  grid-column: span 4;
+}
+.wide2 li:nth-child(-n + 2),
+.wide1 li:nth-child(-n + 2) {
+  grid-column: span 6;
+}
+.wide1 li:nth-child(n + 3):nth-child(-n + 5) {
+  grid-column: span 4;
 }
 .gallery a {
   display: grid;
   gap: 6px;
   text-decoration: none;
 }
-.gallery img {
+.gallery :is(img, .drawn) {
   width: 100%;
+  height: auto;
   aspect-ratio: 16 / 9;
   margin-bottom: 10px;
   object-fit: cover;
 }
+.drawn {
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+}
+.drawn > * {
+  width: 46%;
+  margin-bottom: -4%;
+}
 .gallery a:hover h3 {
   text-decoration: underline;
-  text-decoration-color: var(--blue);
+  text-decoration-color: var(--sky);
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
@@ -686,7 +928,7 @@ h2 {
   line-height: 1.5;
 }
 
-/* 6 */
+/* 11 */
 .tabs {
   display: none;
 }
@@ -748,83 +990,9 @@ h2 {
   margin-left: 10px;
 }
 
-/* 7 */
-.seen {
-  position: relative;
-  display: grid;
-  align-items: center;
-  min-height: min(52vw, 88vh);
-  overflow: hidden;
-}
-.seen::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(0deg, var(--ink), transparent 22%), var(--shade-side);
-  content: '';
-  pointer-events: none;
-}
-.seen .wrap {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: clamp(18px, 1.9vw, 30px);
-  justify-items: start;
-  padding-block: 64px;
-}
-.seen h2 {
-  max-width: 8em;
-  font-size: clamp(36px, 5vw, 84px);
-}
-:lang(ta) .seen h2 {
-  max-width: 9em;
-  font-size: clamp(29px, 3.7vw, 58px);
-}
-.seen .lead {
-  max-width: 38ch;
-  color: #dbe3ee;
-}
-.seen :deep(button) {
-  z-index: 3;
-}
-.points {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(16px, 2.4vw, 40px);
-  padding-block: 12px var(--space);
-}
-.points > div {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  padding-block: 22px;
-  border-top: 1px solid var(--line);
-}
-.points dt {
-  font: 600 20px/1.3 var(--head);
-}
-.points dd {
-  max-width: 40ch;
-  color: var(--mute);
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-/* 8 */
+/* 6 */
 .action {
   align-items: center;
-}
-/* The app, beneath what runs in the browser. */
-.action .app {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  align-items: baseline;
-  width: 100%;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-}
-.action .free {
-  width: 100%;
 }
 .clips {
   display: grid;
@@ -833,7 +1001,25 @@ h2 {
   margin-top: 48px;
 }
 
-/* 9 */
+/* 7 */
+.answers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(16px, 2.4vw, 40px);
+}
+.answers > div {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  justify-items: start;
+  padding-block: 24px 32px;
+  border-top: 2px solid var(--text);
+}
+.answers p {
+  max-width: 44ch;
+}
+
+/* 12 */
 .partners {
   position: relative;
   overflow: hidden;
@@ -867,7 +1053,7 @@ h2 {
   outline-color: #fff;
 }
 
-/* 10 */
+/* 13 */
 .about-it {
   display: grid;
   width: 100%;
@@ -956,6 +1142,21 @@ h2 {
   .action > :first-child {
     order: 2;
   }
+  .ready {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ready > * {
+    padding-inline: var(--gap);
+  }
+  .answers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gallery li:nth-child(n) {
+    grid-column: span 6;
+  }
+  .gallery li:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
   /* The result goes to the edges and ends the section. */
   #calculator {
     padding-bottom: 0;
@@ -983,9 +1184,20 @@ h2 {
     padding-bottom: 50px;
   }
   .shade {
-    background:
-      var(--top),
-      linear-gradient(0deg, rgb(9 13 23 / 96%) 26%, rgb(9 13 23 / 70%) 54%, rgb(9 13 23 / 8%) 82%);
+    background: var(--top);
+  }
+  /* The ground of the words grows with them: Tamil ones need more room. */
+  .hero .says::before {
+    position: absolute;
+    inset: -120px calc(-1 * var(--gap)) -50px;
+    z-index: -1;
+    background: linear-gradient(
+      0deg,
+      rgb(23 32 51 / 96%) 40%,
+      rgb(23 32 51 / 86%) calc(100% - 190px),
+      transparent
+    );
+    content: '';
   }
   .hero :deep(button) {
     top: calc(var(--bar) + 8px);
@@ -999,12 +1211,8 @@ h2 {
     font-size: 12px;
     text-align: right;
   }
-  .watch {
-    margin: 4px 0 0;
-  }
   /* The picture above, the words under it. */
-  .opening,
-  .seen {
+  .opening {
     display: block;
     min-height: 0;
   }
@@ -1025,29 +1233,10 @@ h2 {
   .opening .mark {
     display: none;
   }
-  .seen :deep(.film) {
-    position: relative;
-    aspect-ratio: 4 / 3;
-  }
-  .seen::after {
-    inset: 0 0 auto;
-    height: 75vw;
-    background: linear-gradient(0deg, var(--ink), transparent 36%);
-  }
-  .seen .wrap {
-    margin-top: -28px;
-    padding-block: 0 20px;
-  }
-  .seen .mark {
-    position: static;
-    margin: 0 var(--gap) 20px;
-    text-align: left;
-  }
 }
 @media (max-width: 760px) {
   .rail.models,
-  .week .rail,
-  .gallery.rail {
+  .week .rail {
     grid-template-columns: none;
     gap: 0 16px;
   }
@@ -1067,23 +1256,39 @@ h2 {
     gap: 0;
     padding-top: 7px;
   }
-  .gallery li:nth-child(n) {
-    grid-column: auto;
+  .moves {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .points {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .moves > :nth-child(n + 4) {
+    display: none;
   }
-  .points > div {
-    padding-block: 14px;
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .points dt {
-    font-size: 18px;
+  .steps li {
+    grid-template-columns: 28vw minmax(0, 1fr);
+    gap: 18px;
   }
-  .points dd {
+  .steps img {
+    aspect-ratio: 4 / 5;
+  }
+  .gallery .quiet {
     font-size: 15px;
   }
   .under .go {
     margin-left: 0;
+  }
+}
+@media (max-width: 560px) {
+  .need dl,
+  .answers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .need dl > div {
+    padding-block: 14px 16px;
+  }
+  .answers > div {
+    padding-block: 18px 22px;
   }
 }
 </style>

@@ -6,6 +6,7 @@ interface MallsText extends PageFrame {
   readonly tournament: {
     readonly title: string;
     readonly alt: string;
+    readonly go: string;
     readonly steps: readonly (readonly [string, string])[];
   };
   /** An example year: first and last month (1 to 12), name, what stands in the atrium. */
@@ -61,6 +62,7 @@ export const malls: Local<MallsText> = {
     tournament: {
       title: 'A cricket tournament without a ground',
       alt: 'Six Ball Challenge, recorded in the software: a batsman hits a six in a full stadium',
+      go: 'How Six Ball Challenge is played',
       steps: [
         ['Heats', 'Six balls for each entrant, all weekend. Your team registers the names.'],
         ['The mark to beat', 'Runs stand in figures that are read from the upper floors.'],
@@ -150,6 +152,92 @@ export const malls: Local<MallsText> = {
         ['Permanent attraction', 'Site survey, installation, licence and agreed support.'],
       ],
     },
+    needs: {
+      title: 'What a mall asks of an attraction',
+      list: [
+        [
+          'It should fill an empty corner quickly',
+          'A first weekend needs a TV, an operator and 3 by 3 metres. Nothing is fixed to the building.',
+        ],
+        [
+          'Visitors have bags in their hands and little time',
+          'They put them down for a minute or two. Everybody knows how to swing a bat or dance, and the queue has already seen how it goes.',
+        ],
+        [
+          'Tenants worry about noise and crowds',
+          'The volume, the line for the queue and the hours are settled with them before the first day.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'wall-volley',
+        text: 'Two teams send their players in turn and add up the points: shop against shop.',
+      },
+      {
+        id: 'paint-your-world',
+        text: 'Visitors paint in the air around the name of a festival. New, and so far tried only on computers.',
+      },
+    ],
+    run: {
+      title: 'Who does what, from the site visit to an ordinary Monday',
+      steps: [
+        [
+          'Site visit',
+          'For a weekend with a TV, photos and measurements are enough to begin. For a permanent place we look at it ourselves.',
+        ],
+        [
+          'Installation',
+          'A TV set stands within hours. An LED wall is built by its supplier and an electrician.',
+        ],
+        [
+          'Every day',
+          'The attendant checks floor, barrier and light, starts the chosen games and stays beside the player.',
+        ],
+        [
+          'Every week',
+          'Your team changes the event name or the logo and notes how many rounds were played.',
+        ],
+      ],
+      limits: [
+        'There is no installation in a mall yet, so we have no case study to show you.',
+        'We have tried a TV with a phone as the camera on real devices. LED walls are designed for, not yet verified by us.',
+        'One visitor plays at a time, also in front of a large wall.',
+        'Strong sun on the screen or behind the player can rule out a place, or some hours of the day.',
+        'The app is a preview. Any commercial use is agreed in writing first.',
+      ],
+    },
+    related: [
+      [
+        '/business/operator/',
+        'Run the attraction yourself',
+        'For operators who rent the space from a mall',
+      ],
+      [
+        '/business/calculator/',
+        'Revenue calculator',
+        'Rounds, prices and rent, with your own figures',
+      ],
+      ['/camera-privacy/', 'How the camera is used', 'With a ready notice for visitors'],
+      ['/safety/', 'Safety guidelines', 'Crowds, barriers, power and projection'],
+      [
+        '/faq/#business',
+        'Questions about the business',
+        'Turns in an hour, licence, where to see it',
+      ],
+    ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'Motion games at an event',
+        line: 'Turns in an hour, space, power, queue and staff',
+      },
+      {
+        to: '/guides/start-a-motion-gaming-business/',
+        title: 'Start a motion gaming business',
+        line: 'Place, costs, permits and a trial before you buy',
+      },
+    ],
     faq: {
       title: 'What mall managers ask',
       list: [
@@ -191,6 +279,7 @@ export const malls: Local<MallsText> = {
     tournament: {
       title: 'மைதானம் இல்லாமல் ஒரு கிரிக்கெட் போட்டி',
       alt: 'Six Ball Challenge, மென்பொருளிலேயே பதிவு செய்யப்பட்டது: நிறைந்த அரங்கில் ஒரு சிக்ஸர்',
+      go: 'Six Ball Challenge விளையாடும் முறை',
       steps: [
         [
           'தகுதிச் சுற்றுகள்',
@@ -286,6 +375,80 @@ export const malls: Local<MallsText> = {
         ['நிரந்தர அம்சம்', 'இட ஆய்வு, நிறுவல், உரிமம், ஒப்புக்கொண்ட ஆதரவு.'],
       ],
     },
+    needs: {
+      title: 'ஒரு பொழுதுபோக்கிடம் வணிக வளாகம் எதிர்பார்ப்பவை',
+      list: [
+        [
+          'காலியான மூலை விரைவில் நிரம்ப வேண்டும்',
+          'முதல் வார இறுதிக்கு ஒரு டிவி, ஓர் ஆபரேட்டர், 3 x 3 மீட்டர் போதும். கட்டடத்தில் எதையும் பொருத்துவதில்லை.',
+        ],
+        [
+          'வருபவர்களின் கைகளில் பைகள்; நேரமும் குறைவு',
+          'ஓரிரு நிமிடங்களுக்கு அவற்றைக் கீழே வைத்தால் போதும். மட்டையை வீசுவதும் நடனமாடுவதும் எல்லோருக்கும் தெரியும்; வரிசையில் நிற்பவர்கள் ஏற்கனவே பார்த்திருப்பார்கள்.',
+        ],
+        [
+          'சத்தம், கூட்டம் பற்றிக் கடைக்காரர்களின் கவலை',
+          'ஒலியளவு, வரிசைக்கான கோடு, நேரம் ஆகியவை முதல் நாளுக்கு முன்பே அவர்களுடன் பேசி முடிவாகும்.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'wall-volley',
+        text: 'இரண்டு அணிகள் தங்கள் வீரர்களை மாறி மாறி அனுப்பிப் புள்ளிகளைக் கூட்டும்: கடைக்குக் கடை ஒரு போட்டி.',
+      },
+      {
+        id: 'paint-your-world',
+        text: 'பண்டிகையின் பெயரைச் சுற்றி வருபவர்கள் காற்றில் ஓவியம் வரைவார்கள். புதியது; இதுவரை கணினிகளில் மட்டுமே சோதித்துள்ளோம்.',
+      },
+    ],
+    run: {
+      title: 'இட ஆய்வு முதல் வழக்கமான ஒரு நாள் வரை: யார் எதைச் செய்வது',
+      steps: [
+        [
+          'இட ஆய்வு',
+          'டிவியுடன் ஒரு வார இறுதிக்குப் படங்களும் அளவுகளும் போதும். நிரந்தர இடத்தை நாங்கள் நேரில் பார்ப்போம்.',
+        ],
+        [
+          'நிறுவுதல்',
+          'டிவி தொகுப்பைச் சில மணி நேரத்தில் அமைக்கலாம். LED சுவரை அதன் வழங்குநரும் மின்பணியாளரும் அமைப்பார்கள்.',
+        ],
+        [
+          'ஒவ்வொரு நாளும்',
+          'பணியாளர் தரை, தடுப்பு, வெளிச்சம் ஆகியவற்றைச் சரிபார்த்து, தேர்ந்தெடுத்த விளையாட்டுகளைத் தொடங்கி, விளையாடுபவரின் அருகிலேயே இருப்பார்.',
+        ],
+        [
+          'ஒவ்வொரு வாரமும்',
+          'உங்கள் குழு நிகழ்ச்சியின் பெயரையோ சின்னத்தையோ மாற்றி, எத்தனை சுற்றுகள் நடந்தன என்பதைக் குறித்துக்கொள்ளும்.',
+        ],
+      ],
+      limits: [
+        'எந்த வணிக வளாகத்திலும் இன்னும் நிறுவவில்லை; எனவே காட்டுவதற்கு முன்னுதாரணம் எங்களிடம் இல்லை.',
+        'ஃபோனைக் கேமராவாகக் கொண்ட டிவியை உண்மையான சாதனங்களில் சோதித்துள்ளோம். LED சுவருக்கு ஏற்ப வடிவமைத்துள்ளோம்; இன்னும் உறுதி செய்யவில்லை.',
+        'பெரிய சுவரின் முன்னாலும் ஒரு நேரத்தில் ஒருவரே விளையாடலாம்.',
+        'திரையின் மீதோ விளையாடுபவரின் பின்னாலோ கடும் வெயில் இருந்தால், அந்த இடமோ சில மணி நேரமோ பொருந்தாமல் போகலாம்.',
+        'செயலி ஒரு முன்னோட்டப் பதிப்பு. வணிகப் பயன்பாடு எதுவும் முதலில் எழுத்து வடிவில் ஒப்புக்கொள்ளப்படும்.',
+      ],
+    },
+    related: [
+      ['/business/operator/', 'நீங்களே இயக்க', 'வளாகத்தில் இடத்தை வாடகைக்கு எடுப்பவர்களுக்கு'],
+      ['/business/calculator/', 'வருவாய்க் கணிப்பான்', 'சுற்றுகள், விலை, வாடகை: உங்கள் எண்களில்'],
+      ['/camera-privacy/', 'கேமரா பயன்படுத்தப்படும் விதம்', 'வருபவர்களுக்கான ஆயத்த அறிவிப்புடன்'],
+      ['/safety/', 'பாதுகாப்பு வழிகாட்டுதல்கள்', 'கூட்டம், தடுப்பு, மின்சாரம், புரொஜெக்டர்'],
+      ['/faq/#business', 'தொழில் பற்றிய கேள்விகள்', 'ஒரு மணி நேரத்தில் எத்தனை பேர், உரிமம், எங்கே பார்ப்பது'],
+    ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'நிகழ்ச்சியில் அசைவு விளையாட்டுகள்',
+        line: 'மணிக்கு எத்தனை பேர், இடம், மின்சாரம், வரிசை, பணியாளர்கள்',
+      },
+      {
+        to: '/guides/start-a-motion-gaming-business/',
+        title: 'அசைவு விளையாட்டுத் தொழில் தொடங்க',
+        line: 'இடம், செலவுகள், அனுமதிகள், வாங்கும் முன் ஒரு சோதனை',
+      },
+    ],
     faq: {
       title: 'வளாக மேலாளர்கள் கேட்பவை',
       list: [

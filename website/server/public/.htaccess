@@ -13,16 +13,33 @@ AddType application/wasm .wasm
 AddType video/mp4 .mp4
 AddType text/javascript .js .mjs
 AddType application/vnd.android.package-archive .apk
+AddType image/x-icon .ico
+AddType text/vtt .vtt
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
-  # One address for each page: always with https. Off while trying it on localhost.
+  # One address for each page: https, without "www", without "index.html" and without double slashes, all in one step.
+  # The name to go to is written here (server/bin/package.mjs fills in the website's own), never taken from the
+  # request. The forwarded header can only keep a visitor where they are: behind a proxy that speaks https itself
+  # there would be a circle without it. Another name, such as localhost or a test address, is left alone.
+  RewriteCond %{HTTP_HOST} ^(www\.)?{{DOMAIN}}(:\d+)?$ [NC]
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-  RewriteCond %{HTTP_HOST} !^(localhost|127\.)
   RewriteCond %{REQUEST_URI} !^/\.well-known/
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+  RewriteRule ^(?:(.*/)?index\.html|(.*))$ https://{{SITE}}/$1$2 [R=301,L,NE]
+  RewriteCond %{HTTP_HOST} ^www\.{{DOMAIN}}(:\d+)?$ [NC]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^(?:(.*/)?index\.html|(.*))$ https://{{SITE}}/$1$2 [R=301,L,NE]
+  RewriteCond %{THE_REQUEST} \s[^?\s]*/index\.html[?\s]
+  RewriteRule ^(.*/)?index\.html$ /$1 [R=301,L]
+  RewriteCond %{THE_REQUEST} ^(?:GET|HEAD)\s/{2,}([^?\s]*)
+  RewriteRule ^ /%1 [R=301,L,NE]
+
+  # English has no folder of its own, and the games are easier to guess than "experiences".
+  RewriteRule ^en(?:/(.*))?$ /$1 [R=301,L,NE]
+  RewriteRule ^(ta/)?games(?:/(.*))?$ /$1experiences/$2 [R=301,L,NE]
+  # {{MOVED}}
 
   RewriteCond %{HTTPS} =on [OR]
   RewriteCond %{HTTP:X-Forwarded-Proto} =https
@@ -49,6 +66,13 @@ AddType application/vnd.android.package-archive .apk
   RewriteRule ^api(/.*)?$ api/index.php [L]
   # On an address of its own, such as api.example.com, the accounts' part is /v1/...
   RewriteRule ^v1/ api/index.php [L]
+
+  # An ordinary address at which nothing lies: it may have moved (dashboard, Search, Redirects). A small program
+  # without a database looks, and gives 404.html with its status otherwise. Files that are there, missing pictures
+  # and scripts never come this way.
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^(?:(?:[a-z0-9-]+/)*[a-z0-9-]+/?|[0-9a-f]{32}\.txt)$ lost.php [L]
 </IfModule>
 
 # If a private folder is ever put inside the public one by mistake, it stays shut.
@@ -56,6 +80,13 @@ AddType application/vnd.android.package-archive .apk
   RedirectMatch 404 (?i)/site-private(/|$)
 </IfModule>
 <FilesMatch "(?i)(^|\.)(sql|sample\.php|md|log|lock|bak|old|zip|pem|key|env(\..*)?)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+</FilesMatch>
+
+# Only for the dashboard; it lies in the private folder. Here only if dist/ was uploaded without packing it.
+<FilesMatch "^seo-pages\.json$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>
@@ -75,7 +106,7 @@ AddType application/vnd.android.package-archive .apk
   Header always set Referrer-Policy "strict-origin-when-cross-origin" env=!own_headers
   Header always set X-Frame-Options "SAMEORIGIN" env=!own_headers
   Header always set Permissions-Policy "camera=(self), microphone=(self), geolocation=()" env=!own_headers
-  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" env=!own_headers
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.google-analytics.com; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: data: https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" env=!own_headers
 
   # Pages are asked for again, pictures and films kept for a week, files with a code in their name for good.
   <FilesMatch "\.html$">

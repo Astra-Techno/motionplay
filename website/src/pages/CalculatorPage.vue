@@ -5,6 +5,7 @@
  * demand, live. Every result stands there once.
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { track } from '../analytics/base';
 import { calculatorText } from '../content/calculator';
 import {
   calculate,
@@ -31,12 +32,14 @@ import {
 } from '../lib/calculator';
 import { keepDraft, keptDraft, type Typed } from '../lib/calculatorDraft';
 import PageHero from '../parts/PageHero.vue';
+import RelatedPages from '../parts/pages/RelatedPages.vue';
+import { waysTo } from '../parts/pages/ways';
 import QuickEnquiry from '../parts/QuickEnquiry.vue';
 import SpecList from '../parts/SpecList.vue';
 import { currencies, settings, type Currency } from '../settings';
 import { secret, useSite } from '../site';
 
-const { words, lang } = useSite();
+const { ui, words, lang } = useSite();
 const t = words(calculatorText);
 const model = ref<Model>('gaming-centre');
 const chosen = ref<Currency | null>(null);
@@ -226,7 +229,7 @@ const solution: Readonly<Record<Model, string>> = {
   <div class="page">
     <PageHero :title="t.hero.title" :lead="t.hero.lead" />
 
-    <section class="sec on-white work">
+    <section class="sec on-white work" @input="track('calculator_use', {})">
       <div class="wrap">
         <fieldset class="models" :disabled="!ready">
           <legend>{{ t.models.label }}</legend>
@@ -382,6 +385,18 @@ const solution: Readonly<Record<Model, string>> = {
       </div>
     </section>
 
+    <RelatedPages
+      alone
+      :links="
+        waysTo(
+          ui,
+          '/business/',
+          '/business/operator/',
+          '/business/event-partner/',
+          '/solutions/play-areas/',
+        )
+      "
+    />
     <QuickEnquiry
       class="no-print"
       :title="t.form.title"

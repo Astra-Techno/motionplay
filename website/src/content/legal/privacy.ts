@@ -6,7 +6,14 @@ export const privacy: Local<LegalText> = {
     title: 'Privacy policy',
     lead: 'What this website and the {brand} preview app do with information about you, and what you can ask of us.',
     short: [
-      'The website shows no advertising and does not measure or follow its visitors. It sets cookies only when you sign in to an account.',
+      {
+        counted: false,
+        say: 'The website shows no advertising and does not measure or follow its visitors. It sets cookies only when you sign in to an account.',
+      },
+      {
+        counted: true,
+        say: 'The website shows no advertising. With your permission, and only then, Google Analytics counts visits. You can take the permission back at any time.',
+      },
       'Camera pictures are read on your own device and not sent to us. Two functions of the app can keep pictures on the device: party mode and the dance studio.',
       'When you send an enquiry, we keep what you wrote so that we can answer it.',
       'You can play every game without an account. If you open one, we keep only what it needs, and you can delete it yourself at any time.',
@@ -26,8 +33,52 @@ export const privacy: Local<LegalText> = {
         title: 'When you visit the website',
         text: [
           'The website runs on the server of a hosting provider. Like every web server, it records each request: the internet address (IP address) it came from, the time, the page and the way your browser describes itself. These records serve security and the search for faults. The hosting provider deletes them after its usual period. We do not combine them with other information.',
-          'We use no advertising, no tracking cookies and no visitor analytics. Typefaces, films and the body tracking software come from this website itself, so opening a page tells no other company that you were here.',
+          {
+            counted: false,
+            say: 'We use no advertising, no tracking cookies and no visitor analytics. Typefaces, films and the body tracking software come from this website itself, so opening a page tells no other company that you were here.',
+          },
+          {
+            counted: true,
+            say: 'We use no advertising. Typefaces, films and the body tracking software come from this website itself. Only if you have allowed visitor statistics does Google learn that you were here; the next part says what it learns. Without your permission, opening a page tells no other company.',
+          },
           'Your browser remembers two things until you close the tab: what you have typed into an enquiry form that is not yet sent, and the campaign or website that brought you here. Both stay in your browser. They reach us only if you send the enquiry, and the draft is then deleted from the browser.',
+        ],
+      },
+      {
+        id: 'statistics',
+        title: 'Visitor statistics, only if you allow them',
+        counted: true,
+        text: [
+          'We would like to know which pages help people and which do not. For that we use Google Analytics, a service of Google. It is loaded only after you have chosen “Allow”. If you choose “No thanks”, or nothing at all, no request goes to Google and no cookie is set. The website works the same either way.',
+          { head: 'What is counted' },
+          {
+            rows: [
+              [
+                'Pages',
+                'Which page was opened, its title, its language and when, and the page, website or campaign that brought you here, without anything that stands after a ? or # in an address',
+              ],
+              [
+                'Steps',
+                'That a download, a WhatsApp link, a demonstration, the calculator or a guide was used, and that an enquiry was sent, with its subject (for example a demonstration for a school)',
+              ],
+              [
+                'Your device',
+                'Kind of device, browser, operating system, screen size and language, and the rough area, which Google works out from your internet address',
+              ],
+              [
+                'A number',
+                'A random number in a cookie, which tells a second visit from a first one',
+              ],
+            ],
+          },
+          'We never send your name, your email address, your phone number, your message or the figures you enter. Camera pictures and the course of a demonstration are not part of it: only that it was started and completed.',
+          { head: 'Where nothing is counted' },
+          'On the account pages, on the class activity builder and the event results page, and on the pages for the app on a TV there are no statistics, also after you have allowed them elsewhere.',
+          { head: 'Who receives it, and for how long' },
+          'Google processes the figures on our behalf, also on servers outside India. Google states that Analytics does not store internet addresses. We have switched off advertising functions and the link with Google accounts. The cookies (_ga and one that begins with _ga_) last at most 90 days. The single entries are kept by Google for two months; after that only totals remain.',
+          { head: 'Changing your mind' },
+          'You can change your choice at any time, here or with “Visitor statistics” at the foot of each page that is counted. If you take a permission back, nothing more is sent and the cookies are deleted. Your browser keeps your choice, with its date, for twelve months; then we ask again. If your browser sends the signal “Global Privacy Control” or “Do Not Track”, we take it as a no and do not ask.',
+          { choice: 'Change my choice' },
         ],
       },
       {
@@ -99,7 +150,7 @@ export const privacy: Local<LegalText> = {
         title: 'The preview app',
         text: [
           'The app works without an account. Used that way, it sends us no scores, names or pictures. Settings and scores stay on the device and disappear when the app is removed. Clips that you saved in the gallery remain there.',
-          'The app sends us usage figures only if you have agreed to them. What they are is described below.',
+          'Today’s app sends us no usage figures. If a later version is to do so, it will ask you first. What they would be is described below.',
           'When the device has internet, the app looks on this website for a newer version. Our hosting provider then records the internet address of the device, as with every visit to the website. The same applies when you download the app here. Versions up to 1.4 look on the page of a file host instead, and that company then sees the address.',
         ],
       },
@@ -172,7 +223,7 @@ export const privacy: Local<LegalText> = {
         id: 'usage',
         title: 'Usage figures, only if you agree',
         text: [
-          'The app asks whether it may send us usage figures. If you say no, or say nothing, it sends none. You can change your answer at any time.',
+          'Today’s app does not ask and sends none. This part applies from the version that asks whether it may send us usage figures. If you say no, or say nothing, it sends none. You can change your answer at any time.',
           'The figures say that the app was opened, which game was started, finished or left, for how long and, in games that have levels, at which level, whether the camera worked, how smoothly the game ran, why a round was left, how long the app was in use, which command was given by voice and whether it worked (never the words), and which fault occurred. With them go the kind of device and the version of the app. They help us to repair what fails and to see which games people like. Pictures, sound, body points, names and places are never among them.',
           'Instead of your account or device we keep a code that cannot be turned back into either. For a player in an age group under 18 we keep no such code, and only the day instead of the time.',
           'We delete the single figures after 60 days and the list of which codes were active on which day after 400 days. Sums for each day, in which nobody can be found, stay. If you withdraw your consent in your account, or delete the account, we remove its code from what is already there.',
@@ -193,7 +244,11 @@ export const privacy: Local<LegalText> = {
         title: 'Companies that work for us',
         text: [
           'We use a hosting provider for the website and its database, an email provider for our mailbox and for the emails about your account, and a file host from which versions of the app up to 1.4 get their update. We tell you their present names and locations when you ask. Some of them may process information outside India. We give them only what their task needs.',
-          'If you choose to sign in with Google, you do that with Google LLC, under its own terms. Google then learns that you sign in with us. Without that choice, nothing is loaded from Google.',
+          {
+            counted: true,
+            say: 'If you allow visitor statistics, Google also processes those for us.',
+          },
+          'If you choose to sign in with Google, you do that with Google LLC, under its own terms. Google then learns that you sign in with us. Without that choice, nothing for signing in is loaded from Google.',
           'We pass information to authorities only where the law obliges us to.',
         ],
       },
@@ -214,7 +269,7 @@ export const privacy: Local<LegalText> = {
             ],
           },
           { head: 'In the European Union and the United Kingdom' },
-          'If the General Data Protection Regulation applies to you, you also have the right to a copy of your information, to have its use restricted, to receive it in a common electronic format, and to object to its use. We rely on your consent for enquiries, usage figures and news, on our agreement with you for your account, on the steps before a contract where you ask for an offer, and on our legitimate interest in a secure website for server records and protection against misuse.',
+          'If the General Data Protection Regulation applies to you, you also have the right to a copy of your information, to have its use restricted, to receive it in a common electronic format, and to object to its use. We rely on your consent for enquiries, usage figures, visitor statistics where we use them, and news, on our agreement with you for your account, on the steps before a contract where you ask for an offer, and on our legitimate interest in a secure website for server records and protection against misuse.',
           { head: 'How to ask' },
           'With an account you can do most of it yourself on the account page: see, correct, download and delete.',
           'Otherwise write to us in your own words. We answer within one month. We may ask for a detail that shows the request comes from you. It costs you nothing.',
@@ -224,6 +279,7 @@ export const privacy: Local<LegalText> = {
         id: 'children',
         title: 'Children and young people',
         text: [
+          'This website is written for adults: for people who run, buy or plan something, and for parents and teachers. It has no pages for children, and we do not knowingly count the visits of children.',
           'The enquiry form is meant for adults. If you are under 18, please ask a parent or teacher to write to us. Children should use the live demonstrations together with a parent or teacher.',
           'An account is opened by an adult. Children do not need one and should not open one. They can play without an account, or as a player in the account of a parent or guardian, who decides what is entered. A nickname is enough for that; please do not enter a child’s full name.',
           'Apart from such players we do not knowingly keep information about children. If something else has reached us, for example an account that a child has opened, please tell us and we delete it.',
@@ -249,7 +305,14 @@ export const privacy: Local<LegalText> = {
     title: 'தனியுரிமைக் கொள்கை',
     lead: 'இந்த இணையதளமும் {brand} முன்னோட்டச் செயலியும் உங்களைப் பற்றிய தகவல்களை எப்படிக் கையாளுகின்றன, நீங்கள் எங்களிடம் எவற்றைக் கேட்கலாம் என்பது பற்றி.',
     short: [
-      'இந்த இணையதளம் விளம்பரம் காட்டுவதில்லை; வருபவர்களைக் கணக்கிடுவதோ பின்தொடர்வதோ இல்லை. நீங்கள் கணக்கில் உள்நுழையும்போது மட்டுமே குக்கீகளை வைக்கும்.',
+      {
+        counted: false,
+        say: 'இந்த இணையதளம் விளம்பரம் காட்டுவதில்லை; வருபவர்களைக் கணக்கிடுவதோ பின்தொடர்வதோ இல்லை. நீங்கள் கணக்கில் உள்நுழையும்போது மட்டுமே குக்கீகளை வைக்கும்.',
+      },
+      {
+        counted: true,
+        say: 'இந்த இணையதளம் விளம்பரம் காட்டுவதில்லை. நீங்கள் அனுமதித்தால் மட்டுமே Google Analytics வருகைகளைக் கணக்கிடும். அந்த அனுமதியை எப்போது வேண்டுமானாலும் திரும்பப் பெறலாம்.',
+      },
       'கேமராப் படங்கள் உங்கள் சாதனத்திலேயே கணிக்கப்படுகின்றன; எங்களுக்கு அனுப்பப்படுவதில்லை. செயலியின் இரண்டு வசதிகள் படங்களைச் சாதனத்திலேயே சேமிக்கலாம்: பார்ட்டி முறையும் நடன ஸ்டுடியோவும்.',
       'நீங்கள் ஒரு கோரிக்கை அனுப்பினால், பதிலளிப்பதற்காக நீங்கள் எழுதியதைச் சேமிக்கிறோம்.',
       'எல்லா விளையாட்டுகளையும் கணக்கு இல்லாமல் விளையாடலாம். கணக்கு தொடங்கினால், அதற்குத் தேவையானதை மட்டுமே சேமிக்கிறோம்; எப்போது வேண்டுமானாலும் நீங்களே அதை நீக்கலாம்.',
@@ -269,8 +332,52 @@ export const privacy: Local<LegalText> = {
         title: 'இணையதளத்தைப் பார்க்கும்போது',
         text: [
           'இந்த இணையதளம் ஒரு ஹோஸ்டிங் நிறுவனத்தின் சர்வரில் இயங்குகிறது. எல்லா இணைய சர்வர்களையும் போல, அது ஒவ்வொரு கோரிக்கையையும் பதிவு செய்கிறது: கோரிக்கை வந்த இணைய முகவரி (IP), நேரம், பக்கம், உங்கள் உலாவி தன்னைப் பற்றித் தரும் விவரம். இந்தப் பதிவுகள் பாதுகாப்பிற்கும் பிழைகளைக் கண்டறிவதற்கும் பயன்படுகின்றன. ஹோஸ்டிங் நிறுவனம் தன் வழக்கமான காலத்திற்குப் பின் அவற்றை நீக்குகிறது. நாங்கள் அவற்றை வேறு தகவல்களுடன் இணைப்பதில்லை.',
-          'விளம்பரங்கள், பின்தொடரும் குக்கீகள், வருகைப் பகுப்பாய்வு எதையும் நாங்கள் பயன்படுத்துவதில்லை. எழுத்துருக்களும் காட்சிகளும் உடல் அசைவு மென்பொருளும் இந்த இணையதளத்திலிருந்தே வருகின்றன. எனவே நீங்கள் ஒரு பக்கத்தைத் திறப்பது வேறு எந்த நிறுவனத்திற்கும் தெரிவதில்லை.',
+          {
+            counted: false,
+            say: 'விளம்பரங்கள், பின்தொடரும் குக்கீகள், வருகைப் பகுப்பாய்வு எதையும் நாங்கள் பயன்படுத்துவதில்லை. எழுத்துருக்களும் காட்சிகளும் உடல் அசைவு மென்பொருளும் இந்த இணையதளத்திலிருந்தே வருகின்றன. எனவே நீங்கள் ஒரு பக்கத்தைத் திறப்பது வேறு எந்த நிறுவனத்திற்கும் தெரிவதில்லை.',
+          },
+          {
+            counted: true,
+            say: 'நாங்கள் விளம்பரங்களைப் பயன்படுத்துவதில்லை. எழுத்துருக்களும் காட்சிகளும் உடல் அசைவு மென்பொருளும் இந்த இணையதளத்திலிருந்தே வருகின்றன. பார்வையாளர் புள்ளிவிவரத்தை நீங்கள் அனுமதித்திருந்தால் மட்டுமே உங்கள் வருகை Google-க்குத் தெரியும்; என்ன தெரியும் என்பதை அடுத்த பகுதி சொல்கிறது. உங்கள் அனுமதி இல்லாமல், நீங்கள் ஒரு பக்கத்தைத் திறப்பது வேறு எந்த நிறுவனத்திற்கும் தெரிவதில்லை.',
+          },
           'நீங்கள் தாவலை மூடும் வரை உங்கள் உலாவி இரண்டை நினைவில் வைத்திருக்கும்: இன்னும் அனுப்பாத படிவத்தில் நீங்கள் எழுதியவை, உங்களை இங்கு அழைத்து வந்த விளம்பரம் அல்லது இணையதளம். இரண்டும் உங்கள் உலாவியிலேயே இருக்கும். கோரிக்கையை அனுப்பினால் மட்டுமே அவை எங்களுக்கு வரும்; அதன் பின் வரைவு உலாவியிலிருந்து நீக்கப்படும்.',
+        ],
+      },
+      {
+        id: 'statistics',
+        title: 'பார்வையாளர் புள்ளிவிவரம்: நீங்கள் அனுமதித்தால் மட்டும்',
+        counted: true,
+        text: [
+          'எந்தப் பக்கங்கள் மக்களுக்கு உதவுகின்றன, எவை உதவவில்லை என்பதை அறிய விரும்புகிறோம். அதற்கு Google நிறுவனத்தின் Google Analytics சேவையைப் பயன்படுத்துகிறோம். “அனுமதிக்கிறேன்” என்பதை நீங்கள் தேர்ந்தெடுத்த பிறகே அது ஏற்றப்படும். “வேண்டாம்” என்று தேர்ந்தெடுத்தாலும், எதையும் தேர்ந்தெடுக்காவிட்டாலும், Google-க்கு எந்தக் கோரிக்கையும் போகாது; குக்கீயும் வைக்கப்படாது. இணையதளம் இரு நிலைகளிலும் ஒரே மாதிரி இயங்கும்.',
+          { head: 'என்ன கணக்கிடப்படுகிறது' },
+          {
+            rows: [
+              [
+                'பக்கங்கள்',
+                'எந்தப் பக்கம் எப்போது திறக்கப்பட்டது, அதன் தலைப்பும் மொழியும், எந்தப் பக்கம், இணையதளம் அல்லது விளம்பரத்திலிருந்து வந்தீர்கள் என்பது. முகவரியில் ? அல்லது # குறிக்குப் பின் உள்ள எதுவும் சேர்க்கப்படாது',
+              ],
+              [
+                'செயல்கள்',
+                'பதிவிறக்கம், WhatsApp இணைப்பு, டெமோ, கணிப்பான், வழிகாட்டி ஆகியவை பயன்படுத்தப்பட்டன என்பதும், ஒரு கோரிக்கை அனுப்பப்பட்டது என்பதும் அதன் பொருளும் (எடுத்துக்காட்டாக, பள்ளிக்கான டெமோ)',
+              ],
+              [
+                'உங்கள் சாதனம்',
+                'சாதனத்தின் வகை, உலாவி, இயங்குதளம், திரையின் அளவு, மொழி, மேலும் உங்கள் இணைய முகவரியிலிருந்து Google கணிக்கும் தோராயமான பகுதி',
+              ],
+              [
+                'ஓர் எண்',
+                'குக்கீயில் உள்ள தற்செயலான ஓர் எண்; முதல் வருகையையும் மறு வருகையையும் வேறுபடுத்த உதவுகிறது',
+              ],
+            ],
+          },
+          'உங்கள் பெயர், மின்னஞ்சல், தொலைபேசி எண், செய்தி, நீங்கள் உள்ளிடும் எண்கள் ஆகியவற்றை ஒருபோதும் அனுப்புவதில்லை. கேமராப் படங்களும் டெமோ எப்படி நடந்தது என்பதும் இதில் சேராது; அது தொடங்கியது, முடிந்தது என்பது மட்டுமே கணக்கிடப்படும்.',
+          { head: 'எங்கு எதுவும் கணக்கிடப்படாது' },
+          'கணக்குப் பக்கங்கள், வகுப்புச் செயல்பாட்டுப் பக்கம், நிகழ்ச்சி முடிவுகள் பக்கம், டிவியில் செயலியைப் பெறுவதற்கான பக்கங்கள் ஆகியவற்றில் புள்ளிவிவரம் இல்லை; வேறு பக்கங்களில் நீங்கள் அனுமதித்திருந்தாலும் இல்லை.',
+          { head: 'யாருக்குச் செல்கிறது, எவ்வளவு காலம்' },
+          'Google இந்த விவரங்களை எங்கள் சார்பாக, இந்தியாவிற்கு வெளியே உள்ள சர்வர்களிலும் கையாளுகிறது. இணைய முகவரிகளை Analytics சேமிப்பதில்லை என்று Google தெரிவிக்கிறது. விளம்பர வசதிகளையும் Google கணக்குகளுடனான இணைப்பையும் நிறுத்தி வைத்திருக்கிறோம். குக்கீகள் (_ga, மேலும் _ga_ எனத் தொடங்கும் ஒன்று) அதிகபட்சம் 90 நாட்கள் இருக்கும். தனித்தனிப் பதிவுகளை Google இரண்டு மாதங்கள் வைத்திருக்கும்; அதன் பின் மொத்த எண்ணிக்கைகள் மட்டுமே இருக்கும்.',
+          { head: 'முடிவை மாற்றிக்கொள்ள' },
+          'உங்கள் முடிவை எப்போது வேண்டுமானாலும் இங்கேயோ, கணக்கிடப்படும் பக்கங்களின் அடியில் உள்ள “பார்வையாளர் புள்ளிவிவரம்” மூலமோ மாற்றலாம். அனுமதியைத் திரும்பப் பெற்றால், அதன் பின் எதுவும் அனுப்பப்படாது; குக்கீகள் நீக்கப்படும். உங்கள் முடிவையும் அதன் தேதியையும் உங்கள் உலாவி பன்னிரண்டு மாதங்கள் வைத்திருக்கும்; பிறகு மீண்டும் கேட்போம். உங்கள் உலாவி “Global Privacy Control” அல்லது “Do Not Track” என்ற குறிப்பை அனுப்பினால், அதை “வேண்டாம்” என்றே எடுத்துக்கொண்டு கேட்காமல் விடுவோம்.',
+          { choice: 'என் முடிவை மாற்ற' },
         ],
       },
       {
@@ -336,7 +443,7 @@ export const privacy: Local<LegalText> = {
         title: 'முன்னோட்டச் செயலி',
         text: [
           'செயலி கணக்கு இல்லாமலே இயங்கும். அப்படிப் பயன்படுத்தும்போது புள்ளிகள், பெயர்கள், படங்கள் எதையும் அது எங்களுக்கு அனுப்புவதில்லை. அமைப்புகளும் புள்ளிகளும் சாதனத்திலேயே இருக்கும்; செயலியை நீக்கினால் அவையும் நீங்கிவிடும். நீங்கள் கேலரியில் சேமித்த வீடியோக்கள் மட்டும் அங்கேயே இருக்கும்.',
-          'நீங்கள் ஒப்புக்கொண்டால் மட்டுமே செயலி பயன்பாட்டு விவரங்களை எங்களுக்கு அனுப்பும். அவை என்னவென்று கீழே விளக்கப்பட்டுள்ளது.',
+          'இன்றைய செயலி பயன்பாட்டு விவரங்கள் எதையும் எங்களுக்கு அனுப்புவதில்லை. பிந்தைய பதிப்பு அனுப்புவதாக இருந்தால், முதலில் உங்களைக் கேட்கும். அவை என்னவாக இருக்கும் என்று கீழே விளக்கப்பட்டுள்ளது.',
           'சாதனத்தில் இணையம் இருந்தால், புதிய பதிப்பு உள்ளதா என்று செயலி இந்த இணையதளத்தில் பார்க்கும். இணையதளத்திற்கு வரும் எல்லா வருகைகளையும் போல, சாதனத்தின் இணைய முகவரியை எங்கள் ஹோஸ்டிங் நிறுவனம் பதிவு செய்யும். இங்கிருந்து செயலியைப் பதிவிறக்கும்போதும் அப்படியே. 1.4 வரையிலான பதிப்புகள் மட்டும் வேறொரு கோப்புச் சேவையின் பக்கத்தில் பார்க்கும்; அப்போது அந்த நிறுவனத்திற்கு அந்த முகவரி தெரியவரும்.',
         ],
       },
@@ -406,7 +513,7 @@ export const privacy: Local<LegalText> = {
         id: 'usage',
         title: 'பயன்பாட்டு விவரங்கள், நீங்கள் ஒப்புக்கொண்டால் மட்டும்',
         text: [
-          'பயன்பாட்டு விவரங்களை எங்களுக்கு அனுப்பலாமா என்று செயலி கேட்கும். நீங்கள் வேண்டாம் என்றாலோ பதில் சொல்லாவிட்டாலோ எதுவும் அனுப்பப்படாது. உங்கள் பதிலை எப்போது வேண்டுமானாலும் மாற்றலாம்.',
+          'இன்றைய செயலி இதைக் கேட்பதில்லை; எதையும் அனுப்புவதும் இல்லை. பயன்பாட்டு விவரங்களை அனுப்பலாமா என்று கேட்கும் பதிப்பிலிருந்து இந்தப் பகுதி பொருந்தும். நீங்கள் வேண்டாம் என்றாலோ பதில் சொல்லாவிட்டாலோ எதுவும் அனுப்பப்படாது. உங்கள் பதிலை எப்போது வேண்டுமானாலும் மாற்றலாம்.',
           'செயலி திறக்கப்பட்டது, எந்த விளையாட்டு தொடங்கப்பட்டது, முடிக்கப்பட்டது அல்லது பாதியில் நிறுத்தப்பட்டது, எவ்வளவு நேரம், நிலைகள் உள்ள விளையாட்டுகளில் எந்தக் கடின நிலையில், கேமரா இயங்கியதா, விளையாட்டு எவ்வளவு சீராக ஓடியது, ஒரு சுற்று ஏன் பாதியில் நின்றது, செயலி எவ்வளவு நேரம் பயன்படுத்தப்பட்டது, குரலில் எந்தக் கட்டளை தரப்பட்டது, அது நடந்ததா (சொன்ன சொற்கள் ஒருபோதும் இல்லை), என்ன பிழை ஏற்பட்டது என்பவற்றை அவை சொல்கின்றன. சாதனத்தின் வகையும் செயலியின் பதிப்பும் உடன் வரும். பிழைகளைச் சரிசெய்யவும் மக்கள் விரும்பும் விளையாட்டுகளை அறியவும் அவை உதவுகின்றன. படங்கள், ஒலி, உடலின் புள்ளிகள், பெயர்கள், இடங்கள் அவற்றில் ஒருபோதும் இருக்காது.',
           'உங்கள் கணக்கு அல்லது சாதனத்திற்குப் பதிலாக, அவற்றைத் திரும்ப அறிய முடியாத ஒரு குறியீட்டை வைக்கிறோம். 18 வயதிற்குக் கீழான வயதுப் பிரிவில் உள்ளவர் விளையாடினால் அந்தக் குறியீடும் இல்லை; நேரத்திற்குப் பதிலாக நாள் மட்டுமே வைக்கப்படும்.',
           'தனித்தனி விவரங்களை 60 நாட்களுக்குப் பிறகும், எந்தக் குறியீடு எந்த நாளில் பயன்பாட்டில் இருந்தது என்ற பட்டியலை 400 நாட்களுக்குப் பிறகும் நீக்குகிறோம். யாரையும் கண்டறிய முடியாத தினசரிக் கூட்டுத்தொகைகள் மட்டும் இருக்கும். உங்கள் கணக்கில் ஒப்புதலைத் திரும்பப் பெற்றாலோ கணக்கை நீக்கினாலோ, ஏற்கனவே உள்ளவற்றிலிருந்து அதன் குறியீட்டை அகற்றுவோம்.',
@@ -427,7 +534,11 @@ export const privacy: Local<LegalText> = {
         title: 'எங்களுக்காகச் செயல்படும் நிறுவனங்கள்',
         text: [
           'இணையதளத்திற்கும் தரவுத்தளத்திற்கும் ஒரு ஹோஸ்டிங் நிறுவனம், எங்கள் அஞ்சலுக்கும் உங்கள் கணக்கைப் பற்றிய மின்னஞ்சல்களுக்கும் ஒரு மின்னஞ்சல் சேவை, செயலிக்கு ஒரு கோப்புச் சேவை ஆகியவற்றைப் பயன்படுத்துகிறோம். அவற்றின் தற்போதைய பெயரையும் இடத்தையும் நீங்கள் கேட்டால் சொல்வோம். அவற்றில் சில, தகவல்களை இந்தியாவிற்கு வெளியே கையாளக்கூடும். அவற்றின் பணிக்குத் தேவையானதை மட்டுமே தருகிறோம்.',
-          'நீங்கள் Google மூலம் உள்நுழையத் தேர்ந்தெடுத்தால், அது Google LLC நிறுவனத்தின் விதிமுறைகளின்படி நடக்கும். நீங்கள் எங்களிடம் உள்நுழைவது அப்போது Google-க்குத் தெரியவரும். அதைத் தேர்ந்தெடுக்காவிட்டால், Google-இலிருந்து எதுவும் ஏற்றப்படாது.',
+          {
+            counted: true,
+            say: 'பார்வையாளர் புள்ளிவிவரத்தை நீங்கள் அனுமதித்தால், அந்த விவரங்களையும் Google எங்களுக்காகக் கையாளும்.',
+          },
+          'நீங்கள் Google மூலம் உள்நுழையத் தேர்ந்தெடுத்தால், அது Google LLC நிறுவனத்தின் விதிமுறைகளின்படி நடக்கும். நீங்கள் எங்களிடம் உள்நுழைவது அப்போது Google-க்குத் தெரியவரும். அதைத் தேர்ந்தெடுக்காவிட்டால், உள்நுழைவுக்காக Google-இலிருந்து எதுவும் ஏற்றப்படாது.',
           'சட்டம் கட்டாயப்படுத்தும்போது மட்டுமே அரசு அமைப்புகளுக்குத் தகவல் தருவோம்.',
         ],
       },
@@ -448,7 +559,7 @@ export const privacy: Local<LegalText> = {
             ],
           },
           { head: 'ஐரோப்பிய ஒன்றியத்திலும் ஐக்கிய இராச்சியத்திலும்' },
-          'பொதுத் தரவுப் பாதுகாப்பு ஒழுங்குமுறை (GDPR) உங்களுக்குப் பொருந்தினால், உங்கள் தகவலின் நகலைப் பெறவும், அதன் பயன்பாட்டைக் கட்டுப்படுத்தவும், வழக்கமான மின்னணு வடிவில் பெறவும், பயன்பாட்டை எதிர்க்கவும் உங்களுக்கு உரிமை உண்டு. கோரிக்கைகள், பயன்பாட்டு விவரங்கள், செய்திகள் ஆகியவற்றுக்கு உங்கள் ஒப்புதலும், உங்கள் கணக்கிற்கு உங்களுடனான ஒப்பந்தமும், நீங்கள் விலைப்புள்ளி கேட்கும்போது ஒப்பந்தத்திற்கு முந்தைய நடவடிக்கைகளும், சர்வர் பதிவுகளுக்கும் தவறான பயன்பாட்டைத் தடுப்பதற்கும் பாதுகாப்பான இணையதளம் என்ற எங்கள் நியாயமான தேவையும் அடிப்படை.',
+          'பொதுத் தரவுப் பாதுகாப்பு ஒழுங்குமுறை (GDPR) உங்களுக்குப் பொருந்தினால், உங்கள் தகவலின் நகலைப் பெறவும், அதன் பயன்பாட்டைக் கட்டுப்படுத்தவும், வழக்கமான மின்னணு வடிவில் பெறவும், பயன்பாட்டை எதிர்க்கவும் உங்களுக்கு உரிமை உண்டு. கோரிக்கைகள், பயன்பாட்டு விவரங்கள், பயன்படுத்தும் இடங்களில் பார்வையாளர் புள்ளிவிவரம், செய்திகள் ஆகியவற்றுக்கு உங்கள் ஒப்புதலும், உங்கள் கணக்கிற்கு உங்களுடனான ஒப்பந்தமும், நீங்கள் விலைப்புள்ளி கேட்கும்போது ஒப்பந்தத்திற்கு முந்தைய நடவடிக்கைகளும், சர்வர் பதிவுகளுக்கும் தவறான பயன்பாட்டைத் தடுப்பதற்கும் பாதுகாப்பான இணையதளம் என்ற எங்கள் நியாயமான தேவையும் அடிப்படை.',
           { head: 'எப்படிக் கேட்பது' },
           'கணக்கு இருந்தால், பெரும்பாலானவற்றைக் கணக்குப் பக்கத்தில் நீங்களே செய்யலாம்: பார்க்கலாம், திருத்தலாம், பதிவிறக்கலாம், நீக்கலாம்.',
           'இல்லையென்றால் உங்கள் சொந்தச் சொற்களில் எங்களுக்கு எழுதுங்கள். ஒரு மாதத்திற்குள் பதிலளிப்போம். கோரிக்கை உங்களிடமிருந்துதான் வருகிறது என்பதைக் காட்டும் ஒரு விவரத்தைக் கேட்கலாம். இதற்குக் கட்டணம் இல்லை.',
@@ -458,6 +569,7 @@ export const privacy: Local<LegalText> = {
         id: 'children',
         title: 'குழந்தைகளும் இளையோரும்',
         text: [
+          'இந்த இணையதளம் பெரியவர்களுக்காக எழுதப்பட்டது: ஒரு தொழிலை நடத்துபவர்கள், வாங்குபவர்கள், திட்டமிடுபவர்கள், பெற்றோர், ஆசிரியர்கள். குழந்தைகளுக்கான பக்கங்கள் இதில் இல்லை; எந்தக் குழந்தையின் வருகையையும் நாங்கள் அறிந்தே கணக்கிடுவதில்லை.',
           'தொடர்புப் படிவம் பெரியவர்களுக்கானது. நீங்கள் 18 வயதிற்குக் குறைவானவர் என்றால், பெற்றோரையோ ஆசிரியரையோ எழுதச் சொல்லுங்கள். நேரடி டெமோக்களைக் குழந்தைகள் பெற்றோர் அல்லது ஆசிரியருடன் சேர்ந்து பயன்படுத்த வேண்டும்.',
           'கணக்கைப் பெரியவர் தொடங்க வேண்டும். குழந்தைகளுக்குக் கணக்கு தேவையில்லை; அவர்கள் தொடங்கவும் கூடாது. கணக்கு இல்லாமல் விளையாடலாம், அல்லது பெற்றோர் அல்லது பாதுகாவலரின் கணக்கில் சேர்ந்து விளையாடலாம்; எதை உள்ளிடுவது என்பதை அவரே முடிவு செய்கிறார். அதற்குப் புனைபெயர் போதும்; குழந்தையின் முழுப் பெயரை உள்ளிட வேண்டாம்.',
           'அப்படிச் சேர்க்கப்பட்டவர்களைத் தவிர, குழந்தைகளைப் பற்றிய தகவலை நாங்கள் அறிந்தே சேமிப்பதில்லை. ஒரு குழந்தை தொடங்கிய கணக்கு போன்ற வேறு ஏதாவது எங்களுக்கு வந்திருந்தால் தெரிவியுங்கள்; நீக்கிவிடுவோம்.',

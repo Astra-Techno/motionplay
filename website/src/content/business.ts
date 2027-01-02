@@ -1,6 +1,8 @@
+import { counted } from '../catalogue';
 import type { Local } from '../i18n';
 import type { Model } from '../lib/calculator';
 import type { PartnerId } from '../nav';
+import type { Asked } from './faq';
 import type { ConfigId } from './hardware';
 
 export const businessIds = [
@@ -140,15 +142,15 @@ interface BusinessText {
   readonly of: Readonly<Record<BusinessId, ModelText>>;
   readonly steps: { title: string; lead: string; abroad: string; list: readonly Named[] };
   readonly status: { title: string; list: readonly (readonly [string, string])[] };
-  readonly faq: { title: string; list: readonly { q: string; a: string }[] };
+  readonly faq: { title: string; list: readonly Asked[] };
   readonly form: { title: string; lead: string };
 }
 
 export const business: Local<BusinessText> = {
   en: {
     hero: {
-      title: 'Start your own interactive entertainment business',
-      lead: 'Six ways to earn with {brand}, from one portable set to a region of your own.',
+      title: 'Six business models for motion gaming',
+      lead: 'From one portable set to a region of your own: what you need, what you do each day, and what we contribute.',
       alt: 'An operator with a tablet in a gaming corner, and somebody batting at the station behind',
       go: 'Compare the six models',
       calculate: 'Calculate your revenue',
@@ -212,7 +214,7 @@ export const business: Local<BusinessText> = {
           },
           {
             name: 'Event',
-            text: 'One operator invites guests and changes the experience with the mood.',
+            text: 'One operator invites guests and changes the game with the mood.',
           },
           { name: 'Departure', text: 'Pack against a list and note any damage.' },
         ],
@@ -313,7 +315,7 @@ export const business: Local<BusinessText> = {
           },
           {
             name: 'Changing it',
-            text: 'A cricket week, a dance weekend. The equipment stays, the experience changes.',
+            text: 'A cricket week, a dance weekend. The equipment stays, the game changes.',
           },
         ],
         support:
@@ -416,7 +418,10 @@ export const business: Local<BusinessText> = {
       list: [
         [
           'Ready',
-          'Six experiences in one Android app, as a preview version that runs without internet, and an exhibition mode with event name and logo. The setup we have used on real devices ourselves is a TV with a phone as the camera.',
+          counted(
+            '{Games} games in one Android app, as a preview version that runs without internet, and an exhibition mode with event name and logo. The setup we have used on real devices ourselves is a TV with a phone as the camera; the newest games have so far been tried only on computers.',
+            'en',
+          ),
         ],
         [
           'To be tried at each site',
@@ -438,10 +443,12 @@ export const business: Local<BusinessText> = {
         {
           q: 'How much can I earn?',
           a: 'We do not name a figure, and you should be careful with anyone who does. Your place, your price and your costs decide. Try your own numbers in the calculator, including a month in which they do not add up.',
+          link: { to: '/business/calculator/', text: 'Work it out with your own figures' },
         },
         {
           q: 'What does it cost to begin?',
           a: 'You buy or hire the equipment locally, to our requirements. A TV and an Android phone may already be yours. The licence has no fixed price yet; write to us with your model and we answer with a proposal.',
+          link: { to: '/hardware/', text: 'What belongs to each configuration' },
         },
         {
           q: 'Can I speak to operators who already run it?',
@@ -464,8 +471,8 @@ export const business: Local<BusinessText> = {
   },
   ta: {
     hero: {
-      title: 'சொந்தமாக ஊடாடும் பொழுதுபோக்குத் தொழிலைத் தொடங்குங்கள்',
-      lead: 'எடுத்துச் செல்லும் ஒரே தொகுப்பு முதல் ஒரு பகுதி முழுவதும் வரை, {brand} மூலம் வருவாய் ஈட்ட ஆறு வழிகள்.',
+      title: 'அசைவு விளையாட்டுத் தொழிலுக்கு ஆறு வணிக மாதிரிகள்',
+      lead: 'எடுத்துச் செல்லும் ஒரே தொகுப்பு முதல் ஒரு பகுதி முழுவதும் வரை: உங்களுக்குத் தேவையானவை, அன்றாட வேலை, எங்கள் பங்கு.',
       alt: 'விளையாட்டு நிலையத்தின் முன் டேப்லெட்டுடன் நிற்கும் ஆபரேட்டர்; பின்னால் ஒருவர் பேட் செய்கிறார்',
       go: 'ஆறு மாதிரிகளையும் ஒப்பிட',
       calculate: 'வருவாயைக் கணக்கிட',
@@ -529,7 +536,7 @@ export const business: Local<BusinessText> = {
           },
           {
             name: 'நிகழ்ச்சி',
-            text: 'ஓர் ஆபரேட்டர் விருந்தினர்களை அழைத்து, சூழலுக்கு ஏற்ப அனுபவத்தை மாற்றுகிறார்.',
+            text: 'ஓர் ஆபரேட்டர் விருந்தினர்களை அழைத்து, சூழலுக்கு ஏற்ப விளையாட்டை மாற்றுகிறார்.',
           },
           {
             name: 'புறப்பாடு',
@@ -636,7 +643,7 @@ export const business: Local<BusinessText> = {
           },
           {
             name: 'மாற்றம்',
-            text: 'ஒரு கிரிக்கெட் வாரம், ஒரு நடன வார இறுதி. உபகரணங்கள் அப்படியே, அனுபவம் மாறும்.',
+            text: 'ஒரு கிரிக்கெட் வாரம், ஒரு நடன வார இறுதி. உபகரணங்கள் அப்படியே, விளையாட்டு மாறும்.',
           },
         ],
         support:
@@ -745,7 +752,10 @@ export const business: Local<BusinessText> = {
       list: [
         [
           'தயார்',
-          'ஒரே Android செயலியில் ஆறு அனுபவங்கள், இணையம் இல்லாமல் இயங்கும் முன்னோட்டப் பதிப்பாக; நிகழ்ச்சியின் பெயரும் சின்னமும் கொண்ட கண்காட்சி முறை. உண்மையான சாதனங்களில் நாங்களே பயன்படுத்திப் பார்த்தது, ஃபோனைக் கேமராவாகக் கொண்ட டிவி அமைப்பு.',
+          counted(
+            'ஒரே Android செயலியில் {games} விளையாட்டுகள், இணையம் இல்லாமல் இயங்கும் முன்னோட்டப் பதிப்பாக; நிகழ்ச்சியின் பெயரும் சின்னமும் கொண்ட கண்காட்சி முறை. உண்மையான சாதனங்களில் நாங்களே பயன்படுத்திப் பார்த்தது, ஃபோனைக் கேமராவாகக் கொண்ட டிவி அமைப்பு; புதிய விளையாட்டுகள் இதுவரை கணினியில் மட்டுமே சோதிக்கப்பட்டுள்ளன.',
+            'ta',
+          ),
         ],
         [
           'ஒவ்வோர் இடத்திலும் சோதிக்க வேண்டியவை',
@@ -767,10 +777,12 @@ export const business: Local<BusinessText> = {
         {
           q: 'எவ்வளவு சம்பாதிக்கலாம்?',
           a: 'நாங்கள் எந்தத் தொகையையும் சொல்வதில்லை; அப்படிச் சொல்பவர்களிடம் கவனமாக இருங்கள். உங்கள் இடம், விலை, செலவுகளே முடிவு செய்யும். கணிப்பானில் உங்கள் சொந்த எண்களை முயன்று பாருங்கள்; கணக்கு சரிவராத மாதத்தையும் சேர்த்து.',
+          link: { to: '/business/calculator/', text: 'உங்கள் எண்களில் கணக்கிட' },
         },
         {
           q: 'தொடங்க எவ்வளவு செலவாகும்?',
           a: 'எங்கள் தேவைப் பட்டியலின்படி உபகரணங்களை உள்ளூரில் வாங்கலாம் அல்லது வாடகைக்கு எடுக்கலாம். டிவியும் Android ஃபோனும் ஏற்கனவே உங்களிடம் இருக்கலாம். உரிமத்தின் விலை இன்னும் நிர்ணயிக்கப்படவில்லை; உங்கள் மாதிரியைக் குறிப்பிட்டு எழுதுங்கள், முன்மொழிவுடன் பதில் தருகிறோம்.',
+          link: { to: '/hardware/', text: 'ஒவ்வோர் அமைப்பிலும் உள்ளவை' },
         },
         {
           q: 'ஏற்கனவே நடத்துபவர்களிடம் பேச முடியுமா?',

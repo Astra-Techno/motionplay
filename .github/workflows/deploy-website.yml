@@ -119,9 +119,20 @@ jobs:
             mirror -R --no-perms --overwrite --ignore-time --parallel=4 public/assets \"$PUBLIC_DIR/assets\"
             mirror -R --no-perms --overwrite --transfer-all --parallel=4 --exclude ^assets/ public \"$PUBLIC_DIR\""
 
+      # Before the next step: that one puts the owner's own titles into the pages (dashboard, Search).
+      - name: The live website is the one that was just uploaded
+        working-directory: website/dist-package
+        run: |
+          curl -sS --fail --retry 3 --max-time 30 "$SITE/?build=$GITHUB_SHA" -o ../live.html
+          if ! cmp ../live.html public/index.html; then
+            echo "::error::$SITE does not show the page that was just uploaded. Is HOSTING_PUBLIC_DIR the right folder?"
+            exit 1
+          fi
+
       # The steps in website/server/migrations that the database does not have yet. The server makes a copy of the
       # database first (site-private/backups). The key is new each time, works once, and only its hash is uploaded.
-      - name: Update the tables
+      # In the same go, what the owner published in the dashboard for search goes into the new pages.
+      - name: Update the tables, publish the owner's words for search again
         env:
           FTP_HOST: ${{ vars.HOSTING_FTP_HOST }}
           FTP_USER: ${{ secrets.HOSTING_FTP_USER }}
@@ -139,20 +150,19 @@ jobs:
           done
           cat tables.json; echo
           case "$code" in
-            200) echo "::notice title=Tables::$(jq -r 'if .ran == [] then "nothing to do" else "ran " + (.ran | join(", ")) + ", copy before: " + .copy end' tables.json)" ;;
+            200) echo "::notice title=Tables::$(jq -r 'if .ran == [] then "nothing to do" else "ran " + (.ran | join(", ")) + ", copy before: " + .copy end' tables.json)"
+              search=$(jq -r '.search // empty' tables.json)
+              case "$search" in
+                failed*) echo "::warning title=Search::What the owner published for search is not in the new pages: $search. In the dashboard: Search, Publish again." ;;
+                ?*) echo "::notice title=Search::$search" ;;
+              esac ;;
             409) echo "::warning::The dashboard is not set up yet: website/server/README.md, part 2." ;;
             *) echo "::error::The tables were not updated ($code). The hosting's error log says why, in lines with [site]. The copy from before is in site-private/backups."; exit 1 ;;
           esac
 
       - name: Check the live website
-        working-directory: website/dist-package
         run: |
-          curl -sS --fail --retry 3 --max-time 30 "$SITE/?build=$GITHUB_SHA" -o ../live.html
-          if ! cmp ../live.html public/index.html; then
-            echo "::error::$SITE does not show the page that was just uploaded. Is HOSTING_PUBLIC_DIR the right folder?"
-            exit 1
-          fi
-          for private in find.php site-private-is-here.php .htaccess site-private/config.php; do
+          for private in find.php site-private-is-here.php .htaccess site-private/config.php seo-pages.json; do
             code=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$SITE/$private")
             case "$code" in
               403 | 404) ;;
@@ -161,6 +171,9 @@ jobs:
           done
           curl -sS --fail --max-time 30 -o /dev/null "$SITE/api/settings" ||
             echo "::warning::/api/settings does not answer. Is site-private/config.php filled in and the setup done?"
+          # Through the small program for addresses at which nothing lies (server/public/lost.php).
+          code=$(curl -sS --max-time 30 -o lost.html -w '%{http_code}' "$SITE/nothing-lies-here/")
+          [ "$code" = 404 ] && grep -q 'id="app"' lost.html || echo "::warning::An unknown address answers with $code and not with the page 404.html."
 
       - name: Check the download of the app
         run: |

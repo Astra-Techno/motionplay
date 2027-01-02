@@ -7,6 +7,14 @@ export const currencies = ['INR', 'USD', 'GBP', 'EUR', 'AUD'] as const;
 export type Currency = (typeof currencies)[number];
 export type Money = Partial<Record<Currency, Record<string, Record<string, number>>>>;
 
+export interface PageWords {
+  title?: string;
+  about?: string;
+  /** The address of a picture of this build. */
+  image?: string;
+  hidden?: boolean;
+}
+
 export interface SiteSettings {
   brand: {
     name: string;
@@ -23,8 +31,28 @@ export interface SiteSettings {
   legalReviewed: boolean;
   hiddenCategories: string[];
   calculator: Money;
-  /** The front page in search results; empty: the website's own words. `google` proves the owner. */
-  seo: { title: Local<string>; about: Local<string>; google: string };
+  /**
+   * The front page in search results; empty: the website's own words. `google` and `bing` prove the owner.
+   * `training`: whether robots.txt lets services collect the site to train AI models. Being found by search
+   * and by AI answers does not depend on it (docs/website-discovery/CRAWLER_POLICY.md).
+   */
+  seo: {
+    title: Local<string>;
+    about: Local<string>;
+    google: string;
+    bing: string;
+    training: 'allow' | 'block';
+    /**
+     * Only from the running server, by address: what the owner published in the dashboard for single pages. The
+     * finished pages hold the same already (server/app/Seo/Publisher.php); this is for the way from one to the next.
+     */
+    pages: Record<string, PageWords>;
+  };
+  /**
+   * Visitor statistics: the ID of Google Analytics, or of a Tag Manager that holds it. Without one
+   * nothing is loaded, asked or sent (src/analytics/base.ts).
+   */
+  analytics: { ga4: string; gtm: string };
   packages: Partial<Record<'station' | 'arena' | 'mega', Record<string, string>>>;
   clips: { file: string; poster: string; words: Local<string> }[];
   /** Only the running server says that accounts are open: a built page never does. */
@@ -45,11 +73,12 @@ export function layOver<T>(base: T, over: unknown, open = false): T {
     if (key === '__proto__' || value === '' || value === undefined) continue;
     const now = out[key];
     if (now === undefined) {
-      if (open && ['string', 'number', 'object'].includes(typeof value)) out[key] = value;
+      if (open && ['string', 'number', 'object', 'boolean'].includes(typeof value))
+        out[key] = value;
     } else if (now === null || value === null) {
       if (key === 'logo' && (value === null || typeof value === 'string')) out[key] = value;
     } else if (plain(now))
-      out[key] = layOver(now, value, open || key === 'calculator' || key === 'packages');
+      out[key] = layOver(now, value, open || ['calculator', 'packages', 'pages'].includes(key));
     else if (Array.isArray(now) ? Array.isArray(value) : typeof now === typeof value)
       out[key] = value;
   }
@@ -58,6 +87,16 @@ export function layOver<T>(base: T, over: unknown, open = false): T {
 
 const colour = (c: string, other: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : other);
 const own = (address: string) => /^\/(?!\/)[\w./-]+$/.test(address);
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+const pageWords = (v: unknown): PageWords => {
+  const p = plain(v) ? v : {};
+  return {
+    title: text(p.title),
+    about: text(p.about),
+    image: own(text(p.image)) ? text(p.image) : '',
+    hidden: p.hidden === true,
+  };
+};
 const link = (address: string) => address === '' || /^https:\/\//.test(address) || own(address);
 
 /** What came from outside is only used where it cannot do harm. Pure. */
@@ -87,6 +126,15 @@ export function safe(s: SiteSettings): SiteSettings {
     social,
     packages,
     currency: currencies.includes(s.currency) ? s.currency : 'INR',
+    analytics: {
+      ga4: /^G-[A-Z0-9]{10}$/.test(s.analytics.ga4) ? s.analytics.ga4 : '',
+      gtm: /^GTM-[A-Z0-9]{6,8}$/.test(s.analytics.gtm) ? s.analytics.gtm : '',
+    },
+    seo: {
+      ...s.seo,
+      training: s.seo.training === 'block' ? 'block' : 'allow',
+      pages: Object.fromEntries(Object.entries(s.seo.pages).map(([p, v]) => [p, pageWords(v)])),
+    },
     download: { ...s.download, url: link(s.download.url) ? s.download.url : '' },
   };
 }
@@ -94,6 +142,8 @@ export function safe(s: SiteSettings): SiteSettings {
 /** What the dashboard gave for this build (tools/build.mjs --settings), over site.config.ts. */
 const baked = (): SiteSettings => ({
   ...layOver(structuredClone(site), __SETTINGS__),
+  // Only the running server says it: what the owner takes out of the dashboard is gone at once.
+  analytics: { ...site.analytics },
   accounts: { on: false },
 });
 

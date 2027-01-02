@@ -1,4 +1,8 @@
-/** What the planner and the tools know about the games beyond their films (experiences.ts). */
+/**
+ * What the planner and the results page know about the games. Ring Rivals, Motion Warriors and Paint Your World are
+ * left out on purpose: nobody has timed a turn of them with real players yet, so a length or an age that fits would be
+ * a guess. The planner says so.
+ */
 import type { ExperienceId } from './experiences';
 import type { SolutionId } from './nav';
 

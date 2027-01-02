@@ -1,7 +1,8 @@
 /**
- * Paint Your World: a page of its own, because it is still in testing and stands beside the six
- * experiences, not among them. Figures and settings are those of the software
- * (apps/web/src/games/paint-your-world): check there before changing one.
+ * Paint Your World: one of the games, with a page that is built for its five ways to paint. Devices, languages,
+ * safety and how far it is tried stand in game-facts.ts. Figures and settings are those of the software
+ * (apps/web/src/games/paint-your-world): check there before changing one. It is not sold before its checklist is
+ * done (docs/paint-your-world/COMMERCIAL_GUIDE.md).
  */
 import type { Local } from '../i18n';
 import type { SolutionId } from '../nav';
@@ -32,7 +33,6 @@ interface PaintText {
   readonly name: string;
   readonly line: string;
   readonly alt: string;
-  readonly status: { readonly name: string; readonly text: string };
   readonly ask: string;
   readonly simulated: string;
   readonly facts: readonly Row[];
@@ -40,7 +40,6 @@ interface PaintText {
   readonly modes: { readonly title: string; readonly lead: string; readonly all: readonly Mode[] };
   readonly scenes: { readonly name: string; readonly alts: readonly string[] };
   readonly turn: { readonly title: string; readonly alt: string; readonly steps: readonly Row[] };
-  readonly place: { readonly title: string; readonly lead: string; readonly rows: readonly Row[] };
   readonly everyone: {
     readonly title: string;
     readonly lead: string;
@@ -61,7 +60,6 @@ interface PaintText {
     readonly more: readonly Row[];
   };
   readonly end: { readonly title: string; readonly lead: string; readonly message: string };
-  readonly overview: { readonly kind: string; readonly text: string; readonly go: string };
 }
 
 export const paint: Local<PaintText> = {
@@ -69,17 +67,13 @@ export const paint: Local<PaintText> = {
     name: 'Paint Your World',
     line: 'Stand in front of a screen, lift your hands, and paint with light.',
     alt: 'Two hands paint a glowing heart, a garden, a galaxy and a mandala on a large screen',
-    status: {
-      name: 'In testing, not yet released',
-      text: 'It runs today as a test version. We are happy to show it; it cannot be ordered yet.',
-    },
     ask: 'Request a demo',
     simulated: 'Real gameplay, recorded with a simulated player.',
     facts: [
-      ['What it is', 'An art experience, without score or clock'],
-      ['Creative modes', 'Five'],
+      ['Ways to paint', 'Five'],
       ['Brushes', 'Fifteen'],
-      ['Languages', 'English and Tamil'],
+      ['Players', 'One at a time'],
+      ['Free floor', 'About 3 by 3 metres'],
     ],
     idea: {
       title: 'No controller, no paint, no wrong stroke',
@@ -142,26 +136,6 @@ export const paint: Local<PaintText> = {
         ],
       ],
     },
-    place: {
-      title: 'What it needs',
-      lead: 'The same equipment as our other experiences. It has been tested on computers; trials on more devices follow before release.',
-      rows: [
-        [
-          'Camera',
-          'The camera of an Android phone, a tablet or a laptop, or a webcam. No depth sensor and nothing to wear.',
-        ],
-        ['Screen', 'A television, a tablet, a monitor or a projector.'],
-        ['Player', 'One at a time, standing or sitting 1.5 to 3 metres from the camera.'],
-        [
-          'Light',
-          'Even light from the front. A bright window behind the player makes the hands hard to see.',
-        ],
-        [
-          'Pictures of people',
-          'The camera picture is read on the device and is not stored. Only the painting can be saved.',
-        ],
-      ],
-    },
     everyone: {
       title: 'For different bodies and different days',
       lead: 'Every choice is made in the settings and stays for the next player until it is changed.',
@@ -198,7 +172,7 @@ export const paint: Local<PaintText> = {
     },
     uses: {
       title: 'Where it can stand',
-      lead: 'We propose it for places where people wait, walk past or celebrate. First installations will be planned one by one.',
+      lead: 'We propose it for places where people wait, walk past or celebrate. Installations begin after its trials with real players; until then we are glad to show it.',
       texts: [
         'A picture that grows in front of the shop windows makes people stop, and nobody has to win.',
         'At weddings, launches and festivals guests of every age paint around the name of the day.',
@@ -215,30 +189,21 @@ export const paint: Local<PaintText> = {
     },
     end: {
       title: 'See it with your own hands',
-      lead: 'Tell us where you would like to use it. We show the test version on a call or on a large screen, and say openly what is finished and what is not.',
+      lead: 'At home you can paint today, with the free app. For a place of yours, tell us where: we show it on a call or on a large screen, and say openly what is finished and what is not.',
       message: 'I would like a demo of Paint Your World.',
-    },
-    overview: {
-      kind: 'In testing',
-      text: 'The next experience is not a game. Hands paint light, gardens and galaxies in the air, without score or clock. It is a test version and not yet released.',
-      go: 'See Paint Your World',
     },
   },
   ta: {
     name: 'Paint Your World',
     line: 'திரையின் முன் நின்று கைகளை உயர்த்துங்கள். ஒளியால் ஓவியம் வரையுங்கள்.',
     alt: 'இரண்டு கைகள் பெரிய திரையில் ஒளிரும் இதயம், தோட்டம், விண்மீன் மண்டலம், மண்டலக் கோலம் ஆகியவற்றை வரைகின்றன',
-    status: {
-      name: 'சோதனையில் உள்ளது, இன்னும் வெளியிடப்படவில்லை',
-      text: 'இன்று இது சோதனைப் பதிப்பாக இயங்குகிறது. உங்களுக்குக் காட்டத் தயாராக உள்ளோம்; ஆர்டர் செய்ய இன்னும் இயலாது.',
-    },
     ask: 'டெமோ கேளுங்கள்',
     simulated: 'உண்மையான மென்பொருள் காட்சி; உருவகப்படுத்தப்பட்ட பயனருடன் பதிவு செய்யப்பட்டது.',
     facts: [
-      ['இது என்ன', 'மதிப்பெண்ணும் நேரக் கணக்கும் இல்லாத கலை அனுபவம்'],
       ['வரையும் முறைகள்', 'ஐந்து'],
       ['தூரிகைகள்', 'பதினைந்து'],
-      ['மொழிகள்', 'தமிழ், ஆங்கிலம்'],
+      ['விளையாடுபவர்', 'ஒரு நேரத்தில் ஒருவர்'],
+      ['காலி இடம்', 'சுமார் 3 x 3 மீட்டர்'],
     ],
     idea: {
       title: 'கன்ட்ரோலர் இல்லை, சாயம் இல்லை, தவறான கோடும் இல்லை',
@@ -301,26 +266,6 @@ export const paint: Local<PaintText> = {
         ],
       ],
     },
-    place: {
-      title: 'என்ன தேவை',
-      lead: 'எங்கள் மற்ற அனுபவங்களுக்கான அதே சாதனங்கள் போதும். இதுவரை கணினிகளில் சோதிக்கப்பட்டுள்ளது; வெளியீட்டுக்கு முன் மேலும் பல சாதனங்களில் சோதிப்போம்.',
-      rows: [
-        [
-          'கேமரா',
-          'ஆண்ட்ராய்டு போன், டேப்லெட் அல்லது மடிக்கணினியின் கேமரா, அல்லது வெப்கேம். ஆழ உணரி தேவையில்லை; எதையும் அணியத் தேவையில்லை.',
-        ],
-        ['திரை', 'டிவி, டேப்லெட், மானிட்டர் அல்லது புரொஜெக்டர்.'],
-        ['பயனர்', 'ஒரு நேரத்தில் ஒருவர்; கேமராவிலிருந்து 1.5 முதல் 3 மீட்டர் தூரத்தில் நின்றோ அமர்ந்தோ வரையலாம்.'],
-        [
-          'வெளிச்சம்',
-          'முன்பக்கத்திலிருந்து சீரான வெளிச்சம். பின்னால் பிரகாசமான ஜன்னல் இருந்தால் கைகள் தெளிவாகத் தெரியாது.',
-        ],
-        [
-          'பயனரின் படம்',
-          'கேமரா காட்சி சாதனத்திலேயே படிக்கப்படுகிறது; சேமிக்கப்படுவதில்லை. ஓவியத்தை மட்டுமே சேமிக்க முடியும்.',
-        ],
-      ],
-    },
     everyone: {
       title: 'எல்லோருக்கும் ஏற்ற அமைப்புகள்',
       lead: 'அமைப்புகளில் ஒருமுறை தேர்ந்தெடுத்தால், மாற்றும் வரை அடுத்தவருக்கும் அப்படியே இருக்கும்.',
@@ -357,7 +302,7 @@ export const paint: Local<PaintText> = {
     },
     uses: {
       title: 'எங்கெல்லாம் பொருந்தும்',
-      lead: 'மக்கள் காத்திருக்கும், கடந்து செல்லும், கொண்டாடும் இடங்களுக்கு இதைப் பரிந்துரைக்கிறோம். முதல் நிறுவல்கள் ஒவ்வொன்றாகத் திட்டமிடப்படும்.',
+      lead: 'மக்கள் காத்திருக்கும், கடந்து செல்லும், கொண்டாடும் இடங்களுக்கு இதை முன்மொழிகிறோம். உண்மையானவர்களுடன் சோதனை முடிந்த பின்பே நிறுவத் தொடங்குவோம்; அதுவரை உங்களுக்குக் காட்டத் தயாராக உள்ளோம்.',
       texts: [
         'கடைகளின் முன் வளரும் ஓர் ஓவியம் மக்களை நிற்க வைக்கும்; யாரும் வெல்ல வேண்டிய அவசியம் இல்லை.',
         'திருமணம், அறிமுக விழா, திருவிழாக்களில் எல்லா வயது விருந்தினர்களும் அந்த நாளின் பெயரைச் சுற்றி வரையலாம்.',
@@ -374,13 +319,8 @@ export const paint: Local<PaintText> = {
     },
     end: {
       title: 'உங்கள் கைகளாலேயே பாருங்கள்',
-      lead: 'எங்கே பயன்படுத்த விரும்புகிறீர்கள் என்று சொல்லுங்கள். வீடியோ அழைப்பிலோ பெரிய திரையிலோ சோதனைப் பதிப்பைக் காட்டுவோம்; எது முடிந்தது, எது முடியவில்லை என்பதையும் வெளிப்படையாகச் சொல்வோம்.',
+      lead: 'வீட்டில் இலவசச் செயலியுடன் இன்றே வரையலாம். உங்கள் மையத்திற்கோ நிகழ்ச்சிக்கோ என்றால், எங்கே என்று சொல்லுங்கள்: வீடியோ அழைப்பிலோ பெரிய திரையிலோ காட்டுவோம்; எது முடிந்தது, எது முடியவில்லை என்பதையும் வெளிப்படையாகச் சொல்வோம்.',
       message: 'Paint Your World டெமோ வேண்டும்.',
-    },
-    overview: {
-      kind: 'சோதனையில்',
-      text: 'அடுத்த அனுபவம் ஒரு விளையாட்டு அல்ல. மதிப்பெண்ணோ நேரக் கணக்கோ இல்லாமல், கைகளால் காற்றில் ஒளியையும் தோட்டங்களையும் விண்மீன்களையும் வரையலாம். இது சோதனைப் பதிப்பு; இன்னும் வெளியிடப்படவில்லை.',
-      go: 'Paint Your World பாருங்கள்',
     },
   },
 };

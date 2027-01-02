@@ -42,6 +42,10 @@ export function contactPath(
 ) {
   return `/contact/?kind=${kind}${solution ? `&solution=${solution}` : ''}${setup ? `&setup=${setup}` : ''}`;
 }
+/** All questions and answers; `/faq/#iphone` leads to one of them. */
+export const faqPath = '/faq/';
+/** The guides; each has a page beneath it. */
+export const guidesPath = '/guides/';
 /** The short address typed with a remote: Android gets the app file, every other device the page. */
 export const appPath = '/app/';
 /** What this TV's browser can do, in big words, with a report to send back. */
@@ -50,5 +54,5 @@ export const tvTestPath = '/app/tv-test/';
 export const accountPath = '/account/';
 /** What a deletion removes, and the deletion: an app store asks for such an address. */
 export const deletePath = '/account/delete/';
-/** In testing: a page of its own beside the six experiences. */
+/** One of the games, with a page that is built for it alone. */
 export const paintPath = '/experiences/paint-your-world/';

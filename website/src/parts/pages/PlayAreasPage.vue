@@ -3,21 +3,26 @@
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { plans } from '../../content/hardware';
-import { offerWords } from '../../content/solution';
+import { frameWords, offerWords } from '../../content/solution';
 import { playAreas } from '../../content/solutions/play-areas';
 import { demoPath } from '../../nav';
 import { named, settings } from '../../settings';
 import { useSite } from '../../site';
 import FaqList from '../FaqList.vue';
 import FloorPlan from '../FloorPlan.vue';
+import AlsoGames from './AlsoGames.vue';
 import GameFilm from './GameFilm.vue';
+import NeedList from './NeedList.vue';
 import OfferList from './OfferList.vue';
 import PageEnquiry from './PageEnquiry.vue';
+import RelatedPages from './RelatedPages.vue';
+import RunPart from './RunPart.vue';
 import SceneHero from './SceneHero.vue';
 
-const { ui, to, words } = useSite();
+const { to, words } = useSite();
 const t = words(playAreas);
 const o = words(offerWords);
+const w = words(frameWords);
 
 /** Thirty places in the strip; the turns of the day stand among them, always the same ones. */
 const places = 30;
@@ -40,6 +45,7 @@ const calculator = computed(() => ({
     <SceneHero v-bind="t.hero" image="scene-play-areas" keep="50% 45%">
       <a class="btn" href="#enquiry">{{ t.form.title }}</a>
     </SceneHero>
+    <NeedList v-bind="t.needs" />
 
     <section class="sec on-white">
       <div class="wrap">
@@ -85,6 +91,7 @@ const calculator = computed(() => ({
             :sizes="i ? '(min-width: 900px) 34vw, 100vw' : '(min-width: 900px) 62vw, 100vw'"
           />
         </div>
+        <AlsoGames :list="t.also" />
       </div>
     </section>
 
@@ -122,7 +129,7 @@ const calculator = computed(() => ({
               <dd class="quiet">{{ text }}</dd>
             </div>
           </dl>
-          <RouterLink class="go" :to="to('/hardware/')">{{ ui.menu.hardware }}</RouterLink>
+          <RouterLink class="go" :to="to('/hardware/')">{{ w.hardware }}</RouterLink>
         </div>
       </div>
     </section>
@@ -143,7 +150,10 @@ const calculator = computed(() => ({
       </div>
     </section>
 
+    <RunPart v-bind="t.run" />
+
     <FaqList :title="t.faq.title" :list="t.faq.list" />
+    <RelatedPages :links="t.related" :guides="t.guides" />
     <PageEnquiry v-bind="t.form" kind="demo" category="play_area" solution="play-areas" />
   </div>
 </template>

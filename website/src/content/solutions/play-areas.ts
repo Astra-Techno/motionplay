@@ -46,7 +46,7 @@ export const playAreas: Local<PlayAreasText> = {
         ['Pay per play', 'at your own price, paid at your counter'],
         ['2 to 3 minutes', 'for a turn with the change of players'],
         ['1 attendant', 'beside it whenever it is open'],
-        ['6 experiences', 'changed with the remote control'],
+        ['{Games} games', 'changed with the remote control'],
       ],
     },
     hour: {
@@ -63,7 +63,7 @@ export const playAreas: Local<PlayAreasText> = {
       go: 'Calculate with your own prices',
     },
     games: {
-      title: 'Three that sell in short turns',
+      title: 'Three games with short turns',
       of: [
         {
           id: 'skybound',
@@ -125,12 +125,112 @@ export const playAreas: Local<PlayAreasText> = {
         ['Birthday add-on', 'A choice of games and a running order for the host, on your station.'],
       ],
     },
+    needs: {
+      title: 'What a play area or gaming zone has to solve',
+      list: [
+        [
+          'Regular guests know every machine',
+          'One station holds {games} games. You change what is on without buying the next machine.',
+        ],
+        [
+          'Brothers, sisters and parents want different things',
+          'Running for the quick ones, cricket for the grown-ups, dance and painting for those who do not like points.',
+        ],
+        [
+          'Repairs close an attraction for weeks',
+          'The parts are a TV, a phone and a stand. An electronics shop in your town can replace each of them.',
+        ],
+        [
+          'Nobody knows beforehand whether it pays',
+          'Begin with one station for a few days and count the paid rounds before you buy.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'dance-twin',
+        text: 'Forty seconds of dancing with a character that copies every move. No points to lose.',
+      },
+      {
+        id: 'brain-jump',
+        text: 'Learning rounds for ages three to ten, in Tamil and English.',
+      },
+      {
+        id: 'paint-your-world',
+        text: 'Painting with both hands, without a score. New, and so far tried only on computers.',
+      },
+      {
+        id: 'ring-rivals',
+        text: 'Boxing against four robots, in rounds of 45 seconds. New, and not yet tried with a camera on real devices.',
+      },
+      {
+        id: 'motion-warriors',
+        text: 'A cartoon fighting match against the computer. As new as Ring Rivals, and not yet tried on real devices either.',
+      },
+    ],
+    run: {
+      title: 'From setting up to closing time',
+      steps: [
+        [
+          'Installation',
+          'Fix the TV and the phone holder, mark the floor, install the app on both devices. In exhibition mode you choose once which games run and how many minutes a group gets.',
+        ],
+        [
+          'Opening',
+          'Dry the floor, check the light, play one round yourself. The phone stays on its charger.',
+        ],
+        [
+          'During the day',
+          'The attendant takes the money, calls the next player and keeps the floor clear. A phone that gets too warm is swapped for the spare.',
+        ],
+        [
+          'Closing',
+          'Note the rounds and minutes that the app has counted, charge both phones, switch off.',
+        ],
+      ],
+      limits: [
+        'One player at a time on each station.',
+        'Payment stays at your counter. The app has no coin box, no card reader and no booking.',
+        'We have tried the TV with a phone as the camera ourselves, but it has not yet run in public for many days in a row.',
+        'In dim or coloured light quick moves are missed.',
+        'The app is a preview. Charging for rounds needs our written agreement first.',
+      ],
+    },
+    related: [
+      ['/business/operator/', 'Run a paid station', 'Duties, staff, trial period and licence'],
+      ['/business/', 'Six business models compared', 'If you are still choosing one'],
+      ['/safety/', 'Safety guidelines', 'With a daily checklist for your staff'],
+      ['/solutions/events/', 'Motion games for events', 'The same set, taken to a party'],
+      [
+        '/faq/#business',
+        'Questions about the business',
+        'Turns in an hour, licence, where to see it',
+      ],
+    ],
+    guides: [
+      {
+        to: '/guides/start-a-motion-gaming-business/',
+        title: 'Start a motion gaming business',
+        line: 'Place, costs, permits and a trial before you buy',
+      },
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'Motion games at an event',
+        line: 'Turns in an hour, space, power, queue and staff',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'Camera games and children',
+        line: 'Ten questions to ask before they play',
+      },
+    ],
     faq: {
       title: 'What operators ask',
       list: [
         {
           q: 'What will a station earn?',
           a: 'That depends on your visitors, your price and your opening hours, so we publish no earnings figures. Work it out in the revenue calculator, then check your numbers in a trial weekend.',
+          link: { to: '/business/calculator/', text: 'Open the revenue calculator' },
         },
         {
           q: 'From what age can children play?',
@@ -156,7 +256,7 @@ export const playAreas: Local<PlayAreasText> = {
         ['சுற்றுக்குக் கட்டணம்', 'உங்கள் விலையில், உங்கள் கவுண்டரில்'],
         ['2 முதல் 3 நிமிடங்கள்', 'ஆள் மாறும் நேரத்தையும் சேர்த்து ஒருவருக்கு'],
         ['ஒரு பணியாளர்', 'திறந்திருக்கும் நேரம் முழுவதும் அருகில்'],
-        ['6 அனுபவங்கள்', 'ரிமோட் மூலம் மாற்றலாம்'],
+        ['{games} விளையாட்டுகள்', 'ரிமோட் மூலம் மாற்றலாம்'],
       ],
     },
     hour: {
@@ -232,12 +332,108 @@ export const playAreas: Local<PlayAreasText> = {
         ['பிறந்தநாள் சேர்க்கை', 'உங்கள் நிலையத்திலேயே, விளையாட்டுகளின் தேர்வும் நடத்துபவருக்கான வரிசையும்.'],
       ],
     },
+    needs: {
+      title: 'ஒரு கேமிங் ஸோன் அல்லது விளையாட்டு மையம் தீர்க்க வேண்டியவை',
+      list: [
+        [
+          'அடிக்கடி வருபவர்களுக்கு எல்லா இயந்திரங்களும் பழகிவிட்டன',
+          'ஒரே நிலையத்தில் {games} விளையாட்டுகள். அடுத்த இயந்திரத்தை வாங்காமலேயே விளையாட்டை மாற்றலாம்.',
+        ],
+        [
+          'பிள்ளைகளுக்கும் பெற்றோருக்கும் விருப்பங்கள் வேறு',
+          'வேகமானவர்களுக்கு ஓட்டம், பெரியவர்களுக்குக் கிரிக்கெட், புள்ளிகளை விரும்பாதவர்களுக்கு நடனமும் ஓவியமும்.',
+        ],
+        [
+          'பழுதானால் வாரக்கணக்கில் மூட வேண்டியுள்ளது',
+          'பாகங்கள்: ஒரு டிவி, ஒரு ஃபோன், ஒரு தாங்கி. எதையும் உங்கள் ஊர் மின்னணுக் கடையிலேயே மாற்றிக்கொள்ளலாம்.',
+        ],
+        [
+          'லாபம் தருமா என்பது முன்கூட்டியே தெரியாது',
+          'சில நாட்களுக்கு ஒரு நிலையத்துடன் தொடங்கி, வாங்கும் முன் கட்டணச் சுற்றுகளை எண்ணிப் பாருங்கள்.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'dance-twin',
+        text: 'ஒவ்வோர் அசைவையும் பின்பற்றும் கதாபாத்திரத்துடன் நாற்பது விநாடி நடனம். இழக்கப் புள்ளிகள் இல்லை.',
+      },
+      {
+        id: 'brain-jump',
+        text: 'மூன்று முதல் பத்து வயது வரையிலான கற்றல் சுற்றுகள்; தமிழிலும் ஆங்கிலத்திலும்.',
+      },
+      {
+        id: 'paint-your-world',
+        text: 'இரு கைகளாலும் ஓவியம்; புள்ளிகள் இல்லை. புதியது; இதுவரை கணினிகளில் மட்டுமே சோதித்துள்ளோம்.',
+      },
+      {
+        id: 'ring-rivals',
+        text: 'நான்கு ரோபோக்களுடன் குத்துச்சண்டை; 45 விநாடிச் சுற்றுகள். புதியது; உண்மையான சாதனங்களில் கேமராவுடன் இன்னும் சோதிக்கவில்லை.',
+      },
+      {
+        id: 'motion-warriors',
+        text: 'கணினிக்கு எதிரான கார்ட்டூன் சண்டை விளையாட்டு. Ring Rivals போலவே புதியது; இதையும் உண்மையான சாதனங்களில் இன்னும் சோதிக்கவில்லை.',
+      },
+    ],
+    run: {
+      title: 'நிறுவுவது முதல் மாலை மூடுவது வரை',
+      steps: [
+        [
+          'நிறுவுதல்',
+          'டிவியையும் ஃபோன் பிடிப்பையும் பொருத்தி, தரையைக் குறித்து, இரு சாதனங்களிலும் செயலியை நிறுவுங்கள். எந்த விளையாட்டுகள், ஒரு குழுவுக்கு எத்தனை நிமிடங்கள் என்பதைக் கண்காட்சி முறையில் ஒருமுறை தேர்ந்தெடுத்தால் போதும்.',
+        ],
+        [
+          'திறக்கும்போது',
+          'தரையை உலர்த்தி, வெளிச்சத்தைப் பார்த்து, நீங்களே ஒரு சுற்று விளையாடுங்கள். ஃபோன் சார்ஜரிலேயே இருக்கட்டும்.',
+        ],
+        [
+          'நாள் முழுவதும்',
+          'பணியாளர் கட்டணம் பெற்று, அடுத்தவரை அழைத்து, தரையைக் காலியாக வைத்திருப்பார். ஃபோன் அதிகம் சூடானால் மாற்று ஃபோனை வைக்கலாம்.',
+        ],
+        [
+          'மூடும்போது',
+          'செயலி எண்ணிய சுற்றுகளையும் நிமிடங்களையும் குறித்துக்கொண்டு, இரண்டு ஃபோன்களையும் சார்ஜ் செய்து, அணைத்துவிடுங்கள்.',
+        ],
+      ],
+      limits: [
+        'ஒவ்வொரு நிலையத்திலும் ஒரு நேரத்தில் ஒருவர் மட்டுமே.',
+        'கட்டணம் உங்கள் கவுண்டரில்தான். செயலியில் நாணயப் பெட்டியோ அட்டை வசதியோ முன்பதிவோ இல்லை.',
+        'ஃபோனைக் கேமராவாகக் கொண்ட டிவி அமைப்பை நாங்களே பயன்படுத்திப் பார்த்துள்ளோம்; ஆனால் பொது இடத்தில் பல நாட்கள் தொடர்ந்து இன்னும் இயக்கவில்லை.',
+        'மங்கிய அல்லது வண்ண வெளிச்சத்தில் வேகமான அசைவுகள் தவறவிடப்படும்.',
+        'செயலி ஒரு முன்னோட்டப் பதிப்பு. சுற்றுகளுக்குக் கட்டணம் வாங்க, எங்கள் எழுத்துப்பூர்வ சம்மதம் முதலில் தேவை.',
+      ],
+    },
+    related: [
+      ['/business/operator/', 'கட்டண நிலையம் நடத்த', 'பொறுப்புகள், பணியாளர், சோதனைக் காலம், உரிமம்'],
+      ['/business/', 'ஆறு வணிக மாதிரிகளின் ஒப்பீடு', 'எது பொருந்தும் என்று இன்னும் யோசிப்பவர்களுக்கு'],
+      ['/safety/', 'பாதுகாப்பு வழிகாட்டுதல்கள்', 'பணியாளர்களுக்கான தினசரிச் சரிபார்ப்புப் பட்டியலுடன்'],
+      ['/solutions/events/', 'நிகழ்ச்சிகளுக்கான அசைவு விளையாட்டுகள்', 'அதே தொகுப்பு, விழா நடக்கும் இடத்தில்'],
+      ['/faq/#business', 'தொழில் பற்றிய கேள்விகள்', 'ஒரு மணி நேரத்தில் எத்தனை பேர், உரிமம், எங்கே பார்ப்பது'],
+    ],
+    guides: [
+      {
+        to: '/guides/start-a-motion-gaming-business/',
+        title: 'அசைவு விளையாட்டுத் தொழில் தொடங்க',
+        line: 'இடம், செலவுகள், அனுமதிகள், வாங்கும் முன் ஒரு சோதனை',
+      },
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'நிகழ்ச்சியில் அசைவு விளையாட்டுகள்',
+        line: 'மணிக்கு எத்தனை பேர், இடம், மின்சாரம், வரிசை, பணியாளர்கள்',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'கேமரா விளையாட்டுகளும் குழந்தைகளும்',
+        line: 'விளையாடும் முன் கேட்க வேண்டிய பத்துக் கேள்விகள்',
+      },
+    ],
     faq: {
       title: 'மையங்கள் கேட்பவை',
       list: [
         {
           q: 'ஒரு நிலையம் எவ்வளவு சம்பாதிக்கும்?',
           a: 'அது உங்களிடம் வருபவர்கள், உங்கள் கட்டணம், திறந்திருக்கும் நேரம் ஆகியவற்றைப் பொறுத்தது; எனவே வருமானத் தொகைகளை நாங்கள் வெளியிடுவதில்லை. வருவாய்க் கணிப்பானில் கணக்கிட்டு, ஒரு சோதனை வார இறுதியில் உங்கள் எண்களைச் சரிபாருங்கள்.',
+          link: { to: '/business/calculator/', text: 'வருவாய்க் கணிப்பானைத் திறக்க' },
         },
         {
           q: 'எந்த வயதிலிருந்து குழந்தைகள் விளையாடலாம்?',

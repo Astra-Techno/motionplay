@@ -8,6 +8,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { download } from '../content/download';
+import { codeOf, codePath, size } from '../lib/appCode';
 import type { DeviceKind } from '../lib/device';
 import { tvTestPath } from '../nav';
 import { named, settings } from '../settings';
@@ -26,30 +27,6 @@ const qr = computed(
 const others = computed(() =>
   (Object.keys(t.value.smart.paths) as DeviceKind[]).filter((k) => k !== props.kind),
 );
-
-/**
- * A drawn placeholder where the QR code for the phone will stand. It is a pattern, not a code:
- * the caption says so, and the address beside it is the real way in. Deterministic, no library.
- */
-const cells = (() => {
-  const n = 21;
-  let seed = 0x6d6f7665; // "move"
-  const next = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const finder = (x: number, y: number) =>
-    (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
-  const inFinder = (x: number, y: number) => {
-    const fx = x >= n - 7 ? x - (n - 7) : x;
-    const fy = y >= n - 7 ? y - (n - 7) : y;
-    const edge = fx === 0 || fx === 6 || fy === 0 || fy === 6;
-    const core = fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4;
-    return edge || core;
-  };
-  return Array.from({ length: n * n }, (_, i) => {
-    const x = i % n;
-    const y = Math.floor(i / n);
-    return finder(x, y) ? inFinder(x, y) : next() > 0.52;
-  });
-})();
 </script>
 
 <template>
@@ -64,7 +41,7 @@ const cells = (() => {
       <p class="quiet">{{ named(path.text) }}</p>
       <a
         v-if="android && settings.download.url"
-        class="btn"
+        class="btn get"
         :href="settings.download.url"
         rel="noopener"
         data-testid="smart-download"
@@ -77,9 +54,9 @@ const cells = (() => {
         <li v-for="s in path.steps" :key="s">{{ named(s) }}</li>
       </ol>
       <div v-if="qr" class="qr-row">
-        <div class="qr" aria-hidden="true">
-          <span v-for="(on, i) in cells" :key="i" :class="{ on }" />
-        </div>
+        <svg class="qr" :viewBox="`-4 -4 ${size + 8} ${size + 8}`" role="img" :aria-label="codeOf">
+          <path :d="codePath" />
+        </svg>
         <p>
           {{ t.smart.qrCaption }}<br />
           <b class="address">{{ t.smart.typeIt }}</b>
@@ -146,18 +123,14 @@ const cells = (() => {
   flex-wrap: wrap;
   margin-top: 8px;
 }
-/* The placeholder pattern. White ground, as a real code would have, so its place is unmistakable. */
+/* Dark on white with an empty edge, as readers want it. */
 .qr {
-  display: grid;
-  grid-template-columns: repeat(21, 1fr);
+  flex: none;
   width: clamp(150px, 18vw, 210px);
   aspect-ratio: 1;
-  padding: 10px;
   background: #fff;
-  flex: none;
-}
-.qr span.on {
-  background: #090d17;
+  fill: #172033;
+  shape-rendering: crispedges;
 }
 .address {
   font: 600 clamp(26px, 3vw, 40px)/1.2 var(--head);

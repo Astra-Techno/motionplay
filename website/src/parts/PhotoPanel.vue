@@ -87,8 +87,8 @@ img {
   background: linear-gradient(
     0deg,
     var(--ink) 17%,
-    rgb(9 13 23 / 78%) 30%,
-    rgb(9 13 23 / 10%) 56%,
+    rgb(23 32 51 / 78%) 30%,
+    rgb(23 32 51 / 10%) 56%,
     transparent
   );
   content: '';
@@ -116,6 +116,16 @@ h3 {
 @media (max-width: 620px) {
   .photo {
     aspect-ratio: 4 / 3;
+  }
+  /* The words reach higher up the lower panel. */
+  .photo::after {
+    background: linear-gradient(
+      0deg,
+      var(--ink) 22%,
+      rgb(23 32 51 / 88%) 44%,
+      rgb(23 32 51 / 62%) 60%,
+      transparent 84%
+    );
   }
 }
 </style>

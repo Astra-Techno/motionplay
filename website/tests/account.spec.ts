@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page, type Request } from '@playwright/test';
 
+const site = `http://localhost:${process.env.SITE_PORT ?? 4190}`;
 type Plain = Record<string, unknown>;
 type Answer = readonly [status: number, body: Plain];
 interface Asked {
@@ -211,9 +212,9 @@ test.describe('while accounts are off', () => {
   test('the finished pages hold no way to sign in, before any script runs', async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
-    await page.goto('http://localhost:4190/');
+    await page.goto(site + '/');
     await expect(page.locator('a[href*="/account/"]')).toHaveCount(0);
-    await page.goto('http://localhost:4190/account/');
+    await page.goto(site + '/account/');
     await expect(page.locator('input')).toHaveCount(0);
     await expect(page.locator('main')).toContainText('without one');
     await context.close();
@@ -382,9 +383,9 @@ test.describe('signing in', () => {
     await serve(page);
     await page.goto('/ta/account/');
     const href = (await page.getByTestId('google').getAttribute('href'))!;
-    const to = new URL(href, 'http://localhost:4190');
-    expect(to.origin + to.pathname).toBe('http://localhost:4190/api/v1/auth/google/web');
-    expect(to.searchParams.get('return')).toBe('http://localhost:4190/ta/account/');
+    const to = new URL(href, site + '');
+    expect(to.origin + to.pathname).toBe(site + '/api/v1/auth/google/web');
+    expect(to.searchParams.get('return')).toBe(site + '/ta/account/');
     expect(to.searchParams.get('lang')).toBe('ta');
     expect(to.searchParams.get('install')).toMatch(/^[0-9a-f-]{36}$/);
     await page.unrouteAll();

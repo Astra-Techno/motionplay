@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** A screen that is run by leaning and raised hands, for places where nobody should touch it. */
 import { ref } from 'vue';
+import { track } from '../../analytics/base';
 import { filmOf, posterOf } from '../../experiences';
 import EndCall from '../../parts/EndCall.vue';
 import FilmView from '../../parts/FilmView.vue';
@@ -12,25 +13,20 @@ const MoveMode = later(() => import('../parts/MoveMode.vue'));
 
 const { t } = useSite();
 const playing = ref<{ moves: boolean } | null>(null);
+/** It has no end of its own, so none is counted. */
+function play(moves: boolean) {
+  playing.value = { moves };
+  track('demo_start', { demo: 'gestures' });
+}
 </script>
 
 <template>
   <div>
     <PageHero :title="t.gestures.title" :lead="t.gestures.lead">
-      <button
-        class="btn"
-        type="button"
-        data-testid="moves-start"
-        @click="playing = { moves: true }"
-      >
+      <button class="btn" type="button" data-testid="moves-start" @click="play(true)">
         {{ t.gestures.start }}
       </button>
-      <button
-        class="btn line"
-        type="button"
-        data-testid="moves-keys"
-        @click="playing = { moves: false }"
-      >
+      <button class="btn line" type="button" data-testid="moves-keys" @click="play(false)">
         {{ t.gestures.without }}
       </button>
     </PageHero>

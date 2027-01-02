@@ -1,0 +1,555 @@
+{
+  "about": "When each page came online and when its words last changed (India time). `words` is a mark of the text the dates belong to. Written by tools/seo/dates.mjs, read by tools/build.mjs for the site map and the structured data.",
+  "pages": {
+    "/about/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "1eb21b34f28b"
+    },
+    "/account/delete/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "8e56085d6ca3"
+    },
+    "/business/calculator/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "852b0d6aedaa"
+    },
+    "/business/distributor/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "bde004cba22a"
+    },
+    "/business/event-partner/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "26af85450a35"
+    },
+    "/business/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "6954b48a1471"
+    },
+    "/business/installation/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "79e2043f1914"
+    },
+    "/business/international/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "9c24c90399e0"
+    },
+    "/business/operator/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e399bb2b444e"
+    },
+    "/camera-privacy/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e532e677299c"
+    },
+    "/contact/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e2ab34a997f2"
+    },
+    "/demos/challenge/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "824e2cda3d0b"
+    },
+    "/demos/class/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "f44731485ad4"
+    },
+    "/demos/dance/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "d36337c01e9a"
+    },
+    "/demos/gestures/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "460b26de92ea"
+    },
+    "/demos/planner/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "546312445770"
+    },
+    "/demos/room/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "450cfe090d91"
+    },
+    "/download/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "7e6eb47d32ee"
+    },
+    "/experiences/brain-jump/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "255a66e86ecd"
+    },
+    "/experiences/cricket/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "0981ae1069b1"
+    },
+    "/experiences/dance-studio/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "5766c5b43eb1"
+    },
+    "/experiences/dance-twin/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "b8490209d95d"
+    },
+    "/experiences/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "2489a310a760"
+    },
+    "/experiences/motion-warriors/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "c9159e545010"
+    },
+    "/experiences/paint-your-world/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "271c3712b457"
+    },
+    "/experiences/ring-rivals/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "1973f8a7f197"
+    },
+    "/experiences/skybound/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "17b4939930b9"
+    },
+    "/experiences/wall-volley/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e444682bea5b"
+    },
+    "/faq/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "4419016fbb97"
+    },
+    "/guides/active-indoor-games-for-kids/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "a5eb91adf371"
+    },
+    "/guides/android-tv-motion-gaming-setup/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "ee43065a3154"
+    },
+    "/guides/camera-tracking-troubleshooting/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "b5fe2b69453b"
+    },
+    "/guides/how-to-play-motion-games-on-tv/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "a408e070bba5"
+    },
+    "/guides/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "02198b149b6d"
+    },
+    "/guides/kinect-and-nex-playground-alternatives/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "0a6620f1e29e"
+    },
+    "/guides/motion-gaming-for-events/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "759b1e774403"
+    },
+    "/guides/motion-gaming-hardware-requirements/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "3fa89dc95899"
+    },
+    "/guides/motion-gaming-privacy-and-safety/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "77f03a80472e"
+    },
+    "/guides/movement-based-learning/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "0317a8c2144e"
+    },
+    "/guides/start-a-motion-gaming-business/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "9e5751dd188a"
+    },
+    "/guides/use-your-phone-as-a-gaming-camera/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "a5b9788670db"
+    },
+    "/guides/what-is-motion-gaming/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "0dc7d3f59c58"
+    },
+    "/hardware/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "2835d2f44b29"
+    },
+    "/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "1c6303466593"
+    },
+    "/privacy/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "99f7e85114f7"
+    },
+    "/safety/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "6b09d25cc6f9"
+    },
+    "/solutions/corporate/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "dccc5a44b623"
+    },
+    "/solutions/events/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "03d446d7f6d2"
+    },
+    "/solutions/home/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "40234861d031"
+    },
+    "/solutions/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "94758cb6fe44"
+    },
+    "/solutions/malls/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "2486b652da66"
+    },
+    "/solutions/play-areas/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "7ee9d71fb80e"
+    },
+    "/solutions/schools/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "3e9458a7f223"
+    },
+    "/ta/about/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "9e5e49689b68"
+    },
+    "/ta/account/delete/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "afcb7c34d877"
+    },
+    "/ta/business/calculator/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "02c71a96d6d2"
+    },
+    "/ta/business/distributor/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "1354e3fd060b"
+    },
+    "/ta/business/event-partner/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "5b653a53b265"
+    },
+    "/ta/business/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "4de9a9179aee"
+    },
+    "/ta/business/installation/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "4f1b20eed11c"
+    },
+    "/ta/business/international/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "2405e293c6c8"
+    },
+    "/ta/business/operator/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "7b015e0c16f0"
+    },
+    "/ta/camera-privacy/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "d4e63293e96a"
+    },
+    "/ta/contact/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "8b7997b65088"
+    },
+    "/ta/demos/challenge/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "01dec666aaa4"
+    },
+    "/ta/demos/class/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "4ed25103508b"
+    },
+    "/ta/demos/dance/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "c1303ce4b0c1"
+    },
+    "/ta/demos/gestures/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "650c067aa4aa"
+    },
+    "/ta/demos/planner/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "160b71ec9248"
+    },
+    "/ta/demos/room/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "af2604937fe8"
+    },
+    "/ta/download/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "001fa4151495"
+    },
+    "/ta/experiences/brain-jump/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "b9a055dc2c77"
+    },
+    "/ta/experiences/cricket/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "68a3343fbb92"
+    },
+    "/ta/experiences/dance-studio/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "c79e7a62b9d7"
+    },
+    "/ta/experiences/dance-twin/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "9909a95eabf2"
+    },
+    "/ta/experiences/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "0de5ed2f330e"
+    },
+    "/ta/experiences/motion-warriors/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "7c7944624606"
+    },
+    "/ta/experiences/paint-your-world/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "136bf9e7c894"
+    },
+    "/ta/experiences/ring-rivals/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "6232335baa4f"
+    },
+    "/ta/experiences/skybound/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e196fa0f5c44"
+    },
+    "/ta/experiences/wall-volley/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "269aea8d660d"
+    },
+    "/ta/faq/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "8ac29b04617f"
+    },
+    "/ta/guides/active-indoor-games-for-kids/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "53da21aeed7f"
+    },
+    "/ta/guides/android-tv-motion-gaming-setup/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "de6c43052383"
+    },
+    "/ta/guides/camera-tracking-troubleshooting/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "6bbf3cc2205a"
+    },
+    "/ta/guides/how-to-play-motion-games-on-tv/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "266fcd2fdc79"
+    },
+    "/ta/guides/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "7562afcac093"
+    },
+    "/ta/guides/kinect-and-nex-playground-alternatives/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "f4a2018525da"
+    },
+    "/ta/guides/motion-gaming-for-events/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "9aa4a9909572"
+    },
+    "/ta/guides/motion-gaming-hardware-requirements/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "42c2ba6036dc"
+    },
+    "/ta/guides/motion-gaming-privacy-and-safety/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "3101f1697359"
+    },
+    "/ta/guides/movement-based-learning/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "11b0e6ff912a"
+    },
+    "/ta/guides/start-a-motion-gaming-business/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "fbbfdedbe5ff"
+    },
+    "/ta/guides/use-your-phone-as-a-gaming-camera/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "c5f8de68ad8a"
+    },
+    "/ta/guides/what-is-motion-gaming/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "41ef918dfd30"
+    },
+    "/ta/hardware/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "6a795453373f"
+    },
+    "/ta/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "a518b36ae5c0"
+    },
+    "/ta/privacy/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "3b1da6271c0c"
+    },
+    "/ta/safety/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "5356808bb64f"
+    },
+    "/ta/solutions/corporate/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "8d1018182322"
+    },
+    "/ta/solutions/events/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "67a484dcba6a"
+    },
+    "/ta/solutions/home/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "efad3b431c5e"
+    },
+    "/ta/solutions/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "31e74f163e89"
+    },
+    "/ta/solutions/malls/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "a1d515fd635f"
+    },
+    "/ta/solutions/play-areas/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "54605fa9cb1f"
+    },
+    "/ta/solutions/schools/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "105d2521c11c"
+    },
+    "/ta/technology/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "a49d0984fb67"
+    },
+    "/ta/terms/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "ead296f79d9e"
+    },
+    "/technology/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "25f941a1eb41"
+    },
+    "/terms/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "6000adc3066c"
+    }
+  }
+}

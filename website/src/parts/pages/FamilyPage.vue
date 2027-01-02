@@ -5,10 +5,14 @@ import { offerWords } from '../../content/solution';
 import { homeSolution } from '../../content/solutions/home';
 import { useSite } from '../../site';
 import FaqList from '../FaqList.vue';
+import AlsoGames from './AlsoGames.vue';
 import FactGrid from './FactGrid.vue';
 import GameFilm from './GameFilm.vue';
+import NeedList from './NeedList.vue';
 import OfferList from './OfferList.vue';
 import PageEnquiry from './PageEnquiry.vue';
+import RelatedPages from './RelatedPages.vue';
+import RunPart from './RunPart.vue';
 import SceneHero from './SceneHero.vue';
 
 const { ui, to, words } = useSite();
@@ -22,6 +26,7 @@ const o = words(offerWords);
       <RouterLink class="btn" :to="to('/download/')">{{ ui.menu.download }}</RouterLink>
       <a class="btn line" href="#enquiry">{{ t.form.title }}</a>
     </SceneHero>
+    <NeedList v-bind="t.needs" />
 
     <section class="sec on-white">
       <div class="wrap">
@@ -53,6 +58,7 @@ const o = words(offerWords);
             shape="4 / 3"
           />
         </div>
+        <AlsoGames :list="t.also" />
       </div>
     </section>
 
@@ -75,7 +81,10 @@ const o = words(offerWords);
       </div>
     </section>
 
+    <RunPart v-bind="t.run" />
+
     <FaqList :title="t.faq.title" :list="t.faq.list" />
+    <RelatedPages :links="t.related" :guides="t.guides" />
     <PageEnquiry v-bind="t.form" kind="contact" category="home" solution="home" />
   </div>
 </template>

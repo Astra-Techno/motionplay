@@ -10,7 +10,7 @@ const ways = ['demo', 'partnership', 'contact'] as const;
 </script>
 
 <template>
-  <section class="sec call">
+  <section class="sec on-cream call">
     <div class="wrap cols">
       <div class="c7 stack">
         <h2>{{ title }}</h2>
@@ -29,10 +29,6 @@ const ways = ['demo', 'partnership', 'contact'] as const;
 </template>
 
 <style scoped>
-.call {
-  background: var(--blue);
-  color: #fff;
-}
 .call p {
   font-size: clamp(18px, 1.45vw, 22px);
 }
@@ -45,12 +41,12 @@ a {
   align-items: center;
   justify-content: space-between;
   padding-block: 22px;
-  border-top: 1px solid rgb(255 255 255 / 45%);
+  border-top: 2px solid var(--text);
   font: 600 clamp(19px, 1.5vw, 24px) / 1.3 var(--head);
   text-decoration: none;
 }
 li:last-child a {
-  border-bottom: 1px solid rgb(255 255 255 / 45%);
+  border-bottom: 2px solid var(--text);
 }
 svg {
   flex: none;
@@ -62,8 +58,5 @@ svg {
 }
 a:hover svg {
   transform: translateX(6px);
-}
-.call :focus-visible {
-  outline-color: #fff;
 }
 </style>

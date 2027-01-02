@@ -9,7 +9,7 @@ export const camera: Local<LegalText> = {
       'The picture is read on the device itself, and only to find the position of the body.',
       'In ordinary play it is not stored, and it is never sent, not to the TV and not to us.',
       'No face is recognised and nobody is identified.',
-      'Photos, names and clips are kept only in party mode, in turns by name and in the dance studio. They stay on that device, and party photos can be switched off.',
+      'Photos, names, clips and paintings are kept only in party mode, in turns by name, in the dance studio and in the painting gallery. They stay on that device. Party photos are on from the start and can be switched off.',
     ],
     parts: [
       {
@@ -53,7 +53,7 @@ export const camera: Local<LegalText> = {
               ],
             ],
           },
-          'The software can see a second person in the picture. It uses this only to keep to the player who started and to ask others to step back.',
+          'The software can see a second person in the picture. It uses this only to try to stay with the player who started and to ask others to step back. Somebody standing close by can still take over.',
         ],
       },
       {
@@ -75,16 +75,20 @@ export const camera: Local<LegalText> = {
         id: 'in-the-app',
         title: 'What the app keeps on the device',
         text: [
-          'In ordinary play nothing of the picture is kept. The app stores settings and scores. Four functions can keep more:',
+          'In ordinary play nothing of the picture is kept. The app stores settings and scores. Five functions can keep more:',
           {
             rows: [
               [
                 'Party mode in Skybound',
-                'Keeps a small photo and a name beside each score, for the evening’s board. The photo can be switched off. When the game is opened or played again 12 hours or more after the last round, the board and its photos are cleared. They can also be cleared at any time in the settings.',
+                'Keeps a small photo and a name beside each score, for the evening’s board. The photos are on from the start; switch them off in the settings before the party if you do not want them. When the game is opened again 12 hours or more after the last round, the board and its photos are cleared. They can also be cleared at any time in the settings.',
               ],
               [
                 'Taking turns in Wall Volley',
-                'Keeps the names of the players and their best results for the evening, without photos.',
+                'Keeps the names of the players and their best results for the evening, without photos. If a name is given, the measurements of the body check are kept under it for 30 days, so that the same player can start sooner.',
+              ],
+              [
+                'Paint Your World',
+                'Keeps the paintings that are saved, and films of how they appeared, in a gallery of its own on the device: at most 100 pictures. For an event it also keeps the name and the logo that the operator has entered. It keeps no camera picture, and there is no gallery in exhibition mode.',
               ],
               [
                 'Dance Twin Studio',
@@ -175,7 +179,7 @@ export const camera: Local<LegalText> = {
       'படம் சாதனத்திலேயே கணிக்கப்படுகிறது; உடலின் நிலையை அறிவதற்கு மட்டுமே.',
       'வழக்கமான விளையாட்டில் அது சேமிக்கப்படுவதில்லை; டிவிக்கோ எங்களுக்கோ ஒருபோதும் அனுப்பப்படுவதில்லை.',
       'முகம் அடையாளம் காணப்படுவதில்லை; யாரும் யாரென்று கண்டறியப்படுவதில்லை.',
-      'படங்கள், பெயர்கள், வீடியோக்கள் ஆகியவை பார்ட்டி முறை, பெயர் வரிசையில் முறை மாற்றி விளையாடுதல், நடன ஸ்டுடியோ ஆகியவற்றில் மட்டுமே சேமிக்கப்படுகின்றன. அவை அந்தச் சாதனத்திலேயே இருக்கும்; பார்ட்டிப் படங்களை அணைத்து வைக்கலாம்.',
+      'படங்கள், பெயர்கள், வீடியோக்கள், ஓவியங்கள் ஆகியவை பார்ட்டி முறை, பெயர் வரிசையில் முறை மாற்றி விளையாடுதல், நடன ஸ்டுடியோ, ஓவியக் கேலரி ஆகியவற்றில் மட்டுமே சேமிக்கப்படுகின்றன. அவை அந்தச் சாதனத்திலேயே இருக்கும். பார்ட்டிப் படங்கள் தொடக்கத்திலிருந்தே இயங்கும்; அவற்றை அணைத்து வைக்கலாம்.',
     ],
     parts: [
       {
@@ -219,7 +223,7 @@ export const camera: Local<LegalText> = {
               ],
             ],
           },
-          'படத்தில் இரண்டாவது நபர் இருப்பதையும் மென்பொருள் அறிய முடியும். தொடங்கியவரையே பின்தொடரவும், மற்றவர்களை விலகி நிற்கச் சொல்லவும் மட்டுமே இது பயன்படுகிறது.',
+          'படத்தில் இரண்டாவது நபர் இருப்பதையும் மென்பொருள் அறிய முடியும். தொடங்கியவரையே பின்தொடர முயலவும், மற்றவர்களை விலகி நிற்கச் சொல்லவும் மட்டுமே இது பயன்படுகிறது. மிக அருகில் நிற்பவர் சில சமயம் விளையாட்டை எடுத்துக்கொள்ளக்கூடும்.',
         ],
       },
       {
@@ -241,16 +245,20 @@ export const camera: Local<LegalText> = {
         id: 'in-the-app',
         title: 'செயலி சாதனத்தில் சேமிப்பவை',
         text: [
-          'வழக்கமான விளையாட்டில் படத்திலிருந்து எதுவும் சேமிக்கப்படுவதில்லை. அமைப்புகளையும் புள்ளிகளையும் செயலி சேமிக்கிறது. நான்கு வசதிகள் இதைவிட அதிகமாகச் சேமிக்கலாம்:',
+          'வழக்கமான விளையாட்டில் படத்திலிருந்து எதுவும் சேமிக்கப்படுவதில்லை. அமைப்புகளையும் புள்ளிகளையும் செயலி சேமிக்கிறது. ஐந்து வசதிகள் இதைவிட அதிகமாகச் சேமிக்கலாம்:',
           {
             rows: [
               [
                 'Skybound: பார்ட்டி முறை (Party)',
-                'அன்றைய மாலைப் பட்டியலுக்காக, ஒவ்வொரு புள்ளிக்கும் அருகில் ஒரு சிறிய படத்தையும் பெயரையும் வைக்கிறது. படத்தை நிறுத்திவிடலாம். கடைசிச் சுற்றிலிருந்து 12 மணி நேரமோ அதற்கு மேலோ கழித்து விளையாட்டைத் திறக்கும்போதோ விளையாடும்போதோ, பட்டியலும் படங்களும் அழிக்கப்படும். அமைப்புகளில் எப்போது வேண்டுமானாலும் அழிக்கலாம்.',
+                'அன்றைய மாலைப் பட்டியலுக்காக, ஒவ்வொரு புள்ளிக்கும் அருகில் ஒரு சிறிய படத்தையும் பெயரையும் வைக்கிறது. படங்கள் தொடக்கத்திலிருந்தே இயங்கும்; வேண்டாம் என்றால் பார்ட்டிக்கு முன் அமைப்புகளில் நிறுத்திவிடலாம். கடைசிச் சுற்றிலிருந்து 12 மணி நேரமோ அதற்கு மேலோ கழித்து விளையாட்டை மீண்டும் திறக்கும்போது, பட்டியலும் படங்களும் அழிக்கப்படும். அமைப்புகளில் எப்போது வேண்டுமானாலும் அழிக்கலாம்.',
               ],
               [
                 'Wall Volley: முறை மாற்றி விளையாடுதல்',
-                'விளையாடுபவர்களின் பெயர்களையும் அவர்களின் சிறந்த முடிவுகளையும் அன்றைய மாலைக்கு மட்டும் வைத்திருக்கும்; படங்கள் இல்லை.',
+                'விளையாடுபவர்களின் பெயர்களையும் அவர்களின் சிறந்த முடிவுகளையும் அன்றைய மாலைக்கு மட்டும் வைத்திருக்கும்; படங்கள் இல்லை. பெயர் கொடுத்தால், அதே நபர் அடுத்த முறை விரைவாகத் தொடங்க, உடல் சரிபார்ப்பின் அளவுகள் அந்தப் பெயரில் 30 நாட்கள் வைக்கப்படும்.',
+              ],
+              [
+                'Paint Your World',
+                'சேமித்த ஓவியங்களையும், அவை உருவான விதத்தைக் காட்டும் வீடியோக்களையும் சாதனத்தில் உள்ள தன் கேலரியில் வைத்திருக்கும்: அதிகபட்சம் 100 படங்கள். நிகழ்ச்சிக்காக நிலையம் நடத்துபவர் உள்ளிட்ட பெயரையும் லோகோவையும் வைத்திருக்கும். கேமராப் படம் எதையும் வைப்பதில்லை; கண்காட்சி முறையில் கேலரி இல்லை.',
               ],
               [
                 'Dance Twin Studio',

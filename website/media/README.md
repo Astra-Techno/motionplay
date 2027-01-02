@@ -18,6 +18,8 @@ place (`FilmView.vue`, `begin`); only `hero` begins at its first picture, which 
 | File | What | Shows |
 | --- | --- | --- |
 | `skybound`, `cricket`, `wall-volley`, `brain-jump`, `dance-twin` | game | the five games being played |
+| `ring-rivals`, `ring-rivals-duck`, `ring-rivals-power` | game | Ring Rivals against the robot Volt: a program pressed the keys (`film.mjs`). Nobody stood in front of a camera |
+| `motion-warriors`, `motion-warriors-dodge`, `motion-warriors-plasma` | game | Motion Warriors: Agni against Cyber in the Ancient Temple, both there from the start. A program gave the moves; the guard went as a made-up player's body points through the game's own recognition. A cut of the game's picture, a quarter larger, without its bars and words. Nobody stood in front of a camera. The game's `cover.jpg` is an invented picture and is used nowhere here |
 | `dance-studio` | mixed | Dance Twin's Studio, a mode inside Dance Twin: the real game screen; the dancer in front of its camera is rendered |
 | `paint-…` | game | Paint Your World: the real game, painted by a simulated player (no person in front of a camera), said beside every film. `scripts/paint_world/film.mjs … site` makes the films and their posters; the pond, sea, rain and tools are pictures from its tests |
 | `tracking` | mixed | a rendered player; the points and lines are what the games' own tracker found in these pictures |
@@ -29,9 +31,14 @@ place (`FilmView.vue`, `begin`); only `hero` begins at its first picture, which 
 | `business` | render | a gaming corner with someone who runs it |
 | `play-…` (one for each experience) | render | somebody playing, from close behind, in an invented room; the screen shows the real game at that moment; for the experience gallery |
 | `live` | render | a grown-up moving in front of an ordinary laptop, the real Dance Twin on its screen in the same pose; for the live demonstration |
-| `share`, `share-…` | render | cuts of the pictures above, for link previews |
+| `share`, `share-…` | render | cuts of the pictures above, for link previews of a page that has none in `share/` |
+| `share/<page>-<en or ta>.jpg` | as its picture | what chats show for each page, made by `tools/media/share.mjs` out of the pictures here, the logo and the page's own title. Rendered rooms and people are called "Concept picture" in it. `share/made.json` holds what each was made from |
 | `logo.svg`, `logo-dark.svg` | drawn | the owner's logo: a ribbon folded into an N, with the name |
 | `logo-mark.svg`, `logo-mark-dark.svg`, `favicon.svg`, `favicon-32.png`, `icon-180.png`, `icon-512.png` | drawn | the ribbon without the name; the favicons are flat, so that they stay clear when small |
+
+**The pictures for link previews** follow the titles of the pages. After a change of a title or of a picture, from `website/`:
+`npm run build && node tools/media/share.mjs && npm run build`. Only what has changed is made again. Which picture belongs
+to which page, and shorter words for a long title, stand at the top of that script.
 
 ## To replace one
 
@@ -57,4 +64,4 @@ For the Website part of `THIRD_PARTY_NOTICES.md`:
   photographs are used.
 
 Dance Twin's Studio is a mode inside Dance Twin (`StudioPanel.vue`, `studio.ts`), not a game of its
-own: there are five games.
+own. The list of games is `../src/catalogue.ts`.

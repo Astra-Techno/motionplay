@@ -1,7 +1,11 @@
 <script setup lang="ts">
 /** Questions and answers; they open without script. */
-import { named } from '../settings';
-defineProps<{ title: string; list: readonly { q: string; a: string }[] }>();
+import { RouterLink } from 'vue-router';
+import type { Asked } from '../content/faq';
+import { useSite } from '../site';
+
+defineProps<{ title: string; list: readonly Asked[] }>();
+const { to, say } = useSite();
 </script>
 
 <template>
@@ -11,10 +15,16 @@ defineProps<{ title: string; list: readonly { q: string; a: string }[] }>();
       <div class="end7 all">
         <details v-for="i in list" :key="i.q">
           <summary>
-            {{ named(i.q) }}
+            {{ say(i.q) }}
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16" /></svg>
           </summary>
-          <p>{{ named(i.a) }}</p>
+          <div class="answer">
+            <p>{{ say(i.a) }}</p>
+            <p v-if="i.more">{{ say(i.more) }}</p>
+            <RouterLink v-if="i.link" class="link" :to="to(i.link.to)">{{
+              say(i.link.text)
+            }}</RouterLink>
+          </div>
         </details>
       </div>
     </div>
@@ -60,7 +70,10 @@ svg {
 [open] svg {
   transform: rotate(45deg);
 }
-p {
+.answer {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
   padding: 0 48px 26px 0;
 }
 </style>

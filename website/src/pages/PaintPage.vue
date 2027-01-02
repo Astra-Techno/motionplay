@@ -1,20 +1,24 @@
 <script setup lang="ts">
-/** Paint Your World: in testing, so it has a page of its own beside the six experiences. */
+/** Paint Your World: a page built for its five ways to paint; facts and questions as on every game page. */
 import { RouterLink } from 'vue-router';
-import coverUrl from '@games/paint-your-world/cover.jpg';
+import { factWords, gameFacts } from '../content/game-facts';
 import { paint, paintFilms, paintPlaces } from '../content/paint';
+import { posterOf } from '../experiences';
 import { film, picture } from '../media';
 import { solutionPath } from '../nav';
 import FilmView from '../parts/FilmView.vue';
+import GameFacts from '../parts/GameFacts.vue';
+import GameMore from '../parts/GameMore.vue';
 import PicView from '../parts/PicView.vue';
 import QuickEnquiry from '../parts/QuickEnquiry.vue';
-import SpecList from '../parts/SpecList.vue';
 import { useSite } from '../site';
 
 const { ui, to, words } = useSite();
 const t = words(paint);
+const g = words(gameFacts);
+const f = words(factWords);
 const scenes = ['paint-pond', 'paint-sea', 'paint-rain'];
-const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
+const poster = (name: string) => picture(name, 1280) ?? posterOf('paint-your-world');
 </script>
 
 <template>
@@ -31,20 +35,21 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
       <div class="shade"></div>
       <div class="wrap says">
         <h1>{{ t.name }}</h1>
-        <div class="stack">
-          <p class="lead">{{ t.line }}</p>
-          <a class="btn" href="#enquiry">{{ t.ask }}</a>
-        </div>
+        <p class="lead">{{ t.line }}</p>
       </div>
     </section>
     <section class="under">
       <div class="wrap">
-        <p class="small">{{ t.simulated }}</p>
-        <dl class="facts">
-          <div class="status">
-            <dt>{{ t.status.name }}</dt>
-            <dd>{{ t.status.text }}</dd>
+        <div class="cols direct">
+          <p class="c7 answer">{{ g['paint-your-world'].answer }}</p>
+          <div class="end4 stack ways">
+            <RouterLink class="btn" :to="to('/download/')" data-testid="play-free">{{
+              f.play
+            }}</RouterLink>
+            <a class="link" href="#enquiry">{{ t.ask }}</a>
           </div>
+        </div>
+        <dl class="facts">
           <div v-for="[name, text] in t.facts" :key="name">
             <dt>{{ name }}</dt>
             <dd>{{ text }}</dd>
@@ -145,15 +150,7 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
       </div>
     </section>
 
-    <section class="sec on-light">
-      <div class="wrap cols">
-        <div class="c5 stack">
-          <h2 v-reveal>{{ t.place.title }}</h2>
-          <p class="quiet">{{ t.place.lead }}</p>
-        </div>
-        <SpecList class="end7" :rows="t.place.rows" />
-      </div>
-    </section>
+    <GameFacts id="paint-your-world" />
 
     <section class="sec">
       <div class="wrap">
@@ -191,6 +188,8 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
       </div>
     </section>
 
+    <GameMore id="paint-your-world" />
+
     <QuickEnquiry :title="t.end.title" :lead="t.end.lead" kind="demo" :message="t.end.message" />
   </div>
 </template>
@@ -208,8 +207,8 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(0deg, rgb(9 13 23 / 92%), rgb(9 13 23 / 58%) 26%, transparent 56%),
-    linear-gradient(180deg, rgb(9 13 23 / 88%) var(--bar), transparent calc(var(--bar) * 2.4));
+    linear-gradient(0deg, rgb(23 32 51 / 92%), rgb(23 32 51 / 58%) 26%, transparent 56%),
+    linear-gradient(180deg, rgb(23 32 51 / 88%) var(--bar), transparent calc(var(--bar) * 2.4));
   pointer-events: none;
 }
 .says {
@@ -224,13 +223,18 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   color: #e4eaf3;
 }
 .under {
-  padding-block: 18px clamp(36px, 4vw, 64px);
+  padding-block: clamp(28px, 3vw, 48px) clamp(36px, 4vw, 64px);
+}
+.answer {
+  max-width: 46em;
+  font-size: clamp(19px, 1.6vw, 25px);
+  line-height: 1.5;
 }
 .facts {
   display: grid;
-  grid-template-columns: minmax(0, 2.1fr) repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 22px clamp(20px, 2.6vw, 48px);
-  margin-top: clamp(24px, 3vw, 44px);
+  margin-top: clamp(28px, 3.4vw, 56px);
 }
 .facts dt {
   margin-bottom: 6px;
@@ -239,14 +243,6 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
 }
 .facts dd {
   font: 600 clamp(18px, 1.4vw, 22px) / 1.32 var(--head);
-}
-.facts .status dt {
-  color: #fff;
-  font: 600 clamp(18px, 1.4vw, 22px) / 1.32 var(--head);
-}
-.facts .status dd {
-  color: var(--mute);
-  font: inherit;
 }
 .low {
   align-self: end;
@@ -365,14 +361,6 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   text-underline-offset: 9px;
 }
 
-@media (max-width: 1100px) {
-  .facts {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .facts .status {
-    grid-column: 1 / -1;
-  }
-}
 @media (max-width: 1000px) {
   .modes li:first-child,
   .event {

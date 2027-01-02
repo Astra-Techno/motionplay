@@ -4,17 +4,19 @@
  * decide, then plans and parts side by side for the person who installs. Prices only on request.
  */
 import { computed, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { configIds, hardware, plans, type ConfigId } from '../content/hardware';
 import { home } from '../content/home';
 import FloorPlan from '../parts/FloorPlan.vue';
 import FloorScale from '../parts/pages/FloorScale.vue';
 import PageEnquiry from '../parts/pages/PageEnquiry.vue';
+import RelatedPages from '../parts/pages/RelatedPages.vue';
 import PicView from '../parts/PicView.vue';
 import SpecList from '../parts/SpecList.vue';
 import { named, settings } from '../settings';
 import { useSite } from '../site';
 
-const { words } = useSite();
+const { to, words } = useSite();
 const t = words(hardware);
 const h = words(home);
 const asked = ref<ConfigId>();
@@ -62,6 +64,10 @@ const print = () => window.print();
           <h1>{{ t.hero.title }}</h1>
           <p class="lead">{{ t.hero.lead }}</p>
           <a class="btn" href="#enquiry">{{ t.hero.go }}</a>
+          <p class="small">
+            {{ t.hero.home }}{{ ' '
+            }}<RouterLink class="link" :to="to('/solutions/home/')">{{ t.hero.homeGo }}</RouterLink>
+          </p>
         </div>
         <div class="end6 floors">
           <a v-for="id in configIds" :key="id" :href="`#${id}`" :style="{ flex: plans[id].wide }">
@@ -163,6 +169,7 @@ const print = () => window.print();
       </div>
     </section>
 
+    <RelatedPages :links="t.related" />
     <PageEnquiry :title="t.form.title" :lead="t.form.lead" kind="quote" :setup="asked" />
   </div>
 </template>
@@ -278,9 +285,10 @@ const print = () => window.print();
   bottom: 18px;
   left: var(--gap);
   z-index: 1;
-  padding: 0;
+  margin-left: -8px;
+  padding: 3px 8px;
+  background: rgb(10 16 28 / 66%);
   color: #e2e8f0;
-  text-shadow: 0 0 8px var(--ink);
 }
 @media (min-width: 1101px) {
   .station .pic :deep(img),
@@ -370,7 +378,7 @@ const print = () => window.print();
   .mega .pic::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(0deg, #0a101c 2%, rgb(9 13 23 / 72%) 16%, transparent 40%);
+    background: linear-gradient(0deg, #0a101c 2%, rgb(23 32 51 / 72%) 16%, transparent 40%);
     content: '';
   }
   .mega .says {
@@ -411,6 +419,7 @@ const print = () => window.print();
   }
   .pic :deep(figcaption) {
     top: 14px;
+    max-width: calc(100% - 2 * var(--gap) + 8px);
     bottom: auto;
     color: #cbd5e1;
   }

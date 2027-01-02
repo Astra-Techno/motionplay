@@ -7,9 +7,10 @@ test('gestures: with the keyboard', async ({ page }) => {
   await page.goto('/demos/gestures/');
   await page.getByTestId('moves-keys').click();
   const mode = page.getByTestId('move-mode');
-  await expect(mode).toContainText('1 / 6');
+  // As many as there are games with a film of their own.
+  await expect(mode).toContainText(/1 \/ \d/);
   await page.keyboard.press('ArrowRight');
-  await expect(mode).toContainText('2 / 6');
+  await expect(mode).toContainText(/2 \/ \d/);
   await page.keyboard.press('Escape');
   await expect(mode).toHaveCount(0);
 });
@@ -77,7 +78,7 @@ test('camera: refused, or none there, is said plainly and leaves a way on', asyn
     const help = page.getByTestId('camera-help');
     await expect(help).toHaveAttribute('data-trouble', trouble);
     await help.getByTestId('without').click();
-    await expect(page.getByTestId('move-mode')).toContainText('1 / 6');
+    await expect(page.getByTestId('move-mode')).toContainText(/1 \/ \d/);
     await page.close();
   }
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Thirty seconds that are the same for everybody, and the ten best of the week. */
 import { computed, nextTick, onMounted, ref } from 'vue';
+import { track } from '../../analytics/base';
 import {
   enter,
   EntryError,
@@ -47,11 +48,13 @@ function play(moves: boolean) {
   now.value = Date.now(); // the page may have been open since last week
   result.value = null;
   playing.value = { moves };
+  track('demo_start', { demo: 'challenge' });
 }
 async function done(round: Promise<Round>) {
   playing.value = null;
   fault.value = null;
   state.value = 'write';
+  track('demo_complete', { demo: 'challenge' });
   result.value = await round;
   void load(result.value.how);
   await nextTick();

@@ -56,7 +56,7 @@ export const corporate: Local<CorporateText> = {
         ['One hour', 'for twenty colleagues, one turn each'],
         ['No kit', 'nobody changes clothes or prepares'],
         ['Its own network', 'and no software on company computers'],
-        ['Nothing stored', 'of the camera picture'],
+        ['Nothing stored', 'of the camera picture in ordinary play'],
       ],
     },
     formats: {
@@ -155,6 +155,82 @@ export const corporate: Local<CorporateText> = {
         ['Recreation room', 'A TV station that stays, with a licence for your own staff.'],
       ],
     },
+    needs: {
+      title: 'Why office games are hard to organise',
+      list: [
+        [
+          'The office has no sports hall',
+          'With a TV, 3 by 3 metres of a canteen, a lobby or a large meeting room are enough.',
+        ],
+        [
+          'One person in HR has to do everything',
+          'An operator brings the set and runs it. You name the teams and the times.',
+        ],
+        [
+          'People work in shifts or at several offices',
+          'The rounds can be spread over days and places. Your host notes the results, because sets do not share a scoreboard.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'wall-volley',
+        text: 'The team game from above: two minutes for a turn, three rounds for each team.',
+      },
+      {
+        id: 'skybound',
+        text: 'An adventure run of sixty seconds with names and a top ten, for the break or the booth.',
+      },
+      {
+        id: 'ring-rivals',
+        text: 'Boxing against robots. Nobody hits a colleague. New, and not yet tried with a camera on real devices.',
+      },
+    ],
+    run: {
+      title: 'Before the day, on the day, and every day',
+      steps: [
+        [
+          'Before',
+          'We look at photos of the room with you: floor, light, sockets, and the way in.',
+        ],
+        [
+          'Set-up',
+          'The set is in place before the first team comes. Nothing is installed on your computers.',
+        ],
+        [
+          'On the day',
+          'Turns follow your timetable. Plan two to three minutes for each, with the change of players.',
+        ],
+        [
+          'In a recreation room',
+          'One of your people switches it on, looks at the floor in the morning and keeps the phone charged.',
+        ],
+      ],
+      limits: [
+        'We have no references from companies yet and would rather show you the set itself.',
+        'We have tried a TV with a phone as the camera on real devices. Projection is designed for, not yet verified by us.',
+        'The app is a preview, and its menus are in English.',
+        'Use at a company event and in a recreation room is agreed in writing first.',
+      ],
+    },
+    related: [
+      ['/hardware/', 'Screens and floor plans', 'To see what fits into your room'],
+      [
+        '/solutions/events/',
+        'Motion games for events',
+        'Company evenings, launches and exhibitions',
+      ],
+      ['/camera-privacy/', 'How the camera is used', 'For your data protection officer'],
+      ['/safety/', 'Safety guidelines', 'For whoever is responsible on the day'],
+      ['/faq/', 'Questions and answers', 'About the games, devices and licence'],
+    ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'Motion games at an event',
+        line: 'Turns in an hour, space, power, queue and staff',
+      },
+    ],
     faq: {
       title: 'What companies ask',
       list: [
@@ -186,7 +262,7 @@ export const corporate: Local<CorporateText> = {
         ['ஒரு மணி நேரம்', 'இருபது பேருக்கு, ஆளுக்கு ஒரு சுற்று'],
         ['தனி உடை வேண்டாம்', 'தயாரிப்பும் தேவையில்லை'],
         ['தனி நெட்வொர்க்', 'நிறுவனக் கணினிகளில் மென்பொருள் இல்லை'],
-        ['சேமிப்பு இல்லை', 'கேமராப் படம் எங்கும் வைக்கப்படுவதில்லை'],
+        ['சேமிப்பு இல்லை', 'வழக்கமான விளையாட்டில் கேமராப் படம் வைக்கப்படுவதில்லை'],
       ],
     },
     formats: {
@@ -282,6 +358,82 @@ export const corporate: Local<CorporateText> = {
         ['ஓய்வறை நிலையம்', 'நிரந்தர டிவி நிலையம்; உங்கள் ஊழியர்களின் பயன்பாட்டிற்கான உரிமத்துடன்.'],
       ],
     },
+    needs: {
+      title: 'அலுவலக விளையாட்டுகளை ஏற்பாடு செய்வது ஏன் கடினம்',
+      list: [
+        [
+          'அலுவலகத்தில் விளையாட்டு அரங்கம் இல்லை',
+          'டிவியுடன், உணவகத்திலோ முகப்பிலோ பெரிய கூட்ட அறையிலோ 3 x 3 மீட்டர் போதும்.',
+        ],
+        [
+          'மனிதவளத் துறையில் ஒருவரே எல்லாவற்றையும் செய்ய வேண்டியுள்ளது',
+          'ஆபரேட்டர் தொகுப்பைக் கொண்டு வந்து இயக்குவார். அணிகளையும் நேரத்தையும் நீங்கள் சொன்னால் போதும்.',
+        ],
+        [
+          'ஷிஃப்ட் முறையில் அல்லது பல அலுவலகங்களில் வேலை',
+          'சுற்றுகளைப் பல நாட்களுக்கும் இடங்களுக்கும் பிரிக்கலாம். தொகுப்புகளுக்குப் பொதுவான புள்ளிப் பலகை இல்லாததால், முடிவுகளை உங்கள் தொகுப்பாளர் குறித்துக்கொள்வார்.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'wall-volley',
+        text: 'மேலே பார்த்த குழு விளையாட்டு: ஒருவருக்கு இரண்டு நிமிடங்கள், ஒவ்வோர் அணிக்கும் மூன்று சுற்றுகள்.',
+      },
+      {
+        id: 'skybound',
+        text: 'பெயர்களுடனும் சிறந்த பத்துப் பேரின் பட்டியலுடனும் அறுபது விநாடிச் சாகச ஓட்டம்; இடைவேளைக்கும் கண்காட்சி அரங்கிற்கும்.',
+      },
+      {
+        id: 'ring-rivals',
+        text: 'ரோபோக்களுடன் குத்துச்சண்டை; சக ஊழியர் யாருக்கும் அடி விழாது. புதியது; உண்மையான சாதனங்களில் கேமராவுடன் இன்னும் சோதிக்கவில்லை.',
+      },
+    ],
+    run: {
+      title: 'நிகழ்ச்சிக்கு முன், நிகழ்ச்சி நாளில், ஒவ்வொரு நாளும்',
+      steps: [
+        [
+          'முன்பு',
+          'அறையின் படங்களை உங்களுடன் பார்க்கிறோம்: தரை, வெளிச்சம், மின் இணைப்புகள், உள்ளே கொண்டு வரும் வழி.',
+        ],
+        [
+          'அமைத்தல்',
+          'முதல் அணி வரும் முன்பே தொகுப்பு தயாராக இருக்கும். உங்கள் கணினிகளில் எதுவும் நிறுவப்படாது.',
+        ],
+        [
+          'நிகழ்ச்சி நாளில்',
+          'உங்கள் கால அட்டவணைப்படி சுற்றுகள். ஆள் மாறும் நேரத்தையும் சேர்த்து ஒருவருக்கு இரண்டு முதல் மூன்று நிமிடங்கள் என்று திட்டமிடுங்கள்.',
+        ],
+        [
+          'ஓய்வறையில்',
+          'உங்கள் ஊழியர் ஒருவர் அதை இயக்கி, காலையில் தரையைப் பார்த்து, ஃபோனைச் சார்ஜ் செய்து வைப்பார்.',
+        ],
+      ],
+      limits: [
+        'முன்பு பயன்படுத்திய நிறுவனங்களின் பரிந்துரைகள் எங்களிடம் இன்னும் இல்லை; தொகுப்பையே நேரில் காட்ட விரும்புகிறோம்.',
+        'ஃபோனைக் கேமராவாகக் கொண்ட டிவியை உண்மையான சாதனங்களில் சோதித்துள்ளோம். புரொஜெக்டருக்கு ஏற்ப வடிவமைத்துள்ளோம்; இன்னும் உறுதி செய்யவில்லை.',
+        'செயலி ஒரு முன்னோட்டப் பதிப்பு; அதன் மெனுக்கள் ஆங்கிலத்தில் உள்ளன.',
+        'நிறுவன நிகழ்ச்சியிலும் ஓய்வறையிலும் பயன்படுத்துவது முதலில் எழுத்து வடிவில் ஒப்புக்கொள்ளப்படும்.',
+      ],
+    },
+    related: [
+      ['/hardware/', 'திரைகளும் தள வரைபடங்களும்', 'உங்கள் அறைக்கு எது பொருந்தும் என்று பார்க்க'],
+      [
+        '/solutions/events/',
+        'நிகழ்ச்சிகளுக்கான அசைவு விளையாட்டுகள்',
+        'நிறுவன விழாக்கள், அறிமுகங்கள், கண்காட்சிகள்',
+      ],
+      ['/camera-privacy/', 'கேமரா பயன்படுத்தப்படும் விதம்', 'தரவுப் பாதுகாப்புப் பொறுப்பாளருக்கு'],
+      ['/safety/', 'பாதுகாப்பு வழிகாட்டுதல்கள்', 'அன்று பொறுப்பில் இருப்பவருக்கு'],
+      ['/faq/', 'கேள்விகளும் பதில்களும்', 'விளையாட்டுகள், சாதனங்கள், உரிமம்'],
+    ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'நிகழ்ச்சியில் அசைவு விளையாட்டுகள்',
+        line: 'மணிக்கு எத்தனை பேர், இடம், மின்சாரம், வரிசை, பணியாளர்கள்',
+      },
+    ],
     faq: {
       title: 'நிறுவனங்கள் கேட்பவை',
       list: [

@@ -9,7 +9,7 @@ $fields = SettingsForm::fields($tab);
 </nav>
 
 <?php if ($tab === 'file'): ?>
-  <p>Most settings show on the website at once. The titles and descriptions that search engines read are written when the website is built.</p>
+  <p>Most settings show on the website at once. The name, the colours and the contact in the finished pages are written when the website is built. Titles and descriptions of single pages have a place of their own: <a href="?p=search">Search</a>.</p>
   <p>Download this file and give it to the next build: <code>node tools/build.mjs --settings settings.json</code></p>
   <p><a class="button" href="?p=settings-file"><?= View::icon('download') ?>Download settings.json</a></p>
 
