@@ -192,9 +192,13 @@ export class DiagnosticsCollector {
 }
 
 let open: (() => DiagnosticsExport) | null = null;
-/** The game page that is open answers for it. */
+let closed: DiagnosticsExport | null = null;
+/** The game page that is open answers for it, and leaves its numbers behind when it closes. */
 export function provideDiagnostics(give: (() => DiagnosticsExport) | null): void {
+  if (!give && open) closed = open();
   open = give;
 }
 /** The numbers of the game that is open, as JSON, for the studio's own desk; null with none. */
 export const exportDiagnostics = (): DiagnosticsExport | null => open?.() ?? null;
+/** The same, or those of the game that was open last: on a TV the desk takes the game's place. */
+export const lastDiagnostics = (): DiagnosticsExport | null => exportDiagnostics() ?? closed;

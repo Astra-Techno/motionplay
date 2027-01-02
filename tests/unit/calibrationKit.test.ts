@@ -31,6 +31,7 @@ import { resetPlayer } from '../../packages/game-kit/src/player/store';
 import {
   DiagnosticsCollector,
   exportDiagnostics,
+  lastDiagnostics,
   provideDiagnostics,
   type DiagnosticsSample,
 } from '../../packages/game-kit/src/diag/collector';
@@ -301,5 +302,7 @@ describe('the diagnostics', () => {
     });
     provideDiagnostics(null);
     expect(exportDiagnostics()).toBeNull();
+    // On a TV the desk opens in the game's place, and is where they are saved.
+    expect(lastDiagnostics()).toMatchObject({ game: 'g', seconds: 10 });
   });
 });

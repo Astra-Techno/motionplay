@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Is everything well, who did what, and copies of it all. */
 import { computed, ref, shallowRef, watch } from 'vue';
-import { exportDiagnostics } from '../diag/collector';
+import { lastDiagnostics } from '../diag/collector';
 import { dayOf } from '../exhibition/tally';
 import { chargesCsv, roundsCsv, sessionsCsv } from '../venue/csv';
 import { stationName } from '../venue/settings';
@@ -112,9 +112,13 @@ async function add(e: Event): Promise<void> {
   else say(w('Everything in this file was here already.'));
 }
 const live = (): void => {
-  const d = exportDiagnostics();
+  const d = lastDiagnostics();
   if (d) void keep('diagnostics.json', JSON.stringify(d, null, 2), 'application/json');
-  else say(w('The numbers of a game are there only while one is open in this window.'), true);
+  else
+    say(
+      w('Open a game in this window first: its numbers stay until the next game or a restart.'),
+      true,
+    );
 };
 </script>
 
