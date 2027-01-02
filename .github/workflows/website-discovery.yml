@@ -58,6 +58,8 @@ jobs:
           sudo apt-get install -y -qq apache2 libapache2-mod-php
           sudo mkdir -p /srv/site
           sudo cp -r website/dist-package/. /srv/site/
+          # The app itself comes from another build: a file with its name is enough here.
+          echo app | sudo tee /srv/site/public/movenwow.apk >/dev/null
           sudo chmod -R a+rX /srv/site
           printf '%s\n' '<VirtualHost *:80>' 'DocumentRoot /srv/site/public' '<Directory /srv/site/public>' \
             'AllowOverride All' 'Require all granted' '</Directory>' '</VirtualHost>' \

@@ -56,7 +56,9 @@ const cases = [
   ['/games/', {}, 301, '/experiences/'],
   ['/ta/games/skybound/', {}, 301, '/ta/experiences/skybound/'],
   // The app's address: the file for Android, the page for everybody else.
-  ['/app', { agent: tv }, [200, 404], undefined, 'apk'],
+  // Apache adds the missing slash to a folder before any rule is asked; the file comes one step later.
+  ['/app', { agent: tv }, 301, '/app/'],
+  ['/app/', { agent: tv }, 200, undefined, 'apk'],
   ['/app/', {}, 200],
   ['/app/?page=1', { agent: tv }, 200],
   // What is not there says so, and what is private stays shut.
@@ -84,7 +86,8 @@ for (const [path, how, status, to, kind] of cases) {
   const good =
     wants.includes(a.status) &&
     (to === undefined || leads === to) &&
-    (a.status !== 404 || kind || /\.(webp|json|php)$/.test(path) || a.text.includes('</html>'));
+    (kind !== 'apk' || /filename=MoveNWow\.apk/.test(a.head['content-disposition'] ?? '')) &&
+    (a.status !== 404 || /\.(webp|json|php)$/.test(path) || a.text.includes('</html>'));
   say(
     good,
     `${how.https === false ? 'http' : 'https'}://${how.name ?? site}${path}${how.agent ? ' (Android)' : ''}`,
