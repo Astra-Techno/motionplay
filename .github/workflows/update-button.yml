@@ -107,6 +107,8 @@ jobs:
     if: ${{ !cancelled() && needs.apps.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: write # its pictures
     env:
       # avdmanager and the emulator otherwise look for the device in two different folders here.
       ANDROID_USER_HOME: /home/runner/.android
@@ -146,7 +148,17 @@ jobs:
         if: always()
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          # When the emulator itself has gone, its own words say why.
+          tail -40 emulator.log || true
+          sudo dmesg | tail -15 || true
           timeout 30 adb logcat -d | grep -E ' (MotionPlay|AndroidRuntime|InstallStaging|InstallStart|PackageInstaller) *:' | tail -50 || true
+      - name: The pictures beside the two apps
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd shots && zip -q ../shots-android-${{ matrix.api }}.zip ./*.png)
+          gh release upload "$TAG" shots-android-${{ matrix.api }}.zip --clobber
       - uses: actions/upload-artifact@v5
         if: always()
         with:
