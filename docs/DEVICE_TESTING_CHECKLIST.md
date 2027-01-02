@@ -1,10 +1,12 @@
 # Device testing checklist
 
+> This list is for the **free** app. For a studio, a school or an event, and for everything new since January 2027, use the [checklist of the Commercial Edition](commercial-edition/DEVICE_TESTING_CHECKLIST.md): it also has the rules for tests with children and older adults.
+
 What only real devices can show. **Nothing here has been ticked.** Tick a line only after seeing it, and write the device and the build beside it (Settings, at the bottom).
 
-Install `motionplay-startuptn.apk` on the TV and on the phone. It goes over the MoveNWow that is there. To go back, install the main app over it.
+Install the newest app on the TV and on the phone: `movenwow.com/app` in the browser of each. It goes over the MoveNWow that is there.
 
-Before each part: Settings, **Tracking test numbers**, On. Note the numbers after 30 seconds of play, then switch it off again.
+Before each part: Settings, **Players**, **Tracking test numbers**, On. Note the numbers after 30 seconds of play, then switch it off again.
 
 | Number | Good | Look into it |
 | --- | --- | --- |
