@@ -300,8 +300,7 @@ export function createSounds(): Sounds {
     },
     setMuted(next): void {
       muted = next;
-      if (ctx && master)
-        master.gain.setTargetAtTime(muted ? 0 : level(), ctx.currentTime, 0.03);
+      if (ctx && master) master.gain.setTargetAtTime(muted ? 0 : level(), ctx.currentTime, 0.03);
       saveMuted(muted);
     },
     setHeld(next): void {

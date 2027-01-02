@@ -56,6 +56,8 @@ describe('the download of the app', () => {
     expect(workflow).toContain('gh release upload "$TAG" "$APK" motionplay-version.txt --clobber');
     // The same app to Android, or nothing would update.
     const gradle = readFileSync(path.join(root, 'android/app/build.gradle.kts'), 'utf8');
-    expect(gradle).toMatch(/applicationId =\s+if \(commercial\) "[a-z.]+" else "com\.astratechno\.motionplay"/);
+    expect(gradle).toMatch(
+      /applicationId =\s+if \(commercial\) "[a-z.]+" else "com\.astratechno\.motionplay"/,
+    );
   });
 });
