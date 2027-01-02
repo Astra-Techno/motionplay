@@ -41,6 +41,9 @@ public class UpdateNewsTest {
     private static final String SCRIPT_SIGNATURE =
             "MEUCIDB+p40oWzOcxTJWJJDvz4CpByFwSN4JhkhrDpLGsG+dAiEA/O437ltY+IvXAEqILivEYeOVc2wLTMyxp2i+oOmLhg4=";
 
+    private static final UpdateDownload.Allow GITHUB = url -> UpdateInfo.trusted(url,
+            "https://github.com/Astra-Techno/motionplay/releases/download/android-commercial-", "");
+
     private static byte[] utf8(String s) {
         return s.getBytes(StandardCharsets.UTF_8);
     }
@@ -49,7 +52,7 @@ public class UpdateNewsTest {
     public void theScriptsSignatureIsBelieved() throws Exception {
         byte[] signature = Base64.getDecoder().decode(SCRIPT_SIGNATURE);
         UpdateNews n = UpdateNews.read(utf8(FROM_SCRIPT), signature, "AAAA," + SCRIPT_KEY, APP,
-                "stable", 1_800_000_000L, 1);
+                "stable", 1_800_000_000L, 1, GITHUB);
         assertEquals(526_000, n.versionCode);
         assertEquals(1_798_785_600L, n.info.build);
         assertEquals(17, n.info.size);
@@ -57,13 +60,13 @@ public class UpdateNewsTest {
         assertEquals("github.com", n.url.getHost());
         // One byte more, and it is not what was signed.
         assertRefused("not signed by us", utf8(FROM_SCRIPT + "\n"), signature, SCRIPT_KEY, APP,
-                "stable", 1_800_000_000L, 1);
+                "stable", 1_800_000_000L, 1, GITHUB);
     }
 
     private static void assertRefused(String why, byte[] json, byte[] signature, String keys,
             String app, String channel, long now, long highest) {
         try {
-            UpdateNews.read(json, signature, keys, app, channel, now, highest);
+            UpdateNews.read(json, signature, keys, app, channel, now, highest, GITHUB);
             fail("believed, though " + why);
         } catch (UpdateNews.Refused e) {
             assertEquals(why, e.getMessage());
@@ -80,9 +83,9 @@ public class UpdateNewsTest {
                 + Base64.getEncoder().encodeToString(next.getPublic().getEncoded());
         long now = 1_800_000_000L;
         String good = FROM_SCRIPT;
-        assertNotNull(UpdateNews.read(utf8(good), sign(ours, good), keys, APP, "stable", now, 526_000));
+        assertNotNull(UpdateNews.read(utf8(good), sign(ours, good), keys, APP, "stable", now, 526_000, GITHUB));
         assertNotNull("the next key", UpdateNews.read(utf8(good), sign(next, good), keys, APP,
-                "stable", now, 1));
+                "stable", now, 1, GITHUB));
         KeyPair stranger = g.generateKeyPair();
         assertRefused("not signed by us", utf8(good), sign(stranger, good), keys, APP, "stable", now, 1);
         assertRefused("not signed by us", utf8(good), new byte[0], keys, APP, "stable", now, 1);

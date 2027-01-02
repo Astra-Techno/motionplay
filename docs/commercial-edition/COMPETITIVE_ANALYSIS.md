@@ -1,6 +1,6 @@
 # Competitive analysis
 
-Covers plan part 5. Searched on **2 January 2027**. Nothing of Nex's is used in MotionPlay. Numbers in brackets are the sources at the end.
+Covers plan part 5. Searched on **2 January 2027**. Nothing of Nex's is used in MoveNWow. Numbers in brackets are the sources at the end.
 
 ## Summary
 
@@ -10,7 +10,7 @@ Covers plan part 5. Searched on **2 January 2027**. Nothing of Nex's is used in 
 - **Delay: no clear customer complaint found**, only a help page [4].
 - **Not found:** two players being swapped in a game, or long waits whenever a game opens.
 - **India:** no sign of official sale. Nex's terms allow personal, non-commercial use only [10].
-- **MotionPlay has an answer to most points, but on computers with made-up players only.** The device check is pending. We claim nothing about being better.
+- **MoveNWow has an answer to most points, but on computers with made-up players only.** The device check is pending. We claim nothing about being better.
 
 ## What customers praise: the bar
 
@@ -22,7 +22,7 @@ Covers plan part 5. Searched on **2 January 2027**. Nothing of Nex's is used in 
 | No advertising, nothing to buy inside games; a safety certificate for children | [14, 16] |
 | Known characters, over 60 games, new ones all the time | [9, 15, 22] |
 
-MotionPlay has eight games, no certificate, no famous characters, and more parts to connect.
+MoveNWow has eight games, no certificate, no famous characters, and more parts to connect.
 
 ## Documented complaints about Nex Playground
 
@@ -69,7 +69,7 @@ These are asking prices. We found **no** rupee price for hiring a Kinect or Just
 
 ---
 
-## What MotionPlay does about each point today
+## What MoveNWow does about each point today
 
 From our own documents on the Commercial Edition branch. **Every row: tested on computers with made-up players only; device check pending.**
 

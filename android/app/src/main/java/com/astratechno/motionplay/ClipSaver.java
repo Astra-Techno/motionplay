@@ -21,8 +21,8 @@ import java.util.concurrent.Executors;
 
 /**
  * Keeps a clip the player recorded and asked to save: the page sends it in parts, and it goes into
- * the device's own gallery (Movies/MotionPlay). A picture goes the same way to Pictures/MotionPlay,
- * a table or a copy of the studio's desk to Download/MotionPlay.
+ * the device's own gallery (Movies/MoveNWow). A picture goes the same way to Pictures/MotionPlay,
+ * a table or a copy of the studio's desk to Download/MoveNWow.
  * Nothing is sent anywhere. A clip that is not finished leaves nothing behind.
  */
 final class ClipSaver {
@@ -30,7 +30,7 @@ final class ClipSaver {
         void send(String json);
     }
 
-    private static final String TAG = "MotionPlay";
+    private static final String TAG = "MoveNWow";
     static final long MOST_BYTES = 200L * 1024 * 1024;
 
     private final Context context;
@@ -128,7 +128,7 @@ final class ClipSaver {
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/MotionPlay");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/MoveNWow");
         v.put(MediaStore.MediaColumns.IS_PENDING, 1);
         Uri uri = r.insert(shelf.on(MediaStore.VOLUME_EXTERNAL_PRIMARY), v);
         if (uri == null) throw new IOException("the gallery refused");
@@ -142,7 +142,7 @@ final class ClipSaver {
         v.clear();
         v.put(MediaStore.MediaColumns.IS_PENDING, 0);
         r.update(uri, v, null, null);
-        return folder + "/MotionPlay";
+        return folder + "/MoveNWow";
     }
 
     private static void copy(InputStream in, OutputStream o) throws IOException {

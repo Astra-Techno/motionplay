@@ -66,6 +66,12 @@
   font: 800 clamp(1.5rem, 2.5vw, 3.2rem) / 1.1 var(--display);
   letter-spacing: -0.01em;
 }
+/* The logo with the name, a little higher than the letters it took the place of. */
+.brand img {
+  display: block;
+  width: auto;
+  height: 1.3em;
+}
 .tagline {
   margin: 0;
   font-size: var(--least);

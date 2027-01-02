@@ -1,6 +1,6 @@
 /**
  * Records the game's picture and its sound into a clip. The picture is drawn once more on a canvas
- * of the clip's own size, with the MotionPlay name in the corner. Nothing leaves the device: the
+ * of the clip's own size, with the MoveNWow name in the corner. Nothing leaves the device: the
  * clip is a file in memory until somebody saves it, and gone when it is thrown away.
  */
 import { BRAND } from '../brand';

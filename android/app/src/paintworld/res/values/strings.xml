@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Paint Your World's test app (`-PpaintWorld`): it sits beside MotionPlay instead of replacing it. -->
+<!-- Paint Your World's test app (`-PpaintWorld`): it sits beside MoveNWow instead of replacing it. -->
 <resources>
     <string name="app_name">Paint Your World (test)</string>
-    <!-- Its QR code opens the phone's usual MotionPlay as the camera: the phone needs nothing new. -->
+    <!-- Its QR code opens the phone's usual MoveNWow as the camera: the phone needs nothing new. -->
     <string name="camera_app_id">com.astratechno.motionplay.debug</string>
 </resources>

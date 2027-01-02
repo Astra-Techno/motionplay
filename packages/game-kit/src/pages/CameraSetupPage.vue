@@ -380,13 +380,13 @@ onBeforeUnmount(() => {
         <template v-if="showLocalHelp">
           <p class="local-help" data-testid="loopback-note">
             The address of this page works only on this computer, so a phone cannot open it. Open
-            MotionPlay here with the address that other devices use (it starts with https://), then
+            MoveNWow here with the address that other devices use (it starts with https://), then
             choose the phone again.
           </p>
           <details class="local-help">
             <summary>I do not know that address</summary>
             <p>
-              The person who set up MotionPlay on this computer has it. Until then you can play with
+              The person who set up MoveNWow on this computer has it. Until then you can play with
               this computer’s own camera.
             </p>
           </details>

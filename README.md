@@ -1,6 +1,6 @@
-# MotionPlay
+# MoveNWow
 
-MotionPlay is a home for motion gesture games.
+MoveNWow is a home for motion gesture games.
 
 ## Setup on a fresh copy
 
@@ -18,7 +18,7 @@ npm run build
 
 ## Play locally
 
-Run `npm run dev` and open [MotionPlay](http://localhost:5180/) or [Skybound setup](http://localhost:5180/play/setup?game=skybound&change=1). The dev server supports keyboard, webcam and same-computer pairing tests. To use a physical phone, open the game over [LAN HTTPS](docs/phone-camera.md#run-it-with-a-physical-phone) or on your hosted HTTPS site.
+Run `npm run dev` and open [MoveNWow](http://localhost:5180/) or [Skybound setup](http://localhost:5180/play/setup?game=skybound&change=1). The dev server supports keyboard, webcam and same-computer pairing tests. To use a physical phone, open the game over [LAN HTTPS](docs/phone-camera.md#run-it-with-a-physical-phone) or on your hosted HTTPS site.
 
 ## Android app
 

@@ -2,7 +2,7 @@
 
 What only real devices can show. **Nothing here has been ticked.** Tick a line only after seeing it, and write the device and the build beside it (Settings, at the bottom).
 
-Install `motionplay-startuptn.apk` on the TV and on the phone. It goes over the MotionPlay that is there. To go back, install the main app over it.
+Install `motionplay-startuptn.apk` on the TV and on the phone. It goes over the MoveNWow that is there. To go back, install the main app over it.
 
 Before each part: Settings, **Tracking test numbers**, On. Note the numbers after 30 seconds of play, then switch it off again.
 
@@ -54,7 +54,7 @@ Before each part: Settings, **Tracking test numbers**, On. Note the numbers afte
 
 ## 5. Dance Twin studio on the phone or tablet (10 minutes)
 
-- [ ] Only the twin, 15 seconds, our song: recorded, plays, saved, and found in the gallery under MotionPlay
+- [ ] Only the twin, 15 seconds, our song: recorded, plays, saved, and found in the gallery under MoveNWow
 - [ ] An own MP3; the sound of an own MP4
 - [ ] Me and the twin: ask everybody in the picture first. Person, twin and music are in the clip
 - [ ] The music stays in step until the end of a 60-second clip

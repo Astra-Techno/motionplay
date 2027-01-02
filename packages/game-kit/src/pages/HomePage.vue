@@ -38,6 +38,8 @@ import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
 import { desk } from '../venue/controller';
 import ShelfMark from './ShelfMark.vue';
+// A picture, not the drawing: lighter for the graphics of phones and TVs.
+import logo from '../../assets/brand/logo.webp';
 import { cameraWords, hw, shelfName } from './homeWords';
 import { useOffered } from './offered';
 
@@ -268,7 +270,9 @@ onBeforeUnmount(() => {
     <div class="menu-shade" aria-hidden="true" data-fit-ignore></div>
 
     <header class="top" data-row>
-      <h1 class="brand" data-testid="home-title">{{ title }}</h1>
+      <h1 class="brand" data-testid="home-title">
+        <img :src="logo" :alt="title" width="191" height="34" />
+      </h1>
       <p v-if="language === 'en'" class="tagline">{{ tagline }}</p>
       <div class="chips">
         <slot name="hands"><component :is="HandsSwitch" v-if="HandsSwitch" /></slot>

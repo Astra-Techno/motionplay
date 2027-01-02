@@ -23,7 +23,7 @@ onUnmounted(() => {
 <template>
   <main class="lab">
     <canvas ref="canvas" tabindex="0" aria-label="Third-person test arena"></canvas>
-    <header><a href="/">← MotionPlay</a><strong>01 &nbsp; / &nbsp; Daylight range</strong></header>
+    <header><a href="/">← MoveNWow</a><strong>01 &nbsp; / &nbsp; Daylight range</strong></header>
     <output>{{ status }}</output>
     <footer>
       <b>WASD</b> move · <b>Shift</b> sprint · <b>Space</b> jump · Click to look · Scroll to zoom ·

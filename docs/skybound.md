@@ -1,6 +1,6 @@
 # Skybound · The Sun Vault
 
-[Choose a camera or keyboard](http://localhost:5180/play/setup?game=skybound&change=1) or [play with the keyboard](http://localhost:5180/play/skybound?source=keyboard). Start MotionPlay with `npm run dev` from the repository root if the server is offline. For a separate phone and TV, open the setup route on the TV using the hosted HTTPS address. See [Phone camera](phone-camera.md).
+[Choose a camera or keyboard](http://localhost:5180/play/setup?game=skybound&change=1) or [play with the keyboard](http://localhost:5180/play/skybound?source=keyboard). Start MoveNWow with `npm run dev` from the repository root if the server is offline. For a separate phone and TV, open the setup route on the TV using the hosted HTTPS address. See [Phone camera](phone-camera.md).
 
 ## First run
 

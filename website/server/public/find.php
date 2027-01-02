@@ -15,6 +15,9 @@ if (PHP_VERSION_ID < 80200 || !extension_loaded('pdo_mysql') || !extension_loade
         . PHP_VERSION . '. Change it in the hosting panel, under PHP version or PHP extensions.');
 }
 
+// The public folder, for what looks at a file in it (app/AppVersion.php).
+define('SITE_PUBLIC', __DIR__);
+
 return (static function (): string {
     $own = __DIR__ . '/site-private-is-here.php';
     $places = [

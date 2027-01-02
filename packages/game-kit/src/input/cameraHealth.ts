@@ -80,7 +80,7 @@ export function describeProblem(problem: CameraProblem | null, phone: boolean): 
   const device = phone ? 'The phone' : 'This device';
   switch (problem) {
     case 'paused':
-      return 'MotionPlay is not open on the phone. Open it there again, and keep its screen on.';
+      return 'MoveNWow is not open on the phone. Open it there again, and keep its screen on.';
     case 'hot':
       return `${device} is hot and slows down. Let it cool a little: no charger, no sun, some air.`;
     case 'dark':

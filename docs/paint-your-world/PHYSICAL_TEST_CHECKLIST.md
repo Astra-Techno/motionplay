@@ -1,7 +1,7 @@
 # To be tested on real devices
 
 **Nothing here has been done yet.** Write the device, the build and the date beside a line when it is
-ticked. Install `motionplay-paint-your-world.apk`: it stands beside MotionPlay and replaces nothing.
+ticked. Install `motionplay-paint-your-world.apk`: it stands beside MoveNWow and replaces nothing.
 
 ## First look (10 minutes, phone and TV)
 
@@ -43,7 +43,7 @@ ticked. Install `motionplay-paint-your-world.apk`: it stands beside MotionPlay a
 
 ## Keeping
 
-- [ ] Picture saved: found in the phone's gallery (Pictures/MotionPlay)
+- [ ] Picture saved: found in the phone's gallery (Pictures/MoveNWow)
 - [ ] Film made and saved; plays in WhatsApp
 - [ ] Gallery: rename, watch it appear, delete
 

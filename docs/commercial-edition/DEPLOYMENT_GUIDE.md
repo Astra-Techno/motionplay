@@ -7,9 +7,9 @@ Nothing here has run on GitHub or on a device yet; the parts that are tested are
 
 | App | Id | Signed with | For |
 | --- | --- | --- | --- |
-| MotionPlay (free) | `com.astratechno.motionplay.debug` | the public test key | everybody, `android-latest` |
-| MotionPlay Commercial (test) | `com.astratechno.motionplay.commercial.debug` | the public test key | trying it, `android-commercial-test` |
-| MotionPlay Commercial | `com.astratechno.motionplay.commercial` | **your own key** | customers |
+| MoveNWow (free) | `com.astratechno.motionplay.debug` | the public test key | everybody, `android-latest` |
+| MoveNWow Commercial (test) | `com.astratechno.motionplay.commercial.debug` | the public test key | trying it, `android-commercial-test` |
+| MoveNWow Commercial | `com.astratechno.motionplay.commercial` | **your own key** | customers |
 
 The test app is built by `.github/workflows/commercial.yml` on every push to
 `feature/commercial-edition-v1-fp7utw`. Never give it to a customer: anybody can sign an app with the

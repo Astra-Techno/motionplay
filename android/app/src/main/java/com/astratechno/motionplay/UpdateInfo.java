@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Properties;
 
 /**
- * What the release page says about its app: the small text file that every build of main puts
+ * What the website says about its app: the small text file that every build of main puts
  * beside the APK (see .github/workflows/android.yml).
  *
  * `build` is the time the app was built, in seconds. Android's own versionCode stays 1 in every
@@ -17,8 +17,6 @@ import java.util.Properties;
 final class UpdateInfo {
     /** An app of ours is about 40 MB; anything far bigger is not our app. */
     static final long MOST_BYTES = 400L * 1024 * 1024;
-    private static final String HOST = "github.com";
-    private static final String FILES_HOST = ".githubusercontent.com";
 
     final long build;
     final long size;
@@ -55,13 +53,17 @@ final class UpdateInfo {
         return here > 0 && build > here;
     }
 
-    /** The release page and the store its files really come from; nothing else, and only https. */
-    static boolean trusted(URL url) {
+    /**
+     * Only the host of the page itself, and only https. `store`: for a test page that hands its files
+     * on to another host, the end of that host's name with the dot in front; empty in every real app.
+     */
+    static boolean trusted(URL url, String page, String store) {
         String host = url.getHost().toLowerCase(Locale.ROOT);
         return "https".equals(url.getProtocol())
                 && url.getUserInfo() == null
                 && (url.getPort() == -1 || url.getPort() == 443)
-                && (HOST.equals(host) || host.endsWith(FILES_HOST));
+                && (page.startsWith("https://" + host + "/")
+                        || (store.startsWith(".") && host.endsWith(store)));
     }
 
     private static long number(String v) {

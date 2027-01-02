@@ -50,4 +50,3 @@ content marketplace, more languages.
 
 WhatsApp number, e-mail, phone · hosting access and a mail account · lawyer · Tamil reader ·
 24 months for keeping enquiries, answering within one month
-· whether the app is renamed too (until then the download page says that it is still called MotionPlay).

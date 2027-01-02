@@ -73,7 +73,7 @@ export function cover(
   return [(picture.width - w) / 2, (picture.height - h) / 2, w, h];
 }
 
-/** motionplay-dance-2027-01-08-1605.mp4: no name, no place, only the time. */
+/** movenwow-dance-2027-01-08-1605.mp4: no name, no place, only the time. */
 export function clipName(label: string, at: Date, format: ClipFormat): string {
   const two = (n: number) => String(n).padStart(2, '0');
   const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;

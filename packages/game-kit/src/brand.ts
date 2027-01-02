@@ -4,10 +4,10 @@
  * the Android app (`android/`), which is built on its own.
  */
 export const BRAND = Object.freeze({
-  name: 'MotionPlay',
+  name: 'MoveNWow',
   /** In capitals, for boards and banners in a game. */
-  caps: 'MOTIONPLAY',
+  caps: 'MOVENWOW',
   /** Lower case letters and hyphens only: the start of a file's name. */
-  file: 'motionplay',
+  file: 'movenwow',
   tagline: 'You are the controller.',
 });

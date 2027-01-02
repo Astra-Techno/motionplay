@@ -31,9 +31,9 @@ describe("Paint Your World's own test app", () => {
     expect(workflow).toContain('git/refs/tags/$TAG"');
   });
 
-  it('is published only after the check that it is not MotionPlay', () => {
+  it('is published only after the check that it is not MoveNWow', () => {
     expect(workflow).toContain('APP_ID: com.astratechno.motionplay.paintworld.debug');
-    const check = workflow.indexOf('This APK would replace MotionPlay');
+    const check = workflow.indexOf('This APK would replace MoveNWow');
     expect(check).toBeGreaterThan(0);
     expect(check).toBeLessThan(workflow.indexOf('gh release'));
   });
@@ -42,7 +42,7 @@ describe("Paint Your World's own test app", () => {
     const gradle = read('android/app/build.gradle.kts');
     const own = gradle.slice(gradle.indexOf('gradleProperty("paintWorld")'));
     expect(own).toContain('applicationIdSuffix = ".paintworld.debug"');
-    expect(own).toContain('buildConfigField("String", "UPDATE_TAG", "\\"\\"")');
+    expect(own).toContain('buildConfigField("String", "UPDATE_PAGE", "\\"\\"")');
     expect(own).toContain('res.srcDir("src/paintworld/res")');
     expect(workflow).toContain('-PpaintWorld');
     const res = 'android/app/src/paintworld/res';

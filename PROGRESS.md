@@ -374,3 +374,6 @@ Built the game from the owner’s local Stitch export. /play/hop-kingdom opens t
 
 - [x] The owner's ribbon logo, redrawn as vectors, on the website (header, footer, browser tab), the app's sign-in page, the app icon, the TV banner (ribbon only) and the LG TV icons (owner: "Yes, use it"). The app keeps the name MotionPlay.
   - Checked on a computer only. Real phone and TV launchers: NOT verified.
+- [x] The app is called MoveNWow and comes from movenwow.com (owner's ask, 2027-01-02): the name on every screen, under the icon, in the gallery folder (older clips stay in MotionPlay) and on the boards, shirts and menu pictures of Cricket and Wall Volley; the logo on the home screen and the TV banner. `movenwow.com/app` and the Update button give the app from our own hosting; main's build puts it there and goes on filling `android-latest` for apps up to 1.4.
+  - Unchanged on purpose, so that an old and a new app work together and nothing is lost: the app id and key, the `motionplay://` links, the TV link's protocol, `MotionPlayNative`, every `motionplay.*` storage key, the names of the release files.
+  - Real-device behaviour NOT verified.

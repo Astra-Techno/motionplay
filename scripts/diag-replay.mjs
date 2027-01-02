@@ -1,5 +1,5 @@
 /**
- * Replays and summarizes MotionPlay DIAG_LOG JSONL files (`logs/diag.jsonl`).
+ * Replays and summarizes MoveNWow DIAG_LOG JSONL files (`logs/diag.jsonl`).
  *
  * Usage:
  *   node scripts/diag-replay.mjs logs/diag.jsonl
@@ -125,9 +125,11 @@ export function analyzeDiagLog(jsonlText) {
 
     // Move event records (body_move / move).
     if (rec.kind === 'move' || rec.kind === 'body_move') {
-      const moveType = typeof d.move === 'string' ? d.move : typeof d.type === 'string' ? d.type : null;
+      const moveType =
+        typeof d.move === 'string' ? d.move : typeof d.type === 'string' ? d.type : null;
       if (moveType) {
-        const side = typeof d.side === 'string' ? d.side : typeof d.hand === 'string' ? d.hand : null;
+        const side =
+          typeof d.side === 'string' ? d.side : typeof d.hand === 'string' ? d.hand : null;
         const label = side ? `${moveType}:${side}` : moveType;
         moveCounts[label] = (moveCounts[label] ?? 0) + 1;
         if (t !== null) {
@@ -184,7 +186,7 @@ export function formatSummary(report) {
       ? `  ${label.padEnd(18)} (no samples)`
       : `  ${label.padEnd(18)} median ${s.median}${unit} · p95 ${s.p95}${unit} · max ${s.max}${unit} (n=${s.count})`;
   const out = [
-    `MotionPlay DIAG_LOG summary (${report.totalRecords} records, ${report.sessions} session(s), ${report.malformedLines} malformed)`,
+    `MoveNWow DIAG_LOG summary (${report.totalRecords} records, ${report.sessions} session(s), ${report.malformedLines} malformed)`,
     `  Stalls: ${report.stalls} · Errors: ${report.errors}`,
     '',
     'Cadence & Latency:',

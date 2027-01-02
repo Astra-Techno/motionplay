@@ -63,9 +63,10 @@ final class UpdateNews {
      * @param app     this app's id; channel: "stable" or "beta"
      * @param nowSec  the time; a TV box's clock may be wrong, so give the latest time known
      * @param highest the highest versionCode this device has seen, its own included
+     * @param from    where an app may come from
      */
     static UpdateNews read(byte[] json, byte[] signature, String keys, String app, String channel,
-            long nowSec, long highest) throws Refused {
+            long nowSec, long highest, UpdateDownload.Allow from) throws Refused {
         if (json.length > MOST_BYTES) throw new Refused("too long");
         if (!signed(json, signature, keys)) throw new Refused("not signed by us");
         Map<String, Object> m = FlatJson.read(new String(json, StandardCharsets.UTF_8));
@@ -90,7 +91,7 @@ final class UpdateNews {
         } catch (MalformedURLException e) {
             throw new Refused("no address");
         }
-        if (!UpdateInfo.trusted(url)) throw new Refused("a strange address");
+        if (!from.allowed(url)) throw new Refused("a strange address");
         Object notes = m.get("notes");
         return new UpdateNews(version, Math.max(0, number(m, "minBuild")), issued,
                 notes instanceof String ? (String) notes : "", url, info);

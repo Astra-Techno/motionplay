@@ -92,7 +92,7 @@ def words(text, size, w, h, colour, back, turn=False):
 
 
 def banner(colour, w=240, h=1280):
-    im = words('MOTIONPLAY', 168, w, h, (238, 240, 245), colour, True)
+    im = words('MOVENWOW', 168, w, h, (238, 240, 245), colour, True)
     d = ImageDraw.Draw(im)
     for x in (12, w - 19):
         d.rectangle((x, 0, x + 7, h), fill=(238, 240, 245))
@@ -110,5 +110,5 @@ def board(w=2048, h=112):
     f = ImageFont.truetype(FONT, 66)
     for i in range(4):
         c = (255, 106, 19) if i % 2 else (235, 240, 250)
-        d.text((w * (i + 0.5) / 4, h / 2 + 2), 'MOTIONPLAY' if i % 2 == 0 else 'WALL VOLLEY', font=f, fill=c, anchor='mm')
+        d.text((w * (i + 0.5) / 4, h / 2 + 2), 'MOVENWOW' if i % 2 == 0 else 'WALL VOLLEY', font=f, fill=c, anchor='mm')
     return im

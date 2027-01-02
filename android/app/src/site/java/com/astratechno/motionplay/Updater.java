@@ -29,7 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The Update button: looks on the app's own release page for a newer main app, downloads it when
+ * The Update button: looks on our website for a newer main app, downloads it when
  * the player says so, and hands it to Android's own installer, which asks once more. The page only
  * says "look", "get", "install" and "stop": it can never say from where. An app that is not this
  * app, or is signed with another key, is thrown away.
@@ -42,7 +42,7 @@ final class Updater {
         void send(String json);
     }
 
-    private static final String TAG = "MotionPlay";
+    private static final String TAG = "MoveNWow";
     private static final String PREFS = "motionplay-update";
     private static final String KNOWN = "known";
     private static final String ALLOW_ASKED = "allowAsked";
@@ -54,8 +54,11 @@ final class Updater {
     private static final int READ_MS = 20_000;
     private static final String APK = "application/vnd.android.package-archive";
 
-    private static final String PAGES =
-            "https://github.com/Astra-Techno/motionplay/releases/download/";
+    /**
+     * Our own website. Apps up to 1.4 look on the release page, which main's build also fills. Of the
+     * sold app: how its pages begin; the channel follows.
+     */
+    private static final String PAGE = BuildConfig.UPDATE_PAGE;
     /**
      * The sold app believes only signed news (UpdateNews). Its public keys come with the build;
      * without them, as long as the owner has made none, it has no updates of its own.
@@ -74,7 +77,7 @@ final class Updater {
     private final SharedPreferences prefs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final File folder;
-    private final boolean on = SIGNED || !BuildConfig.UPDATE_TAG.isEmpty();
+    private final boolean on = !PAGE.isEmpty();
     private final boolean test = !BuildConfig.MAIN_BUILD;
 
     /** none, looking, getting, checking, ready, allow, installer. */
@@ -183,13 +186,13 @@ final class Updater {
         if (busy()) return;
         state = "looking";
         problem = null;
-        UpdateDownload d = job = new UpdateDownload(UpdateInfo::trusted, READ_MS);
+        UpdateDownload d = job = new UpdateDownload(Updater::trusted, READ_MS);
         work(() -> {
             UpdateInfo found = null;
             String why = null;
             try {
                 found = SIGNED ? news(d)
-                        : UpdateInfo.parse(d.text(new URL(page() + "motionplay-version.txt"), 4096));
+                        : UpdateInfo.parse(d.text(new URL(page() + BuildConfig.UPDATE_ABOUT), 4096));
                 if (found == null) why = "page";
             } catch (UpdateNews.Refused e) {
                 Log.w(TAG, "update news refused: " + e.getMessage());
@@ -222,7 +225,7 @@ final class Updater {
     }
 
     private String page() {
-        return PAGES + (SIGNED ? "android-commercial-" + channel() : BuildConfig.UPDATE_TAG) + "/";
+        return SIGNED ? PAGE + channel() + "/" : PAGE;
     }
 
     /** Worker. The signed news on this device's channel, and what must be remembered of it. */
@@ -234,7 +237,7 @@ final class Updater {
                 Math.max(BuildConfig.BUILD, prefs.getLong(NEWEST, 0)));
         long highest = Math.max(BuildConfig.VERSION_CODE, prefs.getLong(HIGHEST, 0));
         UpdateNews n = UpdateNews.read(json, signature, BuildConfig.UPDATE_KEYS,
-                activity.getPackageName(), channel(), now, highest);
+                activity.getPackageName(), channel(), now, highest, Updater::trusted);
         prefs.edit().putLong(HIGHEST, n.versionCode).putLong(NEWEST, n.issuedAt)
                 .putLong(KNOWN_VERSION, n.versionCode).putString(KNOWN_URL, n.url.toString())
                 .apply();
@@ -260,7 +263,7 @@ final class Updater {
         }
         state = "getting";
         problem = null;
-        UpdateDownload d = job = new UpdateDownload(UpdateInfo::trusted, READ_MS, 1000, 3000, 6000, 10_000);
+        UpdateDownload d = job = new UpdateDownload(Updater::trusted, READ_MS, 1000, 3000, 6000, 10_000);
         long[] told = {0};
         work(() -> {
             String why = null;
@@ -363,6 +366,10 @@ final class Updater {
             }
         }
         return false;
+    }
+
+    private static boolean trusted(URL url) {
+        return UpdateInfo.trusted(url, PAGE, BuildConfig.UPDATE_STORE);
     }
 
     private boolean mayInstall() {

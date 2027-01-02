@@ -560,7 +560,7 @@ describe('Dance Twin, the game', () => {
       await Promise.resolve();
       expect([studio.step, studio.url]).toEqual(['review', 'blob:clip']);
       act.save();
-      await vi.waitFor(() => expect(studio.saved).toContain('Movies/MotionPlay'));
+      await vi.waitFor(() => expect(studio.saved).toContain('Movies/MoveNWow'));
       act.again();
       expect(studio.url).toBe('');
       // The game itself never began, and it comes back as it was.

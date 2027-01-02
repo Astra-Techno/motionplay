@@ -41,9 +41,9 @@ jobs:
       build_time: ${{ steps.web.outputs.build_time }}
       version: ${{ steps.version.outputs.version }}
     env:
-      # The learning branch builds an app of its own, which sits beside MotionPlay on a device.
+      # The learning branch builds an app of its own, which sits beside MoveNWow on a device.
       LEARNING: ${{ github.event_name == 'push' && github.ref_name == 'claude/brain-jump-tgseer' && '-Plearning' || '' }}
-      # The boxing game is tried in an app of its own beside MotionPlay (owner's ask, 2026-12-29).
+      # The boxing game is tried in an app of its own beside MoveNWow (owner's ask, 2026-12-29).
       RINGRIVALS: ${{ github.event_name == 'push' && github.ref_name == 'claude/project-thread-sgwg0r' && '-PringRivals' || '' }}
     steps:
       - uses: actions/checkout@v5
@@ -190,43 +190,43 @@ jobs:
           case "$BRANCH" in
             main)
               TAG=android-latest APK=motionplay-debug.apk
-              title="MotionPlay Android (latest debug build)"
+              title="MoveNWow Android (latest debug build)"
               # app-version.sh reads the first words and the commit again at the next build.
-              notes="Version $APP_VERSION. Debug build of the MotionPlay Android app from commit $commit. Install $APK on an Android phone. Replaced by every build of main." ;;
+              notes="Version $APP_VERSION. Debug build of the MoveNWow Android app from commit $commit. Install $APK on an Android phone. Replaced by every build of main." ;;
             claude/brain-jump-tgseer)
               TAG=android-learning APK=motionplay-learning.apk
               id=com.astratechno.motionplay.learning.debug
-              title="MotionPlay Learning for Android (test)"
-              notes="Test build (not merged) of MotionPlay Learning from commit $commit. It installs beside MotionPlay and does not replace it. Replaced by the next learning build." ;;
+              title="MoveNWow Learning for Android (test)"
+              notes="Test build (not merged) of MoveNWow Learning from commit $commit. It installs beside MoveNWow and does not replace it. Replaced by the next learning build." ;;
             claude/project-thread-sgwg0r)
               TAG=android-ring-rivals APK=motionplay-ring-rivals.apk
               id=com.astratechno.motionplay.ringrivals.debug
-              title="MotionPlay Ring Rivals for Android (test)"
-              notes="Test build (not merged) of MotionPlay with the boxing game Ring Rivals, from commit $commit. It installs beside MotionPlay and does not replace it. Replaced by the next Ring Rivals build." ;;
+              title="MoveNWow Ring Rivals for Android (test)"
+              notes="Test build (not merged) of MoveNWow with the boxing game Ring Rivals, from commit $commit. It installs beside MoveNWow and does not replace it. Replaced by the next Ring Rivals build." ;;
             claude/startuptn-release-is16oo)
               TAG=android-startuptn APK=motionplay-startuptn.apk
-              title="MotionPlay Android (StartupTN release candidate)"
-              notes="Release candidate (not merged) of MotionPlay for StartupTN from commit $commit. Install $APK; $over Replaced by the next candidate." ;;
+              title="MoveNWow Android (StartupTN release candidate)"
+              notes="Release candidate (not merged) of MoveNWow for StartupTN from commit $commit. Install $APK; $over Replaced by the next candidate." ;;
             claude/skybound-real-look-kz89id)
               TAG=android-skybound APK=motionplay-skybound.apk
-              title="MotionPlay Android (Skybound's new look, test)"
-              notes="Test build (not merged) of MotionPlay with Skybound's new scenery from commit $commit. Install $APK; $over Replaced by the next test build." ;;
+              title="MoveNWow Android (Skybound's new look, test)"
+              notes="Test build (not merged) of MoveNWow with Skybound's new scenery from commit $commit. Install $APK; $over Replaced by the next test build." ;;
             claude/motionplay-together-1798409578)
               TAG=android-together APK=motionplay-together.apk
-              title="MotionPlay Android (all new parts, test)"
-              notes="Test build (not merged) of MotionPlay with every new part joined, from commit $commit. Install $APK; $over Replaced by the next test build." ;;
+              title="MoveNWow Android (all new parts, test)"
+              notes="Test build (not merged) of MoveNWow with every new part joined, from commit $commit. Install $APK; $over Replaced by the next test build." ;;
             claude/skybound-explorer)
               TAG=android-explorer APK=motionplay-explorer.apk
-              title="MotionPlay Android (Skybound's explorer, test)"
-              notes="Test build (not merged) of MotionPlay with the explorer who runs in Skybound, from commit $commit. Install $APK; $over Replaced by the next test build." ;;
+              title="MoveNWow Android (Skybound's explorer, test)"
+              notes="Test build (not merged) of MoveNWow with the explorer who runs in Skybound, from commit $commit. Install $APK; $over Replaced by the next test build." ;;
             claude/*)
               TAG=android-preview APK=motionplay-preview.apk
-              title="MotionPlay Android (preview of a pull request)"
-              notes="Preview (not merged) debug build of the MotionPlay Android app from branch $BRANCH, commit $commit. Install $APK to try it; $over Replaced by the next preview build." ;;
+              title="MoveNWow Android (preview of a pull request)"
+              notes="Preview (not merged) debug build of the MoveNWow Android app from branch $BRANCH, commit $commit. Install $APK to try it; $over Replaced by the next preview build." ;;
             *) echo "::error::No page for $BRANCH"; exit 1 ;;
           esac
           mv app-debug.apk "$APK"
-          # An app with another id would sit beside MotionPlay, or replace what it must not.
+          # An app with another id would sit beside MoveNWow, or replace what it must not.
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           is=$("$aapt2" dump packagename "$APK")
           test "$is" = "$id" || { echo "::error::This APK is $is, not $id"; exit 1; }
@@ -250,3 +250,32 @@ jobs:
             gh release upload "$TAG" "$APK" --clobber
           fi
           echo "::notice title=APK release::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$APK"
+
+  # The app that the website's button and the app's own Update button give (owner's ask, 2027-01-02):
+  # from movenwow.com itself, so that nobody is led to this repository. When only this part fails, the
+  # website goes on giving the last good app; run it again with "Re-run failed jobs".
+  website:
+    name: The app on movenwow.com
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.HOSTING_FTP_HOST != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Upload
+        env:
+          FTP_HOST: ${{ vars.HOSTING_FTP_HOST }}
+          FTP_USER: ${{ secrets.HOSTING_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.HOSTING_FTP_PASSWORD }}
+          PUBLIC_DIR: ${{ vars.HOSTING_PUBLIC_DIR }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          gh release download android-latest -D app -p motionplay-debug.apk -p motionplay-version.txt
+          website/tools/hosting/app-to-website.sh app/motionplay-debug.apk app/motionplay-version.txt
+      - name: Check the live website
+        env:
+          SITE: https://movenwow.com
+        run: website/tools/hosting/check-website-app.sh app/motionplay-version.txt

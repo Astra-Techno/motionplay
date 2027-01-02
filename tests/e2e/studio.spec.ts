@@ -94,7 +94,7 @@ test('a clip with an own song: asked first, recorded, looked at and saved', asyn
 
   const download = page.waitForEvent('download');
   await page.getByTestId('st-save').click();
-  expect((await download).suggestedFilename()).toMatch(/^motionplay-dance-twin-.*\.(mp4|webm)$/);
+  expect((await download).suggestedFilename()).toMatch(/^movenwow-dance-twin-.*\.(mp4|webm)$/);
   await expect(page.getByTestId('st-saved')).toContainText('Saved');
   const src = await video.getAttribute('src');
   await page.getByTestId('st-again').click();

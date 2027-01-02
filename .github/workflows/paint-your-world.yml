@@ -1,6 +1,6 @@
 name: Paint Your World app
 
-# Paint Your World's own test app: it installs beside MotionPlay and has a release page of its own
+# Paint Your World's own test app: it installs beside MoveNWow and has a release page of its own
 # (owner's ask, 2026-12-29). It is started by hand only since the game joined
 # main (2027-01-01), so the download stays as it was, and it never touches the pages people install
 # from; android.yml does not run for pushes to this branch.
@@ -65,12 +65,12 @@ jobs:
           fi
           exit $status
 
-      # Nothing is published unless the APK is this app and not MotionPlay.
-      - name: Check that it installs beside MotionPlay
+      # Nothing is published unless the APK is this app and not MoveNWow.
+      - name: Check that it installs beside MoveNWow
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
           id=$(unzip -p "$APK" AndroidManifest.xml | tr -d '\0' | grep -aoF "$APP_ID" | head -1)
-          test -n "$id" || { echo "::error::This APK would replace MotionPlay"; exit 1; }
+          test -n "$id" || { echo "::error::This APK would replace MoveNWow"; exit 1; }
           echo "::notice title=APK::$id $(du -h "$APK" | cut -f1) $(sha256sum "$APK" | cut -c1-16)"
 
       - uses: actions/upload-artifact@v5
@@ -84,7 +84,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes="Test build (not merged) of MotionPlay with Paint Your World, from commit ${GITHUB_SHA::7}. It installs beside MotionPlay and does not replace it. Replaced by the next Paint Your World build."
+          notes="Test build (not merged) of MoveNWow with Paint Your World, from commit ${GITHUB_SHA::7}. It installs beside MoveNWow and does not replace it. Replaced by the next Paint Your World build."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"

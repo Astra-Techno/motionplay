@@ -16,7 +16,7 @@ export const en = {
   'help.measuring': 'Measuring',
   // ---- The camera's device (input/cameraHealth.ts writes these in English; see `inLanguage`).
   'device.paused':
-    'MotionPlay is not open on the phone. Open it there again, and keep its screen on.',
+    'MoveNWow is not open on the phone. Open it there again, and keep its screen on.',
   'device.hot.phone':
     'The phone is hot and slows down. Let it cool a little: no charger, no sun, some air.',
   'device.hot.here':

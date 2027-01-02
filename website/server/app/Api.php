@@ -24,6 +24,7 @@ final class Api
                 ['enquiries', 'POST'] => self::enquiry($after),
                 ['settings', 'GET'] => [200, Settings::forTheWebsite()],
                 ['app', 'GET'] => [200, AppVersion::now()],
+                ['tables', 'POST'] => [200, Deploy::tables()],
                 ['top10', 'GET'] => [200, Top10::best($_GET['week'] ?? null, $_GET['how'] ?? null)],
                 ['top10', 'POST'] => [200, Top10::enter(Request::json(12000))],
                 ['top10/round', 'POST'] => [201, ['token' => Top10::round(Request::json(1000))]],
@@ -63,7 +64,7 @@ final class Api
 
     private static function none(string $path): Refused
     {
-        $there = ['enquiries' => 'POST', 'settings' => 'GET', 'app' => 'GET', 'top10' => 'GET, POST', 'top10/round' => 'POST'];
+        $there = ['enquiries' => 'POST', 'settings' => 'GET', 'app' => 'GET', 'tables' => 'POST', 'top10' => 'GET, POST', 'top10/round' => 'POST'];
         if (isset($there[$path])) {
             header('Allow: ' . $there[$path]);
             return new Refused(405, 'method');

@@ -157,7 +157,7 @@ export interface HostLinkStats {
   readonly route: TrackRoute | null;
   /** To the phone and back, ms, on that route (median of the last answers). */
   readonly roundTripMs: number | null;
-  /** To the MotionPlay server and back, ms. */
+  /** To the MoveNWow server and back, ms. */
   readonly serverRoundTripMs: number | null;
   readonly serverUp: boolean;
   /** ms since anything came from the phone; Infinity before that. */
@@ -1076,7 +1076,7 @@ const PHONE_SERVER_ERRORS: Partial<Record<ErrorCode, { code: PhoneErrorCode; mes
   },
   version_mismatch: {
     code: 'unknown',
-    message: 'MotionPlay was updated. Scan the QR code on the screen again.',
+    message: 'MoveNWow was updated. Scan the QR code on the screen again.',
   },
 };
 

@@ -18,7 +18,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The phone side of "a phone as the camera": finds MotionPlay TVs on the home Wi-Fi (broadcast
+ * The phone side of "a phone as the camera": finds MoveNWow TVs on the home Wi-Fi (broadcast
  * FIND), proves itself to the chosen one and sends it each tracked pose, sealed (LinkV2,
  * LinkSession). Answers the TV's PINGs so the TV can line up the two clocks. Nothing is queued: a
  * pose lost on the Wi-Fi is simply replaced by the next one.

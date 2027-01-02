@@ -36,6 +36,10 @@ AddType application/vnd.android.package-archive .apk
   RewriteRule (^|/)\.(?!well-known) - [F]
   RewriteRule ^(find|site-private-is-here)\.php$ - [F]
 
+  # The newest Android app by a short address that can be typed with a TV's remote: movenwow.com/app.
+  # The file is given at once, without sending the browser to another address.
+  RewriteRule ^app/?$ movenwow.apk [NC,L]
+
   # /api/enquiries and the others are one program.
   RewriteRule ^api/index\.php - [L]
   RewriteRule ^api(/.*)?$ api/index.php [L]
@@ -76,6 +80,13 @@ AddType application/vnd.android.package-archive .apk
   <FilesMatch "\.(webp|avif|jpg|png|svg|mp4|woff2|wasm|task|ico|css|js)$">
     Header set Cache-Control "public, max-age=604800" env=!for_ever
     Header set Cache-Control "public, max-age=31536000, immutable" env=for_ever
+  </FilesMatch>
+  # The app and the text about it change with every build and keep their names.
+  <FilesMatch "^movenwow(\.apk|-version\.txt)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "^movenwow\.apk$">
+    Header set Content-Disposition "attachment; filename=MoveNWow.apk"
   </FilesMatch>
 </IfModule>
 

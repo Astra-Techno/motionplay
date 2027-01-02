@@ -42,6 +42,7 @@ final class Retention
         if (in_array(4, Migrations::done(), true)) {
             $out += self::accounts();
         }
+        $out['copies'] = Deploy::tidy();
         Db::run('DELETE FROM limits WHERE ends_at < ?', [time()]);
         Db::run('DELETE FROM top10_used WHERE ends_at < ?', [time() - HOUR]);
         Db::run('DELETE FROM sessions WHERE ends_at < ?', [Db::now()]);

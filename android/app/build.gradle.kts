@@ -9,7 +9,7 @@ plugins {
 val productName = providers.gradleProperty("productName").get()
 
 // `-Plearning` builds the learning test app: its own id, name and picture, so that it sits beside
-// MotionPlay on the same device instead of replacing it. Without it nothing changes.
+// MoveNWow on the same device instead of replacing it. Without it nothing changes.
 val learning = providers.gradleProperty("learning").isPresent
 // `-PringRivals` does the same for the boxing game's test app.
 val ringRivals = providers.gradleProperty("ringRivals").isPresent
@@ -42,23 +42,29 @@ val licenceKeys = if (commercial) providers.gradleProperty("licenceKeys").orNull
 val licenceWithdrawn = if (commercial) providers.gradleProperty("licenceWithdrawn").orNull ?: "" else ""
 val licenceServer = if (commercial) providers.gradleProperty("licenceServer").orNull ?: "" else ""
 
-val releases = "https://github.com/Astra-Techno/motionplay/releases/download"
-// The release page and file the button installs from. The learning and the boxing app
-// have none: they are other apps.
-val updateTag = when {
-    ownApp || store || commercial -> ""
-    else -> providers.gradleProperty("updateTag").orNull ?: "android-latest"
+// Where the button looks: our own website, which every main build puts itself on, and the names of the
+// app and of the text about it there. The learning and the boxing app have none: they are other apps.
+// `-PupdatePage=` and the others are for the test of the button (.github/workflows/update-button.yml).
+// Sold devices read signed news instead, from the page that begins like this and ends with the
+// channel (stable or beta); `-PcommercialPages=` puts that on a server of our own.
+val github = "https://github.com/Astra-Techno/motionplay/releases/download/"
+val commercialPages = providers.gradleProperty("commercialPages").orNull ?: "${github}android-commercial-"
+val updatePage = when {
+    ownApp || store -> ""
+    commercial -> if (updateKeys.isEmpty()) "" else commercialPages
+    else -> providers.gradleProperty("updatePage").orNull ?: "https://movenwow.com/"
 }
-val updateFile = providers.gradleProperty("updateFile").orNull
-    ?: if (commercial) "motionplay-commercial.apk" else "motionplay-debug.apk"
-// Sold devices get updates from the "stable" page, this branch's test app stands on its own.
-val commercialPage = if (updateKeys.isEmpty()) "android-commercial-test" else "android-commercial-stable"
+val updateFile = providers.gradleProperty("updateFile").orNull ?: "movenwow.apk"
+val updateAbout = providers.gradleProperty("updateAbout").orNull ?: "movenwow-version.txt"
+// GitHub hands its files on to a store of its own.
+val updateStore = providers.gradleProperty("updateStore").orNull
+    ?: if (updatePage.startsWith(github)) ".githubusercontent.com" else ""
 // What the TV's QR code page offers a phone without the app. It must be an app that this TV's link
 // takes: a commercial TV needs the commercial app on the phone. Empty: the phone's app store.
 val cameraApk = when {
     store -> ""
-    commercial -> "$releases/$commercialPage/motionplay-commercial.apk"
-    else -> "$releases/android-latest/motionplay-debug.apk"
+    commercial -> commercialPages + (if (updateKeys.isEmpty()) "test" else "stable") + "/motionplay-commercial.apk"
+    else -> "https://movenwow.com/movenwow.apk"
 }
 
 // Android installs only a higher number over a lower one. The commercial app counts the minutes
@@ -142,8 +148,10 @@ android {
         buildConfigField("String", "LICENCE_SERVER", "\"$licenceServer\"")
         buildConfigField("long", "BUILD", "${buildTime}L")
         buildConfigField("boolean", "MAIN_BUILD", "$mainBuild")
-        buildConfigField("String", "UPDATE_TAG", "\"$updateTag\"")
+        buildConfigField("String", "UPDATE_PAGE", "\"$updatePage\"")
         buildConfigField("String", "UPDATE_FILE", "\"$updateFile\"")
+        buildConfigField("String", "UPDATE_ABOUT", "\"$updateAbout\"")
+        buildConfigField("String", "UPDATE_STORE", "\"$updateStore\"")
         buildConfigField("String", "ACCOUNTS_API", "\"$accountsApi\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         // Phones and ARM TV boxes. Leaving out x86 keeps MediaPipe's native code out twice.
@@ -236,7 +244,7 @@ android {
 }
 
 // `-PpaintWorld` makes Paint Your World's test app in the same way as `-Plearning`: its own id, name
-// and pictures, beside MotionPlay, and no Update button (it is another app). Without it nothing
+// and pictures, beside MoveNWow, and no Update button (it is another app). Without it nothing
 // changes. All of it is in this one place.
 if (providers.gradleProperty("paintWorld").isPresent) {
     android {
@@ -244,7 +252,7 @@ if (providers.gradleProperty("paintWorld").isPresent) {
             debug {
                 applicationIdSuffix = ".paintworld.debug"
                 // A build type's field wins over the same field in defaultConfig.
-                buildConfigField("String", "UPDATE_TAG", "\"\"")
+                buildConfigField("String", "UPDATE_PAGE", "\"\"")
                 manifestPlaceholders["appName"] = "@string/app_name"
             }
         }

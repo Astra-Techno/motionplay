@@ -37,7 +37,7 @@ A robot is about 12,800 triangles in the file and one picture of 1024 x 1024 (51
 
 ## Test app
 
-The branch builds with `./gradlew -PringRivals`: an app called **Ring Rivals (test)** with the id `com.astratechno.motionplay.ringrivals.debug` and its own icon, beside MotionPlay. It opens with this game and holds the others too. Its download is `motionplay-ring-rivals.apk` on the `android-ring-rivals` release page. On a TV its QR code opens the phone's usual MotionPlay as the camera. Close the other MotionPlay on the TV first.
+The branch builds with `./gradlew -PringRivals`: an app called **Ring Rivals (test)** with the id `com.astratechno.motionplay.ringrivals.debug` and its own icon, beside MoveNWow. It opens with this game and holds the others too. Its download is `motionplay-ring-rivals.apk` on the `android-ring-rivals` release page. On a TV its QR code opens the phone's usual MoveNWow as the camera. Close the other MoveNWow on the TV first.
 
 ## Checked, and not checked
 

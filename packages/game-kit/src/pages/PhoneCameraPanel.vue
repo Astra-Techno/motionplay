@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Shown by the Android app on a device without a camera (a TV): use a phone as the camera.
- * The phone runs the MotionPlay app too; scanning the QR code opens it in camera mode for this
+ * The phone runs the MoveNWow app too; scanning the QR code opens it in camera mode for this
  * TV, and it sends only the tracked moves over the home Wi-Fi. Works with the remote alone:
  * the only control is Try again, which looks for a camera on the TV once more. From the settings
  * the operator can also let the phone go, so that another one can take its place.

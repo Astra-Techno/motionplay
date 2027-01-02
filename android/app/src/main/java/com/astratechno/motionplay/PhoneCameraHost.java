@@ -15,7 +15,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The TV side of "a phone as the camera": waits on the home Wi-Fi for the MotionPlay app on a
+ * The TV side of "a phone as the camera": waits on the home Wi-Fi for the MoveNWow app on a
  * phone, takes its tracked poses (UDP) and hands them on with the capture time moved to this
  * TV's clock (ClockSync). Also answers the phones looking for a TV, and serves the small page
  * behind the TV's QR code (LinkServer) on the same port number over TCP.

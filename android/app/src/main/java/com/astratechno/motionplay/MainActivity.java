@@ -76,7 +76,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * MotionPlay for Android: the web games, bundled in the APK, run in a WebView; the body is
+ * MoveNWow for Android: the web games, bundled in the APK, run in a WebView; the body is
  * tracked natively (PoseTracker) and each pose goes to the page as a message. A test overlay
  * with poses per second, model time and camera-to-game delay is hidden until asked for.
  *
@@ -92,7 +92,7 @@ public class MainActivity extends ComponentActivity
         implements PoseTracker.Listener, PhoneCameraHost.Listener, TvCameraSender.Listener {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    private static final String TAG = "MotionPlay";
+    private static final String TAG = "MoveNWow";
 
     /** What the page may ask of this app; told to it in the answer to its hello. */
     private static final String[] CAN = {"say", "listen", "hush", "linkStart", "linkState",

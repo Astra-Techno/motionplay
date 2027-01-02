@@ -1,6 +1,6 @@
 # Android app (native tracking)
 
-The Android app in `android/` is the same app a MotionPlay TV box would run. It lets you
+The Android app in `android/` is the same app a MoveNWow TV box would run. It lets you
 measure real native tracking speed on an Android phone before buying box hardware.
 
 - The web games are bundled in the APK and served offline at
@@ -31,18 +31,18 @@ cd android && ./gradlew assembleDebug testDebugUnitTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The debug app is called MotionPlay and has the id `com.astratechno.motionplay.debug`.
+The debug app is called MoveNWow and has the id `com.astratechno.motionplay.debug`.
 Every build of main also replaces `motionplay-debug.apk` on the `android-latest` release page.
 Every push to another branch (a pull request) replaces `motionplay-preview.apk` on the
 `android-preview` release page instead, so a change can be tried before it is merged.
 The StartupTN branch has a download of its own, `motionplay-startuptn.apk` on the
 `android-startuptn` release page. It has the same id and key as the main app, so it installs over
 it and back, and it replaces none of the other downloads.
-The learning branch builds with `./gradlew -Plearning`: an app called **MotionPlay Learning (test)**
+The learning branch builds with `./gradlew -Plearning`: an app called **MoveNWow Learning (test)**
 with the id `com.astratechno.motionplay.learning.debug` and its own icon, which sits beside
-MotionPlay instead of replacing it. It has its own download, `motionplay-learning.apk` on the
-`android-learning` release page. On a TV its QR code opens the phone's usual MotionPlay as the
-camera, so the phone needs nothing new. Close the other MotionPlay on the TV first: a phone that
+MoveNWow instead of replacing it. It has its own download, `motionplay-learning.apk` on the
+`android-learning` release page. On a TV its QR code opens the phone's usual MoveNWow as the
+camera, so the phone needs nothing new. Close the other MoveNWow on the TV first: a phone that
 looks for a TV by itself may otherwise find that one.
 The boxing branch does the same with `./gradlew -PringRivals`: **Ring Rivals (test)**,
 `com.astratechno.motionplay.ringrivals.debug`, `motionplay-ring-rivals.apk` on the
@@ -73,13 +73,13 @@ build once before installing a newer one.
 
 Paint Your World has a workflow of its own, `.github/workflows/paint-your-world.yml`. Every push to
 its branch builds with `./gradlew -PpaintWorld`: **Paint Your World (test)**, with the id
-`com.astratechno.motionplay.paintworld.debug`, which sits beside MotionPlay. Its download is
+`com.astratechno.motionplay.paintworld.debug`, which sits beside MoveNWow. Its download is
 `motionplay-paint-your-world.apk` on the `android-paint-your-world` release page, and it writes to
 no other page.
 
 ## Using it
 
-1. Open MotionPlay and allow the camera.
+1. Open MoveNWow and allow the camera.
 2. Stand the phone (landscape) where its selfie camera sees your whole body, about 2 to 3 m
    away, and mirror its screen to the TV (Cast / Smart View) or use a USB-C to HDMI cable.
 3. Pick a game. In the app there is no camera choice: the phone's camera is used.
@@ -103,7 +103,7 @@ body points over the home Wi-Fi. No server, no internet and no video.
    Wi-Fi (not a guest network that keeps devices apart).
 2. On the TV open Skybound and press Play. The QR code appears.
 3. Scan it with the phone's camera app. The phone's browser opens the TV's small page; tap
-   **Open MotionPlay**. The app opens on the phone in camera mode and connects to the TV,
+   **Open MoveNWow**. The app opens on the phone in camera mode and connects to the TV,
    and the game on the TV starts by itself.
 4. Stand the phone sideways near the TV, front camera facing the players, 2 to 3 m away.
    Keep the phone's screen on. **Stop** (or Back) on the phone ends camera mode.
@@ -249,7 +249,7 @@ When the main app on the `android-latest` page is newer than the one on the devi
 **Update ready** at the top right (one press Up on the remote, then OK). Settings, **App** always
 leads to the same page. There: **Update now**, a progress bar, and Android's own installer, which
 asks once more. The first time Android also wants its switch **Allow from this source** for
-MotionPlay; the page opens that setting, and the update goes on by itself after Back. Scores and
+MoveNWow; the page opens that setting, and the update goes on by itself after Back. Scores and
 settings stay.
 
 - **Which is newer:** every GitHub build carries the time it was made (`BuildConfig.BUILD`, from
@@ -263,12 +263,16 @@ settings stay.
 - **Test apps:** only main's build is marked with `-PmainBuild`. Every other build says it is a test
   app: it gets the notice when main is newer, and Settings, **App** always offers **Get the main
   app**, also when that one is older. The learning app has no updates; it is another app.
-- **Where from:** only `https://github.com/Astra-Techno/motionplay/releases/download/android-latest/`
-  and the store GitHub sends it to (`*.githubusercontent.com`). The address is in the app; the page
-  can only ask. main's workflow puts `motionplay-version.txt` (time, size, SHA-256, version) beside the APK.
+- **Where from:** only `https://movenwow.com/`: `movenwow-version.txt` (time, size, SHA-256, version)
+  and `movenwow.apk`. The address is in the app; the page can only ask. main's workflow puts both there
+  (`website/tools/hosting/app-to-website.sh`), and the website's download button gives the same file.
+- **Apps up to 1.4** were called MotionPlay and look on the release page `android-latest` for
+  `motionplay-version.txt` and `motionplay-debug.apk`. main goes on filling it under those names, and
+  the new app installs over the old one: same app id, same key. Once such an app has updated, it looks
+  on the website. Made private, the repository gives them nothing any more.
 - **What is installed:** a file with exactly that size and SHA-256, the same app id and the same
   signing key as the running app. Anything else is deleted. Note that the test key is public, so
-  what really protects the download is https and who may write to the release page.
+  what really protects the download is https and who may write into the website's folder on the hosting.
 - **Weak internet:** a broken download is tried again four times and goes on where it stopped, also
   after the app was closed. Without internet the menu is as always.
 - **Never in the way:** nothing is asked or shown in a game or in exhibition mode, and a running
@@ -278,13 +282,14 @@ settings stay.
 `Updater.java` (in `src/site/`; `src/store/` has one that only says "off") is the Android side, `UpdateDownload.java` and `UpdateInfo.java` the tested parts
 without Android, `packages/game-kit/src/update/` the words. The workflow **Update button** presses
 it with a remote's keys on emulators with Android 15 and 16 (`scripts/try-update.mjs`), against a
-release page of its own, `android-update`.
+release page of its own, `android-update`. Started by hand it can also take the old app from another
+commit (`old`), and update from the pages people really use (`real`).
 
 ## Files: a picture, a song, a clip
 
 The page may ask for a file (an event logo, an own song); Android's own chooser shows it, and the app
 sees only what was chosen. `ClipSaver.java` takes a finished clip from the page in parts and puts it
-into Movies/MotionPlay in the gallery; a clip that breaks off is deleted. No storage permission is
+into Movies/MoveNWow in the gallery; a clip that breaks off is deleted. No storage permission is
 needed from Android 10 on.
 
 ## Accounts
@@ -302,7 +307,7 @@ keyboard; in the games it is Enter, as before. Messages, set-up, the Google cons
   box) need another runtime (TFLite with NNAPI, or Rockchip RKNN) and are not used yet.
 - Only body tracking runs natively. The hand page (`/playground`) is not linked and would
   not get native hands.
-- The web version's phone pairing (QR code to a phone browser through the MotionPlay server)
+- The web version's phone pairing (QR code to a phone browser through the MoveNWow server)
   is hidden in the app. The app pairs app to app instead (see "A phone as the TV's camera").
 - Only ARM phones and boxes (arm64-v8a, armeabi-v7a); x86 emulators are left out to keep the APK small.
 - The WebView must be version 92 or newer.

@@ -61,23 +61,41 @@ public class UpdateInfoTest {
     }
 
     @Test
-    public void onlyTheReleasePageAndItsStore() throws Exception {
+    public void onlyOurOwnWebsite() throws Exception {
+        String page = "https://movenwow.com/";
+        if (!BuildConfig.COMMERCIAL) { // the sold app reads signed news (UpdateNewsTest)
+            assertEquals(page, BuildConfig.UPDATE_PAGE);
+            assertEquals("", BuildConfig.UPDATE_STORE);
+            assertEquals(page + BuildConfig.UPDATE_FILE, BuildConfig.CAMERA_APK_URL);
+        }
         for (String ok : new String[] {
-                "https://github.com/Astra-Techno/motionplay/releases/download/android-latest/x.apk",
-                "https://objects.githubusercontent.com/a?b=c",
-                "https://release-assets.githubusercontent.com/a"}) {
-            assertTrue(ok, UpdateInfo.trusted(new URL(ok)));
+                "https://movenwow.com/movenwow.apk",
+                "https://MoveNWow.com/movenwow-version.txt",
+                "https://movenwow.com:443/movenwow.apk"}) {
+            assertTrue(ok, UpdateInfo.trusted(new URL(ok), page, ""));
         }
         for (String no : new String[] {
-                "http://github.com/a",
-                "https://github.com.evil.example/a",
-                "https://evilgithubusercontent.com/a",
-                "https://github.com@evil.example/a",
-                "https://user@github.com/a",
-                "https://github.com:8443/a",
+                "http://movenwow.com/movenwow.apk",
+                "https://movenwow.com.evil.example/a",
+                "https://evilmovenwow.com/a",
+                "https://com/a",
+                "https://movenwow.com@evil.example/a",
+                "https://user@movenwow.com/a",
+                "https://movenwow.com:8443/a",
+                "https://files.example/a",
                 "https://192.168.1.1/login"}) {
-            assertFalse(no, UpdateInfo.trusted(new URL(no)));
+            assertFalse(no, UpdateInfo.trusted(new URL(no), page, ""));
         }
+    }
+
+    /** Only the test of the button has such a page. */
+    @Test
+    public void aTestPageMayHaveAStore() throws Exception {
+        String page = "https://releases.example/test/";
+        assertTrue(UpdateInfo.trusted(new URL("https://releases.example/test/a.apk"), page, ".store.example"));
+        assertTrue(UpdateInfo.trusted(new URL("https://files.store.example/a?b=c"), page, ".store.example"));
+        assertFalse(UpdateInfo.trusted(new URL("https://evilstore.example/a"), page, ".store.example"));
+        assertFalse(UpdateInfo.trusted(new URL("https://files.store.example/a"), page, ""));
     }
 
     @Test

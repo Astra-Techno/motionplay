@@ -8,7 +8,7 @@ import java.util.Locale;
 
 /**
  * The small page behind the TV's QR code, and the addresses in it. The phone's camera app
- * opens http://TV-ADDRESS:47821/ in the phone's browser; its button opens the MotionPlay app
+ * opens http://TV-ADDRESS:47821/ in the phone's browser; its button opens the MoveNWow app
  * on the phone, which then sends its moves to that TV. A phone without the app gets the
  * download link instead.
  *
