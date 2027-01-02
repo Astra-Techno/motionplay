@@ -95,8 +95,8 @@ public class DeviceHealthTest {
         assertEquals("motionplay.webm", ClipName.safe(null));
         assertEquals("video/mp4", ClipName.video("video/mp4;codecs=avc1"));
         assertEquals("video/webm", ClipName.video("text/html"));
-        assertEquals("{\"t\":\"saved\",\"id\":3,\"ok\":true,\"where\":\"Movies/MotionPlay\"}",
-                PoseJson.saved(3, true, "Movies/MotionPlay"));
+        assertEquals("{\"t\":\"saved\",\"id\":3,\"ok\":true,\"where\":\"Movies/MoveNWow\"}",
+                PoseJson.saved(3, true, "Movies/MoveNWow"));
     }
 
     @Test

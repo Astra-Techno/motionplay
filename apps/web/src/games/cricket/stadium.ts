@@ -111,7 +111,7 @@ export function stadium(stage: Stage) {
 
   // ---- The big screen, hung from the roof straight behind the bowler.
   const screenParts: Mesh[] = [];
-  let onScreen: BigScreen = { small: 'SIX BALL CHALLENGE', large: 'MOTIONPLAY', colour: '#ffffff' };
+  let onScreen: BigScreen = { small: 'SIX BALL CHALLENGE', large: 'MOVENWOW', colour: '#ffffff' };
   const [sw, sh] = [768, 280] as const;
   const picture = new DynamicTexture('cr screen', { width: sw, height: sh }, scene, true);
   picture.wrapU = picture.wrapV = Texture.CLAMP_ADDRESSMODE;

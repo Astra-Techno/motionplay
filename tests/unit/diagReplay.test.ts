@@ -82,7 +82,7 @@ describe('diag-replay', () => {
     expect(report.moves.rapidDoubles).toHaveLength(1);
 
     const text = formatSummary(report);
-    expect(text).toContain('MotionPlay DIAG_LOG summary');
+    expect(text).toContain('MoveNWow DIAG_LOG summary');
     expect(text).toContain('Rapid dodge reversals (<450 ms): 1');
     expect(text).toContain('Rapid repeats (<350 ms): 1');
   });

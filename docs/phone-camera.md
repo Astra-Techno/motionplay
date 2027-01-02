@@ -23,7 +23,7 @@ the same MediaPipe model, tracks its own camera and sends only the landmarks: on
 result (`track`, Int16 fixed-point points in base64, about 0.3 kB for one body and 0.8 kB for two hands),
 at most 30 per second on average. A body message carries only the 13 joints the game reads, and 3D points
 only for the arms. A result is skipped while about one message is still waiting on a slow uplink, so the
-computer gets fresh moves instead of a queue of old ones. When the phone and computer share a Wi-Fi network, the moves go straight from the phone to the computer over the WebRTC connection; otherwise the MotionPlay server passes these messages between the paired phone and computer, so the
+computer gets fresh moves instead of a queue of old ones. When the phone and computer share a Wi-Fi network, the moves go straight from the phone to the computer over the WebRTC connection; otherwise the MoveNWow server passes these messages between the paired phone and computer, so the
 two do **not** need to share a Wi-Fi network: any HTTPS host running the server works. While the phone
 tracks, it pauses its video (no video is sent at all), and the computer feeds the landmarks into the same
 smoothing and move detection as local tracking, timed by the phone's capture clock.
@@ -82,12 +82,12 @@ Without `TLS_CERT` and `TLS_KEY` the server runs plain HTTP on `127.0.0.1` only.
 
 Run `npm run dev` once. Open [Skybound setup](http://localhost:5180/play/setup?game=skybound&change=1) and choose **Use my phone as camera**, **Test pairing on this computer**, then **Open the test camera in a new tab**. The second tab acts as the phone. For normal laptop play, select the computer camera or keyboard directly.
 
-Vite starts its own signaling server on a private loopback port and forwards `/ws` and `/api/pairing-origin` to it. No second command or service on 9443 is needed. The test link uses `localhost`, which points to the device that opens it. A physical phone needs the HTTPS setup above or a hosted MotionPlay HTTPS site. Open the game on that site before scanning so both devices use the same server.
+Vite starts its own signaling server on a private loopback port and forwards `/ws` and `/api/pairing-origin` to it. No second command or service on 9443 is needed. The test link uses `localhost`, which points to the device that opens it. A physical phone needs the HTTPS setup above or a hosted MoveNWow HTTPS site. Open the game on that site before scanning so both devices use the same server.
 
 ## Troubleshooting
 
-- Setup keeps trying to reach the pairing server for up to a minute, so a hosted server that was asleep has time to start. After eight seconds it says it is still connecting. If the minute passes, it offers **Try again**. Make sure the server is running. On a hosted site, check that the proxy forwards WebSocket upgrades on `/ws` to the same MotionPlay server as the page.
-- If port 5180 is already in use by MotionPlay, open the existing page and refresh it. Starting a second Vite process on that port will fail.
+- Setup keeps trying to reach the pairing server for up to a minute, so a hosted server that was asleep has time to start. After eight seconds it says it is still connecting. If the minute passes, it offers **Try again**. Make sure the server is running. On a hosted site, check that the proxy forwards WebSocket upgrades on `/ws` to the same MoveNWow server as the page.
+- If port 5180 is already in use by MoveNWow, open the existing page and refresh it. Starting a second Vite process on that port will fail.
 - "Phone camera needs a secure page": the host page was opened over plain HTTP on a LAN address. Open the `https://` address instead.
 - Pairing fails or the phone says it cannot reach the game (video fallback only): the phone and computer must be on the same Wi-Fi (not a guest network or mobile data), and the firewall must allow the port.
 - The camera asks again after a screen lock: tap **Tap to resume camera** on the phone; the link stays valid.

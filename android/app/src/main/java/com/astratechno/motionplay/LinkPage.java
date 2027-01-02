@@ -7,14 +7,13 @@ import java.util.Locale;
 
 /**
  * The small page behind the TV's QR code, and the addresses in it. The phone's camera app
- * opens http://TV-ADDRESS:47821/ in the phone's browser; its button opens the MotionPlay app
+ * opens http://TV-ADDRESS:47821/ in the phone's browser; its button opens the MoveNWow app
  * on the phone, which then sends its moves to that TV. A phone without the app gets the
  * download link instead. Pure Java (unit-tested).
  */
 final class LinkPage {
-    /** The newest app built from main. */
-    static final String APK_URL =
-            "https://github.com/Astra-Techno/motionplay/releases/download/android-latest/motionplay-debug.apk";
+    /** The newest app, from our own website (website/contracts/app.json has the same address). */
+    static final String APK_URL = "https://movenwow.com/movenwow.apk";
     static final String SCHEME = "motionplay";
 
     private LinkPage() {}
@@ -102,7 +101,7 @@ final class LinkPage {
         String tv = escape(tvName == null || tvName.isEmpty() ? "the TV" : tvName);
         return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                + "<title>MotionPlay camera</title><style>"
+                + "<title>MoveNWow camera</title><style>"
                 + "body{font-family:system-ui,sans-serif;background:#10152b;color:#fff;margin:0;"
                 + "padding:24px;text-align:center}h1{font-size:1.5rem}p{line-height:1.5}"
                 + "a.go{display:block;margin:24px auto;padding:18px;border-radius:14px;"
@@ -110,10 +109,10 @@ final class LinkPage {
                 + "text-decoration:none;max-width:420px}a{color:#ffcf3f}small{opacity:.8}"
                 + "</style></head><body>"
                 + "<h1>Use this phone as the camera for " + tv + "</h1>"
-                + "<a class=\"go\" href=\"" + intent + "\">Open MotionPlay</a>"
+                + "<a class=\"go\" href=\"" + intent + "\">Open MoveNWow</a>"
                 + "<p>Then stand the phone sideways near the TV, front camera facing the players."
                 + "</p><p><small>Nothing happens? <a href=\"" + app + "\">Try this link</a>."
-                + " No MotionPlay app on this phone? <a href=\"" + escape(APK_URL)
+                + " No MoveNWow app on this phone? <a href=\"" + escape(APK_URL)
                 + "\">Download it</a>, install it, then scan the code on the TV again."
                 + " The phone and the TV must use the same version of the app.</small></p>"
                 + "</body></html>";

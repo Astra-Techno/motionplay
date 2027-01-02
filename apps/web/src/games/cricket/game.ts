@@ -383,7 +383,7 @@ export default defineGame({
           colour: '#ffffff',
         });
       else if (top) view.say({ small: 'TOP SCORE TODAY', large: String(top), colour: '#ffd23c' });
-      else view.say({ small: 'SIX BALL CHALLENGE', large: 'MOTIONPLAY', colour: '#ffffff' });
+      else view.say({ small: 'SIX BALL CHALLENGE', large: 'MOVENWOW', colour: '#ffffff' });
     }
     game.onRoundEnd(() => {
       if (!over) return;

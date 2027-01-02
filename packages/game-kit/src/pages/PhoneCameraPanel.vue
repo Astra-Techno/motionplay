@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Shown by the Android app on a device without a camera (a TV): use a phone as the camera.
- * The phone runs the MotionPlay app too; scanning the QR code opens it in camera mode for this
+ * The phone runs the MoveNWow app too; scanning the QR code opens it in camera mode for this
  * TV, and it sends only the tracked moves over the home Wi-Fi. Works with the remote alone:
  * the only control is Try again, which looks for a camera on the TV once more.
  */
@@ -40,7 +40,7 @@ onMounted(() => {
         :src="qr"
         width="300"
         height="300"
-        alt="QR code that opens MotionPlay on your phone as this TV's camera"
+        alt="QR code that opens MoveNWow on your phone as this TV's camera"
         data-testid="phone-camera-qr"
       />
       <p v-else class="no-code">No code yet</p>
@@ -50,13 +50,13 @@ onMounted(() => {
       <ol>
         <li>Put the phone on the same Wi-Fi as this TV.</li>
         <li>
-          Scan this code with the phone's camera and tap <b>Open MotionPlay</b>. No app on the
-          phone? The page offers the download.
+          Scan this code with the phone's camera and tap <b>Open MoveNWow</b>. No app on the phone?
+          The page offers the download.
         </li>
         <li>Stand the phone sideways near the TV, front camera facing the players.</li>
       </ol>
       <p class="alt" data-testid="phone-camera-address">
-        Or open MotionPlay on the phone, tap <b>TV camera</b> at the bottom left, and pick
+        Or open MoveNWow on the phone, tap <b>TV camera</b> at the bottom left, and pick
         {{ link?.tv ?? 'this TV'
         }}<template v-if="link?.address"> (address {{ link.address }})</template>.
       </p>

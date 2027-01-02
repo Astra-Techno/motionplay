@@ -18,6 +18,7 @@ import { accountsShown, lookForAccounts } from '../account/door';
 import { exhibition } from '../exhibition/store';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
+import logo from '../../assets/brand/logo.svg';
 
 /** Loaded only where there are accounts. */
 const HomeAccount = defineAsyncComponent(() => import('../account/HomeAccount.vue'));
@@ -113,7 +114,9 @@ onBeforeUnmount(() => {
     <div class="menu-shade" aria-hidden="true" data-fit-ignore></div>
 
     <header class="top" data-row>
-      <h1 class="brand" data-testid="home-title">{{ title }}</h1>
+      <h1 class="brand" data-testid="home-title">
+        <img :src="logo" :alt="title" width="191" height="34" />
+      </h1>
       <p class="tagline">{{ tagline }}</p>
       <RouterLink
         class="chip camera"
@@ -279,6 +282,12 @@ onBeforeUnmount(() => {
   margin: 0;
   font: 800 clamp(1.5rem, 2.5vw, 2.8rem) / 1.1 var(--display);
   letter-spacing: -0.01em;
+}
+/* The logo with the name, a little higher than the letters it took the place of. */
+.brand img {
+  display: block;
+  width: auto;
+  height: 1.3em;
 }
 .tagline {
   margin: 0 auto 0 0.6rem;

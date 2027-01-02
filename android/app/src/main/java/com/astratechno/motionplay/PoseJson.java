@@ -184,7 +184,7 @@ public final class PoseJson {
     }
 
     /**
-     * The Update button: this app's build and, when the release page has an app to offer, that
+     * The Update button: this app's build and, when the website has an app to offer, that
      * one's build and size, and how much of it is here. Builds are the time they were made, in
      * seconds; 0 is a build made by hand. See Updater for the states and problems.
      */

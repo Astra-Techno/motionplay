@@ -188,7 +188,7 @@ const missingPlayer = computed(
 const hintText = computed(() => {
   if (state.value !== 'running' || phoneDown.value) return '';
   if (phoneLink.value?.state === 'lost')
-    return 'The phone camera stopped. Keep MotionPlay open on the phone, on the same Wi-Fi as the TV.';
+    return 'The phone camera stopped. Keep MoveNWow open on the phone, on the same Wi-Fi as the TV.';
   if (missingPlayer.value)
     return people.value?.people === 1
       ? 'Paused · Return to your starting spot or choose Find me again.'

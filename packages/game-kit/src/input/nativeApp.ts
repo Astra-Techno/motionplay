@@ -1,5 +1,5 @@
 /**
- * The MotionPlay Android app (`android/`) runs the games in a WebView and tracks the body
+ * The MoveNWow Android app (`android/`) runs the games in a WebView and tracks the body
  * natively with MediaPipe on the device's GPU or CPU. It talks to this page through one
  * injected object, `window.MotionPlayNative` (androidx.webkit `addWebMessageListener`,
  * allowed only for the app's own origin), with JSON strings:
@@ -194,7 +194,7 @@ export interface UpdateMessage {
   readonly here: number;
   /** Not the main app: it can always go back to that one. */
   readonly test: boolean;
-  /** The main app on the release page, when there is one to offer. */
+  /** The main app on our website, when there is one to offer. */
   readonly build?: number;
   readonly newer?: boolean;
   readonly size?: number;
@@ -542,7 +542,7 @@ export function getNativeBridge(
   return b && typeof b.postMessage === 'function' ? b : null;
 }
 
-/** True when this page runs inside the MotionPlay Android app. */
+/** True when this page runs inside the MoveNWow Android app. */
 export const isNativeApp = (): boolean => getNativeBridge() !== null;
 
 export interface NativeLink {

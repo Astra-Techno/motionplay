@@ -125,8 +125,8 @@ const words = {
   ],
   pictures: ['Pictures and clips', 'படங்களும் வீடியோக்களும்'],
   picturesNote: [
-    'They stay on this device and never come to us. Saved ones are in the gallery of the device, in the folder MotionPlay, or among the downloads of a browser; the others are in these games. You can delete them there.',
-    'அவை இந்தச் சாதனத்திலேயே இருக்கும்; எங்களிடம் வருவதே இல்லை. சேமித்தவை சாதனத்தின் கேலரியில் MotionPlay என்ற கோப்புறையில், அல்லது உலாவியின் பதிவிறக்கங்களில் இருக்கும்; மற்றவை இந்த விளையாட்டுகளில் இருக்கும். அங்கேயே அவற்றை நீக்கலாம்.',
+    'They stay on this device and never come to us. Saved ones are in the gallery of the device, in the folder MoveNWow (older ones in MotionPlay), or among the downloads of a browser; the others are in these games. You can delete them there.',
+    'அவை இந்தச் சாதனத்திலேயே இருக்கும்; எங்களிடம் வருவதே இல்லை. சேமித்தவை சாதனத்தின் கேலரியில் MoveNWow என்ற கோப்புறையில் (பழையவை MotionPlay என்பதில்), அல்லது உலாவியின் பதிவிறக்கங்களில் இருக்கும்; மற்றவை இந்த விளையாட்டுகளில் இருக்கும். அங்கேயே அவற்றை நீக்கலாம்.',
   ],
   yourData: ['Your data', 'உங்கள் தரவு'],
   yourDataNote: [
@@ -169,8 +169,8 @@ const words = {
   update: ['Update the app', 'செயலியைப் புதுப்பி'],
   reload: ['Load the page again', 'பக்கத்தை மீண்டும் ஏற்று'],
   closedPictures: [
-    'What this game has kept stays on this device and never comes to us. Once the game opens again, you can look at it there and delete it. Taking the app off this device, or clearing this website’s data in the browser, deletes it at once. What you saved is in the gallery, in the folder MotionPlay, or among the downloads of the browser.',
-    'இந்த விளையாட்டு வைத்திருப்பவை இந்தச் சாதனத்திலேயே இருக்கும்; எங்களிடம் வருவதே இல்லை. விளையாட்டு மீண்டும் திறந்ததும் அவற்றை அங்கே பார்க்கலாம், நீக்கலாம். செயலியை நீக்கினாலோ, உலாவியில் இந்த இணையதளத்தின் தரவை அழித்தாலோ அவை உடனே அழியும். நீங்கள் சேமித்தவை கேலரியில் MotionPlay கோப்புறையில், அல்லது உலாவியின் பதிவிறக்கங்களில் இருக்கும்.',
+    'What this game has kept stays on this device and never comes to us. Once the game opens again, you can look at it there and delete it. Taking the app off this device, or clearing this website’s data in the browser, deletes it at once. What you saved is in the gallery, in the folder MoveNWow (older ones in MotionPlay), or among the downloads of the browser.',
+    'இந்த விளையாட்டு வைத்திருப்பவை இந்தச் சாதனத்திலேயே இருக்கும்; எங்களிடம் வருவதே இல்லை. விளையாட்டு மீண்டும் திறந்ததும் அவற்றை அங்கே பார்க்கலாம், நீக்கலாம். செயலியை நீக்கினாலோ, உலாவியில் இந்த இணையதளத்தின் தரவை அழித்தாலோ அவை உடனே அழியும். நீங்கள் சேமித்தவை கேலரியில் MoveNWow கோப்புறையில் (பழையவை MotionPlay என்பதில்), அல்லது உலாவியின் பதிவிறக்கங்களில் இருக்கும்.',
   ],
   otherGames: ['Other games', 'மற்ற விளையாட்டுகள்'],
   accountPaused: ['Account paused', 'கணக்கு நிறுத்தப்பட்டுள்ளது'],

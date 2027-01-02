@@ -86,7 +86,7 @@ export function createBodyCamera(
   let native: NativePipeline | null = null;
   let fpsMeter: ReturnType<typeof createFpsMeter> | null = null;
   let provider: FrameProvider | null = null;
-  // Inside the MotionPlay Android app, "this device's camera" is tracked by the app itself.
+  // Inside the MoveNWow Android app, "this device's camera" is tracked by the app itself.
   const nativeLink = source === 'webcam' ? getNativeLink() : null;
   if (nativeLink) {
     const meter = createFpsMeter();

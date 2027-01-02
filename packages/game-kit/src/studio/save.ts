@@ -1,6 +1,6 @@
 /**
  * Keeps a clip or a picture on this device, when somebody asks for it: in the app it goes to the
- * gallery (Movies/MotionPlay or Pictures/MotionPlay), in a browser it is a download. It is never
+ * gallery (Movies/MoveNWow or Pictures/MoveNWow), in a browser it is a download. It is never
  * sent anywhere.
  */
 import { getNativeLink, type NativeLink } from '../input/nativeApp';

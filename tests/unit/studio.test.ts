@@ -49,7 +49,7 @@ describe('the size of a clip', () => {
   it('gives the file a name that says when, not who', () => {
     const at = new Date(2027, 0, 8, 9, 5);
     expect(clipName('Dance Twin', at, { mime: '', extension: 'mp4' })).toBe(
-      'motionplay-dance-twin-2027-01-08-0905.mp4',
+      'movenwow-dance-twin-2027-01-08-0905.mp4',
     );
   });
 });
@@ -188,8 +188,8 @@ describe('the finished clip', () => {
   const clip = { blob: new Blob([bytes]), name: 'a.mp4', mime: 'video/mp4' };
 
   it('goes to the app in parts that make the same file again', async () => {
-    const a = app((id) => ({ t: 'saved', id, ok: true, where: 'Movies/MotionPlay' }));
-    expect(await saveInApp(clip, a.link)).toEqual({ ok: true, where: 'Movies/MotionPlay' });
+    const a = app((id) => ({ t: 'saved', id, ok: true, where: 'Movies/MoveNWow' }));
+    expect(await saveInApp(clip, a.link)).toEqual({ ok: true, where: 'Movies/MoveNWow' });
     expect(a.sent.map((m) => [m['part'], m['last']])).toEqual([
       [0, false],
       [1, false],

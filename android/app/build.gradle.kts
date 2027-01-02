@@ -5,7 +5,7 @@ plugins {
 }
 
 // `-Plearning` builds the learning test app: its own id, name and picture, so that it sits beside
-// MotionPlay on the same device instead of replacing it. Without it nothing changes.
+// MoveNWow on the same device instead of replacing it. Without it nothing changes.
 val learning = providers.gradleProperty("learning").isPresent
 // `-PringRivals` does the same for the boxing game's test app.
 val ringRivals = providers.gradleProperty("ringRivals").isPresent
@@ -19,10 +19,13 @@ val mainBuild = providers.gradleProperty("mainBuild").isPresent
 // The version people see, such as 1.4: main's workflow counts it (scripts/app-version.sh). A test app
 // has none, and nothing compares it.
 val appVersion = providers.gradleProperty("appVersion").orNull?.takeIf { mainBuild } ?: "test"
-// The release page and file the button installs from. The learning and the boxing app
-// have none: they are other apps.
-val updateTag = if (ownApp) "" else providers.gradleProperty("updateTag").orNull ?: "android-latest"
-val updateFile = providers.gradleProperty("updateFile").orNull ?: "motionplay-debug.apk"
+// Where the button looks: our own website, which every main build puts itself on, and the names of the
+// app and of the text about it there. The learning and the boxing app have none: they are other apps.
+// `-PupdatePage=` and the others are for the test of the button (.github/workflows/update-button.yml).
+val updatePage = if (ownApp) "" else providers.gradleProperty("updatePage").orNull ?: "https://movenwow.com/"
+val updateFile = providers.gradleProperty("updateFile").orNull ?: "movenwow.apk"
+val updateAbout = providers.gradleProperty("updateAbout").orNull ?: "movenwow-version.txt"
+val updateStore = providers.gradleProperty("updateStore").orNull ?: ""
 
 // Accounts (Account.java): the server's address and Google's number for the website, both public,
 // from config/accounts.json. An empty address: no accounts, and the app is as it was before.
@@ -66,8 +69,10 @@ android {
         versionName = appVersion
         buildConfigField("long", "BUILD", "${buildTime}L")
         buildConfigField("boolean", "MAIN_BUILD", "$mainBuild")
-        buildConfigField("String", "UPDATE_TAG", "\"$updateTag\"")
+        buildConfigField("String", "UPDATE_PAGE", "\"$updatePage\"")
         buildConfigField("String", "UPDATE_FILE", "\"$updateFile\"")
+        buildConfigField("String", "UPDATE_ABOUT", "\"$updateAbout\"")
+        buildConfigField("String", "UPDATE_STORE", "\"$updateStore\"")
         buildConfigField("String", "ACCOUNTS_API", "\"$accountsApi\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
         // Phones and ARM TV boxes. Leaving out x86 keeps MediaPipe's native code out twice.
@@ -130,7 +135,7 @@ android {
 }
 
 // `-PpaintWorld` makes Paint Your World's test app in the same way as `-Plearning`: its own id, name
-// and pictures, beside MotionPlay, and no Update button (it is another app). Without it nothing
+// and pictures, beside MoveNWow, and no Update button (it is another app). Without it nothing
 // changes. All of it is in this one place.
 if (providers.gradleProperty("paintWorld").isPresent) {
     android {
@@ -138,7 +143,7 @@ if (providers.gradleProperty("paintWorld").isPresent) {
             debug {
                 applicationIdSuffix = ".paintworld.debug"
                 // A build type's field wins over the same field in defaultConfig.
-                buildConfigField("String", "UPDATE_TAG", "\"\"")
+                buildConfigField("String", "UPDATE_PAGE", "\"\"")
             }
         }
         sourceSets.getByName("debug").res.srcDir("src/paintworld/res")

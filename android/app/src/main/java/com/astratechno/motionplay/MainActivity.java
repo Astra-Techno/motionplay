@@ -70,7 +70,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * MotionPlay for Android: the web games, bundled in the APK, run in a WebView; the body is
+ * MoveNWow for Android: the web games, bundled in the APK, run in a WebView; the body is
  * tracked natively (PoseTracker) and each pose goes to the page as a message. A test overlay
  * with poses per second, model time and camera-to-game delay is hidden until asked for.
  *
@@ -169,7 +169,7 @@ public class MainActivity extends ComponentActivity
                     cameraDenied();
                 } else {
                     sendStatus(PoseJson.status("error", "permission_denied",
-                            "MotionPlay needs the camera to see your moves.", null));
+                            "MoveNWow needs the camera to see your moves.", null));
                 }
             });
 
@@ -699,7 +699,7 @@ public class MainActivity extends ComponentActivity
             // not on every device
         }
         if (name == null || name.trim().isEmpty()) name = Build.MODEL;
-        return name == null ? "MotionPlay" : name.trim();
+        return name == null ? "MoveNWow" : name.trim();
     }
 
     /** This device's address on the home network, or null. */
@@ -919,14 +919,14 @@ public class MainActivity extends ComponentActivity
                         s.sent.perSecond(System.currentTimeMillis()));
                 break;
             case "lost":
-                text = "Lost " + tv + ". Keep MotionPlay open on the TV and both on the same Wi-Fi. "
+                text = "Lost " + tv + ". Keep MoveNWow open on the TV and both on the same Wi-Fi. "
                         + "Trying again…";
                 break;
             case "off":
                 text = "Not connected to a TV.";
                 break;
             default:
-                text = "Looking for MotionPlay on a TV on this Wi-Fi…";
+                text = "Looking for MoveNWow on a TV on this Wi-Fi…";
         }
         boolean searching = "searching".equals(state);
         if (searching && !linkNote.isEmpty()) text = linkNote;

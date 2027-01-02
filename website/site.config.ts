@@ -39,7 +39,7 @@ export const site: SiteSettings = {
     /** Empty: the page shows the version of the newest build by itself (src/lib/appVersion.ts). */
     version: '',
     /** What stands under the app's icon, if that is another name than the brand's. */
-    app: 'MotionPlay',
+    app: '',
     /** Not signed for a store yet: the page says that it is a preview. */
     preview: true,
   },

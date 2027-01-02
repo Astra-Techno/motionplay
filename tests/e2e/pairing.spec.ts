@@ -27,7 +27,7 @@ test('home page renders with zero CSP violations', async ({ page }) => {
   await watchCsp(page);
   const response = await page.goto('/');
   expect(response?.headers()['content-security-policy']).toContain("default-src 'self'");
-  await expect(page.getByTestId('home-title')).toHaveText('MotionPlay');
+  await expect(page.getByTestId('home-title').getByRole('img', { name: 'MoveNWow' })).toBeVisible();
   expect(await cspViolations(page)).toEqual([]);
 });
 

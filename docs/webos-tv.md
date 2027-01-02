@@ -1,18 +1,18 @@
-# MotionPlay for LG webOS TV 26
+# MoveNWow for LG webOS TV 26
 
-The developer package installs a MotionPlay launcher for 2026 LG TVs running webOS TV 26.
+The developer package installs a MoveNWow launcher for 2026 LG TVs running webOS TV 26.
 The launcher opens the hosted game on the existing LAN server. The TV renders the game,
 and the phone handles the camera and pose model. LG lists Chromium 132 in its
 [web engine table](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine).
 
 ## Install the developer build
 
-1. Keep the MotionPlay server running on the PC. The package built for this house opens
+1. Keep the MoveNWow server running on the PC. The package built for this house opens
    `http://192.168.1.3:9080`. The server's phone pairing endpoint should advertise an HTTPS
    address that the phone can reach. See [Phone camera](phone-camera.md).
 2. Install LG's Developer Mode app on the TV, sign in, and connect the PC to the TV with the
    [official Developer Mode setup](https://webostv.developer.lge.com/develop/getting-started/developer-mode-app).
-3. With the TV saved as `lg-tv` in LG's CLI, install and open MotionPlay.
+3. With the TV saved as `lg-tv` in LG's CLI, install and open MoveNWow.
 
    ```powershell
    ares-install --device lg-tv reports/webos/com.astratechno.motionplay_0.1.0_all.ipk
@@ -40,4 +40,4 @@ ares-package reports/webos-stage -o reports/webos
 
 For a hosted VPS use its HTTPS origin when staging the launcher. The package contains only
 the launcher, its app metadata and icons. It does not contain server certificates or credentials.
-The two icons reproduce the original MotionPlay Android launcher mark.
+The two icons reproduce the original MoveNWow Android launcher mark.

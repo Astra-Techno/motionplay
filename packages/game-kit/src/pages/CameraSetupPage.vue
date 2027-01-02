@@ -368,8 +368,8 @@ onBeforeUnmount(() => {
 
         <template v-if="showLocalHelp">
           <p class="local-help" data-testid="loopback-note">
-            Open MotionPlay on this computer using its HTTPS network address. Choose the phone
-            again, then scan the code with your phone.
+            Open MoveNWow on this computer using its HTTPS network address. Choose the phone again,
+            then scan the code with your phone.
           </p>
           <details class="local-help">
             <summary>How to set up HTTPS</summary>

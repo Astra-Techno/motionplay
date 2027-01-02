@@ -49,7 +49,7 @@ final class AccountHttp implements AccountSession.Server {
             c.setUseCaches(false);
             c.setConnectTimeout(connectMs);
             c.setReadTimeout(readMs);
-            c.setRequestProperty("User-Agent", "MotionPlay");
+            c.setRequestProperty("User-Agent", "MoveNWow");
             c.setRequestProperty("Accept", "application/json");
             c.setRequestProperty("X-Client", "app");
             c.setRequestProperty("X-Install", q.install);

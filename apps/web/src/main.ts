@@ -7,7 +7,7 @@ import {
 import '@mp/game-kit/styles.css';
 
 startGameApp({
-  title: 'MotionPlay',
+  title: 'MoveNWow',
   ...(import.meta.env.VITE_BUILD ? { version: String(import.meta.env.VITE_BUILD) } : {}),
   tagline: 'You are the controller.',
   // Every folder in games/ is a game: nothing to register.

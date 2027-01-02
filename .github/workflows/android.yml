@@ -40,7 +40,7 @@ jobs:
       contents: write # only the two release steps below write
     timeout-minutes: 40
     env:
-      # The learning branch builds an app of its own, which sits beside MotionPlay on a device.
+      # The learning branch builds an app of its own, which sits beside MoveNWow on a device.
       LEARNING: ${{ github.event_name == 'push' && github.ref_name == 'claude/brain-jump-tgseer' && '-Plearning' || '' }}
       # The StartupTN release candidate has a download of its own (owner's plan, 2026-12-27).
       CANDIDATE: ${{ github.event_name == 'push' && github.ref_name == 'claude/startuptn-release-is16oo' && 'yes' || '' }}
@@ -50,7 +50,7 @@ jobs:
       TOGETHER: ${{ github.event_name == 'push' && github.ref_name == 'claude/motionplay-together-1798409578' && 'yes' || '' }}
       # Skybound's explorer runner has a download of its own (owner's ask, 2026-12-28).
       EXPLORER: ${{ github.event_name == 'push' && github.ref_name == 'claude/skybound-explorer' && 'yes' || '' }}
-      # The boxing game is tried in an app of its own beside MotionPlay (owner's ask, 2026-12-29).
+      # The boxing game is tried in an app of its own beside MoveNWow (owner's ask, 2026-12-29).
       RINGRIVALS: ${{ github.event_name == 'push' && github.ref_name == 'claude/project-thread-sgwg0r' && '-PringRivals' || '' }}
     steps:
       - uses: actions/checkout@v5
@@ -128,8 +128,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # Every main build also replaces the APK on one public release page, so the phone can
-      # download the .apk itself (Actions artifacts always come as a zip). Owner OK 2026-12-23.
+      # Every main build also replaces the APK on one release page (owner OK 2026-12-23), from where the
+      # next job takes it to the website.
       - name: Publish the APK on the release page
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
@@ -138,15 +138,16 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-debug.apk
           # app-version.sh reads the first words and the commit again at the next build.
-          notes="Version $APP_VERSION. Debug build of the MotionPlay Android app from commit ${GITHUB_SHA::7}. Install motionplay-debug.apk on an Android phone. Replaced by every build of main."
+          notes="Version $APP_VERSION. Debug build of the MoveNWow Android app from commit ${GITHUB_SHA::7}. Install motionplay-debug.apk on an Android phone. Replaced by every build of main."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
-            gh release edit "$TAG" --notes "$notes"
+            gh release edit "$TAG" --title "MoveNWow Android (latest debug build)" --notes "$notes"
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (latest debug build)" --notes "$notes"
+              --title "MoveNWow Android (latest debug build)" --notes "$notes"
           fi
-          # What the Update button in the app reads. Without this file no app finds an update.
+          # Apps up to 1.4 look for their update here, under these two names. Later ones look on
+          # movenwow.com (the job below); this page is also where the next version number comes from.
           scripts/update-file.sh motionplay-debug.apk "$BUILD_TIME" "$APP_VERSION" > motionplay-version.txt
           gh release upload "$TAG" motionplay-debug.apk motionplay-version.txt --clobber
           echo "::notice title=APK release::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-debug.apk"
@@ -161,13 +162,13 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-preview.apk
-          notes="Preview (not merged) debug build of the MotionPlay Android app from branch $BRANCH, commit ${GITHUB_SHA::7}. Install motionplay-preview.apk to try it; it installs over the main build and back. Replaced by the next preview build."
+          notes="Preview (not merged) debug build of the MoveNWow Android app from branch $BRANCH, commit ${GITHUB_SHA::7}. Install motionplay-preview.apk to try it; it installs over the main build and back. Replaced by the next preview build."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (preview of a pull request)" --notes "$notes"
+              --title "MoveNWow Android (preview of a pull request)" --notes "$notes"
           fi
           gh release upload "$TAG" motionplay-preview.apk --clobber
           echo "::notice title=Preview APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-preview.apk"
@@ -181,19 +182,19 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-learning.apk
           id=$(unzip -p motionplay-learning.apk AndroidManifest.xml | tr -d '\0' | grep -ao 'com.astratechno.motionplay.learning.debug' | head -1)
-          test -n "$id" || { echo "::error::This APK would replace MotionPlay"; exit 1; }
-          notes="Test build (not merged) of MotionPlay Learning from commit ${GITHUB_SHA::7}. It installs beside MotionPlay and does not replace it. Replaced by the next learning build."
+          test -n "$id" || { echo "::error::This APK would replace MoveNWow"; exit 1; }
+          notes="Test build (not merged) of MoveNWow Learning from commit ${GITHUB_SHA::7}. It installs beside MoveNWow and does not replace it. Replaced by the next learning build."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Learning for Android (test)" --notes "$notes"
+              --title "MoveNWow Learning for Android (test)" --notes "$notes"
           fi
           gh release upload "$TAG" motionplay-learning.apk --clobber
           echo "::notice title=Learning APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-learning.apk"
 
-      # The boxing game's test app: beside MotionPlay, with a download of its own.
+      # The boxing game's test app: beside MoveNWow, with a download of its own.
       - name: Publish the Ring Rivals test app
         if: github.event_name == 'push' && env.RINGRIVALS != ''
         env:
@@ -202,14 +203,14 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-ring-rivals.apk
           id=$(unzip -p motionplay-ring-rivals.apk AndroidManifest.xml | tr -d '\0' | grep -ao 'com.astratechno.motionplay.ringrivals.debug' | head -1)
-          test -n "$id" || { echo "::error::This APK would replace MotionPlay"; exit 1; }
-          notes="Test build (not merged) of MotionPlay with the boxing game Ring Rivals, from commit ${GITHUB_SHA::7}. It installs beside MotionPlay and does not replace it. Replaced by the next Ring Rivals build."
+          test -n "$id" || { echo "::error::This APK would replace MoveNWow"; exit 1; }
+          notes="Test build (not merged) of MoveNWow with the boxing game Ring Rivals, from commit ${GITHUB_SHA::7}. It installs beside MoveNWow and does not replace it. Replaced by the next Ring Rivals build."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Ring Rivals for Android (test)" --notes "$notes"
+              --title "MoveNWow Ring Rivals for Android (test)" --notes "$notes"
           fi
           gh release upload "$TAG" motionplay-ring-rivals.apk --clobber
           echo "::notice title=Ring Rivals APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-ring-rivals.apk"
@@ -224,13 +225,13 @@ jobs:
           TAG: android-startuptn
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-startuptn.apk
-          notes="Release candidate (not merged) of MotionPlay for StartupTN from commit ${GITHUB_SHA::7}. Install motionplay-startuptn.apk; it installs over the main build and back. Replaced by the next candidate."
+          notes="Release candidate (not merged) of MoveNWow for StartupTN from commit ${GITHUB_SHA::7}. Install motionplay-startuptn.apk; it installs over the main build and back. Replaced by the next candidate."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (StartupTN release candidate)" --notes "$notes"
+              --title "MoveNWow Android (StartupTN release candidate)" --notes "$notes"
           fi
           gh release upload "$TAG" motionplay-startuptn.apk --clobber
           echo "::notice title=StartupTN APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-startuptn.apk"
@@ -244,13 +245,13 @@ jobs:
           TAG: android-skybound
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-skybound.apk
-          notes="Test build (not merged) of MotionPlay with Skybound's new scenery from commit ${GITHUB_SHA::7}. Install motionplay-skybound.apk; it installs over the main build and back. Replaced by the next test build."
+          notes="Test build (not merged) of MoveNWow with Skybound's new scenery from commit ${GITHUB_SHA::7}. Install motionplay-skybound.apk; it installs over the main build and back. Replaced by the next test build."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (Skybound's new look, test)" --notes "$notes"
+              --title "MoveNWow Android (Skybound's new look, test)" --notes "$notes"
           fi
           gh release upload "$TAG" motionplay-skybound.apk --clobber
           echo "::notice title=Skybound APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-skybound.apk"
@@ -263,13 +264,13 @@ jobs:
           TAG: android-together
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-together.apk
-          notes="Test build (not merged) of MotionPlay with every new part joined, from commit ${GITHUB_SHA::7}. Install motionplay-together.apk; it installs over the main build and back. Replaced by the next test build."
+          notes="Test build (not merged) of MoveNWow with every new part joined, from commit ${GITHUB_SHA::7}. Install motionplay-together.apk; it installs over the main build and back. Replaced by the next test build."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (all new parts, test)" --notes "$notes"
+              --title "MoveNWow Android (all new parts, test)" --notes "$notes"
           fi
           gh release upload "$TAG" motionplay-together.apk --clobber
           echo "::notice title=Joined APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-together.apk"
@@ -283,13 +284,42 @@ jobs:
           TAG: android-explorer
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk motionplay-explorer.apk
-          notes="Test build (not merged) of MotionPlay with the explorer who runs in Skybound, from commit ${GITHUB_SHA::7}. Install motionplay-explorer.apk; it installs over the main build and back. Replaced by the next test build."
+          notes="Test build (not merged) of MoveNWow with the explorer who runs in Skybound, from commit ${GITHUB_SHA::7}. Install motionplay-explorer.apk; it installs over the main build and back. Replaced by the next test build."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (Skybound's explorer, test)" --notes "$notes"
+              --title "MoveNWow Android (Skybound's explorer, test)" --notes "$notes"
           fi
           gh release upload "$TAG" motionplay-explorer.apk --clobber
           echo "::notice title=Explorer APK::https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/motionplay-explorer.apk"
+
+  # The app that the website's button and the app's own Update button give (owner's ask, 2027-01-02):
+  # from movenwow.com itself, so that nobody is led to this repository. When only this part fails, the
+  # website goes on giving the last good app; run it again with "Re-run failed jobs".
+  website:
+    name: The app on movenwow.com
+    needs: apk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.HOSTING_FTP_HOST != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Upload
+        env:
+          FTP_HOST: ${{ vars.HOSTING_FTP_HOST }}
+          FTP_USER: ${{ secrets.HOSTING_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.HOSTING_FTP_PASSWORD }}
+          PUBLIC_DIR: ${{ vars.HOSTING_PUBLIC_DIR }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          gh release download android-latest -D app -p motionplay-debug.apk -p motionplay-version.txt
+          website/tools/hosting/app-to-website.sh app/motionplay-debug.apk app/motionplay-version.txt
+      - name: Check the live website
+        env:
+          SITE: https://movenwow.com
+        run: website/tools/hosting/check-website-app.sh app/motionplay-version.txt

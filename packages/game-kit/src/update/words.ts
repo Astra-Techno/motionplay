@@ -51,7 +51,7 @@ function troubleOf(problem: UpdateProblem, m: UpdateMessage): string {
     case 'noInstaller':
       return 'This device did not open its installer.';
     case 'noSettings':
-      return "Open Android's settings yourself, look for “Install unknown apps” and allow MotionPlay.";
+      return "Open Android's settings yourself, look for “Install unknown apps” and allow MoveNWow.";
   }
 }
 
@@ -65,7 +65,7 @@ export function describeUpdate(m: UpdateMessage | null, timeZone?: string): Upda
   if (m.state === 'off')
     return {
       title: 'No updates here',
-      text: 'This test app sits beside MotionPlay and does not update itself.',
+      text: 'This test app sits beside MoveNWow and does not update itself.',
       button: { label: 'Please wait' },
     };
   const trouble = m.problem ? { trouble: troubleOf(m.problem, m) } : {};
@@ -73,7 +73,7 @@ export function describeUpdate(m: UpdateMessage | null, timeZone?: string): Upda
   switch (m.state) {
     case 'getting':
       return {
-        title: 'Downloading MotionPlay',
+        title: 'Downloading MoveNWow',
         text: `${m.done ? megabytes(m.done) : 0} of ${size} MB`,
         button: { label: 'Please wait' },
         progress: share(m),
@@ -81,20 +81,20 @@ export function describeUpdate(m: UpdateMessage | null, timeZone?: string): Upda
     case 'checking':
       return {
         title: 'Checking the download',
-        text: 'Only the real MotionPlay is installed.',
+        text: 'Only the real MoveNWow is installed.',
         button: { label: 'Please wait' },
       };
     case 'ready':
       return {
         title: 'Ready to install',
-        text: 'Android asks you once more: press Update there. MotionPlay closes while it is replaced; then press Open. Scores and settings stay.',
+        text: 'Android asks you once more: press Update there. MoveNWow closes while it is replaced; then press Open. Scores and settings stay.',
         ...trouble,
         button: { label: 'Install', ask: 'install' },
       };
     case 'allow':
       return {
         title: 'Android needs your OK',
-        text: 'Press the button and switch on “Allow from this source” for MotionPlay. Then press Back, and the update goes on. You do this only once.',
+        text: 'Press the button and switch on “Allow from this source” for MoveNWow. Then press Back, and the update goes on. You do this only once.',
         ...trouble,
         button: { label: "Open Android's settings", ask: 'allow' },
       };
@@ -132,7 +132,7 @@ export function describeUpdate(m: UpdateMessage | null, timeZone?: string): Upda
       button: { label: goesOn ? 'Continue' : 'Get the main app', ask: 'get' },
     };
   return {
-    title: 'A new MotionPlay is ready',
+    title: 'A new MoveNWow is ready',
     text: `Made on ${there}.${here ? ` Yours was made on ${here}.` : ''} Scores and settings stay.`,
     ...trouble,
     button: { label: goesOn ? 'Continue' : 'Update now', ask: 'get' },
