@@ -49,11 +49,10 @@ sup {
   line-height: 0;
 }
 sup a {
-  display: inline-block;
-  min-width: 24px;
-  padding: 12px 4px;
-  margin-block: -12px;
+  /* Inline, so that the number never stands on a line of its own; the padding takes up no room. */
+  padding: 10px;
+  margin-inline: -9px;
   font-size: 0.72em;
-  line-height: 1;
+  line-height: 0;
 }
 </style>

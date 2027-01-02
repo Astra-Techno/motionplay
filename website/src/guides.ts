@@ -30,11 +30,11 @@ const list = {
   'android-tv-motion-gaming-setup': entry('play', 'skybound'),
   'use-your-phone-as-a-gaming-camera': entry('play', 'step-camera'),
   'camera-tracking-troubleshooting': entry('play', 'tracking'),
-  'active-indoor-games-for-kids': entry('families', 'play-skybound'),
+  'active-indoor-games-for-kids': entry('families', 'play-dance-twin'),
   'movement-based-learning': entry('families', 'scene-schools'),
   'motion-gaming-privacy-and-safety': entry('families', 'step-gesture'),
   'motion-gaming-for-events': entry('venues', 'scene-events'),
-  'start-a-motion-gaming-business': entry('venues', 'scene-play-areas'),
+  'start-a-motion-gaming-business': entry('venues', 'business'),
   'kinect-and-nex-playground-alternatives': entry('choose', 'motion-warriors'),
 } as const satisfies Record<string, Entry>;
 
