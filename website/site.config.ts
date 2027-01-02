@@ -61,6 +61,11 @@ export const site: SiteSettings = {
     training: 'allow',
   },
   /**
+   * Visitor statistics. Stays empty here: the owner enters the ID in the dashboard, and only then is
+   * anybody asked or counted (docs/website-discovery/GA4_GTM_SETUP.md).
+   */
+  analytics: { ga4: '', gtm: '' },
+  /**
    * Clips of real players: files in `public/clips/`. Only people who agreed to be on the website;
    * for a child, a parent. Empty: recordings of the games themselves.
    */

@@ -35,6 +35,11 @@ export interface SiteSettings {
     bing: string;
     training: 'allow' | 'block';
   };
+  /**
+   * Visitor statistics: the ID of Google Analytics, or of a Tag Manager that holds it. Without one
+   * nothing is loaded, asked or sent (src/analytics/base.ts).
+   */
+  analytics: { ga4: string; gtm: string };
   packages: Partial<Record<'station' | 'arena' | 'mega', Record<string, string>>>;
   clips: { file: string; poster: string; words: Local<string> }[];
   /** Only the running server says that accounts are open: a built page never does. */
@@ -97,6 +102,10 @@ export function safe(s: SiteSettings): SiteSettings {
     social,
     packages,
     currency: currencies.includes(s.currency) ? s.currency : 'INR',
+    analytics: {
+      ga4: /^G-[A-Z0-9]{10}$/.test(s.analytics.ga4) ? s.analytics.ga4 : '',
+      gtm: /^GTM-[A-Z0-9]{6,8}$/.test(s.analytics.gtm) ? s.analytics.gtm : '',
+    },
     seo: { ...s.seo, training: s.seo.training === 'block' ? 'block' : 'allow' },
     download: { ...s.download, url: link(s.download.url) ? s.download.url : '' },
   };
@@ -105,6 +114,8 @@ export function safe(s: SiteSettings): SiteSettings {
 /** What the dashboard gave for this build (tools/build.mjs --settings), over site.config.ts. */
 const baked = (): SiteSettings => ({
   ...layOver(structuredClone(site), __SETTINGS__),
+  // Only the running server says it: what the owner takes out of the dashboard is gone at once.
+  analytics: { ...site.analytics },
   accounts: { on: false },
 });
 

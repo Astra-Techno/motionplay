@@ -156,13 +156,20 @@ public values:
   "hiddenCategories": [],
   "calculator": { "INR": { "gaming-centre": { "investment": 350000 } } },
   "packages": { "station": { "space": "", "screen": "", "setup": "", "power": "", "needs": "" } },
-  "seo": { "title": { "en": "", "ta": "" }, "about": { "en": "", "ta": "" }, "google": "" }
+  "seo": { "title": { "en": "", "ta": "" }, "about": { "en": "", "ta": "" }, "google": "" },
+  "analytics": { "ga4": "", "gtm": "" }
 }
 ```
 
 `whatsapp` is digits with the country code. `logo` is an address on the same site (SVG or PNG), or
 null for the drawn mark. An empty text means "not set" and leaves the baked value. If the server
 does not answer, the page keeps the baked values and says nothing.
+
+`analytics` switches visitor statistics on: an ID of Google Analytics (`G-` and ten signs) or of a Tag Manager (`GTM-` and six
+to eight); `Site\Seo\Ids` checks it on the server, `safe()` in `src/settings.ts` again in the browser. Only the running server
+can say it: a built page never does, also not with exported settings, so an ID that is taken out is gone at once. Without an ID
+there is no question, no script and no request; with one, `src/analytics/` asks the visitor first. Events come from the table in
+`src/analytics/events.ts` and nowhere else.
 
 `"accounts": {"on": true}` stands in the answer only when `accounts.on` is set in the server's `config.php`. It is the one
 thing that opens accounts on the website: a built page never does, also not with settings exported from the dashboard. Until
@@ -223,7 +230,8 @@ everything else of `website/server` lies next to it, outside, with the private s
 `website/server/public/.htaccess` holds the rules for `/api`, caching, security headers and the 404
 page. Its content policy must allow, for the camera demos: `script-src 'self' 'wasm-unsafe-eval'`,
 `worker-src 'self' blob:`, `media-src 'self' blob:`, `img-src 'self' data: blob:`,
-`connect-src 'self'`, and `Permissions-Policy: camera=(self)`.
+`connect-src 'self'`, and `Permissions-Policy: camera=(self)`. For visitor statistics it also names the hosts that Google
+Analytics needs without advertising, and no others; they are used only after a visitor's yes.
 
 While working: `php -S 127.0.0.1:8090 -t website/server/public website/server/dev-router.php`;
 `npm run dev` hands `/api` and `/admin` on to it.

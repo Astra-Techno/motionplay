@@ -4,6 +4,7 @@
  * camera the character moves by itself. The 3D scene and the tracker load only now.
  */
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { track } from '../../analytics/base';
 import type { TwinStage } from '../../body/twinStage';
 import { useCamera } from '../../body/useCamera';
 import { useSite } from '../site';
@@ -98,6 +99,7 @@ function run(now: number) {
       twin.follow(null);
       step.value = 'done';
       camera.stop();
+      track('demo_complete', { demo: 'dance' });
     }
   }
 }

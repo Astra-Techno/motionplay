@@ -6,6 +6,7 @@
  */
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
+import { track } from '../analytics/base';
 import { calculatorText } from '../content/calculator';
 import {
   calculate,
@@ -134,7 +135,7 @@ watch(model, () => (typing.value = null));
 </script>
 
 <template>
-  <div class="short">
+  <div class="short" @input="track('calculator_use', {})">
     <fieldset class="models" :disabled="!ready">
       <legend class="hide">{{ t.models.label }}</legend>
       <label v-for="id in models" :key="id" :class="{ on: model === id }">

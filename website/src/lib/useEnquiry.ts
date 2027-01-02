@@ -6,6 +6,7 @@
  */
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { track } from '../analytics/base';
 import type { Lang } from '../i18n';
 import {
   body,
@@ -238,6 +239,11 @@ export function useEnquiry(form: Form, page: Readonly<Context>, lang: { readonly
     );
     if (answer.kind === 'kept') {
       sentAs.value = form === 'quick' ? 'quick' : sent.value ? 'added' : 'full';
+      // Details that follow are the same enquiry.
+      if (sentAs.value !== 'added') {
+        track('generate_lead', { kind: out.kind, solution: out.solution });
+        if (out.kind === 'demo') track('demo_request', { solution: out.solution });
+      }
       if (form === 'quick') {
         // It waits for the details, on whichever page they come to mind.
         if (!chosen.has('kind')) a.kind = out.kind;

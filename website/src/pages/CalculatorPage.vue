@@ -5,6 +5,7 @@
  * demand, live. Every result stands there once.
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { track } from '../analytics/base';
 import { calculatorText } from '../content/calculator';
 import {
   calculate,
@@ -228,7 +229,7 @@ const solution: Readonly<Record<Model, string>> = {
   <div class="page">
     <PageHero :title="t.hero.title" :lead="t.hero.lead" />
 
-    <section class="sec on-white work">
+    <section class="sec on-white work" @input="track('calculator_use', {})">
       <div class="wrap">
         <fieldset class="models" :disabled="!ready">
           <legend>{{ t.models.label }}</legend>

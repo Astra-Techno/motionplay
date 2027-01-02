@@ -125,10 +125,10 @@ test('the calculation goes with the enquiry', async ({ page }) => {
   });
 });
 
-test('nothing moves by itself for those who asked for that', async ({ browser }) => {
-  const context = await browser.newContext({ reducedMotion: 'reduce' });
+test('nothing moves by itself for those who asked for that', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ reducedMotion: 'reduce', baseURL });
   const page = await context.newPage();
-  await page.goto('http://localhost:4190/');
+  await page.goto('/');
   await page.waitForTimeout(800);
   expect(
     await page.evaluate(() => [...document.querySelectorAll('video')].every((v) => v.paused)),

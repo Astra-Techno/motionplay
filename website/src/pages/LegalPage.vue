@@ -11,10 +11,18 @@ export default { beforeRouteEnter: load };
 
 <script setup lang="ts">
 /** Privacy, camera, terms, safety: a page that is read, printed and filed. */
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { onBeforeRouteUpdate, RouterLink, useRoute } from 'vue-router';
+import { askAgain, counting } from '../analytics/base';
 import { told } from '../content/company';
-import { legalDate, legalIds, legalWords, type Block, type LegalText } from '../content/legal';
+import {
+  legalDate,
+  legalIds,
+  legalWords,
+  type Block,
+  type Counted,
+  type LegalText,
+} from '../content/legal';
 import type { Local } from '../i18n';
 import { copyText } from '../lib/save';
 import SafeFloor from '../parts/SafeFloor.vue';
@@ -41,6 +49,13 @@ const names = {
 } as const;
 const others = legalIds.filter((x) => x !== id);
 
+/** What holds today: with or without visitor statistics. */
+const holds = (x: string | { readonly counted?: boolean }) =>
+  typeof x === 'string' || x.counted === undefined || x.counted === counting.value;
+const short = computed(() =>
+  t.value.short.filter(holds).map((s: string | Counted) => (typeof s === 'string' ? s : s.say)),
+);
+const parts = computed(() => t.value.parts.filter(holds));
 const isText = (b: Block): b is string => typeof b === 'string';
 const copied = ref<Record<string, boolean>>({});
 async function copy(title: string, text: readonly string[]) {
@@ -72,7 +87,7 @@ const print = () => window.print();
           <details open>
             <summary>{{ w.contents }}</summary>
             <ol>
-              <li v-for="p in t.parts" :key="p.id">
+              <li v-for="p in parts" :key="p.id">
                 <RouterLink :to="{ path: route.path, hash: '#' + p.id }">{{ p.title }}</RouterLink>
               </li>
             </ol>
@@ -83,11 +98,11 @@ const print = () => window.print();
           <div class="short">
             <h2>{{ w.short }}</h2>
             <ul>
-              <li v-for="s in t.short" :key="s">{{ say(s) }}</li>
+              <li v-for="s in short" :key="s">{{ say(s) }}</li>
             </ul>
           </div>
 
-          <section v-for="p in t.parts" :id="p.id" :key="p.id">
+          <section v-for="p in parts" :id="p.id" :key="p.id">
             <h2>{{ p.title }}</h2>
             <template v-for="(b, i) in p.text" :key="i">
               <p v-if="isText(b)">{{ say(b) }}</p>
@@ -121,6 +136,12 @@ const print = () => window.print();
                   b.ready.title in copied ? (copied[b.ready.title] ? w.copied : w.notCopied) : ''
                 }}</span>
               </div>
+              <template v-else-if="'counted' in b">
+                <p v-if="holds(b)">{{ say(b.say) }}</p>
+              </template>
+              <p v-else-if="'choice' in b" class="no-print">
+                <button class="link" type="button" @click="askAgain">{{ b.choice }}</button>
+              </p>
               <p v-else-if="'go' in b">
                 <RouterLink v-if="!b.account || settings.accounts.on" class="link" :to="to(b.go)">{{
                   b.text
