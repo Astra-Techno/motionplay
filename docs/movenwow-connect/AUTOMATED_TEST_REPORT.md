@@ -26,6 +26,7 @@ Run on 2027-01-02 on a cloud computer without a graphics card, camera or microph
 
 - `UpdateNewsTest.java` compiles again.
 - The website builds again.
+- The server tests with PHP 8.2, the version of the hosting, run again in CI: one test needs a folder that it can write to.
 - "A game rests for everybody" expected a note in the menu. Since the Commercial Edition the menu does not show such a game at all; the test says so now, and still checks the reason on the game's own page.
 
 ## New in this work
