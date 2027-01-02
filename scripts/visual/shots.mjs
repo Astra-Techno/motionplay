@@ -10,7 +10,6 @@
  * bodies and a drawn camera: no real person is in a picture, and nothing here says how it looks on a
  * real TV. `faults.json` holds what a program can see by itself (audit.mjs); somebody still has to look.
  */
-import { spawn } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -35,7 +34,9 @@ const { values: args } = parseArgs({
     lang: { type: 'string', default: 'en,ta' },
     /** Tamil only at these, English at all. */
     tamil: { type: 'string', default: 'app,tall' },
-    jobs: { type: 'string', default: '2' },
+    jobs: { type: 'string', default: '3' },
+    /** The flows with a paired phone work only on the port that the pairing server knows: 5180. */
+    port: { type: 'string', default: '5194' },
     quality: { type: 'string', default: '72' },
     sheets: { type: 'boolean', default: false },
     list: { type: 'boolean', default: false },
@@ -54,42 +55,31 @@ if (args.list) {
   process.exit(0);
 }
 
-// ---- The server
-let server = null;
-const stopServer = () => {
-  if (server?.pid) process.kill(-server.pid, 'SIGTERM');
-  server = null;
-};
-process.on('exit', stopServer);
-for (const sign of ['SIGINT', 'SIGTERM']) process.on(sign, () => process.exit(1));
+// ---- The server: in this program, and blind to a file that is changed while pictures are taken
 if (!process.env['MP_URL'] && !args.sheets) {
-  const port = 5194;
-  process.env['MP_URL'] = `http://localhost:${port}`;
-  server = spawn('npx', ['vite', '--port', String(port), '--strictPort'], {
-    cwd: join(ROOT, 'apps/web'),
-    stdio: 'ignore',
-    detached: true,
+  const root = join(ROOT, 'apps/web');
+  process.chdir(root);
+  const { createServer } = await import('vite');
+  const server = await createServer({
+    root,
+    logLevel: 'error',
+    server: { port: Number(args.port), strictPort: true, hmr: false, watch: null },
   });
-  for (let i = 0; ; i++) {
-    const there = await fetch(process.env['MP_URL']).then(
-      (r) => r.ok,
-      () => false,
-    );
-    if (there) break;
-    if (i > 120) throw new Error('the dev server did not start');
-    await sleep(500);
-  }
+  await server.listen();
+  process.env['MP_URL'] = `http://localhost:${args.port}`;
 }
 const BASE = process.env['MP_URL'] ?? '';
 await mkdir(OUT, { recursive: true });
-const browser = await chromium.launch({
-  args: [
-    '--use-fake-ui-for-media-stream',
-    '--use-fake-device-for-media-stream',
-    '--autoplay-policy=no-user-gesture-required',
-  ],
-});
-const bench = await (await browser.newContext()).newPage();
+const launch = () =>
+  chromium.launch({
+    args: [
+      '--use-fake-ui-for-media-stream',
+      '--use-fake-device-for-media-stream',
+      '--autoplay-policy=no-user-gesture-required',
+    ],
+  });
+const tools = await launch();
+const bench = await (await tools.newContext()).newPage();
 
 /** Runs in the page first: counters of whole seconds can be stopped for a picture and sent on. */
 function seconds() {
@@ -107,8 +97,8 @@ function seconds() {
 
 const faults = {};
 const done = [];
-/** One browser of its own for a flow, and `snap`, which takes a screen at every size. */
-async function open(flow, { app = true, keep = {}, before = [], device = {} } = {}) {
+/** A context of its own in the browser of a flow, and `snap`, which takes a screen at every size. */
+async function open(browser, flow, { app = true, keep = {}, before = [], device = {} } = {}) {
   const context = await browser.newContext({
     viewport: { width: 640, height: 360 },
     permissions: ['camera'],
@@ -227,9 +217,11 @@ if (!args.sheets) {
       if (!flows[name]) throw new Error(`no flow "${name}"`);
       const began = Date.now();
       const opened = [];
+      // A browser for each: they draw with the processor, and one browser draws on one core.
+      const browser = await launch();
       try {
         await flows[name].run(async (o) => {
-          const ui = await open(name, o);
+          const ui = await open(browser, name, o);
           opened.push(ui);
           return ui;
         });
@@ -239,13 +231,14 @@ if (!args.sheets) {
         const last = opened.at(-1)?.page;
         await last?.screenshot({ path: join(OUT, `failed-${name}.png`) }).catch(() => undefined);
       }
-      for (const ui of opened) await ui.context.close();
+      await browser.close();
+      // After every flow: a run that is stopped keeps what it has.
+      const kept = await readFile(join(OUT, 'faults.json'), 'utf8').then(JSON.parse, () => ({}));
+      await writeFile(join(OUT, 'faults.json'), JSON.stringify({ ...kept, ...faults }, null, 1));
       console.log(`${name}: ${Math.round((Date.now() - began) / 1000)} s`);
     }
   };
   await Promise.all(Array.from({ length: Number(args.jobs) }, work));
-  const kept = await readFile(join(OUT, 'faults.json'), 'utf8').then(JSON.parse, () => ({}));
-  await writeFile(join(OUT, 'faults.json'), JSON.stringify({ ...kept, ...faults }, null, 1));
   console.log(
     `${done.length} pictures${failed.length ? `; not finished: ${failed.join(', ')}` : ''}`,
   );
@@ -267,10 +260,10 @@ for (const [size, { width, height }] of Object.entries(SIZES))
           data: (await readFile(join(OUT, f))).toString('base64'),
         })),
       );
-      await bench.setViewportSize({ width: 1960, height: 1400 });
+      await bench.setViewportSize({ width: 1960, height: 400 });
       await bench.setContent(
         `<style>body{margin:8px;background:#222;color:#fff;font:600 15px sans-serif;display:grid;
-        gap:8px;grid-template-columns:repeat(${across},1fr)}img{width:100%;display:block}</style>` +
+        gap:8px;align-content:start;grid-template-columns:repeat(${across},1fr)}img{width:100%;display:block}</style>` +
           some
             .map((s) => `<div>${s.name}<img src="data:image/jpeg;base64,${s.data}"></div>`)
             .join(''),
@@ -284,5 +277,5 @@ for (const [size, { width, height }] of Object.entries(SIZES))
       });
     }
   }
-await browser.close();
-stopServer();
+await tools.close();
+process.exit();

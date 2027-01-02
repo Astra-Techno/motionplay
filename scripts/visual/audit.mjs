@@ -119,7 +119,7 @@ export function readTexts({ least, lang }) {
         });
     }
   }
-  return { faults, texts: texts.map(({ node: _, ...t }) => t) };
+  return { faults, texts: texts.map(({ node, ...t }) => (void node, t)) };
 }
 
 /** Runs in a page of its own: the contrast of each text with the picture that lies behind it. */

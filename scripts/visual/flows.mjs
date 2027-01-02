@@ -276,6 +276,8 @@ export const flows = {
         if (name === '1-demo') {
           await ui.go('/');
           await there(ui, 'demo-sign');
+          await there(ui, 'play-button');
+          await sleep(800);
           await ui.snap('0-home-with-demo', { sizes: ['app', 'tall'] });
         }
         await ui.go('/licence');
@@ -373,6 +375,9 @@ export const flows = {
       await ui.page.waitForFunction(() => '__mpHands' in window);
       await ui.page.evaluate(() => window.__mpHands.used('webcam'));
       await ui.page.evaluate(() => window.__mpHands.toggle());
+      await ui.page.waitForFunction(() => window.__mpHands.state === 'on', null, {
+        timeout: 120_000,
+      });
       await ui.page.evaluate(madeUpHand);
       const point = (selector) => ui.page.evaluate((s) => void (window.__at = s), selector);
       const hold = (selector) => ({
@@ -749,7 +754,8 @@ export const flows = {
       const desk = playDesk();
       const tv = await startTv({ desk: desk.answer });
       try {
-        const ui = await open({ app: false });
+        // The page allows no style of anybody else; the contrast is measured with one.
+        const ui = await open({ app: false, device: { bypassCSP: true } });
         const o = { sizes: ['tall', 'phone', 'tablet'], langs: ['en'], plain: true };
         const press = (name) =>
           ui.page.getByRole('button', { name, exact: typeof name === 'string' }).click();
