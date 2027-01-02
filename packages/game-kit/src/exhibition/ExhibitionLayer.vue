@@ -46,7 +46,7 @@ const say = computed(() => {
   <aside class="show-strip" data-testid="show-strip" :data-mode="view.mode">
     <div class="event">
       <img v-if="exhibition.logo" :src="exhibition.logo" alt="" />
-      <strong data-testid="event-name">{{ exhibition.eventName || 'MotionPlay' }}</strong>
+      <strong data-testid="event-name">{{ exhibition.eventName || 'MoveNWow' }}</strong>
     </div>
     <p class="say" role="status" data-testid="show-say">{{ say }}</p>
     <p v-if="exhibition.showBest && best.length" class="best" data-testid="show-best">

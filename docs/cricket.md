@@ -128,7 +128,7 @@ Swings seen by the reader, of the same drawn players as above (real pose model):
 After each ball a card says why; after six balls **Swing details** has a row for every ball: the reason, a timing bar, and a small chart of the hands' speed (green: when to hit, red: hands not seen). The QR code holds the same as text:
 
 ```
-MotionPlay swing test 3|2026-12-26 12:30 UTC|right (stance)|turned 83%|slow|delay 140|extra 1|runs 14|tv 30fps|model 45ms|bat 71%
+MoveNWow swing test 3|2026-12-26 12:30 UTC|right (stance)|turned 83%|slow|delay 140|extra 1|runs 14|tv 30fps|model 45ms|bat 71%
 1 late +180/+320 p0.7 down/drive v7.1 22/s h100 2r
 3 missed handsHidden v1.2 21/s h45 0r
 ```

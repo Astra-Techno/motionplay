@@ -71,7 +71,7 @@ export function fakeStudio(clip: Clip | null = null) {
     record: () => (log.push('record'), (recording = true)),
     finish: () => (log.push('finish'), Promise.resolve(recording ? clip : null)),
     cancel: () => void log.push('cancel'),
-    save: () => Promise.resolve({ ok: true, where: 'Movies/MotionPlay' }),
+    save: () => Promise.resolve({ ok: true, where: 'Movies/MoveNWow' }),
   };
   return { studio, log };
 }

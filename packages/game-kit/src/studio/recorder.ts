@@ -1,6 +1,6 @@
 /**
  * Records the game's picture and its sound into a clip. The picture is drawn once more on a canvas
- * of the clip's own size, with the MotionPlay name in the corner. Nothing leaves the device: the
+ * of the clip's own size, with the MoveNWow name in the corner. Nothing leaves the device: the
  * clip is a file in memory until somebody saves it, and gone when it is thrown away.
  */
 import { clipName, cover, type ClipFormat, type ClipSize } from './clip';
@@ -57,7 +57,7 @@ export function paintBrand(
   ctx.shadowBlur = 1.6 * u;
   ctx.fillStyle = '#ffffff';
   ctx.font = `800 ${5.2 * u}px 'MP Display', system-ui, sans-serif`;
-  ctx.fillText('MotionPlay', x, y - 3.6 * u);
+  ctx.fillText('MoveNWow', x, y - 3.6 * u);
   ctx.fillStyle = '#ffd23f';
   ctx.font = `700 ${3 * u}px 'MP Text', system-ui, sans-serif`;
   ctx.fillText(label, x, y);

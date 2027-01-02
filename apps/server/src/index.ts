@@ -353,7 +353,7 @@ async function main(): Promise<void> {
   const running = await createServer(config).start();
   const scheme = config.mode === 'https' ? 'https' : 'http';
   console.log(
-    `MotionPlay server listening on ${scheme}://${config.lanHost ?? config.host}:${running.port} (${config.mode.toUpperCase()} mode)`,
+    `MoveNWow server listening on ${scheme}://${config.lanHost ?? config.host}:${running.port} (${config.mode.toUpperCase()} mode)`,
   );
   if (config.publicOrigin) console.log(`Public address: ${config.publicOrigin}`);
   if (running.tvPort !== null)

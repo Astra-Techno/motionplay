@@ -103,7 +103,7 @@ const signed = (v: number) => (v >= 0 ? '+' : '') + Math.round(v);
 /** The whole test as a few short lines: small enough for a QR code, readable by a person. */
 export function recordText(t: TestRecord): string {
   const head = [
-    'MotionPlay swing test 3',
+    'MoveNWow swing test 3',
     t.when,
     t.side,
     `turned ${Math.round(t.turned * 100)}%`,

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android TV launcher banner (320x180): the ribbon without a name, because the app is still called MotionPlay. -->
+<!-- Android TV launcher banner (320x180): the ribbon and the name. -->
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
     android:src="@drawable/tv_banner_picture" />

@@ -106,7 +106,7 @@ def picture():
         else:
             c = mix(c, rgb('#4a24a8'), (np.abs(u - 0.5) < 0.30) & (v > 0.34) & (v < 0.86))
             c = mix(c, rgb('#12c66a'), (np.abs(u - 0.5) < 0.30) & (((v > 0.31) & (v < 0.34)) | ((v > 0.86) & (v < 0.88))))
-            ink, _ = words('MOTIONPLAY', 200)
+            ink, _ = words('MOVENWOW', 200)
             m = printed(ink, (v - 0.38) / 0.44, 0.5 + (0.5 - u) / 0.42 * -1)
             c = mix(c, rgb('#f6f6fb'), m)
         c = mix(c, rgb('#e9e4d6'), 0.5 * (v < 0.02))

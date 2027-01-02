@@ -18,10 +18,10 @@ test('from the menu to Android’s installer with a remote', async ({ page }) =>
   await page.keyboard.press('ArrowUp');
   await expect(page.getByTestId('update-link')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(title(page)).toHaveText('A new MotionPlay is ready');
+  await expect(title(page)).toHaveText('A new MoveNWow is ready');
   await expect(page.getByTestId('update-go')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(title(page)).toHaveText('Downloading MotionPlay');
+  await expect(title(page)).toHaveText('Downloading MoveNWow');
   await page.keyboard.press('Enter'); // a second press must not stop it
   await expect(page.getByTestId('update-progress')).toBeVisible();
   await expect(title(page)).toHaveText('Android is installing it');

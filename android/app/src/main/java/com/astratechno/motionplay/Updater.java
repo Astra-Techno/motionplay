@@ -29,7 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The Update button: looks on the app's own release page for a newer main app, downloads it when
+ * The Update button: looks on our website for a newer main app, downloads it when
  * the player says so, and hands it to Android's own installer, which asks once more. The page only
  * says "look", "get", "install" and "stop": it can never say from where. An app that is not this
  * app, or is signed with another key, is thrown away.
@@ -54,8 +54,8 @@ final class Updater {
     private static final int READ_MS = 20_000;
     private static final String APK = "application/vnd.android.package-archive";
 
-    private static final String PAGE = "https://github.com/Astra-Techno/motionplay/releases/download/"
-            + BuildConfig.UPDATE_TAG + "/";
+    /** Our own website. Apps up to 1.4 look on the release page, which main's build also fills. */
+    private static final String PAGE = BuildConfig.UPDATE_PAGE;
 
     private final Activity activity;
     private final Handler main;
@@ -63,7 +63,7 @@ final class Updater {
     private final SharedPreferences prefs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final File folder;
-    private final boolean on = !BuildConfig.UPDATE_TAG.isEmpty();
+    private final boolean on = !PAGE.isEmpty();
     private final boolean test = !BuildConfig.MAIN_BUILD;
 
     /** none, looking, getting, checking, ready, allow, installer. */
@@ -165,12 +165,12 @@ final class Updater {
         if (busy()) return;
         state = "looking";
         problem = null;
-        UpdateDownload d = job = new UpdateDownload(UpdateInfo::trusted, READ_MS);
+        UpdateDownload d = job = new UpdateDownload(Updater::trusted, READ_MS);
         work(() -> {
             UpdateInfo found = null;
             String why = null;
             try {
-                found = UpdateInfo.parse(d.text(new URL(PAGE + "motionplay-version.txt"), 4096));
+                found = UpdateInfo.parse(d.text(new URL(PAGE + BuildConfig.UPDATE_ABOUT), 4096));
                 if (found == null) why = "page";
             } catch (UpdateDownload.NotThere e) {
                 why = "page";
@@ -214,7 +214,7 @@ final class Updater {
         }
         state = "getting";
         problem = null;
-        UpdateDownload d = job = new UpdateDownload(UpdateInfo::trusted, READ_MS, 1000, 3000, 6000, 10_000);
+        UpdateDownload d = job = new UpdateDownload(Updater::trusted, READ_MS, 1000, 3000, 6000, 10_000);
         long[] told = {0};
         work(() -> {
             String why = null;
@@ -316,6 +316,10 @@ final class Updater {
             }
         }
         return false;
+    }
+
+    private static boolean trusted(URL url) {
+        return UpdateInfo.trusted(url, PAGE, BuildConfig.UPDATE_STORE);
     }
 
     private boolean mayInstall() {

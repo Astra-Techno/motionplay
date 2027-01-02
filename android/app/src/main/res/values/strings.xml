@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MotionPlay</string>
+    <string name="app_name">MoveNWow</string>
     <!-- The app a phone opens from this TV's QR code; empty: this same app. -->
     <string name="camera_app_id"></string>
 </resources>

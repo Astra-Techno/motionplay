@@ -15,7 +15,7 @@ FONT = ROOT / 'apps/web/src/games/cricket/fonts/AnekTamil-ExpandedExtraBold-lati
 
 
 def board(path):
-    """Four boards over each other, as lamps would show them: only MotionPlay's own name."""
+    """Four boards over each other, as lamps would show them: only MoveNWow's own name."""
     w, h = 1344, 260
     out = np.zeros((h * 4, w, 3))
     looks = [('#050d22', '#0c2a66', '#f4f8ff'), ('#031a17', '#0b5b49', '#f4fff9'), ('#07142e', '#0d2a5c', '#ffcf3a'), ('#1b0b2e', '#43208a', '#f8f4ff')]
@@ -27,7 +27,7 @@ def board(path):
         im = Image.new('L', (w, h), 0)
         d = ImageDraw.Draw(im)
         f = ImageFont.truetype(str(FONT), 168)
-        d.text((w / 2, h / 2 + 4), 'MOTIONPLAY', 255, font=f, anchor='mm')
+        d.text((w / 2, h / 2 + 4), 'MOVENWOW', 255, font=f, anchor='mm')
         t = np.asarray(im)[..., None] / 255
         out[k * h : (k + 1) * h] = c * (1 - t) + np.array(rgb(ink)) * t
         out[k * h : k * h + 6] *= 0.3

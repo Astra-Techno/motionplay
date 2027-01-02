@@ -202,13 +202,13 @@ def jersey(q, cloth, J, box, size, look):
     front, rear = z > z0 + 0.02, z < z0 - 0.02
     if look.get('number'):
         for on, wide, mid, side in ((rear, 0.245, look['back_y'], -1), (front, 0.115, look['front_y'], 1)):
-            for text, W, yy in ((look['number'], wide, mid), ('MOTIONPLAY', wide * 0.92 if side < 0 else 0.17, mid + wide * (0.60 if side < 0 else 0.72))):
-                ink, line = words(text, 400, 16 if text != 'MOTIONPLAY' else 0)
+            for text, W, yy in ((look['number'], wide, mid), ('MOVENWOW', wide * 0.92 if side < 0 else 0.17, mid + wide * (0.60 if side < 0 else 0.72))):
+                ink, line = words(text, 400, 16 if text != 'MOVENWOW' else 0)
                 H = W * ink.shape[0] / ink.shape[1]
                 u = 0.5 + side * x / W
                 v = 0.5 + (y - yy) / H
                 m1, m2 = printed(ink, u, v) * on * torso, printed(line, u, v) * on * torso
-                if text != 'MOTIONPLAY':
+                if text != 'MOVENWOW':
                     c = mix(c, trim if look.get('outline', 1) else dark, m2)
                 c = mix(c, rgb(look['ink']), m1)
     if look.get('pocket'):
@@ -341,7 +341,7 @@ def pads(size, look):
     c = c * (1 - 0.30 * blur((band & outer & (np.abs(U) < 0.8)).astype(np.float32), 1.0))[..., None]
     c = mix(c, rgb(look['trim']), outer & (np.abs(np.abs(U) - 0.80) < 0.022))
     c = mix(c, rgb(look['trim2']), outer & (np.abs(U) > 0.955))
-    ink, _ = words('MOTIONPLAY', 200)
+    ink, _ = words('MOVENWOW', 200)
     m = printed(ink, 0.5 + U / 1.05, 0.5 + (H - (L + 0.115)) / 0.055)
     c = mix(c, rgb(look['trim']), m * outer * 0.95)
     inside = (u > 0.51) & (u < 0.81)

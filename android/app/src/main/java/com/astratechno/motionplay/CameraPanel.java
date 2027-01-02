@@ -193,7 +193,7 @@ final class CameraPanel extends FrameLayout {
             case DENIED:
                 color = 0xFFC62828;
                 title = "CAMERA OFF";
-                help = "MotionPlay is not allowed to use the camera. Tap Allow camera.";
+                help = "MoveNWow is not allowed to use the camera. Tap Allow camera.";
                 retry = "Allow camera";
                 break;
             case NO_PICTURE:

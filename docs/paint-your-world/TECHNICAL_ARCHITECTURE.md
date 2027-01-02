@@ -54,7 +54,7 @@ with `context.layer()`. It gets the same light as the strokes and is part of eve
 
 Small and optional, so other games are unchanged: `handMenu`, `ownPicture`, `descriptionTa` and the
 shelf "relaxation" in `info.ts` (`docs/new-game.md`), a quieter band and pitched sounds for the
-sound, and saving pictures next to clips (Android: Pictures/MotionPlay).
+sound, and saving pictures next to clips (Android: Pictures/MoveNWow).
 
 ## What is kept, and where
 
@@ -69,4 +69,4 @@ No camera picture, body data or name of a player is stored or sent. Files are na
 ## The test app
 
 `.github/workflows/paint-your-world.yml` builds an app of its own (`motionplay-paint-your-world.apk`)
-that installs beside MotionPlay and has a release page of its own. It runs only for its branch.
+that installs beside MoveNWow and has a release page of its own. It runs only for its branch.

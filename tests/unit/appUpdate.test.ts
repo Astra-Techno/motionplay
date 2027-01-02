@@ -59,7 +59,7 @@ describe('what the update page says', () => {
 
   it('offers a newer app, in one press', () => {
     const w = say(msg(offer));
-    expect(w.title).toBe('A new MotionPlay is ready');
+    expect(w.title).toBe('A new MoveNWow is ready');
     expect(w.text).toContain('41 MB');
     expect(w.button).toEqual({ label: 'Update now', ask: 'get' });
     expect(say(msg()).title).toBe('You have the newest version');

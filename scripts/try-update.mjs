@@ -144,11 +144,15 @@ await until('the button is one press Up', 10, async () => {
 });
 shot('menu-update-ready');
 key('DPAD_CENTER');
-await until('the update page', 20, async () => (await title()) === 'A new MotionPlay is ready');
+await until('the update page', 20, async () =>
+  /^A new (MotionPlay|MoveNWow) is ready$/.test(await title()),
+);
 await wait(500);
 shot('update-page');
 key('DPAD_CENTER');
-await until('the download', 30, async () => (await title()) === 'Downloading MotionPlay');
+await until('the download', 30, async () =>
+  /^Downloading (MotionPlay|MoveNWow)$/.test(await title()),
+);
 shot('downloading');
 // Pull the plug in the middle.
 await online(false);
@@ -203,7 +207,12 @@ await until('the new app opens at its menu', 90, () =>
 await wait(6000);
 if (await page(`!!document.querySelector('[data-testid=update-link]')`))
   throw new Error('the new app calls itself old');
+if ((await page('document.title')) !== 'MoveNWow') throw new Error('the new app has another name');
 shot('new-app');
+// The name under the icon, as Android's own list of apps has it.
+sh('am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:' + APP);
+await until("the app's name in Android", 30, () => /text="MoveNWow"/.test(screen()));
+shot('name-in-android');
 
 console.log('The way back');
 console.log(adb('install', '-r', 'motionplay-update-old.apk').trim());

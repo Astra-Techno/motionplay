@@ -6,7 +6,7 @@ const stage = new URL('../reports/webos-stage/', import.meta.url);
 // The TV opens the same server origin as the browser build, so signaling can
 // share /ws and the TV can discover the HTTPS address to show in the phone QR.
 const raw = process.argv[2];
-if (!raw) throw new Error('Usage: node scripts/webos-stage.mjs <MotionPlay server origin>');
+if (!raw) throw new Error('Usage: node scripts/webos-stage.mjs <MoveNWow server origin>');
 const endpoint = new URL(raw);
 if (
   !['http:', 'https:'].includes(endpoint.protocol) ||

@@ -7,7 +7,7 @@ export function phoneLinkStatus(link: PhoneLinkMessage | null): string {
     case 'connected':
       return `${link.phone ?? 'Your phone'} is connected. Starting the game…`;
     case 'lost':
-      return 'Lost the phone. Keep MotionPlay open on it and both on the same Wi-Fi.';
+      return 'Lost the phone. Keep MoveNWow open on it and both on the same Wi-Fi.';
     case 'off':
       return link.note ?? 'Connect the TV to your home Wi-Fi or network cable.';
     default:

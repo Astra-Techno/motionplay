@@ -5,6 +5,14 @@ name: Update button
 # installer. Never touches the pages people install from. Run it by hand after changing the updater.
 on:
   workflow_dispatch:
+    inputs:
+      old:
+        description: The commit of the old app. Empty, this one
+        default: ''
+      real:
+        description: Update from the pages that people use, to main's newest app
+        type: boolean
+        default: false
   push:
     branches: ['claude/update-button-9kk36e']
     paths:
@@ -41,35 +49,55 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: |
-          npm ci
-          npm run setup:assets
-          VITE_BUILD="$(date -u +%Y-%m-%d) ${GITHUB_SHA::7}" npm run build
-          npm run android:assets
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.old || github.sha }}
+          path: old
+      - name: The games of both
+        run: |
+          for folder in old .; do
+            (
+              cd $folder
+              npm ci
+              npm run setup:assets
+              VITE_BUILD="$(date -u +%Y-%m-%d) $(git rev-parse --short HEAD)" npm run build
+              npm run android:assets
+            )
+          done
       - name: Build both
+        env:
+          REAL: ${{ inputs.real }}
         run: |
           now=$(date -u +%s)
-          out=app/build/outputs/apk/debug/app-debug.apk
-          cd android
-          # The old one looks on this test page, the new one on main's, as every other build does.
-          ./gradlew --no-daemon -PbuildTime=$((now - 3600)) -PmainBuild -PupdateTag=$TAG \
-            -PupdateFile=motionplay-update-new.apk assembleDebug
-          cp $out ../motionplay-update-old.apk
-          ./gradlew --no-daemon -PbuildTime=$now assembleDebug
-          cp $out ../motionplay-update-new.apk
-          cd ..
-          scripts/update-file.sh motionplay-update-new.apk $now | tee motionplay-version.txt
+          out=android/app/build/outputs/apk/debug/app-debug.apk
+          # The old one looks on this test page (updateTag is the word of apps up to 1.4 for it), or, when
+          # the real pages are asked for, where it looks on everybody's device. 1798761600: the start of
+          # 2027, before any build with a number.
+          page="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/"
+          if [ "$REAL" = true ]; then
+            (cd old/android && ./gradlew --no-daemon -PbuildTime=1798761600 -PmainBuild assembleDebug)
+            curl -sS --fail https://movenwow.com/movenwow.apk -o motionplay-update-new.apk
+            curl -sS --fail https://movenwow.com/movenwow-version.txt | tee motionplay-version.txt
+          else
+            (cd old/android && ./gradlew --no-daemon -PbuildTime=$((now - 3600)) -PmainBuild -PupdateTag=$TAG \
+              -PupdatePage="$page" -PupdateStore=.githubusercontent.com -PupdateAbout=motionplay-version.txt \
+              -PupdateFile=motionplay-update-new.apk assembleDebug)
+            (cd android && ./gradlew --no-daemon -PbuildTime=$now assembleDebug)
+            cp $out motionplay-update-new.apk
+            scripts/update-file.sh motionplay-update-new.apk $now | tee motionplay-version.txt
+          fi
+          cp old/$out motionplay-update-old.apk
       - name: Put them on the test page
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes="Only for testing the Update button, from commit ${GITHUB_SHA::7}: install motionplay-update-old.apk, then press Update in it. Not the MotionPlay to play with."
+          notes="Only for testing the Update button, from commit ${GITHUB_SHA::7}: install motionplay-update-old.apk, then press Update in it. Not the MoveNWow to play with."
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true >/dev/null
             gh release edit "$TAG" --notes "$notes"
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-              --title "MotionPlay Android (test of the Update button)" --notes "$notes"
+              --title "MoveNWow Android (test of the Update button)" --notes "$notes"
           fi
           gh release upload "$TAG" motionplay-update-old.apk motionplay-update-new.apk motionplay-version.txt --clobber
 
@@ -79,6 +107,8 @@ jobs:
     if: ${{ !cancelled() && needs.apps.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: write # its pictures
     env:
       # avdmanager and the emulator otherwise look for the device in two different folders here.
       ANDROID_USER_HOME: /home/runner/.android
@@ -118,7 +148,17 @@ jobs:
         if: always()
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          # When the emulator itself has gone, its own words say why.
+          tail -40 emulator.log || true
+          sudo dmesg | tail -15 || true
           timeout 30 adb logcat -d | grep -E ' (MotionPlay|AndroidRuntime|InstallStaging|InstallStart|PackageInstaller) *:' | tail -50 || true
+      - name: The pictures beside the two apps
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd shots && zip -q ../shots-android-${{ matrix.api }}.zip ./*.png)
+          gh release upload "$TAG" shots-android-${{ matrix.api }}.zip --clobber
       - uses: actions/upload-artifact@v5
         if: always()
         with:

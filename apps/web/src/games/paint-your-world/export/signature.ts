@@ -38,7 +38,7 @@ export function paintSignature(
     ctx.fillText(words, x, y);
     x -= ctx.measureText(words).width;
   };
-  write('MotionPlay', 0.62);
+  write('MoveNWow', 0.62);
   write('  ·  ', 0.45);
   write('Paint Your World', 0.88);
 

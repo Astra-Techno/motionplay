@@ -18,9 +18,9 @@ The guest dances and a cartoon twin on the TV copies them like a mirror, turns, 
 2. 15, 30 or 60 seconds, and **Only the twin** or **Me and the twin** (the camera's picture behind the twin).
 3. **The question.** Before every recording the screen says what will be in the clip. With the camera it asks that everybody in the picture agrees, and a parent for every child. "Not yet" has the focus, so a stray OK records nothing.
 4. A countdown (longer with the camera, to step back), then the recording with a red dot, and **Stop**.
-5. Look at it again, **Save**, or **Delete and try again**. In the app it goes to Movies/MotionPlay in the gallery, in a browser to the downloads.
+5. Look at it again, **Save**, or **Delete and try again**. In the app it goes to Movies/MoveNWow in the gallery, in a browser to the downloads.
 
-- The clip is drawn from the game's picture, the music and the MotionPlay name onto a canvas of its own. MP4 where the device can write it, else WebM; without either the studio is for dancing only and says so.
+- The clip is drawn from the game's picture, the music and the MoveNWow name onto a canvas of its own. MP4 where the device can write it, else WebM; without either the studio is for dancing only and says so.
 - Following the dancer comes first: 720 lines, 540 or 360, and fewer pictures a second, depending on how fast the game draws and how many readings arrive. In the app the camera's pictures come smaller and less often when readings are slow.
 - Nothing is sent anywhere. The clip lives in memory until it is saved; deleting it, a new one or leaving frees it. An own song is not kept either.
 - A TV whose camera is a phone gets only body points, never a picture, so there the clip has only the twin. To be in it yourself, open the studio on the phone or tablet that films you.

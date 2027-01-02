@@ -14,7 +14,7 @@ import java.security.NoSuchAlgorithmException;
 
 /**
  * Fetches the new app over a home Wi-Fi: a download that breaks off goes on where it stopped, and
- * the file only counts when every byte is the one the release page promised. No Android in here,
+ * the file only counts when every byte is the one the page promised. No Android in here,
  * so it is tested on a computer. Blocking: never on the main thread.
  */
 final class UpdateDownload {
@@ -159,7 +159,7 @@ final class UpdateDownload {
             c.setUseCaches(false);
             c.setConnectTimeout(CONNECT_MS);
             c.setReadTimeout(readMs);
-            c.setRequestProperty("User-Agent", "MotionPlay");
+            c.setRequestProperty("User-Agent", "MoveNWow");
             c.setRequestProperty("Accept-Encoding", "identity");
             if (from > 0) c.setRequestProperty("Range", "bytes=" + from + "-");
             int code;

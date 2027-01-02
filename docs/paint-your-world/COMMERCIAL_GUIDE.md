@@ -20,7 +20,7 @@ will be used.
 - The painter stands 1.5 to 3 metres from the camera, even light on the player, no strong light
   behind them.
 
-These come from how MotionPlay's body tracking works in the other games. They have not been measured
+These come from how MoveNWow's body tracking works in the other games. They have not been measured
 for this one yet.
 
 ## Setting up an event (about ten minutes)
