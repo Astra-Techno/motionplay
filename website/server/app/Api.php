@@ -22,7 +22,7 @@ final class Api
             $method = Request::method();
             [$status, $body] = match ([$path, $method]) {
                 ['enquiries', 'POST'] => self::enquiry($after),
-                ['settings', 'GET'] => [200, Settings::forTheWebsite()],
+                ['settings', 'GET'] => [200, self::settings()],
                 ['app', 'GET'] => [200, AppVersion::now()],
                 ['tables', 'POST'] => [200, Deploy::tables()],
                 ['top10', 'GET'] => [200, Top10::best($_GET['week'] ?? null, $_GET['how'] ?? null)],
@@ -52,6 +52,17 @@ final class Api
         if ($after) {
             After::answer();
         }
+    }
+
+    /** With the words of single pages that the owner published (dashboard, Search). They are in no file for the next build. */
+    private static function settings(): object
+    {
+        $out = Settings::forTheWebsite();
+        $pages = Seo\Live::pages();
+        if ($pages !== []) {
+            $out->seo = (array) ($out->seo ?? []) + ['pages' => $pages];
+        }
+        return $out;
     }
 
     /** @return array{0:int,1:array<string,mixed>} */
