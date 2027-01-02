@@ -8,14 +8,16 @@
  */
 import {
   createDetectionPipeline,
-  defaultMotionConfig,
+  profileOptions,
   type BodyDetection,
   type DetectionPipeline,
   type HandDetection,
   type TrackingStats,
+  type TrackingProfile,
   type Unsubscribe,
 } from '@mp/motion-core';
 import type { TrackDetections, TrackTask } from '../../../shared/src/index';
+import { knownDelegate, rememberDelegate } from './delegateMemory';
 import { RemoteVideoFrameProvider } from './frameProvider';
 
 /** One tracking result, ready to encode. Times are the phone's performance.now. */
@@ -29,7 +31,7 @@ export interface PhoneTrackResult {
 
 export interface PhoneTracker {
   /** Loads the model and starts tracking `stream`. Rejects if the model cannot run here. */
-  start(task: TrackTask, stream: MediaStream): Promise<void>;
+  start(task: TrackTask, stream: MediaStream, profile?: TrackingProfile): Promise<void>;
   /** The camera was switched or restarted: track the new stream. */
   setStream(stream: MediaStream): void;
   getStats?(): TrackingStats | null;
@@ -91,6 +93,7 @@ export function createPhoneTracker(torsoColor = false): PhoneTracker {
   let provider: RemoteVideoFrameProvider | null = null;
   let pipeline: DetectionPipeline<BodyDetection> | DetectionPipeline<HandDetection> | null = null;
   let stopped = false;
+  let model = '';
 
   function sourceSize(): { width: number; height: number } {
     const v = provider?.getPreviewElement();
@@ -102,15 +105,21 @@ export function createPhoneTracker(torsoColor = false): PhoneTracker {
   }
 
   return {
-    async start(task, stream): Promise<void> {
+    async start(task, stream, profile = 'balanced'): Promise<void> {
       if (stopped || pipeline) throw new Error('This tracker was already started.');
       provider = new RemoteVideoFrameProvider(stream);
-      const backendOptions = phoneBackendOptions(task, navigator.hardwareConcurrency);
-      const config = defaultMotionConfig.tracking;
+      model = `phone ${task}`;
+      const backendOptions = {
+        ...phoneBackendOptions(task, navigator.hardwareConcurrency),
+        ...knownDelegate(model),
+      };
+      const { tracking: config, targetHz } = profileOptions(profile);
+      const scheduler = { targetHz };
       if (task === 'body') {
         const p = createDetectionPipeline<BodyDetection>(provider, {
           config,
           task: 'body',
+          scheduler,
           backendOptions: { ...backendOptions, torsoColor },
         });
         pipeline = p;
@@ -138,6 +147,7 @@ export function createPhoneTracker(torsoColor = false): PhoneTracker {
         const p = createDetectionPipeline<HandDetection>(provider, {
           config,
           task: 'hand',
+          scheduler,
           backendOptions,
         });
         pipeline = p;
@@ -165,6 +175,7 @@ export function createPhoneTracker(torsoColor = false): PhoneTracker {
     stop(): void {
       if (stopped) return;
       stopped = true;
+      rememberDelegate(model, pipeline?.getStats().scheduler);
       pipeline?.stop();
       pipeline = null;
       provider?.stop();

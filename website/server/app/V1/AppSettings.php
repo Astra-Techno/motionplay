@@ -6,7 +6,7 @@ namespace Site\V1;
 use Site\{AppVersion, Audit, Config, Contract, Db, Refused, Settings, Text};
 
 /**
- * The app's ten remote settings (website/contracts/app-settings.json). Every change is a new row in
+ * The app's remote settings (website/contracts/app-settings.json). Every change is a new row in
  * app_config, so there is a history, and a way back that is itself a new row.
  */
 final class AppSettings
@@ -38,22 +38,27 @@ final class AppSettings
         return self::$version;
     }
 
-    /** All ten, each of its own type. What a row lacks or has wrong is the value from the contract. @return array<string,mixed> */
+    /** All of them, each of its own type. What a row lacks or has wrong is the value from the contract. @return array<string,mixed> */
     private static function whole(string $json): array
     {
         $row = json_decode($json, true);
         $out = [];
         foreach (self::schema() as $name => $is) {
-            $v = is_array($row) && array_key_exists($name, $row) && self::fits($is['type'], $row[$name]) ? $row[$name] : $is['default'];
+            $v = is_array($row) && array_key_exists($name, $row) && self::fits($is, $row[$name]) ? $row[$name] : $is['default'];
             // Locked: not even by hand in the database. There is no billing behind these yet.
             $out[$name] = ($is['locked'] ?? false) ? $is['default'] : $v;
         }
         return $out;
     }
 
-    private static function fits(string $type, mixed $v): bool
+    /** @param array<string,mixed> $is */
+    private static function fits(array $is, mixed $v): bool
     {
-        return $type === 'boolean' ? is_bool($v) : $v === null || self::isVersion($v);
+        return match ($is['type']) {
+            'boolean' => is_bool($v),
+            'number' => is_int($v) && $v >= $is['range'][0] && $v <= $is['range'][1],
+            default => $v === null || self::isVersion($v),
+        };
     }
 
     public static function isVersion(mixed $v): bool
@@ -77,7 +82,7 @@ final class AppSettings
 
     /**
      * Refuses what must not be saved: a wrong type, something that is not built, or settings that
-     * contradict each other. Gives back all ten.
+     * contradict each other. Gives back all of them.
      * @param array<string,mixed> $new all or some; the others stay
      * @return array<string,mixed>
      */
@@ -87,8 +92,12 @@ final class AppSettings
         $no = static fn(string $name, string $why) => new Refused(422, $why, [$name => 'invalid']);
         foreach ($all as $name => $v) {
             $is = self::schema()[$name] ?? throw $no((string) $name, 'There is no such setting.');
-            if (!self::fits($is['type'], $v)) {
-                throw $no($name, $is['type'] === 'version' ? 'A version has to look like 1.4. Empty: every version may play.' : "$name is on or off.");
+            if (!self::fits($is, $v)) {
+                throw $no($name, match ($is['type']) {
+                    'version' => 'A version has to look like 1.4. Empty: every version may play.',
+                    'number' => (\Site\Desk\Games::WORDS[$name][0] ?? $name) . ": a whole number from {$is['range'][0]} to {$is['range'][1]}.",
+                    default => "$name is on or off.",
+                });
             }
             if (($is['locked'] ?? false) && $v !== $is['default']) {
                 throw $no($name, 'Subscriptions and payments cannot be switched on in this version. There is no billing behind them yet, and the customers\' move to paid plans is not built.');
@@ -193,7 +202,7 @@ final class AppSettings
     /** @param array<string,mixed> $old @param array<string,mixed> $new @return list<string> such as "login_required: off to on" */
     public static function differences(array $old, array $new): array
     {
-        $say = static fn(mixed $v): string => is_bool($v) ? ($v ? 'on' : 'off') : ($v ?? 'none');
+        $say = static fn(mixed $v): string => is_bool($v) ? ($v ? 'on' : 'off') : (string) ($v ?? 'none');
         $out = [];
         foreach ($new as $name => $v) {
             if ($v !== $old[$name]) {

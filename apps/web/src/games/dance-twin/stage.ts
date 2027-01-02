@@ -27,7 +27,7 @@ import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { addDistanceLOD, freezeStatic, lodTierScale, type Stage } from '@mp/game-kit';
+import { freezeStatic, type Stage } from '@mp/game-kit';
 import { Confetti, farLightPlaces } from './procedural';
 
 /** Height of the round platform's top, where the twin stands. */
@@ -233,8 +233,7 @@ export function createDanceStage(stage: Stage) {
   }
 
   // Far away, out of focus: party lights, placed by seed (procedural.ts).
-  // On the lite tier the distance LOD drops them altogether: they are pure
-  // backdrop, and their additive overdraw is the first thing to save.
+  // A weak device has fewer of them, but never none: the hall would look switched off.
   {
     const places = farLightPlaces(low ? 8 : 12).map((p) => ({ ...p, z: 10.8 }));
     const far = still(
@@ -242,7 +241,6 @@ export function createDanceStage(stage: Stage) {
     );
     far.material = flat('far lights', 'add');
     far.alphaIndex = 0;
-    addDistanceLOD(far, null, 34 * lodTierScale(stage.getTier()));
   }
 
   // ---- The arches, one for each star.
@@ -295,9 +293,6 @@ export function createDanceStage(stage: Stage) {
         glows(scene, 'dt halos ' + i + set, halos, Color3.White(), 0.75, 0.55, low ? 10 : 14),
       );
       halo.alphaIndex = 0;
-      // Glow impostors are overdraw: on low/lite the outer arches' halos
-      // drop first (their centres are furthest from the fixed camera).
-      addDistanceLOD(halo, null, 26 * lodTierScale(stage.getTier()));
       const shine = (halo.material = flat(halo.name, 'add'));
       return { arch, set, material, shine };
     }),

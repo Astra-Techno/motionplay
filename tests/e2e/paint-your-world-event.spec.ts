@@ -7,6 +7,10 @@ interface Studio {
     view: { screen: string; empty: boolean; canUndo: boolean; show: { state: string } };
     tools: { mode: string };
     show: { pace: number };
+    /** Strokes of this picture. */
+    made(): number;
+    /** Seconds the game has run. */
+    clock(): number;
   };
   __mpBody: { setBody(b: object): void };
 }
@@ -142,7 +146,13 @@ test('a lifted hand begins, a left picture waits, and then it is gone', async ({
   await expect(page.getByTestId('pw-welcome')).toBeVisible();
   await player(page, true);
   await expect(page.getByTestId('pw-create')).toBeVisible({ timeout: 40_000 });
-  await expect.poll(() => studio(page, (s) => s.view.empty), { timeout: 40_000 }).toBe(false);
+  // A line of their own, and a second of it: what the canvas painted by itself before is gone.
+  await expect.poll(() => studio(page, (s) => s.made()), { timeout: 40_000 }).toBeGreaterThan(0);
+  const began = await studio(page, (s) => s.clock());
+  await expect
+    .poll(async () => (await studio(page, (s) => s.clock())) - began, { timeout: 40_000 })
+    .toBeGreaterThan(1);
+  expect(await studio(page, (s) => s.view.empty)).toBe(false);
 
   await player(page, false);
   await expect(page.getByTestId('pw-left')).toBeVisible({ timeout: 30_000 });

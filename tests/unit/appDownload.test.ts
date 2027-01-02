@@ -43,19 +43,21 @@ describe('the download of the app', () => {
     const gradle = read('android/app/build.gradle.kts');
     for (const part of [`https://${site.brand.domain}/`, 'movenwow.apk', 'movenwow-version.txt'])
       expect(gradle).toContain(`.orNull ?: "${part}"`);
-    expect(read(`${java}/LinkPage.java`)).toContain(`APK_URL = "${app.url}"`);
+    // What the TV's QR code gives a phone without the app.
+    expect(gradle).toContain(`else -> "${app.url}"`);
+    expect(read(`${java}/MainActivity.java`)).toContain('BuildConfig.CAMERA_APK_URL');
     for (const f of files('android/app/src/main').filter((f) => /\.(java|xml)$/.test(f)))
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/github\.com|githubusercontent/i);
   });
 
   it('still goes to the page where apps up to 1.4 look, under the names they know', () => {
     const workflow = readFileSync(path.join(root, '.github/workflows/android.yml'), 'utf8');
-    expect(workflow).toContain('TAG: android-latest');
-    expect(workflow).toContain(
-      'gh release upload "$TAG" motionplay-debug.apk motionplay-version.txt --clobber',
-    );
+    expect(workflow).toContain('TAG=android-latest APK=motionplay-debug.apk');
+    expect(workflow).toContain('gh release upload "$TAG" "$APK" motionplay-version.txt --clobber');
     // The same app to Android, or nothing would update.
     const gradle = readFileSync(path.join(root, 'android/app/build.gradle.kts'), 'utf8');
-    expect(gradle).toContain('applicationId = "com.astratechno.motionplay"');
+    expect(gradle).toMatch(
+      /applicationId =\s+if \(commercial\) "[a-z.]+" else "com\.astratechno\.motionplay"/,
+    );
   });
 });

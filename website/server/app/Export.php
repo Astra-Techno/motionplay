@@ -39,7 +39,7 @@ final class Export
     }
 
     /** @param resource $file @param list<mixed> $cells */
-    private static function put($file, array $cells): void
+    public static function put($file, array $cells): void
     {
         fputcsv($file, array_map(self::cell(...), $cells), ',', '"', '', "\r\n");
     }

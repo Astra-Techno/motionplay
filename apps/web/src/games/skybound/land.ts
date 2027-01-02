@@ -3,6 +3,9 @@
  * pieces of 16 m, once in full and once with fewer faces for the distance. Pure: numbers in,
  * numbers out.
  */
+/** Metres to where the fog hides everything. Nothing may vanish before it, on any device. */
+export const fogEnd = 108;
+
 export type LandKind = 'land' | 'wood' | 'leaves' | 'water' | 'falls';
 export interface LandPart {
   readonly level: 'near' | 'far';

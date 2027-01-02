@@ -135,6 +135,14 @@ export class Fight {
     if (this.robot <= 0) this.fall('you');
   }
 
+  /** The fight stood still: a blow that was on its way is wound up again from the start. */
+  resume(): void {
+    if ((this.phase !== 'windup' && this.phase !== 'strike') || !this.attack) return;
+    const ms = this.rival.windup;
+    this.to('windup', ms);
+    this.tell({ type: 'windup', attack: this.attack, ms });
+  }
+
   advance(ms: number): void {
     // Long gaps are cut up, so that no phase is jumped over.
     for (let rest = ms; rest > 0; rest -= 50) this.step(Math.min(50, rest));
@@ -195,7 +203,8 @@ export class Fight {
       }
       pick -= blows[b];
     }
-    if (this.attacks === 1 && blow === this.lastBlow) blow = blow === 'hook' ? 'straight' : 'hook';
+    const second = blow === 'hook' ? 'straight' : 'hook';
+    if (this.attacks === 1 && blow === this.lastBlow && blows[second] > 0) blow = second;
     this.lastBlow = blow;
     this.attacks++;
     this.attack = { blow, side, answer: answerTo[blow] };

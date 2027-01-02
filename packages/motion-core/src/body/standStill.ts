@@ -27,6 +27,45 @@ export interface StandingPose {
   readonly torso: number;
 }
 
+/** A standing pose from before, and the shape of the picture it was measured in. */
+export interface KeptPose {
+  readonly pose: Readonly<StandingPose>;
+  readonly aspect: number;
+}
+
+/** Standing where they stood: the numbers from before still fit, nothing needs measuring. */
+const fitTorso = 0.12;
+const fitHeight = 0.2;
+/** Anywhere across the picture will do, once they stand there and do not walk by. */
+const fitStep = 0.06;
+const fitSideways = 0.35;
+
+/**
+ * Whether two readings in a row fit a pose from before; the pose to go on with, or null. With
+ * `anySpot` they may stand beside the old spot, at the same distance.
+ */
+export function fitsPose(
+  before: Torso | null,
+  now: Torso,
+  kept: Readonly<StandingPose>,
+  anySpot: boolean,
+): StandingPose | null {
+  if (!before) return null;
+  const unit = kept.torso;
+  for (const t of [before, now]) {
+    if (Math.abs(t.length / unit - 1) > fitTorso) return null;
+    if (Math.abs(t.shoulders.y - kept.shoulderY) > fitHeight * unit) return null;
+    if (Math.abs(t.hips.y - kept.hipY) > fitHeight * unit) return null;
+  }
+  const off = now.shoulders.x - kept.shoulderX;
+  const offHips = now.hips.x - kept.hipX;
+  if (Math.max(Math.abs(off), Math.abs(offHips)) <= fitSideways * unit) return { ...kept };
+  const step =
+    Math.abs(now.hips.x - before.hips.x) + Math.abs(now.shoulders.x - before.shoulders.x);
+  if (!anySpot || step > fitStep * unit) return null;
+  return { ...kept, shoulderX: now.shoulders.x, hipX: now.hips.x };
+}
+
 interface Sample {
   readonly t: TimestampMs;
   readonly torso: Torso;

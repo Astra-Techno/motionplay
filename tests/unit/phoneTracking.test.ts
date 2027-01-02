@@ -16,7 +16,10 @@ import type {
 } from '../../packages/game-kit/src/transport/peer';
 import {
   PHONE_TRACK_MAX_BUFFERED,
+  PHONE_TRACK_BACK_HZ,
   PHONE_TRACK_MIN_HZ,
+  PHONE_TRACK_REST_MS,
+  PHONE_TRACK_REVIEW_MS,
   PHONE_TRACK_WARMUP_MS,
   createHostPairing,
   createPhoneSession,
@@ -152,7 +155,9 @@ class FakeTracker implements PhoneTracker {
   streams: MediaStream[] = [];
   failWith: unknown = null;
   private listeners = new Set<(r: PhoneTrackResult) => void>();
-  async start(task: 'body' | 'hand', stream: MediaStream): Promise<void> {
+  profile: string | undefined;
+  async start(task: 'body' | 'hand', stream: MediaStream, profile?: string): Promise<void> {
+    this.profile = profile;
     this.started = { task, stream };
     if (this.failWith) throw this.failWith;
   }
@@ -392,6 +397,77 @@ describe('phone: tracking on the phone', () => {
     expect(s.ofType('track_status').at(-1)).toMatchObject({ state: 'unavailable' });
   });
 
+  describe('its speed is judged again and again', () => {
+    /** `hz` results a second for so long, with the timers on the same clock. */
+    async function play(
+      p: ReturnType<typeof phoneSetup>,
+      tracker: FakeTracker,
+      hz: number,
+      ms: number,
+    ): Promise<void> {
+      for (let done = 0; done < ms; done += 1000 / hz) {
+        p.advance(1000 / hz);
+        tracker.emit(p.now() - 5);
+        await vi.advanceTimersByTimeAsync(1000 / hz);
+      }
+    }
+    async function running() {
+      const p = phoneSetup();
+      const s = await phoneStreaming(p);
+      s.msg({ type: 'offer', sdp: 'o' });
+      s.msg({ type: 'track_request', task: 'body' });
+      await flush();
+      await play(p, p.trackers[0]!, 20, PHONE_TRACK_WARMUP_MS + 600);
+      expect(p.session.getTracking().state).toBe('running');
+      return { p, s, tracker: p.trackers[0]! };
+    }
+
+    it('a phone that gets hot and slow sends video instead, but not for one slow moment', async () => {
+      const { p, s, tracker } = await running();
+      await play(p, tracker, 12, 5200);
+      const told = s.ofType('track_status').at(-1)!;
+      expect(told.state).toBe('running');
+      expect(Math.abs(told.hz! - 12)).toBeLessThanOrEqual(2); // what it does now, not at the start
+      await play(p, tracker, 2, 5000); // one slow spell
+      await play(p, tracker, 20, 5000);
+      expect(p.session.getTracking().state).toBe('running');
+      await play(p, tracker, 2, 15_000);
+      expect(p.session.getTracking()).toMatchObject({ state: 'unavailable', reason: 'too_slow' });
+      expect(tracker.stopped).toBe(true);
+      expect(p.peers.at(-1)!.paused.at(-1)).toBe(false); // the video goes on
+    });
+
+    it('a model that gives nothing any more: video after one look', async () => {
+      const { p } = await running();
+      p.advance(PHONE_TRACK_REVIEW_MS * 2);
+      await vi.advanceTimersByTimeAsync(PHONE_TRACK_REVIEW_MS * 2);
+      expect(p.session.getTracking()).toMatchObject({ state: 'unavailable', reason: 'too_slow' });
+    });
+
+    it('tries again for a later game after a rest, and must then be clearly faster', async () => {
+      const { p, s, tracker } = await running();
+      await play(p, tracker, 2, 15_000);
+      s.msg({ type: 'track_request', task: 'body' }); // the next game, at once
+      await flush();
+      expect(p.trackers).toHaveLength(1);
+      p.advance(PHONE_TRACK_REST_MS);
+      s.msg({ type: 'track_request', task: 'body' });
+      await flush();
+      expect(p.trackers).toHaveLength(2);
+      await play(p, p.trackers[1]!, PHONE_TRACK_BACK_HZ - 2, PHONE_TRACK_WARMUP_MS + 600);
+      expect(p.session.getTracking().state).toBe('unavailable');
+      p.advance(PHONE_TRACK_REST_MS); // the second rest is longer
+      s.msg({ type: 'track_request', task: 'body' });
+      await flush();
+      expect(p.trackers).toHaveLength(2);
+      p.advance(PHONE_TRACK_REST_MS);
+      s.msg({ type: 'track_request', task: 'body' });
+      await flush();
+      await play(p, p.trackers[2]!, 15, PHONE_TRACK_WARMUP_MS + 600);
+      expect(p.session.getTracking().state).toBe('running');
+    });
+  });
+
   it('falls back to video when no result arrives at all after loading', async () => {
     const p = phoneSetup();
     const s = await phoneStreaming(p);
@@ -479,6 +555,20 @@ describe('phone: tracking on the phone', () => {
     expect(s.ofType('track_status').at(-1)).toMatchObject({ state: 'running' });
   });
 
+  it('starts the model again for another profile, and only then', async () => {
+    const p = phoneSetup();
+    const s = await phoneStreaming(p);
+    s.msg({ type: 'track_request', task: 'body' });
+    await flush();
+    expect(p.trackers[0]!.profile).toBe('balanced');
+    s.msg({ type: 'track_request', task: 'body', profile: 'low_latency' });
+    await flush();
+    expect(p.trackers[0]!.stopped).toBe(true);
+    expect(p.trackers[1]!.profile).toBe('low_latency');
+    s.msg({ type: 'track_request', task: 'body', profile: 'low_latency' });
+    expect(p.trackers).toHaveLength(2);
+  });
+
   it('switches the model when the game asks for hands instead', async () => {
     const p = phoneSetup();
     const s = await phoneStreaming(p);
@@ -547,6 +637,22 @@ describe('host: the phone tracks', () => {
     expect(snap.phoneTracking).toEqual({ task: 'body', state: 'running', reason: null, hz: 28 });
   });
 
+  it('tells the phone another profile, and nothing about the usual one', () => {
+    const h = hostSetup();
+    h.pairing.setTrackingProfile('balanced');
+    expect(h.s.ofType('track_request')).toHaveLength(1);
+    h.pairing.setTrackingProfile('low_device');
+    expect(h.s.ofType('track_request').at(-1)).toEqual({
+      type: 'track_request',
+      task: 'body',
+      profile: 'low_device',
+    });
+    // The phone goes on until it says otherwise.
+    h.s.msg({ type: 'track_status', task: 'body', state: 'running', hz: 15 });
+    h.pairing.setTrackingProfile('low_device');
+    expect(h.s.ofType('track_request')).toHaveLength(2);
+  });
+
   it('sends no request when nothing asked for tracking', () => {
     const h = hostSetup(null);
     expect(h.s.ofType('track_request')).toHaveLength(0);
@@ -575,6 +681,20 @@ describe('host: the phone tracks', () => {
     });
     expect(h.peers).toHaveLength(2); // a fresh video offer
     expect(h.peers[1]!.started).toBe(true);
+  });
+
+  it('asks a phone that was too slow once more with the next game', () => {
+    const h = hostSetup();
+    h.pairing.requestTracking('body'); // it tracks or starts: nothing to ask
+    expect(h.s.ofType('track_request')).toHaveLength(1);
+    h.s.msg({ type: 'track_status', task: 'body', state: 'unavailable', reason: 'too_slow' });
+    h.pairing.requestTracking('body');
+    expect(h.s.ofType('track_request')).toHaveLength(2);
+    // Until the phone answers, its video counts as before.
+    expect(h.pairing.getSnapshot().phoneTracking.state).toBe('unavailable');
+    h.s.msg({ type: 'track_status', task: 'body', state: 'unavailable', reason: 'unsupported' });
+    h.pairing.requestTracking('body');
+    expect(h.s.ofType('track_request')).toHaveLength(2);
   });
 
   it('passes on results only for the requested task, in order', () => {

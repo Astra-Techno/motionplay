@@ -22,7 +22,10 @@ export interface VoiceSet {
   readonly lines: readonly SetLine[];
 }
 
-/** The games of the first recording, with their lines in the order a round brings them. */
+/**
+ * The games of the first recording, with their lines in the order a round brings them. Lines they got
+ * later come last of all, so that the numbers on a sheet that somebody already has stay right.
+ */
 const first: Readonly<Record<string, readonly string[]>> = {
   'Six Ball Challenge': ['start', 'four', 'six', 'miss', 'lastBall', 'done'],
   'Dance Twin': ['hello', 'dance', 'move', 'nice', 'wow', 'star', 'done'],
@@ -49,18 +52,17 @@ export function setsOf(lines: readonly ListedLine[]): VoiceSet[] {
     lines.filter((l) => l.game === game && l.language === language);
   for (const language of ['Tamil', 'English'] as const)
     for (const [game, order] of Object.entries(first)) {
-      const own = of(game, language);
-      const at = (l: ListedLine) => (order.includes(l.key) ? order.indexOf(l.key) : order.length);
+      const own = of(game, language).filter((l) => order.includes(l.key));
       add(
         game,
         language,
-        [...own].sort((a, b) => at(a) - at(b)),
+        own.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)),
       );
     }
   const rest = new Set(lines.map((l) => l.game).filter((g) => !(g in first)));
-  for (const game of [...later.filter((g) => rest.delete(g)), ...rest])
+  for (const game of [...later.filter((g) => rest.delete(g)), ...rest, ...Object.keys(first)])
     for (const language of ['Tamil', 'English'] as const) {
-      const own = of(game, language);
+      const own = of(game, language).filter((l) => !first[game]?.includes(l.key));
       for (let i = 0; i < own.length; i += MOST_IN_A_SET)
         add(game, language, own.slice(i, i + MOST_IN_A_SET));
     }

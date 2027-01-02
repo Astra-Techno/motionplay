@@ -8,8 +8,11 @@ import { getNativeLink, isNativeApp, type AccountReady } from '../input/nativeAp
 import { accountConfig } from './config';
 import { KEYS } from './keys';
 
-/** An app that knows nothing about accounts never answers. */
-const ANSWER_MS = 1500;
+/**
+ * The app always answers, also that it has no accounts. A weak TV box that has just started may need
+ * some seconds for it; giving up too early would hide the sign-in and the family's players.
+ */
+const ANSWER_MS = 10_000;
 
 const there = shallowRef(false);
 /** What the Android app said about itself. */

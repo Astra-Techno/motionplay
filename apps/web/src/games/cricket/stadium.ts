@@ -12,7 +12,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { freezeStatic, type Stage } from '@mp/game-kit';
+import { BRAND, freezeStatic, type Stage } from '@mp/game-kit';
 import fieldUrl from './art/field.webp';
 import fieldSmall from './art/field-small.webp';
 import standsUrl from './art/stands.webp';
@@ -111,7 +111,7 @@ export function stadium(stage: Stage) {
 
   // ---- The big screen, hung from the roof straight behind the bowler.
   const screenParts: Mesh[] = [];
-  let onScreen: BigScreen = { small: 'SIX BALL CHALLENGE', large: 'MOVENWOW', colour: '#ffffff' };
+  let onScreen: BigScreen = { small: 'SIX BALL CHALLENGE', large: BRAND.caps, colour: '#ffffff' };
   const [sw, sh] = [768, 280] as const;
   const picture = new DynamicTexture('cr screen', { width: sw, height: sh }, scene, true);
   picture.wrapU = picture.wrapV = Texture.CLAMP_ADDRESSMODE;

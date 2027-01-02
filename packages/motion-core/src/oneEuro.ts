@@ -42,8 +42,9 @@ export class OneEuroFilter {
   /**
    * Filters one sample. The first sample (after reset) is returned unchanged.
    * A non-increasing timestamp returns the current value without updating.
+   * `trust` (0..1): an unsure value is calmed more while it hardly moves; fast moves stay as fast.
    */
-  update(value: number, timestampMs: TimestampMs): number {
+  update(value: number, timestampMs: TimestampMs, trust = 1): number {
     if (this.x === null) {
       this.x = value;
       this.dx = 0;
@@ -56,7 +57,7 @@ export class OneEuroFilter {
     const { minCutoffHz, beta, dCutoffHz } = this.params;
     const rawDx = (value - this.lastRaw) / dt;
     this.dx += (rawDx - this.dx) * alphaFor(dCutoffHz, dt);
-    const cutoff = minCutoffHz + beta * Math.abs(this.dx);
+    const cutoff = minCutoffHz * trust + beta * Math.abs(this.dx);
     this.x += (value - this.x) * alphaFor(cutoff, dt);
     this.lastRaw = value;
     this.lastT = timestampMs;
@@ -90,7 +91,10 @@ export class OneEuroFilter2D {
     return { x: this.fx.velocity(), y: this.fy.velocity() };
   }
 
-  update(raw: Vec2, timestampMs: TimestampMs): Vec2 {
-    return { x: this.fx.update(raw.x, timestampMs), y: this.fy.update(raw.y, timestampMs) };
+  update(raw: Vec2, timestampMs: TimestampMs, trust = 1): Vec2 {
+    return {
+      x: this.fx.update(raw.x, timestampMs, trust),
+      y: this.fy.update(raw.y, timestampMs, trust),
+    };
   }
 }

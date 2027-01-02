@@ -536,6 +536,22 @@ describe('FrameScheduler stall guard', () => {
     expect(s.scheduler.getStats().dropReasons.error).toBe(3);
   });
 
+  it('counts pictures that come while the backend starts again, as every other one left out', async () => {
+    const s = setup({
+      config: { maxConsecutiveFailures: 1 },
+      recreateBackend: () => new Promise(() => undefined), // for as long as this test goes on
+    });
+    s.backend.detect = () => Promise.reject(new Error('boom'));
+    for (let i = 0; i < 4; i++) {
+      s.clock.t += 300;
+      s.provider.emit();
+      await flush();
+    }
+    const { dropReasons, droppedFrames } = s.scheduler.getStats();
+    expect(dropReasons.restarting).toBe(3);
+    expect(droppedFrames).toBe(Object.values(dropReasons).reduce((a, b) => a + b, 0));
+  });
+
   it('reports stalled when frames arrive but nothing completes, and not when healthy', async () => {
     const s = setup();
     s.backend.autoLatency = 5;

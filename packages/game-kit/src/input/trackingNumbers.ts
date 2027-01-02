@@ -48,23 +48,3 @@ export function trackingNumbers(input: {
     endToEndMs: arrivalMs === null || frame === null ? null : Math.round(arrivalMs + 1.5 * frame),
   };
 }
-
-const say = (v: number | null, unit: string): string =>
-  v === null ? 'not measured' : `${v}${unit}`;
-
-/** Label and value, one line each. */
-export function describeNumbers(n: TrackingNumbers): readonly (readonly [string, string])[] {
-  return [
-    ['Camera', say(n.cameraFps, ' pictures/s')],
-    ['Body model', say(n.modelMs, ' ms')],
-    ['Tracking', `${n.readingsPerSecond} readings/s`],
-    ['Drawing', `${n.drawnFps} fps`],
-    ['Wi-Fi round trip', say(n.networkMs, ' ms')],
-    ['Confidence', say(n.confidence, ' %')],
-    ['Newest reading', n.readingAgeMs === null ? 'not measured' : `${n.readingAgeMs} ms old`],
-    [
-      'Camera to screen (estimate)',
-      n.endToEndMs === null ? 'not measured' : `about ${n.endToEndMs} ms`,
-    ],
-  ];
-}

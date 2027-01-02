@@ -3,7 +3,9 @@
  * `data-row`, Left and Right inside a row, OK presses the focused button. The button marked
  * `data-primary` is where the focus starts. A row entered from above or below goes to its button
  * marked `data-row-here`, else to the one in the same place. Where two parts marked `data-side` stand
- * beside each other, Left and Right at the end of a row go over to the nearest row of the other one.
+ * beside each other, Left and Right at the end of a row go over to the nearest row of the other one,
+ * or to its `data-side-here`. With `data-side="column"` Up and Down stay in their own part, and a row
+ * above or below both leads into the one with the main button.
  * A panel marked `data-remote-only` keeps the remote to itself while it is open.
  */
 import { nextTick, onBeforeUnmount, onMounted, onUpdated, type Ref } from 'vue';
@@ -14,6 +16,8 @@ const FOCUSABLE =
 
 /** In a text box Up and Down leave it, Left and Right only from its ends (a remote has no Tab). */
 function staysInText(box: HTMLInputElement, key: string): boolean {
+  // A file picker or a tick box holds no text: the arrows leave it as they leave a button.
+  if (!/^(text|search|url|tel|email|number|password)$/.test(box.type)) return false;
   if (key === 'ArrowUp' || key === 'ArrowDown') return false;
   if (key === 'ArrowLeft') return box.selectionStart !== 0 || box.selectionEnd !== 0;
   if (key === 'ArrowRight') return box.selectionEnd !== box.value.length;
@@ -28,6 +32,8 @@ function across(from: HTMLElement, back: boolean): HTMLElement | null {
   const [here, there] = [side.getBoundingClientRect(), other.getBoundingClientRect()];
   // On a phone the parts stand one below the other.
   if (back ? there.right > here.left : there.left < here.right) return null;
+  const known = other.querySelector<HTMLElement>('[data-side-here]');
+  if (known) return known;
   const middle = (el: HTMLElement): number => {
     const r = el.getBoundingClientRect();
     return r.top + r.height / 2;
@@ -44,6 +50,18 @@ function across(from: HTMLElement, back: boolean): HTMLElement | null {
     if (to && d < far) [best, far] = [to, d];
   }
   return best;
+}
+
+const COLUMN = '[data-side="column"]';
+/** The next row up or down for somebody who stands in `rows[at]`; the same one at the end. */
+function nextRow(rows: HTMLElement[][], at: number, step: 1 | -1): HTMLElement[] {
+  const column = rows[at]![0]!.closest(COLUMN);
+  for (let i = at + step; i >= 0 && i < rows.length; i += step) {
+    const there = rows[i]![0]!.closest(COLUMN);
+    if (!there || there === column || (!column && there.querySelector('[data-primary]')))
+      return rows[i]!;
+  }
+  return rows[at]!;
 }
 
 export function useRemoteRows(
@@ -86,7 +104,7 @@ export function useRemoteRows(
           next = primary();
           break;
         }
-        const row = rows[clamp(r + (e.key === 'ArrowUp' ? -1 : 1), rows.length - 1)]!;
+        const row = nextRow(rows, r, e.key === 'ArrowUp' ? -1 : 1);
         if (row.includes(current as HTMLElement)) {
           // Above a game's own screen is the kit's menu button (GamePage walks on from there).
           if (e.key === 'ArrowUp' && !panel())

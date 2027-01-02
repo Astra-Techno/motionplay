@@ -4,14 +4,15 @@
  */
 import type { DelegateReport } from '@mp/motion-core';
 import type { HandsSnapshot } from './handInput';
-import type { QualityChange, QualityTier } from '../stage/quality';
+import type { QualityChange } from '../stage/quality';
+import type { PictureTier } from '../stage/ultra';
 
 export interface DiagnosticsInput {
   readonly snap: HandsSnapshot;
   readonly engine: string;
   readonly fps: number;
   readonly quality: {
-    tier: QualityTier;
+    tier: PictureTier;
     warm: boolean;
     change: QualityChange | null;
     /** The tier comes from the graphics setting and never changes. */
@@ -24,7 +25,7 @@ export interface DiagnosticsInput {
 export interface DiagnosticsView {
   readonly engine: string;
   readonly fps: number;
-  readonly tier: QualityTier;
+  readonly tier: PictureTier;
   readonly tierReason: string;
   /** Camera frames/s received by the tracker. */
   readonly cameraHz: number;

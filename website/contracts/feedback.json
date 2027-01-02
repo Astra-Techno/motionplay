@@ -1,0 +1,22 @@
+{
+  "about": "What a player may send us, and how the team works on it (docs/movenwow-connect/CUSTOMER_FEEDBACK.md). `details`: numbers and short names about the device that go along only when somebody ticked it, after they saw them. Never pictures, sound, body points, names or places. The server refuses anything else.",
+  "kinds": ["rating", "problem", "idea", "game_idea", "help"],
+  "categories": ["tracking", "camera", "difficulty", "performance", "instructions", "voice", "gestures", "stability", "game_idea", "feature", "hardware", "account", "general"],
+  "ratings": ["Poor", "Fair", "Okay", "Great", "Wow"],
+  "states": ["new", "reviewed", "assigned", "investigating", "planned", "in_progress", "resolved", "closed"],
+  "details": {
+    "renderer": ["webgpu", "webgl"],
+    "tier": ["high", "medium", "low", "lite"],
+    "input": ["camera", "phone", "keyboard"],
+    "fps": [0, 240],
+    "readings": [0, 240],
+    "modelMs": [0, 5000],
+    "width": [0, 10000],
+    "height": [0, 10000],
+    "memory": [0, 64],
+    "cores": [0, 256],
+    "lost": [0, 1000],
+    "error": "word"
+  },
+  "limits": { "words": 1000, "bytes": 8000, "oldestDays": 30, "queue": 20, "replies": 30 }
+}

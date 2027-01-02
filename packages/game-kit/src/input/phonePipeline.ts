@@ -33,7 +33,12 @@ export const PHONE_START_TIMEOUT_MS = 10_000;
 /** Longer while the phone says its model is still loading (a slow phone, a slow network). */
 export const PHONE_MODEL_LOAD_TIMEOUT_MS = 30_000;
 
-const maxExtraDelayMs = 120;
+/** The phone tracks again for this long: the model on this device is let go. */
+export const LOCAL_KEEP_MS = 10_000;
+/** A phone that tracked and is gone usually comes back within seconds: wait before loading it. */
+export const LOCAL_WAIT_MS = 3000;
+
+const defaultStaleMs = 120;
 const routeSampleMs = 250;
 const maxRouteDriftMs = 60;
 
@@ -78,6 +83,8 @@ export interface PhoneTrackingStats {
 export interface PhonePipeline<D> extends DetectionPipeline<D> {
   getMode(): PhonePipelineMode;
   subscribeMode(listener: (mode: PhonePipelineMode) => void): Unsubscribe;
+  /** A result this much later than the quickest ones is left out. */
+  setStaleMs(ms: number): void;
   /** Numbers for the phone's own tracking (null unless in 'phone' mode). */
   getPhoneStats(): PhoneTrackingStats | null;
   /** The video provider (for the preview), when there is one. */
@@ -101,6 +108,7 @@ export interface PhonePipelineOptions<D> {
   readonly setTimer?: (fn: () => void, ms: number) => unknown;
   readonly clearTimer?: (handle: unknown) => void;
   readonly startTimeoutMs?: number;
+  readonly staleMs?: number;
   readonly modelLoadTimeoutMs?: number;
 }
 
@@ -112,6 +120,7 @@ export function createPhonePipeline<D>(
   const setTimer = options.setTimer ?? ((fn: () => void, ms: number) => setTimeout(fn, ms));
   const clearTimer =
     options.clearTimer ?? ((h: unknown) => clearTimeout(h as ReturnType<typeof setTimeout>));
+  let maxExtraDelayMs = options.staleMs ?? defaultStaleMs;
   const clock = new RemoteClock();
   const listeners = new Set<(frame: DetectionFrame<D>) => void>();
   const modeListeners = new Set<(mode: PhonePipelineMode) => void>();
@@ -123,6 +132,10 @@ export function createPhonePipeline<D>(
   let local: DetectionPipeline<D> | null = null;
   let localProvider: FrameProvider | null = null;
   const localUnsubs: Unsubscribe[] = [];
+  let keepTimer: unknown = null;
+  let waitTimer: unknown = null;
+  /** The phone has tracked in this game. */
+  let phoneTracked = false;
   let provider: FrameProvider | null = link.getProvider();
   let lastSeq = -1;
   let delayed: DelayedRoute | null = null;
@@ -184,14 +197,45 @@ export function createPhonePipeline<D>(
     });
   }
 
+  function clearLocalTimers(): void {
+    if (keepTimer !== null) clearTimer(keepTimer);
+    if (waitTimer !== null) clearTimer(waitTimer);
+    keepTimer = waitTimer = null;
+  }
+
+  /** Loads the model here at once, or after a moment when the phone will probably be back. */
+  function wantLocal(): void {
+    if (keepTimer !== null) clearTimer(keepTimer);
+    keepTimer = null;
+    if (local || !phoneTracked || link.getTracking().state === 'unavailable') {
+      if (waitTimer !== null) clearTimer(waitTimer);
+      waitTimer = null;
+      ensureLocal();
+      return;
+    }
+    waitTimer ??= setTimer(() => {
+      waitTimer = null;
+      if (!stopped && mode === 'video') ensureLocal();
+    }, LOCAL_WAIT_MS);
+  }
+
   /** Picks the mode from the phone's state. Called on every change. */
   function evaluate(): void {
     if (stopped) return;
     if (phoneRunning()) {
       setMode('phone');
+      phoneTracked = true;
+      if (waitTimer !== null) clearTimer(waitTimer);
+      waitTimer = null;
+      if (local) {
+        keepTimer ??= setTimer(() => {
+          keepTimer = null;
+          if (mode === 'phone') dropLocal();
+        }, LOCAL_KEEP_MS);
+      }
     } else if (provider) {
       setMode('video');
-      if (started) ensureLocal();
+      if (started) wantLocal();
     } else {
       setMode('waiting');
     }
@@ -333,6 +377,7 @@ export function createPhonePipeline<D>(
       stopped = true;
       resolveReady = null;
       for (const u of unsubs.splice(0)) u();
+      clearLocalTimers();
       dropLocal();
       listeners.clear();
       modeListeners.clear();
@@ -354,6 +399,7 @@ export function createPhonePipeline<D>(
         modeListeners.delete(listener);
       };
     },
+    setStaleMs: (ms) => void (maxExtraDelayMs = ms),
     getPhoneStats(): PhoneTrackingStats | null {
       if (mode !== 'phone' || !lastRemote) return null;
       const cutoff = now() - 1000;

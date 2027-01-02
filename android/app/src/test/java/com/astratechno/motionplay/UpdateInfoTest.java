@@ -62,10 +62,12 @@ public class UpdateInfoTest {
 
     @Test
     public void onlyOurOwnWebsite() throws Exception {
-        String page = BuildConfig.UPDATE_PAGE;
-        assertEquals("https://movenwow.com/", page);
-        assertEquals("", BuildConfig.UPDATE_STORE);
-        assertEquals(LinkPage.APK_URL, page + BuildConfig.UPDATE_FILE);
+        String page = "https://movenwow.com/";
+        if (!BuildConfig.COMMERCIAL) { // the sold app reads signed news (UpdateNewsTest)
+            assertEquals(page, BuildConfig.UPDATE_PAGE);
+            assertEquals("", BuildConfig.UPDATE_STORE);
+            assertEquals(page + BuildConfig.UPDATE_FILE, BuildConfig.CAMERA_APK_URL);
+        }
         for (String ok : new String[] {
                 "https://movenwow.com/movenwow.apk",
                 "https://MoveNWow.com/movenwow-version.txt",

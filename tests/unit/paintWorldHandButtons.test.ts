@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Dwell, buttonAt } from '../../apps/web/src/games/paint-your-world/ui/dwell';
+import { createHandButtons } from '../../apps/web/src/games/paint-your-world/ui/handButtons';
+import { pointers } from '../../apps/web/src/games/paint-your-world/state';
 
 const box = (left: number, top: number, size = 100) => ({
   left,
@@ -59,5 +61,46 @@ describe('resting on a button', () => {
     d.rest(600);
     expect(hold(d, 'a', 1500)).toEqual([]);
     expect(hold(d, 'a', 300)).toEqual(['a']);
+  });
+});
+
+describe('a hand that stays after a choice', () => {
+  const element = (name: string, at: ReturnType<typeof box>, clicked: string[]) =>
+    ({
+      dataset: {},
+      style: { setProperty: () => undefined, removeProperty: () => undefined },
+      matches: () => false,
+      closest: () => null,
+      getBoundingClientRect: () => ({ ...at, width: 100, height: 100 }),
+      click: () => void clicked.push(name),
+    }) as unknown as HTMLElement;
+  const screen = { left: 0, top: 0, width: 1280, height: 720 };
+
+  it('does not choose what the next screen has at the same place, until it moves', () => {
+    const clicked: string[] = [];
+    const mode = element('mode', box(590, 310), clicked);
+    let shown = [element('start', box(600, 300), clicked)];
+    const root = {
+      getBoundingClientRect: () => screen,
+      querySelector: () => null,
+      querySelectorAll: () => shown,
+    } as unknown as HTMLElement;
+    const buttons = createHandButtons(() => root);
+    const rest = (x: number, y: number, ms: number) => {
+      Object.assign(pointers.right, { active: true, painting: false, x, y });
+      for (let t = 0; t < ms; t += 20) {
+        buttons.frame(20);
+        if (clicked.length === 1) shown = [mode];
+      }
+    };
+    rest(650, 350, 1500);
+    expect(clicked).toEqual(['start']);
+    rest(655, 352, 6000); // as still as a hand can be
+    expect(clicked).toEqual(['start']);
+    expect(pointers.right.over).toBe(true); // and it does not paint there either
+    rest(650, 440, 200);
+    rest(650, 350, 1500);
+    expect(clicked).toEqual(['start', 'mode']);
+    pointers.right.active = false;
   });
 });

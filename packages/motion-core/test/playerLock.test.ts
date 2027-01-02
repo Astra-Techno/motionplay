@@ -156,7 +156,7 @@ describe('PlayerLock', () => {
     expect(first.switched).toBe(true);
     const next = lock.pick([person(PLAYER, 33)], 33);
     expect(next.switched).toBe(false);
-    expect(lock.getView()).toEqual({ locked: false, following: true, people: 1 });
+    expect(lock.getView()).toMatchObject({ locked: false, following: true, people: 1 });
   });
 
   it('starts with the nearest (largest) person when several are seen', () => {
@@ -233,7 +233,7 @@ describe('PlayerLock', () => {
     for (let i = 2; i <= 10; i++) {
       const t = i * 167;
       expect(lock.pick([at(t)], t).detection === null).toBe(true);
-      expect(lock.getView()).toEqual({ locked: true, following: false, people: 1 });
+      expect(lock.getView()).toMatchObject({ locked: true, following: false, people: 1 });
     }
     const player = person({ ...PLAYER, x: 0.47 }, 1850, true);
     expect(lock.pick([at(1850), player], 1850).detection).toBe(player);
@@ -400,8 +400,13 @@ describe('PlayerLock', () => {
     // Two isolated frames separated by silence cannot confirm a new position.
     expect(send(5500, player).detection).toBeNull();
     expect(send(7000, player).detection).toBeNull();
-    const centred = person(PLAYER, 7033, true);
-    expect(lock.pick([centred], 7033)).toEqual({ detection: centred, switched: false });
+    // At the expected spot, and still there a moment later: after this long one reading is not enough.
+    const centred = [7033, 7120, 7210].map((t) => person(PLAYER, t, true));
+    expect(centred.map((d) => lock.pick([d], d.timestampMs).detection)).toEqual([
+      null,
+      null,
+      centred[2],
+    ]);
   });
 
   it('confirms a shifted player after turning from portrait to landscape without requiring a stall', () => {
@@ -426,13 +431,14 @@ describe('PlayerLock', () => {
     const hidden = run(lock, 300, 2000, () => [{ x: 0.8, size: 0.15 }]);
     expect(hidden.picks.every((x) => x === null)).toBe(true);
     expect(hidden.switches).toBe(0);
-    expect(lock.getView()).toEqual({ locked: true, following: false, people: 1 });
-    // Back at their spot, a little to the side: taken back, not measured again.
+    expect(lock.getView()).toMatchObject({ locked: true, following: false, people: 1 });
+    // Back at their spot, a little to the side: taken back after a moment, not measured again.
     const back = run(lock, hidden.end, 300, () => [
       { x: 0.53, size: 0.15 },
       { x: 0.8, size: 0.15 },
     ]);
-    expect(back.picks.every((x) => x === 0.53)).toBe(true);
+    expect(back.picks.slice(0, 5).every((x) => x === null || x === 0.53)).toBe(true);
+    expect(back.picks.slice(5).every((x) => x === 0.53)).toBe(true);
     expect(back.switches).toBe(0);
   });
 
@@ -564,7 +570,7 @@ describe('createBodyTracking with several people', () => {
       }
       expect(tracking.getState().hint).toBe('ok');
       expect(tracking.getState().placement?.aspect).toBeCloseTo(portrait ? 1 / ASPECT : ASPECT);
-      expect(tracking.getPlayerLock()).toEqual({ locked: true, following: true, people: 1 });
+      expect(tracking.getPlayerLock()).toMatchObject({ locked: true, following: true, people: 1 });
     }
     expect(moves).toEqual([]);
   });
@@ -587,7 +593,7 @@ describe('createBodyTracking with several people', () => {
       fake.send([person(shifted, t, true)], t);
       game.update(tracking.getState(), STEP);
     }
-    expect(tracking.getPlayerLock()).toEqual({ locked: true, following: true, people: 1 });
+    expect(tracking.getPlayerLock()).toMatchObject({ locked: true, following: true, people: 1 });
     const state = tracking.getState();
     expect(state.hint).toBe('ok');
     expect(state.placement?.home).toBeCloseTo(1 - shifted.x);
@@ -611,9 +617,9 @@ describe('createBodyTracking with several people', () => {
     tracking.tick(199);
     expect(tracking.getPlayerLock().following).toBe(true);
     tracking.tick(201);
-    expect(tracking.getPlayerLock()).toEqual({ locked: true, following: false, people: 0 });
+    expect(tracking.getPlayerLock()).toMatchObject({ locked: true, following: false, people: 0 });
     fake.send([person({ ...PLAYER, x: 0.9 })], 220);
-    expect(tracking.getPlayerLock()).toEqual({ locked: true, following: false, people: 1 });
+    expect(tracking.getPlayerLock()).toMatchObject({ locked: true, following: false, people: 1 });
     fake.send([person(PLAYER)], 250);
     expect(tracking.getPlayerLock().following).toBe(true);
   });
@@ -636,7 +642,7 @@ describe('createBodyTracking with several people', () => {
     expect(frames.flatMap((f) => f.events)).toEqual([]);
     // Mirrored: the player at 0.5 stays in the middle.
     expect(frames.every((f) => Math.abs((f.state.placement?.x ?? 0) - 0.5) < 1e-6)).toBe(true);
-    expect(tracking.getPlayerLock()).toEqual({ locked: true, following: true, people: 2 });
+    expect(tracking.getPlayerLock()).toMatchObject({ locked: true, following: true, people: 2 });
   });
 
   it.each([-1, 1])(
@@ -670,6 +676,67 @@ describe('createBodyTracking with several people', () => {
       expect(events.map((e) => e.type)).toEqual(['dodge']);
     },
   );
+
+  it('names the player in every frame, and says so to somebody beside the middle', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, {
+      pipeline: fake.pipeline,
+      playerLock: { protectPlayer: true, newId: () => 'p4' },
+    });
+    const frames: BodyFrame[] = [];
+    tracking.subscribe((f) => frames.push(f));
+    fake.send([person({ ...PLAYER, x: 0.1 })], 0);
+    expect(frames.at(-1)).toMatchObject({ playerId: null, state: { hint: 'move_to_middle' } });
+    expect(tracking.getState().hint).toBe('move_to_middle');
+    expect(tracking.tick(50).hint).toBe('move_to_middle');
+    fake.send([], 100);
+    expect(tracking.getState().hint).toBe('no_body');
+    let t = 200;
+    for (; t < 1700; t += STEP) fake.send([person(PLAYER, t)], t);
+    expect(frames.at(-1)).toMatchObject({
+      playerId: 'p4',
+      certainty: 'sure',
+      state: { hint: 'ok' },
+    });
+    tracking.lockPlayer();
+    for (const end = t + 600; t < end; t += STEP) fake.send([person({ ...PLAYER, x: 0.9 }, t)], t);
+    expect(frames.at(-1)).toMatchObject({ playerId: 'p4', certainty: 'unsure' });
+  });
+
+  it('measures the player again at the place where they raised a hand, without a false move', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, { pipeline: fake.pipeline });
+    const events: BodyFrame['events'][number][] = [];
+    tracking.subscribe((f) => events.push(...f.events));
+    let t = 0;
+    for (; t < 1500; t += STEP) fake.send([person(PLAYER, t)], t);
+    tracking.lockPlayer();
+    t += 2000;
+    const elsewhere = { ...PLAYER, x: 0.8 };
+    for (const end = t + 2000; t < end; t += STEP) fake.send([person(elsewhere, t)], t);
+    expect(tracking.getPlayerLock()).toMatchObject({ following: false, wait: true });
+    for (const end = t + 2000; t < end; t += STEP)
+      fake.send([person({ ...elsewhere, handUp: true }, t)], t);
+    expect(tracking.getPlayerLock()).toMatchObject({ certainty: 'sure', playerId: 'p1' });
+    expect(tracking.getState()).toMatchObject({ hint: 'ok', raised: 'left' });
+    expect(tracking.getState().sideways).toBeCloseTo(0);
+    expect(events).toEqual([]);
+  });
+
+  it('hands the player over and forgets them only when told', () => {
+    const fake = fakePipeline();
+    const tracking = createBodyTracking(null, { pipeline: fake.pipeline });
+    for (let t = 0; t < 1500; t += STEP) fake.send([person(PLAYER, t)], t);
+    tracking.recentre();
+    expect(tracking.getPlayerLock()).toMatchObject({ following: false, playerId: 'p1' });
+    fake.send([person(PLAYER, 1600)], 1600);
+    expect(tracking.getPlayerLock()).toMatchObject({ following: true, playerId: 'p1' });
+    expect(tracking.exportPlayer()).toMatchObject({ id: 'p1' });
+    tracking.changePlayer();
+    expect(tracking.exportPlayer()).toBeNull();
+    fake.send([person(PLAYER, 1700)], 1700);
+    expect(tracking.getPlayerLock().playerId).toBe('p2');
+  });
 
   it('measures a new player from scratch when someone else takes over', () => {
     const fake = fakePipeline();

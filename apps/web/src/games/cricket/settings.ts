@@ -7,7 +7,10 @@ export type HandChoice = BodySide | 'auto';
 export interface Settings {
   hand: HandChoice;
   pace: Pace;
-  /** Learned from the swings of the last test with a camera, ms. */
+  /**
+   * What this camera, this TV and the Wi-Fi add to every swing, ms: a slow average over many
+   * players. Each player starts from it; what one of them does by habit is theirs alone.
+   */
   delay: number;
 }
 export const settingsKey = 'cricket.swingtest.v1';
@@ -37,9 +40,31 @@ export function loadSettings(storage: Store | null = device()): Settings {
 }
 
 export const settings = reactive<Settings>(loadSettings());
+/** A hall's visitors choose for themselves only: what the owner chose stays in the storage. */
+let visitors = false;
+/** The next player finds the game as it is for anybody: their own hand, and the slow ball. */
+export function forgetPlayer(): void {
+  settings.hand = defaults.hand;
+  settings.pace = defaults.pace;
+}
+export function letVisitorsChoose(on: boolean): void {
+  if (on === visitors) return;
+  if (on) {
+    visitors = true;
+    forgetPlayer();
+  } else {
+    Object.assign(settings, { ...loadSettings(), delay: settings.delay });
+    visitors = false;
+  }
+}
+/** One player's delay moves the camera's own a little. */
+export function learnDelay(delay: number): void {
+  settings.delay += 0.2 * (delay - settings.delay);
+}
 watch(
   settings,
   (s) => {
+    if (visitors) return;
     try {
       device()?.setItem(settingsKey, JSON.stringify(s));
     } catch {

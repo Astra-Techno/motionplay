@@ -16,7 +16,7 @@ test('remote arrows select the camera and skip a disabled choice', async ({ page
   await expect(page.getByTestId('card-phone')).toBeFocused();
 });
 
-test('camera play defaults to Easy, teaches the first dodge and keeps its own record', async ({
+test('camera play defaults to Easy, teaches the first dodge, and a crash costs only time', async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -63,18 +63,19 @@ test('camera play defaults to Easy, teaches the first dodge and keeps its own re
   await page.keyboard.press('Enter');
   await expect(easy).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Enter');
+  // The first wall stands in a side lane: who only stands there runs past it at 66 m.
+  const metres = async () =>
+    Number(/(\d+) m/.exec(await page.locator('.sb').innerText())?.[1] ?? 0);
+  await expect.poll(metres, { timeout: 40_000 }).toBeGreaterThan(70);
+  await expect(page.locator('.sb .edge')).toBeHidden();
   const cue = page.getByTestId('sky-cue');
   await expect(cue).toHaveAttribute('data-timing', 'soon', { timeout: 12000 });
-  await expect(cue).toContainText('Step right');
+  await expect(cue).toContainText(/Step (left|right)/);
   await expect(cue).toHaveAttribute('data-timing', 'now');
-  await expect(page.locator('.sb')).toHaveAttribute('data-state', 'finished', { timeout: 9000 });
-  await expect(easy).toHaveAttribute('aria-pressed', 'true');
-  expect(
-    await page.evaluate(() => [
-      localStorage.getItem('skybound.easy.v1'),
-      localStorage.getItem('skybound.distance.v1'),
-    ]),
-  ).toEqual(['35', null]);
+  // Nobody moves: the runner falls, gets up and runs on.
+  await expect(page.locator('.sb .edge')).toBeVisible({ timeout: 9000 });
+  await expect(page.locator('.sb .edge')).toBeHidden({ timeout: 9000 });
+  await expect(page.locator('.sb')).toHaveAttribute('data-state', 'playing');
 });
 
 test('a remote chooses who runs, and the choice is kept', async ({ page }) => {

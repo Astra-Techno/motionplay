@@ -17,7 +17,11 @@ const Screens = defineComponent({
         screen.value === 'details'
           ? row(button('back'), button('next'))
           : [
-              row(h('input', { id: 'name', value: 'Anu' }), button('save')),
+              row(
+                h('input', { id: 'name', value: 'Anu' }),
+                button('save'),
+                h('input', { id: 'file', type: 'file' }),
+              ),
               row(button('start', { 'data-primary': '' }), button('more')),
             ],
         screen.value === 'panel'
@@ -53,6 +57,14 @@ describe('a TV remote on a game screen', () => {
     focus('picture');
     key('Enter');
     expect(presses).toEqual(['start']);
+  });
+  it('leaves a file picker sideways, as it leaves a button', () => {
+    mount();
+    focus('save');
+    key('ArrowRight');
+    expect(at()).toBe('file');
+    key('ArrowLeft');
+    expect(at()).toBe('save');
   });
   it('is on a button at once when the pressed one goes away with its screen', async () => {
     mount();
@@ -128,5 +140,62 @@ describe('a TV remote on a game screen', () => {
     key('ArrowDown');
     expect(at()).toBe('c');
     place.mockRestore();
+  });
+});
+
+describe('two columns beside each other', () => {
+  const Columns = defineComponent({
+    setup() {
+      const root = ref<HTMLElement | null>(null);
+      useRemoteRows(root, { active: () => true, enterPresses: () => true });
+      const row = (...of: ReturnType<typeof h>[]) => h('div', { 'data-row': '' }, of);
+      return () =>
+        h('div', { ref: root }, [
+          row(button('head')),
+          h('div', { id: 'left', 'data-side': 'column' }, [
+            row(button('one')),
+            row(button('two', { 'data-side-here': '' })),
+            row(button('three')),
+          ]),
+          h('div', { id: 'right', 'data-side': 'column' }, [
+            row(button('play', { 'data-primary': '' })),
+            row(button('card1'), button('card2', { 'data-side-here': '' })),
+          ]),
+          row(button('foot')),
+        ]);
+    },
+  });
+  const box = (left: number, right: number) => () =>
+    ({ left, right, top: 0, height: 9 }) as DOMRect;
+  function beside(): void {
+    document.body.innerHTML = '<div id="app"></div>';
+    app = createApp(Columns);
+    app.mount('#app');
+    document.getElementById('left')!.getBoundingClientRect = box(0, 100);
+    document.getElementById('right')!.getBoundingClientRect = box(120, 500);
+  }
+  const press = (from: string, k: string): string => {
+    focus(from);
+    key(k);
+    return at();
+  };
+  it('up and down stay in their own, and lead past the other one', () => {
+    beside();
+    expect(press('one', 'ArrowDown')).toBe('two');
+    expect(press('three', 'ArrowDown')).toBe('foot');
+    expect(press('play', 'ArrowUp')).toBe('head');
+    expect(press('play', 'ArrowDown')).toBe('card1');
+    expect(press('one', 'ArrowUp')).toBe('head');
+  });
+  it('from above and below the way leads to the column with the main button', () => {
+    beside();
+    expect(press('head', 'ArrowDown')).toBe('play');
+    expect(press('foot', 'ArrowUp')).toBe('card1');
+  });
+  it('sideways leads to what is chosen over there, not to what happens to stand beside', () => {
+    beside();
+    expect(press('three', 'ArrowRight')).toBe('card2');
+    expect(press('play', 'ArrowLeft')).toBe('two');
+    expect(press('card2', 'ArrowLeft')).toBe('card1');
   });
 });

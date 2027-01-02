@@ -40,5 +40,7 @@ export type WorkerResponse =
       readonly type: 'result';
       readonly id: number;
       readonly detections: HandDetection[] | BodyDetection[];
+      /** How bright the picture was, 0..1; only now and then. */
+      readonly light?: number;
     }
   | { readonly type: 'detect_error'; readonly id: number; readonly message: string };

@@ -1,7 +1,7 @@
 /** Paint Your World: hands in the air, light on the canvas. This file only puts the parts together. */
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { defineGame, type BodySide } from '@mp/game-kit';
+import { defineGame, newPlayerIn, type BodySide } from '@mp/game-kit';
 import PaintHUD from './PaintHUD.vue';
 import atlasUrl from './art/atlas.webp';
 import atlasSmallUrl from './art/atlas-small.webp';
@@ -15,6 +15,7 @@ import { HandGlide } from './core/follow';
 import { CircleFinder, Hold, PenControl, Still } from './core/gestures';
 import { HINT, HintRun, hints } from './core/hints';
 import { HandsReader, PX, ReachFinder, noHands, reachBoxes, sides } from './core/hands';
+import { forgetHands } from './core/newPainter';
 import { colourAt, hueAt, resolvePalette } from './core/palettes';
 import { GROUND_SWAY, REACH, Sway } from './core/planes';
 import type { PaletteId, StrokeStyle } from './core/types';
@@ -35,11 +36,14 @@ import { Sparks } from './render/sparks';
 import { createKeeper } from './gallery/actions';
 import {
   act,
+  anotherPainter,
+  forgetPainter,
   freshTools,
   idleActs,
   pointers,
   settings,
   stageHalf,
+  suitPainter,
   tools,
   view,
   type Screen,
@@ -193,6 +197,7 @@ export default defineGame({
     const moti = new Moti(game);
     /** Seconds painted in this picture, for Moti. */
     let painted = 0;
+    const brushesUsed = new Set<string>();
     /** A hand made something of the mode's own in this frame. */
     let making = false;
     let finder: ReachFinder | null = null;
@@ -293,11 +298,13 @@ export default defineGame({
       }
       if (tools.erase) run.erase?.(x, y, 0.5 * tools.width);
       const plane = tools.canvas === 'immersive' ? tools.depth : 'middle';
+      if (!tools.erase) brushesUsed.add(tools.brush);
       e.drawing ??= painting.begin(styleFor(e), plane);
       if (!painting.move(e.drawing, x, y, now)) e.drawing = null;
       const round = circles[e.side].add(x, y, now * 1000);
       if (round && !tools.erase) {
         circled = true;
+        rounds++;
         if (run.circle) run.circle(round, e.side);
         else if (now >= e.blooms) blossom(e, round);
         sound.moment('circle');
@@ -468,6 +475,8 @@ export default defineGame({
         tools.mode = mode;
         setMode();
         painted = 0;
+        brushesUsed.clear();
+        countAnew();
         circled = false;
         const told = settings.hinted.includes(mode) || inShow();
         telling = told
@@ -555,6 +564,41 @@ export default defineGame({
       },
     } satisfies Partial<typeof act>);
 
+    // The reach, the hand and the chair of one player are not the next one's.
+    if (newPlayerIn('paint-your-world')) anotherPainter(game.style);
+    else suitPainter(game.style);
+    game.onPlayerChange(({ previous }) => {
+      // Nobody goes on with somebody else's line, nor with their brush held down.
+      liftAll();
+      forgetHands({ reader, pens, glides, circles });
+      // In a show the organiser's settings come back by themselves with every visitor.
+      if (previous !== null && !inShow()) forgetPainter(game.style);
+    });
+    /** What was made since the last report: strokes, circles that bloomed, and seconds of painting. */
+    let [from, rounds, paintedFrom] = [0, 0, 0];
+    const strokes = (): number => emitters.left.strokes + emitters.right.strokes;
+    const made = (): number => strokes() - from;
+    function countAnew(): void {
+      from = strokes();
+      rounds = 0;
+      paintedFrom = painted;
+    }
+    game.onRoundEnd(() => {
+      const seconds = painted - paintedFrom;
+      game.report({
+        mode: tools.mode,
+        level: 'easy', // nothing here can be lost, and nothing gets harder
+        ended: seconds > 0 ? 'done' : 'left',
+        score: made(),
+        stats: {
+          strokes: made(),
+          circles: rounds,
+          painted: Math.round(seconds),
+          brushes: brushesUsed.size, // of the whole picture, also after "Keep painting"
+        },
+      });
+      countAnew(); // "Keep painting" and the next picture count only what is new
+    });
     /** The kit starts afresh: another visitor, or "Start again". */
     game.onRoundStart(() => {
       if (game.phase !== 'ready') return;
@@ -834,6 +878,7 @@ export default defineGame({
           ...{ stage, detail },
           clock: () => now,
           run: () => run,
+          made,
           ...{ show, event, changeEvent },
         },
       });

@@ -140,10 +140,10 @@ describe('what the games keep, read and written from outside', () => {
   });
 
   it('uses the names that the games use themselves', () => {
-    expect(source('skybound/game.ts')).toContain("'skybound.distance.v1'");
-    expect(source('skybound/game.ts')).toContain("'skybound.easy.v1'");
+    expect(source('skybound/bests.ts')).toContain("'skybound.distance.v1'");
+    expect(source('skybound/bests.ts')).toContain("'skybound.easy.v1'");
     expect(source('skybound/mode.ts')).toContain("'skybound.runner'");
-    expect(source('wall-volley/hud.ts')).toContain("'wallvolley.rally.v1'");
+    expect(source('wall-volley/play.ts')).toContain("'wallvolley.rally.v1'");
     expect(source('ring-rivals/store.ts')).toContain("'motionplay.ring-rivals'");
     expect(SAVE_KEY).toBe('motion-warriors.save');
   });

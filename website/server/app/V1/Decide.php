@@ -11,7 +11,7 @@ use Site\Contract;
  * own copy (TypeScript) can be held to it with the shared cases in website/contracts/access-cases.json.
  *
  * Facts (times as 2027-01-01T10:00:00Z, which can be compared as texts; null: none):
- *   settings  the ten remote settings
+ *   settings  the remote settings
  *   games     id => {enabled, access, early, promoUntil, minVersion, devices, status}
  *   app       {version, device}; version null: a test build, new enough for everything
  *   who       {signedIn, status, deviceRevoked}

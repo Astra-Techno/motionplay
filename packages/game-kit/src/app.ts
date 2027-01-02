@@ -1,6 +1,14 @@
 /** Starts a game app: menu, camera choice, phone camera page and one page per game. */
 import './zodConfig'; // must stay first
-import { createApp, defineComponent, h, nextTick, type Component } from 'vue';
+import {
+  createApp,
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  nextTick,
+  watch,
+  type Component,
+} from 'vue';
 import {
   RouterView,
   createRouter,
@@ -15,13 +23,41 @@ import { isNativeApp } from './input/nativeApp';
 import { accountsShown, beforeCamera, beforeGame, lookForAccounts } from './account/door';
 import { exhibition } from './exhibition/store';
 import { APP_INFO, type AppInfo } from './game/registry';
+import { showStart, watchForIdle } from './exhibition/showReturn';
+import { language } from './i18n';
+import { buildNumber } from './pages/rebuild';
+import { watchRounds } from './progress/live';
+import { playsNow } from './progress/who';
+import { currentPlayer, findPlayers, profiles } from './profiles/store';
+import { tidyPlayers } from './store/players';
+import { setDeskApp } from './venue/controller';
+import { guardDesk } from './venue/lock';
+import { watchStudio } from './venue/studioMode';
+import { labOpen } from './lab/door';
+import { studio } from './venue/store';
+import DemoSign from './venue/DemoSign.vue';
+import HandsLayer from './hands/HandsLayer.vue';
+import { voiceOn } from './assistant/settings';
+import { commandsEverywhere } from './commands/everywhere';
+import { remote } from './store/remote';
 
+export { BRAND } from './brand';
 export { gamesFromFolders, type AppInfo } from './game/registry';
 export type { GameDefinition, GameEntry, GameInfo } from './game/types';
 
 /** Menu and camera choice flow into each other; browsers without view transitions just switch. */
 function addMenuTransitions(router: Router): void {
-  const pages: readonly unknown[] = ['home', 'setup', 'settings', 'exhibition', 'update'];
+  const pages: readonly unknown[] = [
+    'home',
+    'setup',
+    'players',
+    'settings',
+    'exhibition',
+    'update',
+    'licence',
+    'progress',
+    'feedback',
+  ];
   const isMenu = (r: RouteLocationNormalized): boolean =>
     pages.includes(r.name) || String(r.name ?? '').startsWith('account');
   let shown: (() => void) | null = null;
@@ -75,19 +111,39 @@ function accountPage(
   };
 }
 
-/** A new page for every game, also when one game follows another at the same address pattern. */
+/**
+ * A new page for every game, also when one game follows another at the same address pattern, and
+ * when a game that failed is built again.
+ */
+/** Loaded only where voice control is on. */
+const MotiLayer = defineAsyncComponent(() => import('./assistant/MotiLayer.vue'));
+/** Never where somebody signs in, pays or works: what is said there is nobody's business. */
+const VOICE_PAGES = ['home', 'setup', 'settings', 'game', 'players', 'progress', 'feedback'];
+
 const Root = defineComponent(() => {
   const route = useRoute();
-  return () =>
-    h(RouterView, { key: route.name === 'game' ? `game-${String(route.params['id'])}` : 'page' });
+  return () => [
+    h(RouterView, {
+      key:
+        route.name === 'game' ? `game-${String(route.params['id'])}-${buildNumber.value}` : 'page',
+    }),
+    h(DemoSign),
+    h(HandsLayer),
+    voiceOn.value && VOICE_PAGES.includes(String(route.name)) ? h(MotiLayer) : null,
+  ];
 });
+
+/** Names and photos of another evening go soon after the start, and while the app stays open. */
+const TIDY_FIRST_MS = 4_000;
+const TIDY_EVERY_MS = 30 * 60_000;
 
 export interface GameAppOptions extends AppInfo {
   /** Additional pages of the app. */
   readonly routes?: readonly RouteRecordRaw[];
 }
 
-export function startGameApp(options: GameAppOptions, selector = '#app'): void {
+/** Returns the router, for a test. */
+export function startGameApp(options: GameAppOptions, selector = '#app'): Router {
   if (isNativeApp()) document.documentElement.classList.add('in-app');
   const router = createRouter({
     history: createWebHistory(),
@@ -99,14 +155,62 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
         component: () => import('./pages/SettingsPage.vue'),
       },
       {
+        // Who is playing? An account's players have a page of their own; a hall has visitors.
+        path: '/players',
+        name: 'players',
+        component: () => import('./profiles/PlayersPage.vue'),
+        async beforeEnter() {
+          if (exhibition.on) return '/';
+          await findPlayers();
+          return profiles.byAccount ? '/account/players' : true;
+        },
+      },
+      {
         path: '/exhibition',
         name: 'exhibition',
         component: () => import('./pages/ExhibitionPage.vue'),
       },
       {
+        // The studio's desk: sessions, queue and money, behind a PIN.
+        path: '/desk',
+        name: 'desk',
+        component: () => import('./desk/DeskPage.vue'),
+      },
+      {
         path: '/update',
         name: 'update',
         component: () => import('./pages/UpdatePage.vue'),
+      },
+      {
+        path: '/licence',
+        name: 'licence',
+        component: () => import('./pages/LicencePage.vue'),
+      },
+      {
+        // A test for whoever works on the camera, not a game. Never in a studio or a hall.
+        path: '/lab/two',
+        name: 'lab-two',
+        component: () => import('./lab/TwoPlayersPage.vue'),
+        beforeEnter: () => labOpen() || '/',
+      },
+      {
+        // What a player has reached (progress/): a visitor of a hall has nothing there.
+        path: '/progress',
+        name: 'progress',
+        component: () => import('./pages/ProgressPage.vue'),
+        beforeEnter: () => (exhibition.on ? '/' : true),
+      },
+      {
+        // Help, and a word to us. Only where a server takes it.
+        path: '/feedback',
+        name: 'feedback',
+        component: () => import('./pages/FeedbackPage.vue'),
+        async beforeEnter(to) {
+          if (exhibition.on) return '/';
+          if (!(await lookForAccounts())) return notFound(to);
+          await (await import('./account/main')).openAccount();
+          return remote.feedback || '/';
+        },
       },
       {
         path: '/play/setup',
@@ -168,6 +272,12 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
     ],
   });
   addMenuTransitions(router);
+  commandsEverywhere(router, options.games);
+  setDeskApp({
+    games: () => options.games.map((g) => ({ id: g.id, name: g.title })),
+    ...(options.version === undefined ? {} : { app: options.version }),
+  });
+  guardDesk(router);
   // Diagnostics (only with DIAG_LOG): where each navigation starts, ends or fails.
   router.beforeEach((to) => diagLog('nav_start', { to: to.path }));
   router.afterEach((to, _from, failure) =>
@@ -177,5 +287,21 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): void {
     diagLog('nav_error', { message: err instanceof Error ? err.message : String(err) }),
   );
   void initRemoteLog(location.pathname.startsWith('/camera') ? 'phone' : 'desktop');
+  watchStudio(router, () => showStart(options));
+  watchForIdle(router, options);
+  // Goals are counted for whoever plays now.
+  watch(() => currentPlayer.id, playsNow, { immediate: true, flush: 'sync' });
+  watchRounds(options.games);
+  const tidy = (): void => void tidyPlayers(options.games, Date.now());
+  setTimeout(tidy, TIDY_FIRST_MS);
+  setInterval(tidy, TIDY_EVERY_MS);
+  // The desk knows the licence, and answers the operator's phone, whatever page is open.
+  watch(
+    () => studio.on,
+    (on) => void (on && import('./venue/deskLinks').then((m) => m.deskLinks())),
+    { immediate: true },
+  );
+  watch(language, (now) => (document.documentElement.lang = now), { immediate: true });
   createApp(Root).provide(APP_INFO, options).use(router).mount(selector);
+  return router;
 }

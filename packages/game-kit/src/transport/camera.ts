@@ -27,7 +27,10 @@ export interface CameraEnv {
 /** The surface sessions use (implemented by CameraCapture and by test fakes). */
 export interface CameraController {
   start(): Promise<MediaStream>;
-  /** Stops the old track BEFORE starting the next camera. Null if there is only one camera. */
+  /**
+   * Stops the old track BEFORE starting the next camera. When the next one does not open, the old
+   * camera comes back on a new track. Null if there is only one camera, or it was stopped meanwhile.
+   */
   switchCamera(): Promise<MediaStream | null>;
   canSwitch(): Promise<boolean>;
   getStream(): MediaStream | null;
@@ -153,7 +156,11 @@ export class ScreenWakeLock implements WakeLockController {
 export class CameraCapture implements CameraController {
   private stream: MediaStream | null = null;
   private readonly wakeLock: ScreenWakeLock;
-  private stopped = false;
+  /**
+   * Bumped by every start, switch and stop. A camera that the browser hands over after that
+   * belongs to nobody any more and goes off at once.
+   */
+  private epoch = 0;
 
   constructor(private readonly env: CameraEnv = {}) {
     this.wakeLock = new ScreenWakeLock(env);
@@ -177,7 +184,7 @@ export class CameraCapture implements CameraController {
   }
 
   async start(): Promise<MediaStream> {
-    this.stopped = false;
+    const epoch = ++this.epoch;
     this.releaseStream();
     if (!this.secure) throw mapCameraError(null, false);
     const devices = this.devices;
@@ -190,16 +197,13 @@ export class CameraCapture implements CameraController {
         stream = await devices.getUserMedia({ audio: false, video: PREFERRED_VIDEO });
       } catch (err) {
         if (errName(err) !== 'OverconstrainedError') throw err;
+        if (epoch !== this.epoch) throw new CameraError('unknown', 'Camera was stopped.');
         stream = await devices.getUserMedia({ audio: false, video: true });
       }
     } catch (err) {
       throw mapCameraError(err, this.secure);
     }
-    if (this.stopped) {
-      for (const t of stream.getTracks()) t.stop();
-      throw new CameraError('unknown', 'Camera was stopped.');
-    }
-    this.stream = stream;
+    if (!this.take(stream, epoch)) throw new CameraError('unknown', 'Camera was stopped.');
     this.wakeLock.acquire();
     return stream;
   }
@@ -209,12 +213,14 @@ export class CameraCapture implements CameraController {
   }
 
   async switchCamera(): Promise<MediaStream | null> {
+    const before = this.epoch;
     const inputs = await this.videoInputs();
-    if (inputs.length < 2 || !this.stream) return null;
+    if (before !== this.epoch || inputs.length < 2 || !this.stream) return null;
     const currentId = this.stream.getVideoTracks()[0]?.getSettings().deviceId;
     const idx = inputs.findIndex((d) => d.deviceId === currentId);
     const next = inputs[(idx + 1) % inputs.length];
     if (!next) return null;
+    const epoch = ++this.epoch;
     // Release the old camera first: many phones cannot open two cameras at once.
     this.releaseStream();
     const devices = this.devices;
@@ -225,21 +231,32 @@ export class CameraCapture implements CameraController {
         video: { ...PREFERRED_VIDEO, facingMode: undefined, deviceId: { exact: deviceId } },
       });
     try {
-      this.stream = await attempt(next.deviceId);
+      return this.take(await attempt(next.deviceId), epoch) ? this.stream : null;
     } catch (err) {
+      if (epoch !== this.epoch) return null;
       try {
-        if (currentId) this.stream = await attempt(currentId);
+        // The old camera again, on a new track.
+        if (currentId) return this.take(await attempt(currentId), epoch) ? this.stream : null;
       } catch {
-        /* fall through to report the original error */
+        /* report the original error */
       }
-      if (!this.stream) throw mapCameraError(err, this.secure);
-      return null;
+      if (epoch !== this.epoch) return null;
+      throw mapCameraError(err, this.secure);
     }
-    return this.stream;
+  }
+
+  /** Keeps a camera that just opened, unless it was stopped or replaced meanwhile. */
+  private take(stream: MediaStream, epoch: number): boolean {
+    if (epoch !== this.epoch) {
+      for (const t of stream.getTracks()) t.stop();
+      return false;
+    }
+    this.stream = stream;
+    return true;
   }
 
   stop(): void {
-    this.stopped = true;
+    this.epoch++;
     this.releaseStream();
     this.wakeLock.release();
   }

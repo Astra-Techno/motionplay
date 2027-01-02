@@ -20,6 +20,30 @@ ok(str_starts_with((string) Db::value('SELECT password_hash FROM users'), '$2y$'
 same([], Migrations::open(), 'no table step is open');
 same([], Migrations::run(), 'running the steps again does nothing');
 
+// A step that stops half way goes on from there: MySQL does not take back the tables it has made.
+$half = \Site\ROOT . '/migrations/900_half.sql';
+$made = static fn(string $t): bool => (int) Db::value('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$t]) === 1;
+try {
+    file_put_contents($half, "CREATE TABLE half_one (id INT PRIMARY KEY);\nINSERT INTO half_one VALUES (1);\nCREATE TABLE half_two (id NO_SUCH_TYPE);\n");
+    $stopped = false;
+    try {
+        Migrations::run();
+    } catch (PDOException) {
+        $stopped = true;
+    }
+    ok($stopped && $made('half_one') && !$made('half_two'), 'a wrong statement stops the step, and the first table stays');
+    ok(!in_array(900, Migrations::done(), true), 'the step is not written down as done');
+    file_put_contents($half, "CREATE TABLE half_one (id INT PRIMARY KEY);\nINSERT INTO half_one VALUES (1);\nCREATE TABLE half_two (id INT PRIMARY KEY);\n");
+    Db::run('CREATE TABLE half_two (id INT PRIMARY KEY)'); // as if it was cut off right after this statement
+    same(['900_half.sql'], Migrations::run(), 'the next try goes on where the last one stopped');
+    same(1, (int) Db::value('SELECT COUNT(*) FROM half_one'), 'and does nothing twice');
+} finally {
+    unlink($half);
+    Db::run('DROP TABLE IF EXISTS half_one, half_two');
+    Db::run('DELETE FROM migrations WHERE version = 900');
+    Db::run('DELETE FROM migrations_begun WHERE version = 900');
+}
+
 $write(['setup_key' => ''] + $config);
 usleep(100000);
 same(404, $new()->get('/admin/?p=setup')->status, 'without a key in config.php the setup is gone');

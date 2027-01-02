@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import {
   CameraHelp,
   exhibition,
+  inWords,
   useCameraHelp,
   useQrDataUrl,
   useRemoteRows,
@@ -10,8 +11,10 @@ import {
 } from '@mp/game-kit';
 /** In a full hall a real bat can hit somebody: empty hands, unless the organiser allows it. */
 const batOk = !exhibition.on || exhibition.allowBat;
-import { hud, type BallRow } from './hud';
-import { chase, ordinal, shownOnBoard } from './board';
+import { actions, hud, type BallRow } from './hud';
+import { listOf, matches, play, rivals, ways } from './play';
+import { fill, words } from './words';
+import { bestOf, chase, ordinal, shownOnBoard } from './board';
 import { settings, type HandChoice } from './settings';
 import { onBar, viewFromMs, viewToMs } from './explain';
 import { kmh } from './flight';
@@ -39,7 +42,7 @@ const playing = computed(() => props.phase === 'playing');
 /** With the keyboard the kit shows its own pause card. */
 const waiting = computed(() => body.value && props.phase === 'paused');
 
-const words = { perfect: 'PERFECT!', early: 'EARLY', late: 'LATE', missed: 'MISSED' } as const;
+const verdicts = { perfect: 'PERFECT!', early: 'EARLY', late: 'LATE', missed: 'MISSED' } as const;
 /** One circle a ball: the runs it made, the next ball in white. */
 const circles = computed(() =>
   Array.from({ length: ballsInTest }, (_, i) => {
@@ -54,6 +57,8 @@ const circles = computed(() =>
   }),
 );
 const left = computed(() => {
+  if (hud.way === 'practice')
+    return fill(inWords(words.balls), { n: hud.ball - (card.value ? 0 : 1) });
   const n = ballsInTest - hud.rows.length;
   return n === 0 ? 'Last ball done' : n === 1 ? '1 ball left' : `${n} balls left`;
 });
@@ -88,11 +93,49 @@ const moment = computed(() => {
 });
 
 // ---- Today's scores.
-const top = computed(() => hud.board.best[0]?.runs ?? null);
-const best = computed(() => hud.board.best.slice(0, shownOnBoard));
-const goal = computed(() => chase(top.value, hud.runs, ballsInTest - hud.rows.length));
+/** The list of the round that was just played, or of the ball that is chosen now. */
+const list = computed(
+  () => (over.value && hud.placed?.entry.list) || listOf(settings.pace, play.follows, play.assist),
+);
+const listed = computed(() => bestOf(hud.board, list.value));
+const top = computed(() => listed.value[0]?.runs ?? null);
+const best = computed(() => listed.value.slice(0, shownOnBoard));
+const listName = computed(() => {
+  const [ball, help] = list.value.split('+');
+  const name = ball === 'follows' ? inWords(words.follows) : paceNames[ball as Pace] + ' ball';
+  return help ? `${name}, ${inWords(words.help).toLowerCase()}` : name;
+});
+/** The match that is on, or comes next. */
+const cupLine = computed(() => {
+  const { cup } = play;
+  if (!cup || cup.state !== 'on') return '';
+  return fill(inWords(words.match), {
+    n: cup.match + 1,
+    all: matches,
+    team: inWords(rivals[cup.match]!),
+    runs: cup.totals[cup.match]!,
+  });
+});
+/** How a chase or a match ended. */
+const outcome = computed(() => {
+  if (hud.target === null) return '';
+  const short = hud.target - hud.runs + 1;
+  if (hud.way === 'chase' || !play.cup)
+    return hud.won ? inWords(words.won) : fill(inWords(words.lost), { n: short });
+  const { state, match } = play.cup;
+  if (state === 'won') return inWords(words.cupWon);
+  return fill(inWords(state === 'out' ? words.cupOut : words.through), { n: match + 1 });
+});
+const nextWay = () => (play.way = ways[(ways.indexOf(play.way) + 1) % ways.length]!);
+const goal = computed(() => {
+  if (hud.way === 'practice') return inWords(words.noScore);
+  if (hud.target === null) return chase(top.value, hud.runs, ballsInTest - hud.rows.length);
+  const need = hud.target + 1 - hud.runs;
+  return need > 0 ? fill(inWords(words.need), { n: need }) : inWords(words.won);
+});
 const placing = computed(() => {
   const p = hud.placed;
+  if (outcome.value) return outcome.value;
   if (!p) return '';
   if (p.top) return 'New top score today!';
   return p.rank ? `${ordinal(p.rank)} today` : '';
@@ -176,7 +219,15 @@ function step<T extends string>(names: Readonly<Record<T, string>>, now: T): T {
   return all[(all.indexOf(now) + 1) % all.length]!;
 }
 const nextHand = () => (settings.hand = step(handNames, settings.hand));
-const nextPace = () => (settings.pace = step(paceNames, settings.pace));
+/** Slow, medium, fast, and then the ball that follows the player. */
+const nextPace = () => {
+  if (settings.pace === 'fast' && !play.follows) play.follows = true;
+  else {
+    play.follows = false;
+    settings.pace = step(paceNames, settings.pace);
+  }
+};
+const ballName = computed(() => (play.follows ? inWords(words.follows) : paceNames[settings.pace]));
 
 const qr = useQrDataUrl(() => (over.value && details.value && hud.record ? hud.record : null), 360);
 /** The perfect stretch of the timing bar, in percent. */
@@ -185,12 +236,16 @@ const good = 100 * (onBar(perfectMs) - onBar(-perfectMs));
 const ballAt = -viewFromMs / (viewToMs - viewFromMs);
 const touch = 100 * (onBar(contactMs) - onBar(-contactMs));
 
+/** Practice has no end of its own: its button has the remote. */
+const practising = computed(() => playing.value && hud.way === 'practice');
 const root = ref<HTMLElement | null>(null);
 const { focusPrimary } = useRemoteRows(root, {
-  active: () => title.value || over.value,
+  active: () => title.value || over.value || (practising.value && body.value),
   enterPresses: () => body.value,
 });
-watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { immediate: true });
+watch([title, over, practising], (now) => now.some(Boolean) && body.value && focusPrimary(), {
+  immediate: true,
+});
 </script>
 
 <template>
@@ -212,7 +267,8 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
           <p v-if="tell" class="tell" data-testid="cricket-tell">{{ tell }}</p>
         </template>
         <p v-else class="next">Press F as the ring closes on the ball</p>
-        <p v-if="top" class="beat">
+        <p v-if="play.way === 'cup' && cupLine" class="beat">{{ cupLine }}</p>
+        <p v-else-if="top && play.way === 'six'" class="beat">
           Top score today <strong>{{ top }}</strong>
         </p>
         <div class="chips" data-row>
@@ -220,7 +276,20 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
             <small>Batting</small>{{ handNames[settings.hand] }}
           </button>
           <button type="button" class="chip" data-testid="cricket-pace" @click="nextPace">
-            <small>Ball</small>{{ paceNames[settings.pace] }}
+            <small>Ball</small>{{ ballName }}
+          </button>
+          <button type="button" class="chip" data-testid="cricket-way" @click="nextWay">
+            <small>{{ inWords(words.game) }}</small>{{ inWords(words[play.way]) }}
+          </button>
+          <button
+            type="button"
+            class="chip"
+            data-testid="cricket-help"
+            @click="play.assist = !play.assist"
+          >
+            <small>{{ inWords(words.help) }}</small>{{
+              inWords(play.assist ? words.on : words.off)
+            }}
           </button>
         </div>
         <div class="chips" data-row>
@@ -231,7 +300,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
             data-testid="cricket-start"
             @click="emit('start')"
           >
-            Start · 6 balls
+            {{ play.way === 'six' ? 'Start · 6 balls' : `Start · ${inWords(words[play.way])}` }}
           </button>
         </div>
       </section>
@@ -251,7 +320,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
       </p>
     </div>
     <ol v-if="show && best.length" class="top-list float" data-testid="cricket-top">
-      <li class="head">Top scores today</li>
+      <li class="head">Top scores today · {{ listName }}</li>
       <li v-for="(e, i) in best" :key="e.n">
         <span class="place">{{ i + 1 }}</span><span class="who">Player {{ e.n }}</span
         ><strong>{{ e.runs }}</strong>
@@ -279,11 +348,22 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
       >
         <i aria-hidden="true"></i>{{ sign.text }}
       </p>
-      <div v-if="coming" class="pace-card" data-testid="cricket-speed">
-        <span>{{ paceNames[settings.pace] }} ball</span>
+      <div v-if="coming && hud.way !== 'practice'" class="pace-card" data-testid="cricket-speed">
+        <span>{{ paceNames[hud.pace] }} ball</span>
         <p>
-          <strong>{{ kmh(flightMs[settings.pace]) }}</strong> km/h
+          <strong>{{ kmh(flightMs[hud.pace]) }}</strong> km/h
         </p>
+      </div>
+      <div v-if="playing && hud.way === 'practice'" class="stop" data-row>
+        <button
+          type="button"
+          class="chip"
+          data-primary
+          data-testid="cricket-stop"
+          @click="actions.stop()"
+        >
+          {{ inWords(words.stop) }}
+        </button>
       </div>
       <p v-if="stance" class="stance" :class="{ ok: stance.ok }" data-testid="cricket-stance">
         {{ stance.text }}
@@ -300,7 +380,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
         data-testid="cricket-verdict"
       >
         <span v-if="moment" class="moment">{{ moment.text }}</span>
-        <b>{{ words[card.result.verdict] }}</b>
+        <b>{{ verdicts[card.result.verdict] }}</b>
         <strong v-if="card.result.runs">{{ runsOf(card.result.runs) }}</strong>
         <p v-if="card.result.verdict !== 'perfect'">{{ card.said.text }}</p>
         <p v-if="card.said.tip" class="advice">{{ card.said.tip }}</p>
@@ -334,11 +414,19 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
       <section v-if="!details" class="score-card" data-testid="cricket-results">
         <div class="score-row">
           <div class="mine">
-            <p class="player">Player {{ hud.placed?.entry.n ?? hud.board.next }}</p>
+            <p class="player">
+              {{
+                hud.way === 'six'
+                  ? `Player ${hud.placed?.entry.n ?? hud.board.next}`
+                  : inWords(words[hud.way])
+              }}
+            </p>
             <h1>
               {{ hud.runs }} <span>{{ hud.runs === 1 ? 'RUN' : 'RUNS' }}</span>
             </h1>
-            <p v-if="placing" class="placing" :class="{ first: hud.placed?.top }">{{ placing }}</p>
+            <p v-if="placing" class="placing" :class="{ first: hud.placed?.top || hud.won }">
+              {{ placing }}
+            </p>
             <ol class="dots wide">
               <li v-for="(c, i) in circles" :key="i" :class="c.look">{{ c.text }}</li>
             </ol>
@@ -348,8 +436,8 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
               </li>
             </ul>
           </div>
-          <ol v-if="best.length" class="top-list" data-testid="cricket-top">
-            <li class="head">Top scores today</li>
+          <ol v-if="best.length && hud.way === 'six'" class="top-list" data-testid="cricket-top">
+            <li class="head">Top scores today · {{ listName }}</li>
             <li v-for="(e, i) in best" :key="e.n" :class="{ me: e.n === hud.placed?.entry.n }">
               <span class="place">{{ i + 1 }}</span><span class="who">Player {{ e.n }}</span
               ><strong>{{ e.runs }}</strong>
@@ -365,13 +453,15 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
             data-testid="cricket-again"
             @click="emit('start')"
           >
-            Bat again
+            {{
+              hud.way === 'cup' && play.cup?.state === 'on' ? inWords(words.nextMatch) : 'Bat again'
+            }}
           </button>
           <button type="button" class="chip" @click="nextHand">
             <small>Batting</small>{{ handNames[settings.hand] }}
           </button>
           <button type="button" class="chip" @click="nextPace">
-            <small>Ball</small>{{ paceNames[settings.pace] }}
+            <small>Ball</small>{{ ballName }}
           </button>
           <button
             type="button"
@@ -392,7 +482,7 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
           <ol class="balls">
             <li v-for="b in hud.rows" :key="b.result.n" :class="b.result.verdict">
               <span class="n">{{ b.result.n }}</span>
-              <strong>{{ words[b.result.verdict].replace('!', '') }}</strong>
+              <strong>{{ verdicts[b.result.verdict].replace('!', '') }}</strong>
               <span class="why">{{ b.said.text }}</span>
               <span class="bar" aria-hidden="true">
                 <i class="touch" :style="{ width: touch + '%' }"></i>
@@ -443,38 +533,11 @@ watch([title, over], ([a, b]) => (a || b) && body.value && focusPrimary(), { imm
 [data-game='cricket'] .round-time {
   display: none;
 }
-/* Bottom left is the one corner nothing else needs. */
 [data-game='cricket'] .hud-toggle {
-  top: auto;
-  bottom: 5vh;
-  right: auto;
-  left: 3.75vw;
   color: #fff;
   border-color: #7c8aa3;
   background: #16243a;
   box-shadow: none;
-}
-/* In a hall the strip with the event's name takes the room below Start. */
-.in-show[data-game='cricket'] .hud-toggle {
-  left: auto;
-  right: 3.75vw;
-}
-/* On a phone the start screen fills the whole height, so there this corner holds Start. */
-@media (max-height: 500px) and (orientation: landscape) {
-  [data-game='cricket']:has(.cr.menu) .hud-toggle {
-    left: auto;
-    right: 3.75vw;
-  }
-}
-/* There the open menu lay on the QR code of the swing details: it goes along the bottom instead. */
-@media (max-height: 500px) and (orientation: landscape) {
-  [data-game='cricket']:has(.cr.results) .hud-toggle + .hud:not(.collapsed) {
-    top: auto;
-    bottom: 2vh;
-    flex-direction: row;
-    align-items: center;
-    padding: 0.5em;
-  }
 }
 /* The kit's camera box and hint line wait a moment, so that a few lost readings do not make them
    jump in and out; without a picture (a phone sends only points) there is no box at all. */
@@ -761,8 +824,17 @@ h1 span {
 .sign.ok i {
   background: var(--green);
 }
+/* Beside the kit's own menu button, never under it. */
+.stop {
+  position: absolute;
+  right: max(3.75 * var(--u), var(--menu-room));
+  bottom: calc(2.2 * var(--u));
+}
+.stop .chip {
+  background: #16243af2;
+}
 .pace-card {
-  right: calc(3.75 * var(--u));
+  right: max(3.75 * var(--u), var(--menu-room));
   bottom: calc(2.8 * var(--u));
   padding: calc(1.1 * var(--u)) calc(1.875 * var(--u));
   font-size: calc(2.2 * var(--u));
@@ -870,7 +942,7 @@ h1 span {
   background: var(--gold);
 }
 .moti {
-  right: calc(3.75 * var(--u));
+  right: max(3.75 * var(--u), var(--menu-room));
   bottom: calc(2.8 * var(--u));
   width: calc(37.8 * var(--u));
   padding: calc(1.1 * var(--u)) calc(1.875 * var(--u));
@@ -966,6 +1038,7 @@ h1 span {
 }
 .goal {
   margin-top: calc(0.9 * var(--u));
+  white-space: normal !important;
   font-size: calc(2.1 * var(--u)) !important;
   color: var(--gold);
 }
@@ -1296,7 +1369,7 @@ h1 span {
   .moti,
   .pace-card {
     bottom: 12px;
-    right: 12px;
+    right: var(--menu-room);
   }
   .cr {
     --u: min(1.84vw, 0.98vh);

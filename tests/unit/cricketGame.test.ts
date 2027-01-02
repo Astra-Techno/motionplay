@@ -20,6 +20,7 @@ import {
 } from '../../packages/motion-core/test/fixtures/batter';
 import { seenSwings, type SeenSwing } from '../../packages/motion-core/test/fixtures/seenSwings';
 import { fromDisk } from './helpers/cricketers';
+import { gameParts, noteTo, reports } from './helpers/gameParts';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
 // The people come from the disk: there is no server here.
@@ -28,9 +29,12 @@ vi.mock('../../apps/web/src/games/cricket/figures', async (original) => {
   return { ...real, figuresIn: (stage: Stage) => real.figuresIn(stage, fromDisk) };
 });
 const { default: cricket } = await import('../../apps/web/src/games/cricket/game');
-const { hud } = await import('../../apps/web/src/games/cricket/hud');
+const { actions, hud } = await import('../../apps/web/src/games/cricket/hud');
+const { play } = await import('../../apps/web/src/games/cricket/play');
 const { settings } = await import('../../apps/web/src/games/cricket/settings');
 const { flightMs, runUpMs } = await import('../../apps/web/src/games/cricket/over');
+const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
+const { choosePlayer, profiles } = await import('../../packages/game-kit/src/profiles/store');
 const { default: CricketHUD } = await import('../../apps/web/src/games/cricket/CricketHUD.vue');
 
 let clock = 1000;
@@ -43,6 +47,7 @@ async function start(cameraControls: boolean) {
     {
       seed: 4,
       autoResumeMs: 1200,
+      onReport: noteTo,
       onError: (e) => {
         throw e;
       },
@@ -72,6 +77,7 @@ async function start(cameraControls: boolean) {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    ...gameParts(r),
     random: r.random,
     playSound: (name: string) => void played.push(name),
     loadSounds: () => Promise.resolve(),
@@ -228,8 +234,121 @@ describe('Six Ball Challenge', () => {
     expect(hud.rows[0]!.result.verdict).toBe('late');
     expect(hud.rows[1]).toMatchObject({ result: { verdict: 'missed' }, said: { why: 'noSwing' } });
     expect(hud.rows[5]!.result.verdict).toBe('perfect');
-    expect(settings.delay).toBeGreaterThan(200);
+    // The player's habit is theirs; the camera's own delay moves only a little.
+    expect(hud.delay).toBeGreaterThan(200);
+    expect(settings.delay).toBeGreaterThan(95);
+    expect(settings.delay).toBeLessThan(150);
     expect(hud.rows[0]!.trace!.line).toMatch(/^M/);
+  });
+
+  it('forgets how the last player bats when somebody else comes (G10)', async () => {
+    settings.pace = 'fast';
+    settings.hand = 'left';
+    const { r, stop } = await start(true);
+    const here = { ...NO_BODY, hint: 'ok' as const, readyProgress: 1 };
+    const tick = (ms: number) => {
+      for (let t = 0; t < ms; t += 16) {
+        clock += 16;
+        r.tick(here, 16);
+      }
+    };
+    r.setPlayer('p1');
+    r.requestStart();
+    tick(5000);
+    // A swing 280 ms late, as the first player always does.
+    const late = () => {
+      while (hud.phase !== 'flight') tick(16);
+      tick(1150 + 280);
+      r.move({ type: 'swing', id: hud.ball, atMs: clock, side: 'left', power: 0.5 } as never);
+      while (hud.phase === 'flight') tick(16);
+    };
+    late();
+    late();
+    expect(hud.delay).toBeGreaterThan(180);
+    r.reset();
+    r.requestStart();
+    tick(5000);
+    expect(hud.delay).toBeGreaterThan(180); // still the same player
+    r.reset();
+    r.setPlayer('p2');
+    expect([settings.hand, settings.pace]).toEqual(['auto', 'slow']);
+    r.requestStart();
+    tick(5000);
+    expect(hud.delay).toBe(90);
+    stop();
+  });
+
+  it('forgets the hand and the ball when another player was chosen in the menu', async () => {
+    settings.pace = 'fast';
+    settings.hand = 'left';
+    (await start(true)).stop();
+    expect([settings.hand, settings.pace]).toEqual(['left', 'fast']);
+    choosePlayer(profiles.add({ name: 'Zoom Zoom', avatar: 'rocket', age: 'adults' })!);
+    (await start(true)).stop();
+    expect([settings.hand, settings.pace]).toEqual(['auto', 'slow']);
+    profiles.forget();
+  });
+
+  it("keeps nothing a hall's visitor chose (G10)", async () => {
+    settings.pace = 'medium';
+    changeExhibition({ on: true });
+    const { stop } = await start(true);
+    expect(settings.pace).toBe('slow');
+    settings.pace = 'fast';
+    settings.hand = 'left';
+    stop();
+    changeExhibition({ on: false });
+    expect([settings.hand, settings.pace]).toEqual(['auto', 'medium']);
+  });
+
+  it('plays a cup match against a made-up team, and keeps no score of it for the day', async () => {
+    const { r, stop } = await start(false);
+    play.way = 'cup';
+    const ok = { ...NO_BODY, hint: 'ok' as const, readyProgress: 1 };
+    const tick = () => {
+      clock += 16;
+      r.tick(ok, 16);
+    };
+    r.requestStart();
+    let swung = 0;
+    for (let i = 0; i < 6000 && r.getView().phase !== 'finished'; i++) {
+      tick();
+      // On time: the key's bat needs 110 ms to come down.
+      if (hud.phase === 'flight' && swung < hud.ball) {
+        for (let k = 0; k * 16 < 1900 - 110 - 32; k++) tick();
+        swung = hud.ball;
+        r.move({ type: 'punch', hand: 'right', direction: 'forward', sequence: i, timestampMs: 0 });
+      }
+    }
+    expect(hud.target).toBeGreaterThan(5);
+    expect(hud.won).toBe(true);
+    // The round ended as soon as the target was passed.
+    expect(hud.rows.length).toBeLessThan(6);
+    expect(play.cup).toMatchObject({ match: 1, state: 'on' });
+    expect(hud.board.best).toHaveLength(0);
+    expect(reports.at(-1)).toMatchObject({ mode: 'cup', level: 'easy', ended: 'done' });
+    stop();
+  });
+
+  it('practises without an end and without points, until the button', async () => {
+    const { r, stop } = await start(false);
+    play.way = 'practice';
+    const ok = { ...NO_BODY, hint: 'ok' as const, readyProgress: 1 };
+    r.requestStart();
+    for (let i = 0; i < 4500; i++) {
+      clock += 16;
+      r.tick(ok, 16);
+    }
+    expect(r.getView().phase).toBe('playing');
+    expect(hud.ball).toBeGreaterThan(7);
+    expect(hud.rows).toHaveLength(6);
+    actions.stop();
+    for (let i = 0; i < 5; i++) r.tick(ok, 16);
+    expect(r.getView().phase).toBe('finished');
+    expect(r.score).toBe(0);
+    expect(hud.board.best).toHaveLength(0);
+    expect(reports.at(-1)).toMatchObject({ mode: 'practice', ended: 'practice', score: 0 });
+    stop();
   });
 
   it('is played with the F key, and pauses without losing a ball', async () => {
@@ -275,7 +394,7 @@ describe('Six Ball Challenge', () => {
     };
     const rows = [ball(1, 'perfect', 20, 0.94, 6), ball(2, 'missed', null, 0, 0)];
     Object.assign(hud, { phase: 'runup', ball: 1, runs: 0, rows: [], hands: 'ok' });
-    settings.pace = 'medium';
+    hud.pace = 'medium'; // of the round on the screen
     await nextTick();
     expect(text('score')).toContain('0 runs6 balls left');
     expect(text('sign')).toBe('Motion locked');

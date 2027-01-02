@@ -6,6 +6,8 @@ Code: `website/server/app/V1/Usage.php` (taking, adding up, forgetting), `Figure
 
 Only the events in `usage.json`: the app was opened; a game was loaded, started, played to the end or left, with its seconds; the camera worked or why not; tracking was lost; frames per second; an error by its short name in our code; the level, in games that have one. With each: the day and minute, the kind of device, the version of the app.
 
+Since MoveNWow Connect also visits, pauses, why a round was left, and which command was given by voice ([events](../movenwow-connect/ANALYTICS_EVENT_TAXONOMY.md)).
+
 Anything else is refused by the server: an unknown type, an unknown field, a sentence where a short name belongs.
 
 Never: pictures, sound, body points, names, e-mail addresses, places, network addresses, advertising numbers. The network address is used for a moment to limit how often something is sent, as a one-way code that ends within the hour.

@@ -20,6 +20,14 @@ import java.util.Map;
  */
 final class WebAssetHandler implements WebViewAssetLoader.PathHandler {
     private static final String ROOT = "web/";
+    /**
+     * The same rules as the server gives with its pages (apps/server/src/security.ts), less the
+     * socket addresses: the page loads and runs only what is in the app, and talks to nobody.
+     */
+    static final String POLICY = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
+            + "worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; "
+            + "media-src 'self' blob: mediastream:; style-src 'self'; font-src 'self' data:; "
+            + "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
     private final AssetManager assets;
 
     WebAssetHandler(AssetManager assets) {
@@ -52,6 +60,10 @@ final class WebAssetHandler implements WebViewAssetLoader.PathHandler {
         // Hashed build files never change; index.html must be read fresh after an update.
         headers.put("Cache-Control", path.equals("index.html") ? "no-cache" : "max-age=31536000");
         headers.put("X-Content-Type-Options", "nosniff");
+        if (mime.startsWith("text/html")) {
+            headers.put("Content-Security-Policy", POLICY);
+            headers.put("Referrer-Policy", "no-referrer");
+        }
         return new WebResourceResponse(
                 mime, MimeTypes.isText(mime) ? "utf-8" : null, 200, "OK", headers, body);
     }

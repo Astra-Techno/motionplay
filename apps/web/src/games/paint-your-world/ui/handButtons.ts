@@ -9,6 +9,8 @@ import { Dwell, buttonAt, type Box } from './dwell';
 
 const sides = ['left', 'right'] as const;
 const LOOK_AGAIN_MS = 160;
+/** Share of the smaller side of the screen that a hand must move after a choice. */
+const MOVE_ON = 0.06;
 
 export interface HandButtons {
   frame(dtMs: number): void;
@@ -20,7 +22,12 @@ export interface HandButtons {
 export function createHandButtons(root: () => HTMLElement | null): HandButtons {
   let buttons: HTMLElement[] = [];
   let boxes: Box[] = [];
-  let origin = { left: 0, top: 0, reach: 20 };
+  let origin = { left: 0, top: 0, reach: 20, move: 40 };
+  /**
+   * Where a hand chose last. The next screen may have a button at the very same place: a hand that
+   * only stays there did not mean that one. It has to move first.
+   */
+  const chose: Record<BodySide, { x: number; y: number } | null> = { left: null, right: null };
   let wait = 0;
   const hands = { left: new Dwell<HTMLElement>(), right: new Dwell<HTMLElement>() };
   const lit: Record<BodySide, HTMLElement | null> = { left: null, right: null };
@@ -33,7 +40,8 @@ export function createHandButtons(root: () => HTMLElement | null): HandButtons {
     boxes = [];
     if (!el) return;
     const all = el.getBoundingClientRect();
-    origin = { left: all.left, top: all.top, reach: Math.min(all.width, all.height) * 0.022 };
+    const small = Math.min(all.width, all.height);
+    origin = { left: all.left, top: all.top, reach: small * 0.022, move: small * MOVE_ON };
     // An open question has the hands to itself.
     const only = el.querySelector<HTMLElement>('[data-remote-only]');
     for (const b of (only ?? el).querySelectorAll<HTMLElement>('[data-hand]')) {
@@ -73,6 +81,7 @@ export function createHandButtons(root: () => HTMLElement | null): HandButtons {
           progress[side] = 0;
           if (lit[side]) light(side, null, 0);
           hands[side].update(null, dtMs, 1);
+          chose[side] = null;
         }
         return;
       }
@@ -91,15 +100,21 @@ export function createHandButtons(root: () => HTMLElement | null): HandButtons {
           : -1;
         const over = buttons[at] ?? null;
         p.over = over !== null;
+        const last = chose[side];
+        if (last && (!p.active || Math.hypot(p.x - last.x, p.y - last.y) > origin.move))
+          chose[side] = null;
         // The brush is lifted first; only a hand that does not paint can choose.
         const need = settings.dwell * (over?.dataset['hand'] === 'slow' ? 1.5 : 1);
-        const chosen = hand.update(over, p.painting ? 0 : dtMs, need);
+        const chosen = hand.update(over, p.painting || chose[side] ? 0 : dtMs, need);
         progress[side] = over ? hand.progress : 0;
         light(side, over, progress[side]);
         if (!chosen) continue;
         chosen.dataset['chosen'] = '';
         setTimeout(() => delete chosen.dataset['chosen'], 420);
-        for (const s of sides) hands[s].rest(350);
+        for (const s of sides) {
+          hands[s].rest(350);
+          if (pointers[s].active) chose[s] = { x: pointers[s].x, y: pointers[s].y };
+        }
         wait = 0;
         chosen.click();
         return;

@@ -10,7 +10,8 @@ import { COUNTRIES, countryName } from '../../account/words';
 import { vFitScreen } from '../../composables/fitScreen';
 import OptionRow from '../OptionRow.vue';
 
-const { account, state, remote, tv, lang, t, working, trouble, run } = useAccountPage(true);
+const { account, state, remote, tv, lang, setLang, t, working, trouble, run } =
+  useAccountPage(true);
 
 const name = ref(state.customer?.name ?? '');
 const saved = ref(false);
@@ -25,8 +26,8 @@ async function saveName(): Promise<void> {
   saved.value = await run(() => account.change({ name: name.value.trim() }));
 }
 const language = computed<Lang>({
-  get: () => state.lang,
-  set: (v) => account.setLang(v),
+  get: () => lang.value,
+  set: setLang,
 });
 const choosing = ref(false);
 const countries = computed(() =>

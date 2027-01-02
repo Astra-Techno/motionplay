@@ -360,6 +360,15 @@ export function recordMatch(save: WarriorSave, result: RecordedMatch): WarriorSa
   };
 }
 
+/**
+ * In a hall the players are strangers: of their match only the venue's own board changes. The
+ * owner's career, numbers and settings stay as they were.
+ */
+export const recordVisitorMatch = (save: WarriorSave, result: RecordedMatch): WarriorSave => ({
+  ...save,
+  venue: recordMatch(save, { ...result, venue: true }).venue,
+});
+
 /** Count one venue session without a match result (e.g. attract-mode play). */
 export function recordVenueSession(save: WarriorSave): WarriorSave {
   const clean = parseSaveObject(save);

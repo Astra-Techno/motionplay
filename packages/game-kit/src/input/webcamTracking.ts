@@ -271,7 +271,6 @@ export function createCameraTracking(
           });
         }
         if (isStopped()) return;
-        if (isStopped()) return;
         aspect = sourceAspect() ?? 16 / 9;
         // The real source kind: 'webrtc' for the paired phone, 'webcam' for this computer.
         profile = buildProfile();

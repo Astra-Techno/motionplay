@@ -6,6 +6,7 @@
  */
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { BodyPlacement } from '@mp/motion-core';
+import { inLanguage } from '../i18n';
 import { guideView } from './positionGuide';
 
 const props = withDefaults(
@@ -70,7 +71,7 @@ const pct = (v: number): string => `${(v * 100).toFixed(2)}%`;
       <i v-if="view.dot !== null" class="pg-dot" :style="{ left: pct(view.dot) }"></i>
     </div>
     <p v-if="warning" class="pg-warning" role="status" data-testid="position-warning">
-      {{ warning }}
+      {{ inLanguage(warning) }}
     </p>
   </div>
 </template>
@@ -159,7 +160,7 @@ const pct = (v: number): string => `${(v * 100).toFixed(2)}%`;
   background: #04161be6;
   color: var(--pg-near);
   font-weight: 800;
-  font-size: clamp(0.9rem, 1.9vh, 1.35rem);
+  font-size: max(0.9rem, 2.6vmin);
   white-space: nowrap;
   text-shadow: 0 1px 3px #000a;
 }

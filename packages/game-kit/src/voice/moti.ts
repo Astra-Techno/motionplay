@@ -2,6 +2,7 @@
 import { getVoice } from '../input/voice';
 import { Announcer } from './announcer';
 import { clipEnvelope, playClip } from './clip';
+import { earsOpen } from './ears';
 import type { Clips, Language, VoiceLines } from './lines';
 import { voiceSettings } from './settings';
 import { speakingNow } from './speaking';
@@ -32,7 +33,7 @@ export function createMoti<K extends string>(options: {
     ...sharedVoice(),
     lines: options.lines,
     clips: options.clips,
-    muted: () => options.muted() || voiceSettings.volume === 0,
+    muted: () => options.muted() || voiceSettings.volume === 0 || earsOpen.value,
     language: options.language ?? (() => voiceSettings.language),
     without: 'silence',
     oneVoice: true,

@@ -48,6 +48,23 @@ export const motiLines = {
     ta: 'கடைசி பந்து! முழு பலத்தோட அடிங்க!',
     mood: 'excited',
   },
+  practice: {
+    en: 'Practice time! Swing as often as you like!',
+    ta: 'பயிற்சி நேரம்! எத்தனை தடவை வேணும்னாலும் அடிங்க!',
+    mood: 'warm',
+  },
+  chase: {
+    en: 'The other team has batted. Now it is you!',
+    ta: 'அந்த அணி ஆடி முடிச்சாச்சு. இப்போ நீங்க!',
+    mood: 'excited',
+  },
+  won: { en: 'You won! What a finish!', ta: 'ஜெயிச்சுட்டீங்க! என்ன ஒரு முடிவு!', mood: 'excited' },
+  lost: {
+    en: 'So close! Next time they are yours!',
+    ta: 'கொஞ்சத்துல போச்சு! அடுத்த தடவை ஜெயிப்பீங்க!',
+    mood: 'encouraging',
+  },
+  cupWon: { en: 'The cup is yours!', ta: 'கோப்பை உங்களுக்கே!', mood: 'excited' },
   done: { en: 'Well played! Who is next?', ta: 'நல்லா ஆடினீங்க! அடுத்து யாரு?', mood: 'warm' },
 } as const satisfies Record<string, VoiceLine>;
 export type MotiLine = keyof typeof motiLines;

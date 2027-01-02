@@ -15,6 +15,7 @@ import {
 } from '../../packages/motion-core/src';
 import { batter, quiet, seeded, swings } from '../../packages/motion-core/test/fixtures/batter';
 import { fromDisk } from './helpers/cricketers';
+import { gameParts, noteTo } from './helpers/gameParts';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
 vi.mock('../../apps/web/src/games/cricket/figures', async (original) => {
@@ -123,7 +124,7 @@ async function visit(g: Awaited<ReturnType<typeof open>>, v: Visitor) {
   return { sides, started: counted !== null, told: [...told] };
 }
 async function open() {
-  const r = new GameRuntime({}, { seed: 4, autoResumeMs: 1200 });
+  const r = new GameRuntime({}, { seed: 4, autoResumeMs: 1200, onReport: noteTo });
   const stage = fakeStage(true);
   const motion = new BodyMotion({ batting: true });
   const game = {
@@ -148,6 +149,7 @@ async function open() {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    ...gameParts(r),
     random: r.random,
     playSound: () => undefined,
     loadSounds: () => Promise.resolve(),

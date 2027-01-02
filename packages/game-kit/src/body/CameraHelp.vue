@@ -3,6 +3,7 @@
  * Goes beside a screen's camera hint: a bar that fills while the player stands still, and one plain
  * sentence when something keeps it from filling. Takes the colour and size of the text around it.
  */
+import { t } from '../i18n';
 import { useCameraHelp } from '../composables/useCameraHelp';
 const help = useCameraHelp();
 </script>
@@ -18,7 +19,7 @@ const help = useCameraHelp();
       v-if="help.progress !== null"
       class="camera-help-bar"
       role="progressbar"
-      aria-label="Measuring"
+      :aria-label="t('help.measuring')"
       aria-valuemin="0"
       aria-valuemax="100"
       :aria-valuenow="Math.round(help.progress * 100)"

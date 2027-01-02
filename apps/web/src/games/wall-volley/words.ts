@@ -1,0 +1,22 @@
+/** Newer words on the screens, in English and Tamil. The Tamil has not been read by a Tamil reader. */
+export const words = {
+  game: { en: 'Game', ta: 'ஆட்டம்' },
+  rally: { en: 'Rally', ta: 'ராலி' },
+  quick30: { en: '30 seconds', ta: '30 விநாடி' },
+  quick60: { en: '60 seconds', ta: '60 விநாடி' },
+  free: { en: 'Free practice', ta: 'சுதந்திரப் பயிற்சி' },
+  level: { en: 'Level', ta: 'நிலை' },
+  adaptive: { en: 'Follows you', ta: 'உங்கள் வேகம்' },
+  easy: { en: 'Easy', ta: 'எளிது' },
+  normal: { en: 'Normal', ta: 'இயல்பு' },
+  advanced: { en: 'Advanced', ta: 'கடினம்' },
+  arms: { en: 'Arms', ta: 'கைகள்' },
+  usual: { en: 'As usual', ta: 'வழக்கம்போல்' },
+  gentle: { en: 'Easy, below the head', ta: 'தலைக்குக் கீழே மட்டும்' },
+  useLeft: { en: 'Try your left arm too', ta: 'இடது கையையும் பயன்படுத்துங்க' },
+  useRight: { en: 'Try your right arm too', ta: 'வலது கையையும் பயன்படுத்துங்க' },
+  rest: { en: 'Let your arms hang for a moment', ta: 'கொஞ்ச நேரம் கைகளைத் தொங்க விடுங்க' },
+  stop: { en: 'Stop practice', ta: 'பயிற்சியை நிறுத்து' },
+  quickDone: { en: '{n} hits in {s} seconds', ta: '{s} விநாடியில் {n} அடி' },
+  practised: { en: '{n} balls played', ta: '{n} பந்து அடித்தீர்கள்' },
+} as const;

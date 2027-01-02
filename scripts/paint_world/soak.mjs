@@ -26,6 +26,8 @@ await page.evaluate(async () => {
     );
   const shapes = 'none mirror-x four six eight twelve mandala kolam rangoli'.split(' ');
   window.__most = { alive: 0, kept: 0, points: 0 };
+  /** Strokes begun, and how often something was taken back. */
+  window.__done = { strokes: 0, undos: 0, modes: 0 };
   /** Paints for so many pictures; now and then a hand is lost or both hang down. */
   const paint = async (n) => {
     let gone = 0;
@@ -71,9 +73,12 @@ await page.evaluate(async () => {
       }
       p.act.closeMenu();
       for (let k = 0; k < 4; k++) p.act.undo();
+      window.__done.undos += 4;
       p.act.redo();
       if (part === 3) p.act.clear();
     }
+    window.__done.strokes += p.made();
+    window.__done.modes++;
     p.act.finish();
     await paint(60);
     p.act.go('modes');
@@ -84,12 +89,13 @@ const modes = ['free', 'living', 'galaxy', 'symmetry', 'celebration'];
 const began = Date.now();
 const row = async (name) => {
   const now = await held();
-  const { most, played } = await page.evaluate(() => ({
+  const { most, played, done } = await page.evaluate(() => ({
+    done: window.__done,
     most: window.__most,
     played: window.__clock.now / 60000,
   }));
   console.log(
-    `${name.padEnd(9)} played ${played.toFixed(1)} min | heap ${now.heapMB} MB | nodes ${now.nodes} | listeners ${now.listeners} | graphics ${JSON.stringify(now.gl)} | press ${JSON.stringify(now.press)} | most so far ${JSON.stringify(most)}`,
+    `${name.padEnd(9)} played ${played.toFixed(1)} min | heap ${now.heapMB} MB | nodes ${now.nodes} | listeners ${now.listeners} | graphics ${JSON.stringify(now.gl)} | press ${JSON.stringify(now.press)} | most so far ${JSON.stringify(most)} | so far ${JSON.stringify(done)}`,
   );
 };
 await row('start');

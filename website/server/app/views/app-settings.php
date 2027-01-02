@@ -19,7 +19,7 @@ $sentence = static fn(string $change): string => preg_replace_callback('/^(\w+):
   <?php foreach (Games::WORDS as $name => [$label, $help]): $locked = $schema[$name]['locked'] ?? false; ?>
     <?= $schema[$name]['type'] === 'boolean'
         ? View::field($name, $label, $form[$name], ['type' => 'checkbox', 'help' => $help, 'disabled' => $locked])
-        : View::field($name, $label, $form[$name] ?? '', ['maxlength' => 16, 'inputmode' => 'decimal', 'help' => $help]) ?>
+        : View::field($name, $label, $form[$name] ?? '', ['maxlength' => 16, 'inputmode' => $schema[$name]['type'] === 'number' ? 'numeric' : 'decimal', 'help' => $help]) ?>
   <?php endforeach ?>
   <?= View::field('note', 'Why, for the history', '', ['maxlength' => 200]) ?>
   <?php if (($typed['do'] ?? '') === 'app-settings-save'): ?><?= View::field('sure', 'I have read what this change takes away, and I want it', false, ['type' => 'checkbox']) ?><?php endif ?>

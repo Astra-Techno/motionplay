@@ -4,12 +4,13 @@
  */
 import '../zodConfig';
 import { z } from 'zod';
+import { defaultStore, readStored, repaired, writeStored, type Store } from '../store/storage';
 
 export const EXHIBITION_KEY = 'motionplay.exhibition.v1';
 /** A logo is kept as a small picture inside the settings. */
 export const MAX_LOGO_CHARS = 400_000;
 
-const schema = z.object({
+export const exhibitionSchema = z.object({
   on: z.boolean().catch(false),
   eventName: z.string().max(60).catch(''),
   logo: z
@@ -29,9 +30,18 @@ const schema = z.object({
   /** A light bat or a stick in a full hall can hit somebody. */
   allowBat: z.boolean().catch(false),
   showBest: z.boolean().catch(true),
+  /**
+   * `studio`: Commercial Studio Mode. The same show, but a game belongs to whoever has a session
+   * from the desk (see `venue/`).
+   */
+  mode: z.enum(['exhibition', 'studio']).catch('exhibition'),
+  /** In a studio: anybody may try a game while nobody has a session, for `sessionMinutes`. */
+  freePlay: z.boolean().catch(false),
+  /** In a studio: the prices stand on the big screen beside the names of the packages. */
+  showPrices: z.boolean().catch(false),
 });
 
-export type ExhibitionSettings = z.infer<typeof schema>;
+export type ExhibitionSettings = z.infer<typeof exhibitionSchema>;
 
 export const defaultExhibition: ExhibitionSettings = Object.freeze({
   on: false,
@@ -43,42 +53,21 @@ export const defaultExhibition: ExhibitionSettings = Object.freeze({
   resetSeconds: 12,
   allowBat: false,
   showBest: true,
+  mode: 'exhibition',
+  freePlay: false,
+  showPrices: false,
 });
 
-export interface Store {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
+export { defaultStore, type Store };
 
-export function defaultStore(): Store | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null; // storage blocked
-  }
-}
-
-export function loadExhibition(store: Store | null = defaultStore()): ExhibitionSettings {
-  try {
-    const parsed = schema.safeParse(JSON.parse(store?.getItem(EXHIBITION_KEY) ?? '{}'));
-    return parsed.success ? parsed.data : defaultExhibition;
-  } catch {
-    return defaultExhibition;
-  }
-}
+export const loadExhibition = (store: Store | null = defaultStore()): ExhibitionSettings =>
+  repaired(exhibitionSchema, readStored(EXHIBITION_KEY, store) ?? {}, defaultExhibition);
 
 /** False when it could not be kept (for example a logo too big for the storage). */
-export function saveExhibition(
+export const saveExhibition = (
   settings: ExhibitionSettings,
   store: Store | null = defaultStore(),
-): boolean {
-  try {
-    store?.setItem(EXHIBITION_KEY, JSON.stringify(settings));
-    return store !== null;
-  } catch {
-    return false;
-  }
-}
+): boolean => writeStored(EXHIBITION_KEY, settings, store);
 
 /** The games in turn: the chosen ones this app has, or all of them. */
 export function rotationOf(

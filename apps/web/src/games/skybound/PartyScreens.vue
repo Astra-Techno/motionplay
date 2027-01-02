@@ -9,6 +9,7 @@ import {
   CameraHelp,
   PositionGuide,
   getVoice,
+  inWords,
   usePlacement,
   usePlayerPhoto,
   useQrDataUrl,
@@ -17,7 +18,7 @@ import {
 } from '@mp/game-kit';
 import { Greeter } from './greeter';
 import { laneEdge, partySeconds } from './run';
-import { mode, runners, who } from './mode';
+import { mode, who } from './mode';
 import {
   board,
   clearNight,
@@ -31,6 +32,7 @@ import {
   setPlayer,
 } from './partyStore';
 import { nameLength } from './party';
+import { fill, words } from './words';
 import { midnightView, partyLabel } from './newYear';
 import FireworksSky from './FireworksSky.vue';
 
@@ -81,12 +83,33 @@ const takePhoto = usePlayerPhoto();
 let photoOnly = false;
 const greeter = new Greeter(partyState.greet, voice, {
   wantName: () => !photoOnly && !partyState.named,
-  wantPhoto: () => partyState.data.photos && !partyState.photo,
+  wantPhoto: () => partyState.data.askPhotos && !partyState.photo,
+  photoYes: () => (photoOnly ? Promise.resolve(true) : handSaysYes()),
   setName: (name) => setPlayer(name),
   setPhoto: (data) => setPhoto(data),
   takePhoto,
   wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 });
+/** So long a player has to say yes to a photo. */
+const askMs = 7000;
+function handSaysYes(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const over = (yes: boolean) => {
+      clearTimeout(timer);
+      stop();
+      resolve(yes);
+    };
+    const timer = setTimeout(() => over(false), askMs);
+    // A hand that was up before the question does not answer it.
+    const stop = watch(
+      () => [partyState.hand, partyState.greet.step] as const,
+      ([up, now]) => {
+        if (now !== 'ask') over(false);
+        else if (up) over(true);
+      },
+    );
+  });
+}
 const greet = computed(() => partyState.greet);
 const canAsk = ref(voice.canListen());
 let settle: ReturnType<typeof setTimeout> | null = null;
@@ -128,13 +151,15 @@ const greetText = computed(() => {
   switch (greet.value.step) {
     case 'asking':
     case 'listening':
-      return 'Say your name';
+      return inWords(words.sayName);
     case 'heard':
-      return `Hi ${greet.value.heard}!`;
+      return fill(inWords(words.hello), greet.value.heard);
     case 'missed':
-      return `Didn't catch that. You're ${partyState.player}`;
+      return fill(inWords(words.missed), partyState.player);
+    case 'ask':
+      return inWords(words.askPhoto);
     case 'smile':
-      return greet.value.count ? `Smile! ${greet.value.count}` : 'Smile!';
+      return `${inWords(words.smile)} ${greet.value.count || ''}`.trim();
     default:
       return '';
   }
@@ -217,7 +242,9 @@ function leaveParty() {
   mode.value = body.value ? 'easy' : 'full';
 }
 
-function playAgain() {
+/** A press on the start button ends the greeting first, which holds the start while it asks. */
+function startNow() {
+  greeter.cancel();
   emit('start');
 }
 function newPlayer() {
@@ -307,7 +334,7 @@ const steps = computed(() => {
           : 'next',
     },
   ];
-  if (partyState.data.photos)
+  if (partyState.data.askPhotos)
     list.push({
       key: 'photo',
       text: 'Smile for the board',
@@ -315,8 +342,8 @@ const steps = computed(() => {
         ? 'Photo taken'
         : g === 'smile' && greet.value.count
           ? `Photo in ${greet.value.count}…`
-          : 'A quick photo',
-      state: partyState.photo ? 'done' : g === 'smile' ? 'now' : 'next',
+          : 'Only if you say yes',
+      state: partyState.photo ? 'done' : g === 'smile' || g === 'ask' ? 'now' : 'next',
     });
   return list;
 });
@@ -472,6 +499,9 @@ const figure =
               {{ step }}
               <CameraHelp />
             </p>
+            <p v-if="greet.step === 'ask'" class="heard" data-testid="party-parent">
+              {{ inWords(words.parent) }}
+            </p>
             <p v-if="greet.step === 'heard' && greet.heard" class="heard">
               I heard “{{ greet.heard }}”
             </p>
@@ -543,7 +573,7 @@ const figure =
             Ask name again
           </button>
           <button
-            v-if="body && partyState.data.photos"
+            v-if="body && partyState.data.askPhotos"
             type="button"
             class="chip"
             data-testid="party-retake"
@@ -557,7 +587,7 @@ const figure =
             data-testid="party-runner"
             @click="who = who === 'man' ? 'woman' : 'man'"
           >
-            Runner: {{ runners.find((it) => it.id === who)!.name }}
+            Runner: {{ inWords(words[who]) }}
           </button>
         </div>
         <div class="actions" data-row>
@@ -566,7 +596,7 @@ const figure =
             type="button"
             class="start"
             data-testid="party-start"
-            @click="emit('start')"
+            @click="startNow"
           >
             {{ body ? 'Raise a hand to start' : 'Start round' }}<span v-if="!body">Enter ↵</span>
           </button>
@@ -574,8 +604,8 @@ const figure =
             Settings
           </button>
         </div>
-        <p v-if="body && partyState.data.photos" class="note" data-testid="party-photo-note">
-          Your photo goes on tonight's board and stays on this device.
+        <p v-if="body && partyState.data.askPhotos" class="note" data-testid="party-photo-note">
+          {{ inWords(words.photoNote) }} {{ inWords(words.parent) }}
         </p>
         <p class="count" data-testid="party-rounds">
           {{ rounds }} {{ rounds === 1 ? 'round' : 'rounds' }} played tonight
@@ -629,14 +659,20 @@ const figure =
             type="button"
             class="small"
             data-testid="party-photos"
-            :aria-pressed="partyState.data.photos"
-            @click="setPhotosOn(!partyState.data.photos)"
+            :aria-pressed="partyState.data.askPhotos"
+            @click="setPhotosOn(!partyState.data.askPhotos)"
           >
-            Player photos: {{ partyState.data.photos ? 'on' : 'off' }}
+            Ask players for a photo: {{ partyState.data.askPhotos ? 'on' : 'off' }}
           </button>
         </div>
         <div class="actions" data-row>
-          <button type="button" class="small danger" data-testid="party-clear" @click="clearScores">
+          <button
+            type="button"
+            class="small danger"
+            data-hands="off"
+            data-testid="party-clear"
+            @click="clearScores"
+          >
             {{ confirmClear ? 'Press again to clear' : "Clear tonight's scores and photos" }}
           </button>
           <button type="button" class="small" data-testid="party-leave" @click="leaveParty">
@@ -718,7 +754,7 @@ const figure =
             type="button"
             class="start"
             data-testid="party-again"
-            @click="playAgain"
+            @click="startNow"
           >
             Play again<span v-if="!body">Enter ↵</span>
           </button>

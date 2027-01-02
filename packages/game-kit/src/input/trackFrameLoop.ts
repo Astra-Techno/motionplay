@@ -24,9 +24,15 @@ function processorCtor(): TrackProcessorCtor | null {
   return typeof c === 'function' ? (c as TrackProcessorCtor) : null;
 }
 
+/** After this long without a picture there is none on its way any more. */
+const LAST_READ_MS = 1000;
+
 export class TrackFrameLoop {
   private stopped = false;
   private reader: ReadableStreamDefaultReader<VideoFrame> | null = null;
+  private lastRead: ReturnType<typeof setTimeout> | null = null;
+  /** The same camera once more: whoever stops the other one does not tear the last picture off. */
+  private own: MediaStreamTrack | null = null;
 
   /** `onFrame` borrows the frame for the duration of the call; it is closed right after. */
   constructor(
@@ -39,8 +45,10 @@ export class TrackFrameLoop {
     const Ctor = processorCtor();
     if (!Ctor) return false;
     try {
-      this.reader = new Ctor({ track: this.track, maxBufferSize: 1 }).readable.getReader();
+      this.own = this.track.clone();
+      this.reader = new Ctor({ track: this.own, maxBufferSize: 1 }).readable.getReader();
     } catch {
+      this.own?.stop();
       return false;
     }
     void this.pump(this.reader);
@@ -63,13 +71,33 @@ export class TrackFrameLoop {
         }
       }
     } catch {
-      // Track ended or reader cancelled: the element path takes over.
+      // Track ended, or a listener failed: the element path takes over.
+    } finally {
+      // Nothing is being read now, so no picture gets lost in it.
+      this.letGo(reader);
     }
   }
 
-  stop(): void {
-    this.stopped = true;
-    void this.reader?.cancel().catch(() => undefined);
+  private letGo(reader: ReadableStreamDefaultReader<VideoFrame>): void {
+    if (this.lastRead !== null) clearTimeout(this.lastRead);
+    this.lastRead = null;
+    if (this.reader !== reader) return;
     this.reader = null;
+    void reader.cancel().catch(() => undefined);
+    this.own?.stop(); // the camera's light goes out with the last one that uses it
+    this.own = null;
+  }
+
+  /**
+   * No picture is handed on any more. The browser is still bringing one to the read that waits:
+   * cancelling now would lose it unclosed, and the camera's memory with it ("A VideoFrame was
+   * garbage collected without being closed"), and so does stopping the track on a busy computer.
+   * So the loop takes that last one from a track of its own, closes it and lets the camera go.
+   */
+  stop(): void {
+    if (this.stopped) return;
+    this.stopped = true;
+    const { reader } = this;
+    if (reader) this.lastRead = setTimeout(() => this.letGo(reader), LAST_READ_MS);
   }
 }

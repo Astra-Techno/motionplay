@@ -3,8 +3,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CameraHelp, nothingFocused, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import QuestionPicture from './QuestionPicture.vue';
 import Thing from './ThingPicture.vue';
-import { topics, type Answer, type Question } from './content';
-import { change, hud, settings, toggleTopic, wishes, type Settings } from './hud';
+import { byTopic, classPage, clearClassPage, neededHelp, switchClassPage } from './class';
+import { remembers, topics, type Answer, type Question } from './content';
+import {
+  change,
+  changeLevel,
+  hud,
+  levelNow,
+  settings,
+  toggleTopic,
+  wishes,
+  type Settings,
+} from './hud';
 import { screen, shown } from './words';
 
 const props = defineProps<{
@@ -58,10 +68,24 @@ const rows = computed(
 );
 /** The grown-up's own page: how the child plays, and what a mixed round is made of. */
 const setup = ref(false);
+/** The teacher's page, inside the grown-up's. */
+const classOpen = ref(false);
+const sums = computed(() => byTopic(classPage));
+const helped = computed(() => neededHelp(classPage));
+/** A question in few words: what Moti asks or shows first; many share a line, so their topic. */
+const short = (q: Question) => {
+  if ('tell' in q.say) return shown(`tell_${q.id}`, settings.language);
+  return 'ask' in q.say ? q.say.ask[settings.language] : t(q.topic);
+};
+const level = computed(() => {
+  const now = levelNow();
+  return t(now === 'normal' ? 'any' : now);
+});
 const setups = computed(() => {
   const list: Row[] = [
     { what: 'sit', label: t('how'), name: t(settings.sit ? 'sit' : 'stand') },
     { what: 'hold', label: t('hold'), name: t(settings.hold) },
+    { what: 'length', label: t('length'), name: String(settings.length) },
   ];
   if (!settings.sit)
     list.push(
@@ -74,9 +98,19 @@ const setups = computed(() => {
     );
   return list;
 });
-const sitting = computed(() => body.value && settings.sit);
+const sitting = computed(() => body.value && hud.sit);
+/** The slates of a memory question are turned over while the child thinks. */
+const boardNames = computed(() =>
+  hud.question && remembers(hud.question) && !solved.value ? hud.boards.map(() => '?') : hud.boards,
+);
 async function openSetup(on: boolean): Promise<void> {
   setup.value = on;
+  classOpen.value = false;
+  await nextTick();
+  remote.focusPrimary();
+}
+async function openClass(on: boolean): Promise<void> {
+  classOpen.value = on;
   await nextTick();
   remote.focusPrimary();
 }
@@ -94,7 +128,7 @@ const remote = useRemoteRows(root, {
 watch(
   [title, over],
   ([a, b]) => {
-    setup.value = false;
+    setup.value = classOpen.value = false;
     if (a || b) remote.focusPrimary();
   },
   { immediate: true, flush: 'post' },
@@ -130,7 +164,59 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
     :lang="settings.language"
   >
     <div v-if="title || over" v-fit-screen class="bj-fit">
-      <section v-if="setup" class="sheet setup" data-testid="bj-setup">
+      <section v-if="classOpen" class="sheet setup" data-testid="bj-class">
+        <h1 class="small">{{ t('class') }}</h1>
+        <p class="note">{{ t('classLead') }}</p>
+        <p v-if="!sums.length" class="tip">{{ t('classEmpty') }}</p>
+        <template v-else>
+          <p class="tip">{{ classPage.rounds }} {{ t('classRounds') }} · {{ t('classFirst') }}</p>
+          <ul class="sums">
+            <li v-for="s in sums" :key="s.topic">
+              <span>{{ t(s.topic) }}</span>
+              <i><b :style="{ width: `${(100 * s.first) / s.asked}%` }" /></i>
+              <strong>{{ s.first }} / {{ s.asked }}</strong>
+            </li>
+          </ul>
+          <div v-if="helped.length" class="again" data-testid="bj-class-help">
+            <p>{{ t('classHelp') }}</p>
+            <ul class="few">
+              <li v-for="h in helped" :key="h.question.id">{{ short(h.question) }}</li>
+            </ul>
+          </div>
+        </template>
+        <div class="go" data-row>
+          <button
+            type="button"
+            class="play"
+            data-primary
+            data-testid="bj-class-done"
+            @click="openClass(false)"
+          >
+            {{ t('done') }}
+          </button>
+          <button
+            type="button"
+            class="pick side"
+            data-testid="bj-class-on"
+            :aria-pressed="classPage.on"
+            @click="switchClassPage(!classPage.on)"
+          >
+            <small>{{ t('classOn') }}</small>
+            <span>{{ t(classPage.on ? 'on' : 'off') }}</span>
+          </button>
+          <button
+            v-if="sums.length"
+            type="button"
+            class="pick side"
+            data-hands="off"
+            data-testid="bj-class-clear"
+            @click="clearClassPage()"
+          >
+            <span>{{ t('clear') }}</span>
+          </button>
+        </div>
+      </section>
+      <section v-else-if="setup" class="sheet setup" data-testid="bj-setup">
         <h1 class="small">{{ t('grownups') }}</h1>
         <div class="looks" data-row role="group">
           <button
@@ -144,11 +230,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
             <small>{{ r.label }}</small>
             <span>{{ r.name }}</span>
           </button>
+          <button type="button" class="pick" data-testid="bj-level" @click="changeLevel()">
+            <small>{{ t('level') }}</small>
+            <span>{{ level }}</span>
+          </button>
         </div>
         <p class="tip">{{ t('mixes') }}</p>
         <div v-for="part in 2" :key="part" class="looks topics" data-row role="group">
           <button
-            v-for="topic in topics.slice(part * 4 - 4, part * 4)"
+            v-for="topic in topics.slice(part * 5 - 5, part * 5)"
             :key="topic"
             type="button"
             class="pick"
@@ -169,6 +259,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
             @click="openSetup(false)"
           >
             {{ t('done') }}
+          </button>
+          <button
+            type="button"
+            class="pick side"
+            data-testid="bj-class-open"
+            @click="openClass(true)"
+          >
+            <small>{{ t('class') }}</small>
+            <span>{{ t(classPage.on ? 'on' : 'off') }}</span>
           </button>
         </div>
       </section>
@@ -285,7 +384,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
       </section>
       <!-- The slates are a picture; this is what stands on them. -->
       <ol v-if="asking && hud.step !== 'tell'" class="boards" data-testid="bj-boards">
-        <li v-for="(b, i) in hud.boards" :key="i">{{ b }}</li>
+        <li v-for="(b, i) in boardNames" :key="i">{{ b }}</li>
       </ol>
       <div class="marks" data-testid="bj-marks" :aria-label="`${hud.at + 1} / ${hud.of}`">
         <svg
@@ -311,14 +410,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true));
 </template>
 
 <style>
-/* The camera's picture stays clear of the title, as in the app. */
-[data-game='brain-jump'] .camera-sink.setup-preview {
-  inset: 0.75rem 0.75rem auto auto;
-  transform: none;
-  width: min(24vw, 36vh);
-  height: auto;
-  aspect-ratio: 4 / 3;
-}
 /* The kit's own timer and score are replaced by this overlay. */
 [data-game='brain-jump'] .round-time {
   display: none;
@@ -475,10 +566,43 @@ h1.small {
 }
 .setup {
   gap: calc(1.4 * var(--u));
-  width: min(91%, calc(62 * var(--u)));
+  width: min(91%, calc(76 * var(--u)));
 }
 .setup h1 {
   font-size: calc(4.4 * var(--u));
+}
+.setup .looks .pick {
+  font-size: calc(2 * var(--u));
+  padding-inline: calc(1.2 * var(--u));
+}
+.side {
+  flex: none;
+}
+.sums {
+  display: grid;
+  gap: calc(0.5 * var(--u));
+  list-style: none;
+  font-size: calc(2 * var(--u));
+}
+.sums li {
+  display: grid;
+  grid-template-columns: 26% 1fr auto;
+  align-items: center;
+  gap: calc(1.2 * var(--u));
+}
+.sums i {
+  height: calc(1.3 * var(--u));
+  overflow: hidden;
+  border-radius: 999px;
+  background: #ead4ac;
+}
+.sums b {
+  display: block;
+  height: 100%;
+  background: var(--leaf);
+}
+.again .few li {
+  font-size: calc(1.9 * var(--u));
 }
 .topics .pick {
   justify-content: center;
@@ -607,10 +731,11 @@ h1.small {
   position: absolute;
   left: calc(0.9 * var(--u));
   top: calc(1.6 * var(--u));
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, auto);
   gap: calc(0.15 * var(--u));
   padding: calc(0.5 * var(--u)) calc(0.7 * var(--u));
-  border-radius: 999px;
+  border-radius: calc(1.7 * var(--u));
   background: rgba(107, 58, 30, 0.82);
 }
 .marks svg {

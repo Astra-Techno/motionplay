@@ -12,9 +12,9 @@ afterEach(() => {
   for (const s of servers.splice(0)) s.close();
 });
 
-async function serve(file: string | undefined): Promise<string> {
+async function serve(file: string | undefined, maxBytes?: number): Promise<string> {
   const app = express();
-  installDiagLog(app, file);
+  installDiagLog(app, file, Date.now, maxBytes);
   const server = app.listen(0);
   servers.push(server);
   await new Promise((r) => server.once('listening', r));
@@ -55,6 +55,24 @@ describe('diagnostics log (server)', () => {
     expect(first['kind']).toBe('playground');
     expect(typeof first['at']).toBe('string');
     expect(lines[0]).not.toContain('SECRET123');
+    expect(lines[0]).not.toContain('127.0.0.1');
+  });
+
+  it('stops growing at its largest size', async () => {
+    const file = path.join(await mkdtemp(path.join(os.tmpdir(), 'diag-')), 'diag.jsonl');
+    const base = await serve(file, 500);
+    for (let i = 0; i < 6; i++) {
+      const res = await fetch(`${base}/api/diag`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ records: [record] }),
+      });
+      expect(res.status).toBe(204);
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    const text = await readFile(file, 'utf8');
+    expect(text.length).toBeGreaterThan(100);
+    expect(text.length).toBeLessThan(500);
   });
 
   it('rejects malformed bodies', async () => {

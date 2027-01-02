@@ -53,9 +53,12 @@ test.describe('while there is no server address', () => {
     await page.goto('/account/sign-in');
     await expect(page.getByTestId('sign-in')).toHaveCount(0);
     expect(asked.filter((p) => p.includes('/v1/'))).toEqual([]);
-    // The development server hands out every file by its name: only the small check was loaded.
+    // The development server hands out every file by its name: only the small check was loaded,
+    // and the drawings for whoever plays here without an account.
     const loaded = asked.filter((p) => /\/src\/(pages\/)?account\//.test(p));
     expect([...new Set(loaded.map((p) => p.split('/').at(-1)))].sort()).toEqual([
+      'AvatarPicture.vue',
+      'avatars.ts',
       'config.ts',
       'door.ts',
       'hooks.ts',
@@ -434,9 +437,10 @@ test.describe('the menu and the games', () => {
     server.closed = ['cricket'];
     await page.goto('/');
     await expect.poll(() => server.paths()).toContain('GET /entitlements');
-    await page.getByTestId('game-cricket').hover();
-    await expect(page.getByTestId('closed-note')).toContainText('resting');
-    await page.getByTestId('game-cricket').click();
+    // The menu offers only what opens. Whoever comes by another way is told.
+    await expect(page.getByTestId('game-cricket')).toHaveCount(0);
+    await expect(page.getByTestId('game-wall-volley')).toBeVisible();
+    await page.goto('/play/cricket?source=keyboard&renderer=webgl');
     await expect(page.getByTestId('closed-reason')).toHaveText(
       'This game is resting at the moment.',
     );

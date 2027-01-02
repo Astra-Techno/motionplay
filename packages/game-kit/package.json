@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./app": "./src/app.ts",
+    "./info": "./src/game/info.ts",
     "./styles.css": "./src/styles.css",
     "./internal/*": "./src/*.ts"
   },

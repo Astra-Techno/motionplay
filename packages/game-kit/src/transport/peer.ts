@@ -437,6 +437,7 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
 
   async setTrack(track: MediaStreamTrack): Promise<void> {
     if (this.disposed) return;
+    if (track === this.track) return;
     const first = this.track === null;
     this.track = track;
     if (first) this.resolveTrack?.();

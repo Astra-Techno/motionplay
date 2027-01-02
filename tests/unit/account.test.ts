@@ -136,6 +136,9 @@ const round = (over: object = {}) => ({
   level: null,
   lost: 0,
   smoothness: null,
+  paused: 0,
+  pauses: 0,
+  exit: null,
   ...over,
 });
 const settled = () => new Promise((go) => setTimeout(go, 5));
@@ -315,7 +318,7 @@ describe('the account of a device', () => {
     const { account } = device(s);
     await account.look();
     s.asked.length = 0;
-    account.listener.started('cricket', 'camera', null);
+    account.listener.started('cricket', 'camera', null, 1);
     account.listener.ended(round());
     await account.send();
     expect(s.asked).toEqual([]);
@@ -480,7 +483,7 @@ describe('the account of a device', () => {
     account.setGuestUsage(true);
     for (let i = 0; i < 100; i++) account.listener.error('game', 'type');
     for (const code of ['range', 'wasm', 'network', 'other']) account.listener.error('page', code);
-    account.listener.started('cricket', 'camera', null);
+    account.listener.started('cricket', 'camera', null, 1);
     account.listener.error('game', 'type');
     await account.send();
     const items = s.asked.find((a) => a.path === '/analytics/batch')!.body!['items'] as Fields[];
@@ -488,7 +491,7 @@ describe('the account of a device', () => {
       ['app_error', { where: 'game', code: 'type' }],
       ['app_error', { where: 'page', code: 'range' }],
       ['app_error', { where: 'page', code: 'wasm' }],
-      ['game_started', { input: 'camera' }],
+      ['game_started', { input: 'camera', nth: 1 }],
       ['app_error', { where: 'game', code: 'type' }],
     ]);
   });
@@ -499,9 +502,9 @@ describe('the account of a device', () => {
     s.says['GET /account'] = () => fine({ customer: customer({ analytics: true }) });
     await account.look();
     s.asked.length = 0;
-    account.listener.started('skybound', 'camera', 'easy');
+    account.listener.started('skybound', 'camera', 'easy', 1);
     account.listener.ended(round({ game: 'skybound', level: 'easy' }));
-    account.listener.started('cricket', 'camera', null);
+    account.listener.started('cricket', 'camera', null, 1);
     account.listener.ended(round());
     await account.send();
     const of = (path: string) =>
@@ -565,7 +568,7 @@ describe('the account of a device', () => {
     d.on.hall = true;
     d.account.settle();
     d.store.setItem('wallvolley.rally.v1', '77');
-    d.account.listener.started('wall-volley', 'camera', null);
+    d.account.listener.started('wall-volley', 'camera', null, 1);
     d.account.listener.ended(round({ game: 'wall-volley', score: 77 }));
     await d.account.look(true);
     await d.account.send();

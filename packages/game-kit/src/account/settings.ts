@@ -17,12 +17,18 @@ export interface RemoteSettings {
   readonly commercial_license_required: boolean;
   readonly minimum_app_version: string | null;
   readonly analytics_enabled: boolean;
+  readonly feedback_enabled: boolean;
+  readonly feedback_prompt_days: number;
+  readonly feedback_min_rounds: number;
+  readonly voice_navigation_enabled: boolean;
+  readonly gesture_navigation_enabled: boolean;
 }
 
 interface Rule {
   readonly type: string;
   readonly default: unknown;
   readonly locked?: boolean;
+  readonly range?: readonly [number, number];
 }
 const rules = contract.settings as unknown as Readonly<Record<keyof RemoteSettings, Rule>>;
 const names = Object.keys(rules) as (keyof RemoteSettings)[];
@@ -34,6 +40,10 @@ export const builtInSettings = Object.freeze(
 
 function fits(rule: Rule, v: unknown): boolean {
   if (rule.type === 'version') return v === null || (typeof v === 'string' && APP_VERSION.test(v));
+  if (rule.type === 'number')
+    return (
+      Number.isInteger(v) && (v as number) >= rule.range![0] && (v as number) <= rule.range![1]
+    );
   return typeof v === 'boolean' && !(rule.locked && v !== rule.default);
 }
 

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /** The studio's screens: choose, agree, count down, record, look at the clip and keep it. */
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import { useRemoteRows, vFitScreen } from '@mp/game-kit';
+import { inWords, useRemoteRows, vFitScreen } from '@mp/game-kit';
 import { change, look, surprise, wear } from './hud';
 import { act, lengths, studio } from './studio';
 import { hairStyles, outfits } from './twin/look';
+import { words } from './words';
 
 const props = defineProps<{ body: boolean; where: string; copying: boolean }>();
 const root = ref<HTMLElement | null>(null);
@@ -163,6 +164,9 @@ const styleName = computed(() => hairStyles.find((s) => s.id === look.value.styl
           </button>
           <button type="button" @click="act.close()">Done</button>
         </div>
+        <p v-if="studio.goesIn !== null" class="note" role="status" data-testid="st-goes">
+          {{ inWords(words.clipGoes).replace('{n}', String(studio.goesIn)) }}
+        </p>
         <p v-if="studio.saved || studio.note" class="note" role="status" data-testid="st-saved">
           {{ studio.saved || studio.note }}
         </p>

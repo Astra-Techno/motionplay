@@ -1,5 +1,7 @@
 /** What the screens show, and the twin's look, which the buttons change. */
 import { reactive, shallowRef } from 'vue';
+import { hasExtra } from '@mp/game-kit';
+import { ways, type MoveId, type Way } from './routines';
 import { checkLook, hairColours, hairStyles, outfits, skinColours, type Look } from './twin/look';
 
 export const hud = reactive({
@@ -9,7 +11,19 @@ export const hud = reactive({
   copying: false,
   /** The last guest has gone: the results make room for the title. */
   rested: false,
+  /** What is danced: whatever the guest likes, or a dance that the twin shows. Not remembered. */
+  way: 'free' as Way,
+  /** The round on the screen is, or was, such a dance. */
+  follows: false,
+  /** Its move now, the one after it, and the count on the beat. */
+  move: null as MoveId | null,
+  next: null as MoveId | null,
+  count: 0,
+  marks: [] as ('joined' | 'missed' | '')[],
 });
+export const changeWay = (): void => {
+  hud.way = ways[(ways.indexOf(hud.way) + 1) % ways.length]!;
+};
 
 const key = 'dancetwin.look.v1';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -38,23 +52,34 @@ export function wear(next: Look): void {
   }
 }
 
+/** Places of the outfits that this player can wear: all but the extras they have not earned. */
+const outfitsOpen = (): number[] =>
+  outfits.flatMap((o, i) =>
+    o.after === undefined || hasExtra('dance-twin', { after: o.after }) ? [i] : [],
+  );
+
 /** Each button steps to the next choice. */
 export function change(what: keyof Look, now: Look = look.value): Look {
   if (what === 'style') {
     const at = hairStyles.findIndex((s) => s.id === now.style);
     return { ...now, style: hairStyles[(at + 1) % hairStyles.length]!.id };
   }
-  const list = { hair: hairColours, skin: skinColours, outfit: outfits }[what];
+  if (what === 'outfit') {
+    const open = outfitsOpen();
+    return { ...now, outfit: open.find((i) => i > now.outfit) ?? open[0]! };
+  }
+  const list = { hair: hairColours, skin: skinColours }[what];
   return { ...now, [what]: (now[what] + 1) % list.length };
 }
 
 /** A new hair style and outfit, never the same outfit twice; the skin stays. */
 export function surprise(now: Look = look.value, random: () => number = Math.random): Look {
   const pick = (n: number) => Math.min(n - 1, Math.floor(random() * n));
+  const others = outfitsOpen().filter((i) => i !== now.outfit);
   return {
     style: hairStyles[pick(hairStyles.length)]!.id,
     hair: pick(hairColours.length),
     skin: now.skin,
-    outfit: (now.outfit + 1 + pick(outfits.length - 1)) % outfits.length,
+    outfit: others[pick(others.length)]!,
   };
 }

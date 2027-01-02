@@ -2,7 +2,12 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import PartyScreens from '../../apps/web/src/games/skybound/PartyScreens.vue';
-import { partyState, recordRound, nextPlayer } from '../../apps/web/src/games/skybound/partyStore';
+import {
+  partyState,
+  recordRound,
+  nextPlayer,
+  setPhotosOn,
+} from '../../apps/web/src/games/skybound/partyStore';
 
 function mount(props: Record<string, unknown>) {
   const p = reactive({
@@ -128,25 +133,54 @@ describe('party screens', () => {
     );
     partyState.attract = false;
   });
-  it('greets a new player who holds still in the box with a smile countdown', async () => {
+  it('asks a new player for a photo, and only a raised hand is a yes', async () => {
+    vi.useFakeTimers();
+    setPhotosOn(true);
+    for (const yes of [false, true]) {
+      nextPlayer();
+      partyState.hand = false;
+      const { el, p, app } = mount({ hint: 'stand_still' });
+      await tick();
+      p.hint = 'ok';
+      await tick();
+      expect(el.querySelector('[data-testid="party-greet"]')).toBeNull();
+      await vi.advanceTimersByTimeAsync(750);
+      await tick();
+      const says = () => el.querySelector('[data-testid="party-greet"]')?.textContent ?? '';
+      // No speech recognition here, so straight to the question, with the line for parents.
+      expect(says()).toContain('Raise a hand for yes');
+      expect(el.querySelector('[data-testid="party-parent"]')!.textContent).toContain('parent');
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(says()).toContain('Raise a hand for yes');
+      if (yes) {
+        partyState.hand = true;
+        await tick();
+        await vi.advanceTimersByTimeAsync(0);
+        await tick();
+        expect(says()).toContain('Smile! 3');
+        await vi.advanceTimersByTimeAsync(2500);
+      } else await vi.advanceTimersByTimeAsync(4100);
+      await tick();
+      // No camera picture in this test: the usual instruction comes back.
+      expect(says()).toBe('');
+      expect(partyState.photo).toBeNull();
+      expect(el.querySelector('[data-testid="party-step"]')!.textContent).toContain('Raise a hand');
+      expect(partyState.greeted).toBe(true);
+      app.unmount();
+    }
+    setPhotosOn(false);
+    vi.useRealTimers();
+  });
+  it('asks for nothing by itself: photos are off until the organiser wants them', async () => {
     vi.useFakeTimers();
     nextPlayer();
-    const { el, p } = mount({ hint: 'stand_still' });
-    await tick();
-    p.hint = 'ok';
+    const { el, app } = mount({ hint: 'ok' });
+    await vi.advanceTimersByTimeAsync(800);
     await tick();
     expect(el.querySelector('[data-testid="party-greet"]')).toBeNull();
-    await vi.advanceTimersByTimeAsync(750);
-    await tick();
-    // No speech recognition here, so straight to the photo.
-    expect(el.querySelector('[data-testid="party-greet"]')!.textContent).toContain('Smile! 3');
-    expect(el.querySelector('[data-testid="party-photo-note"]')).not.toBeNull();
-    await vi.advanceTimersByTimeAsync(2500);
-    await tick();
-    // No camera picture in this test: no photo, and the usual instruction comes back.
-    expect(el.querySelector('[data-testid="party-greet"]')).toBeNull();
-    expect(el.querySelector('[data-testid="party-step"]')!.textContent).toContain('Raise a hand');
-    expect(partyState.greeted).toBe(true);
+    expect(el.querySelector('[data-testid="party-photo-note"]')).toBeNull();
+    expect(el.textContent).not.toContain('photo');
+    app.unmount();
     vi.useRealTimers();
   });
   it("shows tonight's champions with photos, then the top 10 on the podium", async () => {
@@ -180,6 +214,9 @@ describe('party screens', () => {
     vi.useRealTimers();
   });
   it('lists the steps beside the camera and crowns a new high score', async () => {
+    setPhotosOn(true);
+    // An earlier score of this evening: the tests before played at another time.
+    recordRound({ score: 50, metres: 50, coins: 0, stumbles: 1 });
     nextPlayer();
     partyState.player = 'Anu';
     partyState.named = true;

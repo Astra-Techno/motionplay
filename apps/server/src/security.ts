@@ -251,7 +251,8 @@ export function securityHeaders(
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('Permissions-Policy', 'camera=(self), microphone=()');
+    // The microphone for Moti (voice control): off until a player switches it on and allows it.
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self)');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Content-Security-Policy', csp);
     res.removeHeader('X-Powered-By');

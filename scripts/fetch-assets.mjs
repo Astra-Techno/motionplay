@@ -10,9 +10,13 @@
 // The default works on a fresh clone: wasm is copied from node_modules/@mediapipe/tasks-vision,
 // models are downloaded, and every file must match scripts/asset-manifest.json before it is kept.
 // If scripts/asset-manifest.json does not exist, the script behaves as --update.
+//
+// A model whose address is the same as before but whose content is not is refused, also by --update:
+// somebody must look at it and say --accept-changed. On GitHub (CI is set) only the pinned files are
+// ever installed, and nothing is rewritten.
 
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   MANIFEST_PATH,
@@ -39,12 +43,14 @@ const MODELS = {
 const args = new Set(process.argv.slice(2));
 const UPDATE = args.has('--update');
 const CHECK = args.has('--check');
+const ACCEPT_CHANGED = args.has('--accept-changed');
 for (const arg of args) {
-  if (arg !== '--update' && arg !== '--check') {
-    fail(`Unknown argument "${arg}". Supported: --check, --update`);
+  if (arg !== '--update' && arg !== '--check' && arg !== '--accept-changed') {
+    fail(`Unknown argument "${arg}". Supported: --check, --update, --accept-changed`);
   }
 }
 if (UPDATE && CHECK) fail('Use either --check or --update, not both.');
+if (ACCEPT_CHANGED && !UPDATE) fail('--accept-changed belongs to --update.');
 
 function fail(message) {
   console.error(`fetch-assets: ${message}`);
@@ -92,7 +98,8 @@ async function copyLicense() {
   console.log('Copied LICENSE to wasm/LICENSE.txt');
 }
 
-async function downloadModel(url, dest) {
+/** pinned: the sha256 the file must have, or null when any is taken. */
+async function downloadModel(url, dest, pinned) {
   let res;
   try {
     res = await fetch(url, { redirect: 'follow' });
@@ -106,6 +113,14 @@ async function downloadModel(url, dest) {
   await mkdir(path.dirname(dest), { recursive: true });
   const tmp = `${dest}.partial`;
   await writeFile(tmp, buffer);
+  const actual = await sha256Of(tmp);
+  if (pinned && actual !== pinned) {
+    await rm(tmp, { force: true });
+    fail(
+      `${url} is not the file it was: expected sha256 ${pinned}, got ${actual}. ` +
+        'If you trust the new one, run again with --update --accept-changed.',
+    );
+  }
   await rename(tmp, dest);
   console.log(`Downloaded model (${buffer.length} bytes) to ${path.relative(REPO_ROOT, dest)}`);
 }
@@ -145,6 +160,9 @@ async function install(manifest) {
 
 async function main() {
   const manifest = await readManifest();
+  if (process.env.CI && (UPDATE || !manifest)) {
+    fail('on GitHub only the files pinned in scripts/asset-manifest.json are installed.');
+  }
 
   if (manifest && CHECK) return check(manifest);
   if (manifest && !UPDATE) return install(manifest);
@@ -164,7 +182,8 @@ async function main() {
     if (previous && existsSync(dest) && (await sha256Of(dest)) === previous.sha256) {
       console.log(`${rel} up to date (sha256 matches manifest), skipping download.`);
     } else {
-      await downloadModel(url, dest);
+      const sameAddress = manifest?.sources?.models?.[rel] === url;
+      await downloadModel(url, dest, sameAddress && !ACCEPT_CHANGED ? previous?.sha256 : null);
     }
   }
 

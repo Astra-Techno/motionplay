@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import {
+  bestOf,
   boardKey,
   chase,
   emptyBoard,
@@ -27,7 +28,7 @@ const store = () => {
 describe("today's scores", () => {
   const played = (rounds: readonly (readonly [runs: number, sixes: number])[]) =>
     rounds.reduce<Board>(
-      (b, [runs, sixes], i) => place(b, { runs, sixes, at: i }).board,
+      (b, [runs, sixes], i) => place(b, { runs, sixes, at: i, list: 'slow' }).board,
       emptyBoard,
     );
 
@@ -40,10 +41,26 @@ describe("today's scores", () => {
     ]);
     expect(board.best.map((e) => e.n)).toEqual([3, 2, 1, 4]);
     expect(board.next).toBe(5);
-    const best = place(board, { runs: 30, sixes: 4, at: 9 });
+    const best = place(board, { runs: 30, sixes: 4, at: 9, list: 'slow' });
     expect(best).toMatchObject({ rank: 1, top: true });
-    expect(place(board, { runs: 1, sixes: 0, at: 9 })).toMatchObject({ rank: 5, top: false });
-    expect(place(emptyBoard, { runs: 30, sixes: 4, at: 9 }).top).toBe(false);
+    expect(place(board, { runs: 1, sixes: 0, at: 9, list: 'slow' })).toMatchObject({
+      rank: 5,
+      top: false,
+    });
+    expect(place(emptyBoard, { runs: 30, sixes: 4, at: 9, list: 'slow' }).top).toBe(false);
+  });
+  it('has a list for every speed: a slow ball never beats a fast one (G11)', () => {
+    let board = played([[30, 5]]);
+    const fast = place(board, { runs: 8, sixes: 0, at: 9, list: 'fast' });
+    expect(fast).toMatchObject({ entry: { n: 2 }, rank: 1, top: false });
+    board = place(fast.board, { runs: 9, sixes: 0, at: 10, list: 'fast' }).board;
+    expect(bestOf(board, 'fast').map((e) => e.runs)).toEqual([9, 8]);
+    expect(bestOf(board, 'slow').map((e) => e.runs)).toEqual([30]);
+    // Many rounds on one list push nobody off another.
+    for (let i = 0; i < 40; i++)
+      board = place(board, { runs: 36, sixes: 6, at: 20 + i, list: 'medium' }).board;
+    expect(bestOf(board, 'slow')).toHaveLength(1);
+    expect(bestOf(board, 'medium')).toHaveLength(20);
   });
   it('is kept on the device for the day, and survives a broken entry', () => {
     const s = store();

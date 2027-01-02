@@ -11,6 +11,7 @@ import {
   mapCameraError,
 } from '../../packages/game-kit/src/transport/camera';
 import {
+  CHECK_TIMEOUT_MS,
   SignalingClient,
   defaultSignalingUrl,
   type SocketLike,
@@ -74,9 +75,12 @@ describe('SignalingClient', () => {
     expect(JSON.parse(socket.sent[0]!)).toEqual({ v: PROTOCOL_VERSION, type: 'create_room' });
     socket.onmessage?.({ data: 'not json' });
     socket.onmessage?.({
-      data: JSON.stringify({ v: PROTOCOL_VERSION, type: 'joined', roomId: 'r', role: 'host' }),
+      data: JSON.stringify({ v: PROTOCOL_VERSION, type: 'peer_left', reason: 'left' }),
     });
-    expect(got).toEqual([{ v: PROTOCOL_VERSION, type: 'joined', roomId: 'r', role: 'host' }]);
+    expect(got).toEqual([{ v: PROTOCOL_VERSION, type: 'peer_left', reason: 'left' }]);
+    // A server of another version: said once and plainly, instead of endless silence.
+    socket.onmessage?.({ data: JSON.stringify({ v: PROTOCOL_VERSION + 1, type: 'whatever' }) });
+    expect(got.at(-1)).toMatchObject({ type: 'error', code: 'version_mismatch', fatal: true });
   });
 
   it('answers server pings, heartbeats, and times out a silent socket', () => {
@@ -97,6 +101,39 @@ describe('SignalingClient', () => {
     advance(HEARTBEAT_TIMEOUT_MS + 1);
     tick();
     expect(closes).toEqual([{ code: 4000, local: true, reason: 'timeout' }]);
+  });
+
+  it('measures the round trip, and gives up a socket that does not answer a check', () => {
+    vi.useFakeTimers();
+    try {
+      const { socket, client, advance } = setup();
+      const closes: unknown[] = [];
+      client.on('close', (c) => closes.push(c));
+      client.connect();
+      socket.open();
+      expect(client.getRoundTripMs()).toBeNull();
+      advance(1000);
+      client.check();
+      const ping = JSON.parse(socket.sent.at(-1)!) as { type: string; nonce: number };
+      expect(ping.type).toBe('ping');
+      advance(35);
+      socket.onmessage?.({
+        data: JSON.stringify({ v: PROTOCOL_VERSION, type: 'pong', nonce: ping.nonce }),
+      });
+      expect(client.getRoundTripMs()).toBe(35);
+      vi.advanceTimersByTime(CHECK_TIMEOUT_MS);
+      expect(closes).toEqual([]);
+
+      advance(1000);
+      client.check();
+      const asked = socket.sent.length;
+      client.check(); // one at a time
+      expect(socket.sent).toHaveLength(asked);
+      vi.advanceTimersByTime(CHECK_TIMEOUT_MS);
+      expect(closes).toEqual([{ code: 4000, local: true, reason: 'timeout' }]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('detects remote close and explicit close emits once', () => {
@@ -121,6 +158,10 @@ describe('SignalingClient', () => {
   });
 });
 
+const two = [
+  { kind: 'videoinput', deviceId: 'a' },
+  { kind: 'videoinput', deviceId: 'b' },
+] as MediaDeviceInfo[];
 function track() {
   return { stop: vi.fn(), getSettings: () => ({ deviceId: 'a' }) };
 }
@@ -181,6 +222,72 @@ describe('camera', () => {
     expect(await cam.canSwitch()).toBe(true);
     await cam.switchCamera();
     expect(order).toEqual(['gum:"first"', 'stop1', 'gum:{"exact":"b"}']);
+  });
+
+  it('gets the old camera back on a new track when the next one does not open', async () => {
+    const mk = (id: string) => {
+      const t = { ...track(), getSettings: () => ({ deviceId: id }) };
+      return { getTracks: () => [t], getVideoTracks: () => [t] } as unknown as MediaStream;
+    };
+    const back = mk('a');
+    const gum = vi
+      .fn()
+      .mockResolvedValueOnce(mk('a'))
+      .mockRejectedValueOnce(named('NotReadableError'))
+      .mockResolvedValueOnce(back);
+    const cam = new CameraCapture({
+      mediaDevices: { getUserMedia: gum, enumerateDevices: async () => two },
+      isSecureContext: true,
+      wakeLock: undefined,
+    });
+    await cam.start();
+    expect(await cam.switchCamera()).toBe(back); // the page has to show and send this one
+  });
+
+  it('no camera stays on after stop, whatever the order of events', async () => {
+    // Every order of start, switch, stop and of the browser handing cameras over late or never.
+    const settle = async (): Promise<void> => {
+      for (let i = 0; i < 12; i++) await Promise.resolve();
+    };
+    let seed = 7;
+    const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let run = 0; run < 300; run++) {
+      const on = new Set<object>();
+      const waiting: (() => void)[] = [];
+      const open = (): Promise<MediaStream> =>
+        new Promise((resolve, reject) => {
+          waiting.push(() => {
+            if (random() < 0.2) return reject(named('NotReadableError'));
+            const t = { getSettings: () => ({ deviceId: 'a' }), stop: () => on.delete(t) };
+            on.add(t);
+            resolve({
+              getTracks: () => [t],
+              getVideoTracks: () => [t],
+            } as unknown as MediaStream);
+          });
+        });
+      const cam = new CameraCapture({
+        mediaDevices: { getUserMedia: open, enumerateDevices: async () => two },
+        isSecureContext: true,
+        wakeLock: undefined,
+      });
+      for (let step = 0; step < 12; step++) {
+        const r = random();
+        if (r < 0.25) void cam.start().catch(() => undefined);
+        else if (r < 0.5) void cam.switchCamera().catch(() => undefined);
+        else if (r < 0.65) cam.stop();
+        else waiting.splice(Math.floor(random() * waiting.length), 1)[0]?.();
+        if (random() < 0.7) await settle();
+      }
+      cam.stop();
+      await settle();
+      while (waiting.length > 0) {
+        waiting.shift()!();
+        await settle();
+      }
+      expect(on.size).toBe(0);
+      expect(cam.getStream()).toBeNull();
+    }
   });
 
   it('insecure context and missing mediaDevices', async () => {

@@ -156,7 +156,7 @@ final class Usage
     }
 
     /** @param array<string,mixed> $data @param array<string,mixed> $may */
-    private static function fits(array $data, array $may): bool
+    public static function fits(array $data, array $may): bool
     {
         foreach ($data as $name => $v) {
             $rule = $may[$name] ?? null;
@@ -300,6 +300,19 @@ final class Usage
             ['started', 'game_id', 'COUNT(*)', "kind = 'game_started'"],
             ['completed', 'game_id', 'COUNT(*)', "kind = 'game_completed'"],
             ['left', 'game_id', 'COUNT(*)', "kind = 'game_left'"],
+            // Started again on the same visit to the game.
+            ['again', 'game_id', 'COUNT(*)', "kind = 'game_started' AND CAST({$field('nth')} AS UNSIGNED) > 1"],
+            ['hard', "COALESCE({$field('difficulty')}, 'none')", 'COUNT(*)', "kind = 'game_started'"],
+            ['exit', "COALESCE({$field('exit')}, 'unknown')", 'COUNT(*)', "kind = 'game_left'"],
+            ['paused', 'game_id', "ROUND(SUM({$field('paused')}))", "kind IN ('game_completed', 'game_left') AND {$field('paused')} IS NOT NULL"],
+            ['app_time', "COALESCE({$field('end')}, 'unknown')", 'COUNT(*)', "kind = 'app_session'"],
+            ['app_seconds', "'active'", "ROUND(SUM({$field('active')}))", "kind = 'app_session'"],
+            ['voice', "COALESCE({$field('result')}, 'unknown')", 'COUNT(*)', "kind = 'voice_used'"],
+            ['voice_lang', "COALESCE({$field('lang')}, 'unknown')", 'COUNT(*)', "kind = 'voice_used'"],
+            ['voice_said', "COALESCE({$field('command')}, 'none')", 'COUNT(*)', "kind = 'voice_used' AND {$field('command')} IS NOT NULL"],
+            ['voice_ms', "'sum'", "ROUND(SUM({$field('ms')}))", "kind = 'voice_used' AND {$field('result')} = 'done' AND {$field('ms')} IS NOT NULL"],
+            ['voice_timed', "'n'", 'COUNT(*)', "kind = 'voice_used' AND {$field('result')} = 'done' AND {$field('ms')} IS NOT NULL"],
+            ['voice_on', "COALESCE({$field('to')}, 'unknown')", 'COUNT(*)', "kind = 'voice_switched'"],
             ['timed', 'game_id', 'COUNT(*)', $ended],
             ['seconds', 'game_id', "ROUND(SUM({$field('seconds')}))", $ended],
             ['camera_why', "COALESCE({$field('why')}, 'unknown')", 'COUNT(*)', "kind = 'camera_failed'"],

@@ -7,6 +7,7 @@
 import '../zodConfig';
 import { z } from 'zod';
 import type { QualityTier } from './quality';
+import type { UltraMode } from './ultra';
 import { isTvBrowser } from './tvPlatform';
 
 // TV detection lives in tvPlatform.ts (with the renderer/tier rules that use
@@ -74,6 +75,8 @@ export interface ResolvedGraphics {
   readonly locked: boolean;
   /** Multisample anti-aliasing on the canvas; decided once, when the engine is made. */
   readonly antialias: boolean;
+  /** The picture above the highest setting: with Full detail, or where Automatic may try it. */
+  readonly ultra: UltraMode;
   /** Auto found a smart-TV browser. */
   readonly tvDetected: boolean;
 }
@@ -86,12 +89,18 @@ export interface ResolvedGraphics {
 export function resolveGraphics(mode: GraphicsMode, userAgent: string): ResolvedGraphics {
   const tvDetected = mode === 'auto' && isTvBrowser(userAgent);
   if (mode === 'tv')
-    return { mode, initialTier: 'lite', locked: true, antialias: false, tvDetected };
+    return {
+      ...{ mode, initialTier: 'lite', locked: true, antialias: false },
+      ...{ ultra: 'never', tvDetected },
+    };
   if (mode === 'full')
-    return { mode, initialTier: 'high', locked: true, antialias: true, tvDetected };
+    return {
+      ...{ mode, initialTier: 'high', locked: true, antialias: true },
+      ...{ ultra: 'picked', tvDetected },
+    };
   return tvDetected
-    ? { mode, initialTier: 'lite', locked: false, antialias: false, tvDetected }
-    : { mode, initialTier: 'high', locked: false, antialias: true, tvDetected };
+    ? { mode, initialTier: 'lite', locked: false, antialias: false, ultra: 'never', tvDetected }
+    : { mode, initialTier: 'high', locked: false, antialias: true, ultra: 'measured', tvDetected };
 }
 
 /** The setting in force for a page: the query wins for this visit, else the remembered one. */

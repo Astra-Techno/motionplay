@@ -36,6 +36,17 @@ Everything new on this branch was checked by automatic tests, with drawn or simu
 ## Exhibition mode
 
 - Best scores are for the device and the day. Two TVs do not share them.
+- A group's time counts only while they really play, and stays the same over several games, a new camera and a restart (up to 10 minutes). It never cuts a round: when it is used up the running round goes on to its end, its result stands for 6 seconds, then the next group is asked in. Only a round without an end of its own (Brain Jump, Skybound Full and Practice) is ended, 3 minutes later and never in the middle of a jump. A group that stands there for 90 seconds without playing makes room too.
+- After a restart the show comes back by itself after 8 seconds on the home screen; any key or touch stops that and makes the wait 45 seconds (3 minutes on other pages, never on the camera choice). In a browser this needs the webcam: a phone has to be paired again by hand.
+- A game that cannot start makes room for the next one after 10 seconds, one that never finishes loading after 90.
+- There is no PIN: a visitor who opens the menu can reach the home screen and the settings.
+- The strip's best scores and the games' own boards are still kept apart and begin their day differently (midnight, or 12 hours without a round). "Clear the numbers" and "Forget all players" clear all of them.
+
+## Language
+
+- One setting, **Language**, for Moti's voice and the kit's messages in every game. Until somebody chooses, Moti speaks Tamil and the messages are in English.
+- **The kit's Tamil messages have not been read by a native speaker.** They were written by a computer. The table is `packages/game-kit/src/i18n/ta.ts`.
+- Still English only: the titles and screens of Skybound, Wall Volley, Six Ball and Dance Twin, the settings and exhibition pages, and the pages that connect a phone.
 - The numbers count rounds and groups, not different people.
 - With **Real bat** allowed, keeping the space free is the organiser's job; the app cannot see everybody around the player.
 

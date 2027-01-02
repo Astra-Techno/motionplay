@@ -712,6 +712,7 @@ watch(
               type="button"
               class="btn chip danger"
               :class="{ armed: confirmReset }"
+              data-hands="off"
               data-testid="mw-reset-progress"
               @click="resetProgress"
             >

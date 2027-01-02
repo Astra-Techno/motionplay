@@ -6,7 +6,11 @@ import {
   requestNativePhoto,
   type NativeBridgeLike,
 } from '../../packages/game-kit/src/input/nativeApp';
-import { createNativeVoice, createWebVoice } from '../../packages/game-kit/src/input/voice';
+import {
+  createNativeVoice,
+  createWebVoice,
+  quietInHalls,
+} from '../../packages/game-kit/src/input/voice';
 import { headBox } from '../../packages/game-kit/src/body/photo';
 
 function fakeApp() {
@@ -144,4 +148,17 @@ describe('player photo box', () => {
     expect(b.y).toBe(0);
     expect(headBox({ ...placement, unit: null })).toBeNull();
   });
+});
+
+it('listens to nobody in a hall or a studio, and goes on speaking there', async () => {
+  const app = fakeApp();
+  let hall = true;
+  const voice = quietInHalls(createNativeVoice(createNativeLink(app.bridge, () => 0)), () => hall);
+  app.answer({ t: 'voice', state: 'ready', speak: true, listen: true });
+  expect(voice.canListen()).toBe(false);
+  expect(voice.canSpeak()).toBe(true);
+  expect(await voice.listen()).toEqual([]);
+  expect(app.sent.some((m) => m['t'] === 'listen')).toBe(false);
+  hall = false;
+  expect(voice.canListen()).toBe(true);
 });

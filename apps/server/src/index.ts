@@ -58,6 +58,9 @@ export interface ServerOptions {
   /** Budget for `track` messages (phone-side tracking), apart from everything else. */
   trackRateLimit?: Partial<Pick<RateLimitOptions, 'refillPerSecond' | 'burst'>>;
   maxConnectionsPerIp?: number;
+  /** How long a room waits for its host, and a dropped phone keeps its place (see RoomManager). */
+  hostGraceMs?: number;
+  phoneHoldMs?: number;
   /** Override the web build directory (tests). */
   webDist?: string;
   /** Opt-in diagnostics log file (owner device tests). Default: env DIAG_LOG. */
@@ -178,7 +181,13 @@ export function createServer(
     for (const s of servers) s.on('request', app);
 
     // --- Signaling ----------------------------------------------------------
-    const manager = new RoomManager({ ttlSeconds: config.roomTtlSeconds, now, log });
+    const manager = new RoomManager({
+      ttlSeconds: config.roomTtlSeconds,
+      now,
+      log,
+      ...(options.hostGraceMs === undefined ? {} : { hostGraceMs: options.hostGraceMs }),
+      ...(options.phoneHoldMs === undefined ? {} : { phoneHoldMs: options.phoneHoldMs }),
+    });
     const limiter = new ConnectionLimiter(options.maxConnectionsPerIp ?? MAX_CONNECTIONS_PER_IP);
     const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
     const connections = new Set<Connection>();

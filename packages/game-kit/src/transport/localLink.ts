@@ -78,8 +78,7 @@ export class LinkStatsTracker {
   /** Record one ping round-trip. Non-finite or negative samples are ignored. */
   recordRtt(rttMs: number): void {
     if (!Number.isFinite(rttMs) || rttMs < 0) return;
-    this.rttEma =
-      this.rttEma === null ? rttMs : EMA_ALPHA * rttMs + (1 - EMA_ALPHA) * this.rttEma;
+    this.rttEma = this.rttEma === null ? rttMs : EMA_ALPHA * rttMs + (1 - EMA_ALPHA) * this.rttEma;
     if (this.prevRtt !== null) {
       const jitterSample = Math.abs(rttMs - this.prevRtt);
       this.jitterEma =
