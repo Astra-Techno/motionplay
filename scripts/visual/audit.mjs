@@ -50,6 +50,7 @@ export function readTexts({ least, lang }) {
       const s = getComputedStyle(up);
       if (/auto|scroll/.test(s.overflowY + s.overflowX)) scrolls = true;
       if (scrolls || s.display === 'inline') continue;
+      if (s.position === 'fixed') break; // nothing around it cuts it
       if (/hidden|clip/.test(s.overflowX + s.overflowY)) {
         const r = up.getBoundingClientRect();
         for (const t of rects)
@@ -62,18 +63,20 @@ export function readTexts({ least, lang }) {
           }
       }
     }
+    let under = false;
     for (const t of rects) {
       if (t.right > innerWidth + 1 || t.left < -1 || t.bottom > innerHeight + 1 || t.top < -1) {
         if (!scrolls) say('outside');
         continue;
       }
       const top = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
-      if (top && !top.contains(el) && !el.contains(top) && style.pointerEvents !== 'none')
-        say(
-          'covered',
-          `by ${top.tagName}.${String(top.className?.baseVal ?? top.className).split(' ')[0]}`,
-        );
+      if (top && !top.contains(el) && !el.contains(top) && style.pointerEvents !== 'none') {
+        const by = String(top.className?.baseVal ?? top.className).split(' ')[0];
+        say('covered', `by ${top.tagName}.${by}`);
+        under = true;
+      }
     }
+    if (under) continue; // behind a question: nobody has to read it now
     let alpha = 1;
     for (let up = el; up; up = up.parentElement) alpha *= Number(getComputedStyle(up).opacity);
     const [r, gr, b, a] = rgba(style.webkitTextFillColor || style.color);

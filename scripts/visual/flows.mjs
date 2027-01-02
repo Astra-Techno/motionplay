@@ -69,7 +69,8 @@ const GAMES = {
   skybound: {},
   'ring-rivals': {},
   'dance-twin': {},
-  'brain-jump': {},
+  // Its answers are places: a step to each of them, and a hand up.
+  'brain-jump': { places: [0.28, 0.5, 0.72] },
   'motion-warriors': {
     async before(ui) {
       await there(ui, 'mw-mode-quick');
@@ -82,7 +83,7 @@ const GAMES = {
     },
   },
 };
-const playGame = (id, { before }) => ({
+const playGame = (id, { before, places }) => ({
   about: `${id}: title, menu, playing, paused, lost, result`,
   async run(open) {
     const ui = await open();
@@ -121,6 +122,13 @@ const playGame = (id, { before }) => ({
       const now = await phaseNow(ui);
       if (now === 'finished') break;
       if (now === 'paused' || now === 'ready') await begin(ui).catch(() => undefined);
+      if (places) {
+        await crowd(ui, { does: 'stand', x: places[i % places.length] });
+        await sleep(1300);
+        await crowd(ui, { does: 'hand' });
+        await sleep(2200);
+        continue;
+      }
       await crowd(ui, { does: moves[i % moves.length] });
       await sleep(900);
     }
@@ -133,7 +141,14 @@ const playGame = (id, { before }) => ({
 
 // ---- The studio
 const at = (id, minutes, pricePaise) => ({
-  ...{ id, name: `${minutes} minutes`, minutes, pricePaise, demo: false, active: true },
+  ...{
+    id,
+    name: minutes === 1 ? '1 minute' : `${minutes} minutes`,
+    minutes,
+    pricePaise,
+    demo: false,
+    active: true,
+  },
 });
 const studioKeep = (studio = {}) => ({
   'motionplay.studio.v1': {
@@ -428,7 +443,7 @@ export const flows = {
         await click(ui, `pw-${screen}`);
         await there(ui, `pw-${screen}-screen`);
         await ui.snap(`2-${screen}`);
-        await ui.page.keyboard.press('Escape');
+        await ui.go('/play/paint-your-world?source=keyboard&renderer=webgl&e2e=1');
         await there(ui, 'pw-start');
       }
       await click(ui, 'pw-start');
@@ -591,12 +606,13 @@ export const flows = {
       });
       await stage(ui, 'welcome');
       await sleep(800);
-      await ui.snap('2-welcome');
-      await click(ui, 'studio-begin');
+      await ui.snap('2-welcome', { sizes: ['app', 'tv', 'tall', 'phone'] });
+      // The welcome goes on by itself after a while.
+      if (await ui.id('studio-begin').count()) await click(ui, 'studio-begin');
       await stage(ui, 'choose');
       await sleep(700);
       await ui.snap('3-choose');
-      await click(ui, 'choose-cricket');
+      if (await ui.id('choose-cricket').count()) await click(ui, 'choose-cricket');
       await stage(ui, 'play');
       await ready(ui);
       await crowd(ui, STANDS);
@@ -782,7 +798,7 @@ export const flows = {
         await press('UPI');
         await ui.page.getByRole('heading', { name: 'Kavi' }).waitFor();
         await ui.snap('6-session', o);
-        await press('Stop everything');
+        await ui.page.locator('#stop').click();
         await ui.page.getByRole('heading', { name: 'Everything is stopped' }).waitFor();
         await ui.snap('7-stopped', o);
         tv.trouble = 'offline';

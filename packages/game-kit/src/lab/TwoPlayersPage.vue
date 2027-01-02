@@ -356,7 +356,7 @@ const seconds = (ms: number): string => (ms / 1000).toFixed(1);
   height: 100%;
   overflow: hidden;
   padding: 2.4vh 3vw calc(2vh + var(--app-buttons, 0px));
-  font: 700 clamp(0.9rem, 2.2vh, 1.7rem) / 1.25 var(--text);
+  font: 700 max(0.9rem, 2.6vmin) / 1.25 var(--text);
   background: #0c0924;
 }
 header {
@@ -443,7 +443,7 @@ canvas {
   margin: 0;
 }
 .counts dt {
-  font-size: 0.85em;
+  font-size: max(0.85em, 2.6vmin);
   opacity: 0.8;
 }
 .counts dd {

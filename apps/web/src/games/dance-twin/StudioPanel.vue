@@ -280,6 +280,7 @@ button:focus-visible {
   padding: calc(1 * var(--u)) calc(3 * var(--u));
   border: 3px solid rgba(255, 255, 255, 0.85);
   background: var(--coral);
+  color: #35081a;
   font-family: var(--display);
   font-size: calc(3.2 * var(--u));
 }
