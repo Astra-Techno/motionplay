@@ -23,6 +23,7 @@ import {
   type GraphicsMode,
 } from '../stage/graphics';
 import { forgetPlayers } from '../store/players';
+import { goalsOn, switchGoals } from '../progress/store';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
 import type { Talk } from '../voice/chatter';
@@ -90,6 +91,8 @@ const subtitles = computed({
   get: () => voiceSettings.subtitles,
   set: (v: boolean) => void (voiceSettings.subtitles = v),
 });
+
+const goals = computed({ get: goalsOn, set: switchGoals });
 
 const profile = computed({
   get: () => trackingSettings.profile,
@@ -303,6 +306,13 @@ onMounted(() => {
           :options="ON_OFF"
         />
         <OptionRow
+          v-model="goals"
+          label="Goals and challenges"
+          testid="goals-setting"
+          note="Small goals, a few challenges for the day, personal bests. On this device only. Off: nothing is counted."
+          :options="ON_OFF"
+        />
+        <OptionRow
           v-model="profile"
           label="Camera tracking"
           testid="tracking-profile"
@@ -354,7 +364,7 @@ onMounted(() => {
               {{ FORGET[forget] }}
             </button>
             <span class="small"
-              >Names, photos, body limits and every score list, in all games.</span
+              >Names, photos, body limits, goals and every score list, in all games.</span
             >
           </div>
         </div>

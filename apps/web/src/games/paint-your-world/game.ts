@@ -196,6 +196,7 @@ export default defineGame({
     const moti = new Moti(game);
     /** Seconds painted in this picture, for Moti. */
     let painted = 0;
+    const brushesUsed = new Set<string>();
     /** A hand made something of the mode's own in this frame. */
     let making = false;
     let finder: ReachFinder | null = null;
@@ -296,6 +297,7 @@ export default defineGame({
       }
       if (tools.erase) run.erase?.(x, y, 0.5 * tools.width);
       const plane = tools.canvas === 'immersive' ? tools.depth : 'middle';
+      if (!tools.erase) brushesUsed.add(tools.brush);
       e.drawing ??= painting.begin(styleFor(e), plane);
       if (!painting.move(e.drawing, x, y, now)) e.drawing = null;
       const round = circles[e.side].add(x, y, now * 1000);
@@ -472,6 +474,7 @@ export default defineGame({
         tools.mode = mode;
         setMode();
         painted = 0;
+        brushesUsed.clear();
         countAnew();
         circled = false;
         const told = settings.hinted.includes(mode) || inShow();
@@ -584,7 +587,12 @@ export default defineGame({
         level: 'easy', // nothing here can be lost, and nothing gets harder
         ended: seconds > 0 ? 'done' : 'left',
         score: made(),
-        stats: { strokes: made(), circles: rounds, painted: Math.round(seconds) },
+        stats: {
+          strokes: made(),
+          circles: rounds,
+          painted: Math.round(seconds),
+          brushes: brushesUsed.size, // of the whole picture, also after "Keep painting"
+        },
       });
       countAnew(); // "Keep painting" and the next picture count only what is new
     });

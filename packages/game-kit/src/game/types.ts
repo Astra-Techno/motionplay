@@ -11,6 +11,7 @@ import type { Stage } from '../stage/createStage';
 import type { Studio } from '../studio/studio';
 import type { PlayerRecordsInfo } from '../store/players';
 import type { PlayLevel, PlayStyle } from '../player/style';
+import type { GameGoals } from '../progress/types';
 import type { Band } from './band';
 import type { RoundResult } from './report';
 
@@ -91,6 +92,11 @@ export interface GameInfo {
    * pace. A studio leaves a game out for a visitor whose wish is not on this list.
    */
   readonly suits?: readonly ('noJump' | 'noSquat' | 'seated' | 'slower')[];
+  /**
+   * What a player can reach in it: a folder's `goals.ts`. A game without one works the same; only
+   * personal bests are kept for it.
+   */
+  readonly goals?: () => Promise<GameGoals>;
   /** The menu opens with this game. */
   readonly featured?: boolean;
 }

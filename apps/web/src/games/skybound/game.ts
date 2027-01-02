@@ -372,6 +372,7 @@ export default defineGame({
           slides: r.slides,
           rushes: r.rushes,
           gentle: +kind.gentle,
+          checkpoints: +(r.lives !== null),
         },
       });
       if (r.party) {

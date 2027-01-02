@@ -28,8 +28,10 @@ import {
   defineGame,
   exhibition,
   language,
+  LineDeck,
   readClips,
   sharedVoice,
+  voiceSettings,
 } from '@mp/game-kit';
 import type { BodyState, Game, RoundLevel } from '@mp/game-kit';
 import { ui, setUi, GESTURE_ORDER } from './ui';
@@ -59,7 +61,14 @@ import { createGestureEngine, type GestureFrame } from './gestures';
 import type { FighterRig } from './fighters';
 import type { MotionArena } from './arena';
 import type { MotionEffects } from './effects';
-import { motiLine, motiLineKey, t, warriorVoiceLines, type MotiKind } from './i18n';
+import {
+  motiLine,
+  motiLineKey,
+  motiVariantCount,
+  t,
+  warriorVoiceLines,
+  type MotiKind,
+} from './i18n';
 import {
   loadSave,
   defaultSave,
@@ -271,6 +280,10 @@ export default defineGame({
     let playedAt: Difficulty = ui.difficulty;
     let seed = 1;
     let motiSeed = 0;
+    /** No line twice until the others of its kind were said; the game's own chance stays untouched. */
+    const lineDeck = new LineDeck(() => (motiSeed * 0.618034) % 1);
+    /** Experience of the match that has just ended. */
+    let earned = 0;
     let cueUntilMs = 0;
     let messageUntilMs = 0;
     let lastHudSyncMs = 0;
@@ -292,9 +305,13 @@ export default defineGame({
 
     const lang = () => ui.language;
     const say = (kind: MotiKind, level: 'praise' | 'call' | 'must' = 'call') => {
+      // The owner wants to hear only what has to be said: then nothing else is shown either.
+      if (voiceSettings.talk === 'off' && level !== 'must') return;
       motiSeed += 1;
-      setUi({ subtitle: motiLine(lang(), kind, motiSeed) });
-      moti.say(motiLineKey(kind, motiSeed), { level });
+      const places = Array.from({ length: motiVariantCount(kind) }, (_, i) => String(i));
+      const place = Number(lineDeck.draw(kind, places));
+      setUi({ subtitle: motiLine(lang(), kind, place) });
+      moti.say(motiLineKey(kind, place), { level });
     };
     const syncSaveToUi = () => {
       const unlocks = unlocksForXp(save.career.xp);
@@ -404,6 +421,7 @@ export default defineGame({
         difficulty: ui.difficulty,
       };
       const xpBefore = save.career.xp;
+      earned = xpForMatch(result);
       save = (hall ? recordVisitorMatch : recordMatch)(save, {
         ...result,
         punchesThrown: thrown,
@@ -419,7 +437,7 @@ export default defineGame({
         screen: 'results',
         match,
         message: drawn ? t(lang(), 'draw') : won ? t(lang(), 'youWin') : t(lang(), 'youLose'),
-        xpEarned: xpForMatch(result),
+        xpEarned: earned,
         subtitle: unlockNote ? `Unlocked: ${unlockNote}` : '',
         cue: '',
       });
@@ -671,8 +689,10 @@ export default defineGame({
               blocked: match?.player.hitsBlocked ?? 0,
               perfectDodges: match?.player.perfectDodges ?? 0,
               bestCombo: match?.player.bestCombo ?? 0,
+              xp: left ? 0 : earned,
             },
       });
+      earned = 0;
       if (left) {
         // Kit ended the round (walked away): record nothing, back home.
         setUi({ screen: exhibition.on ? 'attract' : 'home', match: null, cue: '' });

@@ -94,3 +94,6 @@ export {
 /** A game's own words in two languages, and the settings it keeps. */
 export { inWords } from './i18n';
 export { createStore, type LocalStore } from './store/local';
+/** What a player can reach in a game: its `goals.ts`, and whether an extra of it is there. */
+export { defineGoals, type GameGoals } from './progress/types';
+export { hasExtra } from './progress/store';

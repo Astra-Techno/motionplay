@@ -54,6 +54,8 @@ export const studioSchema = z.object({
   musicVolume: z.number().min(0).max(1).catch(1),
   queueOn: z.boolean().catch(true),
   leaderboardOn: z.boolean().catch(true),
+  /** The day's challenge of the game on the big screen, for everybody; nothing is counted. */
+  dayChallengeOn: z.boolean().catch(false),
   aliasesOn: z.boolean().catch(true),
   /** A code that finds a player's earlier visits, only after their own yes. */
   visitCodesOn: z.boolean().catch(false),

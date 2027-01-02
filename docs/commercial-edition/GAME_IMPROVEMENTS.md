@@ -93,6 +93,45 @@ Checked for the same faults; these were found and fixed.
 - **Paint Your World**: the device's language, and the last person's reach, hand and chair are forgotten.
 - "Forget all players" reaches all three.
 
+## Goals and challenges (R19)
+
+Code: `packages/game-kit/src/progress/`. Every game's own goals: `apps/web/src/games/<game>/goals.ts`. Page: `/progress`.
+
+**What it is.** Personal bests, 4 or 5 achievements and 3 small goals for each of the eight games, a path of 3 to 5 steps from practice on, two or three challenges for the day and two for the week, and a few extras for the eye. All of it is free, on this device, and works without the internet.
+
+**What it is not.** No rows of days, no countdown, no reminder, no points to spend, no luck, no money. A challenge that was not done is gone, and nobody hears of it. No goal asks for strength, height, getting tired, a long time, or playing every day. Everything that could be played or chosen before is still open from the start.
+
+| Part | How it works |
+| --- | --- |
+| Source | Only the round reports (`game.report`). `left` changes nothing. `practice` counts for goals about practice and for nothing else |
+| Personal best | One for each game, way, level and kind of help. "Follows you" has its own, so it never beats a fair score. The first round of a kind has nothing to beat; a new best is told once. What Skybound and Wall Volley had kept before counts as the guest's |
+| No best | Paint Your World and Dance Twin: more strokes or wilder dancing is not better |
+| Day and week | Chosen on the device from the local date, the games in the app and the play style (no jump, no squat, seated, slower, level). The same date gives the same ones on every device. All of a day together are guessed at ten minutes or less. A week begins on Monday |
+| A clock that jumps back | The day it shows goes on where it was. The last 12 days and weeks are remembered, so nothing is given twice |
+| Ideas | After some steps: "Normal could suit you now". Never more than an idea; nothing is changed or locked |
+| After a round | One line at most: achievement, else challenge, best, idea, small goal |
+| Extras | Three colours for the menu pages and three rings around the player's picture, by the number of achievements; two rush lights in Skybound and two outfits in Dance Twin. New colours in code, no new artwork |
+| Settings | "Goals and challenges" On/Off. Off: nothing is counted or shown, nothing is deleted. "Forget all players" deletes all of it, the page deletes one player's |
+| Hall and studio | Nothing of a visitor is counted, kept or shown. The studio's owner may switch on "Challenge of the day on the screen" (off at first): one line between the slides of an empty game, the same for everybody, not counted |
+
+**Whose they are.** Everything is kept under the player's id (`progress/who.ts`). Until the profiles are joined it is `guest`. They need two lines: `watch(() => currentPlayer.id, playsNow, { immediate: true })`, and `forgetGoals(id)` when a player is deleted. `wornColour('frame')` is the ring for the player's picture in the launcher.
+
+**The launcher** shows today's cards with `progress/HomeToday.vue` (prop `games`: only the games offered there). It is one `data-row` for the remote.
+
+**A game without goals** works the same, and its best score is kept. To add some, write a `goals.ts` beside `info.ts` with `defineGoals` and name it in `info.ts` (`goals: async () => (await import('./goals')).default`). An id never changes its meaning.
+
+### With accounts, later
+
+Goals stay on the device today. What is kept has the accounts' own shape: one document for every game (`best`, `count`, `set`) and achievements with a time. A test checks that a full one passes the accounts' `clean`, fits the 24,000 bytes, and that no name in it meets a name of the adapters (ours have a dot).
+
+- **No adapter was added.** The locker keeps what other devices brought (`base`) for each game, not for each adapter. A second adapter for the same game would overwrite it, and counts would be added twice. It also swaps the games' storage when the player changes, while goals are already kept by player.
+- **No "game" of its own, either**: the server refuses a game that is not in its catalogue (`unknown_game`).
+- **The safe way in:** in the locker, join `bookOf(id).docs[game]` into that player's document of the same game, with the locker's `me` in place of `here` in the counts, and hand on the achievements with `takeMarks`. The server takes any code of a game it knows. This needs the accounts' own tests and was not done here.
+- The codes `first-win`, `ten-dodges`, `warrior-rank`, `first-robot`, `champion` and `all-robots` mean the same as in the accounts, and a test holds them together. Here they are counted from the rounds played since this was added; the accounts read the games' whole career. So somebody with an old career may reach them there first.
+- Days, weeks, extras in use and the on/off switch stay on the device.
+
+**Open.** All numbers (how many coins, how many minutes) are first guesses, tried by nobody. The Tamil has been read by no Tamil reader. Skybound's own three goals of a run (`missions.ts`) are still there beside these, for what one run brings. Seen on a computer only.
+
 ## Still open
 
 - Older words on the screens of Wall Volley, Six Ball Challenge and Dance Twin, and some of Skybound's party mode, are English only (G13).

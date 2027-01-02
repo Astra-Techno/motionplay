@@ -4,6 +4,7 @@ import {
   CameraHelp,
   PositionGuide,
   exhibition,
+  hasExtra,
   inWords,
   language,
   nothingFocused,
@@ -23,7 +24,7 @@ import {
   runners,
   who,
 } from './mode';
-import { lights, lightsFor } from './missions';
+import { lights, lightsOpen } from './missions';
 import { chooseLight, progressState } from './progress';
 import { fill, words, type SkyWord } from './words';
 // Party screens are the heaviest screen in the game and only party mode
@@ -102,7 +103,9 @@ const goals = computed(() =>
       }))
     : [],
 );
-const openLights = computed(() => (progressState.on ? lightsFor(progressState.data.metres) : []));
+const openLights = computed(() =>
+  progressState.on ? lightsOpen(progressState.data.metres, (x) => hasExtra('skybound', x)) : [],
+);
 function nextLight() {
   const all = openLights.value;
   const at = all.findIndex((l) => l.id === progressState.data.light);

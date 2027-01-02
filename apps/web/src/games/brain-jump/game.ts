@@ -69,6 +69,12 @@ export default defineGame({
       hud.line = key;
       void speaker.say(...(spoken.length ? spoken : [key]));
     };
+    /**
+     * The questions, the hints and the answers are always said: they are the game. The rest follows
+     * the setting for all games ("Moti talks"); its words stand on the screen all the same.
+     */
+    const chatty = (helps = false): boolean =>
+      voiceSettings.talk !== 'off' && (helps || voiceSettings.talk !== 'little');
     const chime = (notes: readonly number[], sound = 'bjBell', volume = 0.5) =>
       notes.forEach((semitones, i) =>
         setTimeout(() => game.playSound(sound, { volume, rate: 2 ** (semitones / 12) }), i * 110),
@@ -185,7 +191,9 @@ export default defineGame({
         case 'ready':
           joy = 1.4;
           chime([0, 4, 7]);
-          say('ready');
+          hud.line = 'ready';
+          if (chatty()) void speaker.say('ready');
+          else speaker.stop();
           break;
         case 'tell':
           hud.question = question;
@@ -290,7 +298,7 @@ export default defineGame({
       yard.petals(aside.x, true);
       game.playSound('win', { volume: 0.55 });
       hud.line = lesson.round.length === perRound ? 'done' : 'done_ten';
-      void speaker.say(hud.line, 'next');
+      void speaker.say(...(chatty() ? [hud.line, 'next'] : [hud.line]));
     });
 
     game.onAnyFrame((ms, player) => {
@@ -300,7 +308,8 @@ export default defineGame({
       if (game.phase !== phase) {
         if (game.phase === 'paused') {
           restHands();
-          void speaker.say('away');
+          if (chatty(true)) void speaker.say('away');
+          else speaker.stop();
         } else if (phase === 'paused') speaker.stop();
         // Back in the round: the question once more.
         if (game.phase === 'playing' && hud.line && lesson.step !== 'practice')
@@ -316,7 +325,7 @@ export default defineGame({
       }
       if (phase === 'ready' || (phase === 'finished' && hud.rested)) {
         // Somebody steps in front of the camera: Moti says hello, once.
-        if (seen && quiet > helloAgain && voiceSettings.talk !== 'off') void speaker.say('hello');
+        if (seen && quiet > helloAgain && chatty()) void speaker.say('hello');
         quiet = seen ? 0 : quiet + dt;
       } else quiet = 0;
 

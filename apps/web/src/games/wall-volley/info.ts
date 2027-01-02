@@ -17,6 +17,7 @@ export default defineInfo({
     keys: ['wallvolley.turns.v1', 'wallvolley.profiles.v1', 'wallvolley.teams.v1', ...bestKeys],
     load: async () => (await import('./players')).default,
   },
+  goals: async () => (await import('./goals')).default,
   suits: ['noJump', 'noSquat', 'seated', 'slower'],
   cover,
   coverSmall,

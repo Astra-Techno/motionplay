@@ -18,6 +18,7 @@ export default defineInfo({
     load: async () => (await import('./players')).default,
   },
   order: 4,
+  goals: async () => (await import('./goals')).default,
   suits: ['noJump', 'noSquat', 'seated', 'slower'],
   cover,
   coverSmall,
