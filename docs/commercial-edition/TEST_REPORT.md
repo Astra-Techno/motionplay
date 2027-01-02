@@ -10,10 +10,10 @@ Counted with the tools themselves (`vitest --reporter=json`, `playwright test --
 
 | Kind | Files | Tests | How to run |
 | --- | --- | --- | --- |
-| Unit and integration tests, TypeScript | @FILES@ | @TESTS@ | `npx vitest run` |
+| Unit and integration tests, TypeScript | 213 | 3,108 | `npx vitest run` |
 | of these, motion-core | 30 | 643 | `packages/motion-core/test/` |
 | of these, against the real pairing server | 3 | 36 | `tests/integration/` |
-| of these, about the documents' links | 1 | @DOCS@ | `tests/unit/docLinks.test.ts` |
+| of these, about the documents' links | 1 | 89 | `tests/unit/docLinks.test.ts` |
 | Browser tests of the app | 32 | 287 | `npx playwright test` |
 | Java tests of the Android app | 20 | 189 | `./gradlew testDebugUnitTest` |
 | Browser tests of accounts, website and dashboard together | 9 | 57 | `npx playwright test -c tests/accounts` |
@@ -26,14 +26,15 @@ One unit test is skipped on purpose: it does not check, it writes the tables of 
 
 | Run | Where | Commit | Result |
 | --- | --- | --- | --- |
-| Unit and integration | this computer, by hand | the state of this report | **@PASSED@ passed, 0 failed, 1 skipped** |
+| Unit and integration | this computer, by hand | `5de317a`, before this report | **3,012 passed, 0 failed, 1 skipped**, in 1 min 48 s |
+| The same, with the tests added for this report | this computer, while another job kept all four cores busy | this branch | 3,101 passed, 1 skipped, **6 ran into the time limit of 5 seconds**. Their five files, run alone afterwards: all passed |
 | Java, those that need no Android | this computer, with a compiler and small stand-ins for Android's classes | the same | **169 of 169 passed** (18 of 20 files) |
 | Java, all | GitHub, "Commercial test app" | `5de317a` | built and passed |
 | Lint, types, unit | GitHub, "Checks" | `5de317a` | passed (3,012 and 1 skipped) |
 | Test app, store build, release without a key is stopped | GitHub, "Commercial test app" | `5de317a` | passed |
 | Browser tests, part 1 of 3 | GitHub, "Checks" | `5de317a` | passed |
-| Browser tests, part 2 of 3 | GitHub, "Checks" | `5de317a` | @P2@ |
-| Browser tests, part 3 of 3 | GitHub, "Checks" | `5de317a` | @P3@ |
+| Browser tests, part 2 of 3 | GitHub, "Checks" | `5de317a` | passed |
+| Browser tests, part 3 of 3 | GitHub, "Checks" | `5de317a` | 94 passed, **1 failed**: the webcam that was pulled out. Repaired since, next line |
 | Webcam pulled out (the test that failed on GitHub) | this computer, 3 times | this branch, after the repair | passed 3 of 3 |
 | Accounts, website and server | GitHub, "Accounts" | `4423a2a` (branch of the accounts) | passed, five databases and PHP versions |
 | Endurance | this computer | see [Performance report](PERFORMANCE_REPORT.md#endurance-r32) | 58 minutes in three runs |
@@ -82,18 +83,18 @@ Operator's phone: `tests/unit/consoleCrypto.test.ts`, `consoleBridge.test.ts`, `
 
 | Fault | Found by | State |
 | --- | --- | --- |
-| A webcam that was pulled out looked alive again for a moment, because a last picture still came from a copy of its track; the message and the pause went away | `camera-errors.spec.ts` failed on GitHub twice, and here each time | Repaired in `input/frameProvider.ts`, with a unit test that fails without it |
+| A webcam that was pulled out looked alive again for a moment, because a last picture still came from a copy of its track; the message and the pause went away | `camera-errors.spec.ts` failed on GitHub three times, and here each time | Repaired in `input/frameProvider.ts`, with a unit test that fails without it |
 | The desk's "Save the game's numbers" could never work on a TV: the desk opens in the game's place, and the numbers went with the game | Reading, for the device checklist | The last game's numbers stay now (`lastDiagnostics`), with a test |
 | At home and in an exhibition nobody was told to keep the floor free | Reading, for part 30 | Two lines while a game opens, in both languages, with a test |
 
 ## Tests that sometimes fail
 
-They fail on GitHub's computers, which are slow, have no graphics card, and draw every picture in software. None of them has been made softer.
+Browser tests fail on GitHub's computers now and then: these are slow, have no graphics card, and draw every picture in software. Long unit tests (whole cricket matches, two players) run into their time limit when the computer does something else at the same time. None of them has been made softer.
 
 | Test | How often | What is known |
 | --- | --- | --- |
-| `hands.spec.ts`, "a raised hand still starts a round, and another game is one hold away" and "on the menu: no camera until it is asked for…" | One of the two in each of two runs on 2 January (commits `8195e27`, `9affc68`) | A made-up hand has to rest on a button for a second of pictures. On a starved computer too few readings come. Whether a slow TV feels the same is a question for the [device checklist](DEVICE_TESTING_CHECKLIST.md#c6-without-touching-anything) |
-| `camera-errors.spec.ts`, "a webcam that is pulled out…" | Twice, in the same two runs | **Was a real fault**, repaired, see above |
+| `hands.spec.ts`, "a raised hand still starts a round, and another game is one hold away" and "on the menu: no camera until it is asked for…" | One of the two in each of two runs on 2 January (commits `8195e27`, `9affc68`); both passed in the next one | A made-up hand has to rest on a button for a second of pictures. On a starved computer too few readings come. Whether a slow TV feels the same is a question for the [device checklist](DEVICE_TESTING_CHECKLIST.md#c6-without-touching-anything) |
+| `camera-errors.spec.ts`, "a webcam that is pulled out…" | In all three runs of 2 January | **Was a real fault**, repaired, see above |
 | `tv-text.spec.ts`, "home and camera choice"; `account.spec.ts`, "on a TV: the question about figures…"; `app.spec.ts`, "menu: every kind of game…" | In runs of the night of 1 to 2 January, before the branches were joined | Did not fail again in the runs after it |
 | `paint-your-world.spec.ts`, "with hands alone" | Once, before | Cause found in test and game, repaired: see [Game improvements](GAME_IMPROVEMENTS.md#paint-your-world-r18) |
 
