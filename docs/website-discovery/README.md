@@ -1,0 +1,15 @@
+# Website discovery: documents
+
+| Question | Document |
+| --- | --- |
+| What was there before | [BASELINE_AUDIT](BASELINE_AUDIT.md) |
+| What was planned, what is done | [IMPLEMENTATION_PLAN](IMPLEMENTATION_PLAN.md), [IMPLEMENTATION_STATUS](IMPLEMENTATION_STATUS.md), [FINAL_COMPLETION_REPORT](FINAL_COMPLETION_REPORT.md), [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) |
+| How pages are found and understood | [TECHNICAL_SEO](TECHNICAL_SEO.md), [STRUCTURED_DATA](STRUCTURED_DATA.md), [CRAWLER_POLICY](CRAWLER_POLICY.md), [MULTILINGUAL_SEO](MULTILINGUAL_SEO.md) |
+| What the texts do | [BRAND_ENTITY](BRAND_ENTITY.md), [AEO_STRATEGY](AEO_STRATEGY.md), [GEO_STRATEGY](GEO_STRATEGY.md), [CONTENT_STRATEGY](CONTENT_STRATEGY.md) |
+| Going online | [DEPLOYMENT_CHECKLIST](DEPLOYMENT_CHECKLIST.md) |
+| The owner's accounts | [SEARCH_CONSOLE_SETUP](SEARCH_CONSOLE_SETUP.md), [BING_WEBMASTER_SETUP](BING_WEBMASTER_SETUP.md), [GA4_GTM_SETUP](GA4_GTM_SETUP.md), [CONVERSION_TRACKING](CONVERSION_TRACKING.md) |
+| The dashboard | [SEO_ADMIN](SEO_ADMIN.md) |
+| What was measured | [SEO_TEST_REPORT](SEO_TEST_REPORT.md), [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md), [ACCESSIBILITY_REPORT](ACCESSIBILITY_REPORT.md) |
+
+This repository is public. KEYWORD_RESEARCH, KEYWORD_PAGE_MAPPING, the 90_DAY_GROWTH_PLAN and the notes on other products are
+therefore written and kept in the owner's project folder, not here. The owner decides whether they come in.
