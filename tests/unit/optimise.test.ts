@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   Pool,
@@ -197,5 +199,22 @@ describe('quantizeGlb', () => {
     const twice = quantizeGlb(once.data) as { data: Buffer; changed: number };
     expect(twice.changed).toBe(0);
     expect(twice.data.length).toBe(once.data.length);
+  });
+});
+
+describe('our models', () => {
+  it('use no part of glTF that the loader leaves out', () => {
+    const files = execFileSync('git', ['ls-files', '*.glb'], { encoding: 'utf8' }).trim();
+    const loader = readFileSync('packages/game-kit/src/stage/loadModel.ts', 'utf8');
+    const loaded = [...loader.matchAll(/Extensions\/(\w+)'/g)].map((m) => m[1]);
+    expect(files).not.toBe('');
+    for (const file of files.split('\n')) {
+      const data = readFileSync(file);
+      const json = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12))) as {
+        extensionsUsed?: string[];
+      };
+      for (const used of json.extensionsUsed ?? [])
+        expect(loaded, `${file}: ${used}`).toContain(used);
+    }
   });
 });

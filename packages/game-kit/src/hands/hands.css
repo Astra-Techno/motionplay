@@ -1,0 +1,230 @@
+/* The cursor and its ring, for somebody two to four metres away. Nothing here takes a click. */
+.hands-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: var(--text, inherit);
+  --gold: #ffd23f;
+  --size: max(56px, 13.4vmin);
+}
+.sink {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 2px;
+  height: 2px;
+  overflow: hidden;
+  opacity: 0.01;
+}
+.cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  will-change: transform;
+  transition: opacity 0.18s;
+}
+.cursor > svg {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  overflow: visible;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.5));
+}
+circle {
+  fill: none;
+}
+.disc {
+  fill: rgb(10 12 32 / 0.72);
+  stroke: #fff;
+  stroke-width: 2.5;
+}
+.track {
+  stroke: rgb(10 12 32 / 0.55);
+  stroke-width: 9;
+}
+.time {
+  stroke: var(--gold);
+  stroke-width: 9;
+  stroke-dashoffset: var(--turn, 252);
+  transform: rotate(-90deg);
+}
+.palm {
+  fill: #fff;
+}
+.cursor[data-hand='left'] .palm {
+  transform: scaleX(-1);
+}
+/* On a button it makes itself small: what is written there stays readable. */
+.cursor > svg {
+  transition: transform 0.16s ease-out;
+}
+.cursor.over > svg {
+  transform: scale(0.78);
+}
+.cursor.over .disc {
+  fill-opacity: 0.18;
+}
+.dot,
+.cursor.over .palm {
+  opacity: 0;
+}
+.cursor.over .dot {
+  opacity: 1;
+  fill: #fff;
+  stroke: #0a0c20;
+  stroke-width: 3;
+}
+.cursor.pressed > svg:first-child {
+  animation: pressed 0.38s ease-out;
+}
+@keyframes pressed {
+  35% {
+    transform: scale(0.45);
+  }
+}
+/* The same time once more along the button's lower edge, for whoever looks there. */
+.frame::before,
+.frame::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: max(6px, 1.5vmin);
+  background: #0a0c20;
+}
+.frame::after {
+  height: max(4px, 1.1vmin);
+  background: var(--gold);
+  transform: scaleX(var(--done, 0));
+  transform-origin: 0 50%;
+}
+/* Around the button that is meant, white on dark, so that it shows on any picture. */
+.frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.12s;
+  box-shadow:
+    0 0 0 4px #0a0c20,
+    0 0 0 9px #fff,
+    0 0 0 12px #0a0c20;
+}
+.arrow {
+  position: absolute;
+  width: calc(var(--size) * 0.5);
+  height: calc(var(--size) * 0.5);
+  margin: calc(var(--size) / -4);
+  border-radius: 50%;
+  background: var(--gold);
+  transform: translateX(calc(var(--size) * 0.72));
+}
+.arrow svg {
+  width: 100%;
+  fill: none;
+  stroke: #1c0b3d;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* On the inner side of the cursor: the edge itself has no room. */
+.arrow[data-edge='right'] {
+  transform: translateX(calc(var(--size) * -0.72));
+}
+.arrow[data-edge='left'] svg {
+  transform: scaleX(-1);
+}
+.arrow[data-edge='down'] {
+  transform: translateY(calc(var(--size) * -0.72));
+}
+.arrow[data-edge='down'] svg {
+  transform: rotate(90deg);
+}
+.arrow[data-edge='up'] {
+  transform: translateY(calc(var(--size) * 0.72));
+}
+.arrow[data-edge='up'] svg {
+  transform: rotate(-90deg);
+}
+.told {
+  position: absolute;
+  left: 50%;
+  bottom: 1.4vh;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  width: max-content;
+  max-width: 80vw;
+  margin: 0;
+  padding: 0.3em 0.9em 0.26em;
+  font-size: max(0.9rem, 2.6vmin);
+  font-weight: 700;
+  color: #fff;
+  background: rgb(10 12 32 / 0.78);
+  border-radius: 999px;
+  transform: translateX(-50%);
+}
+.told i {
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  background: #3ddc84;
+}
+.ask {
+  position: absolute;
+  left: 50%;
+  /* Below the buttons it speaks of. */
+  bottom: 5vh;
+  width: max-content;
+  max-width: 86vw;
+  margin: 0;
+  padding: 0.45em 1.1em 0.4em;
+  font-size: max(1.3rem, 4.4vmin);
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  color: #1c0b3d;
+  background: var(--gold);
+  border-radius: 0.8em;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.45);
+  transform: translateX(-50%);
+}
+.pausing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+.pausing svg {
+  width: 30vmin;
+  height: 30vmin;
+}
+.pausing .bars {
+  stroke: #fff;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.pausing p {
+  margin: 0;
+  padding: 0.35em 1em 0.3em;
+  font-size: max(1.2rem, 4vmin);
+  font-weight: 700;
+  color: #fff;
+  background: rgb(10 12 32 / 0.8);
+  border-radius: 999px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cursor,
+  .frame,
+  .cursor > svg {
+    transition: none;
+  }
+}

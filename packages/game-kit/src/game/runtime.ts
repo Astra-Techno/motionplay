@@ -1,6 +1,7 @@
 /** Runs one game: rounds, score and callbacks. No DOM, Vue or Babylon; time comes in as durations. */
 import { GameSession, type BodyEvent, type BodyState, type SessionView } from '@mp/motion-core';
-import type { GameDefinition, PanelRow, RoundLevel } from './types';
+import type { RoundReport, RoundResult } from './report';
+import type { GameDefinition, PanelRow, PlayerChange, RoundLevel } from './types';
 
 const MAX_FRAME_MS = 100;
 /** A start button pressed before the camera has the player counts this long. */
@@ -55,6 +56,8 @@ export class GameRuntime {
   private readonly anyFrames: FrameCallback[] = [];
   private readonly moves: MoveCallback[] = [];
   private readonly anyMoves: MoveCallback[] = [];
+  private readonly changes: ((change: PlayerChange) => void)[] = [];
+  private playerId: string | null = null;
   private readonly reported = new Set<unknown>();
 
   constructor(
@@ -67,10 +70,13 @@ export class GameRuntime {
       autoResumeMs?: number;
       /** No 3-2-1 before play and after a pause. */
       calm?: boolean;
+      /** Told once for every round that was played, see `report`. */
+      onReport?: (report: Omit<RoundReport, 'game'>) => void;
     } = {},
   ) {
     this.random = seededRandom(options.seed ?? 1);
     this.onError = options.onError ?? ((e) => console.error('[game]', e));
+    this.onReport = options.onReport ?? (() => undefined);
     const s = definition.roundSeconds;
     this.session = new GameSession({
       roundMs: s === undefined ? Infinity : s * 1000,
@@ -80,6 +86,10 @@ export class GameRuntime {
     });
   }
   private readonly onError: (error: unknown) => void;
+  private readonly onReport: (report: Omit<RoundReport, 'game'>) => void;
+  /** Time really played in this round, and whether the game has told what it came to. */
+  private playedMs = 0;
+  private told = true;
 
   get score(): number {
     return this.points;
@@ -111,6 +121,7 @@ export class GameRuntime {
   onAnyFrame = (cb: FrameCallback): void => void this.anyFrames.push(cb);
   onMove = (cb: MoveCallback): void => void this.moves.push(cb);
   onAnyMove = (cb: MoveCallback): void => void this.anyMoves.push(cb);
+  onPlayerChange = (cb: (change: PlayerChange) => void): void => void this.changes.push(cb);
 
   addScore = (points: number): void => {
     if (this.getView().phase === 'playing') this.points += points;
@@ -121,6 +132,18 @@ export class GameRuntime {
     this.text = text;
     this.textMs = ms;
   };
+  /** What the round came to. Only the first call of a round counts. */
+  report = (result: RoundResult): void => {
+    if (this.told) return;
+    this.told = true;
+    this.onReport({ ...result, seconds: result.seconds ?? this.playedMs / 1000 });
+  };
+  /** The round is taken away while it runs: nobody asks the game any more, so the kit tells it. */
+  leave(): void {
+    if (this.playedMs > 0)
+      this.report({ mode: '', level: 'normal', ended: 'left', score: this.points, stats: {} });
+    this.told = true;
+  }
   setLevel = (level: RoundLevel | null): void => {
     this.hard = level;
   };
@@ -129,7 +152,7 @@ export class GameRuntime {
     this.marked = highlight;
   };
 
-  /** Every rendered frame. */
+  /** Every rendered frame. `protectTracking`: see `GameSession.update`. */
   tick(body: BodyState, dtMs: number, protectTracking = false): SessionView {
     this.body = body;
     const before = this.getView();
@@ -140,11 +163,17 @@ export class GameRuntime {
     this.textMs -= dt;
     if (this.textMs <= 0 || now.phase !== 'playing') this.text = '';
     if (now.round !== before.round) {
+      this.leave();
       this.points = 0;
+      this.playedMs = 0;
+      this.told = false;
       this.hard = null;
       this.run(this.starts);
     }
-    if (now.phase === 'playing' && !protectTracking) this.run(this.frames, dt, body);
+    if (now.phase === 'playing' && !protectTracking) {
+      this.playedMs += Math.max(0, dtMs);
+      this.run(this.frames, dt, body);
+    }
     this.run(this.anyFrames, protectTracking ? 0 : dt, body);
     const after = this.getView();
     if (after.phase === 'finished' && !this.ended) this.run(this.ends);
@@ -155,6 +184,14 @@ export class GameRuntime {
   private startWaitsMs = 0;
   requestStart(): void {
     if (this.getView().phase !== 'playing') this.startWaitsMs = START_WAITS_MS;
+  }
+
+  /** Who the camera follows now; the game hears of it when it is somebody else. */
+  setPlayer(id: string | null | undefined): void {
+    if (!id || id === this.playerId) return;
+    const previous = this.playerId;
+    this.playerId = id;
+    this.run(this.changes, { id, previous });
   }
 
   /** Stops a running round until the player comes back to it. */
@@ -170,6 +207,8 @@ export class GameRuntime {
 
   /** Back to the start screen; the next round starts fresh. */
   reset(): void {
+    this.leave();
+    this.playedMs = 0;
     this.session.reset();
     this.startWaitsMs = 0;
     this.points = 0;

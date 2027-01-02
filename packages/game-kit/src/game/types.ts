@@ -1,11 +1,24 @@
 /** What a game is, and what the kit gives it. Games need nothing else. */
 import type { Scene } from '@babylonjs/core/scene';
-import type { BodyEvent, BodySide, BodyState, SessionPhase } from '@mp/motion-core';
+import type {
+  BodyEvent,
+  BodySide,
+  BodyState,
+  CalibrationReport,
+  SessionPhase,
+} from '@mp/motion-core';
 import type { Stage } from '../stage/createStage';
 import type { Studio } from '../studio/studio';
+import type { PlayerRecordsInfo } from '../store/players';
+import type { PlayLevel, PlayStyle } from '../player/style';
+import type { GameGoals } from '../progress/types';
 import type { Band } from './band';
+import type { RoundResult } from './report';
 
 export type GameCategory = 'gaming' | 'learning' | 'entertainment' | 'relaxation';
+/** The menu's shelves that a game can stand on (`game/shelves.ts`). */
+export type ShelfId =
+  'quick' | 'sports' | 'adventure' | 'learning' | 'dance' | 'creativity' | 'relaxation' | 'family';
 
 /** Shown in the menu. Kept apart from the game code, so the menu loads no game. */
 export interface GameInfo {
@@ -46,6 +59,11 @@ export interface GameInfo {
    */
   readonly handMenu?: boolean;
   /**
+   * False: arms crossed in front of the chest and held do not open the pause menu in this game,
+   * because its players may stand like that on purpose (see docs/commercial-edition/GESTURE_NAVIGATION.md).
+   */
+  readonly pauseSign?: boolean;
+  /**
    * The game makes its whole picture itself, with GLSL programs: it runs on WebGL2 everywhere, and
    * the kit adds no bloom, glow or colour pass on top. The same colours on every tier.
    */
@@ -53,8 +71,15 @@ export interface GameInfo {
   /** Start in the centre and protect a live round during a short occlusion. */
   readonly protectPlayer?: boolean;
   readonly title: string;
-  /** The menu's shelf for it (default gaming). */
+  /**
+   * What else people call it, in any language and spelling, for "Moti, open …". The title counts
+   * anyway; write the Tamil name, and the title as a Tamil speaker would write it.
+   */
+  readonly calledAlso?: readonly string[];
+  /** What kind of game it is (default gaming). Without `shelves` it also picks the menu's shelf. */
   readonly category?: GameCategory;
+  /** Every shelf of the menu it stands on. `quick`: a first round is over within a few minutes. */
+  readonly shelves?: readonly ShelfId[];
   /** One short line: how to play. */
   readonly description: string;
   /** The same in Tamil: the menu shows it on a device whose language is Tamil. */
@@ -65,6 +90,25 @@ export interface GameInfo {
   readonly cover?: string;
   /** The same picture, 640 x 360, for the menu card. */
   readonly coverSmall?: string;
+  /** A few silent seconds of the real game, for the menu. Only a true recording; most have none. */
+  readonly clip?: string;
+  /**
+   * What this game keeps about players, if anything: names, photos, limits, scores. Needed so that
+   * "Forget all players" and the clean-up of old evenings reach it (see `store/players.ts`).
+   */
+  readonly players?: PlayerRecordsInfo;
+  /** The shared words for how hard, as far as this game knows them (see `game.style`). */
+  readonly levels?: readonly PlayLevel[];
+  /**
+   * What it can do without and still be the whole game: no jump, no squat, on a chair, at a calmer
+   * pace. A studio leaves a game out for a visitor whose wish is not on this list.
+   */
+  readonly suits?: readonly ('noJump' | 'noSquat' | 'seated' | 'slower')[];
+  /**
+   * What a player can reach in it: a folder's `goals.ts`. A game without one works the same; only
+   * personal bests are kept for it.
+   */
+  readonly goals?: () => Promise<GameGoals>;
   /** The menu opens with this game. */
   readonly featured?: boolean;
 }
@@ -115,6 +159,13 @@ export interface PanelRow {
   readonly value: string | number;
 }
 
+/** Another person plays from now on. Ids are made up for this session, like "p2". */
+export interface PlayerChange {
+  readonly id: string;
+  /** Who played before; null for the first player the camera found. */
+  readonly previous: string | null;
+}
+
 export interface Game {
   readonly cameraControls?: boolean;
   /** Babylon.js scene: 16 x 9 units, origin in the middle, +y up. */
@@ -135,8 +186,18 @@ export interface Game {
     readonly readingsPerSecond: number;
     readonly modelMs: number;
   } | null;
-  /** The player right now; all values 0 / false while nobody is seen. */
+  /**
+   * The player right now; all values 0 / false while nobody is seen. `player.seated`: they sit, so
+   * nothing may need a jump, a squat or a step from them (a raised hand, arms and leaning work).
+   * `player.drawn` has the joints for drawing hands or a figure, `player.joints` those for scoring.
+   */
   readonly player: BodyState;
+  /**
+   * What the camera makes of the player (see `calibrationReport.ts` in motion-core): how far they
+   * move with ease, how much room the camera's picture leaves them, whether they sit. Null before the
+   * camera runs and with the keyboard. The usual moves fit themselves to the player already.
+   */
+  readonly calibration?: CalibrationReport | null;
   /** A new round begins (at 3-2-1): put everything back to the start. */
   onRoundStart(callback: () => void): void;
   /** Every frame while playing, never while paused. `dtMs` is at most 100. */
@@ -144,12 +205,28 @@ export interface Game {
   /** Every move while playing: dodge, jump, duck, punch, kick. */
   onMove(callback: (move: BodyEvent) => void): void;
   onRoundEnd(callback: () => void): void;
+  /**
+   * The camera follows somebody new: never during a round, and not when the same player comes back.
+   * For what belongs to one person, like their best score or how hard it is for them.
+   */
+  onPlayerChange(callback: (change: PlayerChange) => void): void;
   /** Every move and every frame, also between rounds: for effects only, never for scoring. */
   onAnyMove(callback: (move: BodyEvent) => void): void;
   onAnyFrame(callback: (dtMs: number, player: BodyState) => void): void;
   addScore(points: number): void;
   /** Games with `batting`: the hand the player bats with; null lets their stance decide. */
   setBattingSide(side: BodySide | null): void;
+  /**
+   * How they want to play: how hard, and what their body should not have to do. Reactive. Read it
+   * when a round starts; each game maps the words to its own numbers, and scores of different
+   * levels never share a best list.
+   */
+  readonly style: Readonly<PlayStyle>;
+  /**
+   * What the round came to, once, when it is over (in `onRoundEnd`). Numbers only, nothing about
+   * who played. A round that is taken away while it runs is reported by the kit as `left`.
+   */
+  report(result: RoundResult): void;
   /** Ends the round now; also ends a paused round (for example when the player walked away). */
   finish(): void;
   /**

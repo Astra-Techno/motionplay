@@ -1,10 +1,13 @@
 /**
  * Party mode's greeting for a new player in the box: the game asks their name out loud, listens
- * once and shows what it heard, then takes a photo after a "Smile! 3-2-1". Quick and forgiving:
- * a missed name keeps "Player N" (fixed with the remote), and raising a hand at any point starts
- * the round. Pure apart from the injected voice, camera and clock.
+ * once and shows what it heard. Where the organiser wants photos it then asks for one: a raised hand
+ * is the yes, and only then comes "Smile! 3-2-1". No hand means no photo. Quick and forgiving: a
+ * missed name keeps "Player N" (fixed with the remote), and raising a hand starts the round, except
+ * while it answers the question about the photo. Pure apart from the injected voice, camera and clock.
  */
+import { inWords } from '@mp/game-kit';
 import { nameFromSpeech } from './party';
+import { fill, words } from './words';
 
 export interface VoiceLike {
   canListen(): boolean;
@@ -13,7 +16,8 @@ export interface VoiceLike {
   cancel(): void;
 }
 
-export type GreetStep = 'idle' | 'asking' | 'listening' | 'heard' | 'missed' | 'smile' | 'done';
+export type GreetStep =
+  'idle' | 'asking' | 'listening' | 'heard' | 'missed' | 'ask' | 'smile' | 'done';
 
 export interface GreetState {
   step: GreetStep;
@@ -30,6 +34,8 @@ export interface GreetHooks {
   wantPhoto(): boolean;
   setName(name: string): void;
   setPhoto(data: string): void;
+  /** The player's own yes: resolves true as soon as they raise a hand, false when they do not. */
+  photoYes(): Promise<boolean>;
   takePhoto(): Promise<string | null>;
   wait(ms: number): Promise<void>;
 }
@@ -56,7 +62,7 @@ export class Greeter {
     const { state, voice, hooks } = this;
     if (hooks.wantName() && voice.canListen()) {
       state.step = 'asking';
-      await voice.say("What's your name?");
+      await voice.say(inWords(words.askName));
       if (!live()) return;
       state.step = 'listening';
       const name = nameFromSpeech(await voice.listen({ ms: listenMs }));
@@ -65,7 +71,7 @@ export class Greeter {
         hooks.setName(name);
         state.heard = name;
         state.step = 'heard';
-        await voice.say(`Hi ${name}!`);
+        await voice.say(fill(inWords(words.hello), name));
       } else {
         state.step = 'missed';
         await hooks.wait(2200);
@@ -73,8 +79,16 @@ export class Greeter {
       if (!live()) return;
     }
     if (hooks.wantPhoto()) {
+      state.step = 'ask';
+      void voice.say(inWords(words.askPhoto));
+      const yes = await hooks.photoYes();
+      if (!live()) return;
+      if (!yes) {
+        state.step = 'done';
+        return;
+      }
       state.step = 'smile';
-      void voice.say('Smile!');
+      void voice.say(inWords(words.smile));
       for (let n = 3; n > 0; n--) {
         state.count = n;
         await hooks.wait(800);

@@ -193,7 +193,8 @@ final class CameraPanel extends FrameLayout {
             case DENIED:
                 color = 0xFFC62828;
                 title = "CAMERA OFF";
-                help = "MoveNWow is not allowed to use the camera. Tap Allow camera.";
+                help = BuildConfig.PRODUCT_NAME
+                        + " is not allowed to use the camera. Tap Allow camera.";
                 retry = "Allow camera";
                 break;
             case NO_PICTURE:
@@ -220,19 +221,22 @@ final class CameraPanel extends FrameLayout {
     }
 
     /** The TV link. detailText: camera, model and speed, only while connected. */
-    void showLink(String text, String detailText, boolean searching) {
+    void showLink(String text, String detailText, boolean choosing) {
         put(link, text, YELLOW);
         put(detail, detailText, Color.WHITE);
-        setShown(tip, !searching);
-        setShown(find, searching && tvs.getChildCount() < 2); // a list to pick from needs the room
-        setShown(tvs, searching);
+        setShown(tip, !choosing);
+        setShown(find, choosing && tvs.getChildCount() < 2); // a list to pick from needs the room
+        setShown(tvs, choosing);
     }
 
     void showTvs(List<TvCameraSender.Tv> list, Actions actions) {
         tvs.removeAllViews();
         if (list == null) return;
         for (TvCameraSender.Tv tv : list) {
-            tvs.addView(button("Use with " + (tv.name.isEmpty() ? tv.host : tv.name),
+            boolean twice = false;
+            for (TvCameraSender.Tv other : list) twice |= other != tv && other.name.equals(tv.name);
+            tvs.addView(button(SenderWords.button(tv.name, tv.host, twice,
+                            !tv.paired && !(BuildConfig.LINK_V1 && tv.open)),
                     v -> actions.useTv(tv)));
         }
     }

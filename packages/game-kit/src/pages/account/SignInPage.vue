@@ -27,7 +27,7 @@ import type { Fields } from '../../account/keys';
 import { vFitScreen } from '../../composables/fitScreen';
 
 const page = useAccountPage(false);
-const { account, state, native, install, tv, router, remote, lang, t } = page;
+const { account, state, native, install, tv, router, remote, lang, setLang, t } = page;
 const route = useRoute();
 const now = useSeconds();
 
@@ -41,7 +41,7 @@ const flow = createSignIn(s, {
   request: (email, link) =>
     account.ask('POST', '/auth/email/request', {
       email,
-      lang: state.lang,
+      lang: lang.value,
       ...(link ? { link } : {}),
     }),
   verify: (challenge, code) =>
@@ -80,7 +80,7 @@ async function google(): Promise<void> {
   s.trouble = '';
   if (!native) {
     const back = `${location.origin}/account/sign-in`;
-    const q = new URLSearchParams({ return: back, install, lang: state.lang });
+    const q = new URLSearchParams({ return: back, install, lang: lang.value });
     location.assign(`${accountConfig.api}/auth/google/web?${q}`);
     return;
   }
@@ -268,7 +268,7 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
           lang="en"
           :aria-pressed="lang === 'en'"
           data-testid="lang-en"
-          @click="account.setLang('en')"
+          @click="setLang('en')"
         >
           English
         </button>
@@ -278,7 +278,7 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
           lang="ta"
           :aria-pressed="lang === 'ta'"
           data-testid="lang-ta"
-          @click="account.setLang('ta')"
+          @click="setLang('ta')"
         >
           தமிழ்
         </button>

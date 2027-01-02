@@ -31,6 +31,8 @@ export const studio = reactive({
   url: '',
   saving: false,
   saved: '',
+  /** Nobody is there: seconds until the clip is deleted, once that is near. */
+  goesIn: null as number | null,
 });
 export type StudioView = typeof studio;
 
@@ -84,6 +86,25 @@ export class Take {
   }
 }
 
+/** Nobody in the picture and no key for this long: the clip goes, and the studio closes (s). */
+export const forgetAfter = 60;
+/** The screen counts the last seconds of it. */
+const warnFor = 30;
+
+/** Nobody's face may stay on the screen for the next person to see, or to save. Pure. */
+export class Alone {
+  private time = 0;
+  /** Seconds left while that is worth saying, else null. 0: it goes now. */
+  advance(dt: number, here: boolean): number | null {
+    this.time = here ? 0 : this.time + dt;
+    const left = Math.max(0, Math.ceil(forgetAfter - this.time));
+    return left <= warnFor ? left : null;
+  }
+  reset(): void {
+    this.time = 0;
+  }
+}
+
 /** The clip on the screen, and its address in this page, which must be given back. */
 export class Shelf {
   clip: Clip | null = null;
@@ -100,6 +121,7 @@ export class Shelf {
     if (studio.url) this.forget(studio.url);
     studio.url = studio.saved = '';
     studio.saving = false;
+    studio.goesIn = null;
     this.clip = null;
   }
 }

@@ -38,6 +38,10 @@ export interface BodyConfig {
   readonly punchQuickGain: number;
   /** Gain of a short punch, which stops and turns back before the arm is nearly straight. */
   readonly punchShortGain: number;
+  /** And it came at least this fast, per second: reaching for something is not a punch. */
+  readonly punchMinPace: number;
+  /** A camera with few readings: three of them within this time show a punch too, ms. */
+  readonly quickSlowMs: number;
   /** The arm must fold back this much after a punch before the next one. */
   readonly punchRearm: number;
   /** A punch ends no lower than this far below the shoulder (arms dropping are not punches). */
@@ -99,11 +103,16 @@ export interface BodyConfig {
   /** The hand left the top of the picture: the elbow this far above the shoulder counts instead. */
   readonly raiseElbow: number;
   readonly smoothing: OneEuroConfig;
+  /** Joints for drawing look ahead at most this long (never more than `MAX_DRAW_AHEAD_MS`); 0: off. */
+  readonly drawAheadMs: number;
   /** Logical pixels per body unit, and where the standing hips are drawn. */
   readonly pxPerUnit: number;
   readonly hipX: number;
   readonly hipY: number;
 }
+
+/** However late the readings are, drawn joints look ahead no longer than this. */
+export const MAX_DRAW_AHEAD_MS = 60;
 
 /** First values from body proportions and synthetic tests; retune after the first real-player test. */
 export const defaultBodyConfig: BodyConfig = Object.freeze({
@@ -129,6 +138,8 @@ export const defaultBodyConfig: BodyConfig = Object.freeze({
   punchFolded: 0.76,
   punchQuickGain: 0.15,
   punchShortGain: 0.15,
+  punchMinPace: 1,
+  quickSlowMs: 340,
   punchRearm: 0.08,
   punchMaxBelowShoulder: 0.55,
   jabElbowRise: 0.12,
@@ -165,6 +176,7 @@ export const defaultBodyConfig: BodyConfig = Object.freeze({
   raiseExit: 0.15,
   raiseElbow: 0.2,
   smoothing: { minCutoffHz: 1.5, beta: 3, dCutoffHz: 1 },
+  drawAheadMs: 45,
   pxPerUnit: 165,
   hipX: 640,
   hipY: 410,

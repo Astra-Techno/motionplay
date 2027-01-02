@@ -2,6 +2,8 @@
  * What a recorded clip is made of: the file format this browser can write, the size this device can
  * manage, and what stands where in the picture. Pure, so that it can be tested without a recorder.
  */
+import { BRAND } from '../brand';
+
 export interface ClipFormat {
   readonly mime: string;
   readonly extension: 'mp4' | 'webm';
@@ -76,5 +78,5 @@ export function clipName(label: string, at: Date, format: ClipFormat): string {
   const two = (n: number) => String(n).padStart(2, '0');
   const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
   const safe = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  return `movenwow-${safe}-${day}-${two(at.getHours())}${two(at.getMinutes())}.${format.extension}`;
+  return `${BRAND.file}-${safe}-${day}-${two(at.getHours())}${two(at.getMinutes())}.${format.extension}`;
 }

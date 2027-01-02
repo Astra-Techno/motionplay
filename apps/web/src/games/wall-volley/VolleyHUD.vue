@@ -1,8 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { CameraHelp, exhibition, nameLength, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import {
+  CameraHelp,
+  PLAY_LEVELS,
+  exhibition,
+  inWords,
+  nameLength,
+  useRemoteRows,
+  vFitScreen,
+} from '@mp/game-kit';
 import { actions, hud } from './hud';
+import { play, secondsOf, ways } from './play';
 import { settings, type VoiceChoice } from './settings';
+import { words } from './words';
 import { lessons } from './practice';
 import { checkSteps } from './bodyCheck';
 import {
@@ -68,7 +78,7 @@ const moves = computed(() => [
 ]);
 
 const clock = computed(() => {
-  const s = Math.max(0, hud.left);
+  const s = Math.max(0, hud.left ?? 0);
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 });
 
@@ -118,6 +128,14 @@ const comboPop = computed(() => [...hud.pops].reverse().find((p) => p.kind === '
 
 const stars = computed(() =>
   hud.bestRally >= 20 ? 3 : hud.bestRally >= 10 ? 2 : hud.bestRally >= 3 ? 1 : 0,
+);
+/** What a short challenge or a practice came to. */
+const sum = computed(() =>
+  hud.way === 'rally'
+    ? ''
+    : inWords(hud.way === 'free' ? words.practised : words.quickDone)
+        .replace('{n}', String(hud.hits))
+        .replace('{s}', String(secondsOf[hud.way])),
 );
 const headline = computed(() =>
   last.value
@@ -184,6 +202,14 @@ const checking = computed(() => {
       return null;
   }
 });
+
+/** A practice without an end: one button ends it. */
+const freePlay = computed(
+  () => playing.value && hud.way === 'free' && !teaching.value && !dancing.value,
+);
+const after = <T,>(list: readonly T[], now: T): T => list[(list.indexOf(now) + 1) % list.length]!;
+const nextWay = () => (play.way = after(ways, play.way));
+const nextLevel = () => (play.level = after(PLAY_LEVELS, play.level));
 
 // ---- Choices on the title screen; each button steps to its next value.
 const voiceNames: Readonly<Record<VoiceChoice, string>> = {
@@ -274,7 +300,9 @@ const nameNote = computed(() => {
       return '';
   }
 });
-const last = computed(() => (settings.turns && hud.team === null ? turnState.last : null));
+const last = computed(() =>
+  settings.turns && hud.team === null && hud.way === 'rally' ? turnState.last : null,
+);
 /** A player's shirt as a small badge: its colours and number. */
 const shirtStyle = (wear: Wear) => {
   const s = shirts[wear.shirt]!;
@@ -290,11 +318,14 @@ function again(name: string) {
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, {
   // In a round the arrows play the game; only camera practice and the dance have a button.
-  active: () => title.value || over.value || ((teaching.value || dancing.value) && body.value),
+  active: () =>
+    title.value ||
+    over.value ||
+    ((teaching.value || dancing.value || freePlay.value) && body.value),
   enterPresses: () => body.value,
 });
 watch(
-  [title, over, () => (teaching.value || dancing.value) && body.value],
+  [title, over, () => (teaching.value || dancing.value || freePlay.value) && body.value],
   ([t, o, p]) => {
     typing.value = false;
     if (t || o || p) remote.focusPrimary();
@@ -446,6 +477,24 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <small>Music</small>{{ musicName }}
           </button>
         </div>
+        <div class="chips options" data-row role="group" aria-label="How to play">
+          <button type="button" class="chip" data-testid="wv-way" @click="nextWay">
+            <small>{{ inWords(words.game) }}</small>{{ inWords(words[play.way]) }}
+          </button>
+          <button type="button" class="chip" data-testid="wv-level" @click="nextLevel">
+            <small>{{ inWords(words.level) }}</small>{{ inWords(words[play.level]) }}
+          </button>
+          <button
+            type="button"
+            class="chip"
+            data-testid="wv-arms"
+            @click="play.gentle = !play.gentle"
+          >
+            <small>{{ inWords(words.arms) }}</small>{{
+              inWords(play.gentle ? words.gentle : words.usual)
+            }}
+          </button>
+        </div>
         <p v-if="voiceNote" class="note" data-testid="wv-voice-note">{{ voiceNote }}</p>
       </section>
     </div>
@@ -475,6 +524,9 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             >{{
               hud.newBest ? ' · New best rally!' : hud.danceStar ? ' · Dance star!' : ''
             }}</template
+          >
+          <template v-else-if="sum"
+            ><b data-testid="wv-sum">{{ sum }}</b> · {{ inWords(words[play.level]) }}</template
           >
           <template v-else><b>Endless Rally</b> · Training Arena</template>
         </p>
@@ -641,6 +693,21 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
       </div>
     </div>
 
+    <p v-if="playing && hud.arms" class="arms panel" role="status" data-testid="wv-arms-hint">
+      {{ inWords(words[hud.arms]) }}
+    </p>
+    <div v-if="freePlay" class="skip" data-row>
+      <button
+        type="button"
+        class="chip"
+        data-primary
+        data-testid="wv-stop"
+        @click="actions.stopFree()"
+      >
+        {{ inWords(words.stop) }}
+      </button>
+    </div>
+
     <template v-if="teaching">
       <div
         v-if="lesson"
@@ -716,7 +783,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
           ><b>{{ hud.player }}</b>
         </div>
       </div>
-      <div v-if="!teaching" class="time">
+      <div v-if="!teaching && hud.left !== null" class="time">
         <div class="panel clock" :class="{ low: hud.left <= 10 }">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="13" r="8.5" />
@@ -735,7 +802,7 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
             <span>Best</span><b>{{ hud.best }}</b>
           </div>
         </div>
-        <div class="lives" :aria-label="hud.lives + ' lives'">
+        <div v-if="hud.way === 'rally'" class="lives" :aria-label="hud.lives + ' lives'">
           <i v-for="i in 3" :key="i" :class="{ lost: i > hud.lives }"></i>
         </div>
       </div>
@@ -817,8 +884,6 @@ const fmt = (n: number) => n.toLocaleString('en-IN');
   background: #0a1438dd;
   border: 2px solid #78b4ff59;
   color: #dbe8ff;
-  top: auto;
-  bottom: 14vh;
 }
 </style>
 
@@ -912,6 +977,18 @@ h1 span {
 }
 .mode b {
   color: var(--green);
+}
+/* Over the court, under the clock: a reminder, never an alarm. */
+.arms {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: calc(1 * var(--u)) calc(2.4 * var(--u));
+  font-size: calc(2.6 * var(--u));
+  font-weight: 800;
+  white-space: nowrap;
 }
 .chips {
   display: flex;
@@ -1237,7 +1314,8 @@ h1 span {
 }
 .skip {
   position: absolute;
-  right: calc(2.2 * var(--u));
+  /* Beside the kit's own menu button, never under it. */
+  right: calc(4 * var(--u) + 64px);
   bottom: calc(2.2 * var(--u));
 }
 .score-box .who .shirt {

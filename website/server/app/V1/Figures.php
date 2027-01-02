@@ -31,6 +31,14 @@ final class Figures
         'sessions' => ['Rounds started', 'Rounds that began on devices that agreed to figures, of customers, guests and children together.'],
         'duration' => ['Average length of a round', 'All seconds of rounds that ended, divided by their number. Only rounds whose length was sent.'],
         'completion' => ['Played to the end', 'Of the rounds that ended, how many were played to their end and not left before. A round that was cut off, by the power for example, is in neither.'],
+        'median' => ['Usual length of a round', 'Half of the rounds that ended were shorter, half were longer: a few very long ones do not move it. Known only as long as single events are kept.'],
+        'again' => ['Played again at once', 'Of the rounds that began, how many were a second or later one on the same visit to the game.'],
+        'exits' => ['Why a round was left', 'What the app saw when a round ended before its end: somebody left the game, started again, was not seen any more, or the camera was gone.'],
+        'hard' => ['How hard', 'Rounds started, by the level that was chosen. Games without levels are not in it.'],
+        'appTime' => ['Time in the app', 'Seconds in which the app was in front and somebody used it or a round ran, added up. A screen that only stands there does not count.'],
+        'visits' => ['Visits', 'From opening the app to closing it, or to half an hour in which nothing happened.'],
+        'voice' => ['Voice control', 'How often somebody spoke to Moti, and what came of it. Only which command it was is kept, never what was said.'],
+        'voiceTime' => ['Time to do it', 'From what was heard to the command being done, on average.'],
         'games' => ['Most played games', 'Rounds started in each game.'],
         'returning' => ['Came back', 'Of the customers who were active in the chosen time, how many were active on a day after their very first one.'],
         'returningGuests' => ['Guests that came back', 'The same for guest installations.'],
@@ -313,6 +321,90 @@ final class Figures
         ];
     }
 
+    /** In seconds. From single events, so only for a time of which all are still there. */
+    public static function median(string $from, string $to): ?int
+    {
+        if ($from < Settings::today(-Usage::rawDays())) {
+            return null;
+        }
+        $length = "CAST(JSON_UNQUOTE(JSON_EXTRACT(data, '$.seconds')) AS UNSIGNED)";
+        $rows = Db::rows(
+            "SELECT $length AS s, COUNT(*) AS n FROM usage_events
+             WHERE day BETWEEN ? AND ? AND kind IN ('game_completed', 'game_left') AND JSON_EXTRACT(data, '$.seconds') IS NOT NULL GROUP BY s ORDER BY s",
+            [$from, $to],
+        );
+        $half = array_sum(array_column($rows, 'n')) / 2;
+        foreach ($rows as $r) {
+            if (($half -= $r['n']) <= 0) {
+                return (int) $r['s'];
+            }
+        }
+        return null;
+    }
+
+    /** @return array{again:int,of:int}|null */
+    public static function again(string $from, string $to): ?array
+    {
+        $of = self::total('started', $from, $to);
+        return $of === 0 ? null : ['again' => self::total('again', $from, $to), 'of' => $of];
+    }
+
+    /** @return array<string,int>|null */
+    public static function exits(string $from, string $to): ?array
+    {
+        return self::byPart('exit', $from, $to) ?: null;
+    }
+
+    /** @return array<string,int>|null */
+    public static function hard(string $from, string $to): ?array
+    {
+        return array_diff_key(self::byPart('hard', $from, $to), ['none' => 1]) ?: null;
+    }
+
+    public static function visits(string $from, string $to): ?int
+    {
+        return self::total('app_time', $from, $to) ?: null;
+    }
+
+    /** In seconds. */
+    public static function appTime(string $from, string $to): ?int
+    {
+        return self::visits($from, $to) === null ? null : self::total('app_seconds', $from, $to);
+    }
+
+    /** @return array{of:int,done:int,results:array<string,int>,said:array<string,int>,langs:array<string,int>,on:int,off:int,ms:?int}|null */
+    public static function voice(string $from, string $to): ?array
+    {
+        $results = self::byPart('voice', $from, $to);
+        $switched = self::byPart('voice_on', $from, $to);
+        if ($results === [] && $switched === []) {
+            return null;
+        }
+        $timed = self::total('voice_timed', $from, $to);
+        return [
+            'of' => array_sum($results), 'done' => $results['done'] ?? 0, 'results' => $results, 'said' => array_slice(self::byPart('voice_said', $from, $to), 0, 15, true),
+            'langs' => self::byPart('voice_lang', $from, $to), 'on' => $switched['on'] ?? 0, 'off' => $switched['off'] ?? 0,
+            'ms' => $timed === 0 ? null : (int) round(self::total('voice_ms', $from, $to) / $timed),
+        ];
+    }
+
+    /** In ms. */
+    public static function voiceTime(string $from, string $to): ?int
+    {
+        return self::voice($from, $to)['ms'] ?? null;
+    }
+
+    /**
+     * The same number of days right before this time, to compare with.
+     * @return array{from:string,to:string,sessions:?int,visits:?int,guests:?int,customers:?int}
+     */
+    public static function before(string $from, string $to): array
+    {
+        $long = (int) (new \DateTimeImmutable($from))->diff(new \DateTimeImmutable($to))->days + 1;
+        [$a, $b] = [self::shift($from, -$long), self::shift($from, -1)];
+        return ['from' => $a, 'to' => $b, 'sessions' => self::sessions($a, $b), 'visits' => self::visits($a, $b), 'guests' => self::guests($a, $b), 'customers' => self::active('customer', $a, $b)];
+    }
+
     /** Did any device send anything in this time? */
     private static function heard(string $from, string $to): bool
     {
@@ -373,7 +465,8 @@ final class Figures
             case 'yesterday':
                 return ['time' => $time, 'from' => Settings::today(-1), 'to' => Settings::today(-1), 'problem' => null];
             case '30':
-                return ['time' => $time, 'from' => Settings::today(-29), 'to' => $today, 'problem' => null];
+            case '90':
+                return ['time' => $time, 'from' => Settings::today(1 - (int) $time), 'to' => $today, 'problem' => null];
             case 'own':
                 $from = Leads::day($q['from'] ?? null);
                 $to = Leads::day($q['to'] ?? null);
@@ -420,6 +513,8 @@ final class Figures
             'sessions' => self::sessions($from, $to), 'duration' => self::duration($from, $to), 'completion' => self::completion($from, $to), 'games' => self::games($from, $to),
             'returning' => self::returning($from, $to), 'returningGuests' => self::returningGuests($from, $to), 'retention' => $retention,
             'versions' => self::versions($from, $to), 'kinds' => self::kinds($from, $to), 'camera' => self::camera($from, $to), 'errors' => self::errors($from, $to),
+            'median' => self::median($from, $to), 'again' => self::again($from, $to), 'exits' => self::exits($from, $to), 'hard' => self::hard($from, $to),
+            'visits' => self::visits($from, $to), 'appTime' => self::appTime($from, $to), 'voice' => self::voice($from, $to), 'before' => self::before($from, $to),
         ];
     }
 }

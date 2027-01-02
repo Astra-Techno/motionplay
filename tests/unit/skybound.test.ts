@@ -72,7 +72,7 @@ describe('Skybound course', () => {
           } else if (cue) steps.add(cue.action);
           run.advance(1 / 30);
         }
-        expect(run.hit).toBeNull();
+        expect(run.stumbles).toBe(0);
         expect(run.distance).toBeGreaterThanOrEqual(easyDistance);
         expect(run.cue).toBeNull();
       }
@@ -80,13 +80,17 @@ describe('Skybound course', () => {
   );
   it('only cues a wall if the current lane is blocked', () => {
     const run = new Run(seededRandom(42), undefined, true, false, true);
-    run.advance(1.6);
-    expect(run.cue).toEqual({ action: 'right', timing: 'soon' });
+    // The first wall is in a side lane: nothing to do in the middle.
+    run.advance(5);
+    expect(run.cue).toBeNull();
+    run.advance(3.6);
+    const action = run.cue!.action;
+    expect(run.cue).toEqual({ action: expect.stringMatching(/left|right/), timing: 'soon' });
     run.steer(-0.4);
     expect(run.cue).toBeNull();
     run.steer(0);
     run.advance(0.8);
-    expect(run.cue).toEqual({ action: 'right', timing: 'now' });
+    expect(run.cue).toEqual({ action, timing: 'now' });
     run.advance(1.6);
     expect(run.cue).toBeNull();
   });
@@ -308,7 +312,7 @@ describe('Skybound easy', () => {
           autopilot(r, 0.5);
           fastest = Math.max(fastest, r.speed);
         }
-        expect(r.hit).toBeNull();
+        expect(r.stumbles).toBe(0);
         expect(r.done).toBe(true);
         expect(r.distance).toBeGreaterThanOrEqual(easyDistance);
         expect(r.distance).toBeLessThan(easyDistance + 1);
@@ -325,6 +329,7 @@ describe('Skybound easy', () => {
   });
   it('opens with walls to step around before the first log', () => {
     const r = new Run(seededRandom(3), undefined, false, false, true);
+    r.advance(4);
     const first = hazards(r)
       .sort((a, b) => a.at - b.at)
       .slice(0, 3)
@@ -361,14 +366,34 @@ describe('Skybound easy', () => {
       expect(r.y).toBeCloseTo(9.9 * expected - 12 * expected * expected, 5);
     }
   });
-  it('ends at the first collision like the full game', () => {
+  it('costs time at a collision instead of ending the run', () => {
     const r = new Run(seededRandom(42), undefined, false, false, true);
     r.objects.length = 0;
     r.objects.push({ kind: 'barrier', at: 6, x: 0, y: 0, taken: false });
-    r.advance(3);
+    r.advance(1);
     expect(r.hit).toBe('barrier');
-    expect(r.done).toBe(true);
-    expect(r.distance).toBeLessThan(easyDistance);
+    expect(r.done).toBe(false);
+    r.advance(2);
+    expect(r.hit).toBeNull();
+    expect(r.stumbles).toBe(1);
+    expect(r.distance).toBeGreaterThan(7);
+  });
+  it('lets a visitor who does nothing see a wall go by first, and reach the finish all the same', () => {
+    for (const seed of [1, 7, 42]) {
+      const r = new Run(seededRandom(seed), undefined, true, false, true);
+      const first = hazards(r).sort((a, b) => a.at - b.at)[0]!;
+      expect(first.kind).toBe('barrier');
+      expect(Math.abs(first.x)).toBe(laneWidth);
+      let crashedAt = 0;
+      while (!r.done && r.time < 300) {
+        r.advance(1 / 30);
+        if (r.hit && !crashedAt) crashedAt = r.time;
+      }
+      expect(crashedAt).toBeGreaterThan(8);
+      expect(r.stumbles).toBeGreaterThan(1);
+      expect(r.distance).toBeGreaterThanOrEqual(easyDistance);
+      expect(r.time).toBeLessThan(150);
+    }
   });
   it('leaves practice as it is when both are asked for', () => {
     const r = new Run(seededRandom(5), undefined, false, true, true);

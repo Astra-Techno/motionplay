@@ -148,7 +148,7 @@ same(3, array_sum(array_column($x['items'], 'customers')), 'together all of them
 
 AppSettings::forget();
 $x = $api($owner, 'GET', 'settings');
-same([AppSettings::version(), ['subscription_enabled', 'payment_enabled'], 10], [$x['version'], $x['locked'], count($x['settings'])], 'the settings');
+same([AppSettings::version(), ['subscription_enabled', 'payment_enabled'], 15], [$x['version'], $x['locked'], count($x['settings'])], 'the settings');
 $v9 = $x['version'];
 $set9 = static fn(array $data): array => $api($owner, 'PATCH', 'settings', $data, $head9);
 foreach ([

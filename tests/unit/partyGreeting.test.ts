@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   addResult,
   emptyParty,
@@ -68,14 +68,14 @@ describe('party nights and photos', () => {
     const night: PartyData = {
       ...addResult(emptyParty, result(1000, 1)).data,
       feedbackUrl: 'https://f.io/x',
-      photos: false,
+      askPhotos: true,
     };
     expect(startNight(night, 1000 + nightGapMs - 1)).toBe(night);
     const next = startNight(night, 1000 + nightGapMs + 1);
     expect(next.entries).toEqual([]);
     expect(next.rounds).toBe(0);
     expect(next.feedbackUrl).toBe('https://f.io/x');
-    expect(next.photos).toBe(false);
+    expect(next.askPhotos).toBe(true);
     expect(startNight(emptyParty, 1e15)).toBe(emptyParty);
   });
   it('keeps photos only for the best scores and the newest rounds', () => {
@@ -93,11 +93,14 @@ describe('party nights and photos', () => {
     expect(ids).toContain(keepPhotos + 20);
     expect(ids).not.toContain(keepPhotos + 5);
   });
-  it('remembers whether photos are on, saves photos and drops bad ones', () => {
+  it('asks for no photos until the organiser wants them, saves photos and drops bad ones', () => {
     const s = memory();
-    expect(loadParty(s).photos).toBe(true);
-    s.map.set(partyKey, JSON.stringify({ ...emptyParty, photos: undefined }));
-    expect(loadParty(s).photos).toBe(true); // older saves had no switch
+    expect(loadParty(s).askPhotos).toBe(false);
+    // An older save had photos on without anybody choosing it.
+    s.map.set(partyKey, JSON.stringify({ ...emptyParty, askPhotos: undefined, photos: true }));
+    expect(loadParty(s).askPhotos).toBe(false);
+    s.map.set(partyKey, JSON.stringify({ ...emptyParty, askPhotos: true }));
+    expect(loadParty(s).askPhotos).toBe(true);
     expect(savePhotos(s, { 3: jpeg(3) })).toBe(true);
     expect(loadPhotos(s)).toEqual({ 3: jpeg(3) });
     s.map.set(photosKey, JSON.stringify({ 4: 'https://example.com/x.jpg' }));
@@ -126,6 +129,7 @@ function hooks(over: Partial<GreetHooks> = {}) {
   const h: GreetHooks = {
     wantName: () => true,
     wantPhoto: () => true,
+    photoYes: async () => true,
     setName: (n) => void (got.name = n),
     setPhoto: (p) => void (got.photo = p),
     takePhoto: async () => jpeg(1),
@@ -147,7 +151,12 @@ describe('greeting a new player', () => {
     expect(got.photo).toBe(jpeg(1));
     expect(got.waits).toBe(3);
     expect(state).toMatchObject({ step: 'done', heard: 'Anu', count: 0 });
-    expect(v.said).toEqual(["What's your name?", 'Hi Anu!', 'Smile!']);
+    expect(v.said).toEqual([
+      "What's your name?",
+      'Hi Anu!',
+      'A photo for the board? Raise a hand for yes.',
+      'Smile!',
+    ]);
   });
   it('keeps Player N when it hears nothing, and still takes the photo', async () => {
     const v = fakeVoice([[]]);
@@ -167,8 +176,19 @@ describe('greeting a new player', () => {
       const { h, got } = hooks({ wantName: () => wantName });
       await new Greeter(fresh(), v.voice, h).greet();
       expect(got.name).toBe('');
-      expect(v.said).toEqual(['Smile!']);
+      expect(v.said).toEqual(['A photo for the board? Raise a hand for yes.', 'Smile!']);
     }
+  });
+  it('takes no photo without a raised hand', async () => {
+    const takePhoto = vi.fn(async () => jpeg(1));
+    const v = fakeVoice([['Anu']]);
+    const { h, got } = hooks({ photoYes: async () => false, takePhoto });
+    const state = fresh();
+    await new Greeter(state, v.voice, h).greet();
+    expect(takePhoto).not.toHaveBeenCalled();
+    expect(got.photo).toBe('');
+    expect(v.said).not.toContain('Smile!');
+    expect(state.step).toBe('done');
   });
   it('takes no photo when photos are off or the camera gives none', async () => {
     const off = hooks({ wantPhoto: () => false });

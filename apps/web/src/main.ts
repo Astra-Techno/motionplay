@@ -1,4 +1,5 @@
 import {
+  BRAND,
   gamesFromFolders,
   startGameApp,
   type GameDefinition,
@@ -7,9 +8,9 @@ import {
 import '@mp/game-kit/styles.css';
 
 startGameApp({
-  title: 'MoveNWow',
+  title: BRAND.name,
   ...(import.meta.env.VITE_BUILD ? { version: String(import.meta.env.VITE_BUILD) } : {}),
-  tagline: 'You are the controller.',
+  tagline: BRAND.tagline,
   // Every folder in games/ is a game: nothing to register.
   games: gamesFromFolders(
     import.meta.glob<GameInfo>('./games/*/info.ts', { eager: true, import: 'default' }),
@@ -18,11 +19,13 @@ startGameApp({
   routes: [
     // The daylight arena is a development comparison scene, not a game:
     // dev-only, so production bundles tree-shake it (and its 2 MB HDR) away.
+    // The hand tracking of before is kept for comparison and its tests, in the same way.
     ...(import.meta.env.DEV
-      ? [{ path: '/arena', component: () => import('./arena/Arena.vue') }]
+      ? [
+          { path: '/arena', component: () => import('./arena/Arena.vue') },
+          { path: '/playground', component: () => import('./pages/PlaygroundPage.vue') },
+        ]
       : []),
     { path: '/body', redirect: () => ({ path: '/', query: {} }) },
-    // Hand tracking, kept for comparison; not linked from the menu.
-    { path: '/playground', component: () => import('./pages/PlaygroundPage.vue') },
   ],
 });

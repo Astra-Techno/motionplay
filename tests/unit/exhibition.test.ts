@@ -21,6 +21,7 @@ import {
   noteRound,
   TALLY_KEY,
 } from '../../packages/game-kit/src/exhibition/tally';
+import { GRACE_MS, PlayClock } from '../../packages/game-kit/src/venue/clock';
 
 const memory = (seed: Record<string, string> = {}) => {
   const data = new Map(Object.entries(seed));
@@ -34,10 +35,19 @@ const memory = (seed: Record<string, string> = {}) => {
 const rules = { demoSeconds: 40, sessionMinutes: 2, resetSeconds: 10 };
 const nobody: DirectorInput = { phase: 'ready', present: false, starting: false };
 
-/** Runs for `seconds` in steps of 100 ms; the actions that came, with their time. */
-function run(d: Director, input: DirectorInput, seconds: number): [number, DirectorAction][] {
+/**
+ * Runs for `seconds` in steps of 100 ms; the actions that came, with their time. The page feeds the
+ * group's clock with every frame really played.
+ */
+function run(
+  d: Director,
+  input: DirectorInput,
+  seconds: number,
+  clock?: PlayClock,
+): [number, DirectorAction][] {
   const out: [number, DirectorAction][] = [];
   for (let t = 100; t <= seconds * 1000; t += 100) {
+    clock?.tick(100, input.phase === 'playing');
     const a = d.update(input, 100);
     if (a !== 'none') out.push([t / 1000, a]);
   }
@@ -46,7 +56,7 @@ function run(d: Director, input: DirectorInput, seconds: number): [number, Direc
 
 describe('exhibition director', () => {
   it('shows the next game while nobody comes', () => {
-    const d = new Director(() => rules);
+    const d = new Director(() => rules, new PlayClock());
     expect(run(d, nobody, 90)).toEqual([
       [40, 'next_game'],
       [80, 'next_game'],
@@ -54,36 +64,93 @@ describe('exhibition director', () => {
   });
 
   it('people standing around keep a game longer, not for ever', () => {
-    const d = new Director(() => rules);
+    const d = new Director(() => rules, new PlayClock());
     expect(run(d, { ...nobody, present: true }, 100)).toEqual([[80, 'next_game']]);
   });
 
   it('never changes the game under somebody who is about to start', () => {
-    const d = new Director(() => rules);
+    const d = new Director(() => rules, new PlayClock());
     expect(run(d, { ...nobody, present: true, starting: true }, 300)).toEqual([]);
   });
 
   it('never cuts a round, however long it takes', () => {
-    const d = new Director(() => rules);
+    const d = new Director(() => rules, new PlayClock());
     expect(run(d, { phase: 'playing', present: true, starting: false }, 1200)).toEqual([]);
     // Lost for a while in the middle of a round: still theirs.
     expect(run(d, { phase: 'playing', present: false, starting: false }, 60)).toEqual([]);
     expect(d.view().mode).toBe('session');
   });
 
-  it('asks the next group in once the time is over and the round has ended', () => {
-    const d = new Director(() => rules);
-    run(d, { phase: 'playing', present: true, starting: false }, 130);
-    run(d, { phase: 'finished', present: true, starting: false }, 1);
+  it('lets the result stand before it asks the next group in', () => {
+    const clock = new PlayClock();
+    const d = new Director(() => rules, clock);
+    const finished: DirectorInput = { phase: 'finished', present: true, starting: false };
+    run(d, { ...finished, phase: 'playing' }, 130, clock);
+    expect(d.view()).toMatchObject({ mode: 'session', closing: true });
+    run(d, finished, 5.5, clock);
+    expect(d.view().mode).toBe('session'); // they are still reading how they did
+    run(d, finished, 1, clock);
     expect(d.view().mode).toBe('goodbye');
-    expect(run(d, { phase: 'finished', present: true, starting: false }, 9)).toEqual([
-      [7.1, 'fresh_start'],
-    ]);
+    expect(run(d, finished, 9, clock)).toEqual([[7.5, 'fresh_start']]);
     expect(d.view().mode).toBe('attract');
+    expect(clock.running).toBe(false);
+  });
+
+  it('a new page goes on with the same group and its time, and does not count it again', () => {
+    const clock = new PlayClock();
+    const playing: DirectorInput = { phase: 'playing', present: true, starting: false };
+    run(new Director(() => rules, clock), playing, 100, clock);
+    const next = new Director(() => rules, clock); // another game, or a reload
+    expect(next.view()).toMatchObject({ mode: 'session', groups: 0, closing: false });
+    run(next, playing, 30, clock);
+    expect(next.view()).toMatchObject({ mode: 'session', groups: 0, closing: true });
+  });
+
+  it('results, pauses and a lost player cost a group nothing', () => {
+    const clock = new PlayClock();
+    const d = new Director(() => rules, clock);
+    run(d, { phase: 'playing', present: true, starting: false }, 60, clock);
+    run(d, { phase: 'paused', present: true, starting: false }, 300, clock);
+    run(d, { phase: 'finished', present: true, starting: false }, 60, clock);
+    expect(clock.remainingMs).toBeCloseTo(60_000, -3);
+    expect(d.view().mode).toBe('session');
+  });
+
+  it('a group that only stands there makes room in the end', () => {
+    const clock = new PlayClock();
+    const d = new Director(() => rules, clock);
+    run(d, { phase: 'playing', present: true, starting: false }, 10, clock);
+    run(d, { phase: 'finished', present: true, starting: false }, 89, clock);
+    expect(d.view().mode).toBe('session');
+    run(d, { phase: 'finished', present: true, starting: false }, 2, clock);
+    expect(d.view().mode).toBe('goodbye');
+  });
+
+  it('somebody who steps away during the 3-2-1 was no group', () => {
+    const d = new Director(() => rules, new PlayClock());
+    run(d, { phase: 'countdown', present: true, starting: false }, 2);
+    run(d, nobody, 1);
+    expect(d.view()).toMatchObject({ mode: 'attract', groups: 0 });
+  });
+
+  it('ends a round without an end of its own long after the time, at a calm moment only', () => {
+    const clock = new PlayClock();
+    const d = new Director(() => rules, clock);
+    const playing: DirectorInput = { phase: 'playing', present: true, starting: false };
+    expect(run(d, playing, 120 + GRACE_MS / 1000 + 60, clock)).toEqual([]); // in mid-jump
+    expect(run(d, { ...playing, mayEnd: true }, 0.1, clock)).toEqual([[0.1, 'end_round']]);
+  });
+
+  it('a camera that is still starting says nothing about who is there', () => {
+    const clock = new PlayClock();
+    clock.start(60_000);
+    const d = new Director(() => rules, clock);
+    expect(run(d, { ...nobody, blind: true }, 60, clock)).toEqual([]);
+    expect(run(d, nobody, 11, clock)).toEqual([[10, 'fresh_start']]);
   });
 
   it('a group within its time may play again', () => {
-    const d = new Director(() => rules);
+    const d = new Director(() => rules, new PlayClock());
     run(d, { phase: 'playing', present: true, starting: false }, 50);
     expect(run(d, { phase: 'finished', present: true, starting: false }, 20)).toEqual([]);
     run(d, { phase: 'playing', present: true, starting: false }, 5);
@@ -91,7 +158,7 @@ describe('exhibition director', () => {
   });
 
   it('gives the game to the next visitor when a player walks away', () => {
-    const d = new Director(() => rules);
+    const d = new Director(() => rules, new PlayClock());
     run(d, { phase: 'playing', present: true, starting: false }, 20);
     expect(run(d, { phase: 'paused', present: false, starting: false }, 5)).toEqual([]);
     expect(d.view().resetIn).toBe(5);
@@ -101,12 +168,15 @@ describe('exhibition director', () => {
     expect(run(d, { phase: 'paused', present: false, starting: false }, 11)).toEqual([
       [10, 'fresh_start'],
     ]);
-    run(d, { phase: 'countdown', present: true, starting: false }, 1);
+    run(d, { phase: 'playing', present: true, starting: false }, 1);
     expect(d.view().groups).toBe(2);
   });
 
   it('0 switches off the change of games and the time limit', () => {
-    const d = new Director(() => ({ ...rules, demoSeconds: 0, sessionMinutes: 0 }));
+    const d = new Director(
+      () => ({ ...rules, demoSeconds: 0, sessionMinutes: 0 }),
+      new PlayClock(),
+    );
     expect(run(d, nobody, 900)).toEqual([]);
     run(d, { phase: 'playing', present: true, starting: false }, 900);
     run(d, { phase: 'finished', present: true, starting: false }, 5);

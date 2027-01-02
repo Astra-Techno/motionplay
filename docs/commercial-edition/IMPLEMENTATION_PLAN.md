@@ -5,7 +5,7 @@ How the owner's plan "MotionPlay Commercial Edition 1.0" (42 parts, 1 January 20
 ## Changed since the plan was written
 
 - The event on 8 January 2027 is cancelled (owner, 1 January). Part 38 and its freeze on 5 January no longer apply; the phases run in the plan's own order.
-- The owner bought `movenwow.com`. The website is being renamed in its own branch. The app keeps the name MotionPlay until the owner decides; the name is kept in one place so that a change is small.
+- The owner bought `movenwow.com`. The website is being renamed in its own branch. The app keeps the name MoveNWow until the owner decides; the name is kept in one place so that a change is small.
 - Work happens on `feature/commercial-edition-v1-fp7utw` (the session's push target adds the last part of the name). Nothing goes to `main` without the owner's own yes.
 
 ## Phases
@@ -34,5 +34,5 @@ Separate working copies, each with its own files, joined on the commercial branc
 - **Pause instead of guessing.** A player is taken back without a button only when position or size and shirt colour agree. No face is looked at and no picture is kept.
 - **Money and time are kept outside the page's small storage:** in the app in a database, in a browser in IndexedDB, as a list that is only added to.
 - **No new packages** without the owner's yes.
-- **Its own test app.** `MotionPlay Commercial (test)` has its own app id and its own release page (`android-commercial-test`) and installs beside MotionPlay. No other release is touched.
+- **Its own test app.** `MotionPlay Commercial (test)` has its own app id and its own release page (`android-commercial-test`) and installs beside MoveNWow. No other release is touched.
 - **Keys are the owner's.** The app signing key, the update signing key and the licence signing key are made by the owner and never enter the repository.

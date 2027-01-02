@@ -1,51 +1,33 @@
-/** Moti's voice on this device: its language where a game has no choice of its own, and how loud. */
-import { reactive, watch } from 'vue';
+/** Moti's voice on this device: its language, how loud it is, and whether its words are shown. */
+import '../zodConfig';
+import { watch } from 'vue';
+import { z } from 'zod';
+import { createStore, defaultStore, readStored, repaired, type Store } from '../store/local';
+import { setTalk, TALKS, type Talk } from './chatter';
 import type { Language } from './lines';
 
 export const VOICE_KEY = 'motionplay.voice.v1';
 export interface VoiceSettings {
+  /** Chosen with `chooseLanguage` (i18n), together with what the players read. */
   language: Language;
   /** 0 is silent: the lines are then only shown. */
   volume: number;
   subtitles: boolean;
+  /** How much is said besides what must be. */
+  talk: Talk;
 }
-const defaults: VoiceSettings = { language: 'ta', volume: 1, subtitles: true };
+const schema = z.object({
+  language: z.enum(['ta', 'en']).catch('ta'),
+  volume: z.number().min(0).max(1).catch(1),
+  subtitles: z.boolean().catch(true),
+  talk: z.enum(TALKS).catch('normal'),
+});
+const defaults: VoiceSettings = { language: 'ta', volume: 1, subtitles: true, talk: 'normal' };
 
-interface Store {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-const device = (): Store | null => {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null; // storage blocked
-  }
-};
+export const loadVoiceSettings = (store: Store | null = defaultStore()): VoiceSettings =>
+  repaired(schema, readStored(VOICE_KEY, store) ?? {}, defaults);
 
-export function loadVoiceSettings(store: Store | null = device()): VoiceSettings {
-  try {
-    const raw = JSON.parse(store?.getItem(VOICE_KEY) ?? 'null') as Partial<VoiceSettings> | null;
-    const volume = raw?.volume;
-    return {
-      language: raw?.language === 'en' ? 'en' : defaults.language,
-      volume: typeof volume === 'number' && volume >= 0 && volume <= 1 ? volume : defaults.volume,
-      subtitles: raw?.subtitles !== false,
-    };
-  } catch {
-    return { ...defaults };
-  }
-}
-
-export const voiceSettings = reactive<VoiceSettings>(loadVoiceSettings());
-watch(
-  voiceSettings,
-  (s) => {
-    try {
-      device()?.setItem(VOICE_KEY, JSON.stringify(s));
-    } catch {
-      /* Without storage the choice lasts for this visit. */
-    }
-  },
-  { flush: 'sync' },
-);
+const store = createStore<VoiceSettings>(VOICE_KEY, schema, defaults);
+export const voiceSettings = store.state;
+watch(voiceSettings, () => void store.save(), { flush: 'sync' });
+watch(() => voiceSettings.talk, setTalk, { flush: 'sync', immediate: true });

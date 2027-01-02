@@ -40,10 +40,10 @@ final class Admin
      * Each has the constants PAGES, ACTIONS, SAID and MENU like the lists here, and `data` and `run`.
      */
     public const PARTS = [
-        Desk\Players::class, Desk\Games::class, Desk\News::class, Desk\Figures::class, Desk\Step::class, Desk\Search::class,
+        Desk\Players::class, Desk\Games::class, Desk\News::class, Desk\Figures::class, Desk\Feedback::class, Desk\Step::class, Desk\Search::class,
     ];
     /** These hold people's personal data or change every app at once: a second step at the sign-in is needed. */
-    private const STEP = ['customers', 'customers-change', 'games', 'app-settings', 'news', 'figures'];
+    private const STEP = ['customers', 'customers-change', 'games', 'app-settings', 'news', 'figures', 'feedback'];
 
     /** @return array<string,mixed> one list of all parts that are there, such as PAGES */
     public static function ofParts(string $list): array

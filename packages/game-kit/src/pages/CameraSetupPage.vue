@@ -22,11 +22,14 @@ import {
   type ActiveConnection,
 } from '../transport/activeConnection';
 import type { HostPairingSnapshot } from '../transport/session';
-import { linkModeWords, pairingStatusWords } from '../transport/pairingWords';
+import { linkModeWords } from '../transport/pairingWords';
 import { useTvRemoteKeys } from '../composables/useTvRemoteKeys';
 import { diagLog } from '../diag/remoteLog';
 import { isNativeApp } from '../input/nativeApp';
 import { useAppInfo } from '../game/registry';
+import { language, t } from '../i18n';
+import PhoneJoinAsk from './PhoneJoinAsk.vue';
+import { sw } from './setupWords';
 
 const router = useRouter();
 const route = useRoute();
@@ -112,12 +115,11 @@ const statusKind = computed<'waiting' | 'connected' | 'camera-on' | 'failed' | '
       return 'failed';
   }
 });
-const pairingLanguage = navigator.language.startsWith('ta') ? 'ta' : 'en';
 /** Same Wi-Fi direct vs internet relay, with measured round-trip when local. */
 const linkText = computed(() => {
   const link = snap.value?.link;
   if (!link || link.mode === 'none') return '';
-  const words = linkModeWords(link.mode, pairingLanguage);
+  const words = linkModeWords(link.mode, language.value);
   return link.mode === 'local' && link.rttMs !== null
     ? `${words} · ${Math.round(link.rttMs)} ms`
     : words;
@@ -136,14 +138,23 @@ watch(
 );
 useTvRemoteKeys();
 const statusText = computed(() => {
-  if (statusKind.value === 'waiting' && showLocalHelp.value)
-    return 'Your phone can’t open localhost';
-  if (statusKind.value === 'failed')
-    return snap.value?.failure?.message ?? pairingStatusWords('failed', pairingLanguage);
-  return pairingStatusWords(state.value, pairingLanguage, {
-    phoneTracks: phoneTracks.value,
-    slowStart: snap.value?.slowStart,
-  });
+  switch (statusKind.value) {
+    case 'starting':
+      return snap.value?.slowStart
+        ? sw('Still connecting. A server that was asleep can take up to a minute to start…')
+        : sw('Connecting to the pairing server…');
+    case 'waiting':
+      if (showLocalHelp.value) return 'Your phone can’t open localhost';
+      return state.value === 'phone_left'
+        ? sw('Phone disconnected. Scan the code again to reconnect.')
+        : sw('Waiting for your phone');
+    case 'connected':
+      return sw('Phone connected');
+    case 'camera-on':
+      return phoneTracks.value ? sw('Your phone is tracking your moves') : sw('Phone camera is on');
+    default:
+      return snap.value?.failure?.message ?? 'Pairing failed.';
+  }
 });
 
 function detachProvider(): void {
@@ -305,12 +316,14 @@ onBeforeUnmount(() => {
     <div class="menu-shade full" aria-hidden="true" data-fit-ignore></div>
     <p class="setup-game">{{ game.title }}</p>
     <h1 ref="heading" class="setup-title" tabindex="-1">
-      {{ step === 'choose' ? 'How do you want to play?' : 'Connect your phone' }}
+      {{ sw(step === 'choose' ? 'How do you want to play?' : 'Connect your phone') }}
     </h1>
 
     <template v-if="step === 'choose'">
-      <p v-if="hasWebcam === null" role="status" data-testid="detecting">Looking for cameras…</p>
-      <div v-else ref="cards" class="cards" role="group" aria-label="Camera choices">
+      <p v-if="hasWebcam === null" role="status" data-testid="detecting">
+        {{ sw('Looking for cameras…') }}
+      </p>
+      <div v-else ref="cards" class="cards" role="group" :aria-label="sw('Camera choices')">
         <template v-for="c in order" :key="c">
           <button
             v-if="c === 'webcam'"
@@ -328,12 +341,16 @@ onBeforeUnmount(() => {
               <path d="M4 54h56" />
             </svg>
             <span class="card-title">{{
-              withKeyboard ? "Use this computer's camera" : "Use this device's camera"
+              sw(withKeyboard ? "Use this computer's camera" : "Use this device's camera")
             }}</span>
-            <span v-if="!hasWebcam" class="card-note" data-testid="no-webcam"
-              >No camera found on this {{ withKeyboard ? 'computer' : 'device' }}</span
-            >
-            <span v-else-if="last === 'webcam'" class="card-note">Used last time</span>
+            <span v-if="!hasWebcam" class="card-note" data-testid="no-webcam">{{
+              sw(
+                withKeyboard
+                  ? 'No camera found on this computer'
+                  : 'No camera found on this device',
+              )
+            }}</span>
+            <span v-else-if="last === 'webcam'" class="card-note">{{ sw('Used last time') }}</span>
           </button>
           <button
             v-else
@@ -349,10 +366,10 @@ onBeforeUnmount(() => {
               <circle cx="32" cy="25" r="7" />
               <path d="M28 51h8" />
             </svg>
-            <span class="card-title">Use my phone as camera</span>
-            <span v-if="last === 'phone'" class="card-note">Used last time</span>
+            <span class="card-title">{{ sw('Use my phone as camera') }}</span>
+            <span v-if="last === 'phone'" class="card-note">{{ sw('Used last time') }}</span>
             <span v-else-if="isLoopback" class="card-note">Phone setup requires HTTPS</span>
-            <span v-else class="card-note">Scan a code, no app needed</span>
+            <span v-else class="card-note">{{ sw('Scan a code, no app needed') }}</span>
           </button>
         </template>
         <button
@@ -368,12 +385,14 @@ onBeforeUnmount(() => {
               d="M14 27h2M23 27h2M32 27h2M41 27h2M50 27h1M14 34h2M23 34h2M32 34h2M41 34h2M50 34h1M20 42h24"
             />
           </svg>
-          <span class="card-title">Use the keyboard</span>
-          <span class="card-note">Try the game without a camera</span>
+          <span class="card-title">{{ sw('Use the keyboard') }}</span>
+          <span class="card-note">{{ sw('Try the game without a camera') }}</span>
         </button>
       </div>
-      <p class="privacy">Camera video stays on your devices</p>
-      <RouterLink class="small-button" to="/" data-testid="setup-home">Home</RouterLink>
+      <p class="privacy">{{ sw('Camera pictures stay on your own devices') }}</p>
+      <RouterLink class="small-button" to="/" data-testid="setup-home">{{
+        t('menu.home')
+      }}</RouterLink>
     </template>
 
     <template v-else>
@@ -385,16 +404,15 @@ onBeforeUnmount(() => {
 
         <template v-if="showLocalHelp">
           <p class="local-help" data-testid="loopback-note">
-            Open MoveNWow on this computer using its HTTPS network address. Choose the phone again,
-            then scan the code with your phone.
+            The address of this page works only on this computer, so a phone cannot open it. Open
+            MoveNWow here with the address that other devices use (it starts with https://), then
+            choose the phone again.
           </p>
           <details class="local-help">
-            <summary>How to set up HTTPS</summary>
+            <summary>I do not know that address</summary>
             <p>
-              Connect both devices to the same Wi-Fi. Set up a trusted certificate for this
-              computer’s private IP using <code>docs/phone-camera.md</code>. Run
-              <code>npm run build</code> and <code>npm start</code>, then open the HTTPS address
-              printed by the server.
+              The person who set up MoveNWow on this computer has it. Until then you can play with
+              this computer’s own camera.
             </p>
           </details>
           <button
@@ -432,7 +450,7 @@ onBeforeUnmount(() => {
             rel="noopener noreferrer"
             >Open the test camera in a new tab</a
           >
-          <p v-else class="lead">Scan with your phone camera</p>
+          <p v-else class="lead">{{ sw('Scan with your phone camera') }}</p>
           <img
             v-if="qrDataUrl"
             class="qr"
@@ -443,15 +461,15 @@ onBeforeUnmount(() => {
             data-testid="qr"
           />
           <p class="url">
-            Or open: <code data-testid="camera-url">{{ cameraUrl }}</code>
+            {{ sw('Or open:') }} <code data-testid="camera-url">{{ cameraUrl }}</code>
           </p>
           <p v-if="secondsLeft !== null" class="note" data-testid="countdown">
-            Code renews by itself ({{ secondsLeft }}s)
+            {{ sw('Code renews by itself ({n}s)', { n: secondsLeft }) }}
           </p>
           <p v-if="cameraHostIsLoopback" class="note">
             Local test only. This code works on this computer.
           </p>
-          <p v-else class="note">Connect both devices to the same Wi-Fi for the fastest direct link.</p>
+          <p v-else class="note">{{ sw('It works best with both on the same Wi-Fi.') }}</p>
         </template>
 
         <template v-if="state === 'streaming'">
@@ -463,30 +481,43 @@ onBeforeUnmount(() => {
             data-testid="resume-video"
             @click="resume"
           >
-            Click to start video
+            {{ sw('Click to start video') }}
           </button>
         </template>
 
         <template v-if="state === 'failed'">
           <p class="note" data-testid="pair-failed">
             <template v-if="snap?.failure?.code === 'signaling_closed'">
-              Check that the game server is running and reachable, then try again.
+              {{
+                sw(
+                  'The game server does not answer. Check the internet and Wi-Fi of this screen, then try again.',
+                )
+              }}
             </template>
             <template v-else-if="snap?.failure?.code === 'no_secure_address'">
-              The game server didn’t send the phone’s secure address, so the phone camera can’t open
-              from this page. Check that the server is running, then try again.
+              A phone camera can’t open from this page: the game server didn’t send a secure address
+              for it. Try again, or ask the person who set up the game.
             </template>
             <template v-else>
-              Check that your phone and this computer are on the same Wi-Fi network, then try again.
+              {{
+                sw(
+                  'Check that your phone and this computer are on the same Wi-Fi network, then try again.',
+                )
+              }}
             </template>
           </p>
           <button type="button" class="big-button" data-testid="retry-pairing" @click="retry">
-            Try again
+            {{ t('menu.retry') }}
           </button>
         </template>
 
+        <PhoneJoinAsk
+          v-if="snap?.joinAsk"
+          @allow="connection?.pairing.allowPhone()"
+          @refuse="connection?.pairing.refusePhone()"
+        />
         <button type="button" class="small-button" data-testid="pair-back" @click="back">
-          Back
+          {{ sw('Back') }}
         </button>
       </section>
     </template>
@@ -517,7 +548,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   gap: 0.8rem;
-  width: min(21rem, 80vw);
+  width: min(max(21rem, 40vmin), 80vw);
   min-height: 15rem;
   padding: 1.5rem;
   font: inherit;
@@ -556,11 +587,11 @@ onBeforeUnmount(() => {
   stroke-linejoin: round;
 }
 .card-title {
-  font-size: 1.7rem;
+  font-size: max(1.7rem, 3.4vmin);
   font-weight: 700;
 }
 .card-note {
-  font-size: 1.1rem;
+  font-size: max(1.1rem, 2.6vmin);
   opacity: 0.85;
 }
 .setup-game {
@@ -594,7 +625,7 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 .status {
-  font-size: 1.8rem;
+  font-size: max(1.8rem, 3.4vmin);
   font-weight: 700;
 }
 .status[data-state='failed'] {
@@ -605,11 +636,11 @@ onBeforeUnmount(() => {
   color: #8dffb4;
 }
 .lead {
-  font-size: 1.5rem;
+  font-size: max(1.5rem, 3vmin);
 }
 .local-help {
-  max-width: 34rem;
-  font-size: 1.15rem;
+  max-width: 34em;
+  font-size: max(1.15rem, 2.6vmin);
   line-height: 1.5;
 }
 .local-help summary,
@@ -619,16 +650,17 @@ onBeforeUnmount(() => {
 }
 .local-help[open] p {
   margin-top: 0.5rem;
-  font-size: 1rem;
+  font-size: max(1rem, 2.6vmin);
   overflow-wrap: anywhere;
 }
 .alternative {
-  font-size: 1.25rem;
+  font-size: max(1.25rem, 2.6vmin);
   padding: 0.85rem 1.6rem;
   margin-block: 0.5rem;
 }
 .local-test {
   font: inherit;
+  font-size: var(--least);
   text-decoration: underline;
   background: none;
   border: 0;
@@ -646,7 +678,7 @@ onBeforeUnmount(() => {
   word-break: break-all;
 }
 .note {
-  font-size: 1rem;
+  font-size: max(1rem, 2.6vmin);
   opacity: 0.85;
 }
 .preview {
@@ -655,6 +687,29 @@ onBeforeUnmount(() => {
   background: #000;
   border-radius: 1rem;
   overflow: hidden;
+}
+/* The app on a TV has 540 lines: less air instead of smaller words. */
+@media (max-height: 36rem) {
+  .setup {
+    gap: 0.7rem;
+    padding-block: 1rem;
+  }
+  .setup-title {
+    margin: 0;
+  }
+  .cards {
+    flex-wrap: nowrap;
+    gap: 1.2rem;
+  }
+  .card {
+    width: min(18rem, 29vw);
+    min-height: 12rem;
+    padding: 1.1rem;
+    gap: 0.5rem;
+  }
+  .card-icon {
+    width: 4.2rem;
+  }
 }
 /* Phones: the three choices become short rows (upright) or sit side by side (on its side). */
 @media (orientation: portrait) and (max-width: 40rem) {

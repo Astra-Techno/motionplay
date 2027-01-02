@@ -68,6 +68,8 @@ export interface BackendOptions {
   parallelism?: number;
   /** Sample coarse torso colour from the inference bitmap. */
   torsoColor?: boolean;
+  /** Told how bright the picture was, 0..1, about once a second (with `torsoColor` only). */
+  onLight?: (light: number) => void;
 }
 
 const WORKER_INIT_TIMEOUT_MS = 60_000;
@@ -194,6 +196,7 @@ export class WorkerBackend<D = HandDetection> implements TrackingBackend<D> {
           case 'result': {
             const p = this.pending.get(msg.id);
             this.pending.delete(msg.id);
+            if (msg.light !== undefined) this.options.onLight?.(msg.light);
             p?.resolve(msg.detections as D[]);
             break;
           }

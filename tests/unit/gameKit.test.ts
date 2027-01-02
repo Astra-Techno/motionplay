@@ -114,6 +114,37 @@ describe('GameRuntime', () => {
   });
 });
 
+describe('who plays', () => {
+  it('tells the game about somebody new, and not about the same player again', () => {
+    const r = new GameRuntime({});
+    const changes: unknown[] = [];
+    r.onPlayerChange((c) => changes.push(c));
+    for (const id of [null, 'p1', 'p1', null, 'p1', 'p2']) r.setPlayer(id);
+    expect(changes).toEqual([
+      { id: 'p1', previous: null },
+      { id: 'p2', previous: 'p1' },
+    ]);
+  });
+
+  it('keeps score, time and the scene while it is not sure who plays', () => {
+    const r = new GameRuntime({ roundSeconds: 30 }, { autoResumeMs: 1200 });
+    let frames = 0;
+    r.onFrame(() => frames++);
+    play(r);
+    r.addScore(7);
+    const { remainingMs } = r.getView();
+    const before = frames;
+    for (let t = 0; t < 1200; t += 20) r.tick(OK, 20, true);
+    expect(r.getView()).toMatchObject({ phase: 'paused', remainingMs });
+    expect(frames).toBe(before);
+    expect(r.score).toBe(7);
+    // Sure again: after a moment in view and the countdown the same round goes on.
+    expect(run(r, OK, 1200 + 3000 + 40)).toBe('playing');
+    expect(r.score).toBe(7);
+    expect(r.getView().round).toBe(1);
+  });
+});
+
 describe('gamesFromFolders', () => {
   const load = () => Promise.resolve({ setup: () => undefined });
   it('makes one game per folder, in menu order', () => {

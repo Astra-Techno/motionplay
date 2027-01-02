@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue';
 import { RouterLink } from 'vue-router';
 import { vFitScreen } from '../composables/fitScreen';
 import { CameraCapture, ScreenWakeLock } from '../transport/camera';
@@ -10,21 +18,50 @@ import {
   type PhoneSnapshot,
   type PhoneTrackingInfo,
 } from '../transport/session';
+import { getVoice } from '../input/voice';
+import { LINK_WORDS, type BothLanguages } from '../input/cameraTrouble';
 import { createPhoneTracker, phoneTrackerDiagnostics } from '../input/phoneTracker';
 import { SignalingClient } from '../transport/signaling';
 import { diagLog, isRemoteLogOn, livePeers, rtcVideoStats } from '../diag/remoteLog';
 import { linkModeWords } from '../transport/pairingWords';
 
 const torsoColor = new URLSearchParams(location.hash.slice(1)).get('torso') === '1';
+/** This phone's own secret for the game it was paired with: scanning again needs nobody's yes. */
+const REJOIN_KEY = 'motionplay.phoneRejoin.v1';
+const rejoinStore = {
+  load(): string | null {
+    try {
+      return localStorage.getItem(REJOIN_KEY);
+    } catch {
+      return null; // storage blocked: known only while this page stays open
+    }
+  },
+  save(secret: string): void {
+    try {
+      localStorage.setItem(REJOIN_KEY, secret);
+    } catch {
+      /* as above */
+    }
+  },
+};
 // Creating the session reads the token and strips the fragment from the address bar immediately.
 const session = createPhoneSession({
   signalingFactory: () => new SignalingClient(),
   peerFactory: createPhonePeer,
   cameraFactory: () => new CameraCapture(),
   wakeLock: new ScreenWakeLock(),
+  rejoinStore,
   // Tracks moves on this phone when the game asks; video is the backup.
   trackerFactory: () => createPhoneTracker(torsoColor),
 });
+
+/** Loaded only when the game wants to be spoken to. */
+const PhoneTalk = defineAsyncComponent(() => import('../assistant/PhoneTalk.vue'));
+const voice = shallowRef(session.getVoice());
+const unsubscribeVoice = session.subscribeVoice((v) => (voice.value = v));
+const mayTalk = computed(
+  () => voice.value.on && state.value === 'streaming' && getVoice().canListen(),
+);
 
 const snap = shallowRef<PhoneSnapshot>(session.getSnapshot());
 const video = ref<HTMLVideoElement | null>(null);
@@ -48,15 +85,24 @@ const trackingText = computed(() => {
     case 'running':
       return 'Tracking your moves on this phone. No video is sent.';
     case 'unavailable':
+      // Honest about it: this phone's pictures do leave it, for the other screen at home.
       return tracking.value.reason === 'too_slow'
-        ? 'Sending video to the game (this phone tracks too slowly).'
-        : 'Sending video to the game (motion tracking is not available on this phone).';
+        ? 'Sending video to your game screen (this phone tracks too slowly). It stays on your own devices.'
+        : 'Sending video to your game screen (this phone cannot track moves). It stays on your own devices.';
     default:
       return '';
   }
 });
 
 const state = computed(() => snap.value.state);
+/** What goes on at the other end, in both languages. */
+const linkNote = computed<BothLanguages | null>(() =>
+  snap.value.needsAllow
+    ? LINK_WORDS.askAtScreen
+    : snap.value.hostAway || (state.value === 'reconnecting' && errorCode.value === 'host_away')
+      ? LINK_WORDS.screenAway
+      : null,
+);
 const linkText = computed(() => {
   const link = snap.value.link;
   if (state.value !== 'streaming' || link.mode === 'none') return '';
@@ -103,7 +149,7 @@ const detail = computed(() => {
     case 'no_camera':
       return 'This device has no usable camera. Try another phone.';
     case 'insecure_context':
-      return 'Your phone must trust the computer’s HTTPS certificate. Open the QR link again and accept the certificate warning, or install the certificate from the setup guide (docs/phone-camera.md on the computer).';
+      return 'The phone does not trust this address yet, so it keeps the camera off. Scan the code again, and if the browser shows a warning, choose to go on to the page. If it still does not work, ask the person who set up the game.';
     case 'connection_failed':
       return 'Could not reach the game. Make sure the phone and the computer are on the same Wi-Fi network (not a guest network or mobile data).';
     case 'connection_lost':
@@ -128,7 +174,8 @@ const needsNewCode = computed(
 );
 const showRetry = computed(
   () =>
-    (state.value === 'error' && !needsNewCode.value) ||
+    // A game that went away may be back, under a new code: this phone's own secret finds it.
+    (state.value === 'error' && (!needsNewCode.value || errorCode.value === 'host_left')) ||
     state.value === 'stopped' ||
     state.value === 'reconnecting',
 );
@@ -227,6 +274,7 @@ onBeforeUnmount(() => {
   if (diagTimer) clearInterval(diagTimer);
   unsubscribe();
   unsubscribeTracking();
+  unsubscribeVoice();
   session.dispose();
 });
 </script>
@@ -239,6 +287,9 @@ onBeforeUnmount(() => {
       {{ statusText }}
     </p>
     <p v-if="detail" class="detail" data-testid="camera-detail">{{ detail }}</p>
+    <p v-if="linkNote" class="detail" role="status" data-testid="link-note">
+      {{ linkNote.en }}<br /><span lang="ta">{{ linkNote.ta }}</span>
+    </p>
     <p
       v-if="trackingText"
       class="hint"
@@ -251,6 +302,8 @@ onBeforeUnmount(() => {
     <p v-if="state === 'streaming'" class="hint landscape-hint">
       Tip: turn your phone sideways (landscape) and keep this page open.
     </p>
+
+    <PhoneTalk v-if="mayTalk" :session="session" :lang="voice.lang" />
 
     <video
       v-show="state === 'streaming' || state === 'starting_camera' || state === 'reconnecting'"

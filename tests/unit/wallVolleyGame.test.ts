@@ -6,6 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BodyState, Game } from '@mp/game-kit';
 import { GameRuntime, NO_BODY } from '../../packages/game-kit/src/game/runtime';
+import { gameParts, noteTo, reports } from './helpers/gameParts';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 
 const spoken: string[] = [];
@@ -28,8 +29,10 @@ vi.mock('../../packages/game-kit/src/input/voice', () => ({
 const { default: volley } = await import('../../apps/web/src/games/wall-volley/game');
 const { hud, actions } = await import('../../apps/web/src/games/wall-volley/hud');
 const { settings } = await import('../../apps/web/src/games/wall-volley/settings');
+const { play } = await import('../../apps/web/src/games/wall-volley/play');
 const store = await import('../../apps/web/src/games/wall-volley/turnStore');
 
+const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
 const { newBattle, totals } = await import('../../apps/web/src/games/wall-volley/teams');
 const { rallySong } = await import('../../apps/web/src/games/wall-volley/songs');
 
@@ -42,6 +45,7 @@ async function start() {
     {
       seed: 4,
       autoResumeMs: 1200,
+      onReport: noteTo,
       onError: (e) => {
         throw e;
       },
@@ -73,6 +77,7 @@ async function start() {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    ...gameParts(r),
     random: r.random,
     setPanel: r.setPanel,
     showMessage: r.showMessage,
@@ -177,7 +182,7 @@ describe('Wall Volley game', () => {
       await g.run(1100, raise);
       await g.run(3100, ok);
       await g.run(1500, ok);
-      const left = hud.left;
+      const left = hud.left!;
       expect(await g.run(800, gone)).toBe('paused');
       await g.run(30_000, gone);
       expect(hud.lives).toBe(3);
@@ -368,4 +373,67 @@ describe('Wall Volley game', () => {
     expect(totals(store.battleState.data)).toEqual([0, 0]);
     g.stop();
   });
+
+  it(
+    "hands no visitor's speed and no record on in a hall, and forgets the last player at home (G7, G16)",
+    { timeout: 60_000 },
+    async () => {
+      const fast = JSON.stringify({ 'p:': { fit: null, moves: [], pace: 1.26, at: Date.now() } });
+      localStorage.setItem('wallvolley.profiles.v1', fast);
+      store.keepProfile('', { pace: 1.26 });
+      changeExhibition({ on: true });
+      const g = await start();
+      // A player who sends a few balls back and then stops.
+      const bumper = () => (hud.hits < 3 ? { ...arms(0.8, 0.45), sideways: 0 } : ok);
+      await g.run(1100, raise);
+      await g.run(3100, ok);
+      expect(await g.run(90_000, bumper)).toBe('finished');
+      expect(hud.hits).toBeGreaterThan(0);
+      expect(store.paceFor('')).toBe(1.26); // what the owner left is untouched
+      expect(localStorage.getItem('wallvolley.rally.v1')).toBeNull();
+      g.stop();
+      changeExhibition({ on: false });
+      const home = await start();
+      home.r.setPlayer('p1');
+      expect(store.paceFor('')).toBe(1.26);
+      home.r.setPlayer('p2');
+      expect(store.paceFor('')).toBe(0.9);
+      home.stop();
+    },
+  );
+
+  it(
+    'plays 30 seconds without lives, and practises without an end, points for no record',
+    { timeout: 60_000 },
+    async () => {
+      const g = await start();
+      const bump = { ...arms(0.8, 0.45), sideways: 0 };
+      play.way = 'quick30';
+      play.level = 'easy';
+      await g.run(1100, raise);
+      await g.run(3100, ok);
+      expect(hud.left).toBeGreaterThan(27);
+      expect(await g.run(20_000, bump)).toBe('playing');
+      expect(hud.lives).toBe(3);
+      expect(await g.run(12_000, bump)).toBe('finished');
+      expect(reports.at(-1)).toMatchObject({ mode: 'quick30', level: 'easy', ended: 'done' });
+      expect(reports.at(-1)!.stats.hits).toBe(hud.hits);
+      expect(store.paceFor('')).toBe(0.9); // a chosen speed says nothing about the player's own
+      play.way = 'free';
+      await g.run(400, ok);
+      await g.run(1100, raise);
+      await g.run(3100, ok);
+      expect(hud.left).toBeNull();
+      expect(await g.run(140_000, bump)).toBe('playing');
+      actions.stopFree();
+      expect(await g.run(100, ok)).toBe('finished');
+      expect(reports.at(-1)).toMatchObject({ mode: 'free', ended: 'practice' });
+      const kept = Object.keys(localStorage).filter((k) => k.includes('free'));
+      expect(kept).toEqual([]);
+      g.r.setPlayer('p1');
+      g.r.setPlayer('p2');
+      expect(play).toEqual({ way: 'rally', level: 'adaptive', gentle: false });
+      g.stop();
+    },
+  );
 });

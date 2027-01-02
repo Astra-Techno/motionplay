@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
@@ -72,6 +73,11 @@ final class UpdateDownload {
 
     /** A small text file. */
     String text(URL url, int mostBytes) throws IOException {
+        return new String(bytes(url, mostBytes), StandardCharsets.UTF_8);
+    }
+
+    /** A small file, exactly as it is. */
+    byte[] bytes(URL url, int mostBytes) throws IOException {
         HttpURLConnection c = connect(url, 0);
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -80,7 +86,7 @@ final class UpdateDownload {
                 out.write(buf, 0, n);
                 if (out.size() > mostBytes) throw new WrongFile("too long");
             }
-            return out.toString("UTF-8");
+            return out.toByteArray();
         } finally {
             close(c);
         }

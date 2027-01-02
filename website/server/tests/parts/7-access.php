@@ -421,7 +421,7 @@ ok(str_contains($desk->get($cp)->body, 'Taken back'), 'and it stays as history')
 same([303, 1], [$desk->send($cp, ['do' => 'cohort-remove', 'id' => $hand, 'customer' => Db::value('SELECT public_id FROM customers WHERE id = ?', [$b2])])->status, $rows('cohort_members', 'cohort_id = ?', [$hand])], 'a member out again');
 
 $sp = '/admin/?p=app-settings';
-$form = ['do' => 'app-settings-save', 'registration_enabled' => '1', 'guest_play_enabled' => '1', 'all_games_free' => '1', 'analytics_enabled' => '1', 'minimum_app_version' => '', 'note' => 'From the page'];
+$form = ['do' => 'app-settings-save', 'registration_enabled' => '1', 'guest_play_enabled' => '1', 'all_games_free' => '1', 'analytics_enabled' => '1', 'feedback_enabled' => '1', 'voice_navigation_enabled' => '1', 'gesture_navigation_enabled' => '1', 'minimum_app_version' => '', 'note' => 'From the page'];
 $version = static function (): string {
     AppSettings::forget();
     return (string) AppSettings::version();

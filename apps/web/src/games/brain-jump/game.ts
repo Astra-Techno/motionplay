@@ -1,5 +1,5 @@
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
-import { defineGame, mouthOpen, sharedVoice, voiceSettings } from '@mp/game-kit';
+import { defineGame, exhibition, mouthOpen, sharedVoice, voiceSettings } from '@mp/game-kit';
 import faceUrl from '../dance-twin/art/face.png';
 import knitUrl from '../dance-twin/art/knit.png';
 import twinUrl from '../dance-twin/art/twin.bin?url';
@@ -8,10 +8,12 @@ import { parseTwin } from '../dance-twin/twin/model';
 import { createTwin } from '../dance-twin/twin/twin';
 import BrainHUD from './BrainHUD.vue';
 import { Chooser, HandChooser, tuned, type Lane } from './choose';
-import { Deck, nameOf, perRound, type RoundPlan } from './content';
+import { Deck, nameOf, perRound, remembers, type RoundPlan } from './content';
+import { noteRound } from './class';
+import { Follow, fitOf } from './fit';
 import { fontsReady } from './font';
-import { hud, settings, wishes } from './hud';
-import { Lesson } from './lesson';
+import { forgetVisitor, hud, letVisitorsChoose, levelNow, settings, wishes } from './hud';
+import { Lesson, longLook } from './lesson';
 import { Moti, type Act } from './moti';
 import { chimeWav } from './optimise';
 import { createYard, laneX, standAt } from './stage';
@@ -67,6 +69,12 @@ export default defineGame({
       hud.line = key;
       void speaker.say(...(spoken.length ? spoken : [key]));
     };
+    /**
+     * The questions, the hints and the answers are always said: they are the game. The rest follows
+     * the setting for all games ("Moti talks"); its words stand on the screen all the same.
+     */
+    const chatty = (helps = false): boolean =>
+      voiceSettings.talk !== 'off' && (helps || voiceSettings.talk !== 'little');
     const chime = (notes: readonly number[], sound = 'bjBell', volume = 0.5) =>
       notes.forEach((semitones, i) =>
         setTimeout(() => game.playSound(sound, { volume, rate: 2 ** (semitones / 12) }), i * 110),
@@ -79,16 +87,35 @@ export default defineGame({
     };
 
     const deck = new Deck(game.random);
-    const newLesson = (plan: RoundPlan) => new Lesson(deck.round(plan), game.random);
-    let lesson = newLesson(settings);
+    letVisitorsChoose(exhibition.on);
+    /** How the child does, over the rounds; the next child starts anew. */
+    const follow = new Follow();
+    /** How hard the questions of this round were picked. */
+    let fit = fitOf(game.style.level, follow);
+    const sitting = () => settings.sit || game.style.seated;
+    function newLesson(): Lesson {
+      fit = fitOf(game.style.level, follow);
+      const plan: RoundPlan = { ...settings, without: [...settings.without], fit };
+      const round = deck.round(plan);
+      const coming = (at: number) => {
+        const now = fitOf(game.style.level, follow);
+        if (now === fit) return;
+        fit = now;
+        // The questions still to come, each from its own topic.
+        for (let i = at; i < round.length; i++) round[i] = deck.instead(round, i, { ...plan, fit });
+      };
+      return new Lesson(round, game.random, coming, longLook(game.style));
+    }
+    let lesson = newLesson();
     const chooser = new Chooser();
     const hands = new HandChooser();
     /** Sitting, a line may need other words. */
-    const forNow = (key: string) => (body && settings.sit ? `${key}_sit` : key);
+    const forNow = (key: string) => (body && sitting() ? `${key}_sit` : key);
     const restHands = () => {
       chooser.rest();
       hands.rest();
-      chooser.tune = hands.tune = tuned(settings.reach, settings.hold);
+      const near = game.style.biggerTargets ? 'small' : settings.reach;
+      chooser.tune = hands.tune = tuned(near, settings.hold);
     };
     const moti = new Moti();
     /** Where the keys have sent Moti; with a camera the child's own place counts. */
@@ -110,7 +137,14 @@ export default defineGame({
         return;
       }
       moti.raise();
+      const last = lesson.results.at(-1);
+      if (lesson.step === 'right' && last) follow.note(last);
     }
+    game.onPlayerChange(() => {
+      follow.forget();
+      forgetVisitor();
+      keyLane = 0;
+    });
     wishes.answer = () => {
       if (game.phase === 'playing' && !body) answer(lane);
     };
@@ -122,20 +156,28 @@ export default defineGame({
     };
 
     game.onRoundStart(() => {
-      lesson = newLesson(settings);
+      lesson = newLesson();
+      reported = false;
+      hud.sit = sitting();
       restHands();
       keyLane = lane = chooser.lane = hands.lane = 0;
       gone = 0;
       speaker.stop();
       Object.assign(hud, { marks: [], line: forNow('practice'), step: 'practice', at: 0, hold: 0 });
-      Object.assign(hud, { rested: false, of: perRound, again: [], firstTry: 0, hinted: false });
+      Object.assign(hud, {
+        rested: false,
+        of: settings.length,
+        again: [],
+        firstTry: 0,
+        hinted: false,
+      });
     });
     game.onMove((move) => {
       if (!body) {
         if (move.type === 'dodge')
           keyLane = Math.max(-1, Math.min(1, keyLane + (move.side === 'left' ? -1 : 1))) as Lane;
         else if (move.type === 'jump') answer(lane);
-      } else if (move.type === 'jump' && settings.jump && !settings.sit)
+      } else if (move.type === 'jump' && settings.jump && !sitting() && !game.style.noJump)
         chooser.jumped(game.player.sideways);
     });
 
@@ -149,7 +191,9 @@ export default defineGame({
         case 'ready':
           joy = 1.4;
           chime([0, 4, 7]);
-          say('ready');
+          hud.line = 'ready';
+          if (chatty()) void speaker.say('ready');
+          else speaker.stop();
           break;
         case 'tell':
           hud.question = question;
@@ -194,7 +238,7 @@ export default defineGame({
       if (body) {
         const seen = player.hint === 'ok';
         const { timestampMs, raised } = player;
-        const now = settings.sit
+        const now = hud.sit
           ? hands.advance(dt, { timestampMs, raised, both: player.bothRaised === true, seen })
           : chooser.advance(dt, {
               timestampMs,
@@ -216,8 +260,30 @@ export default defineGame({
           r.skipped ? 'skipped' : r.tries === 1 ? 'first' : 'helped',
         );
     });
+    let reported = false;
+    function tellReport(over: boolean) {
+      if (reported) return;
+      reported = true;
+      const { results } = lesson;
+      const helped = results.filter((r) => r.tries > 1 && !r.skipped).length;
+      game.report({
+        mode: settings.pick,
+        level: levelNow(game.style.level),
+        ended: over ? 'done' : 'left',
+        score: lesson.firstTry,
+        stats: {
+          questions: lesson.round.length,
+          answered: results.filter((r) => !r.skipped).length,
+          firstTry: lesson.firstTry,
+          helped,
+          skipped: results.filter((r) => r.skipped).length,
+        },
+      });
+    }
     game.onRoundEnd(() => {
       const over = lesson.step === 'done';
+      tellReport(over);
+      noteRound(lesson.results);
       hud.hold = 0;
       hud.firstTry = lesson.firstTry;
       hud.again = lesson.results
@@ -231,17 +297,19 @@ export default defineGame({
       joy = 4;
       yard.petals(aside.x, true);
       game.playSound('win', { volume: 0.55 });
-      hud.line = 'done';
-      void speaker.say('done', 'next');
+      hud.line = lesson.round.length === perRound ? 'done' : 'done_ten';
+      void speaker.say(...(chatty() ? [hud.line, 'next'] : [hud.line]));
     });
 
     game.onAnyFrame((ms, player) => {
       const dt = ms / 1000;
+      if (game.phase === 'ready' || game.phase === 'finished') hud.sit = sitting();
       const seen = body && player.hint === 'ok';
       if (game.phase !== phase) {
         if (game.phase === 'paused') {
           restHands();
-          void speaker.say('away');
+          if (chatty(true)) void speaker.say('away');
+          else speaker.stop();
         } else if (phase === 'paused') speaker.stop();
         // Back in the round: the question once more.
         if (game.phase === 'playing' && hud.line && lesson.step !== 'practice')
@@ -257,7 +325,7 @@ export default defineGame({
       }
       if (phase === 'ready' || (phase === 'finished' && hud.rested)) {
         // Somebody steps in front of the camera: Moti says hello, once.
-        if (seen && quiet > helloAgain) void speaker.say('hello');
+        if (seen && quiet > helloAgain && chatty()) void speaker.say('hello');
         quiet = seen ? 0 : quiet + dt;
       } else quiet = 0;
 
@@ -304,6 +372,16 @@ export default defineGame({
       const asked = lesson.asked;
       const practice = lesson.step === 'practice' || lesson.step === 'ready';
       const telling = lesson.step === 'tell';
+      const memory = remembers(asked.question);
+      /** All three are shown before the question, and for a moment after a wrong answer. */
+      const allShown = memory && (telling || lesson.step === 'wrong');
+      /** Turned over: only what was already tried, and the right one once found, can be seen. */
+      const turned = (at: Lane) =>
+        memory &&
+        !allShown &&
+        lesson.step !== 'right' &&
+        !lesson.ruledOut.includes(at) &&
+        !(lesson.showing && at === lesson.rightLane);
       yard.update({
         dt,
         front,
@@ -318,14 +396,16 @@ export default defineGame({
               ? samples[at + 1]!
               : practice
                 ? { practice: at === lesson.star }
-                : telling
-                  ? at === 0
-                    ? asked.question.answers[asked.question.right]!
-                    : null
-                  : asked.question.answers[asked.boards[at + 1]!]!,
+                : turned(at)
+                  ? { text: '?' }
+                  : telling && !memory
+                    ? at === 0
+                      ? asked.question.answers[asked.question.right]!
+                      : null
+                    : asked.question.answers[asked.boards[at + 1]!]!,
             look: front
               ? ('plain' as const)
-              : telling
+              : telling && !memory
                 ? at === 0
                   ? ('chosen' as const)
                   : ('plain' as const)
@@ -347,6 +427,7 @@ export default defineGame({
     });
     return () => {
       speaker.stop();
+      letVisitorsChoose(false);
       wishes.answer = wishes.repeat = wishes.skip = () => {};
       twin.dispose();
     };

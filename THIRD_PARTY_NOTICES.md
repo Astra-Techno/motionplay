@@ -34,7 +34,7 @@ The owner's own design. The name in it is drawn from Inter Bold by The Inter Pro
 
 ## Menu font
 
-Anek Tamil by Ek Type, the same three unchanged cuts and licence as in Six Ball Challenge (below), copied into `packages/game-kit/assets/fonts/` for the home screen, settings, exhibition mode and Moti's words.
+Anek Tamil by Ek Type, the same three unchanged cuts and licence as in Six Ball Challenge (below), copied into `packages/game-kit/assets/fonts/` for the home screen, settings, exhibition mode and Moti's words. For Tamil headings `AnekTamil-Variable-tamil.woff2` is beside them, the same unchanged file as on the website (below).
 
 ## Party mode fonts
 

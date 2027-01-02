@@ -104,7 +104,14 @@ async function boot(options: ServerOptions = {}, env: Record<string, string> = {
   }).start();
 }
 
-async function pair(): Promise<{ host: Client; phone: Client; token: string }> {
+async function pair(): Promise<{
+  host: Client;
+  phone: Client;
+  token: string;
+  /** The host's and the phone's own secrets for coming back. */
+  resume: string;
+  rejoin: string;
+}> {
   const host = await connect();
   host.send({ type: 'create_room' });
   const created = await host.next('room_created');
@@ -113,8 +120,8 @@ async function pair(): Promise<{ host: Client; phone: Client; token: string }> {
   const req = await host.next('join_requested');
   host.send({ type: 'approve_join', requestId: req.requestId, approved: true });
   await host.next('joined');
-  await phone.next('joined');
-  return { host, phone, token: created.token };
+  const { rejoin } = await phone.next('joined');
+  return { host, phone, token: created.token, resume: created.resume, rejoin };
 }
 
 beforeEach(() => {
@@ -206,6 +213,27 @@ describe('signaling server', () => {
     await phone.noMessage();
   });
 
+  it('relays a spoken command only from the phone of the room, and only as a name', async () => {
+    await boot();
+    const { host, phone } = await pair();
+    const other = await pair();
+    host.send({ type: 'voice_offer', on: true, lang: 'ta' });
+    expect(await phone.next('voice_offer')).toMatchObject({ on: true, lang: 'ta' });
+    phone.send({ type: 'command', seq: 0, command: 'OPEN_GAME', game: 'cricket' });
+    expect(await host.next('command')).toMatchObject({ command: 'OPEN_GAME', game: 'cricket' });
+    host.send({ type: 'command', seq: 0, command: 'GO_HOME' });
+    await host.nextError('unauthorized');
+    phone.send({ type: 'voice_offer', on: true, lang: 'en' });
+    await phone.nextError('unauthorized');
+    // Words or anything else beside the name are refused as a whole.
+    phone.send({ type: 'command', seq: 1, command: 'GO_HOME', words: 'go home' } as never);
+    await phone.nextError('bad_message');
+    phone.send({ type: 'command', seq: 1, command: 'please go home' });
+    await phone.nextError('bad_message');
+    await host.noMessage();
+    await other.host.noMessage();
+  });
+
   it('drops tracking results over their own budget quietly, without closing the socket', async () => {
     await boot({ trackRateLimit: { refillPerSecond: 1, burst: 3 } });
     const { host, phone } = await pair();
@@ -288,17 +316,17 @@ describe('signaling server', () => {
     await p4.nextError('bad_message');
   });
 
-  it('a newer join with the token replaces the phone: still one phone per room', async () => {
+  it('the same phone on a new socket replaces its old one: still one phone per room', async () => {
     await boot();
-    const { host, phone: stale, token } = await pair();
+    const { host, phone: stale, token, rejoin } = await pair();
 
     // The same phone coming back while its old socket still looks alive to the server.
     const fresh = await connect();
-    fresh.send({ type: 'join_room', token });
+    fresh.send({ type: 'join_room', token, rejoin });
     expect((await stale.nextError('room_full')).fatal).toBe(true);
     await stale.closed();
-    expect((await host.next('peer_left')).reason).toBe('disconnected');
     const req = await host.next('join_requested');
+    expect(req).toMatchObject({ ask: false, linked: false });
 
     // Unpaired again until the host approves the new connection: nothing is relayed yet.
     host.send({ type: 'offer', sdp: 'v=0 early' });
@@ -402,12 +430,147 @@ describe('signaling server', () => {
     await expect(connect()).rejects.toThrow(/429/);
   });
 
-  it('tells the phone when the host leaves, and frees the phone slot when it leaves', async () => {
+  it('another phone is asked about while one is there, and turned away or let in', async () => {
     await boot();
+    const { host, phone, token, rejoin } = await pair();
+    const stranger = await connect();
+    stranger.send({ type: 'join_room', token });
+    const req = await host.next('join_requested');
+    expect(req.ask).toBe(true);
+    await stranger.next('join_waiting');
+    // Nothing changes for the phone that plays, and the stranger reaches nobody.
+    host.send({ type: 'offer', sdp: 'v=0 one' });
+    expect((await phone.next('offer')).sdp).toBe('v=0 one');
+    stranger.send({ type: 'track_status', task: 'body', state: 'running' });
+    await stranger.nextError('unauthorized');
+    await host.noMessage();
+    host.send({ type: 'approve_join', requestId: req.requestId, approved: false });
+    expect((await stranger.nextError('join_rejected')).fatal).toBe(true);
+    await phone.noMessage();
+
+    const other = await connect();
+    other.send({ type: 'join_room', token });
+    const second = await host.next('join_requested');
+    await other.next('join_waiting');
+    host.send({ type: 'approve_join', requestId: second.requestId, approved: true });
+    await phone.nextError('room_full');
+    const joined = await other.next('joined');
+    expect(joined.rejoin).not.toBe(rejoin);
+    // Now the first phone is the stranger.
+    const back = await connect();
+    back.send({ type: 'join_room', token, rejoin });
+    await host.next('joined');
+    expect((await host.next('join_requested')).ask).toBe(true);
+  });
+
+  it('holds the place of a phone that dropped, not of one that was stopped', async () => {
+    await boot({ phoneHoldMs: 300 });
     const a = await pair();
-    a.host.ws.close();
+    a.phone.ws.terminate();
+    await a.host.next('peer_left');
+    const early = await connect();
+    early.send({ type: 'join_room', token: a.token });
+    const asked = await a.host.next('join_requested');
+    expect(asked.ask).toBe(true);
+    early.ws.close();
+    expect((await a.host.next('join_cancelled')).requestId).toBe(asked.requestId);
+    // Its own phone needs nobody's word.
+    const own = await connect();
+    own.send({ type: 'join_room', token: a.token, rejoin: a.rejoin });
+    expect((await a.host.next('join_requested')).ask).toBe(false);
+    own.ws.close();
+    await a.host.next('join_cancelled');
+    await new Promise((r) => setTimeout(r, 350));
+    const late = await connect();
+    late.send({ type: 'join_room', token: a.token });
+    expect((await a.host.next('join_requested')).ask).toBe(false);
+
+    const b = await pair();
+    b.phone.send({ type: 'leave_room' });
+    expect((await b.host.next('peer_left')).reason).toBe('left');
+    await b.phone.closed();
+    const next = await connect();
+    next.send({ type: 'join_room', token: b.token });
+    expect((await b.host.next('join_requested')).ask).toBe(false);
+  });
+
+  it('keeps the room of a host that dropped: the phone stays in it', async () => {
+    await boot();
+    const { host, phone, resume } = await pair();
+    host.ws.terminate();
+    expect((await phone.next('peer_left')).reason).toBe('disconnected');
+    const thief = await connect();
+    thief.send({ type: 'resume_room', resume: 'A'.repeat(22) });
+    expect((await thief.nextError('invalid_token')).fatal).toBe(false);
+    phone.send({ type: 'link_report', camera: true }); // nobody to hear it: no error either
+    const back = await connect();
+    back.send({ type: 'resume_room', resume });
+    expect((await back.next('room_resumed')).phone).toBe(true);
+    await phone.next('peer_back');
+    back.send({ type: 'link_probe', nonce: 7 });
+    expect((await phone.next('link_probe')).nonce).toBe(7);
+    phone.send({ type: 'link_report', nonce: 7, camera: true, fps: 30 });
+    expect(await back.next('link_report')).toMatchObject({ nonce: 7, camera: true, fps: 30 });
+    await phone.noMessage();
+  });
+
+  it('a phone that came back before its host waits for it', async () => {
+    await boot();
+    const { host, phone, token, resume, rejoin } = await pair();
+    host.ws.terminate();
+    phone.ws.terminate();
+    await new Promise((r) => setTimeout(r, 50));
+    const p = await connect();
+    p.send({ type: 'join_room', token, rejoin, linked: true });
+    expect((await p.next('peer_left')).reason).toBe('disconnected');
+    const h = await connect();
+    h.send({ type: 'resume_room', resume });
+    expect((await h.next('room_resumed')).phone).toBe(false);
+    expect(await h.next('join_requested')).toMatchObject({ ask: false, linked: true });
+  });
+
+  it('closes the room when the host stays away, or leaves on purpose', async () => {
+    await boot({ hostGraceMs: 150 });
+    const a = await pair();
+    a.host.ws.terminate();
+    expect((await a.phone.next('peer_left')).reason).toBe('disconnected');
     expect((await a.phone.next('peer_left')).reason).toBe('room_closed');
     await a.phone.closed();
+    const late = await connect();
+    late.send({ type: 'resume_room', resume: a.resume });
+    await late.nextError('invalid_token');
+    // The same socket can make a new room, and the phone it had finds it with its old code.
+    late.send({ type: 'create_room', rejoin: a.rejoin, holdMs: 60_000 });
+    const made = await late.next('room_created');
+    const own = await connect();
+    own.send({ type: 'join_room', token: a.token, rejoin: a.rejoin });
+    expect((await late.next('join_requested')).ask).toBe(false);
+    own.ws.close();
+    await late.next('join_cancelled');
+    const stranger = await connect();
+    stranger.send({ type: 'join_room', token: made.token });
+    expect((await late.next('join_requested')).ask).toBe(true);
+
+    const b = await pair();
+    b.host.send({ type: 'leave_room' });
+    expect((await b.phone.next('peer_left')).reason).toBe('room_closed');
+    await b.phone.closed();
+  });
+
+  it('the code that was scanned decides between two rooms, not the old secret', async () => {
+    await boot();
+    const a = await pair();
+    const b = await connect();
+    b.send({ type: 'create_room' });
+    const { token } = await b.next('room_created');
+    const phone = await connect();
+    phone.send({ type: 'join_room', token, rejoin: a.rejoin });
+    expect((await b.next('join_requested')).ask).toBe(false);
+    await a.host.noMessage();
+  });
+
+  it('frees the phone slot when the phone leaves', async () => {
+    await boot();
 
     const b = await pair();
     b.phone.ws.close();
@@ -437,7 +600,7 @@ describe('signaling server', () => {
     expect(await health.json()).toEqual({ ok: true });
     expect(health.headers.get('x-content-type-options')).toBe('nosniff');
     expect(health.headers.get('content-security-policy')).toContain("default-src 'self'");
-    expect(health.headers.get('permissions-policy')).toBe('camera=(self), microphone=()');
+    expect(health.headers.get('permissions-policy')).toBe('camera=(self), microphone=(self)');
     const spa = await fetch(`${base}/camera`);
     expect(await spa.text()).toContain('<title>spa</title>');
     expect((await fetch(`${base}/missing.js`)).status).toBe(404);
@@ -446,7 +609,7 @@ describe('signaling server', () => {
 
   it('never logs tokens, SDP or ICE', async () => {
     await boot();
-    const { host, phone, token } = await pair();
+    const { host, phone, token, resume, rejoin } = await pair();
     host.send({ type: 'offer', sdp: 'v=0 SECRETSDP' });
     await phone.next('offer');
     phone.send({
@@ -458,17 +621,22 @@ describe('signaling server', () => {
     await phone.nextError('unauthorized');
     // A rejoin that replaces the phone is logged too, and just as clean.
     const again = await connect();
-    again.send({ type: 'join_room', token });
+    again.send({ type: 'join_room', token, rejoin });
     await phone.nextError('room_full');
     const req = await host.next('join_requested');
     host.send({ type: 'approve_join', requestId: req.requestId, approved: true });
     await again.next('joined');
     host.ws.close();
+    await again.next('peer_left');
+    const back = await connect();
+    back.send({ type: 'resume_room', resume });
+    await back.next('room_resumed');
+    back.send({ type: 'leave_room' });
     await again.closed();
     const all = logs.join('\n');
     expect(all.length).toBeGreaterThan(0);
     expect(all).toContain('phone_replaced');
-    expect(all).not.toContain(token);
+    for (const secret of [token, resume, rejoin]) expect(all).not.toContain(secret);
     expect(all).not.toContain('SECRETSDP');
     expect(all).not.toContain('SECRETICE');
     expect(all).not.toMatch(/127\.0\.0\.1/);

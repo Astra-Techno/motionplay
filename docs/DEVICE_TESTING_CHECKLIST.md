@@ -67,7 +67,10 @@ Before each part: Settings, **Tracking test numbers**, On. Note the numbers afte
 - [ ] A stranger starts a game without help
 - [ ] Walk away in a round: it asks for them, then goes back to the start
 - [ ] After the time for a group, the round ends normally and the next group is asked in
-- [ ] Play/Pause on the remote stops everything and starts it again
+- [ ] Play/Pause on the remote stops everything and starts it again; the same with a finger: menu, Pause everything, Go on
+- [ ] After the last round the players can read their own score before the next group is asked in
+- [ ] Switch the TV off and on during the show: the first game comes back without the remote
+- [ ] From 3 metres every line can be read: menu, hints, the strip, the home screen
 - [ ] People walking behind the player do not take over
 - [ ] The numbers of the day fit what happened
 

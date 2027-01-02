@@ -1,6 +1,11 @@
+import { watch } from 'vue';
 import {
+  BRAND,
   createMoti,
   defineGame,
+  exhibition,
+  newPlayerIn,
+  stillToday,
   type BatLook,
   type BodySide,
   type SwingReading,
@@ -21,16 +26,26 @@ import clap from './sounds/clap.ogg';
 import groan from './sounds/groan.ogg';
 import willow from './sounds/willow.ogg';
 import rocket from '../wall-volley/art/rocket.ogg';
-import { loadBoard, place, saveBoard } from './board';
+import { bestOf, emptyBoard, loadBoard, place, saveBoard } from './board';
 import { bursts } from './fireworks';
 import { ShowOver, ShowTimer } from './show';
 import { advice, explain, recordText, viewFromMs, viewToMs, type BallView } from './explain';
 import { ground } from './ground';
-import { hud, type Trace } from './hud';
+import { actions, hud, type Trace } from './hud';
 import { Over, ballsInTest, runUpMs, strikeMs, type BallResult } from './over';
-import { settings } from './settings';
+import { forgetPlayer, learnDelay, letVisitorsChoose, settings } from './settings';
 import { motiLines, motiSays, shouts } from './moti';
 import { PaceMeter } from './pace';
+import {
+  afterMatch,
+  chaseTarget,
+  freshPlay,
+  levelOf,
+  listOf,
+  newCup,
+  nextPace,
+  play,
+} from './play';
 import { Steady } from './steady';
 import { voiceClips } from './voice';
 import CricketHUD from './CricketHUD.vue';
@@ -130,7 +145,23 @@ export default defineGame({
     let rockets: number[] = [];
     let pausedMs = 0;
     let abandoned = false;
-    hud.board = loadBoard(device(), Date.now());
+    const hall = exhibition.on;
+    letVisitorsChoose(hall);
+    /** What this player adds by habit, once they have batted; null starts from the camera's own. */
+    let habit: number | null = null;
+    /** What the player chose for all games: the ball, the hand, and help with the bat. */
+    function suit() {
+      const pace = freshPlay(game.style);
+      if (pace) settings.pace = pace;
+      if (game.style.hand !== 'auto') settings.hand = game.style.hand;
+    }
+    // The hand and the ball that were chosen here belong to whoever played last.
+    if (newPlayerIn('cricket')) forgetPlayer();
+    suit();
+    /** Practice ends with its button only. */
+    let stopNow = false;
+    actions.stop = () => void (stopNow = true);
+    hud.board = loadBoard(device(), Date.now(), hall);
     hud.show = hud.results = false;
     hud.placed = null;
     // Nobody ready to play for a while: the batter plays by himself. It makes no sounds.
@@ -160,7 +191,9 @@ export default defineGame({
       const seen = viewOf(r);
       const row = { result: r, said: explain(r, seen), trace: seen && traceOf(seen) };
       const i = hud.rows.findIndex((b) => b.result.n === r.n);
-      hud.rows = i < 0 ? [...hud.rows, row] : hud.rows.map((b, k) => (k === i ? row : b));
+      const rows = i < 0 ? [...hud.rows, row] : hud.rows.map((b, k) => (k === i ? row : b));
+      // Practice goes on and on: the last six are enough to look at.
+      hud.rows = rows.slice(-ballsInTest);
     }
     function report() {
       if (!over) return;
@@ -168,6 +201,7 @@ export default defineGame({
       hud.phase = over.phase;
       hud.runs = over.runs;
       hud.delay = Math.round(over.delay);
+      hud.pace = over.pace;
     }
 
     function newTest() {
@@ -184,10 +218,25 @@ export default defineGame({
       hud.record = hud.advice = '';
       hud.results = hud.show = false;
       hud.placed = null;
+      hud.board = stillToday(hud.board.at, Date.now(), hall) ? hud.board : emptyBoard;
       timer.poke();
       hud.side = sideNow();
+      hud.way = play.way;
+      hud.won = stopNow = false;
+      const ball = play.follows ? 'slow' : settings.pace;
+      const random = () => game.random();
+      if (play.way === 'cup') {
+        if (!play.cup || play.cup.state !== 'on') play.cup = newCup(ball, random);
+        hud.target = play.cup.totals[play.cup.match]!;
+      } else hud.target = play.way === 'chase' ? chaseTarget(ball, random) : null;
       over = new Over(
-        { side: hud.side, pace: settings.pace, delay: body ? settings.delay : 0 },
+        {
+          side: hud.side,
+          pace: ball,
+          delay: body ? (habit ?? settings.delay) : 0,
+          assist: play.assist,
+          ...(play.way === 'practice' ? { balls: Infinity } : {}),
+        },
         {
           swing(off, inMs, stroke) {
             // Two or three readings a second: hands on their way back look like a swing. Nobody
@@ -206,10 +255,11 @@ export default defineGame({
               rockets = bursts.map((b) => over!.clock + b.at * 1000);
             } else if (r.runs === 4) game.playSound('roar', { volume: 0.65, rate: 1.08 });
             else game.playSound('cheer', { volume: 0.3 });
-            game.addScore(r.runs);
+            if (hud.way !== 'practice') game.addScore(r.runs);
           },
           result(r) {
             if (r.verdict === 'missed') game.playSound('groan', { volume: 0.55 });
+            if (play.follows && over) over.pace = nextPace(over.pace, over.results);
             open.push({ n: r.n, until: r.arrival + r.delay + 1200 + over!.camera.ageMs });
             show(r);
             const said = hud.rows.at(-1)?.said;
@@ -222,10 +272,20 @@ export default defineGame({
       report();
     }
 
+    game.onPlayerChange(({ previous }) => {
+      if (previous === null) return;
+      habit = null;
+      stance.value = null;
+      hud.side = 'right';
+      forgetPlayer();
+      suit();
+    });
     game.onRoundStart(() => {
       wasPaused = lastCalled = false;
       newTest();
-      moti.say('start', { level: 'call' });
+      moti.say(play.way === 'six' ? 'start' : play.way === 'practice' ? 'practice' : 'chase', {
+        level: 'call',
+      });
     });
     game.onAnyMove((m) => {
       if (m.type !== 'swing') return;
@@ -283,7 +343,7 @@ export default defineGame({
       over.advance(ms);
       if (body) {
         turned = Math.max(turned, player.batting?.turned ?? 0);
-        settings.delay = over.delay;
+        habit = over.delay;
         countReadings();
       }
       healthAt += ms;
@@ -291,7 +351,7 @@ export default defineGame({
         healthAt = 0;
         health.push(game.health);
       }
-      if (hud.ball === ballsInTest && over.phase === 'wait' && !lastCalled)
+      if (hud.ball === over.balls && over.phase === 'wait' && !lastCalled)
         lastCalled = moti.say('lastBall', { level: 'call', waitMs: 1200 });
       if (over.phase !== 'runup') clapped = 0;
       else if (clapped < clapsAt.length && over.age >= clapsAt[clapped]!) {
@@ -309,7 +369,9 @@ export default defineGame({
       open = open.filter((b) => over!.clock < b.until);
       report();
       draw(ms);
-      if (over.phase === 'done') game.finish();
+      // A target that is passed ends the round, once the shot has been seen.
+      const passed = hud.target !== null && over.runs > hud.target && over.phase !== 'shot';
+      if (over.phase === 'done' || passed || stopNow) game.finish();
     });
     game.onAnyFrame((ms, player) => {
       pressed += ms;
@@ -367,7 +429,7 @@ export default defineGame({
     }
     /** The big screen in the stadium: large enough to read from the back of a hall. */
     function sayOnScreen() {
-      const top = hud.board.best[0]?.runs ?? 0;
+      const top = bestOf(hud.board, listOf(settings.pace, play.follows, play.assist))[0]?.runs ?? 0;
       const now = hud.show ? demo.over : game.phase === 'ready' ? null : over;
       const last = now?.phase === 'shot' ? now.results.at(-1) : null;
       if (last && last.runs >= 4)
@@ -383,13 +445,43 @@ export default defineGame({
           colour: '#ffffff',
         });
       else if (top) view.say({ small: 'TOP SCORE TODAY', large: String(top), colour: '#ffd23c' });
-      else view.say({ small: 'SIX BALL CHALLENGE', large: 'MOVENWOW', colour: '#ffffff' });
+      else view.say({ small: 'SIX BALL CHALLENGE', large: BRAND.caps, colour: '#ffffff' });
+    }
+    /** The score against its target, and the cup one match further. */
+    function settle(runs: number) {
+      if (hud.target === null) return;
+      hud.won = runs > hud.target;
+      if (hud.way === 'cup' && play.cup) play.cup = afterMatch(play.cup, runs);
+    }
+    function tellReport(o: Over) {
+      const count = (runs: number) => o.results.filter((b) => b.runs === runs).length;
+      const timed = o.results.filter((b) => b.verdict === 'perfect').length;
+      const lost = hud.target !== null && !hud.won;
+      game.report({
+        mode: hud.way,
+        level: levelOf(o.pace, play.follows),
+        ended: abandoned ? 'left' : hud.way === 'practice' ? 'practice' : lost ? 'failed' : 'done',
+        score: game.score,
+        stats: {
+          balls: o.results.length,
+          runs: o.runs,
+          sixes: count(6),
+          fours: count(4),
+          perfect: timed,
+          missed: count(0),
+          target: hud.target ?? 0,
+          won: +hud.won,
+          assist: +play.assist,
+        },
+      });
     }
     game.onRoundEnd(() => {
       if (!over) return;
       for (const b of open) show(over.results[b.n - 1]!);
       open = [];
       report();
+      if (!abandoned) settle(over.runs);
+      tellReport(over);
       if (abandoned) {
         // The player walked off: the start screen waits for the next one.
         hud.results = false;
@@ -397,9 +489,16 @@ export default defineGame({
       }
       hud.results = true;
       timer.poke();
-      if (over.results.length === ballsInTest) {
+      if (over.results.length === ballsInTest && hud.way !== 'practice' && body)
+        learnDelay(over.delay);
+      if (over.results.length === ballsInTest && hud.way === 'six') {
         const sixes = over.results.filter((r) => r.runs === 6).length;
-        hud.placed = place(hud.board, { runs: over.runs, sixes, at: Date.now() });
+        hud.placed = place(hud.board, {
+          runs: over.runs,
+          sixes,
+          at: Date.now(),
+          list: listOf(over.pace, play.follows, play.assist),
+        });
         hud.board = hud.placed.board;
         saveBoard(device(), hud.board);
       }
@@ -419,9 +518,18 @@ export default defineGame({
         balls,
       });
       game.playSound('win', { volume: 0.5 });
-      moti.say('done', { level: 'must', waitMs: 4000 });
+      const end =
+        hud.target === null
+          ? 'done'
+          : play.cup?.state === 'won'
+            ? 'cupWon'
+            : hud.won
+              ? 'won'
+              : 'lost';
+      moti.say(end, { level: 'must', waitMs: 4000 });
     });
 
+    const stopStyle = watch(() => ({ ...game.style }), suit);
     // The kit reads swings with the hand that was chosen on the start screen.
     let told: string | null = null;
     game.onAnyFrame(() => {
@@ -443,6 +551,9 @@ export default defineGame({
       window.removeEventListener('pointerdown', poke, true);
       moti.dispose();
       view.dispose();
+      stopStyle();
+      actions.stop = () => undefined;
+      letVisitorsChoose(false);
     };
   },
 });

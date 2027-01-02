@@ -8,7 +8,10 @@ import { RouterLink, useRouter } from 'vue-router';
 import AvatarPicture from './AvatarPicture.vue';
 import { reason } from './decide';
 import { openAccount, type Here } from './main';
+import { remote } from '../store/remote';
+import WowCard from '../feedback/WowCard.vue';
 import { nothingFocused } from '../composables/remoteFocus';
+import { chosenLanguage } from '../i18n';
 import { word } from './words';
 
 const props = defineProps<{ game: string; title: string }>();
@@ -16,7 +19,7 @@ const router = useRouter();
 const here = shallowRef<Here | null>(null);
 const account = computed(() => here.value?.account ?? null);
 const state = computed(() => account.value?.state ?? null);
-const lang = computed(() => state.value?.lang ?? 'en');
+const lang = computed(() => chosenLanguage.value ?? state.value?.lang ?? 'en');
 
 const chip = computed(() => {
   const s = state.value;
@@ -114,6 +117,11 @@ watch(
       </button>
     </div>
   </div>
+  <WowCard
+    v-if="here && remote.feedback && !closed && !news && !asks && !answeredNow"
+    :here="here"
+    :lang="lang"
+  />
 </template>
 
 <style scoped>
@@ -130,7 +138,7 @@ watch(
   white-space: nowrap;
   background: rgb(8 6 32 / 0.62);
   border-radius: 999px;
-  outline: 3px solid transparent;
+  outline: var(--ring, 3px) solid transparent;
   outline-offset: 3px;
 }
 .who {
@@ -179,7 +187,7 @@ watch(
   background: rgb(255 255 255 / 0.16);
   border: 0;
   border-radius: 999px;
-  outline: 3px solid transparent;
+  outline: var(--ring, 3px) solid transparent;
   outline-offset: 2px;
 }
 .chip:focus-visible,

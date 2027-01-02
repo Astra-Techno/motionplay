@@ -65,4 +65,12 @@ describe('Wall Volley ball pictures', () => {
     expect(look.party.balloon).toBe(balloon);
     expect(stage.scene.textures).toHaveLength(2);
   });
+  it('fetches all of them once the game is on the screen, before one is thrown (G8)', () => {
+    const stage = fakeStage(false);
+    const look = ballLook(stage);
+    look.warm();
+    expect(stage.scene.textures).toHaveLength(4);
+    look.warm();
+    expect(stage.scene.textures).toHaveLength(4);
+  });
 });

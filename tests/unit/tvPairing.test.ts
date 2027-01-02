@@ -93,11 +93,9 @@ function hostSetup(extra: Partial<HostPairingDeps> = {}) {
         return () => visibilityListeners.delete(fn);
       },
     },
-    online: {
-      subscribe: (fn) => {
-        onlineListeners.add(fn);
-        return () => onlineListeners.delete(fn);
-      },
+    onOnline: (fn) => {
+      onlineListeners.add(fn);
+      return () => void onlineListeners.delete(fn);
     },
     ...extra,
   });

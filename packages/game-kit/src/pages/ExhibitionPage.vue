@@ -7,9 +7,12 @@ import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { rotationOf, type ExhibitionSettings } from '../exhibition/settings';
 import { changeExhibition, exhibition } from '../exhibition/store';
-import { clearTally, dayOf, loadTally } from '../exhibition/tally';
+import { dayOf, loadTally } from '../exhibition/tally';
+import { BRAND } from '../brand';
+import { forgetPlayers } from '../store/players';
+import { boardRows, boardsOf } from '../venue/boards';
+import { groupClock } from '../venue/playClock';
 import { useAppInfo } from '../game/registry';
-import { shelvesOf } from '../game/shelves';
 import { gameRoute, setupRoute } from '../input/cameraSource';
 import { pictureToLogo } from './logo';
 import MenuBackdrop from './MenuBackdrop.vue';
@@ -17,7 +20,7 @@ import OptionRow from './OptionRow.vue';
 
 const router = useRouter();
 const info = useAppInfo();
-const games = shelvesOf(info.games).flatMap((s) => s.games);
+const { games } = info;
 const all = games.map((g) => g.id);
 const { words: camera, quick } = useCameraState();
 const tab = ref<'show' | 'numbers'>('show');
@@ -39,6 +42,8 @@ const sessionMinutes = setting('sessionMinutes');
 const resetSeconds = setting('resetSeconds');
 const allowBat = setting('allowBat');
 const showBest = setting('showBest');
+const freePlay = setting('freePlay');
+const showPrices = setting('showPrices');
 
 const rotation = computed(() => rotationOf(exhibition, all));
 function toggleGame(id: string): void {
@@ -57,15 +62,25 @@ async function onLogo(e: Event): Promise<void> {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
-  const logo = await pictureToLogo(file);
-  if (logo) keep({ logo });
-  else trouble.value = 'This picture could not be read. Try a PNG or JPG file.';
+  const made = await pictureToLogo(file);
+  if ('logo' in made) keep({ logo: made.logo });
+  else
+    trouble.value =
+      made.problem === 'too_big'
+        ? 'This picture is too big to keep here. Try a smaller or simpler one.'
+        : 'This picture could not be read. Try a PNG or JPG file.';
 }
 
 function begin(): void {
+  groupClock().stop(); // whoever played last: a new show begins with a new group
   keep({ on: true });
   const first = rotation.value[0]!;
   void router.push(quick.value ? gameRoute(first, quick.value) : setupRoute(first));
+}
+
+function end(): void {
+  groupClock().stop();
+  keep({ on: false });
 }
 
 // ---- The day's numbers.
@@ -79,7 +94,10 @@ const rows = computed(() =>
       title: g.title,
       rounds: t?.rounds ?? 0,
       minutes: Math.round((t?.seconds ?? 0) / 60),
-      best: t?.best ?? [],
+      best: boardsOf(g.id, 'day', Date.now()).flatMap((of) => {
+        const top = boardRows(of, 'day', Date.now())[0];
+        return top ? [top.score] : [];
+      }),
     };
   }),
 );
@@ -100,8 +118,8 @@ function clear(): void {
     sure.value = true;
     return;
   }
-  clearTally();
-  days.value = loadTally();
+  // The games' own boards too: a hall that shows two different bests trusts neither.
+  void forgetPlayers(info.games).then(() => (days.value = loadTally()));
   sure.value = false;
 }
 
@@ -136,6 +154,7 @@ onMounted(() => remote.focusPrimary());
         >
           Today’s numbers
         </button>
+        <RouterLink class="tab" to="/desk" data-testid="exhibition-desk">Studio desk</RouterLink>
         <RouterLink class="tab" to="/" data-testid="exhibition-home">Home</RouterLink>
       </div>
     </header>
@@ -149,7 +168,7 @@ onMounted(() => remote.focusPrimary());
             type="text"
             maxlength="60"
             autocomplete="off"
-            placeholder="MoveNWow"
+            :placeholder="BRAND.name"
             :value="exhibition.eventName"
             data-testid="event-name-input"
             @input="onName"
@@ -187,7 +206,7 @@ onMounted(() => remote.focusPrimary());
       <OptionRow
         v-model="sessionMinutes"
         label="Time for each group"
-        note="A round is never cut: the next group is asked in when it ends."
+        note="Only time really played counts, also over several games. A round is never cut: when it has ended and its result was shown, the next group is asked in."
         :options="[2, 3, 5, 10, 0].map(minutes)"
       />
       <OptionRow
@@ -217,6 +236,27 @@ onMounted(() => remote.focusPrimary());
           { value: false, label: 'Hide' },
         ]"
       />
+      <template v-if="exhibition.mode === 'studio'">
+        <OptionRow
+          v-model="freePlay"
+          label="Free play"
+          testid="free-play"
+          note="In the studio: anybody may try a game while nobody has a session, for the time of a group."
+          :options="[
+            { value: false, label: 'No' },
+            { value: true, label: 'Yes' },
+          ]"
+        />
+        <OptionRow
+          v-model="showPrices"
+          label="Prices on the big screen"
+          testid="show-prices"
+          :options="[
+            { value: false, label: 'Hide' },
+            { value: true, label: 'Show' },
+          ]"
+        />
+      </template>
     </div>
 
     <div v-else class="list numbers" data-testid="numbers">
@@ -230,7 +270,7 @@ onMounted(() => remote.focusPrimary());
             <th scope="col">Game</th>
             <th scope="col">Rounds</th>
             <th scope="col">Minutes</th>
-            <th scope="col">Best scores</th>
+            <th scope="col">Best of each way to play</th>
           </tr>
         </thead>
         <tbody>
@@ -247,7 +287,9 @@ onMounted(() => remote.focusPrimary());
       </p>
       <div class="value" data-row>
         <button type="button" data-testid="clear-numbers" @click="clear">
-          {{ sure ? 'Press again to clear every number' : 'Clear the numbers' }}
+          {{
+            sure ? 'Press again: every number and every board of the games' : 'Clear the numbers'
+          }}
         </button>
       </div>
     </div>
@@ -257,12 +299,7 @@ onMounted(() => remote.focusPrimary());
       <p v-else>Only numbers are kept, on this device: no names, no pictures.</p>
       <div class="value" data-row>
         <span data-testid="exhibition-camera">{{ camera.text }}</span>
-        <button
-          v-if="exhibition.on"
-          type="button"
-          data-testid="exhibition-stop"
-          @click="keep({ on: false })"
-        >
+        <button v-if="exhibition.on" type="button" data-testid="exhibition-stop" @click="end">
           Switch exhibition off
         </button>
         <button
@@ -285,26 +322,6 @@ onMounted(() => remote.focusPrimary());
 .list {
   gap: clamp(0.5rem, 1.5vh, 1.2rem);
   width: min(100%, 72rem);
-}
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-.tab {
-  padding: 0.35em 1em 0.3em;
-  font: inherit;
-  color: var(--ink);
-  text-decoration: none;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: 999px;
-  outline: 3px solid transparent;
-  outline-offset: 3px;
-}
-[aria-pressed='true'].tab {
-  background: rgb(255 255 255 / 0.18);
 }
 .value button[aria-pressed='true'] {
   color: #1c0b3d;
@@ -342,8 +359,7 @@ input[type='text'] {
   opacity: 0;
 }
 .file:focus-within,
-input[type='text']:focus-visible,
-.tab:focus-visible {
+input[type='text']:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 3px;
 }

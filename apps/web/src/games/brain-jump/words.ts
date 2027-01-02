@@ -37,6 +37,36 @@ export const motiLines = {
   hint_food: { en: 'Almost! Look, find this one!', ta: 'கிட்ட வந்துட்ட! இதையே கண்டுபிடி!' },
   hint_animals: { en: 'Almost! Look, find this one!', ta: 'கிட்ட வந்துட்ட! இதையே கண்டுபிடி!' },
   hint_objects: { en: 'Almost! Look, find this one!', ta: 'கிட்ட வந்துட்ட! இதையே கண்டுபிடி!' },
+  hint_puzzles: { en: 'Almost! Look once more!', ta: 'கிட்ட வந்துட்ட! இன்னொரு தடவை பாரு!' },
+  hint_memory: { en: 'Almost! Look, here they are!', ta: 'கிட்ட வந்துட்ட! இதோ பாரு!' },
+  next_one: { en: 'What comes next?', ta: 'அடுத்து என்ன வரும்?' },
+  yes_next: { en: 'Yes! That one comes next!', ta: 'ஆமா! அடுத்து அது தான் வரும்!' },
+  odd_one: { en: 'Which one does not belong?', ta: 'கூட்டத்தில் சேராதது எது?' },
+  odd_food: { en: 'Yes! The other two are food!', ta: 'ஆமா! மத்த ரெண்டும் சாப்பிடுறது!' },
+  odd_animals: { en: 'Yes! The other two are animals!', ta: 'ஆமா! மத்த ரெண்டும் விலங்குகள்!' },
+  odd_home: {
+    en: 'Yes! The other two are things at home!',
+    ta: 'ஆமா! மத்த ரெண்டும் வீட்டு பொருள்கள்!',
+  },
+  odd_wings: {
+    en: 'Yes! The other two have wings!',
+    ta: 'ஆமா! மத்த ரெண்டுக்கும் இறக்கை இருக்கு!',
+  },
+  odd_wheels: {
+    en: 'Yes! The other two have wheels!',
+    ta: 'ஆமா! மத்த ரெண்டுக்கும் சக்கரம் இருக்கு!',
+  },
+  odd_ground: {
+    en: 'Yes! The other two grow under the ground!',
+    ta: 'ஆமா! மத்த ரெண்டும் மண்ணுக்கு அடியில விளையும்!',
+  },
+  odd_legs: {
+    en: 'Yes! The other two have four legs!',
+    ta: 'ஆமா! மத்த ரெண்டுக்கும் நாலு கால்!',
+  },
+  look: { en: 'Look well, and remember!', ta: 'நல்லா பாரு, ஞாபகம் வெச்சுக்கோ!' },
+  where_was: { en: 'Where was this one?', ta: 'இது எங்க இருந்துச்சு?' },
+  yes_memory: { en: 'Yes! You remembered!', ta: 'ஆமா! உனக்கு ஞாபகம் இருக்கு!' },
   yes: { en: 'Yes!', ta: 'ஆமா!' },
   find_number: { en: 'Now find that number!', ta: 'அந்த எண்ணை கண்டுபிடி!' },
   find_letter: { en: 'Now find that letter!', ta: 'அந்த எழுத்தை கண்டுபிடி!' },
@@ -55,8 +85,12 @@ export const motiLines = {
   show_sit: { en: "It's this one! Raise your hand!", ta: 'இது தான்! கையை தூக்கு!' },
   away: { en: 'Where are you? Come back!', ta: 'எங்க போயிட்ட? திரும்பி வா!' },
   done: { en: 'Well done! You answered all five!', ta: 'அருமை! அஞ்சுக்கும் பதில் சொல்லிட்ட!' },
+  done_ten: { en: 'Well done! You answered all ten!', ta: 'அருமை! பத்துக்கும் பதில் சொல்லிட்ட!' },
   next: { en: 'Who wants to play next?', ta: 'அடுத்து யாரு விளையாட போறீங்க?' },
 } as const satisfies Record<string, Words>;
+
+/** A line that no question owns. */
+export type SharedLine = keyof typeof motiLines;
 
 export const lines: Readonly<Record<string, Words>> = {
   ...motiLines,
@@ -64,16 +98,22 @@ export const lines: Readonly<Record<string, Words>> = {
     questions.flatMap((q): [string, Words][] =>
       'tell' in q.say
         ? [[`tell_${q.id}`, q.say.tell]]
-        : [
-            [`ask_${q.id}`, q.say.ask],
-            [`yes_${q.id}`, q.say.yes],
-          ],
+        : 'ask' in q.say
+          ? [
+              [`ask_${q.id}`, q.say.ask],
+              [`yes_${q.id}`, q.say.yes],
+            ]
+          : [],
     ),
   ),
 };
 
-/** The lines of a question by what they are for. `tell`: Moti shows the answer first. */
+/** The lines of a question by what they are for. `tell`: Moti shows something first. */
 export function linesOf(q: Question): { tell?: string; ask: string; yes: string } {
+  if ('asks' in q.say) {
+    const { look, asks: ask, then: yes } = q.say;
+    return { ...(look ? { tell: look } : {}), ask, yes };
+  }
   if ('tell' in q.say) return { tell: `tell_${q.id}`, ask: q.say.find, yes: `tell_${q.id}` };
   return { ask: `ask_${q.id}`, yes: `yes_${q.id}` };
 }
@@ -141,6 +181,27 @@ export const screen = {
   food: { en: 'Fruits and vegetables', ta: 'பழம், காய்' },
   animals: { en: 'Animals', ta: 'விலங்குகள்' },
   objects: { en: 'Things at home', ta: 'வீட்டு பொருள்கள்' },
+  puzzles: { en: 'Puzzles', ta: 'புதிர்கள்' },
+  memory: { en: 'Remember it', ta: 'ஞாபகம்' },
+  length: { en: 'Questions a round', ta: 'ஒரு சுற்றில் கேள்விகள்' },
+  level: { en: 'How hard', ta: 'எவ்வளவு கஷ்டம்' },
+  adaptive: { en: 'Follows the child', ta: 'குழந்தையை பொறுத்து' },
+  easy: { en: 'Easier', ta: 'சுலபம்' },
+  any: { en: 'Any', ta: 'எதுவும்' },
+  advanced: { en: 'Harder', ta: 'கஷ்டம்' },
+  class: { en: 'Class page', ta: 'வகுப்பு பக்கம்' },
+  classLead: {
+    en: 'How the whole class answered on this device. No names, no faces; nothing leaves this device.',
+    ta: 'இந்த கருவியில் வகுப்பு முழுவதும் சொன்ன பதில்கள். பெயர் இல்லை, முகம் இல்லை; எதுவும் வெளியே போகாது.',
+  },
+  classOn: { en: 'Counting', ta: 'கணக்கு' },
+  on: { en: 'On', ta: 'ஆன்' },
+  off: { en: 'Off', ta: 'ஆஃப்' },
+  clear: { en: 'Clear the page', ta: 'பக்கத்தை அழி' },
+  classEmpty: { en: 'Nothing counted yet.', ta: 'இன்னும் எதுவும் கணக்கில் இல்லை.' },
+  classRounds: { en: 'rounds', ta: 'சுற்றுகள்' },
+  classFirst: { en: 'right on the first try', ta: 'முதல் முயற்சியிலேயே சரி' },
+  classHelp: { en: 'Often needed help', ta: 'அடிக்கடி உதவி தேவைப்பட்டது' },
   stepRaise: { en: 'Step to an answer', ta: 'பதில் கிட்ட போ' },
   handUp: { en: 'Raise your hand', ta: 'கையை தூக்கு' },
   back: { en: 'Come back!', ta: 'திரும்பி வா!' },

@@ -54,7 +54,7 @@ for (const sheet of sheets) {
 }
 // The screens somebody wants to look at closely, each as a picture of its own.
 const CLOSE =
-  /^(app-(phone|tv1080)|website-(phone|desktop)|dashboard-(desktop|phone))-.*(home-guest|home-player|sign-in|google-pretended|email-wrong|otp|otp-wrong|players|player-edit|account|devices|privacy|usage.*|overview|customers|customer|games|game|figures|cohorts|app-settings|news)(-end)?\.png$/;
+  /^(app-(phone|tv1080)|website-(phone|desktop)|dashboard-(desktop|phone))-.*(home-guest|home-player|sign-in|google-pretended|email-wrong|otp|otp-wrong|players|player-edit|account|devices|privacy|usage.*|overview|customers|customer|games|game|figures|feedback.*|cohorts|app-settings|news)(-end)?\.png$/;
 for (const p of pictures.filter((p) => CLOSE.test(p.file))) {
   const page = await browser.newPage({ viewport: { width: p.width, height: p.height } });
   writeFileSync(

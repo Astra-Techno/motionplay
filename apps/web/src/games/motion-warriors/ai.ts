@@ -114,11 +114,31 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, AiProfile>> = {
 
 export const profileFor = (difficulty: Difficulty): AiProfile => DIFFICULTY_PROFILES[difficulty];
 
+/** What the player asked for in every game: a calmer pace, or more time to see a blow coming. */
+export interface Ease {
+  readonly slower: boolean;
+  readonly longerWindows: boolean;
+}
+/** The same rival with more time between and before its blows. What it can do stays the same. */
+export function eased(p: AiProfile, { slower, longerWindows }: Ease): AiProfile {
+  if (!slower && !longerWindows) return p;
+  const rest = slower ? 1.35 : 1;
+  const warn = (slower ? 1.15 : 1) * (longerWindows ? 1.3 : 1);
+  return {
+    ...p,
+    reactionMs: p.reactionMs * warn,
+    telegraphMs: p.telegraphMs * warn,
+    attackIntervalMs: [p.attackIntervalMs[0] * rest, p.attackIntervalMs[1] * rest],
+  };
+}
+
 export type AiFsmState =
   'observe' | 'telegraph' | 'attack' | 'guard' | 'dodge' | 'recover' | 'counter' | 'retreat';
 
 export interface AiState {
   readonly difficulty: Difficulty;
+  /** Left out: the rival fights as always. */
+  readonly ease?: Ease;
   readonly side: Side;
   readonly fsm: AiFsmState;
   /** Internal seeded-RNG state, used when no random fn is passed in. */
@@ -254,7 +274,8 @@ export function aiDecide(
   nowMs: number,
   random?: () => number,
 ): AiDecision {
-  const profile = profileFor(ai.difficulty);
+  const plain = profileFor(ai.difficulty);
+  const profile = ai.ease ? eased(plain, ai.ease) : plain;
   const self: FighterState = state[ai.side];
   const opponent: FighterState = state[other(ai.side)];
 

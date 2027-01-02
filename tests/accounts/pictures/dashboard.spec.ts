@@ -93,6 +93,14 @@ for (const size of [PHONE, WIDE, TABLET, TV_BROWSER, DESKTOP])
     await shot('figures');
     await opened('figures');
 
+    expect(await deskOpen(page, 'Feedback')).toBe(true);
+    await shot('feedback');
+    await main.locator('a[href*="p=feedback-item"]', { hasText: 'Invented' }).first().click();
+    await expect(main).toContainText('Invented');
+    await shot('feedback-one');
+    await page.goto(`${SITE}/admin/?p=feedback-figures`);
+    await shot('feedback-figures');
+
     expect(await deskOpen(page, 'Activity log')).toBe(true);
     await shot('activity-log');
     if (size.touch) {

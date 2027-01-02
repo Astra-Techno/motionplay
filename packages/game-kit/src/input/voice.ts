@@ -4,6 +4,7 @@
  * (on the device where it can); in a browser the Web Speech API where it exists. Nothing is
  * recorded or kept: only the recognised text comes back.
  */
+import { exhibition } from '../exhibition/store';
 import { voiceSettings } from '../voice/settings';
 import { getNativeLink, type NativeLink, type NativeMessage } from './nativeApp';
 
@@ -13,6 +14,12 @@ export interface ListenOptions {
   /** Longest wait for an answer. */
   readonly ms?: number;
 }
+
+/**
+ * `denied`: nobody allowed the microphone. `language`: the recogniser does not know it.
+ * `offline`: it needs the internet and there is none. `failed`: anything else.
+ */
+export type VoiceTrouble = 'denied' | 'language' | 'offline' | 'failed';
 
 export interface Voice {
   /** Speech recognition is there (the app may tell this a moment after the page loads). */
@@ -24,6 +31,8 @@ export interface Voice {
   say(text: string, lang?: string): Promise<void>;
   /** What was heard, best guess first; empty when nothing was understood or it failed. */
   listen(options?: ListenOptions): Promise<string[]>;
+  /** Why the last listening heard nothing, when it was not silence. */
+  trouble?(): VoiceTrouble | null;
   /** Stops speaking and listening; pending calls resolve (empty). */
   cancel(): void;
 }
@@ -32,6 +41,15 @@ export const DEFAULT_LANG = 'en-IN';
 const DEFAULT_LISTEN_MS = 5000;
 /** The answer may come a little after the listening time (the recogniser finishes up). */
 const GRACE_MS = 3000;
+
+/** Android's SpeechRecognizer: 1 and 2 network, 9 permission, 12 and 13 language, 7 and 6 silence. */
+export function troubleOf(code: string | undefined): VoiceTrouble {
+  if (code === 'permission_denied' || code === 'code_9' || code === 'not-allowed') return 'denied';
+  if (code === 'code_12' || code === 'code_13' || code === 'language-not-supported')
+    return 'language';
+  if (code === 'code_1' || code === 'code_2' || code === 'network') return 'offline';
+  return 'failed';
+}
 
 const language = (tag: string): string => tag.toLowerCase().split(/[-_]/)[0]!;
 
@@ -48,7 +66,8 @@ export function createNativeVoice(
   let speak = false,
     listen = false,
     langs: readonly string[] = ['en'],
-    nextId = 1;
+    nextId = 1,
+    trouble: VoiceTrouble | null = null;
   const pending = new Map<number, Pending>();
   const settle = (id: number, texts: string[]) => {
     const p = pending.get(id);
@@ -65,6 +84,7 @@ export function createNativeVoice(
       if (m.langs) langs = m.langs;
       return;
     }
+    if (pending.has(m.id)) trouble = m.state === 'error' ? troubleOf(m.code) : null;
     settle(m.id, m.state === 'heard' ? [...m.texts] : []);
   });
   // The app tells what it can do in answer to hello; the link's own hello may have been
@@ -90,8 +110,10 @@ export function createNativeVoice(
     listen(options = {}) {
       if (!listen) return Promise.resolve([]);
       const ms = options.ms ?? DEFAULT_LISTEN_MS;
+      trouble = null;
       return request({ t: 'listen', lang: options.lang ?? DEFAULT_LANG, ms }, ms + GRACE_MS);
     },
+    trouble: () => trouble,
     cancel() {
       link.send({ t: 'hush' });
       for (const id of [...pending.keys()]) settle(id, []);
@@ -110,7 +132,7 @@ interface RecognitionLike {
   continuous: boolean;
   onresult: ((e: { results: RecognitionResultLike }) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e?: { readonly error?: string }) => void) | null;
   start(): void;
   abort(): void;
 }
@@ -126,6 +148,7 @@ export function createWebVoice(win: Window & typeof globalThis = window): Voice 
   const synth = 'speechSynthesis' in win ? win.speechSynthesis : null;
   let active: RecognitionLike | null = null;
   let done: (() => void) | null = null;
+  let trouble: VoiceTrouble | null = null;
   return {
     canListen: () => !!Recognition && win.isSecureContext !== false,
     canSpeak: () => !!synth,
@@ -151,6 +174,7 @@ export function createWebVoice(win: Window & typeof globalThis = window): Voice 
       });
     },
     listen(options = {}) {
+      trouble = null;
       if (!Recognition) return Promise.resolve([]);
       return new Promise((resolve) => {
         let texts: string[] = [];
@@ -179,7 +203,12 @@ export function createWebVoice(win: Window & typeof globalThis = window): Voice 
           if (!first) return;
           texts = Array.from({ length: first.length }, (_, i) => first[i]!.transcript);
         };
-        r.onerror = () => undefined; // onend follows
+        // onend follows; silence and our own stop are no trouble.
+        r.onerror = (e) => {
+          const code = e?.error;
+          if (code && code !== 'no-speech' && code !== 'aborted')
+            trouble = code === 'service-not-allowed' ? 'denied' : troubleOf(code);
+        };
         r.onend = finish;
         try {
           r.start();
@@ -188,6 +217,7 @@ export function createWebVoice(win: Window & typeof globalThis = window): Voice 
         }
       });
     },
+    trouble: () => trouble,
     cancel() {
       synth?.cancel();
       active?.abort();
@@ -202,8 +232,19 @@ const silent: Voice = {
   canSpeakIn: () => false,
   say: () => Promise.resolve(),
   listen: () => Promise.resolve([]),
+  trouble: () => null,
   cancel: () => undefined,
 };
+
+/**
+ * In a hall or a studio nobody's voice is listened to: what is said goes to the speech service of the
+ * device, which may send it to its maker, and a visitor was never asked. Names come from the desk.
+ */
+export const quietInHalls = (voice: Voice, hall: () => boolean): Voice => ({
+  ...voice,
+  canListen: () => !hall() && voice.canListen(),
+  listen: (options) => (hall() ? Promise.resolve([]) : voice.listen(options)),
+});
 
 let shared: Voice | null = null;
 /** The app's voice inside the Android app, otherwise the browser's, otherwise a silent one. */
@@ -211,6 +252,7 @@ export function getVoice(): Voice {
   if (shared) return shared;
   if (typeof window === 'undefined') return silent;
   const link = getNativeLink();
-  shared = link ? createNativeVoice(link) : createWebVoice(window);
+  const own = link ? createNativeVoice(link) : createWebVoice(window);
+  shared = quietInHalls(own, () => exhibition.on);
   return shared;
 }

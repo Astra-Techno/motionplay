@@ -3,7 +3,8 @@
  * end. Before some questions Moti shows the answer first. Nobody is ever out, nothing is timed, and a round always reaches its end: after two wrong
  * answers Moti shows the right board and the child goes there. Pure; time comes from the caller.
  */
-import type { Asked } from './content';
+import type { PlayStyle } from '@mp/game-kit';
+import { remembers, showsFirst, type Asked } from './content';
 import type { Lane } from './choose';
 
 export type Step = 'practice' | 'ready' | 'tell' | 'ask' | 'choose' | 'right' | 'wrong' | 'done';
@@ -11,7 +12,14 @@ export type Happening =
   'practice' | 'ready' | 'tell' | 'ask' | 'right' | 'wrong' | 'show' | 'nudge' | 'done';
 
 /** Shortest time of each step (s); it also waits for Moti to finish speaking, up to `longest`. */
-export const least = { ready: 1.6, tell: 3.2, ask: 1.3, right: 2.6, wrong: 1.8 } as const;
+export const least = {
+  ready: 1.6,
+  tell: 3.2,
+  look: 4.5,
+  ask: 1.3,
+  right: 2.6,
+  wrong: 1.8,
+} as const;
 export const longest = 7;
 /** Without an answer for this long, Moti says it again (s). */
 export const nudgeAfter = 14;
@@ -23,6 +31,10 @@ export interface Result {
   /** Passed over by the grown-up with the remote. */
   readonly skipped: boolean;
 }
+
+/** Who asked for a calmer pace or for more time looks at "remember it" for longer. */
+export const longLook = (s: Pick<PlayStyle, 'slower' | 'longerWindows'>): boolean =>
+  s.slower || s.longerWindows;
 
 export class Lesson {
   step: Step = 'practice';
@@ -40,6 +52,10 @@ export class Lesson {
   constructor(
     readonly round: readonly Asked[],
     random: () => number,
+    /** Before every question after the first: may still change the round from this place on. */
+    private readonly coming: (at: number) => void = () => undefined,
+    /** More time to look at what has to be remembered. */
+    private readonly slower = false,
   ) {
     this.star = random() < 0.5 ? -1 : 1;
   }
@@ -77,7 +93,7 @@ export class Lesson {
         if (waited(least.ready)) this.begin();
         break;
       case 'tell':
-        if (waited(least.tell)) this.go('ask', 'ask');
+        if (waited(this.telling)) this.go('ask', 'ask');
         break;
       case 'ask':
         // The boards can be answered while Moti still speaks: quick children need not wait.
@@ -87,6 +103,7 @@ export class Lesson {
         if (!waited(least.right)) break;
         if (++this.at < this.round.length) {
           this.ruledOut = [];
+          this.coming(this.at);
           this.begin();
         } else this.go('done', 'done');
         break;
@@ -140,14 +157,22 @@ export class Lesson {
       skipped: true,
     });
     this.ruledOut = [];
-    if (++this.at < this.round.length) this.begin();
-    else this.go('done', 'done');
+    if (++this.at < this.round.length) {
+      this.coming(this.at);
+      this.begin();
+    } else this.go('done', 'done');
   }
 
   /** The question at `at`, from its start. */
   private begin(): void {
-    if ('tell' in this.asked.question.say) this.go('tell', 'tell');
+    if (showsFirst(this.asked.question)) this.go('tell', 'tell');
     else this.go('ask', 'ask');
+  }
+
+  /** How long something is shown before the question (s). */
+  private get telling(): number {
+    if (!remembers(this.asked.question)) return least.tell;
+    return least.look * (this.slower ? 1.5 : 1);
   }
 
   private go(step: Step, happening?: Happening): void {

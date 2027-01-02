@@ -36,6 +36,7 @@ export type {
   BodyPlacement,
   BodySide,
   BodySkeleton,
+  CalibrationReport,
   BodyState,
   SessionPhase,
   SwingReading,
@@ -51,6 +52,9 @@ export {
   useCameraHelp,
   type CameraHelp as CameraHelpView,
 } from './composables/useCameraHelp';
+export { default as CalibrationOutline } from './calibration/CalibrationOutline.vue';
+export { useCalibration, type CalibrationView } from './calibration/useCalibration';
+export { exportDiagnostics, type DiagnosticsExport } from './diag/collector';
 export { useQrDataUrl } from './composables/useQrDataUrl';
 export { vFitScreen, fitElement, MIN_FIT_SCALE } from './composables/fitScreen';
 export { usePlayerPhoto, headBox, type PictureBox, type TakePhoto } from './body/photo';
@@ -62,7 +66,42 @@ export type { Clip } from './studio/recorder';
 export type { SongProblem } from './studio/song';
 export { enableHavokPhysics } from './stage/physics';
 export { cleanName, nameFromSpeech, nameLength } from './players/names';
+/** Choosing with a hand that rests on a button; the menus use it, and a game with own screens may. */
+export { Dwell, buttonAt, type Box } from './hands/dwell';
 export { useRemoteRows } from './composables/useRemoteRows';
 export { nothingFocused } from './composables/remoteFocus';
+export type { PlayerRecords } from './store/players';
+export { EVENING_GAP_MS, stillToday } from './store/today';
+export { BRAND } from './brand';
+export { chooseLanguage, chosenLanguage, language } from './i18n';
 /** Exhibition mode: no names, no photos, nobody at the remote. */
 export { exhibition } from './exhibition/store';
+export {
+  changeStyle,
+  defaultStyle,
+  PLAY_LEVELS,
+  playStyle,
+  type PlayLevel,
+  type PlayStyle,
+} from './player/style';
+/** Who plays: keep what belongs to one player under `currentPlayer.id` ('guest' without a player). */
+export {
+  choosePlayer,
+  currentPlayer,
+  newPlayerIn,
+  onPlayerSwitch,
+  type CurrentPlayer,
+} from './profiles/store';
+export {
+  lastRoundReport,
+  onRoundReport,
+  type RoundEnd,
+  type RoundReport,
+  type RoundResult,
+} from './game/report';
+/** A game's own words in two languages, and the settings it keeps. */
+export { inWords } from './i18n';
+export { createStore, type LocalStore } from './store/local';
+/** What a player can reach in a game: its `goals.ts`, and whether an extra of it is there. */
+export { defineGoals, type GameGoals } from './progress/types';
+export { hasExtra } from './progress/store';

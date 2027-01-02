@@ -27,7 +27,8 @@ export class TrackerShare {
     waiting: boolean,
     nowMs: number,
   ): number | null {
-    const age = readings.hz > 0 ? readings.delayMs + 1000 / readings.hz : Infinity;
+    // No readings at all is no data, not a slow device: the camera closed, or it starts again.
+    const age = readings.hz > 0 ? readings.delayMs + 1000 / readings.hz : 0;
     if (nowMs - this.lastMs > awayMs) this.lateSince = null;
     this.lastMs = nowMs;
     if (age <= LATE_READING_MS) this.lateSince = null;

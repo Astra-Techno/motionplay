@@ -1,3 +1,4 @@
+import { looksStrong, Ultra } from '../../packages/game-kit/src/stage/ultra';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_QUALITY_CONFIG,
@@ -320,5 +321,73 @@ describe('tier settings', () => {
 
   it('ignores the cap before the canvas has a size', () => {
     expect(scalingLevelFor(TIER_SETTINGS.lite, 1, 0, 0)).toBe(1.5);
+  });
+});
+
+describe('Ultra, the picture above the highest setting', () => {
+  const run = (u: Ultra, pictures: number, ms: number, ready = true, hz: number | null = null) => {
+    const changes: boolean[] = [];
+    for (let i = 0; i < pictures; i++) if (u.push(ms, ready, hz)) changes.push(u.on);
+    return changes;
+  };
+  const strong = {
+    engine: 'webgpu',
+    chip: 'NVIDIA GeForce RTX 3060',
+    memory: 8,
+    cores: 12,
+    small: false,
+  } as const;
+
+  it('is tried by itself on strong computers only, never on a TV, a phone or in software', () => {
+    expect(looksStrong(strong)).toBe(true);
+    expect(looksStrong({ ...strong, engine: 'webgl2', chip: 'Apple M2 Pro' })).toBe(true);
+    expect(looksStrong({ ...strong, chip: '' })).toBe(true);
+    for (const weaker of [
+      { small: true },
+      { chip: 'Google SwiftShader' },
+      { chip: 'Intel(R) UHD Graphics', cores: 4 },
+      { chip: '', memory: null },
+      { chip: '', engine: 'webgl2' as const },
+    ])
+      expect(looksStrong({ ...strong, ...weaker }), JSON.stringify(weaker)).toBe(false);
+  });
+
+  it('waits until the highest setting and its extras have settled, then tries', () => {
+    const u = new Ultra('measured');
+    expect(run(u, 2000, 16.7, false)).toEqual([]);
+    expect(run(u, 269, 16.7)).toEqual([]);
+    expect(run(u, 1, 16.7)).toEqual([true]);
+    expect(run(u, 5000, 16.7)).toEqual([]);
+    expect(run(new Ultra('measured'), 5000, 18.5)).toEqual([]);
+    expect(run(new Ultra('never'), 5000, 8)).toEqual([]);
+  });
+
+  it('goes back down at the first slow look, for good', () => {
+    const u = new Ultra('measured');
+    run(u, 270 + 40, 16.7);
+    expect(u.on).toBe(true);
+    expect(run(u, 45, 22)).toEqual([false]);
+    expect(u.gaveUp).toBe(true);
+    expect(run(u, 5000, 8)).toEqual([]);
+  });
+
+  it('goes when the body is read less often, but not for one low count', () => {
+    const u = new Ultra('measured');
+    run(u, 270 + 40, 16.7, true, 30);
+    expect(run(u, 45, 16.7, true, 20)).toEqual([]);
+    expect(run(u, 45, 16.7, true, 30)).toEqual([]);
+    expect(run(u, 90, 16.7, true, 22)).toEqual([false]);
+  });
+
+  it('picked by hand it is there at once, and still finds its way down', () => {
+    const u = new Ultra('picked');
+    expect(u.on).toBe(true);
+    expect(run(u, 40 + 45 * 43, 21)).toEqual([]); // 47 a second is what somebody asked for
+    expect(run(u, 90, 30)).toEqual([]);
+    expect(run(u, 45, 20)).toEqual([]); // one busy moment
+    expect(run(u, 135, 30)).toEqual([false]);
+    // A computer that draws two pictures a second must not need minutes for it.
+    const slow = new Ultra('picked', { settleFrames: 0 });
+    expect(run(slow, 30, 500)).toEqual([false]);
   });
 });

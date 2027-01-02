@@ -75,6 +75,18 @@ export async function fakeApp(page: Page, update: FakeUpdate): Promise<void> {
         addEventListener: (_: string, l: (e: { data: string }) => void) => listeners.push(l),
         postMessage(raw: string) {
           const m = JSON.parse(raw) as { t: string; do?: string };
+          if (m.t === 'account' && m.do === 'hello')
+            answer({
+              t: 'account',
+              state: 'ready',
+              on: false,
+              google: false,
+              signedIn: false,
+              install: '',
+              device: { kind: 'other', name: '', os: '' },
+              version: '',
+              remember: true,
+            });
           if (m.t === 'linkState' && u.tv)
             answer({ t: 'link', state: 'connected', phone: 'Galaxy' });
           if (m.t !== 'update') return;

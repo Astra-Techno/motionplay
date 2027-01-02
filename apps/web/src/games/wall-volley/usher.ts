@@ -11,6 +11,8 @@ type Hint = BodyState['hint'];
 /** What to say for what the camera sees: after how long, and not again within. */
 const advice: Readonly<Record<Hint, { key: LineKey; afterMs: number; gapMs: number }>> = {
   no_body: { key: 'stepIn', afterMs: 2500, gapMs: Infinity },
+  // Not in this game: it takes its player from anywhere in the picture.
+  move_to_middle: { key: 'stepIn', afterMs: 2500, gapMs: Infinity },
   step_back: { key: 'stepBack', afterMs: 900, gapMs: 7000 },
   come_closer: { key: 'comeCloser', afterMs: 900, gapMs: 7000 },
   stand_still: { key: 'holdStill', afterMs: 300, gapMs: 9000 },

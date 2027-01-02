@@ -11,7 +11,7 @@ A game is one folder. The kit (`@mp/game-kit`) already does the menu, the camera
    git mv apps/web/src/games/star-catcher apps/web/src/games/my-game
    ```
 
-2. Change the title and the one-line description in `info.ts`, and replace the menu pictures: `cover.webp` (1920 x 1080, hero on the right, calm on the left) and `cover-small.webp` (640 x 360). `featured: true` opens the menu with this game. Without pictures the menu shows colours. `category` (`gaming`, `learning` or `entertainment`) puts it on its shelf.
+2. Change the title and the one-line description in `info.ts`, and replace the menu pictures: `cover.webp` (1920 x 1080, hero on the right, calm on the left) and `cover-small.webp` (640 x 360). `featured: true` opens the menu with this game. Without pictures the menu shows colours. `shelves` names every shelf of the menu it stands on (`quick`, `sports`, `adventure`, `learning`, `dance`, `creativity`, `relaxation`, `family`); `category` is the older, coarser word and picks one shelf when `shelves` is left out. The menu loads this file of every game, so it imports `defineInfo` from `@mp/game-kit/info` and nothing that brings the 3D engine; code it needs later comes with `import()`.
 3. Write the game in `game.ts` (and its rules in `rules.ts`, so they are easy to test).
 4. Run `npm run dev` and open <http://localhost:5180>. The game is in the menu; there is no list to edit.
 5. Before playing on the real server: `npm run build`.
@@ -44,6 +44,10 @@ export default defineGame({
 | `onFrame(fn)` | Every frame while playing: `(dtMs, player)`. Stops by itself while paused. |
 | `onMove(fn)` | Every move while playing. |
 | `onRoundEnd(fn)` | The round is over. |
+| `onPlayerChange(fn)` | The camera follows somebody new (`{ id, previous }`): never during a round, and not when the same player comes back. |
+| `style` | How this player wants to play: `level`, `noJump`, `noSquat`, `seated`, `slower`, `biggerTargets`, `longerWindows`, `hand`, `calmEffects`. Turn the words into your own numbers, and name the levels you have in `info.ts` (`levels`). Never put scores of two levels on one list. |
+| `report({ mode, level, ended, score, stats })` | Once, when a round is over: what it came to, in numbers, nothing about who played. `ended` is `done`, `failed`, `left` or `practice`. |
+| `calledAlso` in `info.ts` | What people call the game when they ask Moti for it, in English and Tamil, without the title itself: `['cricket', 'கிரிக்கெட்']`. |
 | `onAnyFrame`, `onAnyMove` | Also between rounds. Effects only. |
 | `phase` | `ready`, `countdown`, `playing`, `paused` or `finished`. |
 | `addScore(n)`, `score` | Score, shown by the kit. Back to 0 at every new round. |
@@ -72,10 +76,14 @@ For a view with depth call `stage.usePerspective()`: things fly towards the play
 - `handMenu: true` in `info.ts`: the game has screens of its own that are worked with a resting hand, and calm sessions instead of rounds. A raised hand starts nothing, the overlay asks for the start (`@start`), and there is no 3-2-1. `@leave` goes back to the menu. Example: Paint Your World (`docs/paint-your-world/TECHNICAL_ARCHITECTURE.md`).
 - `ownPicture: true` in `info.ts`: the game draws its whole picture with GLSL programs of its own. It runs on WebGL2 everywhere, and the kit adds no bloom, glow or colour pass.
 - `descriptionTa` in `info.ts`: the menu's line on a device whose language is Tamil.
-- `autoResume: true` next to `roundSeconds`: a round that paused because the camera lost the player goes on by itself (after 3-2-1) once they are back. The game says so on its own pause screen.
+- `autoResume: true` next to `roundSeconds`: a round that paused because the camera lost the player goes on by itself (after 3-2-1) once they are surely back; somewhere else than before, or when it may be another person, they raise a hand. The game says so on its own pause screen.
 - Own screens with buttons: `useRemoteRows` moves the TV remote's focus over them (see "The TV remote" in `docs/architecture.md`). A key the game itself uses while a round runs must be taken with `preventDefault` in a capture listener: every arrow and OK that nobody takes goes to the game's menu. Speaking: `createMoti` with the game's lines (`docs/moti-voice.md`), never the device's voice directly.
 - Only use models with a licence that allows commercial use (best: CC0), and add them to `THIRD_PARTY_NOTICES.md`.
 
+- The menu button is at the bottom right in every game. What a game puts into that corner keeps `var(--menu-room)` free; the camera's small picture is at the top right while the player is looked for.
+- Something about players is kept (names, photos, limits, scores)? Add `players.ts` with `forget()` and, for what must not stay, `tidy(now)`, and name it with its storage keys in `info.ts` (`players`). "Forget all players" and the nightly clean-up then reach it. Example: Wall Volley.
+- The product's name comes from `BRAND`, the player's language from `language`; Moti's own from `voiceSettings.language`.
+- Words a player reads are at least `var(--least)` large: 28 px on a TV of 1080 lines.
 - Exhibition mode works by itself for every game: rounds end, the next visitor is asked in, and scores are counted. Hide what does not belong in a hall (settings, names, recording) with `exhibition.on`.
 
 Meteor Dodge used all of these (removed 2026-12-23; it is in git history at f0366e5).

@@ -33,6 +33,8 @@ export interface Outfit extends Swatch {
   readonly joggers: string;
   readonly shoes: string;
   readonly phones: string;
+  /** An extra that comes with this achievement (goals.ts); the others are there from the start. */
+  readonly after?: string;
 }
 /** Named after the jumper, the colour one matches to the guest's own clothes. */
 export const outfits: readonly Outfit[] = [
@@ -107,6 +109,24 @@ export const outfits: readonly Outfit[] = [
     joggers: '#8890a8',
     shoes: '#f4f5fa',
     phones: '#2ee0a5',
+  },
+  {
+    name: 'Mint',
+    hex: '#8fe3c6',
+    trim: '#5cc4a2',
+    joggers: '#3c5b6e',
+    shoes: '#ffffff',
+    phones: '#ff9f6b',
+    after: 'join-in',
+  },
+  {
+    name: 'Lotus',
+    hex: '#f48fb8',
+    trim: '#ffd9e6',
+    joggers: '#4a7a5c',
+    shoes: '#fff6ec',
+    phones: '#f7d774',
+    after: 'every-dance',
   },
 ];
 

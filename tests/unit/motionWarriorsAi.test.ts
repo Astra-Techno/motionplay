@@ -4,6 +4,7 @@ import {
   aiDecide,
   createAi,
   createSeededRandom,
+  eased,
   observePlayerGesture,
   profileFor,
   type AiState,
@@ -369,5 +370,36 @@ describe('Motion Warriors AI: AI vs AI', () => {
       now += STEP;
     }
     expect(match.phase).toBe('match-end');
+  });
+});
+
+describe('a rival for somebody who asked for it easier', () => {
+  const plain = profileFor('normal');
+  it('warns longer and rests longer, and is otherwise the same', () => {
+    expect(eased(plain, { slower: false, longerWindows: false })).toBe(plain);
+    const calm = eased(plain, { slower: true, longerWindows: true });
+    expect(calm.telegraphMs).toBeGreaterThan(plain.telegraphMs * 1.4);
+    expect(calm.attackIntervalMs[0]).toBeGreaterThan(plain.attackIntervalMs[0] * 1.3);
+    expect({ ...calm, telegraphMs: 0, reactionMs: 0, attackIntervalMs: 0 }).toEqual({
+      ...plain,
+      telegraphMs: 0,
+      reactionMs: 0,
+      attackIntervalMs: 0,
+    });
+  });
+  it('strikes less often in the same time', () => {
+    const blows = (ease?: { slower: boolean; longerWindows: boolean }): number => {
+      let ai: AiState = { ...createAi('normal', 7), ...(ease ? { ease } : {}) };
+      let match = createMatch('agni', 'cyber', T0, { roundSeconds: 600 });
+      let n = 0;
+      for (let now = T0; now < T0 + 40_000; now += STEP) {
+        match = tick(match, now);
+        const d = aiDecide(ai, match, now);
+        ai = d.ai;
+        if (d.gesture && /punch|power/.test(d.gesture)) n++;
+      }
+      return n;
+    };
+    expect(blows({ slower: true, longerWindows: true })).toBeLessThan(blows());
   });
 });

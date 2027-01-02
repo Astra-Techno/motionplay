@@ -12,6 +12,10 @@ interface Studio {
       all: readonly { id: string; painting: { stats: { kept: number } } }[];
     };
     sway: { wanted: boolean };
+    /** Strokes since the last finished picture was counted. */
+    made(): number;
+    /** Seconds the game has run. */
+    clock(): number;
     settings: {
       reach: { lean: number; halfWidth: number; top: number; bottom: number } | null;
     };
@@ -253,12 +257,20 @@ test('a film of the painting, made without any camera picture', async ({ page })
   const download = page.waitForEvent('download', { timeout: 90_000 });
   await page.getByTestId('pw-film-save').click({ timeout: 90_000 });
   expect((await download).suggestedFilename()).toMatch(/\.(mp4|webm)$/);
+
+  // A finished picture is counted once: whoever paints on counts only what is new.
+  const made = () => page.evaluate(() => (window as unknown as Studio).__paint.made());
+  expect(await made()).toBe(0);
+  await page.getByTestId('pw-continue').click();
+  await expect(page.getByTestId('pw-create')).toBeVisible();
+  await expect(page.getByTestId('playground')).toHaveAttribute('data-session', 'playing');
+  await stroke(page, [0.3, 0.7], [0.6, 0.3]);
+  await expect.poll(() => kept(page)).toBe(2);
+  expect(await made()).toBe(1);
 });
 
-test('with hands alone: start, both hands paint, palms open the tools, a brush, undo', async ({
-  page,
-}) => {
-  test.setTimeout(180_000);
+/** Somebody in front of the camera who uses nothing but their hands. */
+async function withHands(page: Page) {
   await open(page, 'webcam');
   await expect
     .poll(() => page.evaluate(() => '__mpBody' in window), { timeout: 60_000 })
@@ -317,24 +329,53 @@ test('with hands alone: start, both hands paint, palms open the tools, a brush, 
       [left, right] as const,
     );
   /** The right hand rests on a button until it was chosen. */
-  const restOn = async (id: string, chosen: () => Promise<boolean>) => {
+  const restOn = async (id: string, chosen: () => Promise<boolean>, thenDown = true) => {
     const { width, height } = page.viewportSize()!;
+    let again = false;
     await expect(async () => {
+      // Under load the choice may have come after the last look: then its button is gone already.
+      if (await chosen()) return;
+      // A hand that was there when the screen came chooses nothing: down and up again, as anybody does.
+      if (again) {
+        await hands('down', 'down');
+        await page.waitForTimeout(800);
+      }
+      again = true;
       const b = (await page.getByTestId(id).boundingBox())!;
+      expect(b, `${id} is on the screen`).not.toBeNull();
       await hands('down', [
         ((b.x + b.width / 2) / width) * 2 - 1,
         1 - ((b.y + b.height / 2) / height) * 2,
       ]);
       await expect.poll(chosen, { timeout: 9000 }).toBe(true);
     }).toPass({ timeout: 40_000 });
-    await hands('down', 'down');
+    if (thenDown) await hands('down', 'down');
   };
   const at = (key: 'screen' | 'panel', value: string) => () =>
     page.evaluate(
       ([k, v]) => (window as unknown as Studio).__paint.view[k as 'screen' | 'panel'] === v,
       [key, value] as const,
     );
+  return { hands, restOn, at };
+}
 
+test('a hand that stays where "Start" was does not choose what the next screen has there', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const { restOn, at } = await withHands(page);
+  await restOn('pw-start', at('screen', 'modes'), false);
+  const clock = () => page.evaluate(() => (window as unknown as Studio).__paint.clock());
+  const from = await clock(); // the game's own time: a slow computer needs longer for it
+  await expect.poll(async () => (await clock()) - from, { timeout: 90_000 }).toBeGreaterThan(3);
+  expect(await at('screen', 'modes')()).toBe(true);
+});
+
+test('with hands alone: start, both hands paint, palms open the tools, a brush, undo', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const { hands, restOn, at } = await withHands(page);
   await restOn('pw-start', at('screen', 'modes'));
   await restOn('pw-mode-free', at('screen', 'create'));
   await expect(page.getByTestId('playground')).toHaveAttribute('data-session', 'playing');

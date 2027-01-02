@@ -224,10 +224,19 @@ export const privacy: Local<LegalText> = {
         title: 'Usage figures, only if you agree',
         text: [
           'Today’s app does not ask and sends none. This part applies from the version that asks whether it may send us usage figures. If you say no, or say nothing, it sends none. You can change your answer at any time.',
-          'The figures say that the app was opened, which game was started, finished or left, for how long and, in games that have levels, at which level, whether the camera worked, how smoothly the game ran, and which fault occurred. With them go the kind of device and the version of the app. They help us to repair what fails and to see which games people like. Pictures, sound, body points, names and places are never among them.',
+          'The figures say that the app was opened, which game was started, finished or left, for how long and, in games that have levels, at which level, whether the camera worked, how smoothly the game ran, why a round was left, how long the app was in use, which command was given by voice and whether it worked (never the words), and which fault occurred. With them go the kind of device and the version of the app. They help us to repair what fails and to see which games people like. Pictures, sound, body points, names and places are never among them.',
           'Instead of your account or device we keep a code that cannot be turned back into either. For a player in an age group under 18 we keep no such code, and only the day instead of the time.',
           'We delete the single figures after 60 days and the list of which codes were active on which day after 400 days. Sums for each day, in which nobody can be found, stay. If you withdraw your consent in your account, or delete the account, we remove its code from what is already there.',
           'We collect these figures ourselves, on our own server. No other company receives them.',
+        ],
+      },
+      {
+        id: 'feedback',
+        title: 'If you write to us from the app',
+        text: [
+          'In the app you can rate a game or send us a message. That is voluntary and works without an account. We then receive the rating, what you wrote, what it is about, the game, the language, the kind of device and the version of the app. Facts about the device, such as its screen size, go along only when you say yes after you have seen them.',
+          'The message is connected with your account only when you are signed in and ask for an answer. Otherwise nobody can tell who wrote it, so please write no names, addresses or numbers in it. From a child\u2019s profile we take only the rating.',
+          'Our team reads the messages and may keep notes of its own on them. We delete a message 24 months after something last happened with it, and together with the account when you delete that.',
         ],
       },
       {
@@ -505,10 +514,19 @@ export const privacy: Local<LegalText> = {
         title: 'பயன்பாட்டு விவரங்கள், நீங்கள் ஒப்புக்கொண்டால் மட்டும்',
         text: [
           'இன்றைய செயலி இதைக் கேட்பதில்லை; எதையும் அனுப்புவதும் இல்லை. பயன்பாட்டு விவரங்களை அனுப்பலாமா என்று கேட்கும் பதிப்பிலிருந்து இந்தப் பகுதி பொருந்தும். நீங்கள் வேண்டாம் என்றாலோ பதில் சொல்லாவிட்டாலோ எதுவும் அனுப்பப்படாது. உங்கள் பதிலை எப்போது வேண்டுமானாலும் மாற்றலாம்.',
-          'செயலி திறக்கப்பட்டது, எந்த விளையாட்டு தொடங்கப்பட்டது, முடிக்கப்பட்டது அல்லது பாதியில் நிறுத்தப்பட்டது, எவ்வளவு நேரம், நிலைகள் உள்ள விளையாட்டுகளில் எந்தக் கடின நிலையில், கேமரா இயங்கியதா, விளையாட்டு எவ்வளவு சீராக ஓடியது, என்ன பிழை ஏற்பட்டது என்பவற்றை அவை சொல்கின்றன. சாதனத்தின் வகையும் செயலியின் பதிப்பும் உடன் வரும். பிழைகளைச் சரிசெய்யவும் மக்கள் விரும்பும் விளையாட்டுகளை அறியவும் அவை உதவுகின்றன. படங்கள், ஒலி, உடலின் புள்ளிகள், பெயர்கள், இடங்கள் அவற்றில் ஒருபோதும் இருக்காது.',
+          'செயலி திறக்கப்பட்டது, எந்த விளையாட்டு தொடங்கப்பட்டது, முடிக்கப்பட்டது அல்லது பாதியில் நிறுத்தப்பட்டது, எவ்வளவு நேரம், நிலைகள் உள்ள விளையாட்டுகளில் எந்தக் கடின நிலையில், கேமரா இயங்கியதா, விளையாட்டு எவ்வளவு சீராக ஓடியது, ஒரு சுற்று ஏன் பாதியில் நின்றது, செயலி எவ்வளவு நேரம் பயன்படுத்தப்பட்டது, குரலில் எந்தக் கட்டளை தரப்பட்டது, அது நடந்ததா (சொன்ன சொற்கள் ஒருபோதும் இல்லை), என்ன பிழை ஏற்பட்டது என்பவற்றை அவை சொல்கின்றன. சாதனத்தின் வகையும் செயலியின் பதிப்பும் உடன் வரும். பிழைகளைச் சரிசெய்யவும் மக்கள் விரும்பும் விளையாட்டுகளை அறியவும் அவை உதவுகின்றன. படங்கள், ஒலி, உடலின் புள்ளிகள், பெயர்கள், இடங்கள் அவற்றில் ஒருபோதும் இருக்காது.',
           'உங்கள் கணக்கு அல்லது சாதனத்திற்குப் பதிலாக, அவற்றைத் திரும்ப அறிய முடியாத ஒரு குறியீட்டை வைக்கிறோம். 18 வயதிற்குக் கீழான வயதுப் பிரிவில் உள்ளவர் விளையாடினால் அந்தக் குறியீடும் இல்லை; நேரத்திற்குப் பதிலாக நாள் மட்டுமே வைக்கப்படும்.',
           'தனித்தனி விவரங்களை 60 நாட்களுக்குப் பிறகும், எந்தக் குறியீடு எந்த நாளில் பயன்பாட்டில் இருந்தது என்ற பட்டியலை 400 நாட்களுக்குப் பிறகும் நீக்குகிறோம். யாரையும் கண்டறிய முடியாத தினசரிக் கூட்டுத்தொகைகள் மட்டும் இருக்கும். உங்கள் கணக்கில் ஒப்புதலைத் திரும்பப் பெற்றாலோ கணக்கை நீக்கினாலோ, ஏற்கனவே உள்ளவற்றிலிருந்து அதன் குறியீட்டை அகற்றுவோம்.',
           'இந்த விவரங்களை நாங்களே, எங்கள் சொந்த சர்வரில் சேகரிக்கிறோம். வேறு எந்த நிறுவனத்திற்கும் அவை செல்வதில்லை.',
+        ],
+      },
+      {
+        id: 'feedback',
+        title: 'செயலியிலிருந்து எங்களுக்கு எழுதினால்',
+        text: [
+          'செயலியில் ஒரு விளையாட்டுக்கு மதிப்பீடு தரலாம் அல்லது எங்களுக்குச் செய்தி அனுப்பலாம். இது உங்கள் விருப்பம்; கணக்கு தேவையில்லை. உங்கள் மதிப்பீடு, நீங்கள் எழுதியது, அது எதைப் பற்றியது, விளையாட்டு, மொழி, சாதனத்தின் வகை, செயலியின் பதிப்பு ஆகியவை எங்களுக்கு வரும். திரையின் அளவு போன்ற சாதன விவரங்கள், அவற்றைப் பார்த்த பிறகு நீங்கள் சம்மதித்தால் மட்டுமே உடன் வரும்.',
+          'நீங்கள் உள்நுழைந்து, பதில் வேண்டும் என்று கேட்டால் மட்டுமே செய்தி உங்கள் கணக்குடன் இணைக்கப்படும். மற்றபடி யார் எழுதினார் என்று யாராலும் அறிய முடியாது; எனவே பெயர்கள், முகவரிகள், எண்களை எழுத வேண்டாம். குழந்தையின் பக்கத்திலிருந்து மதிப்பீட்டை மட்டுமே பெறுகிறோம்.',
+          'எங்கள் குழு செய்திகளைப் படிக்கிறது; தனது குறிப்புகளையும் வைத்திருக்கலாம். ஒரு செய்தியில் கடைசியாக ஏதாவது நடந்து 24 மாதங்களுக்குப் பிறகு அதை நீக்குகிறோம். நீங்கள் கணக்கை நீக்கினால் அதனுடன் செய்தியும் நீக்கப்படும்.',
         ],
       },
       {

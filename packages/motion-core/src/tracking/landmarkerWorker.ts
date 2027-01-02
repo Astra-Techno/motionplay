@@ -12,6 +12,7 @@ import type { WorkerRequest, WorkerResponse } from './landmarkerProtocol';
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 let handle: LandmarkerHandle<AnyDetection> | null = null;
+let light: number | undefined;
 
 function post(msg: WorkerResponse): void {
   ctx.postMessage(msg);
@@ -27,7 +28,7 @@ ctx.onmessage = (ev: MessageEvent<WorkerRequest>): void => {
       useModuleLoader: true,
       ...(msg.wasmBasePath ? { wasmBasePath: msg.wasmBasePath } : {}),
       ...(msg.modelPath ? { modelPath: msg.modelPath } : {}),
-      ...(msg.torsoColor ? { torsoColor: true } : {}),
+      ...(msg.torsoColor ? { torsoColor: true, onLight: (v: number) => void (light = v) } : {}),
     }).then(
       (h) => {
         handle = h;
@@ -43,6 +44,7 @@ ctx.onmessage = (ev: MessageEvent<WorkerRequest>): void => {
       },
     );
   } else if (msg.type === 'detect') {
+    light = undefined;
     try {
       if (!handle) throw new Error('not initialised');
       const detections = handle.detect(msg.image, msg.timestampMs, {
@@ -53,6 +55,7 @@ ctx.onmessage = (ev: MessageEvent<WorkerRequest>): void => {
         type: 'result',
         id: msg.id,
         detections: detections as HandDetection[] | BodyDetection[],
+        ...(light === undefined ? {} : { light }),
       });
     } catch (err) {
       post({

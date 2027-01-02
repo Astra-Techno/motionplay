@@ -14,6 +14,9 @@ final class ClockSync {
     /** A round trip slower than this says nothing useful about the clocks. */
     static final long MAX_RTT_MS = 1000;
 
+    /** What two honest clocks may drift apart within the window. */
+    private static final long DRIFT_MS = 20;
+
     private final long[] rtt = new long[WINDOW];
     private final long[] offset = new long[WINDOW];
     private int count;
@@ -23,9 +26,13 @@ final class ClockSync {
     void add(long t0, long t1, long t2) {
         long r = t2 - t0;
         if (r < 0 || r > MAX_RTT_MS) return;
-        rtt[next] = r;
         // Rounded half: (t0 + t2) / 2 without overflow.
-        offset[next] = t1 - (t0 + r / 2);
+        long o = t1 - (t0 + r / 2);
+        // A round trip is wrong by half its length at most. Two that differ by more were not
+        // measured with the same clocks: one of them was set in between, so start again.
+        if (known() && Math.abs(o - offsetMs()) > (r + bestRttMs()) / 2 + DRIFT_MS) reset();
+        rtt[next] = r;
+        offset[next] = o;
         next = (next + 1) % WINDOW;
         if (count < WINDOW) count++;
     }

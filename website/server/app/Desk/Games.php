@@ -30,7 +30,7 @@ final class Games
     public const TABS = ['games' => 'Games', 'plans' => 'Plans', 'cohorts' => 'Groups of customers'];
     private const PAGE = 25;
 
-    /** The ten settings in plain words: what it is called, and what it does. */
+    /** The settings in plain words: what it is called, and what it does. */
     public const WORDS = [
         'guest_play_enabled' => ['Guests may play', 'Everybody can play without an account. Switch this off together with the next one on.'],
         'login_required' => ['Everybody has to sign in before playing', 'Children too. Only possible when a way to sign in is set up.'],
@@ -42,6 +42,11 @@ final class Games
         'maintenance_mode' => ['Maintenance', 'Signing in rests for a while, for example during an update of the server. Games go on.'],
         'minimum_app_version' => ['Least version of the app', 'Older apps ask for an update and open no game. Empty: every version may play.'],
         'analytics_enabled' => ['Collect usage figures', 'Only from devices whose people agreed. Off: nothing is taken.'],
+        'feedback_enabled' => ['Players can write to us', 'Help and feedback in the app. Off: nothing is taken, and nobody is asked. Answers to earlier messages can still be read.'],
+        'feedback_min_rounds' => ['Ask for stars after so many rounds', 'Rounds played to the end on that device, before the menu asks for the first time.'],
+        'feedback_prompt_days' => ['Ask again after so many days', 'At the earliest. Nobody is ever asked during a round, in an exhibition or in a studio.'],
+        'voice_navigation_enabled' => ['Voice control can be used', 'Each device has it off until somebody switches it on there. Off here: nobody can.'],
+        'gesture_navigation_enabled' => ['The menus can be used with a hand', 'Off: remote, touch and keyboard only, on every device. A raised hand still starts a round.'],
     ];
 
     /** @param array<string,mixed> $q @param array<string,mixed> $user @return array<string,mixed> */
@@ -160,7 +165,12 @@ final class Games
         foreach (AppSettings::schema() as $name => $is) {
             $v = Text::line($in[$name] ?? '');
             // What is locked has no field to press; whoever sends it all the same is refused.
-            $out[$name] = $is['type'] === 'boolean' ? $v === '1' : ($v === '' ? null : $v);
+            $out[$name] = match ($is['type']) {
+                'boolean' => $v === '1',
+                // A page that was open before this setting was there does not send it.
+                'number' => !isset($in[$name]) ? AppSettings::current()[$name] : (preg_match('/^\d{1,6}$/D', $v) ? (int) $v : $v),
+                default => $v === '' ? null : $v,
+            };
         }
         return $out;
     }

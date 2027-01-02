@@ -22,6 +22,26 @@ h1 {
   font: 800 clamp(1.8rem, 3.6vw, 4.4rem) / 1 var(--display);
   letter-spacing: -0.02em;
 }
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.tab {
+  padding: 0.35em 1em 0.3em;
+  font: inherit;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  outline: var(--ring, 3px) solid transparent;
+  outline-offset: 3px;
+}
+[aria-pressed='true'].tab {
+  background: rgb(255 255 255 / 0.18);
+}
 .list {
   display: grid;
   align-content: center;
@@ -64,6 +84,7 @@ h1 {
 }
 .value a:focus-visible,
 .value button:focus-visible,
+.tab:focus-visible,
 .done:focus-visible {
   outline-color: #fff;
 }

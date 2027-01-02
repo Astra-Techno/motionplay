@@ -20,10 +20,16 @@ import {
   toggleTopic,
   wishes,
 } from '../../apps/web/src/games/brain-jump/hud';
-import { nameOf, topics } from '../../apps/web/src/games/brain-jump/content';
+import {
+  clearClassPage,
+  noteRound,
+  switchClassPage,
+} from '../../apps/web/src/games/brain-jump/class';
+import { nameOf, topics, weight } from '../../apps/web/src/games/brain-jump/content';
 import info from '../../apps/web/src/games/brain-jump/info';
 import { laneX } from '../../apps/web/src/games/brain-jump/stage';
 import { shown } from '../../apps/web/src/games/brain-jump/words';
+import { freshParts, gameParts, noteTo, reports, testStyle } from './helpers/gameParts';
 import { fakeStage, noCanvas } from './helpers/nullStage';
 import { slowPhone, type Phone, type Seen } from './helpers/slowPhone';
 
@@ -35,6 +41,7 @@ async function start(camera: boolean, seed = 4) {
     {
       seed,
       ...(camera ? { autoResumeMs: 1200 } : {}),
+      onReport: noteTo,
       onError: (e) => {
         throw e;
       },
@@ -62,6 +69,7 @@ async function start(camera: boolean, seed = 4) {
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    ...gameParts(r),
     playSound: (name: string) => void sounds.push(name),
     loadSounds: () => Promise.resolve(),
   } as unknown as Game;
@@ -79,6 +87,7 @@ const usual = {
   sit: false,
   reach: 'normal',
   hold: 'normal',
+  length: 5,
 } as const;
 
 /** Where the right answer stands now. */
@@ -175,6 +184,7 @@ describe('Brain Jump, the game', () => {
   beforeAll(noCanvas);
   beforeEach(() => {
     localStorage.clear();
+    freshParts();
     Object.assign(settings, usual);
     vi.stubGlobal('fetch', () =>
       Promise.resolve(
@@ -275,7 +285,8 @@ describe('Brain Jump, the game', () => {
     expect(g.phase()).toBe('playing');
     wishes.skip(); // the practice
     for (let i = 0; i < 5; i++) {
-      for (let t = 0; t < 6000 && hud.step !== 'choose'; t += 100) run(100);
+      // Longer where the slates are shown first, to be remembered.
+      for (let t = 0; t < 9000 && hud.step !== 'choose'; t += 100) run(100);
       expect([hud.step, hud.at]).toEqual(['choose', i]);
       while (hud.lane !== rightLane())
         key({ type: 'dodge', side: hud.lane < rightLane() ? 'right' : 'left' });
@@ -355,6 +366,134 @@ describe('Brain Jump, the game', () => {
     g.stop();
   });
 
+  describe('with the keys', () => {
+    async function withKeys() {
+      const g = await start(false);
+      const run = (ms: number) => {
+        for (let t = 0; t < ms; t += 33) g.r.tick({ ...NO_BODY, hint: 'ok', timestampMs: t }, 33);
+      };
+      const begin = () => {
+        g.r.requestStart();
+        run(3500);
+        wishes.skip(); // the practice
+      };
+      const toQuestion = () => {
+        for (let t = 0; t < 9000 && hud.step !== 'choose'; t += 100) run(100);
+      };
+      let n = 0;
+      /** Goes to a board and answers there. */
+      const answer = (lane: number) => {
+        while (hud.lane !== lane) {
+          const side = hud.lane < lane ? 'right' : 'left';
+          g.r.move({ type: 'dodge', side, sequence: ++n, timestampMs: 0 } as never);
+          run(66);
+        }
+        wishes.answer();
+        run(100);
+      };
+      return { ...g, run, begin, toQuestion, answer };
+    }
+
+    it('tells the kit what came of the round', { timeout: 60_000 }, async () => {
+      settings.pick = 'shapes';
+      const g = await withKeys();
+      g.begin();
+      for (let i = 0; i < 5; i++) {
+        g.toQuestion();
+        if (i === 1) {
+          g.answer([-1, 0, 1].find((l) => l !== rightLane())!);
+          g.run(2500);
+        }
+        if (i === 2) wishes.skip();
+        else g.answer(rightLane());
+        g.run(300);
+      }
+      g.run(4500);
+      expect(g.phase()).toBe('finished');
+      expect(reports).toHaveLength(1);
+      expect(reports[0]).toMatchObject({
+        mode: 'shapes',
+        level: 'adaptive',
+        ended: 'done',
+        score: 3,
+        stats: { questions: 5, answered: 4, firstTry: 3, helped: 1, skipped: 1 },
+      });
+      g.stop();
+    });
+
+    it(
+      'asks harder questions of a child who knows, and starts anew for the next',
+      { timeout: 60_000 },
+      async () => {
+        settings.pick = 'numbers';
+        settings.age = 'middle';
+        const g = await withKeys();
+        g.r.setPlayer('p1');
+        /** How hard the five questions of a round were; every one is answered right at once. */
+        const round = () => {
+          g.begin();
+          const weights: number[] = [];
+          for (let i = 0; i < 5; i++) {
+            g.toQuestion();
+            expect(hud.question!.ages).toContain('middle');
+            weights.push(weight(hud.question!, 'middle'));
+            g.answer(rightLane());
+            g.run(200);
+          }
+          g.run(4500);
+          expect(g.phase()).toBe('finished');
+          return weights;
+        };
+        // Two right at once: from the third on, none of the easy ones; nor in the next round.
+        expect(Math.min(...round().slice(2))).toBeGreaterThan(0);
+        expect(Math.min(...round())).toBeGreaterThan(0);
+        // Somebody else: any question of the age may come first, here an easy one.
+        g.r.setPlayer('p2');
+        expect(Math.min(...round().slice(0, 2))).toBe(0);
+        g.stop();
+      },
+    );
+
+    it('turns the slates over before it asks what stood where', async () => {
+      settings.pick = 'memory';
+      const g = await withKeys();
+      g.begin();
+      g.run(600);
+      expect([hud.step, hud.line]).toEqual(['tell', 'look']);
+      g.toQuestion();
+      expect(hud.line).toBe('where_was');
+      g.answer(rightLane());
+      expect([hud.step, hud.line]).toEqual(['right', 'yes_memory']);
+      g.stop();
+    });
+
+    it('can have ten questions, and says so at the end', { timeout: 60_000 }, async () => {
+      settings.length = 10;
+      const g = await withKeys();
+      g.begin();
+      for (let i = 0; i < 10; i++) {
+        g.toQuestion();
+        g.answer(rightLane());
+        g.run(200);
+      }
+      g.run(4500);
+      expect(g.phase()).toBe('finished');
+      expect([hud.marks.length, hud.line]).toEqual([10, 'done_ten']);
+      g.stop();
+    });
+
+    it('sits with a player who sits in every game', async () => {
+      testStyle.seated = true;
+      const g = await withKeys();
+      g.run(100);
+      expect(hud.sit).toBe(true);
+      testStyle.seated = false;
+      g.run(100);
+      expect(hud.sit).toBe(false);
+      g.stop();
+    });
+  });
+
   it('asks the kit for what it needs, and draws little', async () => {
     expect(info).toMatchObject({ dancing: true, autoResume: true, crowd: true });
     const g = await start(true);
@@ -379,7 +518,17 @@ describe('the settings and the screens', () => {
       pick: 'numbers',
       jump: true,
     });
-    for (const next of ['english', 'letters', 'shapes', 'colours', 'food', 'animals', 'objects']) {
+    for (const next of [
+      'english',
+      'letters',
+      'shapes',
+      'colours',
+      'food',
+      'animals',
+      'objects',
+      'puzzles',
+      'memory',
+    ]) {
       change('pick');
       expect(settings.pick).toBe(next);
     }
@@ -407,6 +556,39 @@ describe('the settings and the screens', () => {
     const odd = { getItem: () => '{"without":"food","age":9,"hold":{}}', setItem: () => undefined };
     expect(loadSettings(odd)).toEqual(usual);
     Object.assign(settings, usual);
+  });
+
+  it('have a class page that only a grown-up switches on, and that can be cleared', async () => {
+    switchClassPage(false);
+    clearClassPage();
+    settings.language = 'en';
+    const host = document.body.appendChild(document.createElement('div'));
+    const app = createApp(() => h(BrainHUD, { phase: 'ready', source: 'webcam' }));
+    app.mount(host);
+    const by = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const press = async (id: string) => {
+      by(id)!.click();
+      await nextTick();
+    };
+    await press('bj-grownups');
+    expect(by('bj-class-open')!.textContent).toContain('Off');
+    await press('bj-class-open');
+    expect(by('bj-class')!.textContent).toContain('Nothing counted yet');
+    await press('bj-class-on');
+    noteRound(
+      [2, 3].map((tries) => ({ id: 'oval', tries, skipped: false })),
+      false,
+    );
+    await nextTick();
+    expect(by('bj-class')!.textContent).toContain('0 / 2');
+    expect(by('bj-class-help')!.textContent).toContain('Find the oval!');
+    await press('bj-class-clear');
+    expect(by('bj-class-help')).toBeNull();
+    await press('bj-class-done');
+    expect(by('bj-setup')).toBeTruthy();
+    switchClassPage(false);
+    app.unmount();
+    settings.language = 'ta';
   });
 
   it('show the title, the question and the results, in the picked language', async () => {
@@ -464,7 +646,7 @@ describe('the settings and the screens', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key }));
     expect(heard).toEqual(['repeat', 'skip']);
 
-    Object.assign(hud, { again: [q], firstTry: 4, rested: false });
+    Object.assign(hud, { again: [q], firstTry: 4, of: 5, rested: false });
     props.phase = 'finished';
     await nextTick();
     expect(by('bj-first')!.textContent).toContain('4 / 5');

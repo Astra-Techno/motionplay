@@ -4,13 +4,29 @@ import {
   CameraHelp,
   PositionGuide,
   exhibition,
+  hasExtra,
+  inWords,
+  language,
   nothingFocused,
   usePlacement,
   vFitScreen,
   type PanelRow,
 } from '@mp/game-kit';
 import { chargeGoal, laneEdge } from './run';
-import { easy, mode, modes, party, practice, runners, who } from './mode';
+import {
+  courseChoice,
+  easy,
+  mode,
+  modes,
+  moveChoices,
+  party,
+  practice,
+  runners,
+  who,
+} from './mode';
+import { lights, lightsOpen } from './missions';
+import { chooseLight, progressState } from './progress';
+import { fill, words, type SkyWord } from './words';
 // Party screens are the heaviest screen in the game and only party mode
 // shows them: load that chunk on first use, not with the HUD.
 const PartyScreens = defineAsyncComponent(() => import('./PartyScreens.vue'));
@@ -29,40 +45,76 @@ const placement = usePlacement();
 const preview = ref<HTMLElement | null>(null);
 watch(preview, (el) => emit('preview', el), { flush: 'post' });
 const m = computed(() => Object.fromEntries(props.panel.map((v) => [v.key, v.value])));
-const message: Record<string, string> = {
-  barrier: 'Change lanes before the stone sentry.',
-  gap: 'Jump from the broken edge to cross the ravine.',
-  overhang: 'Slide under the lintel just before you reach it.',
-  hurdle: 'Jump over the log as it approaches.',
-};
+const w = (key: SkyWord, name?: string | number): string =>
+  name === undefined ? inWords(words[key]) : fill(inWords(words[key]), name);
 const sections = ['Sunrise Gorge', 'Amber Steps', 'Moonfall', 'Jade Reach'];
-const actions: Record<string, { body: string; key: string }> = {
-  left: { body: 'Step left', key: 'Move left' },
-  right: { body: 'Step right', key: 'Move right' },
-  jump: { body: 'Jump', key: 'Jump' },
-  slide: { body: 'Squat', key: 'Slide' },
-};
-const cue = computed(() => actions[String(m.value.cue)]);
+const seated = computed(() => courseChoice.moves === 'seated');
+const actions = computed<Record<string, { body: string; key: string }>>(() => ({
+  left: { body: w(seated.value ? 'leanLeft' : 'stepLeft'), key: 'Move left' },
+  right: { body: w(seated.value ? 'leanRight' : 'stepRight'), key: 'Move right' },
+  jump: { body: w('jump'), key: 'Jump' },
+  slide: { body: w('squat'), key: 'Slide' },
+}));
+/** After a crash: what the camera made of the move, if that says more than the obstacle does. */
+const missed = computed(() => {
+  const slide = m.value.hit === 'overhang';
+  switch (m.value.missed) {
+    case 'unseen':
+      // With keys nothing goes unseen: there the obstacle's own line helps more.
+      return body.value ? w(slide ? 'unseenSlide' : 'unseenJump') : '';
+    case 'late':
+      return w('earlier');
+    case 'early':
+      return w('later');
+    default:
+      return '';
+  }
+});
+const crashWords = computed(() => {
+  const hit = String(m.value.hit);
+  return missed.value || (hit in words ? w(hit as SkyWord) : w('walkedOff'));
+});
+const cue = computed(() => actions.value[String(m.value.cue)]);
 /** Webcam or phone: the player moves their body, starts with a raised hand. */
 const body = computed(() => props.source === 'webcam' || props.source === 'phone');
 const camera = computed(
   () =>
     ({
-      no_body: 'Stand in the middle of the camera view',
-      stand_still: 'Stand still',
-      step_back: 'Step back so your hips show',
-      come_closer: 'Move a little closer',
-      ok: props.phase === 'finished' ? 'Raise a hand to run again' : 'Raise a hand to start',
+      no_body: w('standMiddle'),
+      stand_still: w('standStill'),
+      step_back: w('stepBack'),
+      come_closer: w('closer'),
+      ok: w(props.phase === 'finished' ? 'raiseAgain' : 'raiseStart'),
     })[props.hint ?? 'no_body'] ?? '',
 );
 const milestone = computed(() => Math.floor(Number(m.value.metres) / 250));
 const title = computed(() => props.phase === 'ready');
 /** An easy run that reached the finish line rather than an obstacle. */
 const easyDone = computed(() => !!Number(m.value.easy) && !m.value.hit);
-/** The best for the mode on screen: the one picked on the title, the one just played after. */
-const shownBest = computed(() =>
-  (title.value ? easy.value : !!Number(m.value.easy)) ? m.value.easyBest : m.value.best,
+/** The best of the course that is chosen, or of the one that was just run. */
+const shownBest = computed(() => m.value.best);
+/** Three goals for one run, with a tick at those that are done. */
+const goals = computed(() =>
+  progressState.on && !practice.value
+    ? progressState.goals.map((g) => ({
+        id: g.id,
+        text: w(`goal${g.stat}`, g.goal),
+        done: over.value && progressState.reached.includes(g.id),
+      }))
+    : [],
 );
+const openLights = computed(() =>
+  progressState.on ? lightsOpen(progressState.data.metres, (x) => hasExtra('skybound', x)) : [],
+);
+function nextLight() {
+  const all = openLights.value;
+  const at = all.findIndex((l) => l.id === progressState.data.light);
+  chooseLight(all[(at + 1) % all.length]!.id);
+}
+function nextMoves() {
+  const at = moveChoices.indexOf(courseChoice.moves);
+  courseChoice.moves = moveChoices[(at + 1) % moveChoices.length]!;
+}
 const over = computed(() => props.phase === 'finished');
 const menu = ref<HTMLElement | null>(null);
 const start = ref<HTMLButtonElement | null>(null);
@@ -89,7 +141,10 @@ function navigate(e: KeyboardEvent) {
     .map((row) => Array.from(menu.value!.querySelectorAll<HTMLButtonElement>(row + ' button')))
     .filter((row) => row.length);
   const picked = (row: HTMLButtonElement[]) =>
-    row.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+    Math.max(
+      0,
+      row.findIndex((b) => b.getAttribute('aria-pressed') === 'true'),
+    );
   const at = rows.findIndex((row) => row.includes(current as HTMLButtonElement));
   const row = rows[at] ?? rows[rows.length - 1] ?? [];
   let next: HTMLButtonElement | null | undefined;
@@ -123,6 +178,7 @@ const charge = computed(() =>
     class="sb"
     :class="{ end: over && !party, ready: title && !party, charged: m.rush, 'body-play': body }"
     :data-state="phase"
+    :lang="language"
   >
     <PartyScreens
       v-if="party"
@@ -147,28 +203,49 @@ const charge = computed(() =>
             <circle cx="32" cy="32" r="6" fill="currentColor" />
           </svg>
           {{
-            title
-              ? 'The Sun Vault'
-              : m.practice
-                ? 'Practice complete'
-                : easyDone
-                  ? 'Easy run complete'
-                  : m.record
-                    ? m.easy
-                      ? 'New easy record'
-                      : 'New distance record'
-                    : 'Expedition ended'
+            w(
+              title
+                ? 'vault'
+                : m.practice
+                  ? 'practiceDone'
+                  : easyDone && !Number(m.abandoned)
+                    ? 'easyDone'
+                    : m.record
+                      ? 'newRecord'
+                      : 'ended',
+            )
           }}
         </div>
         <h1 v-if="title">Skybound</h1>
         <h1 v-else>{{ m.metres }}<small> m</small></h1>
-        <p v-if="title" class="copy">
-          Stay on the bridge. Collect {{ chargeGoal }} sun coins to trigger a magnetic rush and
-          double their value.
-        </p>
-        <p v-else-if="m.practice" class="copy">Well done! Try Easy for your first obstacles.</p>
-        <p v-else-if="easyDone" class="copy">Well done! Try Full for an endless run.</p>
-        <p v-else class="copy">{{ message[String(m.hit)] }}</p>
+        <ul
+          v-if="goals.length && (over || progressState.data.metres)"
+          class="goals"
+          data-testid="sky-goals"
+          :aria-label="w('goals')"
+        >
+          <li v-for="g in goals" :key="g.id" :class="{ done: g.done }">
+            <i aria-hidden="true">{{ g.done ? '✓' : '' }}</i>{{ g.text }}
+          </li>
+        </ul>
+        <p v-else-if="title" class="copy">{{ w('copy', chargeGoal) }}</p>
+        <template v-if="over">
+          <p v-if="m.practice" class="copy">{{ w('tryEasy') }}</p>
+          <p v-else-if="easyDone && !Number(m.abandoned)" class="copy">
+            {{
+              Number(m.stumbles) > 1
+                ? w('gotUp', m.stumbles!)
+                : w(Number(m.stumbles) ? 'gotUpOnce' : 'tryFull')
+            }}
+          </p>
+          <p v-else class="copy" data-testid="sky-why">
+            {{ crashWords }}
+            <template v-if="m.lives !== ''">{{ w('noRecord') }}</template>
+          </p>
+          <p v-if="progressState.light" class="copy gain">
+            {{ w('newLight', w(progressState.light)) }}
+          </p>
+        </template>
         <div class="summary">
           <div v-if="body" class="view" data-testid="sky-view">
             <div class="camera-frame" :style="{ '--aspect': placement?.aspect ?? 16 / 9 }">
@@ -177,9 +254,15 @@ const charge = computed(() =>
             </div>
           </div>
           <div v-if="title && body" class="keys motion-keys">
-            <div><i>↔</i><span>Step sideways</span></div>
-            <div><i>↑</i><span>Jump</span></div>
-            <div><i>↓</i><span>Squat to slide</span></div>
+            <div>
+              <i>↔</i><span>{{ w(seated ? 'leanSide' : 'stepSide') }}</span>
+            </div>
+            <div v-if="!['noJump', 'seated'].includes(courseChoice.moves)">
+              <i>↑</i><span>{{ w('jump') }}</span>
+            </div>
+            <div v-if="!['noSquat', 'seated'].includes(courseChoice.moves)">
+              <i>↓</i><span>{{ w('squatSlide') }}</span>
+            </div>
           </div>
           <div v-else-if="title" class="keys">
             <div><kbd>←</kbd><kbd>→</kbd><span>Move</span></div>
@@ -188,13 +271,13 @@ const charge = computed(() =>
           </div>
           <div v-else class="stats">
             <div>
-              <b>{{ score }}</b><span>Score</span>
+              <b>{{ score }}</b><span>{{ w('score') }}</span>
             </div>
             <div>
-              <b>{{ m.coins }}</b><span>Coins</span>
+              <b>{{ m.coins }}</b><span>{{ w('coins') }}</span>
             </div>
             <div>
-              <b>{{ shownBest }} m</b><span>{{ m.easy ? 'Easy best' : 'Best' }}</span>
+              <b>{{ shownBest }} m</b><span>{{ w('best') }}</span>
             </div>
           </div>
         </div>
@@ -203,7 +286,7 @@ const charge = computed(() =>
           <CameraHelp />
         </p>
         <div class="runners" role="group" aria-label="Who runs">
-          <span>Runner</span>
+          <span>{{ w('runner') }}</span>
           <button
             v-for="option in runners"
             :key="option.id"
@@ -212,7 +295,32 @@ const charge = computed(() =>
             :data-testid="'sky-runner-' + option.id"
             @click="selectRunner(option.id)"
           >
-            {{ option.name }}
+            {{ w(option.id) }}
+          </button>
+          <button
+            v-if="openLights.length > 1"
+            type="button"
+            class="light"
+            data-testid="sky-light"
+            @click="nextLight"
+          >
+            <i
+              aria-hidden="true"
+              :style="{ background: lights.find((l) => l.id === progressState.data.light)!.hex }"
+            ></i
+            >{{ w(progressState.data.light) }}
+          </button>
+          <button v-if="!practice" type="button" data-testid="sky-moves" @click="nextMoves">
+            {{ w('moves') }}: {{ w(courseChoice.moves) }}
+          </button>
+          <button
+            v-if="mode === 'full' || mode === 'advanced'"
+            type="button"
+            :aria-label="w('checkpoints')"
+            data-testid="sky-checkpoints"
+            @click="courseChoice.checkpoints = !courseChoice.checkpoints"
+          >
+            {{ w('checkpoints') }}: {{ w(courseChoice.checkpoints ? 'on' : 'off') }}
           </button>
         </div>
         <div v-if="!exhibition.on" class="modes" role="group" aria-label="Run difficulty">
@@ -225,9 +333,8 @@ const charge = computed(() =>
             :data-testid="'sky-' + option.id"
             @click="selectMode(option.id)"
           >
-            <i aria-hidden="true">{{ mode === option.id ? '✓' : '' }}</i>
             <span
-              >{{ option.name }}<small>{{ option.detail }}</small></span
+              >{{ w(option.id) }}<small>{{ w(`${option.id}Is`) }}</small></span
             >
           </button>
         </div>
@@ -240,22 +347,24 @@ const charge = computed(() =>
           @click="emit('start')"
         >
           {{
-            practice
-              ? title
-                ? 'Start practice'
-                : 'Practise again'
-              : easy
+            w(
+              practice
                 ? title
-                  ? 'Start easy run'
-                  : 'Easy run again'
-                : title
-                  ? 'Start run'
-                  : 'Run again'
+                  ? 'startPractice'
+                  : 'practiceAgain'
+                : easy
+                  ? title
+                    ? 'startEasy'
+                    : 'easyAgain'
+                  : title
+                    ? 'start'
+                    : 'runAgain',
+            )
           }}
           <span v-if="!body">Enter ↵</span>
         </button>
         <div v-if="title && shownBest" class="best">
-          {{ easy ? 'Easy best' : 'Personal best' }}<b>{{ shownBest }} m</b>
+          {{ w('best') }}<b>{{ shownBest }} m</b>
         </div>
       </section>
     </div>
@@ -283,7 +392,7 @@ const charge = computed(() =>
           <path d="M16 28V4M5 15 16 4l11 11" />
         </svg>
         <div>
-          <span>{{ m.timing === 'now' ? 'Now' : 'Get ready' }}</span>
+          <span>{{ w(m.timing === 'now' ? 'now' : 'getReady') }}</span>
           <b>{{ body ? cue.body : cue.key }}</b>
         </div>
       </div>
@@ -292,7 +401,11 @@ const charge = computed(() =>
         class="guide"
       >
         <template v-if="body"
-          ><span>Step to change lanes</span><span>Jump</span><span>Squat to slide</span></template
+          ><span>{{ w(seated ? 'leanSide' : 'stepLanes') }}</span
+          ><span v-if="!['noJump', 'seated'].includes(courseChoice.moves)">{{ w('jump') }}</span
+          ><span v-if="!['noSquat', 'seated'].includes(courseChoice.moves)">{{
+            w('squatSlide')
+          }}</span></template
         >
         <template v-else><span>← → Move</span><span>↑ Jump</span><span>↓ Slide</span></template>
       </div>
@@ -300,6 +413,8 @@ const charge = computed(() =>
         {{ milestone * 250 }} m · {{ sections[milestone % 4] }}
       </div>
       <div v-if="m.hit" class="edge"></div>
+      <p v-if="m.hit && missed" class="why" role="status" data-testid="sky-missed">{{ missed }}</p>
+      <p v-if="m.lives !== ''" class="lives">{{ w('livesLeft', m.lives!) }}</p>
     </template>
   </div>
 </template>
@@ -311,7 +426,6 @@ const charge = computed(() =>
   background: #052125dd;
   border: 1px solid #fff5c575;
   color: #fff3c7;
-  top: 4vh;
 }
 /* The whole warning must fit above the strip, including on a 360p display. */
 [data-game='skybound'] .position-guide.strip .pg-track {
@@ -563,13 +677,73 @@ kbd {
   box-shadow: none;
   height: 3.3em;
   font-size: 0.84em;
-  gap: 0.35em;
-  padding: 0 0.45em;
-  text-align: left;
+  padding: 0 0.3em;
+  justify-content: center;
+  text-align: center;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 /* Who runs: a small switch above the modes. */
+/* Three goals take the place of the first visit's explanation. */
+.goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 1.2em;
+  margin: 0.5em 0 0.9em;
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
+  color: #e8fff9;
+}
+.goals i {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.45em;
+  border: max(1px, 0.1em) solid currentColor;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 0.85em;
+}
+.goals .done,
+.copy.gain {
+  color: var(--gold);
+}
+.light i {
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+}
+/* Right after a fall: what the camera saw of the move. */
+.why {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 0.4em 1em;
+  border-radius: 0.6em;
+  background: #031b20e6;
+  color: #fff5cb;
+  font-size: calc(3 * var(--u));
+  font-weight: 800;
+  text-align: center;
+}
+.lives {
+  position: absolute;
+  top: calc(13 * var(--u));
+  left: 2.4%;
+  margin: 0;
+  font-size: calc(1.7 * var(--u));
+  font-weight: 700;
+  color: #e8fff9;
+  text-shadow: 0 1px 3px #001616;
+}
 .runners {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6em;
   margin-bottom: 0.75em;
@@ -580,13 +754,20 @@ kbd {
   color: #cfe0d6;
 }
 .intro .runners button {
-  min-width: 6.2em;
-  padding: 0.5em 1.1em;
+  min-width: 4.4em;
+  height: 2.5em;
+  padding: 0.45em 0.7em;
+  gap: 0;
+  justify-content: center;
+  text-transform: none;
+  letter-spacing: 0;
+  box-shadow: none;
   border: 1px solid #87b8a199;
   border-radius: 0.45em;
   background: #0b2f31b3;
   color: #f3f6ea;
   font: inherit;
+  font-size: 0.9em;
   font-weight: 700;
   cursor: pointer;
 }
@@ -597,18 +778,11 @@ kbd {
 }
 .modes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.6em;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* A little wider than the text above, up to where the runner stands. */
+  width: calc(49 * var(--u));
+  gap: 0.5em;
   margin-bottom: 0.9em;
-}
-.intro button.practice i {
-  display: grid;
-  place-items: center;
-  width: 1.3em;
-  height: 1.3em;
-  border: max(1px, 0.1em) solid currentColor;
-  border-radius: 0.25em;
-  font-style: normal;
 }
 .practice small {
   display: block;
@@ -620,13 +794,11 @@ kbd {
 }
 .intro button.practice[aria-pressed='true'] {
   border-color: var(--gold);
-  color: var(--gold);
-  background: #173b33;
-}
-.intro button.practice[aria-pressed='true'] i {
-  background: var(--gold);
   color: var(--ink);
-  border-color: var(--gold);
+  background: var(--gold);
+}
+.intro button.practice[aria-pressed='true'] small {
+  color: var(--ink);
 }
 /* Fit every camera shape into the same slot so controls never move on rotation. */
 .view {
@@ -730,7 +902,7 @@ kbd {
   font-size: calc(1.35 * var(--u));
 }
 .loot {
-  right: calc(3.5vw + clamp(36px, 6.4vh, 68px));
+  right: 2vw;
   top: 3.5%;
   padding: calc(0.52 * var(--u)) calc(1.15 * var(--u)) calc(0.79 * var(--u));
   border: 1px solid #fff1bd50;

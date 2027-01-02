@@ -15,6 +15,7 @@ import { type Run, type Entity, type Effect } from './run';
 import skyImage from './art/sky.webp';
 import { trails } from './trails';
 import { live } from './live';
+import { fogEnd } from './land';
 
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (v: number) => unit(v) ** 2 * (3 - 2 * unit(v));
@@ -26,7 +27,7 @@ export async function world(stage: Stage) {
   scene.clearColor.set(0.67, 0.87, 0.96, 1);
   scene.fogMode = 3;
   scene.fogStart = 14;
-  scene.fogEnd = 108;
+  scene.fogEnd = fogEnd;
   scene.fogColor.set(0.66, 0.77, 0.86);
   const fill = scene.getLightByName('fill');
   if (fill) {
@@ -267,6 +268,7 @@ export async function world(stage: Stage) {
   return {
     signal,
     draw,
+    setLight: effects.setLight,
     /** The other runner is loaded on the first use, and takes over as soon as they are ready. */
     async setRunner(id: Who) {
       let coming = heroes.get(id);

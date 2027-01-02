@@ -13,14 +13,16 @@ import fireworkUrl from './art/ball-firework.webp';
 export function ballLook(stage: Stage): {
   ball: Texture;
   party: Readonly<Record<PartyBall, Texture>>;
+  /** Fetches the party pictures, so that none is missing when its ball is thrown. */
+  warm(): void;
 } {
   const load = (url: string) => {
     const map = new Texture(url, stage.scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
     map.anisotropicFilteringLevel = stage.isLowDetail() ? 1 : 4;
     return map;
   };
-  // Party balls are rare, so their pictures load only when one is first
-  // thrown (the texture streams in like any other). They stay separate
+  // Party balls are rare and never the first balls, so their pictures wait
+  // until the game is on the screen (`warm`). They stay separate
   // pictures rather than one atlas: the volleyball is twice their size, and
   // an atlas holding all four at full size would download more, not less.
   const urls: Record<PartyBall, string> = {
@@ -39,5 +41,9 @@ export function ballLook(stage: Stage): {
         return map;
       },
     });
-  return { ball: load(ballUrl), party };
+  return {
+    ball: load(ballUrl),
+    party,
+    warm: () => void Object.values(party).map((map) => map.isReady()),
+  };
 }

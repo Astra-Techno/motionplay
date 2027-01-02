@@ -47,7 +47,7 @@ describe('Wall Volley screens', () => {
     const { el, started } = mount({});
     await nextTick();
     expect(el.querySelectorAll('.shots li')).toHaveLength(4);
-    expect(el.querySelectorAll('.shots, .actions, .options')).toHaveLength(3);
+    expect(el.querySelectorAll('.shots, .actions, .options')).toHaveLength(4);
     (el.querySelector('[data-testid="wv-start"]') as HTMLButtonElement).click();
     expect(started).toHaveLength(1);
   });

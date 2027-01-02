@@ -76,6 +76,19 @@ export interface FirstBall {
   readonly step: boolean;
 }
 
+/** What this player's balls and rings are like; everything left out is as always. */
+export interface Wishes {
+  /** No ball above the head, or none that needs a squat: a middle one comes instead. */
+  readonly noHigh?: boolean;
+  readonly noLow?: boolean;
+  /** The balls come to where the player is. */
+  readonly near?: boolean;
+  /** Larger rings, and a ball is reached from farther away. */
+  readonly bigger?: boolean;
+  /** Misses cost no life. */
+  readonly endless?: boolean;
+}
+
 /** The wall's face is at this depth; the player's hands meet the ball at `contactZ`. */
 export const wallZ = 10;
 export const contactZ = 0.8;
@@ -222,6 +235,11 @@ export class Rally {
   /** The ball being played now is one of the player's first: slow, and a miss costs no life. */
   gentle = false;
   private firstBall: FirstBall | null = null;
+  /**
+   * Real seconds a hit may come later than `late`: for a camera whose pictures arrive late (see
+   * `age.ts`), or for somebody who wants more time. The ball hangs in front of them meanwhile.
+   */
+  extraLate = 0;
   /** Speed of the ball's flight: 1 as designed, lower is slower (same path, more time). See `pace.ts`. */
   tempo = 1;
   /**
@@ -245,6 +263,7 @@ export class Rally {
   constructor(
     private readonly random: () => number,
     private readonly signal: (effect: Effect, at?: Vec) => void = () => {},
+    private readonly wishes: Wishes = {},
   ) {
     this.fillTargets();
     this.pickArrival();
@@ -358,7 +377,7 @@ export class Rally {
         this.home(dt);
         if (this.armed) {
           if (this.flight >= this.armed.at) this.strike();
-        } else if (this.flight > this.arrivalTime + late) this.miss();
+        } else if (this.flight > this.arrivalTime + late + this.extraLate * this.speed) this.miss();
         break;
       case 'outgoing':
         this.fly(dt);
@@ -418,12 +437,15 @@ export class Rally {
     const r = this.random();
     const high = this.level >= 2 ? 0.34 : 0.25;
     const low = this.level >= 3 ? 0.28 : 0.18;
-    return r < high ? 'high' : r < high + low ? 'low' : 'mid';
+    const height = r < high ? 'high' : r < high + low ? 'low' : 'mid';
+    if (height === 'high' ? this.wishes.noHigh : height === 'low' && this.wishes.noLow)
+      return 'mid';
+    return height;
   }
 
   private pickArrival(): void {
     this.arrivalTime = flightTime(this.level);
-    const given = this.drill ?? this.firstBall;
+    const given = this.drill ?? this.fitting(this.firstBall);
     this.gentle = !this.drill && !!given;
     this.party = given ? null : this.pickParty();
     if (given) {
@@ -443,7 +465,15 @@ export class Rally {
     // Not straight at the player every time: a ball to run to, but never two far ones in a row.
     let x = (this.random() * 2 - 1) * spread;
     if (Math.abs(x - this.x) > spread && this.random() < 0.5) x = (x + this.x) / 2;
+    if (this.wishes.near) x = clamp(x, this.x - 0.4, this.x + 0.4);
     this.arrival = { x, y: heights[this.height], z: contactZ };
+  }
+  /** One of the first balls that this player's wishes leave out is a middle one. */
+  private fitting(ball: FirstBall | null): FirstBall | null {
+    if (!ball) return null;
+    const { noHigh, noLow, near } = this.wishes;
+    const out = (ball.height === 'high' && noHigh) || (ball.height === 'low' && noLow);
+    return { height: out ? 'mid' : ball.height, step: ball.step && !near };
   }
 
   /** Never the same kind twice in a row. */
@@ -465,13 +495,16 @@ export class Rally {
     this.signal('throw', { ...this.arrival });
   }
 
+  private get reach(): number {
+    return reach(this.level) + (this.wishes.bigger ? 0.25 : 0);
+  }
   /** The best shot the player shows now that suits this ball, when they stand near enough. */
   private shown(): Shot | null {
     const fresh = (shot: Shot) =>
       this.time - this.seen[shot] <= (shot === 'smash' ? swingMemory : poseMemory);
     const only = this.drill?.shot;
     const options = (only ? [only] : allowed[this.height]).filter(fresh);
-    if (!options.length || Math.abs(this.ball.x - this.x) > reach(this.level)) return null;
+    if (!options.length || Math.abs(this.ball.x - this.x) > this.reach) return null;
     const perfect = perfectShot[this.height];
     return options.includes('smash') ? 'smash' : options.includes(perfect) ? perfect : options[0]!;
   }
@@ -650,11 +683,12 @@ export class Rally {
       this.signal('miss', { ...this.ball });
       return;
     }
-    if (!this.gentle) this.lives--;
+    const free = this.gentle || !!this.wishes.endless;
+    if (!free) this.lives--;
     this.rally = 0;
     this.phase = 'missed';
     this.phaseTime = 0;
-    this.pop(this.gentle ? 'TRY AGAIN!' : this.lives > 0 ? 'MISSED!' : 'LAST BALL!', 'miss');
+    this.pop(free ? 'TRY AGAIN!' : this.lives > 0 ? 'MISSED!' : 'LAST BALL!', 'miss');
     this.signal('miss', { ...this.ball });
   }
 
@@ -669,7 +703,7 @@ export class Rally {
       tries++ < 40
     ) {
       const gold = this.random() < 0.22;
-      const r = gold ? 0.5 : 0.62;
+      const r = (gold ? 0.5 : 0.62) * (this.wishes.bigger ? 1.35 : 1);
       const x = (this.random() * 2 - 1) * (wallHalf - 0.8);
       const y = wallBottom + 1 + this.random() * (wallTop - wallBottom - 1.8);
       if (this.targets.some((t) => Math.hypot(t.x - x, t.y - y) < t.r + r + 0.6)) continue;

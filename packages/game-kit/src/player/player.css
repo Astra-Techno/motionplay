@@ -1,0 +1,37 @@
+/* "Find me again" and "Change player", read from across a room: English, with Tamil under it. */
+.player-button {
+  font-size: clamp(1rem, 1.9vw, 2rem);
+  line-height: 1.2;
+}
+.player-button span {
+  display: block;
+  font-size: max(0.72em, 2.6vh);
+  font-weight: 500;
+}
+.player-button[data-asked='true'] {
+  color: #2a0410;
+  background: #ffd27a;
+}
+.player-line {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.85em;
+}
+.banner .player-button {
+  display: block;
+  margin: 0.8rem auto 0;
+  font-size: clamp(1.2rem, 2.2vw, 2.4rem);
+}
+/* A short screen (a phone on its side): the menu in two columns, so its last buttons stay in view. */
+@media (max-height: 480px) {
+  .hud-toggle + .hud:not(.collapsed):has(.player-button) {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: start;
+    max-height: calc(96vh - 3rem);
+    overflow-y: auto;
+  }
+  .hud-toggle + .hud > :is(.hud-details, [data-asked='true']) {
+    grid-column: 1 / -1;
+  }
+}

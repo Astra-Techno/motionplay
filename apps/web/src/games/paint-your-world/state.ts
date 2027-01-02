@@ -3,7 +3,14 @@
  * settings of this device. Nothing about a person is ever kept, only how the studio is set up.
  */
 import { reactive, watch } from 'vue';
-import type { BodySide, SongProblem } from '@mp/game-kit';
+import {
+  chooseLanguage,
+  chosenLanguage,
+  language,
+  type BodySide,
+  type PlayStyle,
+  type SongProblem,
+} from '@mp/game-kit';
 import type { Activation } from './core/gestures';
 import type { Range, ReachBox } from './core/hands';
 import type { TemplateId } from './core/templates';
@@ -191,6 +198,32 @@ export function readSettings(store: Store | null = device()): Settings {
   };
 }
 export const settings = reactive<Settings>(readSettings());
+// One language for the whole device. What was chosen here before there was one still counts.
+if (chosenLanguage.value === null && settings.language === 'ta') chooseLanguage('ta');
+settings.language = language.value;
+watch(language, (now) => void (settings.language = now), { flush: 'sync' });
+watch(
+  () => settings.language,
+  (now) => chooseLanguage(now),
+  { flush: 'sync' },
+);
+/** What belongs to one body: how far their arms go, the hand they paint with, and their chair. */
+export function forgetPainter(style?: Readonly<PlayStyle>): void {
+  const { reach, range, hand, seated, reachSeen } = defaultSettings;
+  Object.assign(settings, { reach, range, hand, seated, reachSeen });
+  if (style) suitPainter(style);
+}
+/** Another player was chosen in the menu: the calm picture was the last one's wish, too. */
+export function anotherPainter(style: Readonly<PlayStyle>): void {
+  settings.calmMotion = deviceIsCalm();
+  forgetPainter(style);
+}
+/** The player's wishes for all games, where this one has something for them. */
+export function suitPainter(style: Readonly<PlayStyle>): void {
+  if (style.seated) settings.seated = true;
+  if (style.calmEffects) settings.calmMotion = true;
+  if (style.hand !== 'auto') settings.hand = style.hand;
+}
 watch(
   settings,
   (s) => {

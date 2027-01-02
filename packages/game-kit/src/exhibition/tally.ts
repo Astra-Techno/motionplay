@@ -5,7 +5,7 @@
  */
 import '../zodConfig';
 import { z } from 'zod';
-import { defaultStore, type Store } from './settings';
+import { defaultStore, readStored, repaired, writeStored, type Store } from '../store/storage';
 
 export const TALLY_KEY = 'motionplay.exhibitionTally.v1';
 const KEEP_DAYS = 14;
@@ -35,22 +35,12 @@ export function dayOf(ms: number): string {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
-export function loadTally(store: Store | null = defaultStore()): readonly DayTally[] {
-  try {
-    const parsed = schema.safeParse(JSON.parse(store?.getItem(TALLY_KEY) ?? '[]'));
-    return parsed.success ? parsed.data : [];
-  } catch {
-    return [];
-  }
-}
+export const loadTally = (store: Store | null = defaultStore()): readonly DayTally[] =>
+  repaired(schema, readStored(TALLY_KEY, store) ?? [], []);
 
-function save(days: readonly DayTally[], store: Store | null): void {
-  try {
-    store?.setItem(TALLY_KEY, JSON.stringify(days.slice(0, KEEP_DAYS)));
-  } catch {
-    /* full or blocked storage: the show goes on without numbers */
-  }
-}
+/** With a full or blocked storage the show goes on without numbers. */
+const save = (days: readonly DayTally[], store: Store | null): boolean =>
+  writeStored(TALLY_KEY, days.slice(0, KEEP_DAYS), store);
 
 const fresh = (day: string): DayTally => ({ day, groups: 0, games: {} });
 

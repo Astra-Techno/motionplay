@@ -144,4 +144,21 @@ describe('GameSession', () => {
     q.session.finish();
     expect(q.session.getView().phase).toBe('countdown');
   });
+
+  it('counts nothing while the player is in doubt, and pauses after about a second', () => {
+    const p = new Play().start();
+    const doubt = (ms: number, hint: BodyHint = 'ok'): SessionView => {
+      let v = p.session.getView();
+      for (let t = 0; t < ms; t += 20)
+        v = p.session.update({ hint, raised: null }, 20, false, true);
+      return v;
+    };
+    const before = p.run(1000).remainingMs;
+    expect(doubt(1000)).toMatchObject({ phase: 'playing', remainingMs: before });
+    expect(p.run(20).remainingMs).toBe(before - 20);
+    // Measured again at once (the phone was turned): that may take longer before it is a pause.
+    expect(doubt(2000, 'stand_still')).toMatchObject({ phase: 'playing' });
+    p.run(20);
+    expect(doubt(1300)).toMatchObject({ phase: 'paused', remainingMs: before - 40, round: 1 });
+  });
 });

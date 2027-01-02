@@ -1,0 +1,54 @@
+name: Endurance run
+
+# A studio day without people for about 40 minutes (scripts/endurance/run.mjs): once a week and by
+# hand, not for every push. It says nothing about a real TV or phone; what those need is in
+# docs/commercial-edition/PERFORMANCE_REPORT.md.
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long, in minutes (at most 300)
+        default: '40'
+  schedule:
+    - cron: '30 20 * * 6' # Sunday, 2 o'clock at night in India
+
+permissions:
+  contents: read
+
+concurrency:
+  group: endurance
+  cancel-in-progress: true
+
+jobs:
+  endurance:
+    name: Endurance run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run setup:assets
+      - run: npx playwright install --with-deps chromium
+      - name: Run
+        env:
+          MINUTES: ${{ inputs.minutes || '40' }}
+        run: |
+          case "$MINUTES" in ''|*[!0-9]*) echo "::error::minutes must be a whole number"; exit 1;; esac
+          test "$MINUTES" -le 300 || { echo "::error::at most 300 minutes"; exit 1; }
+          node scripts/endurance/run.mjs --minutes "$MINUTES" --seed "$GITHUB_RUN_NUMBER" --out endurance-report
+      - name: The report on the run's own page
+        if: always()
+        run: if [ -f endurance-report/endurance.md ]; then cat endurance-report/endurance.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: endurance-report
+          path: endurance-report
+          if-no-files-found: warn
+          retention-days: 90

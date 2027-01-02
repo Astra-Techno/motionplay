@@ -183,6 +183,15 @@ public final class PoseJson {
         return sb.append('}').toString();
     }
 
+    /** The answer to a "store" message: after the data is on the disk, or why not (code). */
+    static String stored(int id, boolean ok, String value, String code) {
+        StringBuilder sb = new StringBuilder(value == null ? 64 : value.length() + 96);
+        sb.append("{\"t\":\"stored\",\"id\":").append(id).append(",\"ok\":").append(ok);
+        if (value != null) appendField(sb, "value", value);
+        if (code != null) appendField(sb, "code", code);
+        return sb.append('}').toString();
+    }
+
     /**
      * The Update button: this app's build and, when the website has an app to offer, that
      * one's build and size, and how much of it is here. Builds are the time they were made, in
@@ -199,6 +208,32 @@ public final class PoseJson {
                     .append(",\"size\":").append(size).append(",\"done\":").append(done);
         }
         if (problem != null) appendField(sb, "problem", problem);
+        return sb.append('}').toString();
+    }
+
+    /**
+     * The answer to the page's hello: which app this is and which messages it knows. restarted:
+     * null, or where the last page was when Android stopped it; it was shown anew since.
+     */
+    static String app(String id, String name, long build, boolean commercial, String[] can,
+            String restarted, boolean crashed, int times) {
+        StringBuilder sb = new StringBuilder(320);
+        sb.append("{\"t\":\"app\",\"v\":2,\"id\":");
+        appendString(sb, id);
+        appendField(sb, "name", name);
+        sb.append(",\"build\":").append(build).append(",\"commercial\":").append(commercial)
+                .append(",\"can\":[");
+        for (int i = 0; i < can.length; i++) {
+            if (i > 0) sb.append(',');
+            appendString(sb, can[i]);
+        }
+        sb.append(']');
+        if (restarted != null) {
+            sb.append(",\"restarted\":{\"path\":");
+            appendString(sb, restarted);
+            sb.append(",\"crashed\":").append(crashed).append(",\"times\":").append(times)
+                    .append('}');
+        }
         return sb.append('}').toString();
     }
 

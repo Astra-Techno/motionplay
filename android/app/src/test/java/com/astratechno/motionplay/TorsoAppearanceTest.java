@@ -5,6 +5,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
 import org.junit.Test;
 
 public class TorsoAppearanceTest {
@@ -77,5 +82,68 @@ public class TorsoAppearanceTest {
         assertTrue(json.contains("\"ap\":[["));
         String without = PoseJson.pose(1, 1000, 18.2, 480, 640, new float[][] {b}, null, null);
         assertTrue(!without.contains("\"ap\":"));
+    }
+
+    /** The browser's sums give the same numbers: tests/unit/shirtColour.test.ts. */
+    @Test
+    public void givesTheSameNumbersAsTheBrowser() throws Exception {
+        InputStream file = getClass().getResourceAsStream("/torso-colours.txt");
+        assertNotNull(file);
+        int checked = 0;
+        try (BufferedReader in = new BufferedReader(
+                new InputStreamReader(file, StandardCharsets.UTF_8))) {
+            for (String line = in.readLine(); line != null; line = in.readLine()) {
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                String[] parts = line.split("\\|");
+                int[] n = ints(parts[1]); // width height, colour A, colour B, noise
+                int[] p = ints(parts[2]); // shoulders and hips, in 128ths of the picture
+                float[] pts = new float[PoseJson.POINTS * 4];
+                int[] joints = {11, 12, 23, 24};
+                for (int i = 0; i < joints.length; i++) {
+                    set(pts, joints[i], p[i * 2] / 128f, p[i * 2 + 1] / 128f, 1f);
+                }
+                float[] got = TorsoAppearance.extract(striped(n), pts);
+                String[] want = parts[3].trim().split("\\s+");
+                assertEquals(TorsoAppearance.VALUES, want.length);
+                for (int i = 0; i < want.length; i++) {
+                    assertEquals(parts[0] + "value " + i, Float.parseFloat(want[i]), got[i], 2e-6f);
+                }
+                checked++;
+            }
+        }
+        assertTrue(checked >= 10);
+    }
+
+    private static int[] ints(String text) {
+        String[] words = text.trim().split("\\s+");
+        int[] out = new int[words.length];
+        for (int i = 0; i < words.length; i++) out[i] = Integer.parseInt(words[i]);
+        return out;
+    }
+
+    /** Bands of four rows in two colours, with a little noise (see torso-colours.txt). */
+    private static TorsoAppearance.PixelReader striped(int[] n) {
+        return new TorsoAppearance.PixelReader() {
+            @Override
+            public int width() {
+                return n[0];
+            }
+
+            @Override
+            public int height() {
+                return n[1];
+            }
+
+            @Override
+            public int pixelAt(int x, int y) {
+                int from = (y / 4) % 2 == 0 ? 2 : 5;
+                int noise = (x * 31 + y * 17) % (2 * n[8] + 1) - n[8];
+                int argb = 0xFF;
+                for (int c = 0; c < 3; c++) {
+                    argb = argb << 8 | Math.min(255, Math.max(0, n[from + c] + noise));
+                }
+                return argb;
+            }
+        };
     }
 }

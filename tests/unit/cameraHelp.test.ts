@@ -109,8 +109,13 @@ describe('TrackerShare', () => {
     expect(run(5, 350, 2500, share)).toBeNull(); // a hitch while loading
     expect(run(5, 350, 3500, share, 2750)).toBe(WAITING_FPS);
     expect(share.update({ hz: 20, delayMs: 100 }, false, 9000)).toBe(PLAYING_FPS);
-    expect(run(0, 0, 3500)).toBe(WAITING_FPS);
+    expect(run(1, 0, 3500)).toBe(WAITING_FPS);
     expect(LATE_READING_MS).toBeLessThan(400);
+  });
+  it('takes no readings at all for no data, not for a slow device', () => {
+    const share = new TrackerShare();
+    expect(run(0, 0, 20_000, share)).toBeNull(); // the camera is closed or starts again
+    expect(run(21, 120, 1000, share, 20_250)).toBeNull();
   });
   it('does not mistake a tablet that comes back from another app for a slow one', () => {
     const share = new TrackerShare();
@@ -164,6 +169,80 @@ describe('the game page inside the app', () => {
     delete (window as unknown as Record<string, unknown>)['MotionPlayNative'];
   });
 
+  /** The page of a game that builds nothing, in the app. */
+  async function openGame(
+    load: () => Promise<object> = () => Promise.resolve({ setup: () => undefined }),
+  ): Promise<HTMLElement> {
+    const { default: GamePage } = await import('../../packages/game-kit/src/pages/GamePage.vue');
+    const page = { render: () => null };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: page },
+        { path: '/games/:id', component: GamePage },
+        { path: '/:rest(.*)', component: page },
+      ],
+    });
+    await router.push('/games/g?source=webcam');
+    const el = document.body.appendChild(document.createElement('div'));
+    const app = createApp({ render: () => h(GamePage) });
+    app.use(router);
+    app.provide(APP_INFO, { games: [{ id: 'g', title: 'G', description: '', load }] } as never);
+    app.mount(el);
+    unmount.push(() => app.unmount());
+    await vi.advanceTimersByTimeAsync(50);
+    return el;
+  }
+
+  it('a slow device goes on looking for two people in a hall, where others stand about', async () => {
+    const { changeExhibition } = await import('../../packages/game-kit/src/exhibition/store');
+    changeExhibition({ on: true });
+    try {
+      await openGame();
+      for (let seq = 0; seq < 15; seq++) {
+        const cap = performance.timeOrigin + performance.now() - 300;
+        receive({ t: 'pose', seq, cap, ms: 90, w: 640, h: 480, p: [] });
+        await vi.advanceTimersByTimeAsync(400);
+      }
+      expect(giveWay).toHaveBeenCalledWith(WAITING_FPS);
+      expect(sent.filter((m) => m['t'] === 'people')).toEqual([{ t: 'people', max: 2 }]);
+    } finally {
+      changeExhibition({ on: false });
+    }
+  });
+
+  it('builds nothing once somebody left while the code of the game was on its way (K22)', async () => {
+    let come: (game: object) => void = () => {};
+    const setup = vi.fn();
+    await openGame(() => new Promise((go) => (come = go)));
+    unmount.pop()!();
+    come({ setup });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(setup).not.toHaveBeenCalled();
+  });
+
+  it('a TV whose own camera fails, or is refused, still shows the code for a phone', async () => {
+    const agent = vi.spyOn(navigator, 'userAgent', 'get');
+    for (const [ua, code, phone] of [
+      ['Android 11; BRAVIA 4K', 'permission_denied', true],
+      ['Android 11; BRAVIA 4K', 'tracking_failed', true],
+      ['Android 14; Pixel 8', 'permission_denied', false],
+    ] as const) {
+      agent.mockReturnValue(ua);
+      sent.length = 0;
+      const el = await openGame();
+      receive({ t: 'status', state: 'error', code, message: 'no' });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(el.querySelector('[data-testid="phone-camera-panel"]') !== null, code).toBe(phone);
+      expect(
+        sent.some((m) => m['t'] === 'linkStart'),
+        code,
+      ).toBe(phone);
+      unmount.pop()!();
+    }
+    agent.mockRestore();
+  });
+
   it('shows no empty box, then the real picture, and says that the phone lies flat', async () => {
     const { default: GamePage } = await import('../../packages/game-kit/src/pages/GamePage.vue');
     const router = createRouter({
@@ -211,11 +290,11 @@ describe('the game page inside the app', () => {
     const box = el.querySelector('.camera-sink')!;
     expect(box.classList.contains('setup-preview')).toBe(false);
     expect(sent).toContainEqual({ t: 'view', on: true });
-    expect(sent.map((m) => m['t'])).not.toContain('people'); // not slow yet
+    // Every start looks for two people again, whatever the last game had to settle for.
+    expect(sent.filter((m) => m['t'] === 'people')).toEqual([{ t: 'people', max: 2 }]);
     receive({ t: 'view', mirror: true, data: image });
     await nextTick();
     expect(box.classList.contains('setup-preview')).toBe(true);
-    expect(box.classList.contains('app-preview')).toBe(true);
     expect(box.querySelector('img.mirror')!.getAttribute('src')).toBe(image);
     for (let i = 0; i < 10; i++) {
       pose();
@@ -223,7 +302,10 @@ describe('the game page inside the app', () => {
     }
     expect(giveWay).toHaveBeenCalledWith(WAITING_FPS);
     // And the app looks for one person only: said once.
-    expect(sent.filter((m) => m['t'] === 'people')).toEqual([{ t: 'people', max: 1 }]);
+    expect(sent.filter((m) => m['t'] === 'people')).toEqual([
+      { t: 'people', max: 2 },
+      { t: 'people', max: 1 },
+    ]);
     receive({ t: 'flat', on: true });
     await vi.advanceTimersByTimeAsync(300);
     expect(el.querySelector('[data-testid="camera-reason"]')!.textContent).toBe(

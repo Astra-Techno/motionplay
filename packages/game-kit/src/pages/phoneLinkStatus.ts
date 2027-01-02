@@ -1,16 +1,20 @@
+import { BRAND } from '../brand';
 import type { PhoneLinkMessage } from '../input/nativeApp';
+import { sw, swMaybe } from './setupWords';
 
 /** The one status line under the steps. */
 export function phoneLinkStatus(link: PhoneLinkMessage | null): string {
-  if (!link) return 'Getting ready for your phone…';
+  if (!link) return sw('Getting ready for your phone…');
   switch (link.state) {
     case 'connected':
-      return `${link.phone ?? 'Your phone'} is connected. Starting the game…`;
+      return sw('{n} is connected. Starting the game…', { n: link.phone ?? sw('Your phone') });
     case 'lost':
-      return 'Lost the phone. Keep MoveNWow open on it and both on the same Wi-Fi.';
+      return sw('Lost the phone. Keep {brand} open on it and both on the same Wi-Fi.', {
+        brand: BRAND.name,
+      });
     case 'off':
-      return link.note ?? 'Connect the TV to your home Wi-Fi or network cable.';
+      return swMaybe(link.note ?? 'Connect the TV to your home Wi-Fi or network cable.');
     default:
-      return link.note ?? 'Waiting for your phone…';
+      return swMaybe(link.note ?? 'Waiting for your phone…');
   }
 }

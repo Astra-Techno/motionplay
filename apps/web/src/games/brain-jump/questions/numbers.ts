@@ -1,6 +1,7 @@
 /** Counting, the order of the numbers, adding and taking away. */
 import type { Question, Thing } from '../content';
 import { big, little, middle, small, upper } from './ages';
+import type { Words } from '../words';
 import { asks, numbers, type Place } from './build';
 
 const english =
@@ -78,7 +79,7 @@ const row = (
   answers: readonly [number, number, number],
   right: Place,
   numbersInRow: readonly (number | null)[],
-  ask: Question['say'] extends infer S ? (S extends { ask: infer W } ? W : never) : never,
+  ask: Words,
   yes: { en: string; ta: string },
 ): Question =>
   asks(

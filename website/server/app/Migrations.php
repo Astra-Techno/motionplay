@@ -40,14 +40,27 @@ final class Migrations
                version INT UNSIGNED NOT NULL PRIMARY KEY, name VARCHAR(80) NOT NULL, done_at DATETIME NOT NULL
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
         );
+        // MySQL keeps every table of a step that stops half way, so the next try has to know how far it came.
+        Db::run(
+            'CREATE TABLE IF NOT EXISTS migrations_begun (
+               version INT UNSIGNED NOT NULL PRIMARY KEY, statements INT UNSIGNED NOT NULL
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci',
+        );
         if ((int) Db::value("SELECT GET_LOCK(CONCAT(DATABASE(), '.migrations'), 10)") !== 1) {
             throw new NotReady('another update of the tables is running');
         }
         try {
             $names = [];
             foreach (self::open() as $version => $file) {
-                self::play($file);
+                $begun = Db::value('SELECT statements FROM migrations_begun WHERE version = ?', [$version]);
+                if ($begun === null) {
+                    Db::insert('migrations_begun', ['version' => $version, 'statements' => 0]);
+                }
+                self::play($file, $begun === null ? null : (int) $begun, static function (int $n) use ($version): void {
+                    Db::run('UPDATE migrations_begun SET statements = ? WHERE version = ?', [$n, $version]);
+                });
                 Db::insert('migrations', ['version' => $version, 'name' => basename($file), 'done_at' => Db::now()]);
+                Db::run('DELETE FROM migrations_begun WHERE version = ?', [$version]);
                 $names[] = basename($file);
             }
             return $names;
@@ -70,12 +83,31 @@ final class Migrations
         return $name;
     }
 
-    private static function play(string $file): void
+    /** What MySQL says when the very thing is there already: a table, a column, an index. */
+    private const THERE = [1050, 1060, 1061];
+
+    /**
+     * @param ?int $from how many statements an earlier try of this step has done; null when there was none
+     * @param ?callable(int):void $done told after each statement how many are done
+     */
+    private static function play(string $file, ?int $from = null, ?callable $done = null): void
     {
         $sql = (string) preg_replace('/^--.*$/m', '', (string) file_get_contents($file));
-        foreach (preg_split('/;\s*$/m', $sql) ?: [] as $one) {
-            if (trim($one) !== '') {
+        $all = array_values(array_filter(array_map(trim(...), preg_split('/;\s*$/m', $sql) ?: [])));
+        foreach ($all as $i => $one) {
+            if ($i < (int) $from) {
+                continue;
+            }
+            try {
                 Db::pdo()->exec($one);
+            } catch (\PDOException $e) {
+                // The earlier try was cut off after this statement and before it was written down.
+                if ($i !== $from || !in_array((int) ($e->errorInfo[1] ?? 0), self::THERE, true)) {
+                    throw $e;
+                }
+            }
+            if ($done !== null) {
+                $done($i + 1);
             }
         }
     }

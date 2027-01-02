@@ -1,12 +1,22 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
-import { CameraHelp, exhibition, useRemoteRows, vFitScreen } from '@mp/game-kit';
+import {
+  CameraHelp,
+  changeStyle,
+  exhibition,
+  inWords,
+  playStyle,
+  useRemoteRows,
+  vFitScreen,
+} from '@mp/game-kit';
 // The studio panel (recording, consent, saving) is only used between
 // rounds, so it loads as its own chunk instead of with the game.
 const StudioPanel = defineAsyncComponent(() => import('./StudioPanel.vue'));
-import { change, hud, look, surprise, wear } from './hud';
+import { change, changeWay, hud, look, surprise, wear } from './hud';
+import { dances, levelOf, moves, type MoveId } from './routines';
 import { act, studio } from './studio';
 import { hairColours, hairStyles, outfits, skinColours, type Look } from './twin/look';
+import { words } from './words';
 
 const props = defineProps<{
   phase: string;
@@ -67,6 +77,22 @@ const rows = computed(() => {
   ] satisfies { what: keyof Look; label: string; name: string; hex?: string }[];
 });
 
+// ---- A dance to join in with.
+const follows = computed(() => hud.way !== 'free');
+const wayName = computed(() => inWords(hud.way === 'free' ? words.free : dances[hud.way]));
+const level = computed(() => levelOf(playStyle));
+const levels = ['easy', 'normal', 'advanced'] as const;
+function changeLevel(): void {
+  const next = levels[(levels.indexOf(level.value) + 1) % levels.length]!;
+  changeStyle({ level: next, slower: false });
+}
+const nameOf = (move: MoveId) => inWords(moves[move]);
+const moveNow = computed(() => {
+  if (hud.move) return nameOf(hud.move);
+  return inWords(hud.next ? words.ready : words.finish);
+});
+const joinedMoves = computed(() => hud.marks.filter((m) => m === 'joined').length);
+
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, {
   active: () => title.value || over.value,
@@ -87,7 +113,11 @@ watch(
       <section class="sheet" :data-testid="title ? 'dt-title' : 'dt-results'">
         <template v-if="title">
           <h1>DANCE <span>TWIN</span></h1>
-          <p class="lead">Your cartoon twin copies every move you make.</p>
+          <p class="lead">
+            {{
+              follows ? inWords(words.leadFollow) : 'Your cartoon twin copies every move you make.'
+            }}
+          </p>
         </template>
         <template v-else>
           <div class="stars" :aria-label="hud.stars + ' of 3 stars'">
@@ -98,6 +128,9 @@ watch(
             </svg>
           </div>
           <h1 class="small">{{ headline }}</h1>
+          <p v-if="hud.follows" class="lead" data-testid="dt-joined">
+            {{ joinedMoves }} / {{ hud.marks.length }} {{ inWords(words.joined) }}
+          </p>
         </template>
         <div class="go" data-row>
           <button
@@ -110,6 +143,18 @@ watch(
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
             {{ title ? 'DANCE' : 'AGAIN' }}
             <small v-if="!body">Enter ↵</small>
+          </button>
+          <button type="button" class="pick way" data-testid="dt-way" @click="changeWay()">
+            <small>{{ inWords(words.way) }}</small><span>{{ wayName }}</span>
+          </button>
+          <button
+            v-if="follows"
+            type="button"
+            class="pick way"
+            data-testid="dt-level"
+            @click="changeLevel()"
+          >
+            <small>{{ inWords(words.level) }}</small><span>{{ inWords(words[level]) }}</span>
           </button>
           <p v-if="body" class="tip" :class="{ ok: hint === 'ok' }" data-testid="dt-camera">
             {{ hint === 'ok' ? 'Raise a hand to start' : where }}
@@ -158,6 +203,21 @@ watch(
       <div class="bar clock" :class="{ low: seconds <= 5 }" data-testid="dt-time">
         {{ seconds }}
       </div>
+      <section v-if="hud.follows" class="moves" data-testid="dt-moves">
+        <p class="now" data-testid="dt-move">{{ moveNow }}</p>
+        <p class="beats" aria-hidden="true">
+          <b v-for="i in 4" :key="i" :class="{ on: i === hud.count }">{{ i }}</b>
+        </p>
+        <p class="then">
+          <template v-if="hud.next"
+            >{{ inWords(words.next) }}:
+            {{ hud.next === hud.move ? inWords(words.otherSide) : nameOf(hud.next) }}</template
+          >
+        </p>
+        <p class="done" :aria-label="`${joinedMoves} / ${hud.marks.length}`">
+          <i v-for="(m, i) in hud.marks" :key="i" :class="m" />
+        </p>
+      </section>
       <p v-if="body && !hud.copying && where" class="bar lost" role="status">{{ where }}</p>
     </template>
 
@@ -178,8 +238,6 @@ watch(
   background: #21164fdd;
   border: 2px solid #b79bff66;
   color: #f1eaff;
-  top: auto;
-  bottom: 4vh;
 }
 </style>
 
@@ -360,6 +418,78 @@ h1.small {
 svg.lit {
   fill: var(--gold);
   stroke: #7a3a00;
+}
+/* ---- The dance to follow: the move, its count and the one after it. */
+.way {
+  min-width: calc(17 * var(--u));
+  border-color: var(--teal);
+  background: rgba(20, 110, 120, 0.5);
+}
+.moves {
+  position: absolute;
+  left: calc(2 * var(--u));
+  bottom: calc(2 * var(--u));
+  box-sizing: border-box;
+  width: calc(31 * var(--u));
+  display: grid;
+  gap: calc(1.1 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(2 * var(--u));
+  border: 2px solid rgba(69, 224, 210, 0.6);
+  border-radius: calc(2 * var(--u));
+  background: rgba(24, 14, 62, 0.82);
+}
+.now {
+  min-height: 2.1em;
+  display: flex;
+  align-items: center;
+  font-size: calc(3.5 * var(--u));
+  line-height: 1.05;
+  color: var(--gold);
+}
+.beats {
+  display: flex;
+  gap: calc(1 * var(--u));
+}
+.beats b {
+  width: 1.7em;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #d9ccff;
+  font-size: calc(2.6 * var(--u));
+  line-height: 1.7;
+  text-align: center;
+}
+.beats .on {
+  background: var(--teal);
+  color: #10233a;
+}
+.then {
+  min-height: 1.2em;
+  font-size: calc(2.1 * var(--u));
+  color: #d9ccff;
+}
+.done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(0.5 * var(--u));
+}
+.done i {
+  width: calc(1.5 * var(--u));
+  height: calc(1.5 * var(--u));
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+}
+.done .joined {
+  border-color: var(--gold);
+  background: var(--gold);
+}
+.done .missed {
+  border-style: dotted;
+}
+@media (max-aspect-ratio: 1/1) {
+  .moves {
+    --u: min(1.8vw, 1vh);
+  }
 }
 /* ---- While dancing: small, in the corners, so the twin has the screen. */
 .bar {

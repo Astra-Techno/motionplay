@@ -56,6 +56,8 @@ export const partyState = reactive({
   photo: null as string | null,
   photoId: 0,
   greet: { step: 'idle', heard: '', count: 0 } as GreetState,
+  /** A hand of the player is above their head right now (also while it starts nothing). */
+  hand: false,
   last: null as LastRound | null,
   /** The results screen is up; false shows the "next player" screen instead. */
   results: false,
@@ -90,12 +92,13 @@ export const photoOf = (entry: PartyEntry | null | undefined): string | null =>
   (entry?.photo && partyState.photos[entry.photo]) || null;
 
 export function setPhotosOn(on: boolean): void {
-  commit({ ...partyState.data, photos: on });
+  commit({ ...partyState.data, askPhotos: on });
   if (!on) setPhoto(null);
 }
 
 /** A new person steps up: a fresh default name and the title screen. */
 export function nextPlayer(): void {
+  dropOldNight(Date.now());
   partyState.player = defaultName(partyState.data);
   partyState.named = false;
   partyState.greeted = false;
@@ -105,7 +108,7 @@ export function nextPlayer(): void {
 
 /** Keeps the coming player's photo with their round; "Play again" reuses it. */
 function photoForRound(): number | undefined {
-  if (!partyState.photo || !partyState.data.photos) return undefined;
+  if (!partyState.photo || !partyState.data.askPhotos) return undefined;
   if (!partyState.photoId) {
     partyState.photoId = Math.max(0, ...Object.keys(partyState.photos).map(Number)) + 1;
     partyState.photos = { ...partyState.photos, [partyState.photoId]: partyState.photo };
@@ -119,6 +122,7 @@ export function recordRound(result: {
   coins: number;
   stumbles: number;
 }): LastRound {
+  dropOldNight(Date.now());
   const photo = photoForRound();
   const placed = addResult(partyState.data, {
     ...result,
@@ -149,6 +153,24 @@ export function setFeedbackUrl(text: string): boolean {
   if (text.trim() && !url) return false;
   commit({ ...partyState.data, feedbackUrl: url ?? '' });
   return true;
+}
+
+/** The board and the photos of another night go. The coming player's own name and photo stay. */
+function dropOldNight(now: number): boolean {
+  const fresh = startNight(partyState.data, now);
+  if (fresh === partyState.data) return false;
+  commit(fresh);
+  partyState.photos = {};
+  partyState.photoId = 0;
+  savePhotos(storage(), {});
+  partyState.last = null;
+  return true;
+}
+/** While the app stays open overnight, yesterday's names and photos go all the same. */
+export function endOldNight(now: number): void {
+  if (!dropOldNight(now)) return;
+  partyState.results = false;
+  nextPlayer();
 }
 
 export function clearNight(): void {

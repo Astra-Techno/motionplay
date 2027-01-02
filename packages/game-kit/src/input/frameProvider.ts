@@ -411,6 +411,8 @@ export class RemoteVideoFrameProvider implements FrameProvider {
   }
 
   private deliver(image: FrameImageSource, at: number, width: number, height: number): void {
+    // A last picture that was on its way, or the one that stands still: the camera is gone.
+    if (this.status.state === 'ended') return;
     const timestampMs = at > this.lastSampleTs ? at : this.lastSampleTs + 0.001;
     this.lastSampleTs = timestampMs;
     this.lastFrameAt = this.now();

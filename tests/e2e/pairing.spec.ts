@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { test } from './helpers/small';
 import WebSocket from 'ws';
 import { encodeMessage, SIGNALING_PATH, type ServerMessage } from '../../packages/shared/src/index';
@@ -15,6 +15,7 @@ import {
   phoneCounts,
   watchCsp,
 } from './helpers/pairing';
+import { pretendEars, say } from './helpers/ears';
 import { encodeTrack, type TrackBody } from '../../packages/shared/src/index';
 
 /**
@@ -81,13 +82,48 @@ test('scan and play: the phone pairs by itself and the playground runs on phone 
       timeout: 60_000,
     });
     await openGameMenu(desktop);
-    await desktop.getByTestId('tracking-details').click();
+    await desktop.getByTestId('tracking-test-button').click();
     await expect(desktop.getByTestId('diag-processed-hz')).toHaveText(/^[1-9]\d*$/, {
       timeout: 60_000,
     });
     // "Change camera" ends the pairing and asks again.
     await desktop.getByTestId('change-camera').click();
     await expect(desktop.getByTestId('card-phone')).toBeVisible();
+    for (const p of [desktop, phone]) expect(await cspViolations(p)).toEqual([]);
+  } finally {
+    await desktopCtx.close();
+    await phoneCtx.close();
+  }
+});
+
+test('the phone that is the camera takes what is said, and the game does it', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { desktopCtx, phoneCtx } = await contexts(browser);
+  try {
+    const desktop = await newPage(desktopCtx);
+    await desktop.addInitScript(() =>
+      localStorage.setItem('motionplay.voiceControl.v1', '{"on":true,"lang":"en","aloud":false}'),
+    );
+    const cameraUrl = await pairLink(desktop);
+    const phone = await newPage(phoneCtx);
+    await pretendEars(phone);
+    await phone.goto(cameraUrl);
+    await expectPlaygroundOnPhone(desktop);
+    const talk = phone.getByTestId('phone-talk-button');
+    const line = phone.getByTestId('phone-talk-line');
+    await talk.click();
+    await say(phone, 'and now the weather');
+    await expect(line).toContainText("didn't catch");
+    await talk.click();
+    await say(phone, 'pause');
+    await expect(line).toHaveText('Pause');
+    await expect(desktop.getByTestId('moti-card')).toBeVisible();
+    await talk.click();
+    await say(phone, 'open ring rivals');
+    await expect(line).toHaveText('Open: Ring Rivals');
+    await expect(desktop).toHaveURL(/ring-rivals/, { timeout: 30_000 });
     for (const p of [desktop, phone]) expect(await cspViolations(p)).toEqual([]);
   } finally {
     await desktopCtx.close();
@@ -136,7 +172,7 @@ test('Skybound skips a stalled relay queue and reports the next live phone resul
     const loaded = page.getByTestId('sky-start');
     await expect(loaded).toBeVisible({ timeout: 55000 });
     await page.getByRole('button', { name: 'Game controls' }).click();
-    await page.getByTestId('tracking-details').click();
+    await page.getByTestId('tracking-test-button').click();
     const route = page.getByTestId('diag-phone-route');
     const delay = page.getByTestId('diag-phone-delay');
     const start = performance.now();
@@ -163,8 +199,32 @@ test('Skybound skips a stalled relay queue and reports the next live phone resul
   }
 });
 
-test('Skybound keeps the same run through a phone-camera crossing', async ({ page }) => {
-  test.setTimeout(90_000);
+const RED_SHIRT = [255, 0, 0, 0, 0, 0, 0, 0, 200, 28, 27, 0, 0];
+const BLUE_SHIRT = [0, 0, 0, 0, 0, 255, 0, 0, 26, 55, 174, 0, 0];
+/** Somebody in front of the phone; a passer wears another shirt and waves. */
+function person(x: number, passer = false, hand = passer): TrackBody {
+  const landmarks = Array.from({ length: 33 }, () => ({ x, y: 0.5, z: 0, visibility: 0 }));
+  for (const [i, dx, y] of [
+    [0, 0, 0.31],
+    [11, 0.08, 0.4],
+    [12, -0.08, 0.4],
+    [13, 0.1, 0.48],
+    [14, -0.1, 0.48],
+    [15, 0.1, hand ? 0.17 : 0.52],
+    [16, -0.1, 0.52],
+    [23, 0.055, 0.55],
+    [24, -0.055, 0.55],
+    [25, 0.055, 0.68],
+    [26, -0.055, 0.68],
+    [27, 0.055, 0.83],
+    [28, -0.055, 0.83],
+  ] as const)
+    landmarks[i] = { x: x + dx, y, z: 0, visibility: 1 };
+  return { landmarks, ap: passer ? BLUE_SHIRT : RED_SHIRT };
+}
+
+/** A phone that tracks by itself at 6 readings a second and sends whoever `show` names. */
+async function skyboundWithPhone(page: Page) {
   await page.setViewportSize({ width: 640, height: 360 });
   await page.goto('/play/setup?game=skybound&change=1');
   await page.getByTestId('card-phone').click();
@@ -177,29 +237,6 @@ test('Skybound keeps the same run through a phone-camera crossing', async ({ pag
   )!;
   const socket = new WebSocket(origin.replace(/^http/, 'ws') + SIGNALING_PATH, { origin });
   const send = (msg: Parameters<typeof encodeMessage>[0]) => socket.send(encodeMessage(msg));
-  const person = (x: number, passer = false): TrackBody => {
-    const landmarks = Array.from({ length: 33 }, () => ({ x, y: 0.5, z: 0, visibility: 0 }));
-    for (const [i, dx, y] of [
-      [0, 0, 0.31],
-      [11, 0.08, 0.4],
-      [12, -0.08, 0.4],
-      [13, 0.1, 0.48],
-      [14, -0.1, 0.48],
-      [15, 0.1, passer ? 0.17 : 0.52],
-      [16, -0.1, 0.52],
-      [23, 0.055, 0.55],
-      [24, -0.055, 0.55],
-      [25, 0.055, 0.68],
-      [26, -0.055, 0.68],
-      [27, 0.055, 0.83],
-      [28, -0.055, 0.83],
-    ] as const)
-      landmarks[i] = { x: x + dx, y, z: 0, visibility: 1 };
-    const ap = passer
-      ? [0, 0, 0, 0, 0, 255, 0, 0, 26, 55, 174, 0, 0]
-      : [255, 0, 0, 0, 0, 0, 0, 0, 200, 28, 27, 0, 0];
-    return { landmarks, ap };
-  };
   let seq = 0;
   let actors = [person(0.5)];
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -227,35 +264,88 @@ test('Skybound keeps the same run through a phone-camera crossing', async ({ pag
       166,
     );
   });
-  const screen = page.getByTestId('playground');
-  const distance = async () => parseInt(await page.locator('.tally b').innerText(), 10);
+  return {
+    screen: page.getByTestId('playground'),
+    distance: async () => parseInt(await page.locator('.tally b').innerText(), 10),
+    show(...people: TrackBody[]) {
+      actors = people;
+    },
+    /** From the title screen into a practice run. */
+    async start() {
+      await expect(page.getByTestId('sky-camera')).toContainText('Raise a hand', {
+        timeout: 55000,
+      });
+      await page.getByTestId('sky-practice').click();
+      await page.getByTestId('sky-start').click();
+      await expect(page.getByTestId('playground')).toHaveAttribute('data-session', 'playing', {
+        timeout: 12000,
+      });
+    },
+    close() {
+      clearInterval(timer);
+      socket.close();
+    },
+  };
+}
+
+test('Skybound keeps the same run through a phone-camera crossing', async ({ page }) => {
+  test.setTimeout(90_000);
+  const phone = await skyboundWithPhone(page);
+  const { screen, distance, show } = phone;
   try {
-    await expect(page.getByTestId('sky-camera')).toContainText('Raise a hand', { timeout: 55000 });
-    await page.getByTestId('sky-practice').click();
-    await page.getByTestId('sky-start').click();
-    await expect(screen).toHaveAttribute('data-session', 'playing', { timeout: 12000 });
-    actors = [person(0.7, true), person(0.5)];
+    await phone.start();
+    show(person(0.7, true), person(0.5));
     await expect.poll(distance).toBeGreaterThan(9);
-    actors = [person(0.5, true)];
+    show(person(0.5, true));
     await page.waitForTimeout(300);
     const heldAt = await distance();
     await page.waitForTimeout(240);
     expect(await distance()).toBe(heldAt);
     await expect(screen).toHaveAttribute('data-session', 'playing');
-    actors = [person(0.5), person(0.28, true)];
+    show(person(0.5), person(0.28, true));
     await expect.poll(distance).toBeGreaterThan(heldAt + 3);
     await expect(screen).toHaveAttribute('data-session', 'playing');
     const beforePause = await distance();
-    actors = [person(0.5, true)];
+    show(person(0.5, true));
     await expect(screen).toHaveAttribute('data-session', 'paused', { timeout: 5000 });
     await expect(page.getByTestId('find-player')).toBeVisible();
     // Only the original player can resume hands-free, even if the passer raised a hand.
-    actors = [person(0.5)];
+    show(person(0.5));
     await expect(screen).toHaveAttribute('data-session', 'playing', { timeout: 9000 });
     await expect.poll(distance).toBeGreaterThan(beforePause);
   } finally {
-    clearInterval(timer);
-    socket.close();
+    phone.close();
+  }
+});
+
+test('"Find me again" keeps the run, "Change player" asks before it ends one', async ({ page }) => {
+  test.setTimeout(90_000);
+  const phone = await skyboundWithPhone(page);
+  const { screen, distance, show } = phone;
+  try {
+    await phone.start();
+    await expect.poll(distance).toBeGreaterThan(5);
+    // The player comes back in another shirt: they have to say that it is them.
+    const before = await distance();
+    show(person(0.5, true, false));
+    await expect(screen).toHaveAttribute('data-session', 'paused', { timeout: 5000 });
+    await expect(page.getByTestId('body-hint')).toContainText('raise one hand');
+    await page.getByTestId('find-player').click();
+    await expect(page.getByTestId('body-hint')).toContainText('Is it you?');
+    await expect(screen).toHaveAttribute('data-session', 'paused');
+    show(person(0.5, true, true));
+    await expect(screen).toHaveAttribute('data-session', 'playing', { timeout: 9000 });
+    await expect.poll(distance).toBeGreaterThan(before);
+
+    await page.getByRole('button', { name: 'Game controls' }).click();
+    await page.getByTestId('change-player').click();
+    await expect(page.getByTestId('change-player')).toContainText('This round ends');
+    await expect(screen).toHaveAttribute('data-session', 'paused');
+    await page.getByTestId('change-player').click();
+    await expect(screen).toHaveAttribute('data-session', 'ready');
+    await expect(page.getByTestId('sky-start')).toBeVisible();
+  } finally {
+    phone.close();
   }
 });
 
@@ -336,6 +426,72 @@ test('a dropped phone socket reconnects by itself and the playground gets the ca
   } finally {
     await desktopCtx.close();
     await phoneCtx.close();
+  }
+});
+
+test('the game screen loses its socket: the phone stays; another phone needs a yes at the screen', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { desktopCtx, phoneCtx } = await contexts(browser);
+  const otherCtx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    permissions: ['camera'],
+  });
+  try {
+    const desktop = await newPage(desktopCtx);
+    await instrumentPhone(desktop); // counts this page's sockets as well
+    const cameraUrl = await pairLink(desktop);
+    const phone = await newPage(phoneCtx);
+    await phone.goto(cameraUrl);
+    await expectPlaygroundOnPhone(desktop);
+
+    const playground = desktop.getByTestId('playground');
+    await playground.evaluate((el) => {
+      const seen = ((window as unknown as { __phone: string[] }).__phone = [
+        el.getAttribute('data-phone') ?? '',
+      ]);
+      new MutationObserver(() => seen.push(el.getAttribute('data-phone') ?? '')).observe(el, {
+        attributeFilter: ['data-phone'],
+      });
+    });
+    await desktop.evaluate(() => {
+      (window as unknown as { __sockets: WebSocket[] }).__sockets.at(-1)!.close();
+    });
+    await expect(phone.getByTestId('link-note')).toContainText('coming back');
+    await expect
+      .poll(async () => (await phoneCounts(desktop)).sockets, { timeout: 20_000 })
+      .toBe(2);
+    await expect(phone.getByTestId('link-note')).toHaveCount(0, { timeout: 20_000 });
+    await expect(phone.getByTestId('camera-status')).toContainText('Connected');
+    // Over the whole drop the game had its phone, and nobody had to scan.
+    expect(
+      await desktop.evaluate(() => (window as unknown as { __phone: string[] }).__phone),
+    ).toEqual(['live']);
+
+    const other = await newPage(otherCtx);
+    await other.goto(cameraUrl);
+    await expect(desktop.getByTestId('join-ask')).toBeVisible({ timeout: 20_000 });
+    await expect(other.getByTestId('link-note')).toContainText('Allow');
+    await desktop.getByTestId('join-refuse').click();
+    await expect(other.getByTestId('camera-status')).toContainText('declined');
+    await expect(desktop.getByTestId('join-ask')).toHaveCount(0);
+    await expect(playground).toHaveAttribute('data-phone', 'live');
+
+    await other.getByTestId('retry').click();
+    await desktop.getByTestId('join-allow').click({ timeout: 20_000 });
+    await expect(phone.getByTestId('camera-status')).toContainText('Another phone', {
+      timeout: 20_000,
+    });
+    await expect(other.getByTestId('camera-status')).toContainText('Connected', {
+      timeout: 20_000,
+    });
+    await expect(playground).toHaveAttribute('data-phone', 'live', { timeout: 30_000 });
+    for (const p of [desktop, phone, other]) expect(await cspViolations(p)).toEqual([]);
+  } finally {
+    await desktopCtx.close();
+    await phoneCtx.close();
+    await otherCtx.close();
   }
 });
 

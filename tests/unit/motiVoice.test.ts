@@ -1,6 +1,8 @@
 /** Moti's shared voice: what is said, when, in which voice, and what the mouth does. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { Announcer } from '../../packages/game-kit/src/voice/announcer';
+import { setTalk } from '../../packages/game-kit/src/voice/chatter';
+import { hushAll } from '../../packages/game-kit/src/voice/hush';
 import { envelopeOf, loudnessAt, syllables } from '../../packages/game-kit/src/voice/mouth';
 import { loadVoiceSettings } from '../../packages/game-kit/src/voice/settings';
 import type { SpeakingNow } from '../../packages/game-kit/src/voice/speaking';
@@ -46,6 +48,36 @@ function box(langs: string[], more: Partial<VoiceBoxOptions<Key>> = {}) {
   const say = (...keys: Key[]) => b.speak(keys.map((key) => ({ key, name: '' })));
   return { b, say, heard, shown, cancels: () => cancelled };
 }
+
+describe('a pause', () => {
+  it('ends what is said, its second line, and what waits behind it', async () => {
+    const ends: (() => void)[] = [];
+    const clips = { en: {}, ta: { hello: 'hello.mp3', six: 'six.mp3' } };
+    const v = box(['ta', 'en'], {
+      clips,
+      play: (url) => {
+        v.heard.push(url);
+        let end = (): void => undefined;
+        const done = new Promise<void>((resolve) => (end = resolve));
+        ends.push(end);
+        return { done, stop: end };
+      },
+    });
+    const announcer = new Announcer<Key>(v.b.speak, v.b.stop, () => 0);
+    announcer.say(['hello', 'six'], { level: 'must' });
+    announcer.say('apple', { level: 'call', waitMs: 9000 });
+    await tick();
+    expect(v.heard).toEqual(['hello.mp3']);
+    hushAll(); // the recording "ends", which must not be taken for the turn of the next line
+    await tick();
+    expect(v.heard).toEqual(['hello.mp3']);
+    expect(v.shown.at(-1)).toBeNull();
+    expect(announcer.busy).toBe(false);
+    announcer.say('six', { level: 'must' }); // after the pause it speaks as before
+    await tick();
+    expect(v.heard).toEqual(['hello.mp3', 'six.mp3']);
+  });
+});
 
 describe('the shared voice', () => {
   it('says what is meant for the ear and shows what is meant for the eye', async () => {
@@ -218,18 +250,73 @@ describe('the mouth', () => {
   });
 });
 
+describe('how much Moti talks', () => {
+  const talker = () => {
+    let t = 0;
+    const said: string[] = [];
+    const a = new Announcer<string>(
+      (l) => (said.push(...l.map((x) => x.key)), Promise.resolve()),
+      () => undefined,
+      () => t,
+    );
+    return {
+      said,
+      async say(key: string, level: 'praise' | 'call' | 'must', at: number, gapMs = 0) {
+        t = at;
+        const heard = a.say(key, { level, gapMs });
+        await new Promise((r) => setTimeout(r, 0));
+        return heard;
+      },
+    };
+  };
+  afterEach(() => setTalk('normal'));
+
+  it('off says only what must be said', async () => {
+    setTalk('off');
+    const m = talker();
+    expect(await m.say('nice', 'praise', 0)).toBe(false);
+    expect(await m.say('left', 'call', 1)).toBe(false);
+    expect(await m.say('last_round', 'must', 2)).toBe(true);
+  });
+  it('little leaves out praise and keeps some quiet; much comes back sooner', async () => {
+    setTalk('little');
+    const m = talker();
+    expect(await m.say('nice', 'praise', 0)).toBe(false);
+    expect(await m.say('left', 'call', 1)).toBe(true);
+    expect(await m.say('right', 'call', 2000)).toBe(false);
+    expect(await m.say('stop', 'must', 2100)).toBe(true);
+    expect(await m.say('right', 'call', 9000)).toBe(true);
+    setTalk('much');
+    expect(await m.say('go', 'call', 20_000, 10_000)).toBe(true);
+    expect(await m.say('go', 'call', 27_000, 10_000)).toBe(true);
+    setTalk('normal');
+    expect(await m.say('go', 'call', 34_000, 10_000)).toBe(false);
+  });
+  it('the same praise does not come again within the last few lines', async () => {
+    const m = talker();
+    expect(await m.say('nice', 'praise', 0)).toBe(true);
+    expect(await m.say('great', 'praise', 3000)).toBe(true);
+    expect(await m.say('nice', 'praise', 6000)).toBe(false);
+    expect(await m.say('wow', 'praise', 7000)).toBe(true);
+    expect(await m.say('super', 'praise', 9000)).toBe(true);
+    expect(await m.say('nice', 'praise', 12_000)).toBe(true);
+  });
+});
+
 describe('voice settings and lines', () => {
   it('ignore nonsense in the storage', () => {
     const read = (value: string | null) =>
       loadVoiceSettings({ getItem: () => value, setItem: () => undefined });
-    expect(read(null)).toEqual({ language: 'ta', volume: 1, subtitles: true });
+    expect(read(null)).toEqual({ language: 'ta', volume: 1, subtitles: true, talk: 'normal' });
     expect(read('{"language":"fr","volume":7,"subtitles":false}')).toEqual({
       language: 'ta',
       volume: 1,
       subtitles: false,
+      talk: 'normal',
     });
+    expect(read('{"talk":"little"}').talk).toBe('little');
     expect(read('{"language":"en","volume":0.5}').volume).toBe(0.5);
-    expect(read('{{')).toEqual({ language: 'ta', volume: 1, subtitles: true });
+    expect(read('{{')).toEqual({ language: 'ta', volume: 1, subtitles: true, talk: 'normal' });
   });
 
   it('have words in both languages, and Tamil in Tamil letters', () => {

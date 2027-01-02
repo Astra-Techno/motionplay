@@ -62,6 +62,7 @@ describe('graphics setting', () => {
       expect(resolveGraphics('auto', ua)).toEqual({
         mode: 'auto',
         initialTier: 'high',
+        ultra: 'measured',
         locked: false,
         antialias: true,
         tvDetected: false,
@@ -73,6 +74,7 @@ describe('graphics setting', () => {
     expect(resolveGraphics('auto', 'Mozilla/5.0 (Linux; Android 12; Chromecast)')).toEqual({
       mode: 'auto',
       initialTier: 'lite',
+      ultra: 'never',
       locked: false,
       antialias: false,
       tvDetected: true,

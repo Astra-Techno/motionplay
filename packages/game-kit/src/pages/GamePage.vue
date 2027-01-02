@@ -12,24 +12,42 @@ import {
 } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
+  WarmUp,
   parseDelegateMode,
   type BodyEvent,
   type BodyPlacement,
   type BodySide,
   type BodyState,
+  type CalibrationReport,
   type PlayerLockView,
 } from '@mp/motion-core';
+import { inLanguage, inWords, language, t, type TextKey } from '../i18n';
 import { createStage, currentGraphics, type Stage } from '../stage';
+import { isTvBrowser } from '../stage/graphics';
 import { describeHint, describePhase, describeTrouble } from '../body/moves';
 import PositionGuide from '../body/PositionGuide.vue';
 import { PLACEMENT_KEY } from '../composables/usePlacement';
 import { CAMERA_HELP_KEY, noCameraHelp, type CameraHelp } from '../composables/useCameraHelp';
 import CameraHelpView from '../body/CameraHelp.vue';
-import TrackingTest from '../body/TrackingTest.vue';
+import CalibrationGuide from '../calibration/CalibrationGuide.vue';
+import { AdviceGuide } from '../calibration/guide';
+import { noteSpeed, profileNow, trackingSettings } from '../calibration/settings';
+import { keepCalibration, keptCalibration } from '../calibration/store';
+import { CALIBRATION_KEY, type CalibrationView } from '../calibration/useCalibration';
+import { guideLines, warmUpButton } from '../calibration/words';
+import DiagnosticsPanel from '../diag/DiagnosticsPanel.vue';
+import { provideDiagnostics } from '../diag/collector';
 import { TrackerShare } from '../stage/trackerShare';
 import { createBodyCamera, type BodyCamera } from '../input/bodyCamera';
 import { WebcamTrackingError, parseTrackers } from '../input/webcamTracking';
 import { NoPhoneConnectionError } from '../input/createFrameProvider';
+import {
+  TROUBLE_WORDS,
+  cameraTrouble,
+  stopsPlay,
+  type CameraTrouble,
+} from '../input/cameraTrouble';
+import type { CameraStatus } from '../input/cameraRecovery';
 import { KeyboardBody, KEY_HELP } from '../input/keyboardBody';
 import {
   getNativeLink,
@@ -38,6 +56,9 @@ import {
   type PhoneLinkMessage,
 } from '../input/nativeApp';
 import PhoneCameraPanel from './PhoneCameraPanel.vue';
+import PhoneJoinAsk from './PhoneJoinAsk.vue';
+import { withOptions } from './gameLinks';
+import { buildAgain, builtWell } from './rebuild';
 import { PHOTO_KEY, cropToJpeg, headBox } from '../body/photo';
 import { gameRoute, keyboardOffered, setupRoute, sourceHere } from '../input/cameraSource';
 import {
@@ -51,12 +72,20 @@ import { useTvRemoteKeys } from '../composables/useTvRemoteKeys';
 import { useShow } from '../composables/useShow';
 import { nothingFocused, onScreen } from '../composables/remoteFocus';
 import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
-import { nextGame, rotationOf } from '../exhibition/settings';
+import { nextGame } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
+import { visitorsOnly } from '../venue/lock';
+import { studio as studioSettings } from '../venue/store';
+import { noteLately } from '../feedback/lately';
 import { gameNotes, gameOpened, type Controls } from '../account/hooks';
 import { notePlayed } from '../game/recent';
+import { calmMoment } from '../venue/clock';
+import StudioLayer from '../venue/StudioLayer.vue';
+import { showRotation } from '../venue/studioMode';
 import { getVoice } from '../input/voice';
 import { stopClips } from '../voice/clip';
+import { hushAll } from '../voice/hush';
+import { createMoti } from '../voice/moti';
 import { speakingNow } from '../voice/speaking';
 import type { CameraPicture } from '../studio/backdrop';
 import { createStudio } from '../studio/studio';
@@ -68,8 +97,32 @@ import {
 import { createBodyLog, feetVisible } from '../diag/bodyLog';
 import { diagLog, isRemoteLogOn } from '../diag/remoteLog';
 import { useAppInfo } from '../game/registry';
+import { useCompanion } from '../companion/useCompanion';
+import { noteReport } from '../game/report';
+import RoundNews from '../progress/RoundNews.vue';
+import { loadGoals } from '../progress/live';
 import { GameRuntime, NO_BODY } from '../game/runtime';
+import {
+  keepPlayer,
+  keptPlayer,
+  newPlayerId,
+  onPlayerReset,
+  resetPlayer,
+  type PlayerResetReason,
+} from '../player/store';
+import { PLAY_LEVELS, playStyle } from '../player/style';
+import { playerWords, type PlayerLine } from '../player/words';
+import '../player/player.css';
+import '../hands/game.css';
+import { handsGame, pressedByHand, usedCamera, type HandsGame } from '../hands/live';
+import { handsAllowed } from '../hands/settings';
+import { handsWords } from '../hands/words';
 import { createSounds } from '../game/sounds';
+import { commands, dispatchCommand, type CommandId } from '../commands';
+import { assistantWords } from '../assistant/words';
+import { talkToMoti } from '../assistant/live';
+import { voiceOn } from '../assistant/settings';
+import { levelName, w } from '../profiles/words';
 import type { Game, GameDefinition, PanelRow } from '../game/types';
 
 const route = useRoute();
@@ -102,6 +155,8 @@ const phone = usePhoneLink(source === 'phone');
 const phoneLive = phone.live;
 const phoneVideo = phone.video;
 const phoneDown = phone.down;
+const serverDown = phone.serverDown;
+const phoneAsks = phone.joinAsk;
 const reconnectQr = useQrDataUrl(() => (phoneDown.value ? phone.reconnectUrl.value : null), 240);
 /** In the app on a device with no camera (a TV): a phone running the app can be the camera. */
 const phoneLink = shallowRef<PhoneLinkMessage | null>(null);
@@ -121,6 +176,8 @@ const state = computed(() =>
   broken.value ? 'error' : !built.value ? 'loading' : cameraState.value,
 );
 const errorText = ref('');
+/** Why the game itself is not there; the camera's own trouble is `errorText`. */
+const brokenText = ref<TextKey>('error.game');
 /** False when the 3D view or the game itself failed: starting the camera again would not help. */
 const canRetry = computed(() => built.value && !broken.value);
 const hint = ref<BodyState['hint']>('no_body');
@@ -152,14 +209,13 @@ const controlsOpen = ref(false);
 const score = ref(0);
 const scoreName = computed(() => {
   const label = scoreLabel.value;
-  return typeof label === 'function' ? label(score.value) : (label ?? 'points');
+  return typeof label === 'function' ? label(score.value) : (label ?? t('round.points'));
 });
 const panel = shallowRef<readonly PanelRow[]>([]);
 const highlight = ref('');
 const message = ref('');
 const sounds = createSounds();
 const muted = ref(sounds.muted);
-const showDiag = ref(true);
 const diag = ref<DiagnosticsView | null>(null);
 /** How many people the camera sees and whether it is locked on the player (diagnostics). */
 const people = shallowRef<PlayerLockView | null>(null);
@@ -178,25 +234,86 @@ const prompt = computed(() =>
     ? describePhase(round.value.phase, keyboard !== null)
     : null,
 );
+const inRound = computed(() => ['countdown', 'playing', 'paused'].includes(round.value.phase));
+/** The round waits for its player while somebody is in view who is not surely them. */
 const missingPlayer = computed(
   () =>
     round.value.phase === 'paused' &&
     hint.value === 'no_body' &&
     people.value?.locked &&
-    !people.value.following &&
+    people.value.certainty !== 'sure' &&
     people.value.people > 0,
 );
+/** The hints about who the player is, in both languages. */
+const playerLine = computed((): PlayerLine | null => {
+  if (shownHint.value === 'move_to_middle') return playerWords.toMiddle;
+  if (!missingPlayer.value) return null;
+  if (people.value?.finding)
+    return people.value.finding === 'looking' ? playerWords.looking : playerWords.raiseHand;
+  return people.value?.people === 1 ? playerWords.comeBack : playerWords.stepAside;
+});
+/** What keeps the moves from coming, once the game has its camera. */
+const trouble = ref<CameraTrouble | null>(null);
+function findTrouble(): void {
+  const c = camera;
+  if (!c || state.value !== 'running') {
+    trouble.value = null;
+    return;
+  }
+  const link = phone.stats();
+  trouble.value = cameraTrouble({
+    cameraLost: c.getCameraStatus().state === 'lost',
+    readingAgeMs: c.linkStats().readingAgeMs,
+    readingsPerSecond: c.getStatsSnapshot().stats.trackingHz,
+    phone: link && {
+      live: phoneLive.value,
+      quietMs: link.quietMs,
+      camera: link.phoneCamera,
+      serverUp: link.serverUp,
+    },
+  });
+}
+/** Said in the middle of the screen; the lost phone has its own card with the QR code. */
+const stopped = computed(() =>
+  stopsPlay(trouble.value) && !phoneDown.value ? TROUBLE_WORDS[trouble.value!] : null,
+);
+/** Worth a line between rounds, but the game goes on. */
+const notice = computed(
+  () =>
+    inLanguage(cameraProblem.value) ||
+    (trouble.value && !stopsPlay(trouble.value) ? inWords(TROUBLE_WORDS[trouble.value]) : ''),
+);
+/** The camera went or came back by itself. The round waits, and keeps its score. */
+function onCameraStatus(c: BodyCamera, s: CameraStatus): void {
+  if (camera !== c) return;
+  diagLog('camera_status', { ...s });
+  findTrouble();
+  if (s.state === 'lost') {
+    gameNotes.cameraGone(entry.id);
+    if (runtime && ['countdown', 'playing'].includes(runtime.getView().phase)) {
+      runtime.pause();
+      showRound(runtime.getView());
+    }
+    return;
+  }
+  attachVideo(c); // a new picture element
+  viewOn = false; // the app forgets the wish for its picture with a new start
+}
 const hintText = computed(() => {
   if (state.value !== 'running' || phoneDown.value) return '';
-  if (phoneLink.value?.state === 'lost')
-    return 'The phone camera stopped. Keep MoveNWow open on the phone, on the same Wi-Fi as the TV.';
-  if (missingPlayer.value)
-    return people.value?.people === 1
-      ? 'Paused · Return to your starting spot or choose Find me again.'
-      : 'Paused · Let the other person step aside, then return to your spot.';
+  if (stopped.value) return inWords(stopped.value);
+  if (phoneLink.value?.state === 'lost') return t('phone.stopped');
+  if (missingPlayer.value && playerLine.value) return inWords(playerLine.value);
   if (autoResume && overlay.value && round.value.phase === 'paused') return '';
   return describeHint(shownHint.value);
 });
+const changeLine = computed(() =>
+  changeAsked.value ? playerWords.changeSure : playerWords.changePlayer,
+);
+/** The games' own screens know five hints: this one is "nobody in the middle" to them. */
+const overlayHint = computed(() =>
+  shownHint.value === 'move_to_middle' ? 'no_body' : shownHint.value,
+);
 
 /** The bar and the reason beside every "hold still". */
 const help = shallowRef<CameraHelp>(noCameraHelp);
@@ -204,15 +321,115 @@ provide(CAMERA_HELP_KEY, help);
 /** The camera's own rate, the light, the heat and the Wi-Fi, as far as this device can tell. */
 const test = useTrackingTest(source === 'webcam');
 const cameraProblem = test.problem;
-const testLines = test.lines;
+const report = test.report;
+provideDiagnostics(() =>
+  test.collector.exportDiagnostics({ game: entry.id, source: source ?? 'none' }),
+);
 let stopTest: (() => void) | null = null;
 /** The app says so: a phone on its back films the ceiling. */
 const flat = ref(false);
+
+/**
+ * The camera looks for the player, or measures them: the figure that fills, and one instruction. It
+ * waits for nothing. A game with hand-controlled screens of its own finds its visitors itself.
+ */
+const guide = new AdviceGuide();
+const calibration = shallowRef<CalibrationView | null>(null);
+provide(CALIBRATION_KEY, calibration);
+/** "Ready to play!" is there to be read, while the player plays on. */
+const READY_SHOWN_MS = 1200;
+/** A few lost readings are no reason to show it again. */
+const GUIDE_AFTER_MS = 600;
+const guideOn = ref(false);
+let guideWanted: number | null = null;
+let readySince: number | null = null;
+const warmUp = shallowRef<WarmUp | null>(null);
+let warmT: number | null = null;
+/** Moti says an instruction when nobody else has spoken for a moment. */
+const QUIET_BEFORE_MS = 2500;
+let spokeAt = -Infinity;
+watch(speakingNow, () => (spokeAt = performance.now()), { flush: 'sync' });
+const moti = createMoti({
+  lines: guideLines,
+  clips: { en: {}, ta: {} },
+  muted: () => sounds.muted,
+  ownWords: () => true, // they stand on the screen already
+});
+function updateGuide(body: BodyState): void {
+  const now = performance.now();
+  const { phase } = round.value;
+  const between = phase === 'ready' || phase === 'paused';
+  const quiet = held.value || phoneDown.value || entry.handMenu === true || studioCovers.value;
+  if (!camera || quiet || state.value !== 'running' || !between) {
+    guideOn.value = false;
+    guideWanted = readySince = null;
+    guide.clear();
+    if (warmUp.value) warmUp.value = null;
+    // A game hears of its player's calibration also while it is played.
+    if (camera && state.value === 'running') setCalibration(null);
+    return;
+  }
+  const report = setCalibration(now);
+  const wanted = shownHint.value !== 'ok' || warmUp.value !== null;
+  if (wanted) {
+    guideWanted ??= now;
+    readySince = null;
+    const first = phase === 'ready' && body.hint !== 'ok';
+    if (warmUp.value || first || now - guideWanted >= GUIDE_AFTER_MS) guideOn.value = true;
+  } else {
+    guideWanted = null;
+    // Found, and measured in this moment: the figure fills up, then it says that all is well.
+    if (body.hint === 'stand_still') return;
+    readySince ??= now;
+    if (now - readySince >= READY_SHOWN_MS || !report?.ready) guideOn.value = false;
+  }
+}
+function setCalibration(now: number | null): CalibrationReport | null {
+  if (!camera) return null;
+  const report = camera.getCalibration(test.health(performance.now())?.dark === true);
+  const say = now === null ? null : guide.update(report, now);
+  calibration.value = {
+    report,
+    advice: guide.advice ?? report.advice,
+    warmUp: warmUp.value?.view() ?? null,
+  };
+  const silent = held.value || menuPaused.value || startHeld.value || warmUp.value !== null;
+  if (say && guideOn.value && !silent && performance.now() - spokeAt > QUIET_BEFORE_MS)
+    moti.say(say, { level: 'praise' });
+  return report;
+}
+/** Asked for in the menu, on the title screen: six seconds that fit the moves to the player. */
+function toggleWarmUp(event: MouseEvent): void {
+  letGo(event);
+  warmUp.value = warmUp.value ? null : new WarmUp(bodyState().seated === true);
+  warmT = null;
+  if (!warmUp.value) return;
+  const { step } = warmUp.value.view();
+  if (step) moti.say(`warm_${step}`, { level: 'call' });
+  controlsOpen.value = false;
+  if (event.detail === 0) void nextTick(leaveMenu);
+}
+function runWarmUp(body: BodyState): void {
+  const w = warmUp.value;
+  if (!w) return;
+  const dt = warmT === null ? 0 : Math.min(500, body.timestampMs - warmT);
+  warmT = body.timestampMs;
+  const before = w.view().step;
+  const { step } = w.update(body, dt);
+  if (step && step !== before) moti.say(`warm_${step}`, { level: 'call' });
+  if (step) return;
+  camera?.teachRange(w.range());
+  warmUp.value = null;
+  diagLog('warm_up', { ...w.range() });
+}
 function updateHelp(body: BodyState): void {
-  const linked = phoneLink.value?.state !== 'lost' && !phoneDown.value; // else that is the reason
+  const linked = phoneLink.value?.state !== 'lost' && !phoneDown.value && !stopped.value; // else that is the reason
   const on = !keyboard && linked && state.value === 'running' && shownHint.value !== 'ok';
   const progress = on && body.hint === 'stand_still' ? body.readyProgress : null;
-  const trouble = flat.value ? 'flat' : (body.trouble ?? null);
+  // The large instruction beside it says these better.
+  const said = guideOn.value && !previewTarget.value;
+  const own = said && (body.trouble === 'hidden' || body.trouble === 'slow') ? null : body.trouble;
+  const trouble = flat.value ? 'flat' : (own ?? null);
   // The device knows better why it is slow than the readings do.
   const known = trouble === null || trouble === 'slow' ? cameraProblem.value : '';
   const reason = on ? known || describeTrouble(trouble) : '';
@@ -227,6 +444,7 @@ const hasPicture = computed(() => (inApp ? appView.value !== null : true));
 const setupPicture = computed(
   () =>
     !previewTarget.value &&
+    !studioCovers.value &&
     hasPicture.value &&
     source === 'webcam' &&
     !startHeld.value &&
@@ -333,42 +551,94 @@ const positionGuide = computed(() =>
     : null,
 );
 const recording = ref(false);
+/** Offered on the title screen only: it never stands between two rounds of a show. */
+const canWarmUp = computed(
+  () =>
+    !keyboard &&
+    !show.on &&
+    !entry.handMenu &&
+    state.value === 'running' &&
+    round.value.phase === 'ready' &&
+    (hint.value === 'ok' || warmUp.value !== null),
+);
 
 /** Exhibition mode: a hall, a queue and nobody at the remote. */
-const show = useShow(entry.id);
+const show = useShow(entry, {
+  phase: () => round.value.phase,
+  muted: () => sounds.muted,
+  open: openGame,
+  hold,
+  goOn: () => {
+    hold(false);
+    if (round.value.phase === 'paused') start();
+  },
+  rebuild: () => buildAgain(),
+});
+/** Commercial Studio Mode: the paid session and its screens; null anywhere else. */
+const venue = show.studio;
 const showView = show.view;
 const showBest = show.best;
 const showPlace = show.place;
 const held = show.held;
-const turn = nextGame(
-  rotationOf(
-    exhibition,
-    games.map((g) => g.id),
-  ),
-  entry.id,
-);
-function nextInShow(): void {
-  if (source && turn !== entry.id) void router.replace(gameRoute(turn, source));
+const turn = nextGame(showRotation(games.map((g) => g.id)), entry.id);
+/** Another game with the same camera; a session keeps its time and its player. */
+function openGame(id: string): void {
+  if (source) void router.replace(withOptions(gameRoute(id, source), route.query));
 }
+function nextInShow(): void {
+  if (turn !== entry.id) openGame(turn);
+}
+/** In a studio that lets anybody try a game, while nobody has a session. */
+const walkUp = computed(
+  () => venue !== null && exhibition.freePlay && venue.view.value.stage === 'idle',
+);
+/**
+ * A studio's own screen covers the game, or nobody may play it now: the game's words and buttons,
+ * which ask for a raised hand, step back. Its picture goes on.
+ */
+const studioCovers = computed(
+  () => venue !== null && venue.view.value.stage !== 'play' && !walkUp.value,
+);
 /** The next visitor finds the game as if it had just been opened. */
-function freshStart(): void {
+const freshStart = (): void => resetPlayer('next_visitor');
+/** This session's player is gone: the round ends, and whoever comes is measured as somebody new. */
+const stopPlayerWatch = onPlayerReset((reason: PlayerResetReason) => {
+  if (reason === 'nobody_here') return; // found out while this game was opening
+  changeAsked.value = false;
   menuDone();
   controlsOpen.value = false;
-  camera?.recentre();
+  camera?.changePlayer();
+  diagLog('player_change', { game: entry.id, phase: round.value.phase, reason });
   if (!runtime) return;
   runtime.reset();
   showRound(runtime.getView());
-}
-/** Nobody speaks on: the sound is off, or nobody is there to hear it. */
+});
+/** The sound is off: nothing is heard, and what comes next is only shown. */
 function quietVoice(): void {
   getVoice().cancel();
   stopClips();
 }
+/** Nobody speaks on: the game stands still, or nobody is there to hear it. */
+function hushVoice(): void {
+  hushAll();
+  quietVoice();
+}
+/** A button of the menu that closes it behind itself. */
+function hudDo(act: () => void): void {
+  menuDone();
+  controlsOpen.value = false;
+  act();
+}
 /** The organiser stops everything at once, and lets it go on. */
 function hold(on: boolean): void {
   held.value = on;
+  if (on) {
+    // The screen that says so has the buttons now, not the menu under it.
+    menuDone();
+    controlsOpen.value = false;
+    hushVoice();
+  }
   sounds.setHeld(on || menuPaused.value);
-  if (on) quietVoice();
   // A round that was running waits for its player, and counts down before it goes on.
   runtime?.pause();
   if (runtime) showRound(runtime.getView());
@@ -378,14 +648,32 @@ function hold(on: boolean): void {
  * the game. Closing it goes on, after 3-2-1, as soon as the player is seen.
  */
 const menuPaused = ref(false);
+/** Moti fills the silences around a round (docs/commercial-edition/MOTI_COMPANION.md). */
+useCompanion({
+  entry,
+  studio: venue !== null,
+  muted: () => sounds.muted,
+  seen: () =>
+    state.value === 'running' && !held.value && !menuPaused.value
+      ? {
+          phase: round.value.phase,
+          here: keyboard !== null || hint.value !== 'no_body',
+          cameraLost: phoneDown.value || stopped.value !== null,
+          goodbye: show.on && show.view.value.mode === 'goodbye',
+        }
+      : null,
+});
+/** "Change player" was pressed once in a running round, which it would end. */
+const changeAsked = ref(false);
 watch(controlsOpen, (open) => {
+  changeAsked.value = false;
   if (keyboard || !runtime) return;
   if (!open) {
     if (menuPaused.value) goOn();
   } else if (!held.value && ['countdown', 'playing'].includes(runtime.getView().phase)) {
     menuPaused.value = true;
     sounds.setHeld(true);
-    quietVoice();
+    hushVoice();
     runtime.pause();
     showRound(runtime.getView());
   }
@@ -395,11 +683,151 @@ function menuDone(): void {
   menuPaused.value = false;
   sounds.setHeld(held.value);
 }
-/** From the menu or the pause card, without a raised hand. */
-function goOn(): void {
+
+// ---- Worked with a hand in the air (hands/HandsLayer.vue draws the cursor and presses).
+/** Hands may choose on this game's screens between rounds: the buttons there are large. */
+const handsOn = computed(
+  () => handsAllowed.value && source !== null && source !== 'keyboard' && !entry.handMenu,
+);
+/** In a hall and in a studio a visitor has no pause: it would stop the clock they pay for. */
+const pauseSign = entry.pauseSign !== false && !show.on;
+/** A hand, or the arms crossed, opened the menu: it fills the screen with large buttons. */
+const board = ref(false);
+watch(controlsOpen, (open) => void (open || (board.value = false)));
+watch(
+  () => round.value.phase,
+  (phase) => {
+    // A raised hand started the round over the open menu.
+    if (board.value && phase === 'countdown') controlsOpen.value = false;
+  },
+);
+/** What ends a running round is held twice. */
+const ends = computed(() => (inRound.value ? 'confirm' : undefined));
+const BOARD_GAMES = 4;
+const otherGames = computed(() =>
+  show.on ? [] : games.filter((g) => g.id !== entry.id).slice(0, BOARD_GAMES),
+);
+const hands: HandsGame = {
+  body: () => bodyState(),
+  sure: () => !playerInDoubt(bodyState()),
+  playerId: () => playerId,
+  arm: () => calibration.value?.report.items.arms.value ?? null,
+  phase: () => round.value.phase,
+  stopped: () => (held.value && !venue) || !built.value,
+  ownHands: entry.handMenu === true,
+  pauseSign,
+  pause(): void {
+    if (round.value.phase !== 'playing') return;
+    dispatchCommand('PAUSE_GAME', {}, 'gesture');
+    // The menu has hushed whoever spoke: a moment later Moti can listen, without a button.
+    if (voiceOn.value && menuPaused.value && getVoice().canListen()) setTimeout(talkToMoti, 250);
+  },
+};
+/** Every way to the same thing: a button here, a key, a hand, a word (commands/ids.ts). */
+function stopRound(): boolean {
+  if (!runtime || held.value || !['countdown', 'playing'].includes(round.value.phase)) return false;
+  if (keyboard) {
+    runtime.pause();
+    showRound(runtime.getView());
+    return true;
+  }
+  board.value = !show.on;
+  controlsOpen.value = true;
+  return true;
+}
+/** Back to the game's title: nothing of the round is left. */
+function toTitle(): boolean {
+  if (!runtime || held.value || venue) return false;
   menuDone();
   controlsOpen.value = false;
-  runtime?.requestStart();
+  runtime.reset();
+  showRound(runtime.getView());
+  return true;
+}
+/** As a press on the game's own "Play", which may ask something first; else the round begins. */
+function begin(): boolean {
+  if (held.value || state.value !== 'running' || !runtime) return false;
+  if (!['ready', 'finished'].includes(round.value.phase)) return false;
+  menuDone();
+  controlsOpen.value = false;
+  const own = [...(page.value?.querySelectorAll<HTMLElement>('[data-primary]') ?? [])].find(
+    (el) => onScreen(el) && !hud.value?.contains(el),
+  );
+  if (own) own.click();
+  else start();
+  return true;
+}
+function setMuted(to: boolean): boolean {
+  if (muted.value === to) return false;
+  sounds.setMuted(to);
+  muted.value = sounds.muted;
+  if (to) quietVoice();
+  return true;
+}
+const stopCommands = commands.register(
+  {
+    PAUSE_GAME: stopRound,
+    RESUME_GAME() {
+      if (venue || (!menuPaused.value && !held.value && round.value.phase !== 'paused'))
+        return false;
+      goOn();
+    },
+    START_GAME: begin,
+    RESTART_GAME: () => toTitle() && begin(),
+    END_GAME: () => inRound.value && toTitle(),
+    CHANGE_PLAYER() {
+      if (keyboard || show.on) return false;
+      resetPlayer('change_player');
+    },
+    RECALIBRATE() {
+      if (keyboard || !camera || !toTitle()) return false;
+      camera.recentre();
+    },
+    OPEN_CAMERA_SETUP() {
+      if (keyboard || show.on) return false;
+      // Somebody who lost the camera wants it back, not another page.
+      if (cameraState.value === 'starting') return false;
+      if (!phoneDown.value) void startCamera();
+    },
+    MUTE_AUDIO: () => setMuted(true),
+    UNMUTE_AUDIO: () => setMuted(false),
+    SHOW_SCORE: () => ({
+      en: `${score.value} ${typeof scoreLabel.value === 'function' ? scoreLabel.value(score.value) : (scoreLabel.value ?? 'points')}`,
+      ta: `உங்கள் மதிப்பெண் ${score.value}`,
+    }),
+    SHOW_HELP: () => void stopRound(),
+    SHOW_INSTRUCTIONS() {
+      stopRound();
+      return { en: entry.description, ta: entry.descriptionTa ?? entry.description };
+    },
+  },
+  () => inRound.value,
+);
+/** A button of this page that is also a command. */
+function press(command: CommandId, event?: MouseEvent): void {
+  if (event) letGo(event);
+  dispatchCommand(command, {}, event && event.detail === 0 ? 'remote' : 'touch');
+}
+/** On the large menu: the next of the levels this game knows, from the next round on. */
+const levels = computed(() => PLAY_LEVELS.filter((l) => entry.levels?.includes(l)));
+function nextLevel(event: MouseEvent): void {
+  letGo(event);
+  const at = levels.value.indexOf(playStyle.level ?? 'normal');
+  const level = levels.value[(at + 1) % levels.value.length]!;
+  dispatchCommand('SET_DIFFICULTY', { level }, 'touch');
+}
+/** From the menu, the pause card or the organiser's screen, without a raised hand. */
+function goOn(): void {
+  const open = menuPaused.value;
+  if (held.value) hold(false);
+  menuDone();
+  controlsOpen.value = false;
+  // The organiser may have stopped an empty title screen: that starts nothing.
+  if (open || round.value.phase === 'paused') start();
+}
+/** A button asks for the round to begin, or to go on. */
+function start(): void {
+  if (!startHeld.value && !show.startClosed(round.value.phase)) runtime?.requestStart();
 }
 function nextVisitor(): void {
   if (held.value) hold(false);
@@ -409,18 +837,36 @@ function nextVisitor(): void {
 /** An unattended game tries its camera again by itself. */
 const RETRY_CAMERA_MS = 15_000;
 let failedAt: number | null = null;
+/** A game that failed makes room for the next one; one that never comes does too, much later. */
+const MOVE_ON_MS = 10_000;
+const LOADING_MOST_MS = 90_000;
+let notBuiltSince = performance.now();
+function moveOn(now: number): void {
+  if (now - notBuiltSince < (broken.value ? MOVE_ON_MS : LOADING_MOST_MS)) return;
+  notBuiltSince = now;
+  if (turn !== entry.id) nextInShow();
+  else buildAgain(); // the only game of this show
+}
 function runShow(body: BodyState): void {
   const now = performance.now();
+  if (!built.value || broken.value) {
+    venue?.update({ ...sightOf(body), noCamera: broken.value }, studioStep(now));
+    return moveOn(now);
+  }
+  if (venue) runStudio(body, now);
   const action = show.update(
     {
       phase: round.value.phase,
       present: body.hint !== 'no_body',
       starting: round.value.hold > 0 || (body.hint === 'stand_still' && body.readyProgress > 0.2),
+      blind: state.value !== 'running',
+      mayEnd: !Number.isFinite(round.value.remainingMs) && calmMoment(body),
     },
     now,
   );
   if (action === 'next_game') nextInShow();
   else if (action === 'fresh_start') freshStart();
+  else if (action === 'end_round') runtime?.finish();
   if (state.value !== 'error' || !canRetry.value || needPhone.value) failedAt = null;
   else if (failedAt === null) failedAt = now;
   else if (now - failedAt > RETRY_CAMERA_MS) {
@@ -429,11 +875,55 @@ function runShow(body: BodyState): void {
   }
 }
 
+// ---- A paid session: what it sees of this page, and what it asks for.
+let studioAt: number | null = null;
+function studioStep(now: number): number {
+  const dt = studioAt === null ? 0 : now - studioAt;
+  studioAt = now;
+  return dt;
+}
+/** Still loading is no trouble: a camera that was there and is gone is. */
+const cameraGone = computed(
+  () => cameraState.value === 'error' || stopped.value !== null || phoneDown.value,
+);
+function sightOf(body: BodyState) {
+  return {
+    body,
+    seen: body.hint === 'ok' && !playerInDoubt(body),
+    people: people.value?.people ?? 0,
+    noCamera: cameraGone.value,
+    menuOpen: menuPaused.value,
+    mayEnd: !Number.isFinite(round.value.remainingMs) && calmMoment(body),
+    guided: guideOn.value,
+  };
+}
+function runStudio(body: BodyState, now: number): void {
+  if (!venue) return;
+  const action = venue.update(sightOf(body), studioStep(now));
+  if (action === 'end_round') runtime?.finish();
+  venue.live({
+    camera: {
+      state: cameraGone.value
+        ? 'lost'
+        : cameraState.value === 'running'
+          ? 'ok'
+          : cameraState.value === 'starting'
+            ? 'starting'
+            : 'off',
+      line: cameraGone.value ? hintText.value || inLanguage(errorText.value) : '',
+    },
+    game: { id: entry.id, name: entry.title, phase: round.value.phase },
+    warnings: cameraProblem.value ? [inLanguage(cameraProblem.value)] : [],
+  });
+}
+
 let stage: Stage | null = null;
 let runtime: GameRuntime | null = null;
 let cleanUp: (() => void) | null = null;
 let closeStudio: (() => void) | null = null;
 let camera: BodyCamera | null = null;
+/** Who the camera follows; the game hears of it once it is there. */
+let playerId: string | null = null;
 /** Picked by the game before or after the camera starts. */
 let battingSide: BodySide | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -464,7 +954,7 @@ watch([state, phoneLive, hint], ([st, live, h]) =>
  * and end screens someone else can take over (raise a hand, or step in once the player has left).
  */
 function applyPlayerLock(): void {
-  if (['countdown', 'playing', 'paused'].includes(round.value.phase)) camera?.lockPlayer();
+  if (inRound.value) camera?.lockPlayer();
   else camera?.unlockPlayer();
 }
 watch(
@@ -477,20 +967,32 @@ watch(
 );
 
 function onMove(e: BodyEvent): void {
-  if (
-    round.value.phase === 'playing' &&
-    (trackingInterrupted || protectedPlayerMissing(bodyState()))
-  )
+  if (round.value.phase === 'playing' && (trackingInterrupted || playerInDoubt(bodyState())))
     return;
   diagLog('move', { ...e, phase: round.value.phase });
   runtime?.move(e);
 }
 
 let trackingInterrupted = false;
-function protectedPlayerMissing(body: BodyState): boolean {
-  if (!entry.protectPlayer || keyboard || scripted) return false;
-  const lock = camera?.getPlayerLock();
-  return !!lock?.locked && (!lock.following || body.hint !== 'ok');
+/**
+ * In every game: while it is not sure that the camera follows the player, or they are measured
+ * again, the round stands still. No score, no time and no move counts, and after about a second it
+ * shows as paused. One missed reading is no doubt: the lock knows how long that may take.
+ */
+function playerInDoubt(body: BodyState): boolean {
+  return playerAway() || (!keyboard && !scripted && !!lockNow()?.locked && body.hint !== 'ok');
+}
+function playerAway(): boolean {
+  return !keyboard && !scripted && lockNow()?.wait === true;
+}
+const lockNow = (): PlayerLockView | undefined => camera?.getPlayerLock();
+
+/** Who the player is goes on to the next game, in the memory of this page only. */
+function remember(): void {
+  if (!camera || !source) return;
+  const inView = camera.getPlayerLock().people > 0;
+  keepPlayer(camera.exportPlayer(), source, inView, performance.now());
+  keepCalibration(camera.exportCalibration(), source);
 }
 
 function errorMessage(err: unknown): string {
@@ -517,6 +1019,7 @@ async function startCamera(): Promise<void> {
     cameraState.value = 'running';
     return;
   }
+  remember(); // a camera that starts again in the middle of a round still knows its player
   camera?.stop();
   const trackers = parseTrackers(route.query['trackers']);
   let c: BodyCamera;
@@ -528,6 +1031,10 @@ async function startCamera(): Promise<void> {
       realBat: !show.on || exhibition.allowBat,
       dancing: entry.dancing === true,
       crowd: entry.crowd === true || show.on, // a hall is full of people who only watch
+      newPlayerId,
+      profile: profileNow(),
+      posture: trackingSettings.posture,
+      unattended: show.on,
       delegate: parseDelegateMode(route.query['delegate']),
       ...(trackers ? { trackers } : {}),
     });
@@ -544,11 +1051,21 @@ async function startCamera(): Promise<void> {
   camera = c;
   const askedAt = performance.now();
   c.setBattingSide(battingSide);
+  const known = keptPlayer(source, performance.now());
+  if (known) c.restorePlayer(known);
+  const measured = known && keptCalibration(source);
+  if (measured) c.restoreCalibration(measured);
   applyPlayerLock();
   cameraState.value = 'starting';
+  c.subscribeCameraStatus((s) => onCameraStatus(c, s));
   c.subscribe((frame) => {
+    playerId = frame.playerId ?? playerId;
+    // The model sometimes sees a body in the test camera's picture: not the made-up player's.
+    if (!scripted) runtime?.setPlayer(playerId);
     setHint(scripted?.hint ?? frame.state.hint);
     readyProgress.value = frame.state.readyProgress;
+    runWarmUp(frame.state);
+    if (guideOn.value) updateGuide(bodyState());
     updateHelp(bodyState());
     test.note(frame);
     bodyLog.note(frame.state);
@@ -559,13 +1076,15 @@ async function startCamera(): Promise<void> {
     if (disposed || camera !== c) return;
     attachVideo(c);
     cameraState.value = 'running';
+    usedCamera.value = source;
     gameNotes.camera(entry.id, controls(), performance.now() - askedAt, null);
   } catch (err) {
     if (disposed || camera !== c) return;
     errorText.value = errorMessage(err);
     const why = err instanceof WebcamTrackingError ? err.code : 'unknown';
     gameNotes.camera(entry.id, controls(), performance.now() - askedAt, why);
-    if (inApp && err instanceof WebcamTrackingError && err.code === 'no_camera') offerPhone();
+    // A TV may also claim a camera it does not have, or somebody said no to it: a phone still can.
+    if (inApp && (why === 'no_camera' || isTvBrowser(navigator.userAgent))) offerPhone();
     cameraState.value = 'error';
   }
 }
@@ -613,42 +1132,24 @@ function attachVideo(c: BodyCamera): void {
 
 /** Back in view this long, a paused player goes on by themselves. */
 const AUTO_RESUME_MS = 1200;
-/** Alone in view but not taken for the player (they came back to another spot) this long: it is them. */
-const TAKE_BACK_MS = 2000;
-let strangerSince: number | null = null;
-/** Auto-resume games: a player who came back somewhere else is followed again without a button. */
-function welcomeBack(c: BodyCamera): void {
-  if (!autoResume || entry.protectPlayer || !missingPlayer.value || people.value?.people !== 1) {
-    strangerSince = null;
-    return;
-  }
-  const now = performance.now();
-  strangerSince ??= now;
-  if (now - strangerSince < TAKE_BACK_MS) return;
-  strangerSince = null;
-  c.recentre();
-  c.lockPlayer();
-  people.value = c.getPlayerLock();
-  diagLog('player_recentre', { game: entry.id, phase: round.value.phase, auto: true });
-}
-
 function updateHud(): void {
-  if (!stage) return;
+  if (!stage || !built.value) return;
   recording.value = isRemoteLogOn();
   const body = bodyState();
-  feetHidden.value = body.joints !== null && !feetVisible(body);
+  feetHidden.value = body.joints !== null && !body.seated && !feetVisible(body);
   if (!keyboard) setHint(body.hint); // also changes when results stop arriving
+  findTrouble();
+  updateGuide(body);
   updateHelp(body);
   wantView(
     state.value === 'running' &&
       !['countdown', 'playing'].includes(round.value.phase) &&
       (shownHint.value !== 'ok' || previewTarget.value !== null),
   );
-  if (show.on) runShow(body);
   if (camera) {
     const snap = camera.getStatsSnapshot();
     people.value = camera.getPlayerLock();
-    welcomeBack(camera);
+    remember();
     const running = state.value === 'running';
     // Only this device's own camera shares its chip with the picture; a TV's phone does not.
     const own = snap.stats.native;
@@ -661,8 +1162,9 @@ function updateHud(): void {
       );
       if (most !== null) {
         stage.giveWay(most);
-        // The app loads its model again for this: never in the middle of a round.
-        if (waiting) camera.followOne();
+        // The app loads its model again for this: never in the middle of a round. Nor in a hall,
+        // where people stand about: there the player must be told apart from them first of all.
+        if (waiting && !show.on) camera.followOne();
       }
     }
     stage.setTrackingHz(trackerRateForQuality(snap, running));
@@ -673,7 +1175,22 @@ function updateHud(): void {
       quality: stage.getQualityInfo(),
       camera: running,
     });
-    test.update(diag.value, body, performance.now());
+    // "Automatic" gets lighter for a model that is too slow for this device, and back.
+    if (running) {
+      const speed = { readingsPerSecond: snap.stats.trackingHz, modelMs: snap.stats.inferenceMs };
+      const before = camera.getProfile();
+      const profile = noteSpeed(speed, performance.now());
+      if (profile !== before) {
+        camera.setProfile(profile);
+        diagLog('profile', { profile, ...speed });
+      }
+    }
+    test.update(
+      diag.value,
+      body,
+      { link: camera.linkStats(), profile: camera.getProfile() },
+      performance.now(),
+    );
   }
   bodyLog.write(body, () => ({
     game: entry.id,
@@ -689,10 +1206,7 @@ function letGo(e: MouseEvent): void {
 }
 
 function toggleSound(event?: MouseEvent): void {
-  if (event) letGo(event);
-  sounds.setMuted(!sounds.muted);
-  muted.value = sounds.muted;
-  if (sounds.muted) quietVoice();
+  press(muted.value ? 'UNMUTE_AUDIO' : 'MUTE_AUDIO', event);
 }
 
 /** 3-2-1-go, and the music of the phase. */
@@ -720,16 +1234,30 @@ function showRound(view: typeof round.value): void {
   message.value = runtime.message;
 }
 
-/** The owner can deliberately recalibrate a lone player without losing the paused run. */
+/**
+ * "Find me again": the round stays as it is. Somebody who looks like the player is followed at
+ * once; anybody else is asked to raise a hand. Then it goes on after 3-2-1.
+ */
 function findPlayer(event: MouseEvent): void {
-  const lock = camera?.getPlayerLock();
-  if (!camera || !missingPlayer.value || !lock?.locked || lock.following || lock.people !== 1)
-    return;
+  if (!camera || !inRound.value) return;
   letGo(event);
-  camera.recentre();
-  camera.lockPlayer();
+  camera.findPlayer();
   people.value = camera.getPlayerLock();
-  diagLog('player_recentre', { game: entry.id, phase: round.value.phase });
+  diagLog('player_find', { game: entry.id, phase: round.value.phase });
+  const fromMenu = controlsOpen.value;
+  goOn();
+  if (fromMenu && event.detail === 0) void nextTick(leaveMenu);
+}
+
+/** "Change player": somebody else plays. A round that is running ends, so that is asked first. */
+function changePlayer(event: MouseEvent): void {
+  if (inRound.value && !changeAsked.value) {
+    changeAsked.value = true;
+    return;
+  }
+  letGo(event);
+  resetPlayer('change_player');
+  if (event.detail === 0) void nextTick(leaveMenu);
 }
 
 function recentre(event: MouseEvent): void {
@@ -748,6 +1276,7 @@ function recentre(event: MouseEvent): void {
 async function startGame(s: Stage): Promise<void> {
   s.setLoading(true);
   const definition: GameDefinition = await entry.load();
+  if (disposed) return; // somebody left while the code was on its way
   const r = new GameRuntime(definition, {
     seed: Date.now(),
     onError(err) {
@@ -757,6 +1286,7 @@ async function startGame(s: Stage): Promise<void> {
     instantKeyboard: !!keyboard && entry.instantKeyboard,
     ...(autoResume || (entry.protectPlayer && !keyboard) ? { autoResumeMs: AUTO_RESUME_MS } : {}),
     ...(entry.handMenu ? { calm: true } : {}),
+    onReport: (report) => noteReport({ ...report, game: entry.id }),
   });
   const studio = createStudio({
     scene: s.scene,
@@ -779,6 +1309,9 @@ async function startGame(s: Stage): Promise<void> {
     get player() {
       return r.player;
     },
+    get calibration() {
+      return calibration.value?.report ?? null;
+    },
     get phase() {
       return r.getView().phase;
     },
@@ -791,12 +1324,15 @@ async function startGame(s: Stage): Promise<void> {
     },
     onRoundStart: r.onRoundStart,
     onRoundEnd: r.onRoundEnd,
+    onPlayerChange: r.onPlayerChange,
     onFrame: r.onFrame,
     onAnyFrame: r.onAnyFrame,
     onMove: r.onMove,
     onAnyMove: r.onAnyMove,
     addScore: r.addScore,
     finish: r.finish,
+    report: r.report,
+    style: playStyle,
     setBattingSide(side) {
       battingSide = side;
       camera?.setBattingSide(side);
@@ -804,7 +1340,8 @@ async function startGame(s: Stage): Promise<void> {
     hall: {
       setRules: show.setRules,
       next() {
-        if (!held.value) nextVisitor();
+        // In a paid session the same visitor goes on until their time is up.
+        if (!held.value && !venue?.busy) nextVisitor();
       },
     },
     get muted() {
@@ -827,31 +1364,37 @@ async function startGame(s: Stage): Promise<void> {
     return;
   }
   cleanUp = done ?? null;
+  if (!show.on) void loadGoals(games);
   overlay.value = definition.overlay;
   cardOnLeft.value = definition.cardOnLeft ?? false;
   compactHud.value = definition.compactHud ?? false;
-  if (compactHud.value) showDiag.value = false;
   scoreLabel.value = definition.scoreName;
   runtime = r;
+  r.setPlayer(playerId);
   s.setLoading(false);
   s.onFrame((dtMs) => {
+    test.collector.frame(dtMs);
     // A shader compilation stall shouldn't consume a whole simulated start gesture.
     keyboard?.update(Math.min(dtMs, 100));
     const body = bodyState();
     if (!keyboard && body.placement !== placement.value) placement.value = body.placement;
     if (held.value || menuPaused.value) return;
     const noStart =
-      show.closed.value ||
-      ((startHeld.value || entry.handMenu === true) && r.getView().phase !== 'playing');
-    const missing = protectedPlayerMissing(body);
-    trackingInterrupted = missing && r.getView().phase === 'playing';
+      show.startClosed(r.getView().phase) ||
+      ((startHeld.value || warmUp.value !== null || entry.handMenu === true) &&
+        r.getView().phase !== 'playing');
+    trackingInterrupted = r.getView().phase === 'playing' && playerInDoubt(body);
     const input =
-      missing && r.getView().phase === 'paused'
+      r.getView().phase === 'paused' && playerAway()
         ? { ...body, hint: 'no_body' as const, raised: null }
         : noStart
           ? { ...body, raised: null }
           : body;
     showRound(r.tick(input, dtMs, trackingInterrupted));
+    const now = round.value;
+    const playing =
+      now.phase === 'playing' && !trackingInterrupted && body.hint === 'ok' && !cameraGone.value;
+    show.played(now, dtMs, playing);
   });
 }
 
@@ -866,15 +1409,29 @@ function onKey(e: KeyboardEvent): void {
     e.preventDefault(); // no page scrolling
     return;
   }
-  if (!e.repeat && (e.key === 'd' || e.key === 'D')) showDiag.value = !showDiag.value;
+  if (!e.repeat && (e.key === 'd' || e.key === 'D')) showTrackingTest(!trackingTestShown.value);
 }
 
 /** The organiser's keys; a remote's Play/Pause stops everything too. */
 function showKey(e: KeyboardEvent): boolean {
-  if (e.code === 'KeyP' || e.key === 'MediaPlayPause' || e.key === 'MediaPause') hold(!held.value);
-  else if (e.code === 'KeyR') nextVisitor();
+  if (venue) return studioKey(e);
+  // Where staff have PINs the letters are theirs alone; a stop from the remote is for everybody.
+  if (visitorsOnly.value && e.code.startsWith('Key')) return false;
+  if (e.code === 'KeyP' || e.key === 'MediaPlayPause' || e.key === 'MediaPause') {
+    if (held.value) goOn();
+    else hold(true);
+  } else if (e.code === 'KeyR') nextVisitor();
   else if (e.code === 'KeyN') nextInShow();
   else return false;
+  return true;
+}
+
+/** In a studio the next visitor comes from the desk. What was stopped there goes on there. */
+function studioKey(e: KeyboardEvent): boolean {
+  const letter = e.code === 'KeyP' && !visitorsOnly.value;
+  if (!letter && e.key !== 'MediaPlayPause' && e.key !== 'MediaPause') return false;
+  if (venue!.view.value.stopped === 'no') venue!.pause();
+  else venue!.resume();
   return true;
 }
 
@@ -896,6 +1453,7 @@ const offered = (): HTMLElement | undefined =>
  */
 function menuKey(e: KeyboardEvent): boolean {
   const at = document.activeElement;
+  if (held.value) return heldKey(e);
   const inMenu = hud.value?.contains(at) === true || at === hudToggle.value;
   if (!inMenu) {
     const arrow = e.key.startsWith('Arrow');
@@ -919,6 +1477,17 @@ function menuKey(e: KeyboardEvent): boolean {
   else if (step > 0) leaveMenu();
   return true;
 }
+/** The organiser's screen lies over everything: the remote stays on its buttons. */
+function heldKey(e: KeyboardEvent): boolean {
+  if (venue) return false; // its own screen has the remote
+  const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+  const buttons = [...(page.value?.querySelectorAll<HTMLElement>('.held button') ?? [])];
+  const at = buttons.indexOf(document.activeElement as HTMLElement);
+  if (step === undefined && !(at < 0 && (e.key === 'Enter' || e.key === 'Select'))) return false;
+  const next = at < 0 ? 0 : Math.max(0, Math.min(buttons.length - 1, at + (step ?? 0)));
+  buttons[next]?.focus({ preventScroll: true });
+  return true;
+}
 const menuItems = (): HTMLElement[] =>
   [
     ...(hudToggle.value ? [hudToggle.value] : []),
@@ -936,7 +1505,8 @@ function leaveMenu(): void {
 watch(
   () => [
     state.value === 'error',
-    missingPlayer.value && people.value?.people === 1,
+    trouble.value === 'camera_stopped',
+    missingPlayer.value,
     round.value.phase === 'paused' && prompt.value !== null,
   ],
   () => {
@@ -947,6 +1517,7 @@ watch(
 /** TV Back with no menu/panel open opens the game menu (Home lives there); Back again closes it. */
 useTvRemoteKeys({
   onBack: () => {
+    if (held.value) return true; // the organiser's screen stays
     const at = document.activeElement;
     if (hud.value?.contains(at) === true || at === hudToggle.value) return false;
     controlsOpen.value = true;
@@ -955,12 +1526,13 @@ useTvRemoteKeys({
   },
 });
 function toggleMenu(e: MouseEvent): void {
+  board.value = pressedByHand();
   controlsOpen.value = !controlsOpen.value;
   if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
 }
 /** Nothing speaks on while the app is in the background. */
 function onHidden(): void {
-  if (document.hidden) quietVoice();
+  if (document.hidden) hushVoice();
 }
 
 /** A focused button or link keeps its own keys. */
@@ -972,12 +1544,13 @@ const onBlur = (): void => keyboard?.leave(round.value.phase);
 /** The scene shows after this long even when something in it is still on its way. */
 const COVER_MOST_MS = 2500;
 /** No game: no camera either. */
-function fail(text: string): void {
+function fail(text: TextKey): void {
   if (disposed) return;
   tellBusy(false);
   camera?.stop();
   camera = null;
-  errorText.value = text;
+  brokenText.value = text;
+  notBuiltSince = performance.now();
   broken.value = true;
 }
 /** The app compares its two ways to follow a body only once this page has built its scene. */
@@ -997,21 +1570,30 @@ onMounted(async () => {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onHidden);
+  if (source !== 'keyboard') handsGame.value = hands;
   watchPhoneLink();
   watchApp();
   stopTest = test.listen(inApp && source === 'webcam' ? getNativeLink() : null);
   tellBusy(true);
   void startCamera();
+  // Before the scene is there: a show goes on when a game or its picture never comes.
+  timer = setInterval(() => {
+    updateHud();
+    if (show.on) runShow(bodyState());
+  }, 250);
   try {
     const graphics = currentGraphics(route.query['graphics']);
     const s = await createStage(el, {
       initialTier: graphics.initialTier,
       lockTier: graphics.locked,
       antialias: graphics.antialias,
+      ultra: graphics.ultra,
+      inApp: getNativeLink() !== null,
       shareWithTracker: entry.positionSteering === true && !keyboard,
       forceWebGL: route.query['renderer'] === 'webgl' || entry.ownPicture === true,
       ownPicture: entry.ownPicture === true,
-      reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      reducedMotion:
+        playStyle.calmEffects || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
     if (disposed) {
       s.dispose();
@@ -1021,7 +1603,7 @@ onMounted(async () => {
   } catch (err) {
     console.error('[game] stage failed', err);
     if (!disposed) gameNotes.error('stage', 'not_started');
-    fail('Your browser could not start the 3D view.');
+    fail('error.view');
     return;
   }
   try {
@@ -1029,15 +1611,15 @@ onMounted(async () => {
   } catch (err) {
     console.error(`[game] ${entry.id} failed to start`, err);
     if (!disposed) gameNotes.error('game', 'not_started');
-    fail('This game could not start. Reload the page to try again.');
+    fail('error.game');
     return;
   }
   if (disposed) return;
   built.value = true;
+  builtWell();
   gameNotes.loaded(entry.id, performance.now() - openedAt);
   tellBusy(false);
   void stage.whenDrawn(COVER_MOST_MS).then(() => (covered.value = false));
-  timer = setInterval(updateHud, 250);
   if (import.meta.env.DEV && route.query['e2e'] === '1') {
     void import('../dev/gameHook').then(({ installBodyHook }) => {
       if (disposed) return;
@@ -1070,7 +1652,12 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true;
+  if (handsGame.value === hands) handsGame.value = null;
+  stopCommands();
+  runtime?.leave();
+  venue?.dispose();
   gameNotes.left(entry.id, score.value);
+  if (source) noteLately(entry.id, controls(), diag.value);
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', onBlur);
@@ -1083,6 +1670,10 @@ onBeforeUnmount(() => {
   stopTest?.();
   if (!built.value) tellBusy(false);
   phone.stop();
+  stopPlayerWatch();
+  provideDiagnostics(null);
+  moti.dispose();
+  remember();
   camera?.stop();
   // The phone stays connected for the next game; "Change camera" ends it.
   cleanUp?.();
@@ -1100,7 +1691,8 @@ onBeforeUnmount(() => {
     data-testid="playground"
     :data-game="entry.id"
     :data-session="round.phase"
-    :class="{ 'in-show': show.on }"
+    :class="{ 'in-show': show.on, 'in-studio': venue !== null, 'hands-on': handsOn }"
+    :lang="language"
     :data-source="source ?? 'none'"
     :data-phone="source === 'phone' ? (phoneLive ? 'live' : 'down') : undefined"
     :data-phone-video="source === 'phone' ? phoneVideo : undefined"
@@ -1120,18 +1712,18 @@ onBeforeUnmount(() => {
     </Transition>
     <component
       :is="overlay"
-      v-if="overlay && state === 'running' && !phoneDown"
+      v-if="overlay && state === 'running' && !phoneDown && !studioCovers"
       :source="source"
       :phase="round.phase"
       :remaining="round.remainingMs"
-      :hint="shownHint"
+      :hint="overlayHint"
       :progress="readyProgress"
       :feet-hidden="feetHidden"
       :panel="panel"
       :message="message"
       :score="score"
       :people="people?.people ?? 0"
-      @start="show.closed.value || startHeld || runtime?.requestStart()"
+      @start="start"
       @recalibrate="recentre"
       @preview="mountPreview"
       @leave="router.push('/')"
@@ -1146,7 +1738,7 @@ onBeforeUnmount(() => {
       ref="hudToggle"
       class="hud-toggle"
       type="button"
-      aria-label="Game controls"
+      :aria-label="t('menu.controls')"
       :aria-expanded="controlsOpen"
       @click="toggleMenu"
     >
@@ -1163,57 +1755,130 @@ onBeforeUnmount(() => {
     <div
       ref="hud"
       class="hud"
-      :class="{ collapsed: compactHud && !controlsOpen, early: state === 'loading' && !keyboard }"
+      :class="{
+        collapsed: compactHud && !controlsOpen,
+        early: state === 'loading' && !keyboard,
+        board: board && controlsOpen,
+      }"
     >
+      <h2 v-if="board" class="board-title">{{ inRound ? t('round.paused') : entry.title }}</h2>
       <button
-        v-if="menuPaused"
+        v-if="menuPaused && !held"
         class="small-button go-on"
         type="button"
         data-testid="menu-go-on"
-        @click="goOn"
+        @click="press('RESUME_GAME', $event)"
       >
-        Go on
+        {{ t('menu.goOn') }}
       </button>
-      <template v-if="show.on">
+      <template v-if="venue">
         <button
-          class="small-button stop"
+          class="small-button stop not-on-board"
           type="button"
+          data-hands="off"
           data-testid="show-hold"
-          :aria-pressed="held"
-          @click="hold(!held)"
+          @click="hudDo(venue.pause)"
         >
-          {{ held ? 'Go on' : 'Pause everything' }}
+          {{ t('menu.pauseAll') }}
         </button>
         <button
+          class="small-button stop not-on-board"
+          type="button"
+          data-hands="off"
+          data-testid="studio-stop"
+          @click="hudDo(venue.emergency)"
+        >
+          {{ t('studio.emergency') }}
+        </button>
+        <button
+          v-if="venue.view.value.stage === 'play' && !venue.view.value.closing"
           class="small-button"
           type="button"
+          data-testid="studio-other-menu"
+          @click="hudDo(venue.otherGame)"
+        >
+          {{ t('studio.other') }}
+        </button>
+      </template>
+      <template v-else-if="show.on">
+        <button
+          class="small-button stop not-on-board"
+          type="button"
+          data-hands="off"
+          data-testid="show-hold"
+          @click="hold(true)"
+        >
+          {{ t('menu.pauseAll') }}
+        </button>
+        <button
+          v-if="!visitorsOnly"
+          class="small-button not-on-board"
+          type="button"
+          data-hands="off"
           data-testid="show-next-visitor"
           @click="nextVisitor"
         >
-          Next visitor
+          {{ t('menu.nextVisitor') }}
         </button>
         <button
-          v-if="turn !== entry.id"
-          class="small-button"
+          v-if="turn !== entry.id && !visitorsOnly"
+          class="small-button not-on-board"
           type="button"
+          data-hands="off"
           data-testid="show-next-game"
           @click="nextInShow"
         >
-          Next game
+          {{ t('menu.nextGame') }}
         </button>
-        <RouterLink class="small-button" to="/exhibition">Exhibition setup</RouterLink>
+        <RouterLink
+          v-if="!visitorsOnly"
+          class="small-button not-on-board"
+          data-hands="off"
+          to="/exhibition"
+          >{{ t('menu.exhibition') }}</RouterLink
+        >
       </template>
-      <RouterLink class="small-button" to="/" data-testid="back-button">Home</RouterLink>
       <RouterLink
+        v-if="!visitorsOnly"
         class="small-button"
+        :class="{ 'not-on-board': show.on }"
+        to="/"
+        data-testid="back-button"
+        :data-hands="show.on ? 'off' : ends"
+        >{{ t('menu.home') }}</RouterLink
+      >
+      <RouterLink
+        v-if="!visitorsOnly"
+        class="small-button not-on-board"
+        data-hands="off"
         :to="inApp ? '/settings#camera' : setupRoute(entry.id, true)"
         data-testid="change-camera"
         >{{
-          keyboard ? 'Change controls' : inApp && !phoneLink ? 'Settings' : 'Change camera'
+          t(
+            keyboard
+              ? 'menu.changeControls'
+              : inApp && !phoneLink
+                ? 'menu.settings'
+                : 'menu.changeCamera',
+          )
         }}</RouterLink
       >
-      <button class="small-button" type="button" data-testid="recentre" @click="recentre">
-        Start again
+      <RouterLink
+        v-if="studioSettings.on || visitorsOnly"
+        class="small-button not-on-board"
+        data-hands="off"
+        :to="{ name: 'desk', query: { back: route.fullPath } }"
+        data-testid="staff-link"
+        >{{ t('menu.staff') }}</RouterLink
+      >
+      <button
+        class="small-button"
+        type="button"
+        data-testid="recentre"
+        :data-hands="ends"
+        @click="recentre"
+      >
+        {{ t('menu.again') }}
       </button>
       <button
         class="small-button"
@@ -1222,94 +1887,103 @@ onBeforeUnmount(() => {
         :aria-pressed="!muted"
         @click="toggleSound"
       >
-        Sound: {{ muted ? 'off' : 'on' }}
+        {{ t(muted ? 'menu.soundOff' : 'menu.soundOn') }}
       </button>
       <button
-        v-if="compactHud && source === 'phone'"
-        class="small-button"
+        v-if="!keyboard && inRound"
+        class="small-button player-button"
         type="button"
-        data-testid="tracking-details"
-        :aria-expanded="showDiag"
-        @click="showDiag = !showDiag"
+        data-testid="menu-find-player"
+        @click="findPlayer"
       >
-        {{ showDiag ? 'Hide tracking' : 'Show tracking' }}
+        {{ playerWords.findMe.en }} <span lang="ta">{{ playerWords.findMe.ta }}</span>
+      </button>
+      <button
+        v-if="!keyboard && !show.on"
+        class="small-button player-button"
+        type="button"
+        data-testid="change-player"
+        :data-asked="changeAsked"
+        @click="changePlayer"
+      >
+        {{ changeLine.en }} <span lang="ta">{{ changeLine.ta }}</span>
       </button>
       <button
         v-if="!keyboard"
-        class="small-button"
+        class="small-button not-on-board"
         type="button"
+        data-hands="off"
         data-testid="tracking-test-button"
         :aria-pressed="trackingTestShown"
         @click="showTrackingTest(!trackingTestShown)"
       >
         {{ trackingTestShown ? 'Hide test numbers' : 'Test numbers' }}
       </button>
+      <button
+        v-if="canWarmUp"
+        class="small-button player-button"
+        type="button"
+        data-testid="warm-up"
+        :aria-pressed="warmUp !== null"
+        @click="toggleWarmUp"
+      >
+        {{ inWords(warmUp ? warmUpButton.stop : warmUpButton.start) }}
+      </button>
+      <button
+        v-if="voiceOn"
+        class="small-button player-button"
+        type="button"
+        data-testid="menu-talk"
+        @click="talkToMoti"
+      >
+        {{ inWords(assistantWords.talk) }}
+      </button>
+      <button
+        v-if="board && !show.on && levels.length > 1"
+        class="small-button"
+        type="button"
+        data-testid="menu-level"
+        @click="nextLevel"
+      >
+        {{ w('howHard') }}: {{ levelName(playStyle.level) }}
+      </button>
+      <div v-if="board && otherGames.length" class="other-games" data-testid="board-games">
+        <span>{{ inWords(handsWords.games) }}</span>
+        <button
+          v-for="g in otherGames"
+          :key="g.id"
+          type="button"
+          :aria-label="g.title"
+          :data-testid="`board-${g.id}`"
+          :data-hands="ends"
+          @click="openGame(g.id)"
+        >
+          <img v-if="g.coverSmall ?? g.cover" :src="g.coverSmall ?? g.cover" alt="" />
+          <strong>{{ g.title }}</strong>
+        </button>
+      </div>
       <span v-if="recording" class="recording" data-testid="recording">Test is being recorded</span>
-      <dl v-if="showDiag && diag" class="hud-details" data-testid="hud-details">
-        <dt>screen</dt>
-        <dd>
-          <span data-testid="hud-engine">{{ diag.engine }}</span> · {{ diag.fps }} fps ·
-          {{ diag.tier }}
-        </dd>
-        <template v-if="diag.phoneJitterMs !== undefined">
-          <dt>phone</dt>
-          <dd data-testid="diag-phone-route">
-            <template v-if="diag.processedHz === 0">Waiting for poses</template>
-            <template v-else>
-              {{ diag.backend === 'phone-direct' ? 'Direct' : 'Server relay' }} ·
-              {{ diag.videoWidth }}×{{ diag.videoHeight }} {{ diag.orientation }}
-            </template>
-          </dd>
-          <dt>delivery</dt>
-          <dd data-testid="diag-phone-delay">
-            {{ diag.phoneJitterMs }} ms jitter · {{ diag.phoneStaleFrames }} stale
-            {{ diag.phoneStaleFrames === 1 ? 'pose' : 'poses' }} skipped
-          </dd>
-        </template>
-        <template v-else-if="diag.appDelayMs">
-          <dt>camera</dt>
-          <dd data-testid="diag-app-delay">
-            app · {{ diag.videoWidth }}x{{ diag.videoHeight }} · camera to game
-            {{ diag.appDelayMs.p50 }} ms (p95 {{ diag.appDelayMs.p95 }})
-          </dd>
-        </template>
-        <template v-else>
-          <dt>camera</dt>
-          <dd>
-            <span data-testid="diag-camera-hz">{{ diag.cameraHz }}</span> frames/s ·
-            {{ diag.videoWidth }}x{{ diag.videoHeight }} {{ diag.orientation }} ·
-            {{ diag.delivery }}
-          </dd>
-        </template>
-        <dt>body</dt>
-        <dd>
-          <span data-testid="diag-processed-hz">{{ diag.processedHz }}</span> updates/s ·
-          {{ diag.inferenceMs }} ms inference
-          <template v-if="diag.phoneJitterMs === undefined"> · {{ diag.delegateChoice }}</template>
-          <span v-if="diag.stalled" class="warn">STALLED</span>
-        </dd>
-        <template v-if="diag.phoneJitterMs === undefined && !diag.appDelayMs">
-          <dt>dropped</dt>
-          <dd>{{ diag.dropped }} ({{ diag.dropReasons }})</dd>
-        </template>
-        <template v-if="people">
-          <dt>people</dt>
-          <dd data-testid="diag-people">
-            {{ people.people }} seen ·
-            {{ people.locked ? 'locked on the player' : 'not locked' }}
-            <span v-if="!people.following">· player not seen</span>
-          </dd>
-        </template>
-      </dl>
     </div>
-    <TrackingTest v-if="!keyboard && trackingTestShown && state === 'running'" :lines="testLines" />
+    <DiagnosticsPanel
+      v-if="!keyboard && trackingTestShown && state === 'running' && report && diag"
+      :report="report"
+      :diag="diag"
+      :people="people"
+    />
+    <Teleport :to="previewTarget || 'body'" :disabled="!previewTarget">
+      <CalibrationGuide
+        v-if="guideOn || (previewTarget && round.phase === 'ready')"
+        :class="{ corner: !previewTarget, 'on-picture': setupPicture }"
+        :plain="previewTarget !== null"
+      />
+    </Teleport>
     <p
-      v-if="cameraProblem && shownHint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
+      v-if="notice && shownHint === 'ok' && !['countdown', 'playing'].includes(round.phase)"
       class="camera-notice"
       data-testid="camera-notice"
       role="status"
     >
-      {{ cameraProblem }}
+      {{ notice }}
     </p>
     <p v-if="round.phase === 'playing'" class="round-time" data-testid="round-time">
       <span class="time-value">{{ secondsLeft }}</span>
@@ -1327,6 +2001,7 @@ onBeforeUnmount(() => {
     <p v-if="message && round.phase === 'playing'" class="game-message" data-testid="message">
       {{ message }}
     </p>
+    <RoundNews :game="entry.id" :finished="round.phase === 'finished'" />
     <section
       v-if="prompt && (!overlay || round.phase === 'countdown' || round.phase === 'paused')"
       class="round"
@@ -1335,9 +2010,12 @@ onBeforeUnmount(() => {
       data-testid="round"
       role="status"
     >
-      <p v-if="round.phase === 'countdown'" class="round-count" data-testid="round-count">
-        {{ round.count }}
-      </p>
+      <template v-if="round.phase === 'countdown'">
+        <p class="round-count" data-testid="round-count">{{ round.count }}</p>
+        <p v-if="handsOn && pauseSign" class="round-tip" data-testid="pause-tip">
+          {{ inWords(handsWords.crossHint) }}
+        </p>
+      </template>
       <template v-else>
         <h1>{{ round.phase === 'ready' ? entry.title : prompt.title }}</h1>
         <p v-if="round.phase === 'ready'" class="round-how">{{ entry.description }}</p>
@@ -1366,7 +2044,7 @@ onBeforeUnmount(() => {
           data-testid="go-on"
           @click="goOn"
         >
-          Go on
+          {{ t('menu.goOn') }}
         </button>
         <dl v-if="keyboard && round.phase !== 'finished'" class="key-help" data-testid="key-help">
           <div v-for="[keys, what] in KEY_HELP" :key="what">
@@ -1399,7 +2077,6 @@ onBeforeUnmount(() => {
         :class="{
           'embedded-preview': !!previewTarget,
           'setup-preview': setupPicture,
-          'app-preview': setupPicture && inApp,
         }"
         class="camera-sink"
         aria-hidden="true"
@@ -1408,7 +2085,11 @@ onBeforeUnmount(() => {
       </div>
     </Teleport>
     <section v-if="phoneDown" class="rescan" data-testid="phone-down" role="status">
-      <p>Phone disconnected &mdash; reconnecting…</p>
+      <template v-if="serverDown">
+        <p data-testid="server-down">{{ TROUBLE_WORDS.network.en }}</p>
+        <p lang="ta">{{ TROUBLE_WORDS.network.ta }}</p>
+      </template>
+      <p v-else>{{ t('phone.lost') }}</p>
       <img
         v-if="reconnectQr"
         :src="reconnectQr"
@@ -1417,8 +2098,9 @@ onBeforeUnmount(() => {
         alt="QR code to reconnect the phone camera"
         data-testid="reconnect-qr"
       />
-      <p class="rescan-note">Keep the camera page open on the phone, or scan this code again.</p>
+      <p class="rescan-note">{{ t('phone.rescan') }}</p>
     </section>
+    <PhoneJoinAsk v-if="phoneAsks" @allow="phone.allowPhone" @refuse="phone.refusePhone" />
     <p
       v-if="state === 'loading' || state === 'starting'"
       class="banner"
@@ -1426,13 +2108,15 @@ onBeforeUnmount(() => {
       role="status"
     >
       {{
-        keyboard
-          ? 'Loading game…'
-          : source === 'phone'
-            ? 'Starting the phone camera…'
-            : inApp
-              ? 'Starting the camera…'
-              : 'Allow the camera to play'
+        t(
+          keyboard
+            ? 'start.loading'
+            : source === 'phone'
+              ? 'start.phone'
+              : inApp
+                ? 'start.camera'
+                : 'start.allow',
+        )
       }}
     </p>
     <PhoneCameraPanel
@@ -1441,9 +2125,34 @@ onBeforeUnmount(() => {
       @retry="startCamera"
     />
     <p v-else-if="state === 'error'" class="banner error" data-testid="status-error" role="alert">
-      {{ errorText }}
-      <button v-if="canRetry" class="small-button" data-testid="retry-button" @click="startCamera">
-        Try again
+      {{ broken ? t(brokenText) : inLanguage(errorText) }}
+      <template v-if="broken && show.on">{{ t('error.nextGame') }}</template>
+      <button
+        v-if="canRetry || broken"
+        class="small-button"
+        data-testid="retry-button"
+        @click="broken ? buildAgain() : startCamera()"
+      >
+        {{ t('menu.retry') }}
+      </button>
+    </p>
+    <p
+      v-else-if="state === 'running' && stopped"
+      class="banner"
+      data-testid="camera-trouble"
+      :data-trouble="trouble"
+      role="alert"
+    >
+      {{ stopped.en }}<br />
+      <span lang="ta">{{ stopped.ta }}</span>
+      <button
+        v-if="trouble === 'camera_stopped'"
+        class="small-button"
+        type="button"
+        data-testid="retry-camera"
+        @click="camera?.retryCamera()"
+      >
+        {{ t('menu.retry') }}
       </button>
     </p>
     <p
@@ -1454,14 +2163,17 @@ onBeforeUnmount(() => {
       role="status"
     >
       {{ hintText }}
+      <span v-if="playerLine && hintText === playerLine.en" class="player-line" lang="ta">{{
+        playerLine.ta
+      }}</span>
       <button
-        v-if="missingPlayer && people?.people === 1"
-        class="small-button"
+        v-if="missingPlayer"
+        class="small-button player-button"
         type="button"
         data-testid="find-player"
         @click="findPlayer"
       >
-        Find me again
+        {{ playerWords.findMe.en }} <span lang="ta">{{ playerWords.findMe.ta }}</span>
       </button>
       <CameraHelpView />
     </p>
@@ -1473,20 +2185,34 @@ onBeforeUnmount(() => {
       data-testid="feet-hint"
       role="status"
     >
-      I can't see your feet. Step back or tilt the camera down.
+      {{ t('hint.feet') }}
     </p>
+    <StudioLayer
+      v-if="venue"
+      :studio="venue"
+      :entry="entry"
+      :phase="round.phase"
+      :present="hint !== 'no_body'"
+      :hint="state === 'running' ? hintText : ''"
+      :keyboard="keyboard !== null"
+      :walk-up="walkUp"
+      :empty="showView.mode === 'attract' && (!walkUp || hint === 'no_body')"
+    />
     <ExhibitionLayer
-      v-if="show.on"
+      v-if="show.on && (!venue || walkUp)"
       :view="showView"
       :phase="round.phase"
       :present="hint !== 'no_body'"
       :hint="state === 'running' ? hintText : ''"
-      :held="held"
+      :held="held && !venue"
       :best="showBest"
       :place="showPlace"
+      :score="show.lastScore.value"
       :score-name="scoreName"
       :keyboard="keyboard !== null"
       :hand-menu="entry.handMenu === true"
+      @go-on="goOn"
+      @next-visitor="nextVisitor"
     />
   </main>
 </template>

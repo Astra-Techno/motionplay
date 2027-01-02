@@ -3,18 +3,21 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { freezeStatic, type Stage } from '@mp/game-kit';
 import type { Run, Entity, Effect } from './run';
+import { lights, type LightId } from './missions';
 
 /** Small pieces of dust, sunfire and stone, integrated in course space. */
 export function trails(stage: Stage) {
   const { scene, reducedMotion } = stage;
   // Fewer chips on the low and TV tiers (decided once, when the run is built).
   const few = reducedMotion || stage.isLowDetail();
+  const materials: StandardMaterial[] = [];
   const fragments = ['#ffbe23', '#d1945a', '#e4fdff'].map((hex, i) => {
     const stone = B.CreatePolyhedron('chip', { type: 1, size: 1 }, scene);
     const m = new StandardMaterial('dust ' + i, scene);
     m.diffuseColor = Color3.FromHexString(hex);
     m.emissiveColor = m.diffuseColor.scale(i === 1 ? 0.26 : 1.28);
     stone.material = m;
+    materials.push(m);
     stone.isVisible = false;
     freezeStatic([stone]);
     return Array.from({ length: few ? 8 : 42 }, () => ({
@@ -52,6 +55,12 @@ export function trails(stage: Stage) {
     }
   }
   return {
+    /** The colour of the light around the runner during a rush. */
+    setLight(id: LightId) {
+      const m = materials[2]!;
+      m.diffuseColor.copyFrom(Color3.FromHexString(lights.find((l) => l.id === id)!.hex));
+      m.diffuseColor.scaleToRef(1.28, m.emissiveColor);
+    },
     burst(s: Effect, r: Run, o?: Entity) {
       if (s === 'impact') {
         scatter(1, 28, r.x, 0.67, r.distance + 0.2, 5);

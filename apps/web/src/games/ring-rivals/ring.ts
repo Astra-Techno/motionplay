@@ -61,6 +61,12 @@ const hottest = 0.95;
 
 export type Scene = 'menu' | 'fight' | 'result';
 
+/** A hit: who asked for a calm picture gets a few sparks and no flash. */
+export const hitLook = (count: number, few: boolean, calm: boolean) => ({
+  flash: !calm,
+  sparks: Math.ceil(count * (few ? 0.6 : 1) * (calm ? 0.4 : 1)),
+});
+
 export async function ring(stage: Stage, random: () => number) {
   const { scene, camera, keyLight } = stage;
   stage.usePerspective();
@@ -354,9 +360,10 @@ export async function ring(stage: Stage, random: () => number) {
   function burst(at: V3, size: number, count: number, hex: readonly string[]) {
     flash.mesh.position.set(...at);
     flash.m.emissiveColor = Color3.FromHexString(hex[0]!);
-    flashAge = 0;
+    const look = hitLook(count, few, stage.reducedMotion);
+    flashAge = look.flash ? 0 : 9;
     flashSize = size;
-    fly.sparks(at, few ? Math.ceil(count * 0.6) : count, 1.6 + size, hex);
+    fly.sparks(at, look.sparks, 1.6 + size, hex);
   }
 
   function on(e: FightEvent) {

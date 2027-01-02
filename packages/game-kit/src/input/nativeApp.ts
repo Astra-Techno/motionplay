@@ -7,6 +7,8 @@
  *   page -> app  {"t":"hello","v":1}            first message; lets the app answer
  *                {"t":"start","task":"body"}    open the camera and track
  *                {"t":"stop"}                   close the camera
+ *                {"t":"stay","on":true}         visitors are here: Back on the first page must not
+ *                                               close the app
  *                {"t":"warm"}                   load the body model, with the camera closed: a game
  *                                               is about to be chosen
  *                {"t":"busy","on"}              the page builds its scene: a bad moment to time the
@@ -18,11 +20,20 @@
  *                {"t":"photo","id"}              one camera frame as a JPEG
  *                {"t":"bat","on"}               also look for a bat or stick in the hands
  *                {"t":"people","max"}         look for one person only: a slow device is quicker
+ *                {"t":"profile","name"}         how the tracking is set up (motion-core's
+ *                                               trackingProfile.ts); apps without "profile" in `can`
+ *                                               ignore it, and the page's own part still counts
  *                {"t":"view","on","side"?,"every"?}  camera pictures for the start screen; larger and
  *                                               more often for the studio (long side, ms between)
  *                {"t":"save","id","part","data","last","name","mime"}  a clip or a picture for
  *                                               the gallery, in parts of base64
  *                {"t":"linkStart"}               wait for a phone as the camera (a TV)
+ *                {"t":"linkRelease"}             let the phone that is the camera go; it must scan again
+ *                {"t":"store","id","op","ns","key"?,"value"?}   the app's own storage (store/native.ts)
+ *                {"t":"licence","do","id"?,"text"?}   look, or use (a licence text); only where the
+ *                                               app says "licence" (see venue/licence.ts)
+ *                {"t":"console","do","phone"?}   the operator's phone: on, off, look, or end one
+ *                {"t":"console","id","answer"}  what the desk says to a phone's question
  *                {"t":"update","do"}            the Update button: look, lookNow, get, install, allow
  *                                               or stop (see update/words.ts and Updater.java)
  *                {"t":"account","do":"hello"}   are there accounts here, and which device is this
@@ -30,7 +41,18 @@
  *                                               the app adds the tokens, which this page never sees
  *                {"t":"account","do":"google","id","link","lang"}  Android's own "Sign in with Google"
  *                {"t":"account","do":"cancel","id"}
- *   app -> page  {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
+ *   app -> page  {"t":"app","v","id","name","build","commercial","can":[...],"restarted"?}
+ *                     the answer to hello (not from older apps): which messages the app knows, and
+ *                     when Android stopped the last page, where it was
+ *                {"t":"stored","id","ok","value"?,"code"?}   the answer to "store"
+ *                {"t":"console","id","phone","name","ask"}   a paired phone asks the desk
+ *                     (see venue/consoleBridge.ts); answered within 5 s, or the phone hears "busy"
+ *                {"t":"consoleState","state","url"?,"phones":[{"id","name","since"}...]}
+ *                {"t":"licence","state","code","until"?,"number"?,"kind"?,"holder"?,"stations"?,
+ *                 "features"?,"games"?,"next"?,"clockBack"?,"id"?,"problem"?}   what the licence
+ *                     allows now, after every change; "code" is the device's. id, problem: the
+ *                     answer to "use"; no problem: it was taken. Times are epoch ms
+ *                {"t":"status","state":"starting"|"running"|"error","code"?,"message"?}
  *                {"t":"pose","seq","cap","ms","w","h","p":[[x,y,z,v x33]...],"wp":[...],
  *                 "bat":[[handle x,y, tip x,y, sure]...]}  only after "bat" on; sure -1: the room
  *                                               behind that player is not known yet
@@ -66,7 +88,9 @@ import type {
   HeldThing,
   Unsubscribe,
 } from '@mp/motion-core';
+import { StaleGate } from '@mp/motion-core';
 import type { DetectionPipeline } from '@mp/motion-core';
+import type { LicenceKind, LicenceProblem, LicenceState } from '../venue/licenceCheck';
 import { APP_VERSION, DEVICE_KINDS, UUID, type DeviceKind } from '../account/shapes';
 import type { CameraHealth } from './cameraHealth';
 import { WebcamTrackingError, type WebcamTrackingErrorCode } from './webcamTracking';
@@ -133,7 +157,82 @@ export type NativeMessage =
   | ({ readonly t: 'health' } & CameraHealth)
   | UpdateMessage
   | PhoneLinkMessage
+  | NativeAppMessage
+  | NativeLicenceMessage
+  | NativeConsoleQuestion
+  | NativeConsoleState
+  | StoredMessage
   | AccountMessage;
+
+/** A phone that is paired as the operator's console asks something. */
+export interface NativeConsoleQuestion {
+  readonly t: 'console';
+  readonly id: number;
+  /** The pairing it came by. */
+  readonly phone: string;
+  readonly name: string;
+  readonly ask: string;
+}
+export interface NativeConsoleState {
+  readonly t: 'consoleState';
+  readonly state: 'off' | 'on' | 'no_network';
+  /** The address in the QR code, with the secret behind the '#'. */
+  readonly url?: string;
+  readonly phones: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly since: number;
+  }[];
+}
+
+/** What the licence allows, as the app has checked it (LicenceStore.java). */
+export interface NativeLicenceMessage {
+  readonly t: 'licence';
+  readonly state: LicenceState;
+  readonly code: string;
+  readonly until?: number;
+  readonly number?: string;
+  readonly kind?: LicenceKind;
+  readonly holder?: string;
+  readonly stations?: number;
+  readonly features?: readonly string[];
+  /** Missing: all games. */
+  readonly games?: readonly string[];
+  readonly next?: { readonly number: string; readonly from: number };
+  readonly clockBack?: boolean;
+  /** The answer to one "use". */
+  readonly id?: number;
+  readonly problem?: LicenceProblem;
+}
+
+/** Which app this page runs in, and what it can do (its answer to hello). */
+export interface NativeAppMessage {
+  readonly t: 'app';
+  readonly v: number;
+  readonly id: string;
+  readonly name: string;
+  /** When it was built, seconds; 0: by hand. */
+  readonly build: number;
+  readonly commercial: boolean;
+  /** The messages it understands. */
+  readonly can: readonly string[];
+  /** Android stopped the last page (no memory left, or a crash), and the app opened this one. */
+  readonly restarted?: {
+    readonly path: string;
+    readonly crashed: boolean;
+    /** How often since the app was started. */
+    readonly times: number;
+  };
+}
+
+/** The app's answer to one "store" message (see store/native.ts). */
+export interface StoredMessage {
+  readonly t: 'stored';
+  readonly id: number;
+  readonly ok: boolean;
+  readonly value?: string;
+  readonly code?: string;
+}
 
 const ACCOUNT_PROBLEMS = ['offline', 'timeout', 'cancelled', 'no_google', 'failed'] as const;
 export type AccountProblem = (typeof ACCOUNT_PROBLEMS)[number];
@@ -228,6 +327,12 @@ export function isHomeNetworkUrl(url: string): boolean {
     return false;
   }
 }
+
+const CONSOLE_STATES = ['off', 'on', 'no_network'] as const;
+const LICENCE_STATES = ['off', 'demo', 'ok', 'grace', 'ended'] as const;
+const LICENCE_KINDS = ['demo', 'studio', 'school', 'event', 'gaming_centre'] as const;
+const isTexts = (v: unknown): v is string[] =>
+  Array.isArray(v) && v.every((t) => typeof t === 'string');
 
 function shortText(v: unknown, max = 120): string | undefined {
   return typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
@@ -409,6 +514,94 @@ export function parseNativeMessage(raw: unknown): NativeMessage | null {
       ...(problem ? { problem } : {}),
     };
   }
+  if (o['t'] === 'app') {
+    const { v, id, name, build, can, restarted } = o;
+    if (!isNum(v) || typeof id !== 'string') return null;
+    const was =
+      typeof restarted === 'object' && restarted !== null
+        ? (restarted as Record<string, unknown>)
+        : null;
+    const path = was?.['path'];
+    return {
+      t: 'app',
+      v,
+      id,
+      name: shortText(name, 60) ?? '',
+      build: isNum(build) ? build : 0,
+      commercial: o['commercial'] === true,
+      can: Array.isArray(can) ? can.filter((c): c is string => typeof c === 'string') : [],
+      // Only a place in this app.
+      ...(was && typeof path === 'string' && /^\/(?!\/)/.test(path)
+        ? {
+            restarted: {
+              path: path.slice(0, 200),
+              crashed: was['crashed'] === true,
+              times: isNum(was['times']) ? was['times'] : 1,
+            },
+          }
+        : {}),
+    };
+  }
+  if (o['t'] === 'stored') {
+    const { id, value, code } = o;
+    if (!isNum(id)) return null;
+    return {
+      t: 'stored',
+      id,
+      ok: o['ok'] === true,
+      ...(typeof value === 'string' ? { value } : {}),
+      ...(typeof code === 'string' ? { code: code.slice(0, 40) } : {}),
+    };
+  }
+  if (o['t'] === 'console') {
+    const { id, phone, name, ask } = o;
+    if (!isNum(id) || typeof phone !== 'string' || typeof ask !== 'string') return null;
+    return { t: 'console', id, phone, name: shortText(name, 40) ?? '', ask };
+  }
+  if (o['t'] === 'consoleState') {
+    const state = CONSOLE_STATES.find((s) => s === o['state']);
+    if (!state) return null;
+    const url = typeof o['url'] === 'string' && isHomeNetworkUrl(o['url']) ? o['url'] : undefined;
+    const phones = Array.isArray(o['phones']) ? (o['phones'] as Record<string, unknown>[]) : [];
+    return {
+      t: 'consoleState',
+      state,
+      ...(url ? { url } : {}),
+      phones: phones.flatMap(({ id, name, since }) =>
+        typeof id === 'string' && isNum(since)
+          ? [{ id, name: shortText(name, 40) ?? '', since }]
+          : [],
+      ),
+    };
+  }
+  if (o['t'] === 'licence') {
+    const state = LICENCE_STATES.find((s) => s === o['state']);
+    const code = shortText(o['code'], 30);
+    if (!state || !code) return null;
+    const { until, stations, features, games, next, id } = o;
+    const number = shortText(o['number'], 40);
+    const kind = LICENCE_KINDS.find((k) => k === o['kind']);
+    const holder = shortText(o['holder']);
+    const problem = shortText(o['problem'], 30) as LicenceProblem | undefined;
+    const from = (next as { from?: unknown } | undefined)?.from;
+    const later = shortText((next as { number?: unknown } | undefined)?.number, 40);
+    return {
+      t: 'licence',
+      state,
+      code,
+      ...(isNum(until) ? { until } : {}),
+      ...(number ? { number } : {}),
+      ...(kind ? { kind } : {}),
+      ...(holder ? { holder } : {}),
+      ...(isNum(stations) ? { stations } : {}),
+      ...(isTexts(features) ? { features } : {}),
+      ...(isTexts(games) ? { games } : {}),
+      ...(isNum(from) && later ? { next: { number: later, from } } : {}),
+      ...(o['clockBack'] === true ? { clockBack: true } : {}),
+      ...(isNum(id) ? { id } : {}),
+      ...(problem ? { problem } : {}),
+    };
+  }
   if (o['t'] === 'photo') {
     const { id, data } = o;
     if (!isNum(id)) return null;
@@ -548,6 +741,8 @@ export const isNativeApp = (): boolean => getNativeBridge() !== null;
 export interface NativeLink {
   send(message: Record<string, unknown>): void;
   subscribe(listener: (message: NativeMessage, arrivalMs: number) => void): Unsubscribe;
+  /** What the app said about itself; null before it did, and always with an older app. */
+  appInfo?(): NativeAppMessage | null;
 }
 
 let sharedLink: NativeLink | null = null;
@@ -563,10 +758,12 @@ export function getNativeLink(): NativeLink | null {
 
 export function createNativeLink(bridge: NativeBridgeLike, now: () => number): NativeLink {
   const listeners = new Set<(message: NativeMessage, arrivalMs: number) => void>();
+  let info: NativeAppMessage | null = null;
   const onMessage = (event: { data: unknown }): void => {
     const arrival = now();
     const message = parseNativeMessage(event.data);
     if (!message) return;
+    if (message.t === 'app') info = message;
     for (const l of [...listeners]) l(message, arrival);
   };
   if (typeof bridge.addEventListener === 'function') bridge.addEventListener('message', onMessage);
@@ -581,6 +778,7 @@ export function createNativeLink(bridge: NativeBridgeLike, now: () => number): N
   send({ t: 'hello', v: NATIVE_PROTOCOL_VERSION });
   return {
     send,
+    appInfo: () => info,
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -604,6 +802,8 @@ export interface NativeTrackingStats {
   readonly delayP95Ms: number;
   /** Poses whose capture time could not be compared with this page's clock. */
   readonly clockMisses: number;
+  /** Poses left out because they came much later than usual. */
+  readonly staleFrames: number;
   readonly delegate: string | null;
   readonly sourceWidth: number;
   readonly sourceHeight: number;
@@ -611,6 +811,14 @@ export interface NativeTrackingStats {
 
 export interface NativePipeline extends DetectionPipeline<BodyDetection> {
   getNativeStats(): NativeTrackingStats | null;
+  /** An error the app reports after tracking had started, and null with the next pose. */
+  subscribeTrouble(listener: (error: WebcamTrackingError | null) => void): Unsubscribe;
+  /** A pose this much later than usual is left out. */
+  setStaleMs(ms: number): void;
+  /** ms since the last pose; Infinity before the first. */
+  quietMs(): number;
+  /** Closes the app's camera and opens it again; resolves with the next pose. */
+  restart(): Promise<void>;
 }
 
 export interface NativePipelineOptions {
@@ -626,6 +834,7 @@ export interface NativePipelineOptions {
 }
 
 const DELAY_WINDOW = 60;
+const STALE_MS = 120;
 
 export function createNativePipeline(
   link: NativeLink,
@@ -639,6 +848,7 @@ export function createNativePipeline(
   const listeners = new Set<(frame: DetectionFrame<BodyDetection>) => void>();
   const arrivals: number[] = [];
   const delays: number[] = [];
+  const gate = new StaleGate({ extraMs: STALE_MS });
   let lastTs = -Infinity;
   let lastSeq = -1;
   let lastPose: Extract<NativeMessage, { t: 'pose' }> | null = null;
@@ -648,12 +858,24 @@ export function createNativePipeline(
   let stopped = false;
   let starting: Promise<void> | null = null;
   let unsub: Unsubscribe | null = null;
+  let lastArrival = -Infinity;
+  let inTrouble = false;
+  let restarted: ((err: WebcamTrackingError | null) => void) | null = null;
+  const troubleListeners = new Set<(error: WebcamTrackingError | null) => void>();
+  function trouble(error: WebcamTrackingError | null): void {
+    if (!error && !inTrouble) return;
+    inTrouble = error !== null;
+    for (const l of [...troubleListeners]) l(error);
+  }
   let reportTimer: unknown = null;
 
   function onPose(m: Extract<NativeMessage, { t: 'pose' }>, arrival: number): void {
     if (m.seq <= lastSeq && lastSeq - m.seq < 1000) return; // old (a restart counts from 0)
     lastSeq = m.seq;
+    lastArrival = arrival;
     const timing = poseTiming(m.cap, arrival, timeOrigin, lastTs);
+    // Held up on its way (a busy page, the Wi-Fi to a phone): what it shows is over.
+    if (timing.delayMs !== null && !gate.fresh(timing.delayMs, arrival)) return;
     lastTs = timing.timestampMs;
     if (timing.delayMs === null) clockMisses++;
     else {
@@ -663,6 +885,8 @@ export function createNativePipeline(
     arrivals.push(arrival);
     while (arrivals.length > 0 && arrivals[0]! < arrival - 1000) arrivals.shift();
     lastPose = m;
+    restarted?.(null);
+    trouble(null);
     const frame: DetectionFrame<BodyDetection> = {
       frameId: m.seq,
       sourceId: 'native',
@@ -684,6 +908,7 @@ export function createNativePipeline(
       delayP50Ms: p50,
       delayP95Ms: p95,
       clockMisses,
+      staleFrames: gate.rejected,
       delegate,
       sourceWidth: lastPose.w,
       sourceHeight: lastPose.h,
@@ -728,12 +953,13 @@ export function createNativePipeline(
           // "running" only means the model is loaded: the first pose (sent for every
           // camera frame, with or without a body) shows that the camera works too.
           if (m.state === 'error') {
-            finish(
-              new WebcamTrackingError(
-                m.code ?? 'tracking_failed',
-                m.message ?? 'The app could not start body tracking.',
-              ),
+            const error = new WebcamTrackingError(
+              m.code ?? 'tracking_failed',
+              m.message ?? 'The app could not start body tracking.',
             );
+            if (!settled) finish(error);
+            else if (restarted) restarted(error);
+            else trouble(error);
           }
           return;
         }
@@ -765,7 +991,36 @@ export function createNativePipeline(
       reportTimer = null;
       unsub?.();
       listeners.clear();
+      troubleListeners.clear();
+      restarted?.(new WebcamTrackingError('unknown', 'Stopped.'));
       if (started) link.send({ t: 'stop' });
+    },
+    subscribeTrouble(listener) {
+      troubleListeners.add(listener);
+      return () => {
+        troubleListeners.delete(listener);
+      };
+    },
+    setStaleMs: (ms) => gate.setExtra(ms),
+    quietMs: () => now() - lastArrival,
+    restart(): Promise<void> {
+      if (stopped) return Promise.reject(new Error('tracking was stopped'));
+      return new Promise<void>((resolve, reject) => {
+        const timer = setTimer(
+          () => restarted?.(new WebcamTrackingError('tracking_failed', 'No pose came.')),
+          options.startTimeoutMs ?? NATIVE_START_TIMEOUT_MS,
+        );
+        restarted = (error) => {
+          restarted = null;
+          clearTimer(timer);
+          if (error) reject(error);
+          else resolve();
+        };
+        gate.reset();
+        // The app takes "start" for done while it still counts as running.
+        link.send({ t: 'stop' });
+        link.send({ t: 'start', task: 'body' });
+      });
     },
     subscribe(listener) {
       listeners.add(listener);

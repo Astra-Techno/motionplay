@@ -6,6 +6,7 @@
  */
 import type { HeldThing } from './bat';
 import type { BodyAppearance } from './appearance';
+import type { PlayerCertainty } from './playerIdentity';
 import type { Landmark, TimestampMs, Vec2 } from '../types';
 import type { BodySkeleton } from './skeleton';
 import type { BattingState, SwingStroke } from './swing';
@@ -53,8 +54,12 @@ export interface BodyDetection {
 
 export type BodySide = 'left' | 'right';
 
-/** What the player should do, if anything. `ok` means moves are being detected. */
-export type BodyHint = 'no_body' | 'step_back' | 'come_closer' | 'stand_still' | 'ok';
+/**
+ * What the player should do, if anything. `ok` means moves are being detected. `move_to_middle`:
+ * somebody is in view, but this game takes its player only from the middle of the picture.
+ */
+export type BodyHint =
+  'no_body' | 'move_to_middle' | 'step_back' | 'come_closer' | 'stand_still' | 'ok';
 
 /**
  * Why the standing pose is still not measured after some seconds: the player or the camera moves,
@@ -122,6 +127,13 @@ export interface BodyPlacement {
   readonly aspect: number;
 }
 
+/** One joint in the camera picture, mirrored (0 = the player's left edge, 0 = top). */
+export interface PictureJoint extends Vec2 {
+  /** 0..1: how sure the model is that it sees it. */
+  readonly sure: number;
+}
+export type BodyPicture = Readonly<Record<BodyJoint, PictureJoint>>;
+
 export interface BodyState {
   readonly timestampMs: TimestampMs;
   readonly hint: BodyHint;
@@ -153,12 +165,21 @@ export interface BodyState {
   /** Smoothed joints in logical 1280x720 space, sized by the player's own body. Null until ready. */
   readonly joints: Readonly<Record<BodyJoint, BodyJointView>> | null;
   /**
+   * The same joints for drawing only: a little ahead along their own path, to hide part of the
+   * camera's and the model's delay. Still joints are where `joints` has them. Never score with it.
+   */
+  readonly drawn?: Readonly<Record<BodyJoint, BodyJointView>> | null;
+  /**
    * The whole body in 3D, to copy the player with a character (see `skeleton.ts`). Null or missing
    * until ready, and when the tracking has no 3D points (then use `joints`).
    */
   readonly skeleton?: BodySkeleton | null;
   /** Where the player is in the camera picture; null while nobody is seen (and with the keyboard). */
   readonly placement: BodyPlacement | null;
+  /** The joints in the camera picture, also before the player is measured; null while nobody is seen. */
+  readonly picture?: BodyPicture | null;
+  /** The player sits (found or chosen): no game should need a jump, a squat or a step from them. */
+  readonly seated?: boolean;
   /** How sure the model is of the shoulders, hips and wrists, 0..1; missing before the first reading. */
   readonly confidence?: number;
   /** The bat in the player's hands; only in games with `batting` (see `swing.ts`). */
@@ -170,4 +191,8 @@ export interface BodyFrame {
   readonly events: readonly BodyEvent[];
   /** From the picture to its arrival here, ms, when both times are on one clock. */
   readonly lateMs?: number;
+  /** The player of this session (see `playerIdentity.ts`); null before there is one. */
+  readonly playerId?: string | null;
+  /** Whether this reading surely shows them; missing from `BodyMotion` alone, which cannot know. */
+  readonly certainty?: PlayerCertainty;
 }

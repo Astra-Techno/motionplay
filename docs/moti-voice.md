@@ -49,7 +49,11 @@ This repository is public, so anybody can download a recording that is pushed he
 - Music and sounds get quieter while Moti speaks, and come back afterwards.
 - Subtitles stand under the game while a line is said (Settings: **Show Moti's words**). A game that already shows its words large turns them off for that line (`subtitles(key)`).
 - The mouth moves: with a recording by its loudness, with the device's voice by the syllables of the words, because a device gives no sound to measure.
-- Settings, on the device: language, Loud / Soft / Off, and the subtitles. The sound switch (M) silences Moti too.
+- Settings, on the device: Loud / Soft / Off and the subtitles. The sound switch (M) silences Moti too.
+- **Language** in the settings is one choice for Moti and for the messages on the screen, in all five games. The language buttons of Brain Jump and Wall Volley change the same setting; Wall Volley's can also switch its voice off. What was chosen in one game before is taken over when it is clear.
+- A pause, the organiser's stop and a hidden page end everything that is being said and what waits behind it (`hushAll`).
+
+- **Around the games** Moti is a companion of the kit: see [MOTI_COMPANION.md](commercial-edition/MOTI_COMPANION.md). He fills silences, and a game's own line ends his.
 
 ## In a game
 

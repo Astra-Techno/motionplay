@@ -105,7 +105,7 @@ AddType text/vtt .vtt
   # The website's own pages. The dashboard and /api set stricter ones themselves.
   Header always set Referrer-Policy "strict-origin-when-cross-origin" env=!own_headers
   Header always set X-Frame-Options "SAMEORIGIN" env=!own_headers
-  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()" env=!own_headers
+  Header always set Permissions-Policy "camera=(self), microphone=(self), geolocation=()" env=!own_headers
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.googletagmanager.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.googletagmanager.com https://*.google-analytics.com; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: data: https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" env=!own_headers
 
   # Pages are asked for again, pictures and films kept for a week, files with a code in their name for good.
