@@ -37,7 +37,7 @@ One unit test is skipped on purpose: it does not check, it writes the tables of 
 | Browser tests, part 2 of 3 | GitHub, "Checks" | `5de317a` | passed |
 | Browser tests, part 3 of 3 | GitHub, "Checks" | `5de317a` | 94 passed, **1 failed**: the webcam that was pulled out. Repaired since, next line |
 | Webcam pulled out (the test that failed on GitHub) | this computer, 3 times | this branch, after the repair | passed 3 of 3 |
-| Accounts, website and server | GitHub, "Accounts" | `4423a2a` (branch of the accounts) | passed, five databases and PHP versions |
+| Accounts, website and server | GitHub, "Accounts" | `4423a2a` (branch of the accounts) | passed, five pairs of database and PHP version |
 | Endurance | this computer | see [Performance report](PERFORMANCE_REPORT.md#endurance-r32) | 58 minutes in three runs |
 
 The endurance run exists as a workflow on GitHub and has not run there yet: GitHub starts it only from the main branch.
