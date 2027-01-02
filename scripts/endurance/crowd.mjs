@@ -13,7 +13,15 @@ export function madeUpApp() {
     camera: true,
     started: false,
     poses: 0,
+    /** False while the page is in the background: no browser draws then. */
+    drawing: true,
   };
+  const frame = window.requestAnimationFrame.bind(window);
+  const whenSeen = (cb) => (t) => {
+    if (crowd.drawing) cb(t);
+    else setTimeout(() => frame(whenSeen(cb)), 200);
+  };
+  window.requestAnimationFrame = (cb) => frame(whenSeen(cb));
   window.__crowd = crowd;
   const body = ({ x, size, does = 'stand' }, t, n) => {
     const p = Array.from({ length: 33 }, () => [0.5, 0.3, 0, 0]);

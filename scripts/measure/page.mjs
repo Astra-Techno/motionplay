@@ -26,6 +26,9 @@ export function countEverything() {
     bufferBytes: 0,
     contexts: new Set(),
     draws: 0,
+    points: 0,
+    /** The heaviest single picture since `held.frame` was last set to zeros. */
+    frame: { draws: 0, points: 0, frames: 0 },
     workers: new Set(),
     sounds: new Set(),
     tracks: new Set(),
@@ -155,9 +158,23 @@ export function countEverything() {
     const own = P[name];
     P[name] = function (...a) {
       held.draws++;
+      const count = name.startsWith('drawArrays') ? a[2] : a[1];
+      held.points += count * (name.endsWith('Instanced') ? a.at(-1) : 1);
       return own.apply(this, a);
     };
   }
+  let [draws, points] = [0, 0];
+  const look = () => {
+    const now = held.draws - draws;
+    if (now) {
+      held.frame.frames++;
+      held.frame.draws = Math.max(held.frame.draws, now);
+      held.frame.points = Math.max(held.frame.points, held.points - points);
+    }
+    [draws, points] = [held.draws, held.points];
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
   held.graphics = () => {
     const out = { contexts: 0, textureMB: 0, bufferMB: 0 };
     for (const gl of held.contexts) {
@@ -294,9 +311,9 @@ export function countEverything() {
   });
 }
 
-/** What the browser says beside the point: software graphics, and the tracker's own notes. */
+/** What the browser says beside the point: software graphics, the tracker, a shirt that is read twice. */
 const NOISE =
-  /GPU stall|Allow attribute|GL Driver|GroupMarkerNotSet|error checking is disabled|TensorFlow|Feedback manager|\[vite\]|swiftshader|Automatic fallback to software|powerPreference|inference_feedback|Created TensorFlow|landmark_projection/i;
+  /GPU stall|Allow attribute|GL Driver|GroupMarkerNotSet|error checking is disabled|TensorFlow|Feedback manager|\[vite\]|swiftshader|Automatic fallback to software|powerPreference|inference_feedback|Created TensorFlow|landmark_projection|willReadFrequently/i;
 
 export async function launch({ width = 640, height = 360, args = [] } = {}) {
   const browser = await chromium.launch({

@@ -1,0 +1,116 @@
+{
+  "pictures": {
+    "skybound": {
+      "tv": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      },
+      "full": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      }
+    },
+    "wall-volley": {
+      "tv": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      },
+      "full": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      }
+    },
+    "cricket": {
+      "tv": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      },
+      "full": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      }
+    },
+    "ring-rivals": {
+      "tv": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      },
+      "full": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      }
+    },
+    "dance-twin": {
+      "tv": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      },
+      "full": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      }
+    },
+    "brain-jump": {
+      "tv": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      },
+      "full": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      }
+    },
+    "motion-warriors": {
+      "tv": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      },
+      "full": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      }
+    },
+    "paint-your-world": {
+      "tv": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      },
+      "full": {
+        "draws": 1,
+        "thousandPoints": 1,
+        "textureMB": 1,
+        "bufferMB": 1
+      }
+    }
+  }
+}

@@ -359,10 +359,16 @@ const scenarios = {
       await move(1500);
     }
     if (!(await stage('done', 240_000))) return clear();
-    const last = await lastSession();
+    // The thanks stand there for a while, and more time can still be bought. Then it is over.
+    let last = await lastSession();
+    for (let i = 0; i < 90 && last.state !== 'ended'; i++) {
+      await sleep(1000);
+      last = await lastSession();
+    }
     if (last.state !== 'ended' || last.endReason !== 'time_up')
       problem(`a session that was played to its end is "${last.state}", "${last.endReason}"`);
     if (last.playedMs !== 60_000) problem(`a paid minute was ${last.playedMs} ms long`);
+    await clear();
   },
   /** The camera fails aloud or falls silent in the middle of a round, and comes back. */
   async camera() {
@@ -415,6 +421,7 @@ const scenarios = {
           configurable: true,
           get: () => (hidden ? 'hidden' : 'visible'),
         });
+        window.__crowd.drawing = !hidden; // a page nobody sees draws nothing
         document.dispatchEvent(new Event('visibilitychange'));
       }, hidden);
     await show(true);
