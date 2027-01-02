@@ -42,25 +42,28 @@ final class View
 
     /**
      * A field with its label.
-     * @param array<string,mixed> $more type, help, options, rows, and any attribute
+     * @param array<string,mixed> $more type, help, options, rows, wrong (what is wrong with it), and any attribute
      */
     public static function field(string $name, string $label, mixed $value = '', array $more = []): string
     {
         $type = $more['type'] ?? 'text';
         $help = $more['help'] ?? '';
         $options = $more['options'] ?? null;
-        unset($more['type'], $more['help'], $more['options']);
+        $wrong = $more['wrong'] ?? '';
+        unset($more['type'], $more['help'], $more['options'], $more['wrong']);
         if (is_string(self::$typed[$name] ?? null) && $type !== 'password' && $type !== 'checkbox') {
             $value = self::$typed[$name];
         }
         $id = 'f-' . trim((string) preg_replace('/[^a-z0-9]+/i', '-', $name), '-') . ($more['key'] ?? '');
         unset($more['key']);
         $attr = '';
-        foreach ($more + ($help !== '' ? ['aria-describedby' => "$id-help"] : []) as $k => $v) {
+        $about = trim(($wrong !== '' ? "$id-wrong " : '') . ($help !== '' ? "$id-help" : ''));
+        foreach ($more + ($about !== '' ? ['aria-describedby' => $about] : []) + ($wrong !== '' ? ['aria-invalid' => 'true'] : []) as $k => $v) {
             $attr .= $v === true ? " $k" : ($v === false ? '' : " $k=\"" . self::h($v) . '"');
         }
         $n = self::h($name);
-        $note = $help !== '' ? "<small id=\"$id-help\">" . self::h($help) . '</small>' : '';
+        $amiss = $wrong !== '' ? "<span class=\"wrong\" id=\"$id-wrong\">" . self::h(mb_strtoupper(mb_substr($wrong, 0, 1)) . mb_substr($wrong, 1)) . '</span>' : '';
+        $note = $amiss . ($help !== '' ? "<small id=\"$id-help\">" . self::h($help) . '</small>' : '');
         if ($type === 'checkbox') {
             return "<label class=\"check\"><input type=\"checkbox\" id=\"$id\" name=\"$n\" value=\"1\"" . ($value ? ' checked' : '')
                 . "$attr><span>" . self::h($label) . "$note</span></label>";

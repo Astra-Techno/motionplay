@@ -40,7 +40,7 @@ final class Admin
      * Each has the constants PAGES, ACTIONS, SAID and MENU like the lists here, and `data` and `run`.
      */
     public const PARTS = [
-        Desk\Players::class, Desk\Games::class, Desk\News::class, Desk\Figures::class, Desk\Step::class,
+        Desk\Players::class, Desk\Games::class, Desk\News::class, Desk\Figures::class, Desk\Step::class, Desk\Search::class,
     ];
     /** These hold people's personal data or change every app at once: a second step at the sign-in is needed. */
     private const STEP = ['customers', 'customers-change', 'games', 'app-settings', 'news', 'figures'];

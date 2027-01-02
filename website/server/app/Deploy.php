@@ -6,7 +6,8 @@ namespace Site;
 /**
  * Runs the open steps of the tables right after an upload (POST /api/tables, called by the upload script).
  * Who may: whoever can write into the private folder. The upload puts the SHA-256 of a random key into the file
- * deploy-key there, then sends the key itself. It works once, for a quarter of an hour.
+ * deploy-key there, then sends the key itself. It works once, for a quarter of an hour. At the end, what is published
+ * under "Search" goes into the new pages (Seo\Release).
  */
 final class Deploy
 {
@@ -22,15 +23,15 @@ final class Deploy
         if (Migrations::done() === []) {
             throw new Refused(409, 'not_set_up');
         }
-        if (Migrations::open() === []) {
-            return ['ok' => true, 'ran' => [], 'copy' => null];
-        }
         ignore_user_abort(true);
         set_time_limit(600);
+        if (Migrations::open() === []) {
+            return ['ok' => true, 'ran' => [], 'copy' => null] + Seo\Release::afterUpload();
+        }
         $copy = self::copy();
         $ran = Migrations::run();
         Audit::add(null, 'updated the tables', 'upload', implode(', ', $ran));
-        return ['ok' => true, 'ran' => $ran, 'copy' => basename($copy)];
+        return ['ok' => true, 'ran' => $ran, 'copy' => basename($copy)] + Seo\Release::afterUpload();
     }
 
     private static function key(string $given): void

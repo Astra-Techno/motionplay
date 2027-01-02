@@ -1438,3 +1438,111 @@ main > .effect {
   gap: 10px;
   min-width: min(100%, 230px);
 }
+
+/* Search: titles, descriptions and how they look outside */
+.list .who + td > div {
+  overflow-wrap: anywhere;
+}
+.wrong,
+.warn {
+  color: var(--red);
+  font-weight: 500;
+  font-size: 13.5px;
+}
+.warn {
+  color: #8a5300;
+}
+.check .wrong {
+  display: block;
+}
+[aria-invalid='true'] {
+  border-color: var(--red);
+  outline: 1px solid var(--red);
+}
+.plain-list {
+  display: grid;
+  gap: 4px;
+  max-width: 76ch;
+  padding-left: 20px;
+  list-style: disc;
+  overflow-wrap: anywhere;
+}
+main > .release {
+  padding: 18px 20px;
+  background: #fff;
+  border-top: 2px solid var(--ink);
+}
+[data-look] {
+  align-content: start;
+  min-width: 0;
+}
+.counted {
+  display: grid;
+  gap: 4px;
+}
+output {
+  color: var(--quiet);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+output.out {
+  color: #8a5300;
+  font-weight: 600;
+}
+.looks {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+.result,
+.looks .card {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.result,
+.looks .card > div {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+}
+.looks .from {
+  color: var(--quiet);
+  font-size: 13px;
+}
+.result .name {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #1a0dab;
+  font-size: 18px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.result .name + p,
+.looks .card .name + p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #454c59;
+  font-size: 14px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.looks .card {
+  max-width: 420px;
+}
+.looks .card .name {
+  font-weight: 600;
+}
+.looks .card .name + p {
+  -webkit-line-clamp: 2;
+}
+.looks .card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--line);
+}
