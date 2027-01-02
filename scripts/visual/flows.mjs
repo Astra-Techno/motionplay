@@ -341,6 +341,7 @@ export const flows = {
         ],
       });
       await ui.go('/play/setup?game=cricket&change=1');
+      await there(ui, 'card-phone');
       await click(ui, 'card-phone');
       await there(ui, 'local-test');
       await click(ui, 'local-test');
@@ -799,7 +800,7 @@ export const flows = {
         await ui.page.getByRole('heading', { name: 'Kavi' }).waitFor();
         await ui.snap('6-session', o);
         await ui.page.locator('#stop').click();
-        await ui.page.getByRole('heading', { name: 'Everything is stopped' }).waitFor();
+        await ui.page.getByText('Everything is stopped').first().waitFor();
         await ui.snap('7-stopped', o);
         tv.trouble = 'offline';
         await ui.page.locator('.trouble').waitFor();

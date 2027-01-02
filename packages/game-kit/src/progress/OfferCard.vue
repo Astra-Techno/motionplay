@@ -34,7 +34,7 @@ const counts = computed(() => props.card.of > 1 && !props.card.offer.need.once);
           :max="card.of"
           :aria-label="inWords(card.offer.text)"
         ></progress>
-        {{ g('count', { n: card.got, of: card.of }) }}
+        <b>{{ g('count', { n: card.got, of: card.of }) }}</b>
       </span>
     </span>
   </component>
@@ -43,7 +43,7 @@ const counts = computed(() => props.card.of > 1 && !props.card.offer.need.once);
 <style scoped>
 .offer {
   display: grid;
-  grid-template-columns: 34% 1fr;
+  grid-template-columns: 27% 1fr;
   min-width: 0;
   overflow: hidden;
   color: var(--ink);
@@ -115,9 +115,13 @@ strong:lang(ta) {
   font-size: max(0.82em, 2.6vmin);
   line-height: 1.15;
 }
+b {
+  flex: none;
+  font-weight: inherit;
+}
 progress {
   flex: 0 1 5em;
-  min-width: 2em;
+  min-width: 1em;
   height: 0.5em;
   overflow: hidden;
   appearance: none;

@@ -684,7 +684,7 @@ h1 span {
   left: 5%;
   top: 50%;
   translate: 0 -50%;
-  width: min(90%, calc(52 * var(--u)));
+  width: min(90%, calc(56 * var(--u)));
   display: flex;
   flex-direction: column;
   gap: calc(1.9 * var(--u));
@@ -717,7 +717,7 @@ h1 span {
   align-items: center;
   gap: calc(0.8 * var(--u));
   min-height: 40px;
-  padding: calc(0.7 * var(--u)) calc(1.8 * var(--u));
+  padding: calc(0.7 * var(--u)) calc(1.4 * var(--u));
   border-radius: 999px;
   border: 2px solid rgba(255, 255, 255, 0.4);
   background: rgba(255, 255, 255, 0.12);

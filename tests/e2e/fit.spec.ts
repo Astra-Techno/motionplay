@@ -121,6 +121,20 @@ const SCREENS: readonly Screen[] = [
       await expect(page.getByTestId('settings-done')).toBeVisible();
     },
   },
+  ...['today', 'games', 'extras', 'numbers'].map((tab) => ({
+    name: `goals: ${tab}`,
+    open: async (page: Page) => {
+      await page.goto('/progress');
+      await page.getByTestId(`goals-tab-${tab}`).click();
+    },
+  })),
+  {
+    name: 'nothing here',
+    open: async (page) => {
+      await page.goto('/nothing-here');
+      await expect(page.getByTestId('home-link')).toBeFocused();
+    },
+  },
   {
     name: 'exhibition setup',
     open: async (page) => {

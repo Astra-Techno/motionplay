@@ -225,7 +225,7 @@ body {
   /* Without a width of its own it would stop at the middle of the screen: half of it is all there is
      to the right of `left: 50%`. */
   width: max-content;
-  max-width: min(32em, 90%);
+  max-width: min(27em, 90%);
   margin: 0;
   padding: 0.7em 1.15em;
   font-family: var(--text);
@@ -281,11 +281,15 @@ body {
 
 .rescan p {
   margin: 0;
+  font-family: var(--text);
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
   font-size: max(1.3rem, 3vmin);
 }
 
 .rescan img {
-  width: min(240px, 42vh);
+  width: min(42vh, 60vw);
   height: auto;
   background: #fff;
   padding: 0.4rem;

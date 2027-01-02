@@ -124,7 +124,8 @@ describe('Wall Volley screens', () => {
     await nextTick();
     expect(settings.voice).toBe('ta');
     expect(el.querySelector('[data-testid="wv-voice"]')!.textContent).toContain('தமிழ்');
-    expect(el.querySelector('[data-testid="wv-voice-note"]')!.textContent).toContain('English');
+    // The voice is the language of the whole screen: "the game speaks English" is said in Tamil.
+    expect(el.querySelector('[data-testid="wv-voice-note"]')!.textContent).toContain('ஆங்கிலத்தில்');
     click(el, 'wv-voice');
     await nextTick();
     expect(settings.voice).toBe('off');
