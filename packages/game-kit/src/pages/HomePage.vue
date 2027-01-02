@@ -33,6 +33,7 @@ import { easierCount } from '../profiles/core';
 import { currentPlayer, findPlayers, profiles } from '../profiles/store';
 import { easierName, levelName, w } from '../profiles/words';
 import { goalsHere } from '../progress/live';
+import { wornColour } from '../progress/store';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
 import { desk } from '../venue/controller';
@@ -210,6 +211,9 @@ const uprightNow = window.matchMedia('(orientation: portrait)');
 const upright = ref(uprightNow.matches);
 const turned = (): void => void (upright.value = uprightNow.matches);
 
+/** An earned ring around the player's picture. */
+const frame = computed(() => wornColour('frame') ?? undefined);
+
 const root = ref<HTMLElement | null>(null);
 const remote = useRemoteRows(root, { active: () => true, enterPresses: () => true });
 /** OK on a kind of games goes on to its games. */
@@ -271,7 +275,9 @@ onBeforeUnmount(() => {
           :aria-label="`${w('title')} ${currentPlayer.name || w('guest')}`"
           data-testid="player-chip"
         >
-          <span class="face"><AvatarPicture :avatar="currentPlayer.avatar" /></span>
+          <span class="face" :class="{ framed: frame }" :style="{ '--frame': frame }"
+            ><AvatarPicture :avatar="currentPlayer.avatar"
+          /></span>
           {{ currentPlayer.name || w('guest') }}
         </RouterLink>
         <HomeAccount v-if="accountsShown" :game="chosenId" :title="chosen?.title ?? ''" />
@@ -448,3 +454,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped src="./home.css"></style>
+
+<style scoped>
+.framed {
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.16em var(--frame);
+}
+</style>
