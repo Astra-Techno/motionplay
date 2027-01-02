@@ -158,7 +158,8 @@ export class HandsReader {
     if (fresh) {
       this.joints = j;
       this.newAt = nowMs;
-      if (since < 400) this.gap += (since - this.gap) * 0.2;
+      // A screen with one picture a second has slow hands, not lost ones.
+      if (Number.isFinite(since)) this.gap += (Math.min(since, 1000) - this.gap) * 0.2;
     }
     if (!j || !(j.leftShoulder.visible || j.rightShoulder.visible)) {
       this.lose(nowMs);

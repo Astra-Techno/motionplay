@@ -136,7 +136,7 @@ An audit of the merged game against part 18: its code read, its tests run, and p
 - **A hand that stayed where "Start" had been chose the next screen's card by itself** after a good second. Now a hand has to move a little after every choice.
 - The report at the end of a round counted the strokes of the picture before once more after "Keep painting" or "New picture".
 
-**The browser test "with hands alone"** that failed once under heavy load: partly the test, partly the game. The test waited for a button that had been chosen in the moment after its last look; it asks now whether the choice was made. Looking for that showed the fourth fault above, which has a browser test of its own. And the body model sometimes sees a person in the test camera's green picture; a made-up player no longer hears of that.
+**The browser test "with hands alone"** that failed once under heavy load: partly the test, partly the game. The test waited for a button that had been chosen in the moment after its last look; it asks now whether the choice was made. Looking for that showed the fourth fault above, which has a browser test of its own. And the body model sometimes sees a person in the test camera's green picture; a made-up player no longer hears of that. The event test "a lifted hand begins" failed about once in eight, also before this work: it took what the canvas paints by itself for the visitor's line. It waits for a real one now.
 
 **Open**
 

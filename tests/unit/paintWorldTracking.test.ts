@@ -246,6 +246,15 @@ describe('no line that nobody painted', () => {
     }
   });
 
+  it.each([5, 2, 1.2])('a very slow computer, %s pictures a second, keeps its hands', (rate) => {
+    const reader = new HandsReader();
+    const out = play(reader, 20_000, rate, (t) => ({
+      left: [-0.6 + 0.35 * Math.sin(t / 700), 0.25 * Math.cos(t / 540)],
+      right: [0.6 + 0.35 * Math.sin(t / 700), -0.25 * Math.cos(t / 540)],
+    })).filter((r) => r.t > 8000);
+    expect(out.every((r) => r.hands.left.active && r.hands.right.active)).toBe(true);
+  });
+
   it('joints that stay from before, because nobody is sure of the player, end the line', () => {
     const still = body(0, { left: null, right: [0.8, 0] });
     const after = (gap: number) =>
