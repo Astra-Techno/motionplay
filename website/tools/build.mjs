@@ -6,6 +6,7 @@ import { build } from 'vite';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { robots, siteMap, textOf, dateOf } from './seo/files.mjs';
 import { copyTracking } from './tracking.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,9 +47,10 @@ if (!mine) {
     build: { ssr: 'src/entry-server.ts' },
   });
   const server = path.join(root, '.prerender/entry-server.js');
-  const { address, addresses, colours, inLang, langs, render } = await import(
-    pathToFileURL(server).href
-  );
+  const { address, addresses, closed, colours, indexed, inLang, langs, render, training } =
+    await import(pathToFileURL(server).href);
+  const dates = JSON.parse(await readFile(path.join(root, 'contracts/pages.json'), 'utf8')).pages;
+  const known = {};
   const dist = path.join(root, 'dist');
   const frame = await readFile(path.join(dist, 'index.html'), 'utf8');
   const all = addresses.flatMap((a) => langs.map((l) => inLang(a, l)));
@@ -79,9 +81,11 @@ if (!mine) {
       .join('\n    ');
   async function write(where, file) {
     const { page, head, lang, parts } = await render(where);
+    // A date only while the words are still those it was written down for.
+    known[where] = dateOf(dates[where], textOf(page));
     const html = frame
       .replace('<html lang="en">', `<html lang="${lang}">`)
-      .replace('<!--head-->', () => `${head}\n    ${early(lang)}`)
+      .replace('<!--head-->', () => `${head(known[where])}\n    ${early(lang)}`)
       .replace('</head>', () => `  ${own(parts)}\n    ${colours()}\n  </head>`)
       .replace('<!--page-->', () => page);
     await mkdir(path.dirname(file), { recursive: true });
@@ -89,20 +93,19 @@ if (!mine) {
   }
   for (const a of all) await write(a, path.join(dist, a, 'index.html'));
   await write('/missing/', path.join(dist, '404.html'));
-  const open = all.filter((a) => !/\/(party-page|account)\/$/.test(a));
   await writeFile(
     path.join(dist, 'robots.txt'),
-    `User-agent: *\nDisallow: /admin/\nDisallow: /api/\n${address() ? `Sitemap: ${address()}/sitemap.xml\n` : ''}`,
+    robots({ site: address(), closed, training: training() }),
   );
   if (address())
     await writeFile(
       path.join(dist, 'sitemap.xml'),
-      `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${open
-        .map(
-          (a) =>
-            `  <url><loc>${address()}${a}</loc>${langs.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${address()}${inLang(a, l)}"/>`).join('')}</url>`,
-        )
-        .join('\n')}\n</urlset>\n`,
+      siteMap({ site: address(), pages: all.filter(indexed), langs, inLang, dates: known }),
+    );
+  const undated = all.filter((a) => indexed(a) && !known[a]);
+  if (undated.length)
+    console.log(
+      `${undated.length} pages have new words: "node tools/seo/dates.mjs" writes today's date for them, until then they carry none.`,
     );
   await rm(path.join(root, '.prerender'), { recursive: true, force: true });
   console.log(`${all.length} pages in website/dist`);

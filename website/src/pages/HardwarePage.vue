@@ -370,7 +370,7 @@ const print = () => window.print();
   .mega .pic::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(0deg, #0a101c 2%, rgb(9 13 23 / 72%) 16%, transparent 40%);
+    background: linear-gradient(0deg, #0a101c 2%, rgb(23 32 51 / 72%) 16%, transparent 40%);
     content: '';
   }
   .mega .says {

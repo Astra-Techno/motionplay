@@ -1,0 +1,394 @@
+{
+  "pages": {
+    "/about/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "f1094680932f"
+    },
+    "/account/delete/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "8e56085d6ca3"
+    },
+    "/business/calculator/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "b1bdd8e431be"
+    },
+    "/business/distributor/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "9e9146c3345f"
+    },
+    "/business/event-partner/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "cb6eac8957cd"
+    },
+    "/business/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "3d6f5be62a3b"
+    },
+    "/business/installation/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "ca7ef9ed00f5"
+    },
+    "/business/international/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "1ef1d2c300c3"
+    },
+    "/business/operator/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "c69eb3844a3c"
+    },
+    "/camera-privacy/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "201152a4fcff"
+    },
+    "/contact/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e2ab34a997f2"
+    },
+    "/demos/challenge/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "824e2cda3d0b"
+    },
+    "/demos/class/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "f44731485ad4"
+    },
+    "/demos/dance/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "d36337c01e9a"
+    },
+    "/demos/gestures/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "13cacac03b9f"
+    },
+    "/demos/planner/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "d7ef3e38b517"
+    },
+    "/demos/room/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "094afcbc1e87"
+    },
+    "/download/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e71316ed7fa4"
+    },
+    "/experiences/brain-jump/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "b1717e93a52a"
+    },
+    "/experiences/cricket/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "bc7ac283c233"
+    },
+    "/experiences/dance-studio/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "df248934f415"
+    },
+    "/experiences/dance-twin/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "f1d49c782b62"
+    },
+    "/experiences/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "19149239b9a9"
+    },
+    "/experiences/paint-your-world/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "d4a48f005286"
+    },
+    "/experiences/skybound/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "0a716994593c"
+    },
+    "/experiences/wall-volley/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "812c9ab07eff"
+    },
+    "/hardware/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "cde83335853e"
+    },
+    "/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "aa6e05bf3ace"
+    },
+    "/privacy/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "1fd17004b49b"
+    },
+    "/safety/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "6b09d25cc6f9"
+    },
+    "/solutions/corporate/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "fefa5a1c0930"
+    },
+    "/solutions/events/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "bcfda9a3acf5"
+    },
+    "/solutions/home/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "a90f9522d8ed"
+    },
+    "/solutions/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "a2cf4cac4a51"
+    },
+    "/solutions/malls/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e2d37d800a2a"
+    },
+    "/solutions/play-areas/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "5ccf0bb93986"
+    },
+    "/solutions/schools/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "0067ccc81729"
+    },
+    "/ta/about/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "84786d748cb8"
+    },
+    "/ta/account/delete/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "afcb7c34d877"
+    },
+    "/ta/business/calculator/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e4c538f654f8"
+    },
+    "/ta/business/distributor/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "8f59fbcd1c36"
+    },
+    "/ta/business/event-partner/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "4f0c65376fe6"
+    },
+    "/ta/business/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "5b69dd312f5e"
+    },
+    "/ta/business/installation/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "41951b091093"
+    },
+    "/ta/business/international/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "75da48b34a59"
+    },
+    "/ta/business/operator/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "3eef8a9b5b7d"
+    },
+    "/ta/camera-privacy/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "94029cc37b01"
+    },
+    "/ta/contact/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "8b7997b65088"
+    },
+    "/ta/demos/challenge/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "01dec666aaa4"
+    },
+    "/ta/demos/class/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "4ed25103508b"
+    },
+    "/ta/demos/dance/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "c1303ce4b0c1"
+    },
+    "/ta/demos/gestures/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "10e226a50b3a"
+    },
+    "/ta/demos/planner/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "adcf9c7a61ca"
+    },
+    "/ta/demos/room/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e809c2517262"
+    },
+    "/ta/download/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "a92dbe8df425"
+    },
+    "/ta/experiences/brain-jump/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "36d6ccbc9846"
+    },
+    "/ta/experiences/cricket/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e783fe761aca"
+    },
+    "/ta/experiences/dance-studio/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "7a0057681510"
+    },
+    "/ta/experiences/dance-twin/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "acba42e35247"
+    },
+    "/ta/experiences/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "06c98af4f725"
+    },
+    "/ta/experiences/paint-your-world/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "5eaf147c7fa6"
+    },
+    "/ta/experiences/skybound/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e7b7b81faa01"
+    },
+    "/ta/experiences/wall-volley/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "16694bf72224"
+    },
+    "/ta/hardware/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "abf13e58068f"
+    },
+    "/ta/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "c0e3edba69ef"
+    },
+    "/ta/privacy/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "6e145bacf1b3"
+    },
+    "/ta/safety/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "5356808bb64f"
+    },
+    "/ta/solutions/corporate/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "e3f0b4e13be0"
+    },
+    "/ta/solutions/events/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "765caa69b4b8"
+    },
+    "/ta/solutions/home/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "02daab6a67f3"
+    },
+    "/ta/solutions/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "7e5238e1da0c"
+    },
+    "/ta/solutions/malls/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "f65380490146"
+    },
+    "/ta/solutions/play-areas/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "d580ce3c7976"
+    },
+    "/ta/solutions/schools/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "fb8949b57440"
+    },
+    "/ta/technology/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "653f42a3c1bd"
+    },
+    "/ta/terms/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "ead296f79d9e"
+    },
+    "/technology/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "2380c9e6bda1"
+    },
+    "/terms/": {
+      "published": "2027-01-02",
+      "modified": "2027-01-02",
+      "words": "6000adc3066c"
+    }
+  }
+}

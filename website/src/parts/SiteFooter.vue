@@ -13,6 +13,7 @@ import {
 import { companyName, hasDrawnName, inWords, settings } from '../settings';
 import { useSite } from '../site';
 import BrandMark from './BrandMark.vue';
+import CrumbLine from './CrumbLine.vue';
 
 const { ui, to, as, lang } = useSite();
 const columns = computed(() => [
@@ -70,6 +71,7 @@ const socialNames: Record<string, string> = {
 
 <template>
   <footer>
+    <CrumbLine />
     <div class="wrap">
       <div class="top">
         <div class="who">
@@ -97,7 +99,7 @@ const socialNames: Record<string, string> = {
       </div>
       <div class="end">
         <p>
-          © 2026 {{ companyName() }}. {{ ui.foot.rights }} {{ ui.foot.made }}
+          © 2026–2027 {{ companyName() }}. {{ ui.foot.rights }} {{ ui.foot.made }}
           {{ inWords(settings.company.place, lang) }}.
         </p>
         <p class="ways">
@@ -120,7 +122,7 @@ const socialNames: Record<string, string> = {
 
 <style scoped>
 footer {
-  padding-block: clamp(56px, 6vw, 96px) 36px;
+  padding-block: clamp(40px, 4.4vw, 72px) 36px;
   border-top: 1px solid var(--line);
   background: var(--ink);
   font-size: 15px;

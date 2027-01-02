@@ -105,7 +105,7 @@ export function paintRoom(
     // The phone that watches the player.
     ctx.fillStyle = '#22262f';
     ctx.fillRect(p.x * w - unit * 0.05, under + unit * 0.045, unit * 0.1, unit * 0.055);
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = '#ffe7a3';
     ctx.beginPath();
     ctx.arc(p.x * w + unit * 0.034, under + unit * 0.072, unit * 0.006, 0, Math.PI * 2);
     ctx.fill();

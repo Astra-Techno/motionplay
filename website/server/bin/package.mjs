@@ -29,6 +29,17 @@ for (const one of await readdir(path.join(server, 'public')))
     force: false,
     errorOnExist: true,
   });
+// The rules for Apache name the website's own address (see there): it stands in the finished site map.
+const map = await readFile(path.join(dist, 'sitemap.xml'), 'utf8').catch(() => '');
+const site = /<loc>https:\/\/([^/<]+)\//.exec(map)?.[1] ?? 'movenwow.com';
+const rules = path.join(to, '.htaccess');
+await writeFile(
+  rules,
+  (await readFile(rules, 'utf8'))
+    .replaceAll('{{DOMAIN}}', site.replaceAll('.', '\\.'))
+    .replaceAll('{{SITE}}', site)
+    .replace(/^ *# \{\{MOVED\}\}\n/m, ''),
+);
 for (const part of ['app', 'migrations', 'bin', 'config.sample.php', '.env.example', 'README.md'])
   await cp(path.join(server, part), path.join(own, part), {
     recursive: true,
@@ -43,7 +54,8 @@ await writeFile(path.join(own, '.htaccess'), await readFile(path.join(server, 'a
 
 const all = await readdir(out, { recursive: true });
 const secret = all.filter(
-  (f) => /(^|\/)(config\.php|\.env(\..+)?|.+\.(pem|key))$/.test(f) && !/(^|\/)\.env\.example$/.test(f),
+  (f) =>
+    /(^|\/)(config\.php|\.env(\..+)?|.+\.(pem|key))$/.test(f) && !/(^|\/)\.env\.example$/.test(f),
 );
 if (secret.length) throw new Error('A private settings file got in: ' + secret.join(', '));
 console.log(`${all.length} files and folders in ${out}`);

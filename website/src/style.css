@@ -32,19 +32,25 @@
 }
 
 :root {
-  --ink: #090d17;
-  --deep: #182231;
-  --blue: #2563eb;
-  --blue-dark: #1d4fc4;
-  --sky: #38bdf8;
-  --paper: #f5f7fa;
+  --ink: #172033;
+  --deep: #202c45;
+  --blue: #4666eb;
+  --blue-dark: #3a59db;
+  --sky: #ffe7a3;
+  /* The owner's colours as they are. White words on the blue or the red only when they are large (24 px, or 19 px
+     bold); smaller ones stand on `--blue` and `--red`, which are a little darker for that. */
+  --cornflower: #5b7cfa;
+  --coral: #e94b4b;
+  --red: #cf3535;
+  --cream: #ffe7a3;
+  --paper: #fafaf7;
   --white: #ffffff;
-  --text: #111827;
+  --text: #172033;
   /* Quiet words: on dark, and on light (dark enough to be read). */
-  --mute: #94a3b8;
-  --mute-light: #4a5768;
+  --mute: #b4bed0;
+  --mute-light: #4b566b;
   --line: rgb(148 163 184 / 26%);
-  --line-light: #d3dae4;
+  --line-light: #dcdcd3;
   --bad: #c62828;
   --head: 'Space Grotesk', 'Anek Tamil', 'Head first', 'Noto Sans Tamil', system-ui, sans-serif;
   --body: 'Inter', 'Anek Tamil', 'Body first', 'Noto Sans Tamil', system-ui, sans-serif;
@@ -55,16 +61,16 @@
   /* Under words that stand on a picture: from below, and from the side. */
   --shade-foot: linear-gradient(
     0deg,
-    rgb(9 13 23 / 92%) 0%,
-    rgb(9 13 23 / 68%) 32%,
-    rgb(9 13 23 / 14%) 66%,
+    rgb(23 32 51 / 92%) 0%,
+    rgb(23 32 51 / 68%) 32%,
+    rgb(23 32 51 / 14%) 66%,
     transparent
   );
   --shade-side: linear-gradient(
     90deg,
-    rgb(9 13 23 / 94%) 0%,
-    rgb(9 13 23 / 78%) 34%,
-    rgb(9 13 23 / 20%) 68%,
+    rgb(23 32 51 / 94%) 0%,
+    rgb(23 32 51 / 78%) 34%,
+    rgb(23 32 51 / 20%) 68%,
     transparent
   );
   --round: 4px;

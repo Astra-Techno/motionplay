@@ -458,10 +458,10 @@ h2 {
 .shade {
   position: absolute;
   inset: 0;
-  --top: linear-gradient(rgb(9 13 23 / 72%), transparent 150px);
+  --top: linear-gradient(rgb(23 32 51 / 72%), transparent 150px);
 
   background:
-    var(--top), var(--shade-side), linear-gradient(0deg, rgb(9 13 23 / 60%), transparent 40%);
+    var(--top), var(--shade-side), linear-gradient(0deg, rgb(23 32 51 / 60%), transparent 40%);
   pointer-events: none;
 }
 .hero .says {
@@ -624,7 +624,7 @@ h2 {
 .large::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(9 13 23 / 82%), rgb(9 13 23 / 40%) 34%, transparent 58%);
+  background: linear-gradient(90deg, rgb(23 32 51 / 82%), rgb(23 32 51 / 40%) 34%, transparent 58%);
   content: '';
   pointer-events: none;
 }
@@ -985,7 +985,12 @@ h2 {
   .shade {
     background:
       var(--top),
-      linear-gradient(0deg, rgb(9 13 23 / 96%) 26%, rgb(9 13 23 / 70%) 54%, rgb(9 13 23 / 8%) 82%);
+      linear-gradient(
+        0deg,
+        rgb(23 32 51 / 96%) 26%,
+        rgb(23 32 51 / 70%) 54%,
+        rgb(23 32 51 / 8%) 82%
+      );
   }
   .hero :deep(button) {
     top: calc(var(--bar) + 8px);

@@ -447,7 +447,7 @@ dd {
   .whole .film-of::after {
     position: absolute;
     inset: 0;
-    background: linear-gradient(0deg, var(--ink) 0%, rgb(9 13 23 / 62%) 12%, transparent 30%);
+    background: linear-gradient(0deg, var(--ink) 0%, rgb(23 32 51 / 62%) 12%, transparent 30%);
     content: '';
   }
   /* As tall as the words, whatever their length. */

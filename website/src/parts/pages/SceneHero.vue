@@ -84,12 +84,12 @@ img {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgb(9 13 23 / 78%), rgb(9 13 23 / 56%) 70px, transparent 190px),
+    linear-gradient(180deg, rgb(23 32 51 / 78%), rgb(23 32 51 / 56%) 70px, transparent 190px),
     linear-gradient(
       0deg,
       var(--ink) 0%,
-      rgb(9 13 23 / 90%) 24%,
-      rgb(9 13 23 / 60%) 40%,
+      rgb(23 32 51 / 90%) 24%,
+      rgb(23 32 51 / 60%) 40%,
       transparent 66%
     );
   content: '';
@@ -166,7 +166,7 @@ dd {
   }
   .pic::after {
     background:
-      linear-gradient(180deg, rgb(9 13 23 / 72%), transparent 110px),
+      linear-gradient(180deg, rgb(23 32 51 / 72%), transparent 110px),
       linear-gradient(0deg, var(--ink) 0%, transparent 30%);
   }
   .says {

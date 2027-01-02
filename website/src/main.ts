@@ -1,3 +1,4 @@
+import { nextTick } from 'vue';
 import { createSite } from './app';
 import { langOf } from './i18n';
 import { nameToPath, pathToName } from './router';
@@ -11,9 +12,13 @@ let shown = false;
 
 router.afterEach((to) => {
   document.documentElement.lang = langOf(to.path);
-  // The page that was asked for has its title already; the others' titles are loaded when needed.
-  if (shown || __PRIVATE__)
-    void import('./head').then(({ titleOf }) => (document.title = titleOf(to.path)));
+  // The page that was asked for has its head already; the others' come when needed, once the page is drawn.
+  if (__PRIVATE__) void import('./head').then(({ titleOf }) => (document.title = titleOf(to.path)));
+  else if (shown)
+    void import('./head').then(async ({ applyHead }) => {
+      await nextTick();
+      if (router.currentRoute.value.path === to.path) applyHead(to.path);
+    });
   // The owner's copy is one page without addresses of its own: the place is kept after the #.
   if (__PRIVATE__) {
     const name = pathToName(to.path);

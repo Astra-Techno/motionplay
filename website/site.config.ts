@@ -14,10 +14,11 @@ export const site: SiteSettings = {
     /** Without https:// and slash, for example 'example.com'. */
     domain: 'movenwow.com',
     tagline: {
-      en: 'Interactive experiences, played by moving',
-      ta: 'உடல் அசைவால் இயங்கும் ஊடாடும் அனுபவங்கள்',
+      en: 'Every Move. A Wow Moment.',
+      ta: 'ஒவ்வோர் அசைவும் ஒரு வாவ் தருணம்.',
     },
-    colours: { accent: '#2563EB', accent2: '#38BDF8' },
+    /** Cornflower blue as dark as white words on it need, and buttercream. DESIGN_SYSTEM.md, Colour. */
+    colours: { accent: '#4666EB', accent2: '#FFE7A3' },
   },
   company: {
     /** Legal name for the terms and the foot of the page. Empty: the brand's name stands there. */
@@ -50,7 +51,15 @@ export const site: SiteSettings = {
   calculator: {},
   packages: {},
   /** The front page in search results. Empty: the words in src/content/meta/home.ts. */
-  seo: { title: { en: '', ta: '' }, about: { en: '', ta: '' }, google: '' },
+  seo: {
+    title: { en: '', ta: '' },
+    about: { en: '', ta: '' },
+    /** The codes from Google Search Console and Bing Webmaster Tools, once the owner has them. */
+    google: '',
+    bing: '',
+    /** 'block': robots.txt asks services that train AI models to stay away. Search is not touched. */
+    training: 'allow',
+  },
   /**
    * Clips of real players: files in `public/clips/`. Only people who agreed to be on the website;
    * for a child, a parent. Empty: recordings of the games themselves.

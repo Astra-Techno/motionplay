@@ -2,6 +2,8 @@
  * Films and pictures by name (CONTRACTS.md, 5). What is not there yet is answered with undefined,
  * and the page shows the game's cover or leaves the place out.
  */
+import { inLang, langOf } from './i18n';
+
 const films = import.meta.glob<string>('../media/*.mp4', {
   eager: true,
   import: 'default',
@@ -29,8 +31,29 @@ export function picture(name: string, wide = 2000): Picture | undefined {
   return small ? { src, small, set: `${small} 800w, ${src} ${wide}w` } : { src };
 }
 export const hasPicture = (name: string): boolean => picture(name) !== undefined;
-export const shareImage = (id?: string): string | undefined =>
-  (id && pictures[`../media/share-${id}.jpg`]) || pictures['../media/share.jpg'];
+const shares = import.meta.glob<string>('../media/share/*.jpg', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+});
+/**
+ * The picture that chats and social networks show for a page, 1200 x 630 with the name of the page on it, one for
+ * each language (tools/media/share.mjs makes them). A page without one gets its industry's, or the front page's.
+ */
+export function shareImage(path: string): string | undefined {
+  const lang = langOf(path);
+  const name =
+    inLang(path, 'en')
+      .replace(/^\/|\/$/g, '')
+      .replaceAll('/', '--') || 'home';
+  const [first, id] = name.split('--');
+  return (
+    shares[`../media/share/${name}-${lang}.jpg`] ??
+    (first === 'solutions' ? pictures[`../media/share-${id}.jpg`] : undefined) ??
+    shares[`../media/share/home-${lang}.jpg`] ??
+    pictures['../media/share.jpg']
+  );
+}
 
 /** Where a wide picture would lose its sides. */
 export const uprightScreen = '(max-width: 760px), (max-width: 900px) and (orientation: portrait)';

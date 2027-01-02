@@ -193,8 +193,8 @@ const around = [
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(0deg, rgb(9 13 23 / 92%), rgb(9 13 23 / 58%) 30%, transparent 62%),
-    linear-gradient(180deg, rgb(9 13 23 / 88%) var(--bar), transparent calc(var(--bar) * 2.4));
+    linear-gradient(0deg, rgb(23 32 51 / 92%), rgb(23 32 51 / 58%) 30%, transparent 62%),
+    linear-gradient(180deg, rgb(23 32 51 / 88%) var(--bar), transparent calc(var(--bar) * 2.4));
   pointer-events: none;
 }
 .says {

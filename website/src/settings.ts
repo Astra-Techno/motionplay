@@ -23,8 +23,18 @@ export interface SiteSettings {
   legalReviewed: boolean;
   hiddenCategories: string[];
   calculator: Money;
-  /** The front page in search results; empty: the website's own words. `google` proves the owner. */
-  seo: { title: Local<string>; about: Local<string>; google: string };
+  /**
+   * The front page in search results; empty: the website's own words. `google` and `bing` prove the owner.
+   * `training`: whether robots.txt lets services collect the site to train AI models. Being found by search
+   * and by AI answers does not depend on it (docs/website-discovery/CRAWLER_POLICY.md).
+   */
+  seo: {
+    title: Local<string>;
+    about: Local<string>;
+    google: string;
+    bing: string;
+    training: 'allow' | 'block';
+  };
   packages: Partial<Record<'station' | 'arena' | 'mega', Record<string, string>>>;
   clips: { file: string; poster: string; words: Local<string> }[];
   /** Only the running server says that accounts are open: a built page never does. */
@@ -87,6 +97,7 @@ export function safe(s: SiteSettings): SiteSettings {
     social,
     packages,
     currency: currencies.includes(s.currency) ? s.currency : 'INR',
+    seo: { ...s.seo, training: s.seo.training === 'block' ? 'block' : 'allow' },
     download: { ...s.download, url: link(s.download.url) ? s.download.url : '' },
   };
 }

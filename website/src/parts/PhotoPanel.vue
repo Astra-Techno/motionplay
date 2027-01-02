@@ -87,8 +87,8 @@ img {
   background: linear-gradient(
     0deg,
     var(--ink) 17%,
-    rgb(9 13 23 / 78%) 30%,
-    rgb(9 13 23 / 10%) 56%,
+    rgb(23 32 51 / 78%) 30%,
+    rgb(23 32 51 / 10%) 56%,
     transparent
   );
   content: '';

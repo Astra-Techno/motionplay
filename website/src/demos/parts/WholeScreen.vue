@@ -69,7 +69,7 @@ const closed = () => open && emit('leave', false);
   padding: 10px 18px 10px 14px;
   border: 1px solid rgb(255 255 255 / 34%);
   border-radius: var(--round);
-  background: rgb(9 13 23 / 82%);
+  background: rgb(23 32 51 / 82%);
   color: #fff;
   font: 600 16px/1.2 var(--body);
   cursor: pointer;

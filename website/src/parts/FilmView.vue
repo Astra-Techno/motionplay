@@ -151,7 +151,7 @@ button {
   padding: 11px;
   border: 0;
   border-radius: var(--round);
-  background: rgb(9 13 23 / 72%);
+  background: rgb(23 32 51 / 72%);
   color: #fff;
   cursor: pointer;
 }

@@ -13,16 +13,33 @@ AddType application/wasm .wasm
 AddType video/mp4 .mp4
 AddType text/javascript .js .mjs
 AddType application/vnd.android.package-archive .apk
+AddType image/x-icon .ico
+AddType text/vtt .vtt
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
-  # One address for each page: always with https. Off while trying it on localhost.
+  # One address for each page: https, without "www", without "index.html" and without double slashes, all in one step.
+  # The name to go to is written here (server/bin/package.mjs fills in the website's own), never taken from the
+  # request. The forwarded header can only keep a visitor where they are: behind a proxy that speaks https itself
+  # there would be a circle without it. Another name, such as localhost or a test address, is left alone.
+  RewriteCond %{HTTP_HOST} ^(www\.)?{{DOMAIN}}(:\d+)?$ [NC]
   RewriteCond %{HTTPS} !=on
   RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-  RewriteCond %{HTTP_HOST} !^(localhost|127\.)
   RewriteCond %{REQUEST_URI} !^/\.well-known/
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+  RewriteRule ^(?:(.*/)?index\.html|(.*))$ https://{{SITE}}/$1$2 [R=301,L,NE]
+  RewriteCond %{HTTP_HOST} ^www\.{{DOMAIN}}(:\d+)?$ [NC]
+  RewriteCond %{REQUEST_URI} !^/\.well-known/
+  RewriteRule ^(?:(.*/)?index\.html|(.*))$ https://{{SITE}}/$1$2 [R=301,L,NE]
+  RewriteCond %{THE_REQUEST} \s[^?\s]*/index\.html[?\s]
+  RewriteRule ^(.*/)?index\.html$ /$1 [R=301,L]
+  RewriteCond %{THE_REQUEST} ^(?:GET|HEAD)\s/{2,}([^?\s]*)
+  RewriteRule ^ /%1 [R=301,L,NE]
+
+  # English has no folder of its own, and the games are easier to guess than "experiences".
+  RewriteRule ^en(?:/(.*))?$ /$1 [R=301,L,NE]
+  RewriteRule ^(ta/)?games(?:/(.*))?$ /$1experiences/$2 [R=301,L,NE]
+  # {{MOVED}}
 
   RewriteCond %{HTTPS} =on [OR]
   RewriteCond %{HTTP:X-Forwarded-Proto} =https

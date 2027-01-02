@@ -10,7 +10,7 @@ export interface PictureWords {
   readonly address: string;
 }
 export const pictureSize = { width: 1080, height: 1350 } as const;
-const colours = { ink: '#090d17', white: '#ffffff', mute: '#94a3b8', line: '#2b3547' };
+const colours = { ink: '#172033', white: '#ffffff', mute: '#94a3b8', line: '#2b3547' };
 const fonts = `'Space Grotesk', 'Anek Tamil', 'Noto Sans Tamil', sans-serif`;
 
 async function pictureOf(url: string): Promise<HTMLImageElement> {

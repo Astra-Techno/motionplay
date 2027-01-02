@@ -5,9 +5,10 @@ import type { Metas } from '../../head';
 export const homeMeta: Local<Metas> = {
   en: {
     '/': {
-      title: 'Interactive experiences for schools, venues and businesses',
+      // The owner's words (plan, part 8).
+      title: 'Motion Gaming for TV, Kids & Families',
       about:
-        'Camera-powered games and learning played with body movement, without controllers. Solutions for schools, play areas, malls, events, companies and homes.',
+        'Play camera-powered motion games with your body instead of controllers. Discover active family gaming, interactive learning and entertainment with {brand}.',
     },
     '/solutions/': {
       title: 'Solutions for six industries',
@@ -47,9 +48,9 @@ export const homeMeta: Local<Metas> = {
   },
   ta: {
     '/': {
-      title: 'பள்ளிகள், பொழுதுபோக்கு மையங்கள், வணிகங்களுக்கான ஊடாடும் அனுபவங்கள்',
+      title: 'டிவியில் உடல் அசைவால் விளையாடும் விளையாட்டுகள்',
       about:
-        'கன்ட்ரோலர் இல்லாமல் உடல் அசைவால் இயங்கும் கேமரா விளையாட்டுகளும் கற்றலும். பள்ளிகள், விளையாட்டு மையங்கள், வணிக வளாகங்கள், நிகழ்ச்சிகள், நிறுவனங்கள், வீடுகளுக்கான தீர்வுகள்.',
+        'கன்ட்ரோலர் இல்லாமல், உடல் அசைவாலேயே இயங்கும் கேமரா விளையாட்டுகள். வீட்டில் குடும்பத்தோடு விளையாடவும், பள்ளியில் அசைந்து கற்கவும், நிகழ்ச்சிகளைக் கலகலப்பாக்கவும் {brand}.',
     },
     '/solutions/': {
       title: 'ஆறு துறைகளுக்கான தீர்வுகள்',

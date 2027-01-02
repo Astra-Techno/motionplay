@@ -235,20 +235,20 @@ const tells = computed(() => {
   inset: 0;
   background: linear-gradient(
     78deg,
-    rgb(9 13 23 / 92%) 8%,
-    rgb(9 13 23 / 62%) 36%,
-    rgb(9 13 23 / 0%) 68%
+    rgb(23 32 51 / 92%) 8%,
+    rgb(23 32 51 / 62%) 36%,
+    rgb(23 32 51 / 0%) 68%
   );
 }
 .shade::after {
   position: absolute;
   inset: auto 0 0;
   height: 150px;
-  background: rgb(9 13 23 / 86%);
+  background: rgb(23 32 51 / 86%);
   content: '';
 }
 .shade.opened {
-  background: rgb(9 13 23 / 86%);
+  background: rgb(23 32 51 / 86%);
 }
 .text {
   position: absolute;
@@ -351,7 +351,7 @@ svg {
     max-height: 62dvh;
   }
   .shade {
-    background: linear-gradient(rgb(9 13 23 / 20%) 24%, var(--ink) 56dvh);
+    background: linear-gradient(rgb(23 32 51 / 20%) 24%, var(--ink) 56dvh);
   }
   .text {
     bottom: 170px;

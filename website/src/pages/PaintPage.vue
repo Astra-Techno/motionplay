@@ -208,8 +208,8 @@ const poster = (name: string) => picture(name, 1280) ?? { src: coverUrl };
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(0deg, rgb(9 13 23 / 92%), rgb(9 13 23 / 58%) 26%, transparent 56%),
-    linear-gradient(180deg, rgb(9 13 23 / 88%) var(--bar), transparent calc(var(--bar) * 2.4));
+    linear-gradient(0deg, rgb(23 32 51 / 92%), rgb(23 32 51 / 58%) 26%, transparent 56%),
+    linear-gradient(180deg, rgb(23 32 51 / 88%) var(--bar), transparent calc(var(--bar) * 2.4));
   pointer-events: none;
 }
 .says {

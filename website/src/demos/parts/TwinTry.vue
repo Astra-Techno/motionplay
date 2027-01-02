@@ -201,7 +201,7 @@ canvas {
   inset: 0 auto -70% 0;
   z-index: -1;
   width: 100vw;
-  background: linear-gradient(rgb(9 13 23 / 84%), rgb(9 13 23 / 0%));
+  background: linear-gradient(rgb(23 32 51 / 84%), rgb(23 32 51 / 0%));
   content: '';
 }
 .says.end {
@@ -210,7 +210,7 @@ canvas {
 }
 .says.end::before {
   inset: -70% auto 0 0;
-  background: linear-gradient(rgb(9 13 23 / 0%), rgb(9 13 23 / 92%) 60%);
+  background: linear-gradient(rgb(23 32 51 / 0%), rgb(23 32 51 / 92%) 60%);
 }
 .big {
   font: 600 clamp(23px, 2.8vw, 42px) / 1.15 var(--head);
