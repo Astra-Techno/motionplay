@@ -5,14 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const log: string[] = [];
 let draw: () => void = () => undefined;
 let frameMs = 16;
+let level = 0;
 let pipeline: { samples?: number } | null = null;
 
 vi.mock('@babylonjs/core/Engines/engine', async () => {
   const { NullEngine } = await import('@babylonjs/core/Engines/nullEngine');
   class Engine extends NullEngine {
-    override setHardwareScalingLevel(level: number): void {
+    override setHardwareScalingLevel(at: number): void {
       log.push('size');
-      super.setHardwareScalingLevel(level);
+      level = at;
+      super.setHardwareScalingLevel(at);
     }
     override getDeltaTime(): number {
       return frameMs;
@@ -85,7 +87,7 @@ describe('the picture never blinks when the setting changes', () => {
     expect(s.getTier()).toBe('high'); // the games' own tables go on
     expect(pipeline?.samples).toBe(4);
     expect(shadows.mapSize).toBe(2048);
-    expect(s.engine.getHardwareScalingLevel()).toBe(1);
+    expect(level).toBe(1);
     frameMs = 50;
     for (let i = 0; i < 400; i++) draw();
     expect(s.isUltra()).toBe(false);
@@ -93,7 +95,7 @@ describe('the picture never blinks when the setting changes', () => {
     expect(s.hasSparePower()).toBe(true);
     expect(pipeline?.samples).toBe(1);
     expect(shadows.mapSize).toBe(1024);
-    expect(s.engine.getHardwareScalingLevel()).toBeCloseTo(1.6);
+    expect(level).toBeCloseTo(1.6);
     s.dispose();
   });
 
