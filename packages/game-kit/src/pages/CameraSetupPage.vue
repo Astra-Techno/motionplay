@@ -629,12 +629,13 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .alternative {
-  font-size: 1.25rem;
+  font-size: max(1.25rem, 2.6vmin);
   padding: 0.85rem 1.6rem;
   margin-block: 0.5rem;
 }
 .local-test {
   font: inherit;
+  font-size: var(--least);
   text-decoration: underline;
   background: none;
   border: 0;

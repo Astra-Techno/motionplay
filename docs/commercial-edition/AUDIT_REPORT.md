@@ -194,4 +194,5 @@ Found on the way and fixed, mostly where branches had been joined:
 - The goals of a player deleted in an account stayed on the device.
 - The account's pages had a language of their own beside the device's.
 - The camera's privacy sentence for players was written and never shown; it stands before every session now.
-- Two words on the menu (the switch for hands) were too small for a TV.
+- The switch for hands on the home screen had words too small for a TV, and a thin ring on a TV whose
+  page is scaled down; two lines beside the phone's code were too small as well.

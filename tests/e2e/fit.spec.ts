@@ -136,6 +136,17 @@ const SCREENS: readonly Screen[] = [
     },
   },
   {
+    name: 'camera choice in Tamil',
+    open: async (page) => {
+      await page.goto('/play/setup');
+      await page.evaluate(() =>
+        localStorage.setItem('motionplay.language.v1', JSON.stringify({ language: 'ta' })),
+      );
+      await page.goto('/play/setup?game=skybound&change=1');
+      await expect(page.getByTestId('card-webcam')).toContainText(/[\u0b80-\u0bff]/);
+    },
+  },
+  {
     name: 'phone camera page',
     open: async (page) => {
       await page.goto('/camera');

@@ -120,6 +120,18 @@ for (const size of [
       await good(page, 'camera choice');
     });
 
+    test('camera choice and the phone code, in Tamil', async ({ page }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem('motionplay.language.v1', JSON.stringify({ language: 'ta' })),
+      );
+      await page.goto('/play/setup?game=cricket&change=1');
+      await expect(page.getByTestId('card-webcam')).toContainText(/[\u0b80-\u0bff]/);
+      await good(page, 'camera choice');
+      await page.getByTestId('card-phone').click();
+      await expect(page.getByTestId('phone-pairing')).toHaveAttribute('data-status', 'waiting');
+      await good(page, 'phone code');
+    });
+
     for (const game of ['cricket', 'wall-volley', 'brain-jump', 'dance-twin', 'skybound'])
       test(`${game}: title, menu, pause`, async ({ page }) => {
         test.setTimeout(240_000);
