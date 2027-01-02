@@ -55,6 +55,11 @@ export interface GameInfo {
    */
   readonly handMenu?: boolean;
   /**
+   * False: arms crossed in front of the chest and held do not open the pause menu in this game,
+   * because its players may stand like that on purpose (see docs/commercial-edition/GESTURE_NAVIGATION.md).
+   */
+  readonly pauseSign?: boolean;
+  /**
    * The game makes its whole picture itself, with GLSL programs: it runs on WebGL2 everywhere, and
    * the kit adds no bloom, glow or colour pass on top. The same colours on every tier.
    */

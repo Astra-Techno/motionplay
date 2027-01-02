@@ -6,7 +6,7 @@ const words = LINK_WORDS.anotherPhone;
 </script>
 
 <template>
-  <section class="join-ask" data-testid="join-ask" role="status">
+  <section class="join-ask" data-hands="off" data-testid="join-ask" role="status">
     <p>{{ words.en }}</p>
     <p class="tamil" lang="ta">{{ words.ta }}</p>
     <div class="join-buttons">

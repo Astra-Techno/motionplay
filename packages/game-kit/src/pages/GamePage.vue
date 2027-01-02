@@ -107,6 +107,10 @@ import {
 import { playStyle } from '../player/style';
 import { playerWords, type PlayerLine } from '../player/words';
 import '../player/player.css';
+import '../hands/game.css';
+import { handsGame, pressedByHand, usedCamera, type HandsGame } from '../hands/live';
+import { handsSettings } from '../hands/settings';
+import { handsWords } from '../hands/words';
 import { createSounds } from '../game/sounds';
 import type { Game, GameDefinition, PanelRow } from '../game/types';
 
@@ -652,6 +656,45 @@ function menuDone(): void {
   menuPaused.value = false;
   sounds.setHeld(held.value);
 }
+
+// ---- Worked with a hand in the air (hands/HandsLayer.vue draws the cursor and presses).
+/** Hands may choose on this game's screens between rounds: the buttons there are large. */
+const handsOn = computed(
+  () => handsSettings.on && source !== null && source !== 'keyboard' && !entry.handMenu,
+);
+/** In a hall and in a studio a visitor has no pause: it would stop the clock they pay for. */
+const pauseSign = entry.pauseSign !== false && !show.on;
+/** A hand, or the arms crossed, opened the menu: it fills the screen with large buttons. */
+const board = ref(false);
+watch(controlsOpen, (open) => void (open || (board.value = false)));
+watch(
+  () => round.value.phase,
+  (phase) => {
+    // A raised hand started the round over the open menu.
+    if (board.value && phase === 'countdown') controlsOpen.value = false;
+  },
+);
+/** What ends a running round is held twice. */
+const ends = computed(() => (inRound.value ? 'confirm' : undefined));
+const BOARD_GAMES = 4;
+const otherGames = computed(() =>
+  show.on ? [] : games.filter((g) => g.id !== entry.id).slice(0, BOARD_GAMES),
+);
+const hands: HandsGame = {
+  body: () => bodyState(),
+  sure: () => !playerInDoubt(bodyState()),
+  playerId: () => playerId,
+  arm: () => calibration.value?.report.items.arms.value ?? null,
+  phase: () => round.value.phase,
+  stopped: () => (held.value && !venue) || !built.value,
+  ownHands: entry.handMenu === true,
+  pauseSign,
+  pause(): void {
+    if (round.value.phase !== 'playing') return;
+    board.value = true;
+    controlsOpen.value = true;
+  },
+};
 /** From the menu, the pause card or the organiser's screen, without a raised hand. */
 function goOn(): void {
   const open = menuPaused.value;
@@ -912,6 +955,7 @@ async function startCamera(): Promise<void> {
     if (disposed || camera !== c) return;
     attachVideo(c);
     cameraState.value = 'running';
+    usedCamera.value = source;
     gameNotes.camera(entry.id, controls(), performance.now() - askedAt, null);
   } catch (err) {
     if (disposed || camera !== c) return;
@@ -1350,6 +1394,7 @@ watch(
   { flush: 'post' },
 );
 function toggleMenu(e: MouseEvent): void {
+  board.value = pressedByHand();
   controlsOpen.value = !controlsOpen.value;
   if (e.detail > 0) (e.currentTarget as HTMLElement).blur();
 }
@@ -1393,6 +1438,7 @@ onMounted(async () => {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   document.addEventListener('visibilitychange', onHidden);
+  if (source !== 'keyboard') handsGame.value = hands;
   watchPhoneLink();
   watchApp();
   stopTest = test.listen(inApp && source === 'webcam' ? getNativeLink() : null);
@@ -1472,6 +1518,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   disposed = true;
+  if (handsGame.value === hands) handsGame.value = null;
   runtime?.leave();
   venue?.dispose();
   gameNotes.left(entry.id, score.value);
@@ -1508,7 +1555,7 @@ onBeforeUnmount(() => {
     data-testid="playground"
     :data-game="entry.id"
     :data-session="round.phase"
-    :class="{ 'in-show': show.on, 'in-studio': venue !== null }"
+    :class="{ 'in-show': show.on, 'in-studio': venue !== null, 'hands-on': handsOn }"
     :lang="language"
     :data-source="source ?? 'none'"
     :data-phone="source === 'phone' ? (phoneLive ? 'live' : 'down') : undefined"
@@ -1572,8 +1619,13 @@ onBeforeUnmount(() => {
     <div
       ref="hud"
       class="hud"
-      :class="{ collapsed: compactHud && !controlsOpen, early: state === 'loading' && !keyboard }"
+      :class="{
+        collapsed: compactHud && !controlsOpen,
+        early: state === 'loading' && !keyboard,
+        board: board && controlsOpen,
+      }"
     >
+      <h2 v-if="board" class="board-title">{{ inRound ? t('round.paused') : entry.title }}</h2>
       <button
         v-if="menuPaused && !held"
         class="small-button go-on"
@@ -1585,16 +1637,18 @@ onBeforeUnmount(() => {
       </button>
       <template v-if="venue">
         <button
-          class="small-button stop"
+          class="small-button stop not-on-board"
           type="button"
+          data-hands="off"
           data-testid="show-hold"
           @click="hudDo(venue.pause)"
         >
           {{ t('menu.pauseAll') }}
         </button>
         <button
-          class="small-button stop"
+          class="small-button stop not-on-board"
           type="button"
+          data-hands="off"
           data-testid="studio-stop"
           @click="hudDo(venue.emergency)"
         >
@@ -1611,13 +1665,20 @@ onBeforeUnmount(() => {
         </button>
       </template>
       <template v-else-if="show.on">
-        <button class="small-button stop" type="button" data-testid="show-hold" @click="hold(true)">
+        <button
+          class="small-button stop not-on-board"
+          type="button"
+          data-hands="off"
+          data-testid="show-hold"
+          @click="hold(true)"
+        >
           {{ t('menu.pauseAll') }}
         </button>
         <button
           v-if="!visitorsOnly"
-          class="small-button"
+          class="small-button not-on-board"
           type="button"
+          data-hands="off"
           data-testid="show-next-visitor"
           @click="nextVisitor"
         >
@@ -1625,23 +1686,35 @@ onBeforeUnmount(() => {
         </button>
         <button
           v-if="turn !== entry.id && !visitorsOnly"
-          class="small-button"
+          class="small-button not-on-board"
           type="button"
+          data-hands="off"
           data-testid="show-next-game"
           @click="nextInShow"
         >
           {{ t('menu.nextGame') }}
         </button>
-        <RouterLink v-if="!visitorsOnly" class="small-button" to="/exhibition">{{
-          t('menu.exhibition')
-        }}</RouterLink>
+        <RouterLink
+          v-if="!visitorsOnly"
+          class="small-button not-on-board"
+          data-hands="off"
+          to="/exhibition"
+          >{{ t('menu.exhibition') }}</RouterLink
+        >
       </template>
-      <RouterLink v-if="!visitorsOnly" class="small-button" to="/" data-testid="back-button">{{
-        t('menu.home')
-      }}</RouterLink>
       <RouterLink
         v-if="!visitorsOnly"
         class="small-button"
+        :class="{ 'not-on-board': show.on }"
+        to="/"
+        data-testid="back-button"
+        :data-hands="show.on ? 'off' : ends"
+        >{{ t('menu.home') }}</RouterLink
+      >
+      <RouterLink
+        v-if="!visitorsOnly"
+        class="small-button not-on-board"
+        data-hands="off"
         :to="inApp ? '/settings#camera' : setupRoute(entry.id, true)"
         data-testid="change-camera"
         >{{
@@ -1656,12 +1729,19 @@ onBeforeUnmount(() => {
       >
       <RouterLink
         v-if="studioSettings.on || visitorsOnly"
-        class="small-button"
+        class="small-button not-on-board"
+        data-hands="off"
         :to="{ name: 'desk', query: { back: route.fullPath } }"
         data-testid="staff-link"
         >{{ t('menu.staff') }}</RouterLink
       >
-      <button class="small-button" type="button" data-testid="recentre" @click="recentre">
+      <button
+        class="small-button"
+        type="button"
+        data-testid="recentre"
+        :data-hands="ends"
+        @click="recentre"
+      >
         {{ t('menu.again') }}
       </button>
       <button
@@ -1694,8 +1774,9 @@ onBeforeUnmount(() => {
       </button>
       <button
         v-if="!keyboard"
-        class="small-button"
+        class="small-button not-on-board"
         type="button"
+        data-hands="off"
         data-testid="tracking-test-button"
         :aria-pressed="trackingTestShown"
         @click="showTrackingTest(!trackingTestShown)"
@@ -1712,6 +1793,21 @@ onBeforeUnmount(() => {
       >
         {{ inWords(warmUp ? warmUpButton.stop : warmUpButton.start) }}
       </button>
+      <div v-if="board && otherGames.length" class="other-games" data-testid="board-games">
+        <span>{{ inWords(handsWords.games) }}</span>
+        <button
+          v-for="g in otherGames"
+          :key="g.id"
+          type="button"
+          :aria-label="g.title"
+          :data-testid="`board-${g.id}`"
+          :data-hands="ends"
+          @click="openGame(g.id)"
+        >
+          <img v-if="g.coverSmall ?? g.cover" :src="g.coverSmall ?? g.cover" alt="" />
+          <strong>{{ g.title }}</strong>
+        </button>
+      </div>
       <span v-if="recording" class="recording" data-testid="recording">Test is being recorded</span>
     </div>
     <DiagnosticsPanel
@@ -1759,9 +1855,12 @@ onBeforeUnmount(() => {
       data-testid="round"
       role="status"
     >
-      <p v-if="round.phase === 'countdown'" class="round-count" data-testid="round-count">
-        {{ round.count }}
-      </p>
+      <template v-if="round.phase === 'countdown'">
+        <p class="round-count" data-testid="round-count">{{ round.count }}</p>
+        <p v-if="handsOn && pauseSign" class="round-tip" data-testid="pause-tip">
+          {{ inWords(handsWords.crossHint) }}
+        </p>
+      </template>
       <template v-else>
         <h1>{{ round.phase === 'ready' ? entry.title : prompt.title }}</h1>
         <p v-if="round.phase === 'ready'" class="round-how">{{ entry.description }}</p>
