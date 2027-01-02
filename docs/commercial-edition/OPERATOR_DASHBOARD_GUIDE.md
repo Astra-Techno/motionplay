@@ -6,7 +6,7 @@ Nothing here has been tried on a real TV box, tablet or phone yet. It was tested
 
 ## The first time
 
-1. Open the desk: Exhibition, then "Studio desk", or Settings, then "Studio desk".
+1. Open the desk: Settings, page **General**, line "Exhibition", then **Studio desk**.
 2. Choose the owner's PIN: 4 to 8 digits, twice. PINs like 1234, 0000 or 2468 are refused. Write it down somewhere safe.
 3. Go to **Settings**. Write the price of each package you sell. The app has no prices of its own: a package without a price can't be sold. Free demonstrations work at once.
 4. Write the name of the studio, the name of the station, and the letters in front of its receipts (S1, S2, and so on). With more than one station, each needs its own letters. They are fixed after the first receipt.
@@ -42,7 +42,7 @@ Only real play uses paid time. While the camera does not see the player, in a me
 
 - **Queue**: add with a made-up name or none, move, remove, start. Names are suggested, so nobody has to give a real one.
 - **Numbers** (owner): sessions, play time, games, rounds played to the end, trouble, busiest hours, takings by package and station. "Came again" counts only players who agreed to a visit code.
-- **Checks**: where the record is kept, whether it is whole, who did what on a day, the tables for Excel, and the copies.
+- **Checks**: where the record is kept, how much room is left, whether it is whole, who did what on a day, the tables for Excel, and the copies. **Save the game's numbers** writes down how well the last game ran (speed, delay, interruptions): for whoever looks after the app, after a problem.
 
 ## Owner and operator
 
@@ -71,7 +71,7 @@ Settings stay with the owner always: who may change them could give themselves e
 
 Under Checks, choose a day or a month and press **Save a copy**. On the owner's computer press **Add another station's copy**. The money, sessions and rounds are then shown together, with the takings of each station. The same file twice, or two that overlap, count once. Names of players are never in a copy.
 
-Save a copy every week, and one each month that stays somewhere else. In a browser, clearing the browser's data deletes the record. On Android the files go to Download/MotionPlay (a new version of the app is needed for this).
+Save a copy every week, and one each month that stays somewhere else. Old months are packed together by the app itself, after a session, and stay readable here: nothing has to be done for it. When the room for the record is 70 % full, every page of the desk says so. Then save a copy of every month and ask for help; nobody has to hurry, because that is meant to come long before the end. In a browser, clearing the browser's data deletes the record. On Android the files go to the folder Download/MotionPlay. From a TV box they have to be taken with a USB stick and a file manager, so the owner's tablet or computer is the easier place for copies.
 
 Nothing is sent over the internet. For a later server there is only the shape of it in the code (`DeskSync` in `venue/transfer.ts`).
 

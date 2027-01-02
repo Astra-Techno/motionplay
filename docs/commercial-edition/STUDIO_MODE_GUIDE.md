@@ -16,7 +16,7 @@ For somebody on their first day. What the players see, what you do, and what to 
 
 - Free the floor: 2 metres on every side of the player. No table, cable, rug or wet spot. A line on the floor behind which watchers stand.
 - Light from the front or above, no window behind the player.
-- Switch on the TV, then the camera phone. Open a game once and stand on the spot yourself: wait for "Ready to play!", raise a hand, play half a minute.
+- Switch on the TV, then the camera phone. The TV and the phone have the **same** app, the commercial one. Open a game once and stand on the spot yourself: wait for "Ready to play!", raise a hand, play half a minute.
 - Listen whether the sound fits the room, and look at the clock of the device: "today" and "this week" go by it.
 
 ## What the strip at the bottom says
@@ -62,15 +62,15 @@ For somebody on their first day. What the players see, what you do, and what to 
 
 - Each game has a list for every way of playing and every level, for today and for this week (from Monday). Only aliases, never a name you were not given.
 - Practice, a round that was broken off, free demonstrations and painting are on no list. Rounds made easier have a list of their own.
-- "Forget all players" on the settings page empties them.
+- "Saved players" (Settings, **Players**) empties them together with everything of the family that plays at home; at the desk, Settings, **Privacy**, **Delete all names now** takes only the names away.
 
 ## How much Moti talks
 
-Much, normal, little or off. It counts for the lines every game says through the shared voice. Warnings, the last two minutes, the last round and the thank-you are always said. Nothing has been recorded: the device's own voice speaks, and where it has none the words are only shown.
+Much, normal, little, or only what must be. It counts for the lines every game says through the shared voice. Warnings, the last two minutes, the last round and the thank-you are always said. Nothing has been recorded: the device's own voice speaks, and where it has none the words are only shown.
 
 ## Settings that belong to this part
 
-On the Exhibition page, once studio mode is on:
+On the Exhibition page, once studio mode is on. The first two stand at the desk too:
 
 | Setting | What it does | At first |
 | --- | --- | --- |
@@ -78,7 +78,19 @@ On the Exhibition page, once studio mode is on:
 | Prices on the big screen | Beside the names of the packages | off |
 | Next game after | How long an empty game is shown. In a studio at least 66 seconds, one whole turn of the slides | 45 s |
 
-How much Moti talks is on the Settings page. Everything else, such as the games offered, packages, queue and leaderboard, is set at the desk.
+How much Moti talks stands at the desk and in the app's Settings, on the page **Moti**. Everything else, such as the games offered, packages, queue, score lists and "Challenge of the day on the screen", is set at the desk, Settings.
+
+## The app's own settings
+
+Settings has three pages. With a PIN set, visitors never get there.
+
+| Page | What is on it |
+| --- | --- |
+| **General** | Camera and phone, picture, sound, language, exhibition and studio desk, licence (only in an app that knows licences), app version and update |
+| **Moti** | His voice, how much he talks, his words on the screen, goals and challenges |
+| **Players** | Camera tracking, standing or seated, **Choose with a hand**, test numbers, saved players |
+
+**What belongs to home and is off here.** Players with a name and an age, their goals, and the cursor for hands on the menu are made for a family. While a studio or an exhibition is on, they are neither shown nor used, and nothing of a visitor is counted for them. Between rounds of a game a visitor may choose with a hand, as with the remote; crossed arms pause nothing, because a visitor could stop the clock with it.
 
 ## For developers
 

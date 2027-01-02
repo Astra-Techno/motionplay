@@ -37,6 +37,20 @@ them for one licence):
 `analytics_export` also works after the end: what was recorded belongs to the studio. This table is a
 first proposal; what each kind is sold with is yours to decide.
 
+**What the app really closes today** (2 January 2027):
+
+| In the licence | In the app |
+| --- | --- |
+| Its end, after the days of grace | No new paid session (`venue/rules.ts`) |
+| `--games` | The studio's menu leaves the other games out (`pages/offered.ts`) |
+| `operator_console` | No phone is let in (`venue/deskLinks.ts`) |
+| Every other feature, and `--stations` | **Written on the licence page, and closes nothing yet.** A school licence can still write receipts, for example |
+
+Whoever wants to sell a feature apart has to ask for it in the program first: `can('billing')` where a
+bill begins, `mayStartPaid(game)` where a paid session begins. Both are there, and nobody calls them yet
+for this. Until then the difference stands in the contract, not in the app. In the demo days everything
+is open, so a demo shows more than a small licence is meant to hold: say so to the customer.
+
 ## 1. Make the key (once)
 
 On your own computer, with Node 22 and this repository. The key must be **outside** the repository,
@@ -70,7 +84,7 @@ so **give a customer's device its licence before or soon after that update.**
 
 ## 3. Make a licence
 
-The customer opens **Settings → Licence** on the TV and sends you the device code (16 letters, or a
+The customer opens **Settings → General → Licence → Look** on the TV and sends you the device code (16 letters, or a
 photo of the code beside it). Two of the letters are check letters, so a wrong one is found:
 
 ```sh
@@ -98,7 +112,7 @@ customers' names. Keep it with the key, and never in the repository.
 | `--features a,b` | instead of what the kind has |
 | `--out FILE`, `--qr FILE.svg` | the text as a file; a QR code when it is short enough |
 
-On the device: **Settings → Licence → Enter a licence**. A TV has no camera for a code, so paste the
+On the device: **Settings → General → Licence → Look**, then "Enter a licence". A TV has no camera for a code, so paste the
 line (the phone apps that work as a remote have a keyboard that can paste), or choose a text file.
 "Scan a code" shows only in a browser that can read codes.
 
@@ -199,7 +213,7 @@ On a box whose Keystore fails, the app keeps the device's key in its own folder 
 What this does not stop: somebody who takes the app apart and builds one without the check. Taking the
 app off the device and putting it on again makes a new code and a new demo.
 
-In the page's code: `licence()` (reactive), `can('billing')`, `mayStartPaid('cricket')`, and
+In the page's code there are `licence()` (reactive), `can('billing')`, `mayStartPaid('cricket')`, and
 `commercialFact()` for the accounts' access decision (`{licensed, until, games}`; in a version without
 keys it says "not licensed", because not asking is not giving a right). Ask when something begins,
 never while it runs.

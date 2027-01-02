@@ -1,18 +1,20 @@
 # Deployment guide: signing and giving out the Commercial Edition
 
-How the sold Android app is built, signed and updated. **All of it is prepared and switched off.**
-Nothing here has run on GitHub or on a device yet; the parts that are tested are named at the end.
+How the sold Android app is built, signed and updated. **The sold app is prepared and
+switched off.** What runs today is the test app: GitHub builds it on every push to the commercial branch.
+Nothing of it has been seen on a device yet; the parts that are tested are named at the end.
 
 ## What exists
 
 | App | Id | Signed with | For |
 | --- | --- | --- | --- |
-| MoveNWow (free) | `com.astratechno.motionplay.debug` | the public test key | everybody, `android-latest` |
+| MoveNWow (free) | `com.astratechno.motionplay.debug` | the public test key | everybody: from our own website, `movenwow.com/app`, and its updates too. `android-latest` holds the same file for older apps |
 | MoveNWow Commercial (test) | `com.astratechno.motionplay.commercial.debug` | the public test key | trying it, `android-commercial-test` |
 | MoveNWow Commercial | `com.astratechno.motionplay.commercial` | **your own key** | customers |
 
 The test app is built by `.github/workflows/commercial.yml` on every push to
-`feature/commercial-edition-v1-fp7utw`. Never give it to a customer: anybody can sign an app with the
+`feature/commercial-edition-v1-fp7utw`. It finds no updates by itself and has no licence keys: it asks
+for no licence and limits nothing. Never give it to a customer: anybody can sign an app with the
 test key, and it can be opened with a debugger. Each of the three has its own data on the device;
 nothing moves from the test app to the sold one.
 
@@ -119,9 +121,13 @@ Without a key, a time or `-Pcommercial` the build stops and says what is missing
   number from the news and the same signing key as the running app.
 - Then Android's own installer asks the person, as always.
 
-If the repository becomes private one day, the download addresses stop working for devices. Move the
-files to your own hosting before that: `Updater.PAGES`, `UpdateInfo.trusted` and the address in the
-workflow are the places to change.
+**Where devices look** is fixed when the app is built: the pages `android-commercial-stable` and
+`-beta` on GitHub. `-PcommercialPages=https://your.site/folder/app-` puts them on a server of your own: a
+device then asks `https://your.site/folder/app-stable/` for `update.json`, its signature and the file, and
+takes them from that host only. So decide before the first sale: **if the repository becomes private one
+day, the addresses on GitHub stop working for every app that was sold with them.** Two things have to be
+changed for it, and are not yet: `commercial-release.yml` does not pass that property on, and it puts the
+files and the address in the news on GitHub, not on your server.
 
 ## The build for an app store
 
@@ -138,6 +144,8 @@ change after the first sale: for Android another id is another app.
 
 ## Tested, and not
 
+- Tested on GitHub: the test app and the store build are made there, its Java tests run, and a release
+  without a key is stopped.
 - Tested on a computer: the news and signature checks (`UpdateNewsTest`, `signUpdate.test.ts`, one
   file signed by the script and read by the app's own code), the rules that stop a release without a
   key, the publishing steps of the test app with a pretended GitHub.

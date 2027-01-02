@@ -48,6 +48,8 @@ Nothing is ever changed or deleted. Each correction is a new line with the name 
 2. Clear what is still waiting.
 3. Checks: save the payments table, and a copy of the day.
 
+Older months stay readable: choose the month under Money. Money can be given back for an old payment too; it then counts on the day it is given back.
+
 "Kept" is what came in minus what was given back, on the day it happened: a refund today for yesterday's session is in today's numbers.
 
 In the payments table each line is a payment of the chosen time, with what was given back on it until now. So its sum can differ from "Kept" when a refund was made on another day.
