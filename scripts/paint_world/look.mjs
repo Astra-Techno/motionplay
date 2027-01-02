@@ -25,13 +25,19 @@ async function studio(settings = {}, gfx = 'full') {
     c.take();
     /** Both hands along ways in -1..1; a null way keeps that hand down. */
     window.__draw = async (n, left, right) => {
-      const from = c.now;
-      for (let i = 0; i < n; i++) {
-        const t = (c.now - from) / 1000;
+      const show = (t) =>
         player.show(
           left ? player.reach('left', ...left(t)) : null,
           right ? player.reach('right', ...right(t)) : null,
         );
+      for (let i = 0; i < n; i++) {
+        // The test camera is slower than this clock, so the kit waits for it now and then.
+        while (document.querySelector('[data-session]')?.dataset.session !== 'playing') {
+          show((i * 40) / 1000);
+          c.step(40);
+          await c.wait(20);
+        }
+        show((i * 40) / 1000);
         c.step(40);
         if (i % 3 === 0) await c.breathe();
       }
