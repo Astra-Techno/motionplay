@@ -18,7 +18,8 @@ import { accountsShown, lookForAccounts } from '../account/door';
 import { exhibition } from '../exhibition/store';
 import { askUpdate, useUpdate } from '../update/store';
 import { updateNotice } from '../update/words';
-import logo from '../../assets/brand/logo.svg';
+// A picture, not the drawing: lighter for the graphics of phones and TVs.
+import logo from '../../assets/brand/logo.webp';
 
 /** Loaded only where there are accounts. */
 const HomeAccount = defineAsyncComponent(() => import('../account/HomeAccount.vue'));
