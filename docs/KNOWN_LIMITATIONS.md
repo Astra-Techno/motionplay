@@ -1,5 +1,7 @@
 # Known limitations
 
+For the free app. What studios, schools and events have to know stands in the [Commercial Edition's own list](commercial-edition/KNOWN_LIMITATIONS.md).
+
 ## Not confirmed on real devices
 
 Everything new on this branch was checked by automatic tests, with drawn or simulated players, and in a browser on a computer without a graphics card. Not confirmed on a phone, tablet or TV: speed, delay, heat, dim rooms, finding the TV again, the TV remote, Moti's voice, recording a clip inside the Android app, and a long day in exhibition mode. See [`DEVICE_TESTING_CHECKLIST.md`](DEVICE_TESTING_CHECKLIST.md).
@@ -39,7 +41,7 @@ Everything new on this branch was checked by automatic tests, with drawn or simu
 - A group's time counts only while they really play, and stays the same over several games, a new camera and a restart (up to 10 minutes). It never cuts a round: when it is used up the running round goes on to its end, its result stands for 6 seconds, then the next group is asked in. Only a round without an end of its own (Brain Jump, Skybound Full and Practice) is ended, 3 minutes later and never in the middle of a jump. A group that stands there for 90 seconds without playing makes room too.
 - After a restart the show comes back by itself after 8 seconds on the home screen; any key or touch stops that and makes the wait 45 seconds (3 minutes on other pages, never on the camera choice). In a browser this needs the webcam: a phone has to be paired again by hand.
 - A game that cannot start makes room for the next one after 10 seconds, one that never finishes loading after 90.
-- There is no PIN: a visitor who opens the menu can reach the home screen and the settings.
+- Without a PIN a visitor who opens the menu can reach the home screen and the settings. The studio desk has PINs: see [the desk's guide](commercial-edition/OPERATOR_DASHBOARD_GUIDE.md).
 - The strip's best scores and the games' own boards are still kept apart and begin their day differently (midnight, or 12 hours without a round). "Clear the numbers" and "Forget all players" clear all of them.
 
 ## Language

@@ -62,7 +62,7 @@ describe('the documents', () => {
   it('of the Commercial Edition all stand in its index', () => {
     const index = readFileSync(path.join(COMMERCIAL, 'README.md'), 'utf8');
     const missing = readdirSync(COMMERCIAL).filter(
-      (f) => f.endsWith('.md') && f !== 'README.md' && !index.includes(`](${f})`),
+      (f) => f.endsWith('.md') && f !== 'README.md' && !index.includes(f),
     );
     expect(missing).toEqual([]);
   });

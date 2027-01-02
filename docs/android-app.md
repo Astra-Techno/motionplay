@@ -54,7 +54,7 @@ The boxing branch does the same with `./gradlew -PringRivals`: **Ring Rivals (te
 | --- | --- |
 | none | The free app, as above |
 | `-Plearning`, `-PringRivals`, `-PpaintWorld` | The learning, boxing and painting test apps |
-| `-Pcommercial` | The Commercial Edition: id `com.astratechno.motionplay.commercial` (`.debug` for the test build), name **MotionPlay Commercial (test)**, blue icon. Its phone link takes only phones that scanned the TV's code, so **both devices need this app**. Every build has a higher version number (minutes since 2026) |
+| `-Pcommercial` | The Commercial Edition: id `com.astratechno.motionplay.commercial` (`.debug` for the test build), name **MoveNWow Commercial (test)**, blue icon. Its phone link takes only phones that scanned the TV's code, so **both devices need this app**. Every build has a higher version number (minutes since 2026) |
 | `-Pcommercial … assembleRelease` | The one to sell, signed with the owner's own key; stops with the reason when something is missing. See `docs/commercial-edition/DEPLOYMENT_GUIDE.md` |
 | `-Pstore` (with any of them) | For app stores: no Update button, no permission to install apps |
 

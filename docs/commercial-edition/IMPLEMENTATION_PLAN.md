@@ -34,5 +34,5 @@ Separate working copies, each with its own files, joined on the commercial branc
 - **Pause instead of guessing.** A player is taken back without a button only when position or size and shirt colour agree. No face is looked at and no picture is kept.
 - **Money and time are kept outside the page's small storage:** in the app in a database, in a browser in IndexedDB, as a list that is only added to.
 - **No new packages** without the owner's yes.
-- **Its own test app.** `MotionPlay Commercial (test)` has its own app id and its own release page (`android-commercial-test`) and installs beside MoveNWow. No other release is touched.
+- **Its own test app.** `MoveNWow Commercial (test)` has its own app id and its own release page (`android-commercial-test`) and installs beside MoveNWow. No other release is touched.
 - **Keys are the owner's.** The app signing key, the update signing key and the licence signing key are made by the owner and never enter the repository.
