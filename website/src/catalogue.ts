@@ -15,6 +15,8 @@ export interface Game {
   readonly group: GroupId;
   /** In the app that everybody can download, or still to come: then no page may call it available. */
   readonly status: 'released' | 'planned';
+  /** The month in which it came into the app for everybody (PROGRESS.md). */
+  readonly since: '2026-12' | '2027-01';
   /** What is known from real devices. `owner`: an earlier version, by the owner, on a real TV and phone. */
   readonly tried: 'owner' | 'computer';
   /** For schema.org, in English. */
@@ -42,6 +44,7 @@ export const games = [
     path: at('skybound'),
     group: 'adventure',
     status: 'released',
+    since: '2026-12',
     tried: 'owner',
     genre: ['Adventure', 'Endless runner'],
     screen: ['en'],
@@ -57,6 +60,7 @@ export const games = [
     path: at('cricket'),
     group: 'sports',
     status: 'released',
+    since: '2026-12',
     tried: 'owner',
     genre: ['Sports', 'Cricket'],
     screen: ['en'],
@@ -72,6 +76,7 @@ export const games = [
     path: at('wall-volley'),
     group: 'sports',
     status: 'released',
+    since: '2026-12',
     tried: 'owner',
     genre: ['Sports', 'Volleyball'],
     screen: ['en'],
@@ -87,6 +92,7 @@ export const games = [
     path: at('ring-rivals'),
     group: 'sports',
     status: 'released',
+    since: '2027-01',
     tried: 'computer',
     genre: ['Sports', 'Boxing'],
     screen: ['en'],
@@ -102,6 +108,7 @@ export const games = [
     path: at('motion-warriors'),
     group: 'adventure',
     status: 'released',
+    since: '2027-01',
     tried: 'computer',
     genre: ['Action', 'Fighting'],
     screen: both,
@@ -117,6 +124,7 @@ export const games = [
     path: at('brain-jump'),
     group: 'learning',
     status: 'released',
+    since: '2026-12',
     tried: 'computer',
     genre: ['Educational', 'Quiz'],
     screen: both,
@@ -133,6 +141,7 @@ export const games = [
     path: at('dance-twin'),
     group: 'entertainment',
     status: 'released',
+    since: '2026-12',
     tried: 'computer',
     genre: ['Dance', 'Music'],
     screen: ['en'],
@@ -148,6 +157,7 @@ export const games = [
     path: at('paint-your-world'),
     group: 'art',
     status: 'released',
+    since: '2027-01',
     tried: 'computer',
     genre: ['Art', 'Creative'],
     screen: both,

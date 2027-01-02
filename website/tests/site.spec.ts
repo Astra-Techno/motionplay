@@ -312,11 +312,17 @@ test('the download shows the version of the newest app, and works without one', 
   await expect(page.getByTestId('app-version')).toContainText('45 MB');
   await expect(button).toHaveAttribute('href', 'https://movenwow.com/movenwow.apk');
   await expect(page.locator('.get')).toContainText('movenwow.com/app');
+  // The structured data names it as well, which no finished page does.
+  const data = page.locator('script[type="application/ld+json"]');
+  await expect.poll(() => data.textContent()).toContain('"softwareVersion":"1.10"');
   await page.goto('/ta/');
   await page.getByTestId('home-app').scrollIntoViewIfNeeded();
   await expect(page.locator('.free.app')).toContainText('1.10');
   await page.getByTestId('home-app').click();
   await expect(page.getByTestId('app-version')).toContainText('பதிப்பு 1.10');
+  // Also after a way within the site, where the head of the page is made anew.
+  await expect.poll(() => data.textContent()).toContain('"softwareVersion":"1.10"');
+  await expect(data).toHaveCount(1);
 
   for (const answer of [
     { json: { build: null, size: null, version: null } },

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The Android app: what it is and is not, what it needs, how it gets onto a phone and a TV. */
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { download } from '../content/download';
 import { madeOn, megabytes, useAppVersion } from '../lib/appVersion';
@@ -27,6 +27,27 @@ const facts = computed(() =>
     [t.value.get.short, settings.download.url === app.url ? app.short : ''],
   ].filter(([, text]) => text),
 );
+
+/** The structured data names the newest build as soon as the page does (seo/version.ts, loaded only then). */
+let end: (() => void) | undefined;
+let here = false;
+onMounted(() => {
+  here = true;
+  watch(
+    newest,
+    async (b) => {
+      if (!b?.version) return;
+      const { keepVersion } = await import('../seo/version');
+      end?.();
+      if (here) end = keepVersion(b.version, b.size);
+    },
+    { immediate: true },
+  );
+});
+onBeforeUnmount(() => {
+  here = false;
+  end?.();
+});
 </script>
 
 <template>
@@ -69,17 +90,56 @@ const facts = computed(() =>
       </div>
     </section>
 
-    <section v-if="settings.download.preview" class="sec on-white">
-      <div class="wrap cols">
-        <div class="c6 stack">
-          <h2 v-reveal>{{ t.status.title }}</h2>
-          <p v-for="p in t.status.text" :key="p">{{ named(p) }}</p>
+    <section id="install" class="sec on-deep">
+      <div class="wrap">
+        <div class="cols">
+          <h2 v-reveal class="c8">{{ t.install.title }}</h2>
+          <p class="quiet end4">{{ t.install.lead }}</p>
         </div>
-        <div class="end5 open">
-          <h3>{{ t.status.open }}</h3>
-          <ul class="rules">
-            <li v-for="l in t.status.list" :key="l">{{ l }}</li>
-          </ul>
+        <div class="both">
+          <div v-for="(d, kind) in { tv: t.install.tv, phone: t.install.phone }" :key="kind">
+            <h3>{{ d.title }}</h3>
+            <!-- Large, because somebody copies it with a remote. -->
+            <p v-if="kind === 'tv' && settings.download.url === app.url" class="typed">
+              <span class="hide">{{ t.get.short }}: </span>{{ app.short }}
+            </p>
+            <a
+              v-else-if="kind === 'phone' && settings.download.url"
+              class="btn line"
+              :href="settings.download.url"
+              rel="noopener"
+              >{{ t.get.button }}</a
+            >
+            <ol class="steps">
+              <li v-for="s in d.steps" :key="s">{{ named(s) }}</li>
+            </ol>
+          </div>
+        </div>
+        <p class="small">{{ t.install.note }}</p>
+        <p v-if="appName() !== settings.brand.name" class="name" data-testid="app-name">
+          {{ named(t.install.name) }}
+        </p>
+      </div>
+    </section>
+
+    <section class="sec on-white">
+      <div class="wrap cols">
+        <div class="c6">
+          <h2 v-reveal>{{ t.camera.title }}</h2>
+          <ol class="steps connect">
+            <li v-for="s in t.camera.steps" :key="s">{{ named(s) }}</li>
+          </ol>
+        </div>
+        <div class="end5 signs">
+          <h3>{{ t.camera.signsTitle }}</h3>
+          <!-- In the colours of the phone's own screen, so that they are recognised there. -->
+          <dl>
+            <div v-for="([name, text], i) in t.camera.signs" :key="name" :class="`s${i}`">
+              <dt lang="en">{{ name }}</dt>
+              <dd>{{ text }}</dd>
+            </div>
+          </dl>
+          <p class="small">{{ t.camera.without }}</p>
         </div>
       </div>
     </section>
@@ -130,45 +190,17 @@ const facts = computed(() =>
       </div>
     </section>
 
-    <section class="sec">
-      <div class="wrap">
-        <div class="cols">
-          <h2 v-reveal class="c8">{{ t.install.title }}</h2>
-          <p class="quiet end4">{{ t.install.lead }}</p>
-        </div>
-        <div class="both">
-          <div v-for="d in [t.install.phone, t.install.tv]" :key="d.title">
-            <h3>{{ d.title }}</h3>
-            <ol class="steps">
-              <li v-for="s in d.steps" :key="s">{{ named(s) }}</li>
-            </ol>
-          </div>
-        </div>
-        <p class="small">{{ t.install.note }}</p>
-        <p v-if="appName() !== settings.brand.name" class="name" data-testid="app-name">
-          {{ named(t.install.name) }}
-        </p>
-      </div>
-    </section>
-
-    <section class="sec on-white">
+    <section v-if="settings.download.preview" class="sec">
       <div class="wrap cols">
-        <div class="c6">
-          <h2 v-reveal>{{ t.camera.title }}</h2>
-          <ol class="steps connect">
-            <li v-for="s in t.camera.steps" :key="s">{{ named(s) }}</li>
-          </ol>
+        <div class="c6 stack">
+          <h2 v-reveal>{{ t.status.title }}</h2>
+          <p v-for="p in t.status.text" :key="p">{{ named(p) }}</p>
         </div>
-        <div class="end5 signs">
-          <h3>{{ t.camera.signsTitle }}</h3>
-          <!-- In the colours of the phone's own screen, so that they are recognised there. -->
-          <dl>
-            <div v-for="([name, text], i) in t.camera.signs" :key="name" :class="`s${i}`">
-              <dt lang="en">{{ name }}</dt>
-              <dd>{{ text }}</dd>
-            </div>
-          </dl>
-          <p class="small">{{ t.camera.without }}</p>
+        <div class="end5 open">
+          <h3>{{ t.status.open }}</h3>
+          <ul class="rules">
+            <li v-for="l in t.status.list" :key="l">{{ l }}</li>
+          </ul>
         </div>
       </div>
     </section>
@@ -222,8 +254,23 @@ h1 {
   gap: 48px clamp(28px, 6vw, 112px);
   margin-block: clamp(28px, 4vw, 64px) 28px;
 }
+.typed,
+.both .btn {
+  margin-top: 18px;
+}
+.typed {
+  display: inline-flex;
+  align-items: center;
+  min-height: 54px;
+  padding: 8px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  color: var(--sky);
+  font: 600 clamp(20px, 1.9vw, 30px) / 1.2 var(--head);
+  letter-spacing: 0.01em;
+}
 .steps {
-  margin-top: 16px;
+  margin-top: 20px;
   counter-reset: step;
 }
 .steps li {

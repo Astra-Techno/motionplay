@@ -3,6 +3,7 @@
  * software, and nothing measured that was not measured. Each fact has one place on the page:
  * privacy beside the four steps, exhibition mode in `built`, what was tried in `state`.
  */
+import { counted } from '../catalogue';
 import type { Local } from '../i18n';
 
 interface Named {
@@ -91,7 +92,7 @@ export const technology: Local<TechnologyText> = {
           text: 'A machine-learning model finds the body and marks 33 points on it.',
         },
         { name: 'Gesture', text: 'The path of the points is read as a movement: a raised hand.' },
-        { name: 'Experience', text: 'The movement controls the scene: it chooses an answer.' },
+        { name: 'Game', text: 'The movement controls the scene: it chooses an answer.' },
       ],
       picture: 'The picture ends here',
       points: 'From here on there are only points and numbers',
@@ -127,7 +128,7 @@ export const technology: Local<TechnologyText> = {
       lead: 'The software watches the conditions and tells the player or the operator in one sentence what to do.',
       rows: [
         ['The player leaves', 'The round pauses until the player is back'],
-        ['Somebody walks past', 'The software stays with the person who began'],
+        ['Somebody walks past', 'The software tries to stay with the person who began'],
         ['The room is dim', 'The camera keeps a steady rate, and the screen asks for light'],
         ['The phone gets warm', 'It goes on at an even, lower rate'],
         ['The connection breaks', 'The phone looks for its TV and joins again by itself'],
@@ -160,8 +161,8 @@ export const technology: Local<TechnologyText> = {
     },
     engine: {
       title: 'The {brand} engine',
-      lead: 'An experience brings its own world and rules. What lies beneath is shared, so an improvement reaches all of them, and a new experience needs no new installation.',
-      own: 'World and rules of each experience',
+      lead: 'A game brings its own world and rules. What lies beneath is shared, so an improvement reaches all of them, and a new game needs no new installation.',
+      own: 'World and rules of each game',
       layers: [
         'Exhibition mode',
         'Rounds: start, pause, result, next player',
@@ -181,7 +182,7 @@ export const technology: Local<TechnologyText> = {
       {
         id: 'exhibition',
         name: 'Exhibition mode',
-        text: 'The operator chooses the experiences and the time for each group once, from two to ten minutes. The installation then invites, demonstrates, plays and changes by itself, with the name and logo of the event, the best scores of the day and a count of rounds. A person still watches over the floor.',
+        text: 'The operator chooses the games and the time for each group once, from two to ten minutes. The installation then invites, demonstrates, plays and changes by itself, with the name and logo of the event, the best scores of the day and a count of rounds. A person still watches over the floor.',
         go: 'Solutions for events',
       },
       {
@@ -197,7 +198,7 @@ export const technology: Local<TechnologyText> = {
         {
           name: 'Available now',
           points: [
-            'Six experiences and exhibition mode, as a preview build',
+            counted('{Games} games and exhibition mode, as a preview build', 'en'),
             'Android app for TV, phone and tablet: Android 8 or newer, ARM devices',
             'Play without internet once the app is installed',
             'A TV with a phone as its camera, tried on real devices',
@@ -259,7 +260,7 @@ export const technology: Local<TechnologyText> = {
           name: 'சைகை',
           text: 'புள்ளிகள் நகரும் விதம் ஓர் அசைவாகப் புரிந்துகொள்ளப்படுகிறது: உயர்த்திய கை.',
         },
-        { name: 'அனுபவம்', text: 'அந்த அசைவு காட்சியை இயக்குகிறது: ஒரு பதிலைத் தேர்ந்தெடுக்கிறது.' },
+        { name: 'விளையாட்டு', text: 'அந்த அசைவு காட்சியை இயக்குகிறது: ஒரு பதிலைத் தேர்ந்தெடுக்கிறது.' },
       ],
       picture: 'படம் இங்கேயே முடிகிறது',
       points: 'இதற்குப் பின் புள்ளிகளும் எண்களும் மட்டுமே',
@@ -298,7 +299,7 @@ export const technology: Local<TechnologyText> = {
       lead: 'சூழ்நிலையை மென்பொருள் கவனித்து, செய்ய வேண்டியதை விளையாடுபவரிடமோ ஆபரேட்டரிடமோ ஒரே வாக்கியத்தில் சொல்கிறது.',
       rows: [
         ['விளையாடுபவர் விலகினால்', 'அவர் திரும்பும் வரை சுற்று காத்திருக்கும்'],
-        ['யாராவது குறுக்கே நடந்தால்', 'தொடங்கியவரையே மென்பொருள் பின்தொடரும்'],
+        ['யாராவது குறுக்கே நடந்தால்', 'தொடங்கியவரையே பின்தொடர மென்பொருள் முயலும்'],
         ['வெளிச்சம் குறைந்தால்', 'கேமரா சீரான வேகத்தில் இயங்கும்; வெளிச்சம் தேவை என்று திரை சொல்லும்'],
         ['ஃபோன் சூடானால்', 'சீரான, குறைந்த வேகத்தில் தொடரும்'],
         ['இணைப்பு துண்டித்தால்', 'ஃபோன் தன் டிவியைத் தேடித் தானே மீண்டும் இணையும்'],
@@ -328,8 +329,8 @@ export const technology: Local<TechnologyText> = {
     },
     engine: {
       title: '{brand} இயங்குதளம்',
-      lead: 'ஒவ்வோர் அனுபவமும் தன் உலகத்தையும் விதிகளையும் கொண்டு வருகிறது. கீழே உள்ளவை பொதுவானவை; ஒரு மேம்பாடு எல்லாவற்றுக்கும் பயன்படும், புதிய அனுபவத்திற்குப் புதிய நிறுவல் தேவையில்லை.',
-      own: 'ஒவ்வோர் அனுபவத்தின் உலகமும் விதிகளும்',
+      lead: 'ஒவ்வொரு விளையாட்டும் தன் உலகத்தையும் விதிகளையும் கொண்டு வருகிறது. கீழே உள்ளவை பொதுவானவை; ஒரு மேம்பாடு எல்லாவற்றுக்கும் பயன்படும், புதிய விளையாட்டுக்குப் புதிய நிறுவல் தேவையில்லை.',
+      own: 'ஒவ்வொரு விளையாட்டின் உலகமும் விதிகளும்',
       layers: [
         'கண்காட்சி முறை',
         'சுற்றுகள்: தொடக்கம், இடைநிறுத்தம், முடிவு, அடுத்தவர்',
@@ -349,7 +350,7 @@ export const technology: Local<TechnologyText> = {
       {
         id: 'exhibition',
         name: 'கண்காட்சி முறை',
-        text: 'அனுபவங்களையும், ஒவ்வொரு குழுவுக்கும் இரண்டு முதல் பத்து நிமிட நேரத்தையும் ஆபரேட்டர் ஒருமுறை அமைத்தால் போதும். பிறகு நிறுவல் தானே அழைத்து, இயங்கிக் காட்டி, விளையாட வைத்து, அனுபவத்தை மாற்றும்; நிகழ்ச்சியின் பெயர், சின்னம், அன்றைய சிறந்த புள்ளிகள், சுற்றுகளின் எண்ணிக்கையுடன். ஆடுகளத்தைக் கவனிக்க ஒருவர் தேவை.',
+        text: 'விளையாட்டுகளையும், ஒவ்வொரு குழுவுக்கும் இரண்டு முதல் பத்து நிமிட நேரத்தையும் ஆபரேட்டர் ஒருமுறை அமைத்தால் போதும். பிறகு நிறுவல் தானே அழைத்து, இயங்கிக் காட்டி, விளையாட வைத்து, அடுத்த விளையாட்டுக்கு மாறும்; நிகழ்ச்சியின் பெயர், சின்னம், அன்றைய சிறந்த புள்ளிகள், சுற்றுகளின் எண்ணிக்கையுடன். ஆடுகளத்தைக் கவனிக்க ஒருவர் தேவை.',
         go: 'நிகழ்ச்சிகளுக்கான தீர்வுகள்',
       },
       {
@@ -365,7 +366,7 @@ export const technology: Local<TechnologyText> = {
         {
           name: 'இப்போது கிடைப்பவை',
           points: [
-            'ஆறு அனுபவங்களும் கண்காட்சி முறையும், முன்னோட்டப் பதிப்பாக',
+            counted('{games} விளையாட்டுகளும் கண்காட்சி முறையும், முன்னோட்டப் பதிப்பாக', 'ta'),
             'டிவி, ஃபோன், டேப்லெட்டுக்கான Android செயலி: Android 8 அல்லது புதியது, ARM சாதனங்கள்',
             'செயலியை நிறுவிய பின் இணையம் இல்லாமல் விளையாட்டு',
             'ஃபோனைக் கேமராவாகக் கொண்ட டிவி, உண்மையான சாதனங்களில் முயன்று பார்த்தது',

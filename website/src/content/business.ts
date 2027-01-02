@@ -1,3 +1,4 @@
+import { counted } from '../catalogue';
 import type { Local } from '../i18n';
 import type { Model } from '../lib/calculator';
 import type { PartnerId } from '../nav';
@@ -212,7 +213,7 @@ export const business: Local<BusinessText> = {
           },
           {
             name: 'Event',
-            text: 'One operator invites guests and changes the experience with the mood.',
+            text: 'One operator invites guests and changes the game with the mood.',
           },
           { name: 'Departure', text: 'Pack against a list and note any damage.' },
         ],
@@ -313,7 +314,7 @@ export const business: Local<BusinessText> = {
           },
           {
             name: 'Changing it',
-            text: 'A cricket week, a dance weekend. The equipment stays, the experience changes.',
+            text: 'A cricket week, a dance weekend. The equipment stays, the game changes.',
           },
         ],
         support:
@@ -416,7 +417,10 @@ export const business: Local<BusinessText> = {
       list: [
         [
           'Ready',
-          'Six experiences in one Android app, as a preview version that runs without internet, and an exhibition mode with event name and logo. The setup we have used on real devices ourselves is a TV with a phone as the camera.',
+          counted(
+            '{Games} games in one Android app, as a preview version that runs without internet, and an exhibition mode with event name and logo. The setup we have used on real devices ourselves is a TV with a phone as the camera; the newest games have so far been tried only on computers.',
+            'en',
+          ),
         ],
         [
           'To be tried at each site',
@@ -529,7 +533,7 @@ export const business: Local<BusinessText> = {
           },
           {
             name: 'நிகழ்ச்சி',
-            text: 'ஓர் ஆபரேட்டர் விருந்தினர்களை அழைத்து, சூழலுக்கு ஏற்ப அனுபவத்தை மாற்றுகிறார்.',
+            text: 'ஓர் ஆபரேட்டர் விருந்தினர்களை அழைத்து, சூழலுக்கு ஏற்ப விளையாட்டை மாற்றுகிறார்.',
           },
           {
             name: 'புறப்பாடு',
@@ -636,7 +640,7 @@ export const business: Local<BusinessText> = {
           },
           {
             name: 'மாற்றம்',
-            text: 'ஒரு கிரிக்கெட் வாரம், ஒரு நடன வார இறுதி. உபகரணங்கள் அப்படியே, அனுபவம் மாறும்.',
+            text: 'ஒரு கிரிக்கெட் வாரம், ஒரு நடன வார இறுதி. உபகரணங்கள் அப்படியே, விளையாட்டு மாறும்.',
           },
         ],
         support:
@@ -745,7 +749,10 @@ export const business: Local<BusinessText> = {
       list: [
         [
           'தயார்',
-          'ஒரே Android செயலியில் ஆறு அனுபவங்கள், இணையம் இல்லாமல் இயங்கும் முன்னோட்டப் பதிப்பாக; நிகழ்ச்சியின் பெயரும் சின்னமும் கொண்ட கண்காட்சி முறை. உண்மையான சாதனங்களில் நாங்களே பயன்படுத்திப் பார்த்தது, ஃபோனைக் கேமராவாகக் கொண்ட டிவி அமைப்பு.',
+          counted(
+            'ஒரே Android செயலியில் {games} விளையாட்டுகள், இணையம் இல்லாமல் இயங்கும் முன்னோட்டப் பதிப்பாக; நிகழ்ச்சியின் பெயரும் சின்னமும் கொண்ட கண்காட்சி முறை. உண்மையான சாதனங்களில் நாங்களே பயன்படுத்திப் பார்த்தது, ஃபோனைக் கேமராவாகக் கொண்ட டிவி அமைப்பு; புதிய விளையாட்டுகள் இதுவரை கணினியில் மட்டுமே சோதிக்கப்பட்டுள்ளன.',
+            'ta',
+          ),
         ],
         [
           'ஒவ்வோர் இடத்திலும் சோதிக்க வேண்டியவை',

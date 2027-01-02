@@ -1,4 +1,4 @@
-/** The six experiences in a few lines, for the home page, the overview and the industry pages. */
+/** The games in a few lines, for the home page, the overview and the industry pages. */
 import type { ExperienceId } from '../experiences';
 import type { Local } from '../i18n';
 
@@ -45,6 +45,27 @@ export const experiences: Local<Record<ExperienceId, ExperienceShort>> = {
       how: 'Dance freely with the whole body',
       places: 'Events, malls, home',
     },
+    'ring-rivals': {
+      category: 'Sport',
+      about:
+        'A boxing match against a robot in a full hall. Its glove glows before every blow, and after a miss it stands open.',
+      how: 'Duck, step aside, jump and punch the air',
+      places: 'Home, play areas, offices',
+    },
+    'motion-warriors': {
+      category: 'Action',
+      about:
+        'Three cartoon fighters with the powers of fire, plasma and earth, and one opponent, played by the computer.',
+      how: 'Punch, guard, dodge, duck and push both hands forward',
+      places: 'Home, events, play areas',
+    },
+    'paint-your-world': {
+      category: 'Art',
+      about:
+        'Each hand is a brush of light. Five ways to paint, from a garden that grows to a kolam, without score or clock.',
+      how: 'Lift a hand to paint, let it hang to stop',
+      places: 'Home, schools, events',
+    },
     'dance-studio': {
       category: 'Dance and video',
       about:
@@ -87,6 +108,27 @@ export const experiences: Local<Record<ExperienceId, ExperienceShort>> = {
         'ஆடுபவரின் அசைவுகளை மேடையில் ஆடும் அனிமேஷன் கதாபாத்திரம் அப்படியே பின்பற்றுகிறது. கற்க வேண்டிய நடன அசைவுகள் இல்லை.',
       how: 'முழு உடலாலும் சுதந்திரமாக ஆடி',
       places: 'நிகழ்ச்சிகள், வணிக வளாகங்கள், வீடு',
+    },
+    'ring-rivals': {
+      category: 'விளையாட்டு',
+      about:
+        'நிறைந்த அரங்கில் ஒரு ரோபோவுடன் குத்துச்சண்டை. ஒவ்வொரு அடிக்கும் முன் அதன் கையுறை ஒளிரும்; குறி தவறியதும் அது தடுப்பின்றி நிற்கும்.',
+      how: 'குனிந்து, விலகி, குதித்து, காற்றில் குத்தி',
+      places: 'வீடு, விளையாட்டு மையங்கள், அலுவலகங்கள்',
+    },
+    'motion-warriors': {
+      category: 'சண்டை',
+      about:
+        'நெருப்பு, பிளாஸ்மா, பூமி ஆகிய சக்திகள் கொண்ட மூன்று அனிமேஷன் வீரர்கள்; எதிரியாகக் கணினி ஆடும் ஒரு வீரர்.',
+      how: 'குத்தி, தடுத்து, விலகி, குனிந்து, இரு கைகளையும் முன்னே தள்ளி',
+      places: 'வீடு, நிகழ்ச்சிகள், விளையாட்டு மையங்கள்',
+    },
+    'paint-your-world': {
+      category: 'கலை',
+      about:
+        'ஒவ்வொரு கையும் ஓர் ஒளித் தூரிகை. வளரும் தோட்டம் முதல் கோலம் வரை, வரைய ஐந்து வழிகள்; மதிப்பெண்ணும் நேரக் கணக்கும் இல்லை.',
+      how: 'வரையக் கையை உயர்த்தி, நிறுத்தக் கீழே விட்டு',
+      places: 'வீடு, பள்ளிகள், நிகழ்ச்சிகள்',
     },
     'dance-studio': {
       category: 'நடனமும் வீடியோவும்',

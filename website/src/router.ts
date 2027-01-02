@@ -7,7 +7,7 @@ import {
   type Router,
 } from 'vue-router';
 import { solutionTexts } from './content/solution';
-import { experienceIds, experiencePath } from './experiences';
+import { experienceIds, experiencePath, playedIds } from './experiences';
 import { inLang, langs } from './i18n';
 import {
   accountPath,
@@ -48,7 +48,7 @@ const pages: readonly Page[] = [
     component: () => import('./pages/ExperiencesPage.vue'),
   },
   {
-    path: `/experiences/${one(experienceIds)}/`,
+    path: `/experiences/${one(playedIds)}/`,
     name: 'experience',
     component: () => import('./pages/ExperiencePage.vue'),
   },
@@ -128,7 +128,6 @@ export const addresses: readonly string[] = [
   ...solutionIds.map(solutionPath),
   '/experiences/',
   ...experienceIds.map(experiencePath),
-  paintPath,
   '/technology/',
   '/hardware/',
   '/business/',
