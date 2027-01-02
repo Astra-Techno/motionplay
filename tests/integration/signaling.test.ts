@@ -213,6 +213,27 @@ describe('signaling server', () => {
     await phone.noMessage();
   });
 
+  it('relays a spoken command only from the phone of the room, and only as a name', async () => {
+    await boot();
+    const { host, phone } = await pair();
+    const other = await pair();
+    host.send({ type: 'voice_offer', on: true, lang: 'ta' });
+    expect(await phone.next('voice_offer')).toMatchObject({ on: true, lang: 'ta' });
+    phone.send({ type: 'command', seq: 0, command: 'OPEN_GAME', game: 'cricket' });
+    expect(await host.next('command')).toMatchObject({ command: 'OPEN_GAME', game: 'cricket' });
+    host.send({ type: 'command', seq: 0, command: 'GO_HOME' });
+    await host.nextError('unauthorized');
+    phone.send({ type: 'voice_offer', on: true, lang: 'en' });
+    await phone.nextError('unauthorized');
+    // Words or anything else beside the name are refused as a whole.
+    phone.send({ type: 'command', seq: 1, command: 'GO_HOME', words: 'go home' } as never);
+    await phone.nextError('bad_message');
+    phone.send({ type: 'command', seq: 1, command: 'please go home' });
+    await phone.nextError('bad_message');
+    await host.noMessage();
+    await other.host.noMessage();
+  });
+
   it('drops tracking results over their own budget quietly, without closing the socket', async () => {
     await boot({ trackRateLimit: { refillPerSecond: 1, burst: 3 } });
     const { host, phone } = await pair();
@@ -579,7 +600,7 @@ describe('signaling server', () => {
     expect(await health.json()).toEqual({ ok: true });
     expect(health.headers.get('x-content-type-options')).toBe('nosniff');
     expect(health.headers.get('content-security-policy')).toContain("default-src 'self'");
-    expect(health.headers.get('permissions-policy')).toBe('camera=(self), microphone=()');
+    expect(health.headers.get('permissions-policy')).toBe('camera=(self), microphone=(self)');
     const spa = await fetch(`${base}/camera`);
     expect(await spa.text()).toContain('<title>spa</title>');
     expect((await fetch(`${base}/missing.js`)).status).toBe(404);

@@ -14,7 +14,7 @@ import {
   watch,
   type Component,
 } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { useAppInfo } from '../game/registry';
 import { recentGames } from '../game/recent';
 import { shelvesOf, type AnyShelf } from '../game/shelves';
@@ -25,9 +25,13 @@ import { useRemoteRows } from '../composables/useRemoteRows';
 import { gameRoute, keyboardOffered, setupRoute } from '../input/cameraSource';
 import { isNativeApp } from '../input/nativeApp';
 import { accountsShown } from '../account/door';
+import { talkToMoti } from '../assistant/live';
+import { voiceOn } from '../assistant/settings';
+import { assistantWords } from '../assistant/words';
+import { commands } from '../commands';
 import { returnIn } from '../exhibition/showReturn';
 import { exhibition, inStudio } from '../exhibition/store';
-import { chosenLanguage, language, t } from '../i18n';
+import { chosenLanguage, inWords, language, t } from '../i18n';
 import { playStyle } from '../player/style';
 import { easierCount } from '../profiles/core';
 import { currentPlayer, findPlayers, profiles } from '../profiles/store';
@@ -168,6 +172,34 @@ watch(games, () => {
 const quickRoute = (g: GameEntry): string =>
   g.titleMenu ? `/play/${g.id}` : quick.value ? gameRoute(g.id, quick.value) : setupRoute(g.id);
 
+/** By voice or from the phone; a hall's menu is the organiser's. */
+const router = useRouter();
+const byWord = (to: GameEntry | undefined): boolean => {
+  if (!to || exhibition.on) return false;
+  void router.push(quickRoute(to));
+  return true;
+};
+function beside(by: 1 | -1): boolean {
+  const at = games.value.findIndex((g) => g.id === chosenId.value);
+  const next = games.value[(at + by + games.value.length) % games.value.length];
+  if (at < 0 || !next) return false;
+  choose(next.id);
+  shelfId.value = shelfFor(next.id);
+  return true;
+}
+const stopCommands = commands.register({
+  START_GAME: () => byWord(chosen.value),
+  OPEN_GAME: ({ game }) => byWord(games.value.find((g) => g.id === game)),
+  NEXT_GAME: () => beside(1),
+  PREVIOUS_GAME: () => beside(-1),
+  SHOW_GAMES: () => undefined,
+  SHOW_INSTRUCTIONS: () =>
+    chosen.value !== undefined && {
+      en: chosen.value.description,
+      ta: chosen.value.descriptionTa ?? chosen.value.description,
+    },
+});
+
 /** A game belongs to whoever has a session from the desk: this screen leads there. */
 const studioOpen = computed(inStudio);
 /** What to go on with: a studio's session that runs, or at home the game played last. */
@@ -237,6 +269,7 @@ onMounted(() => {
   uprightNow.addEventListener?.('change', turned);
 });
 onBeforeUnmount(() => {
+  stopCommands();
   if (rest) clearTimeout(rest);
   clearTimeout(engine);
   uprightNow.removeEventListener?.('change', turned);
@@ -289,6 +322,15 @@ onBeforeUnmount(() => {
           {{ currentPlayer.name || w('guest') }}
         </RouterLink>
         <HomeAccount v-if="accountsShown" :game="chosenId" :title="chosen?.title ?? ''" />
+        <button
+          v-if="voiceOn"
+          type="button"
+          class="chip talk"
+          data-testid="talk-chip"
+          @click="talkToMoti"
+        >
+          {{ inWords(assistantWords.talk) }}
+        </button>
         <RouterLink
           class="chip camera"
           :data-mark="camera.mark"

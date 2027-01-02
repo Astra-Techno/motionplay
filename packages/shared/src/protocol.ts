@@ -301,6 +301,33 @@ export const linkReportSchema = z.strictObject({
   fps: z.number().min(0).max(240).optional(),
 });
 
+/** Host -> phone: this game can be asked by voice, and in which language its player speaks. */
+export const voiceOfferSchema = z.strictObject({
+  v: version,
+  type: z.literal('voice_offer'),
+  on: z.boolean(),
+  lang: z.enum(['en', 'ta']),
+});
+/**
+ * Phone -> host: what the phone understood. Only a name of a command, never words or sound; the
+ * host knows which names there are and decides what one may do. `YES` and `NO` answer its question.
+ */
+export const commandSchema = z.strictObject({
+  v: version,
+  type: z.literal('command'),
+  /** Goes up by one: the same message twice counts once. */
+  seq: z.number().int().nonnegative(),
+  command: z.string().regex(/^[A-Z][A-Z_]{1,31}$/),
+  game: z
+    .string()
+    .regex(/^[a-z0-9-]{1,40}$/)
+    .optional(),
+  level: z
+    .string()
+    .regex(/^[a-z]{1,16}$/)
+    .optional(),
+});
+
 // ---------------------------------------------------------------------------
 // Client -> server only
 // ---------------------------------------------------------------------------
@@ -438,6 +465,8 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   trackRequestSchema,
   trackStatusSchema,
   trackSchema,
+  voiceOfferSchema,
+  commandSchema,
   pingSchema,
   pongSchema,
 ]);
@@ -461,6 +490,8 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   trackRequestSchema,
   trackStatusSchema,
   trackSchema,
+  voiceOfferSchema,
+  commandSchema,
   pingSchema,
   pongSchema,
 ]);
@@ -483,6 +514,8 @@ export type TrackStatusMessage = z.infer<typeof trackStatusSchema>;
 export type TrackMessage = z.infer<typeof trackSchema>;
 export type LinkProbeMessage = z.infer<typeof linkProbeSchema>;
 export type LinkReportMessage = z.infer<typeof linkReportSchema>;
+export type VoiceOfferMessage = z.infer<typeof voiceOfferSchema>;
+export type CommandMessage = z.infer<typeof commandSchema>;
 
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
@@ -509,6 +542,8 @@ export const CLIENT_MESSAGE_SENDERS: Readonly<Record<ClientMessageType, readonly
   track_request: ['host'],
   track_status: ['phone'],
   track: ['phone'],
+  voice_offer: ['host'],
+  command: ['phone'],
   ping: ['unassigned', 'host', 'phone'],
   pong: ['unassigned', 'host', 'phone'],
 };

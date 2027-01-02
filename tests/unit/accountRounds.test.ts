@@ -55,8 +55,12 @@ describe('rounds', () => {
         startedAt: 1_000_000,
         endedAt: 1_090_400,
         seconds: 30,
+        // The pause of a minute.
+        paused: 60,
+        pauses: 1,
         score: 7,
         result: 'completed',
+        exit: null,
         controls: 'camera',
         level: null,
         lost: 1,
@@ -125,6 +129,7 @@ describe('the game page’s notes', () => {
       camera: (_g, c, _ms, failed) => void heard.push(`camera ${c} ${failed}`),
       phase: (_g, now) => void heard.push(now),
       left: () => void heard.push('left'),
+      cameraGone: () => void heard.push('camera gone'),
       error: (where, code) => void heard.push(`error ${where} ${code}`),
     });
     gameNotes.loaded('cricket', 900);
@@ -152,5 +157,39 @@ describe('what went wrong', () => {
     for (const odd of ['a text', 7, undefined]) expect(codeOf(odd)).toBe('other');
     // Somebody left the page while something was still loading.
     expect(codeOf(new DOMException('left', 'AbortError'))).toBeNull();
+  });
+});
+
+describe('why a round was left, and how often one is played again', () => {
+  const exits = (t: ReturnType<typeof table>) => t.ended.map((r) => r.exit);
+  it('tells the ways apart', () => {
+    const t = table();
+    t.phase('playing');
+    t.phase('ready');
+    t.phase('playing');
+    t.phase('paused', 0, true);
+    t.notes.left('cricket', 0);
+    t.phase('playing');
+    t.notes.cameraGone('cricket');
+    t.phase('paused');
+    t.notes.left('cricket', 0);
+    // Gone and back again is no reason.
+    t.phase('playing');
+    t.notes.cameraGone('cricket');
+    t.phase('paused');
+    t.phase('playing');
+    t.notes.left('cricket', 0);
+    expect(exits(t)).toEqual(['restarted', 'not_seen', 'camera_lost', 'left']);
+  });
+  it('counts pauses, one menu at a time', () => {
+    const t = table();
+    t.phase('playing');
+    for (const ms of [1000, 3000]) {
+      t.phase('paused');
+      t.clock.ms += ms;
+      t.phase('playing');
+    }
+    t.phase('finished');
+    expect([t.ended[0]!.pauses, t.ended[0]!.paused]).toEqual([2, 4]);
   });
 });

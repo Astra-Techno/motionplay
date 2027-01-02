@@ -3,6 +3,7 @@ import cover from './cover.jpg';
 import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Dance Twin',
+  calledAlso: ['dance', 'dancing', 'டான்ஸ் ட்வின்', 'டான்ஸ்', 'நடனம்'],
   category: 'entertainment',
   shelves: ['quick', 'dance', 'family'],
   description:

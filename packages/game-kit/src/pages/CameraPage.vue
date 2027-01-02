@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue';
 import { RouterLink } from 'vue-router';
 import { vFitScreen } from '../composables/fitScreen';
 import { CameraCapture, ScreenWakeLock } from '../transport/camera';
@@ -10,6 +18,7 @@ import {
   type PhoneSnapshot,
   type PhoneTrackingInfo,
 } from '../transport/session';
+import { getVoice } from '../input/voice';
 import { LINK_WORDS, type BothLanguages } from '../input/cameraTrouble';
 import { createPhoneTracker, phoneTrackerDiagnostics } from '../input/phoneTracker';
 import { SignalingClient } from '../transport/signaling';
@@ -44,6 +53,14 @@ const session = createPhoneSession({
   // Tracks moves on this phone when the game asks; video is the backup.
   trackerFactory: () => createPhoneTracker(torsoColor),
 });
+
+/** Loaded only when the game wants to be spoken to. */
+const PhoneTalk = defineAsyncComponent(() => import('../assistant/PhoneTalk.vue'));
+const voice = shallowRef(session.getVoice());
+const unsubscribeVoice = session.subscribeVoice((v) => (voice.value = v));
+const mayTalk = computed(
+  () => voice.value.on && state.value === 'streaming' && getVoice().canListen(),
+);
 
 const snap = shallowRef<PhoneSnapshot>(session.getSnapshot());
 const video = ref<HTMLVideoElement | null>(null);
@@ -251,6 +268,7 @@ onBeforeUnmount(() => {
   if (diagTimer) clearInterval(diagTimer);
   unsubscribe();
   unsubscribeTracking();
+  unsubscribeVoice();
   session.dispose();
 });
 </script>
@@ -277,6 +295,8 @@ onBeforeUnmount(() => {
     <p v-if="state === 'streaming'" class="hint landscape-hint">
       Tip: turn your phone sideways (landscape) and keep this page open.
     </p>
+
+    <PhoneTalk v-if="mayTalk" :session="session" :lang="voice.lang" />
 
     <video
       v-show="state === 'streaming' || state === 'starting_camera' || state === 'reconnecting'"

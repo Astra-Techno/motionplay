@@ -322,10 +322,10 @@ export function createAccount(o: AccountOptions) {
     !o.hall() &&
     state.settings.analytics_enabled &&
     (state.signedIn ? agreed : state.guestUsage === true);
-  function note(type: UsageType, game?: string, data: Fields = {}): void {
+  function note(type: UsageType, game?: string, data: Fields = {}, at = o.now()): void {
     if (!mayCount()) return;
     const event = usageEvent(
-      { id: newId(), type, at: utc(serverNow()), ...(game ? { game } : {}), data },
+      { id: newId(), type, at: utc(at + skew), ...(game ? { game } : {}), data },
       isChild(player()),
     );
     if (event) figures.add(event);
@@ -497,9 +497,10 @@ export function createAccount(o: AccountOptions) {
   }
 
   const listener: RoundListener = {
-    started(game, controls, level) {
+    started(game, controls, level, nth) {
       errors.fresh();
-      if (!o.hall()) note('game_started', game, { input: controls, ...hard(level) });
+      if (!o.hall())
+        note('game_started', game, { input: controls, ...hard(level), nth: Math.min(1000, nth) });
     },
     ended(r: Round) {
       if (o.hall()) return;
@@ -526,7 +527,10 @@ export function createAccount(o: AccountOptions) {
         });
       note(r.result === 'completed' ? 'game_completed' : 'game_left', r.game, {
         seconds: r.seconds,
+        paused: r.paused,
+        pauses: r.pauses,
         ...hard(r.level),
+        ...(r.exit ? { exit: r.exit } : {}),
       });
       if (r.lost) note('tracking_lost', r.game, { times: Math.min(1000, r.lost) });
       const s = r.smoothness;
@@ -605,6 +609,10 @@ export function createAccount(o: AccountOptions) {
       !state.off &&
       (state.settings.login_required || !state.settings.guest_play_enabled),
     noteOpened: () => note('app_opened'),
+    /** Other facts that belong to no game, such as a visit or a spoken command. */
+    noteUse: (type: UsageType, data: Fields, at?: number) => note(type, undefined, data, at),
+    mayCount,
+    childPlays: (): boolean => isChild(player()),
     /** The session answer of a sign-in. */
     async enter(body: Fields): Promise<{ isNew: boolean }> {
       answers = null;

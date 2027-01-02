@@ -3,6 +3,7 @@ import cover from './cover.jpg';
 import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Six Ball Challenge',
+  calledAlso: ['cricket', 'six ball', 'six balls', 'கிரிக்கெட்', 'கிரிக்கட்', 'சிக்ஸ் பால் சேலஞ்ச்'],
   category: 'gaming',
   shelves: ['quick', 'sports'],
   // True everywhere, also in a hall where no bat is allowed; the game's own title says more.

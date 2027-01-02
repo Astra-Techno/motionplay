@@ -30,6 +30,7 @@ import {
   isRoomToken,
   parseDirectFromHost,
   parseDirectFromPhone,
+  type CommandMessage,
   type ErrorCode,
   type ServerMessage,
   type TrackMessage,
@@ -168,6 +169,12 @@ export interface HostLinkStats {
   readonly cameraFps: number | null;
 }
 
+export interface VoiceOffer {
+  readonly on: boolean;
+  readonly lang: 'en' | 'ta';
+}
+export const NO_VOICE: VoiceOffer = { on: false, lang: 'en' };
+
 export interface HostPairingDeps {
   signalingFactory: () => SignalingChannel;
   peerFactory: HostPeerFactory;
@@ -206,6 +213,10 @@ export interface HostPairing {
   setTrackingProfile(profile: TrackProfile): void;
   /** Results from the phone's own tracking, for the task last requested. */
   subscribeTrack(listener: (message: TrackMessage, via: TrackRoute) => void): Unsubscribe;
+  /** Tells the phone whether the player may speak to it (again for every phone that joins). */
+  offerVoice(offer: VoiceOffer): void;
+  /** What the phone understood, each once. Nothing comes while voice is not offered. */
+  subscribeCommands(listener: (message: CommandMessage) => void): Unsubscribe;
   /** While `joinAsk`: the other phone becomes the camera, and the present one is sent away. */
   allowPhone(): void;
   /** While `joinAsk`: the other phone is turned away (also by itself after a minute). */
@@ -234,6 +245,10 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     joinAsk: false,
   };
   const trackListeners = new Set<(m: TrackMessage, via: TrackRoute) => void>();
+  const commandListeners = new Set<(m: CommandMessage) => void>();
+  let voice = NO_VOICE;
+  /** The last command of the phone that is here. */
+  let commandSeq = -1;
   const link = new LinkMonitor(now);
   let wantedTask: TrackTask | null = deps.trackTask ?? null;
   let wantedProfile: TrackProfile = 'balanced';
@@ -601,8 +616,10 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
           paired = false;
           if (!linkUp()) waitForPhone(null);
         } else if (linkUp()) {
+          signaling?.send({ type: 'voice_offer', ...voice }); // it may have changed meanwhile
           sendTrackRequest(true);
         } else {
+          signaling?.send({ type: 'voice_offer', ...voice });
           phoneGoneAt = null;
           renegotiations = 0;
           beginNegotiation();
@@ -632,6 +649,8 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
           renegotiations = 0;
           startProbes();
           set({ expiresAtMs: null, serverDown: false });
+          commandSeq = -1;
+          if (voice.on) signaling?.send({ type: 'voice_offer', ...voice });
           if (peer) {
             sendTrackRequest(true); // the kept link: only tell where we stand
             return;
@@ -650,8 +669,15 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       case 'link_report':
         if (phoneHere) link.report(msg);
         return;
+      case 'command':
+        if (!phoneHere || !voice.on || msg.seq <= commandSeq) return;
+        commandSeq = msg.seq;
+        link.heard();
+        for (const l of [...commandListeners]) l(msg);
+        return;
       case 'offer':
       case 'track_request':
+      case 'voice_offer':
       case 'link_probe':
       case 'join_waiting':
       case 'peer_back':
@@ -849,6 +875,15 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
         trackListeners.delete(listener);
       };
     },
+    offerVoice(offer) {
+      if (disposed || (offer.on === voice.on && offer.lang === voice.lang)) return;
+      voice = offer;
+      if (paired && roomLive) signaling?.send({ type: 'voice_offer', ...voice });
+    },
+    subscribeCommands(listener) {
+      commandListeners.add(listener);
+      return () => void commandListeners.delete(listener);
+    },
     allowPhone() {
       const requestId = asking;
       if (!requestId || !roomLive) return;
@@ -868,6 +903,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     dispose() {
       if (disposed) return;
       trackListeners.clear();
+      commandListeners.clear();
       if (probeTimer !== null) clearInterval(probeTimer);
       if (askTimer !== null) clearTimeout(askTimer);
       offOnline();
@@ -1051,6 +1087,11 @@ export interface PhoneSession {
   /** Tracking on this phone: `running` means moves are sent and video is paused. */
   getTracking(): PhoneTrackingInfo;
   subscribeTracking(listener: (info: PhoneTrackingInfo) => void): Unsubscribe;
+  /** Whether the game takes commands that are spoken to this phone. */
+  getVoice(): VoiceOffer;
+  subscribeVoice(listener: (offer: VoiceOffer) => void): Unsubscribe;
+  /** False when it could not go out, or the game does not want any. */
+  sendCommand(what: Omit<CommandMessage, 'v' | 'type' | 'seq'>): boolean;
   /** stop() plus listener cleanup. Idempotent. */
   dispose(): void;
 }
@@ -1173,6 +1214,15 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
   let hostAway = false;
   /** What the game was last told about the camera. */
   let toldCamera: boolean | null = null;
+
+  const voiceListeners = new Set<(offer: VoiceOffer) => void>();
+  let voice = NO_VOICE;
+  let commandSeq = 0;
+  function setVoice(next: VoiceOffer): void {
+    if (next.on === voice.on && next.lang === voice.lang) return;
+    voice = next;
+    for (const l of [...voiceListeners]) l(voice);
+  }
 
   function set(next: PhoneSnapshot): void {
     snapshot = hostAway ? { ...next, hostAway } : next;
@@ -1506,6 +1556,7 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
     teardownLink();
     stopTracker();
     trackTask = null;
+    setVoice(NO_VOICE);
     if (tracking.state !== 'off') setTracking(PHONE_TRACKING_OFF);
     watchTrack(null);
     cameraStart = null;
@@ -1549,6 +1600,8 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
           if (linkTimer !== null) clearTimeout(linkTimer);
           linkTimer = null;
           wasIn = true;
+          commandSeq = 0;
+          setVoice(NO_VOICE); // until this game says so
           if (msg.rejoin && msg.rejoin !== rejoin) {
             rejoin = msg.rejoin;
             deps.rejoinStore?.save(msg.rejoin);
@@ -1581,6 +1634,9 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
       }
       case 'ice_candidate':
         void peer?.handleSignal({ type: 'ice_candidate', candidate: msg.candidate });
+        return;
+      case 'voice_offer':
+        setVoice({ on: msg.on, lang: msg.lang });
         return;
       case 'track_request':
         onTrackRequest(msg.task, msg.profile ?? 'balanced');
@@ -1926,8 +1982,20 @@ export function createPhoneSession(deps: PhoneSessionDeps): PhoneSession {
         trackingListeners.delete(listener);
       };
     },
+    getVoice: () => voice,
+    subscribeVoice(listener) {
+      voiceListeners.add(listener);
+      return () => void voiceListeners.delete(listener);
+    },
+    sendCommand(what) {
+      if (!voice.on || !wasIn || hostAway || !signaling || snapshot.state === 'reconnecting')
+        return false;
+      signaling.send({ type: 'command', seq: commandSeq++, ...what });
+      return true;
+    },
     dispose() {
       if (disposed) return;
+      voiceListeners.clear();
       if (wasIn) leave();
       offOnline();
       teardownAll();

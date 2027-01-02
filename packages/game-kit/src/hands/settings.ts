@@ -1,6 +1,8 @@
 /** Whether the screens can be worked with a hand in the air, on this device. */
 import '../zodConfig';
+import { computed } from 'vue';
 import { z } from 'zod';
+import { remote } from '../store/remote';
 import { createStore } from '../store/local';
 
 const schema = z.object({
@@ -15,3 +17,5 @@ const store = createStore('motionplay.hands.v1', schema, { on: true, menu: false
  */
 export const handsSettings = store.state;
 export const setHands = store.set;
+/** Switched on here, and not switched off for everybody by the owner. */
+export const handsAllowed = computed(() => handsSettings.on && remote.gestures);

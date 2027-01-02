@@ -12,7 +12,7 @@
     "performance": { "game": true, "data": { "fps": [0, 240], "readings": [0, 240], "modelMs": [0, 5000], "tier": ["high", "medium", "low", "lite"] } },
     "app_session": { "game": false, "data": { "active": [0, 86400], "away": [0, 86400], "rounds": [0, 1000], "end": ["closed", "rested", "unknown"] } },
     "voice_switched": { "game": false, "data": { "to": ["on", "off"], "lang": ["en", "ta"], "engine": ["app", "browser"] } },
-    "voice_used": { "game": false, "data": { "result": ["done", "asked", "not_now", "not_here", "unclear", "unknown", "silence", "failed"], "command": "word", "lang": ["en", "ta"], "engine": ["app", "browser"], "ms": [0, 60000] } },
+    "voice_used": { "game": false, "data": { "result": ["done", "asked", "not_now", "not_here", "unclear", "unknown", "silence", "failed"], "command": "word", "lang": ["en", "ta"], "engine": ["app", "browser", "phone"], "ms": [0, 60000] } },
     "feedback_asked": { "game": false, "data": { "answer": ["later", "given"] } },
     "app_error": { "game": false, "data": { "where": ["game", "stage", "page", "sync"], "code": "word" } }
   },

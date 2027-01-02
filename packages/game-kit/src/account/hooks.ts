@@ -28,6 +28,8 @@ export interface GameNotes {
     level: RoundLevel | null,
   ): void;
   left(game: string, score: number): void;
+  /** The camera or the phone went away by itself. */
+  cameraGone(game: string): void;
   /** The game did not open: its picture, or the game itself. */
   error(where: 'stage' | 'game' | 'page', code: string): void;
 }
@@ -62,5 +64,6 @@ export const gameNotes: GameNotes = {
     running = onScreen = false;
     listener?.left(...a);
   },
+  cameraGone: (...a) => listener?.cameraGone(...a),
   error: (...a) => listener?.error(...a),
 };

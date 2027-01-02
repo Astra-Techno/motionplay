@@ -3,6 +3,15 @@ import cover from './cover.jpg';
 import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Brain Jump',
+  calledAlso: [
+    'brain',
+    'quiz',
+    'brain game',
+    'பிரைன் ஜம்ப்',
+    'ப்ரைன் ஜம்ப்',
+    'மூளை விளையாட்டு',
+    'வினாடி வினா',
+  ],
   category: 'learning',
   shelves: ['learning', 'family'],
   description:

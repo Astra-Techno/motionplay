@@ -15,6 +15,8 @@ import { gameOnScreen, listenToGames, openedGames, roundRuns } from './hooks';
 import { KEYS, newId, safeStore, utc, type Fields } from './keys';
 import { ADAPTERS } from './progress/adapters';
 import { HALL, createLocker } from './progress/locker';
+import { takeRemote } from '../store/remote';
+import { countUses } from '../store/uses';
 import { followRounds } from './rounds';
 import { UUID } from './shapes';
 import {
@@ -24,11 +26,17 @@ import {
   type ApiTransport,
   type NativeTransport,
 } from './transport';
+import { createVisits } from './visits';
+import { createBox, type Box } from '../feedback/box';
+import { createPrompt, type Prompt } from '../feedback/prompt';
+import { noteError } from '../feedback/lately';
 import contract from '../../../../website/contracts/games.json';
 
 /** After a round the screen belongs to its result first. */
 const REST_MS = 4000;
 const EVERY_MS = 60_000;
+/** How often the length of a visit is written down. */
+const LOOK_MS = 30_000;
 
 const store = safeStore(() => localStorage);
 const agent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
@@ -53,6 +61,8 @@ export interface Here {
   readonly device: { readonly name: string; readonly os: string };
   /** Worked with a remote: a number pad on the screen, and Android's keyboard for an address. */
   readonly tv: boolean;
+  readonly box: Box;
+  readonly prompt: Prompt;
 }
 
 let here: Here | null = null;
@@ -110,21 +120,32 @@ function make(): Here {
     if (m.t === 'account') fromApp(m, account);
   });
   const device = app ? { name: app.device.name, os: app.device.os } : said;
-  return { account, transport, native, install, device, tv };
+  const now = (): number => Date.now();
+  const box = createBox({
+    store,
+    key: KEYS.feedback,
+    transport,
+    now,
+    random: Math.random,
+    who: () => (account.state.signedIn ? (account.state.customer?.id ?? null) : null),
+  });
+  const prompt = createPrompt(store, KEYS.prompt, now);
+  return { account, transport, native, install, device, tv, box, prompt };
 }
 function fromApp(m: AccountMessage, account: Account): void {
   if ('state' in m && m.state === 'signedOut') account.signedOut(m.why);
 }
 
 /** Sends and asks when nobody plays: never at once, never in a hidden page. */
-function keepUp(account: Account): void {
+function keepUp({ account, box, prompt }: Here): void {
+  let onRoundEnd = (): void => undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const soon = (ms: number): void => {
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (document.hidden || roundRuns() || exhibition.on) return;
       const idle = window.requestIdleCallback ?? ((work: () => void) => setTimeout(work, 50));
-      idle(() => void account.look().then(() => account.send()));
+      idle(() => void account.look().then(() => Promise.all([account.send(), box.flush()])));
     }, ms);
   };
   const follow = followRounds(
@@ -132,6 +153,8 @@ function keepUp(account: Account): void {
       ...account.listener,
       ended(round) {
         account.listener.ended(round);
+        onRoundEnd();
+        if (round.result === 'completed' && !exhibition.on) prompt.played(round.game);
         soon(REST_MS);
       },
     },
@@ -145,9 +168,30 @@ function keepUp(account: Account): void {
       soon(1000);
     },
   });
+  countUses((type, data) => account.noteUse(type, data));
+  const visits = createVisits({
+    store,
+    key: KEYS.visit,
+    now: () => Date.now(),
+    may: account.mayCount,
+    ended: ({ at, ...visit }) => account.noteUse('app_session', visit, at),
+  });
+  visits.begin();
+  visits.used();
+  for (const event of ['pointerdown', 'keydown'])
+    window.addEventListener(event, () => visits.used(), { capture: true, passive: true });
+  setInterval(() => {
+    if (roundRuns()) visits.used();
+    visits.look(document.hidden);
+  }, LOOK_MS);
+  document.addEventListener('visibilitychange', () => visits.look(!document.hidden));
+  window.addEventListener('pagehide', () => visits.closing());
+  onRoundEnd = () => visits.round();
+
   // Whatever nobody caught: only which kind it was. Messages of other sites come without an error.
   const broke = (reason: unknown): void => {
     const code = reason ? codeOf(reason) : null;
+    if (code) noteError(code);
     if (code) account.listener.error(gameOnScreen() ? 'game' : 'page', code);
   };
   window.addEventListener('error', (e) => broke(e.error));
@@ -158,7 +202,9 @@ function keepUp(account: Account): void {
     if (!document.hidden) soon(500);
   });
   window.addEventListener('online', () => {
-    void account.look(account.state.online === 'no').then(() => account.send());
+    void account
+      .look(account.state.online === 'no')
+      .then(() => Promise.all([account.send(), box.flush()]));
   });
 }
 
@@ -167,12 +213,17 @@ export async function openAccount(): Promise<Here | null> {
   if (!(await lookForAccounts())) return null;
   if (!here) {
     here = make();
-    keepUp(here.account);
+    keepUp(here);
     // The organiser switched the exhibition on or off: the records change hands.
     watch(
       () => exhibition.on,
       () => here?.account.settle(),
       { flush: 'sync' },
+    );
+    watch(
+      () => [here?.account.state.settings, accountsShown.value, here?.account.state.off] as const,
+      ([settings, shown, off]) => settings && takeRemote(settings, shown && !off),
+      { immediate: true },
     );
     void here.account.look().then(() => here?.account.noteOpened());
   }

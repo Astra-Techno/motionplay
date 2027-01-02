@@ -18,6 +18,12 @@ export const KEYS = {
   /** Announcements somebody has closed. */
   news: 'motionplay.account.news.v1',
   refresh: 'motionplay.account.refresh.v1',
+  /** The visit that goes on now; only after a yes to figures. */
+  visit: 'motionplay.account.visit.v1',
+  /** Messages to us that wait for the internet. */
+  feedback: 'motionplay.account.feedback.v1',
+  /** When the menu asked how it was, and after how many rounds. */
+  prompt: 'motionplay.account.prompt.v1',
 } as const;
 
 export interface Store {

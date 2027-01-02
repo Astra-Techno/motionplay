@@ -12,8 +12,19 @@ import { showTrackingTest, trackingTestShown } from '../composables/useTrackingT
 import { accountsShown, lookForAccounts } from '../account/door';
 import { exhibition } from '../exhibition/store';
 import { labOpen } from '../lab/door';
-import { chooseLanguage, chosenLanguage } from '../i18n';
+import { chooseLanguage, chosenLanguage, language } from '../i18n';
 import { handsSettings, setHands } from '../hands/settings';
+import { remote as everywhere } from '../store/remote';
+import { assistant, talkToMoti } from '../assistant/live';
+import {
+  setVoiceControl,
+  switchVoice,
+  voiceAllowed,
+  voiceControl,
+  voiceEngine,
+  voiceOn,
+} from '../assistant/settings';
+import { getVoice } from '../input/voice';
 import { isNativeApp } from '../input/nativeApp';
 import { setupRoute } from '../input/cameraSource';
 import {
@@ -91,6 +102,29 @@ const talk = computed({
 const subtitles = computed({
   get: () => voiceSettings.subtitles,
   set: (v: boolean) => void (voiceSettings.subtitles = v),
+});
+
+// ---- Voice control: off until somebody says yes here, next to what it means.
+const voice = getVoice();
+const canListen = ref(voice.canListen());
+const listens = computed({
+  get: () => voiceControl.on,
+  set: (on: boolean) => switchVoice(on, language.value),
+});
+const listenNote = computed(() =>
+  !canListen.value
+    ? 'This device cannot listen by itself. A phone that is your camera gets a button “Talk to Moti”, and sends the game only which command it was.'
+    : voiceEngine() === 'app'
+      ? "Moti listens only after you press “Talk to Moti”, or cross your arms in a round, and only for a few seconds. This device's own speech recognition writes down what was said; without an offline language it may use its maker's service. We get no sound and no words."
+      : "Moti listens only after you press “Talk to Moti” (or V), or cross your arms in a round, and only for a few seconds. Your browser's speech recognition writes down what was said; most browsers send the sound to their maker for that. We get no sound and no words.",
+);
+const listenLang = computed({
+  get: () => voiceControl.lang ?? language.value,
+  set: (lang) => setVoiceControl({ lang }),
+});
+const aloud = computed({
+  get: () => voiceControl.aloud,
+  set: (v: boolean) => setVoiceControl({ aloud: v }),
 });
 
 const goals = computed({ get: goalsOn, set: switchGoals });
@@ -180,7 +214,12 @@ onMounted(() => {
   if (control) control.focus({ preventScroll: true });
   else remote.focusPrimary();
   askUpdate('look');
-  void lookForAccounts();
+  // The app says a moment after the start whether the device can listen.
+  setTimeout(() => (canListen.value = voice.canListen()), 800);
+  // What the owner switched for everybody, also for whoever opens this page first.
+  void lookForAccounts().then(async (there) => {
+    if (there) await (await import('../account/main')).openAccount();
+  });
 });
 </script>
 
@@ -268,6 +307,14 @@ onMounted(() => {
             <RouterLink to="/account/privacy">Privacy</RouterLink>
           </div>
         </div>
+        <div v-if="everywhere.feedback && !exhibition.on" class="line">
+          <span class="name">Help</span>
+          <div class="value" data-row>
+            <RouterLink to="/feedback" data-testid="settings-feedback"
+              >Help and feedback</RouterLink
+            >
+          </div>
+        </div>
         <div v-if="app" class="line" data-testid="app-update">
           <span class="name">App</span>
           <div class="value" data-row>
@@ -307,6 +354,50 @@ onMounted(() => {
           testid="subtitles"
           :options="ON_OFF"
         />
+        <template v-if="voiceAllowed">
+          <OptionRow
+            v-model="listens"
+            label="Voice control"
+            testid="voice-control"
+            :note="listenNote"
+            :options="ON_OFF"
+          />
+          <template v-if="voiceOn">
+            <OptionRow
+              v-model="listenLang"
+              label="You speak"
+              testid="voice-language"
+              note="English words in a Tamil sentence are fine in both."
+              :options="[
+                { value: 'ta', label: 'தமிழ்', testid: 'voice-ta' },
+                { value: 'en', label: 'English', testid: 'voice-en' },
+              ]"
+            />
+            <OptionRow
+              v-model="aloud"
+              label="Moti answers aloud"
+              testid="voice-aloud"
+              :options="ON_OFF"
+            />
+            <div class="line">
+              <span class="name">Try it</span>
+              <div class="value" data-row>
+                <button
+                  type="button"
+                  data-testid="voice-try"
+                  :disabled="!assistant"
+                  @click="talkToMoti"
+                >
+                  Talk to Moti
+                </button>
+                <span
+                  >Say “Volume up” or “உதவி”. The device asks for the microphone the first
+                  time.</span
+                >
+              </div>
+            </div>
+          </template>
+        </template>
         <OptionRow
           v-model="goals"
           label="Goals and challenges"
