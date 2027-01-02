@@ -85,6 +85,10 @@ const site = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 
     <section class="sec on-white">
       <div class="wrap cols">
+        <div class="end7 answer" data-testid="answer">
+          <h2>{{ w.inShort }}</h2>
+          <p v-for="a in t.answer" :key="a"><RichText :text="a" /></p>
+        </div>
         <nav class="c4 no-print" :aria-label="w.contents">
           <div class="held">
             <h2>{{ w.contents }}</h2>
@@ -99,11 +103,6 @@ const site = (url: string) => new URL(url).hostname.replace(/^www\./, '');
         </nav>
 
         <article class="end7 text">
-          <div class="answer" data-testid="answer">
-            <h2>{{ w.inShort }}</h2>
-            <p v-for="a in t.answer" :key="a"><RichText :text="a" /></p>
-          </div>
-
           <section v-for="p in t.parts" :id="p.id" :key="p.id">
             <h2>{{ say(p.title) }}</h2>
             <template v-for="(b, i) in p.text" :key="i">
@@ -279,8 +278,10 @@ nav li a:hover {
 .text li {
   max-width: 68ch;
 }
-.text > section {
+.text > section:not(:first-child) {
   margin-top: clamp(52px, 5vw, 80px);
+}
+.text > section {
   scroll-margin-top: calc(var(--bar) + 24px);
 }
 .text > section > * + *:not(h3) {
@@ -292,7 +293,15 @@ nav li a:hover {
 .text > section > h2 + * {
   margin-top: 0;
 }
+/* Beside the contents on a wide screen; on a phone the answer, then the contents, then the rest. */
+@media (min-width: 901px) {
+  nav.c4 {
+    grid-row: 1 / span 2;
+    grid-column: 1 / span 4;
+  }
+}
 .answer {
+  max-width: 760px;
   padding: clamp(22px, 3vw, 36px);
   background: var(--cream);
 }

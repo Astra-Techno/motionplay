@@ -11,6 +11,8 @@ const w = words(guideWords);
 
 const pieces = computed(() =>
   say(props.text)
+    // A number stands close to its word.
+    .replace(/ (?=\[\d+\])/g, '')
     .split(/(\[[^\]]+\]\(\/[^)\s]*\)|\[\d+\])/)
     .filter(Boolean)
     .map((piece) => {
@@ -53,6 +55,5 @@ sup a {
   margin-block: -12px;
   font-size: 0.72em;
   line-height: 1;
-  text-align: center;
 }
 </style>
