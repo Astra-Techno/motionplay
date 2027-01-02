@@ -62,7 +62,7 @@ For a page: `data-hands="off"` on a button or around a part leaves it out, `data
 - It closes when a game or another page opens, when the page is hidden, after 3 minutes with nobody there, and after 10 minutes without a pointing hand. Only the switch wakes it then.
 - Pictures stay on the device, as everywhere.
 
-"Choose with a hand" on the settings page "Moti and players" switches all of it off, in games too.
+"Choose with a hand" on the settings page "Players" switches all of it off, in games too.
 
 ## Fitting it to the player
 

@@ -104,6 +104,10 @@ strong {
   overflow-wrap: anywhere;
   text-wrap: balance;
 }
+/* Tamil words are long: a little smaller before one is broken. */
+strong:lang(ta) {
+  font-size: 0.88em;
+}
 .state {
   display: flex;
   gap: 0.5em;

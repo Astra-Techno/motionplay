@@ -80,7 +80,7 @@ test('switched off in the settings nothing is counted; Tamil words on the page',
   test.setTimeout(170_000);
   await page.goto('/settings');
   await page.getByTestId('language-ta').click();
-  await page.getByTestId('settings-tab-players').click();
+  await page.getByTestId('settings-tab-moti').click();
   const setting = page.getByTestId('goals-setting');
   await setting.getByRole('button', { name: 'Off' }).click();
   await oneRun(page);

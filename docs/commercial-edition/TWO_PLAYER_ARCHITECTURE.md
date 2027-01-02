@@ -80,7 +80,7 @@ Also tested (`packages/motion-core/test/twoPlayers.test.ts`): one behind the oth
 
 ## The test page
 
-Settings, "Moti and players", switch "Tracking test numbers" on, then **Test for two players** (`/lab/two`). It is not there in a studio or an exhibition, not on any shelf, and says that it is not a game.
+Settings, "Players", switch "Tracking test numbers" on, then **Test for two players** (`/lab/two`). It is not there in a studio or an exhibition, not on any shelf, and says that it is not a game.
 
 Two people pop bubbles on their own halves, with both hands and with jumps, together (30 bubbles, at least 8 each) or against each other. The small picture at the bottom shows where number 1 and number 2 really stand. **If the numbers sit on the wrong people, press "The numbers changed places".** With different shirts the page also suspects it by itself.
 

@@ -158,10 +158,11 @@ const FORGET = {
   done: 'Everybody is forgotten',
 } as const;
 
-/** Two short pages: one long list would be too small to read on a phone. */
+/** Short pages: one long list would be too small to read on a phone. */
 const TABS = [
   ['general', 'General'],
-  ['players', 'Moti and players'],
+  ['moti', 'Moti'],
+  ['players', 'Players'],
 ] as const;
 const tab = ref<(typeof TABS)[number][0]>('general');
 
@@ -276,7 +277,7 @@ onMounted(() => {
           </div>
         </div>
       </template>
-      <template v-else>
+      <template v-else-if="tab === 'moti'">
         <OptionRow
           v-model="motiVolume"
           label="Moti's voice"
@@ -312,6 +313,8 @@ onMounted(() => {
           note="Small goals, a few challenges for the day, personal bests. On this device only. Off: nothing is counted."
           :options="ON_OFF"
         />
+      </template>
+      <template v-else>
         <OptionRow
           v-model="profile"
           label="Camera tracking"

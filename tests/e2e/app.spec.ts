@@ -411,7 +411,7 @@ test('menu: every kind of game and its shelf, walked with a remote, and the choi
   await expect(page.getByTestId('play-button')).toBeFocused();
   await expect(chosen).toContainText('Motion Warriors');
   // Nobody has played yet: no "Recently Played", and no empty shelf.
-  await expect(page.locator('.kind')).toHaveCount(Object.keys(SHELVES).length);
+  await expect(page.locator('.kind')).toHaveCount(Object.keys(SHELVES).length + 1); // and today's challenges
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('game-motion-warriors')).toBeFocused();
   await page.keyboard.press('ArrowLeft'); // over to the kinds of games
@@ -421,6 +421,10 @@ test('menu: every kind of game and its shelf, walked with a remote, and the choi
     await expect(links).toHaveCount(ids.length);
     for (const [i, id] of ids.entries())
       await expect(links.nth(i)).toHaveAttribute('data-testid', `game-${id}`);
+    await page.keyboard.press('ArrowDown');
+    if (shelf !== 'quick') continue;
+    await expect(page.getByTestId('kind-challenges')).toBeFocused();
+    await expect(page.getByTestId('home-today')).toBeVisible();
     await page.keyboard.press('ArrowDown');
   }
   await expect(page.getByTestId('kind-family')).toBeFocused(); // the last one: stays

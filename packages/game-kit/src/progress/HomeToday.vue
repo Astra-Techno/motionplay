@@ -93,14 +93,16 @@ h3 {
   header {
     flex-direction: column;
   }
+  /* Two by two, the way to the goals last: it has to fit a phone. */
   .cards {
-    flex-direction: column;
-    gap: 0.5em;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 1fr;
+    gap: 0.45em;
   }
   .cards > .offer {
-    flex: none;
-    grid-template-columns: 26% 1fr;
-    height: 6.4em;
+    grid-template-columns: 24% 1fr;
+    min-height: 6em;
   }
 }
 </style>
