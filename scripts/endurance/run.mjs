@@ -203,7 +203,7 @@ async function begin(minutes, pay = null) {
 }
 /** From the welcome into a game that runs; `id`: this game. */
 async function choose(id = null) {
-  await press('studio-begin');
+  await press('studio-begin'); // not there any more when they come back to the choice
   if (!(await stage('choose|play'))) return false;
   await sleep(400);
   const open = await game.evaluate(() =>
@@ -344,7 +344,8 @@ const scenarios = {
     await phase('paused', 30_000);
     await standsStill('while nobody was there');
     await crowd({ player: { x: 0.5, does: 'stand' } });
-    if (!(await phase('playing', 40_000))) return clear();
+    // A short round may be over by then.
+    if (!(await phase('playing|countdown|finished', 40_000))) return clear();
     await order({ do: 'change_player' });
     await phase('ready', 20_000);
     // Round after round, until the time is used up; then the last one goes on to its own end.
@@ -352,10 +353,13 @@ const scenarios = {
     for (let left = 1; left > 0 && Date.now() < over;) {
       const { session } = await view(game);
       left = session ? (session.remainingMs ?? 0) : 0;
-      const at = await game.evaluate(
-        () => document.querySelector('.playground')?.dataset['session'],
-      );
-      if (left > 0 && /ready|finished/.test(at ?? '') && !(await play())) return clear();
+      const at = await game.evaluate(() => ({
+        round: document.querySelector('.playground')?.dataset['session'] ?? '',
+        stage: document.querySelector('[data-testid=studio]')?.dataset['stage'],
+      }));
+      // After a result nobody answered, the guest is asked which game they would like.
+      if (at.stage === 'choose') await choose();
+      else if (left > 0 && /ready|finished/.test(at.round) && !(await play())) return clear();
       await move(1500);
     }
     if (!(await stage('done', 240_000))) return clear();

@@ -7,8 +7,8 @@ const PROD_PORT = 4555;
 /** A second production server whose unpaired rooms expire after a few seconds (room renewal). */
 const SHORT_TTL_PORT = 4556;
 const SHORT_TTL_SECONDS = 6;
-/** Specs that need the real server (signaling + WebRTC) and Chromium's fake camera. */
-const PROD_SPECS = /(pairing|camera-errors)\.spec\.ts/;
+/** Specs that need the real server (signaling + WebRTC) or the built app, and a fake camera. */
+const PROD_SPECS = /(pairing|camera-errors|load-size)\.spec\.ts/;
 const SHORT_TTL_SPECS = /room-renewal\.spec\.ts/;
 const prodUse = {
   browserName: 'chromium' as const,

@@ -225,14 +225,18 @@ function enter(id: AnyShelf): void {
       ?.focus({ preventScroll: true }),
   );
 }
+/** The 3D engine is not needed here, but always next: it comes while the menu stands still. */
+let engine: ReturnType<typeof setTimeout> | undefined;
 onMounted(() => {
   remote.focusPrimary();
+  engine = setTimeout(() => void import('./GamePage.vue').catch(() => undefined), 2500);
   if (!exhibition.on) askUpdate('look');
   void findPlayers();
   uprightNow.addEventListener?.('change', turned);
 });
 onBeforeUnmount(() => {
   if (rest) clearTimeout(rest);
+  clearTimeout(engine);
   uprightNow.removeEventListener?.('change', turned);
 });
 </script>

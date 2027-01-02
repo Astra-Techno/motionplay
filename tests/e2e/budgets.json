@@ -2,114 +2,154 @@
   "pictures": {
     "skybound": {
       "tv": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 80,
+        "thousandPoints": 540,
+        "textureMB": 84,
+        "bufferMB": 10
       },
       "full": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 215,
+        "thousandPoints": 1890,
+        "textureMB": 174,
+        "bufferMB": 10
       }
     },
     "wall-volley": {
       "tv": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 30,
+        "thousandPoints": 130,
+        "textureMB": 59,
+        "bufferMB": 3
       },
       "full": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 50,
+        "thousandPoints": 300,
+        "textureMB": 176,
+        "bufferMB": 3
       }
     },
     "cricket": {
       "tv": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 60,
+        "thousandPoints": 360,
+        "textureMB": 51,
+        "bufferMB": 2
       },
       "full": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 85,
+        "thousandPoints": 430,
+        "textureMB": 138,
+        "bufferMB": 3
       }
     },
     "ring-rivals": {
       "tv": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 50,
+        "thousandPoints": 160,
+        "textureMB": 36,
+        "bufferMB": 3
       },
       "full": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 50,
+        "thousandPoints": 160,
+        "textureMB": 130,
+        "bufferMB": 3
       }
     },
     "dance-twin": {
       "tv": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 60,
+        "thousandPoints": 300,
+        "textureMB": 21,
+        "bufferMB": 5
       },
       "full": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 65,
+        "thousandPoints": 400,
+        "textureMB": 67,
+        "bufferMB": 6
       }
     },
     "brain-jump": {
       "tv": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 45,
+        "thousandPoints": 220,
+        "textureMB": 24,
+        "bufferMB": 5
       },
       "full": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 45,
+        "thousandPoints": 230,
+        "textureMB": 75,
+        "bufferMB": 5
       }
     },
     "motion-warriors": {
       "tv": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 60,
+        "thousandPoints": 220,
+        "textureMB": 20,
+        "bufferMB": 2
       },
       "full": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 140,
+        "thousandPoints": 670,
+        "textureMB": 81,
+        "bufferMB": 3
       }
     },
     "paint-your-world": {
       "tv": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
+        "draws": 25,
+        "thousandPoints": 30,
+        "textureMB": 45,
         "bufferMB": 1
       },
       "full": {
-        "draws": 1,
-        "thousandPoints": 1,
-        "textureMB": 1,
-        "bufferMB": 1
+        "draws": 25,
+        "thousandPoints": 20,
+        "textureMB": 108,
+        "bufferMB": 3
+      }
+    }
+  },
+  "loads": {
+    "menu": {
+      "codeKB": 760,
+      "restKB": 1010
+    },
+    "games": {
+      "skybound": {
+        "codeKB": 2970,
+        "restKB": 8750
+      },
+      "wall-volley": {
+        "codeKB": 2680,
+        "restKB": 2740
+      },
+      "cricket": {
+        "codeKB": 2670,
+        "restKB": 3040
+      },
+      "ring-rivals": {
+        "codeKB": 2590,
+        "restKB": 2070
+      },
+      "dance-twin": {
+        "codeKB": 2550,
+        "restKB": 2030
+      },
+      "brain-jump": {
+        "codeKB": 2640,
+        "restKB": 1960
+      },
+      "motion-warriors": {
+        "codeKB": 2850,
+        "restKB": 200
+      },
+      "paint-your-world": {
+        "codeKB": 2960,
+        "restKB": 1740
       }
     }
   }

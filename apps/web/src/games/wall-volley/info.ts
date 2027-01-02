@@ -1,4 +1,4 @@
-import { defineInfo } from '@mp/game-kit';
+import { defineInfo } from '@mp/game-kit/info';
 import cover from './cover.jpg';
 import coverSmall from './cover-small.jpg';
 import { bestKeys } from './play';

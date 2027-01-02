@@ -36,7 +36,33 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: ['@mp/game-kit/*', '@mp/motion-core', '@mp/motion-core/*', '**/packages/**'] },
+        {
+          patterns: [
+            { group: ['@mp/game-kit/*', '!@mp/game-kit/info'] },
+            { group: ['@mp/motion-core', '@mp/motion-core/*', '**/packages/**'] },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The menu loads these of every game: the 3D engine must not come along (see game/info.ts).
+    files: ['apps/web/src/games/*/info.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@mp/game-kit',
+              message: "Use '@mp/game-kit/info': the kit brings the 3D engine.",
+            },
+          ],
+          patterns: [
+            { group: ['@mp/game-kit/*', '!@mp/game-kit/info'] },
+            { group: ['@mp/motion-core', '@mp/motion-core/*', '**/packages/**', '@babylonjs/*'] },
+          ],
+        },
       ],
     },
   },

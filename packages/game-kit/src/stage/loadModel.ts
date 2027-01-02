@@ -1,5 +1,8 @@
 /** Loads a `.glb` model that does not move its own parts, as one mesh. */
-import '@babylonjs/loaders/glTF/2.0';
+// Only what our own models use: the whole loader brings half a megabyte of splats, graphs and sounds.
+// A model with another glTF extension needs its line here (tests/unit/optimise.test.ts says so).
+import '@babylonjs/loaders/glTF/2.0/glTFLoader';
+import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization';
 import '@babylonjs/core/Meshes/instancedMesh';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
