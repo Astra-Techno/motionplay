@@ -11,7 +11,7 @@ cells say *pending* until the studio has measured them.
 | Movement to picture under 150 ms | Not measurable here. Tracking settings add at most one reading to a fast move (tested) | pending: film it, see below |
 | 60 pictures a second, never under 30 | Not meaningful: this computer draws in software | pending: diagnostics panel, **Drawing** and **Frame time** |
 | 20 to 30 readings a second | Given to the tests, not measured | pending: panel, **Tracking** |
-| Next game in under 5 s (warm) | 1.3 to 4.0 s here, see below | pending |
+| Next game in under 5 s (warm) | 1.2 to 3.7 s here, see below | pending |
 | Playing on within 2 s after a short gap | Moves count with the first reading after gaps of up to 2 s, and within 0.15 s after 5 s. The game adds its own 1.2 s and 3-2-1 once it has paused | pending |
 | 8 hours without a break | @@RUNS@@ (see "Endurance") | pending: "Eight hours on the real TV" |
 | No crash | None in those runs | pending: 8 hours, then the panel's **Interruptions** and **Memory** |
@@ -49,13 +49,16 @@ until the picture is there and the player is known:
 
 | Game | First time | Again |
 |---|---|---|
-| Cricket | 2.5 s | 1.9 s |
-| Wall Volley | 2.2 s | 1.6 s |
-| Brain Jump | 1.5 s | 1.3 s |
-| Dance Twin | 1.7 s | 1.5 s |
-| Skybound | 4.7 s | 4.0 s |
+| Skybound | 4.1 s | 3.7 s |
+| Wall Volley | 1.9 s | 1.7 s |
+| Cricket | 1.8 s | 1.8 s |
+| Ring Rivals | 1.6 s | 1.6 s |
+| Dance Twin | 1.5 s | 1.4 s |
+| Brain Jump | 1.3 s | 1.2 s |
+| Motion Warriors | 1.3 s | 1.2 s |
+| Paint Your World | 1.4 s | 1.2 s |
 
-The slower of two runs, with other work going on beside it.
+The slower of two runs, 2 January 2027. The menu stood there for six seconds first, as it does when somebody chooses.
 
 ## What was looked at, and what is missing (R31)
 
