@@ -92,7 +92,8 @@ plus the headers written in `public/.htaccess`. This has not been tried.
    folder.
 2. Upload the new `site-private` (it holds no `config.php`, so yours stays) and the new public files.
 3. Sign in as an owner. If the tables need a step, the dashboard shows only that, with a button
-   (or `php bin/tables.php`). The website goes on taking enquiries meanwhile.
+   (or `php bin/tables.php`). The website goes on taking enquiries meanwhile. With the automatic updates from
+   GitHub this happens by itself, after a copy of the database ([`../DEPLOYMENT_GUIDE.md`](../DEPLOYMENT_GUIDE.md)).
 
    Step 003 (quick enquiries) adds two columns to the enquiries and changes nothing that is there.
 

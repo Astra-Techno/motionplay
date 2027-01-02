@@ -119,6 +119,31 @@ jobs:
             mirror -R --no-perms --overwrite --ignore-time --parallel=4 public/assets \"$PUBLIC_DIR/assets\"
             mirror -R --no-perms --overwrite --transfer-all --parallel=4 --exclude ^assets/ public \"$PUBLIC_DIR\""
 
+      # The steps in website/server/migrations that the database does not have yet. The server makes a copy of the
+      # database first (site-private/backups). The key is new each time, works once, and only its hash is uploaded.
+      - name: Update the tables
+        env:
+          FTP_HOST: ${{ vars.HOSTING_FTP_HOST }}
+          FTP_USER: ${{ secrets.HOSTING_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.HOSTING_FTP_PASSWORD }}
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          printf %s "$key" | sha256sum | cut -d' ' -f1 > deploy-key
+          website/tools/hosting/hosting.sh "put deploy-key -o \"$PRIVATE_DIR/deploy-key\""
+          # A hosting may go on with the program from before for a minute: it does not know this address (404).
+          for try in 1 2 3 4 5 6 7 8; do
+            code=$(curl -sS --max-time 620 -X POST -H "X-Deploy-Key: $key" -H 'Content-Length: 0' -o tables.json -w '%{http_code}' "$SITE/api/tables")
+            [ "$code" = 404 ] || break
+            sleep 15
+          done
+          cat tables.json; echo
+          case "$code" in
+            200) echo "::notice title=Tables::$(jq -r 'if .ran == [] then "nothing to do" else "ran " + (.ran | join(", ")) + ", copy before: " + .copy end' tables.json)" ;;
+            409) echo "::warning::The dashboard is not set up yet: website/server/README.md, part 2." ;;
+            *) echo "::error::The tables were not updated ($code). The hosting's error log says why, in lines with [site]. The copy from before is in site-private/backups."; exit 1 ;;
+          esac
+
       - name: Check the live website
         working-directory: website/dist-package
         run: |
