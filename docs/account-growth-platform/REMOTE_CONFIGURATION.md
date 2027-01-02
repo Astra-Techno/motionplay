@@ -1,6 +1,6 @@
 # The app's remote settings
 
-Ten settings count for every installed app. The team changes them in the dashboard (App settings); the app gets them from `GET /config`. The list with types and starting values: `website/contracts/app-settings.json`. Code: `website/server/app/V1/AppSettings.php`.
+Fifteen settings count for every installed app. The team changes them in the dashboard (App settings); the app gets them from `GET /config`. The list with types and starting values: `website/contracts/app-settings.json`. Code: `website/server/app/V1/AppSettings.php`.
 
 | Setting | At the start | What it does |
 | --- | --- | --- |
@@ -14,6 +14,11 @@ Ten settings count for every installed app. The team changes them in the dashboa
 | `maintenance_mode` | off | Signing in rests. Games go on |
 | `minimum_app_version` | none | Older apps ask for an update and open no game |
 | `analytics_enabled` | on | Usage figures are taken, from devices whose people agreed |
+| `feedback_enabled` | on | Players may write to us and rate a game |
+| `feedback_prompt_days` | 7 | The app asks by itself at most once in so many days (1 to 365) |
+| `feedback_min_rounds` | 3 | And only after so many rounds that were played to the end (1 to 100) |
+| `voice_navigation_enabled` | on | Players may switch voice control on. Off: nobody is listened to |
+| `gesture_navigation_enabled` | on | The menu can be used with the hands |
 
 **Locked:** there is no billing in this release, and the customers' move to paid plans is not built. So the two cannot be switched on: not in the dashboard, and not by writing into the database either (the server reads them as off).
 

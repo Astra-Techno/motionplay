@@ -50,8 +50,8 @@ $more = array_intersect_key($filter, array_flip(['game', 'device', 'version', 'r
     <tbody>
       <?php foreach ($list as $r): $words = mb_strimwidth(str_replace("\n", ' ', $r['words']), 0, 110, '…'); ?>
         <tr>
-          <td class="who"><a href="?p=feedback-item&amp;id=<?= $r['id'] ?>"><?= View::h($words !== '' ? $words : V1\Feedback::KINDS[$r['kind']] ?? $r['kind']) ?></a><?= $r['customer_id'] !== null ? '<em class="tag">Wants an answer</em>' : '' ?><span><?= View::h(V1\Feedback::KINDS[$r['kind']] ?? $r['kind']) ?><?= $r['child'] ? ', from a child' : '' ?></span></td>
-          <td data-label="Stars"><?= Feedback::stars($r['rating']) ?></td>
+          <td class="who"><a href="?p=feedback-item&amp;id=<?= $r['id'] ?>"><?= View::h($words !== '' ? $words : ($r['rating'] !== null ? Feedback::stars($r['rating']) : 'Without words')) ?></a><?= $r['customer_id'] !== null ? '<em class="tag">Wants an answer</em>' : '' ?><span><?= View::h(V1\Feedback::KINDS[$r['kind']] ?? $r['kind']) ?><?= $r['child'] ? ', from a child' : '' ?></span></td>
+          <td data-label="Stars"><?= $r['rating'] === null ? '' : (int) $r['rating'] . ' of 5' ?></td>
           <td data-label="About"><?= View::h(V1\Feedback::CATEGORIES[$r['category']] ?? $r['category']) ?></td>
           <td data-label="Game"><?= View::h($games[$r['game_id']] ?? $r['game_id']) ?></td>
           <td data-label="State"><?= View::h(V1\Feedback::STATES[$r['state']] ?? $r['state']) ?></td>

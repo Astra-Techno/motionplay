@@ -99,7 +99,7 @@ $words = static fn(array $of): array => array_map(static fn($k, $n) => [ucfirst(
   <h2>Voice control</h2>
   <?php if ($f['voice'] === null): ?><?= $none ?><?php else: $v = $f['voice']; ?>
     <dl class="tiles">
-      <?= $tile('voice', number_format($v['of']), 'times'), $tile('voiceTime', $v['ms'] === null ? null : number_format($v['ms'] / 1000, 1) . ' s') ?>
+      <?= $tile('voice', number_format($v['of']), 'times'), $tile('voiceTime', $v['ms'] === null ? null : ($v['ms'] < 1000 ? number_format($v['ms']) . ' ms' : number_format($v['ms'] / 1000, 1) . ' s')) ?>
       <div><dt>Done</dt><dd<?= $v['of'] === 0 ? ' class="none">no data yet' : '>' . Figures::share($v['done'], $v['of']) ?></dd></div>
       <div><dt>Switched on</dt><dd><?= number_format($v['on']) ?></dd><dd class="small"><?= number_format($v['off']) ?> times off</dd></div>
     </dl>

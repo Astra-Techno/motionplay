@@ -64,8 +64,9 @@ test('a game rests for everybody, and comes back', async ({ page }) => {
   };
   await game(false);
   await page.goto(APP);
-  await page.getByTestId('game-cricket').hover();
-  await expect(page.getByTestId('closed-note')).toContainText('resting');
+  // The menu offers only what can be opened; whoever has the address is told why it does not.
+  await expect(page.getByTestId('game-skybound')).toBeVisible();
+  await expect(page.getByTestId('game-cricket')).toHaveCount(0);
   await page.goto(`${APP}/play/cricket?source=keyboard&renderer=webgl`);
   await expect(page.getByTestId('closed-reason')).toContainText('resting');
   await expect(page.getByTestId('game-closed')).not.toContainText(/buy|subscri|premium|₹/i);

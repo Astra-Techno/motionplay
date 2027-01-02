@@ -101,9 +101,10 @@ export const camera: Local<LegalText> = {
       },
       {
         id: 'voice',
-        title: 'Microphone and spoken names',
+        title: 'Microphone, names and voice control',
         text: [
           'Where players can give a name, the app can ask for it aloud and listen for a few seconds. It uses the speech recognition of the device. The app asks for recognition without internet, but some devices and browsers send the sound to the company that provides it, for example Google in the Chrome browser. We receive neither the sound nor the text, and the app stores no sound.',
+          'Voice control is off until you switch it on in the settings. Even then the microphone opens only after you press a button, or cross your arms during a round, only for one sentence, and a red dot shows it. It closes when the app goes into the background. A phone that is your camera can listen too; only the name of the command goes from it to the game, never sound or words. The same speech recognition is used as for names.',
           'Nobody has to use this. The name can be typed with the remote or left out. Without permission for the microphone everything else works as before.',
         ],
       },
@@ -266,9 +267,10 @@ export const camera: Local<LegalText> = {
       },
       {
         id: 'voice',
-        title: 'ஒலிவாங்கியும் குரலில் சொல்லும் பெயர்களும்',
+        title: 'ஒலிவாங்கி, பெயர்கள், குரல் கட்டுப்பாடு',
         text: [
           'பெயர் தரக்கூடிய இடங்களில், செயலி பெயரைக் கேட்டுச் சில விநாடிகள் கவனிக்க முடியும். அது சாதனத்தின் பேச்சறிதல் வசதியைப் பயன்படுத்துகிறது. இணையம் இல்லாத பேச்சறிதலையே செயலி கேட்கிறது. ஆனாலும் சில சாதனங்களும் உலாவிகளும் ஒலியைத் தங்கள் சேவை நிறுவனத்திற்கு அனுப்புகின்றன; எடுத்துக்காட்டாக, Chrome உலாவியில் Google நிறுவனத்திற்கு. ஒலியோ உரையோ எங்களுக்கு வருவதில்லை. செயலி எந்த ஒலியையும் சேமிப்பதில்லை.',
+          'அமைப்புகளில் நீங்கள் இயக்கும் வரை குரல் கட்டுப்பாடு இயங்காது. இயக்கிய பிறகும், நீங்கள் ஒரு பொத்தானை அழுத்தினாலோ, சுற்றின்போது கைகளைக் குறுக்காக வைத்தாலோ மட்டுமே, ஒரு வாக்கியத்துக்கு மட்டும் ஒலிவாங்கி திறக்கும்; அதை ஒரு சிவப்புப் புள்ளி காட்டும். செயலி பின்னணிக்குச் சென்றால் அது மூடப்படும். உங்கள் கேமராவாக இருக்கும் போனும் கேட்க முடியும்; அதிலிருந்து கட்டளையின் பெயர் மட்டுமே விளையாட்டுக்குப் போகும், ஒலியோ சொற்களோ ஒருபோதும் போகாது. பெயர்களுக்குப் பயன்படும் அதே பேச்சறிதலே இதற்கும் பயன்படுகிறது.',
           'இதைப் பயன்படுத்துவது கட்டாயமில்லை. பெயரை ரிமோட்டில் தட்டச்சு செய்யலாம்; பெயர் இல்லாமலும் விளையாடலாம். ஒலிவாங்கிக்கு அனுமதி தராவிட்டாலும் மற்ற அனைத்தும் வழக்கம்போல் இயங்கும்.',
         ],
       },
