@@ -6,6 +6,7 @@ import {
   crowdPlayerLock,
   defaultMirrorForSource,
   profileOptions,
+  unmapDetectionFromRoi,
   type BodyDetection,
   type BodyFrame,
   type BodySide,
@@ -192,7 +193,12 @@ export function createBodyCamera(
         createDetectionPipeline<BodyDetection>(p, {
           config: settings.tracking,
           task: 'body',
-          scheduler,
+          // Round the player during a round, as for a camera of this computer's own.
+          scheduler: {
+            ...scheduler,
+            roiProvider: () => tracking.getCrop(performance.now()),
+            unmapRoi: unmapDetectionFromRoi,
+          },
           backendOptions,
         }),
     });

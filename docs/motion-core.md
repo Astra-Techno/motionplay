@@ -86,7 +86,7 @@ Key tunables in `packages/motion-core/src/body/config.ts`:
 | Input Path | `BodyMotion` Hardening | `PlayerLock` | `RoiTracker` | Live `appearance` Sampling |
 | --- | --- | --- | --- | --- |
 | Local webcam (`game-kit`) | Active | Active | Active (except `batting`) | Active (`torsoColor`) |
-| Paired browser phone — video fallback | Active | Active | Not yet (the game's own pipeline does not get the crop) | Active (`torsoColor`) |
+| Paired browser phone — video fallback | Active | Active | Active (except `batting`) | Active (`torsoColor`) |
 | Paired browser phone — `track` messages | Active | Active | N/A (phone tracks) | Active (the phone sends the 13 numbers, when its page was opened with `torso=1`) |
 | Android native (`CameraX` + `PoseTracker.java`) | Active | Active | N/A (native tracks) | Active (`TorsoAppearance.java` → `nativeApp.ts`) |
 

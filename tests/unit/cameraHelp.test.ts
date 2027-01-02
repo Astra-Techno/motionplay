@@ -170,7 +170,9 @@ describe('the game page inside the app', () => {
   });
 
   /** The page of a game that builds nothing, in the app. */
-  async function openGame(): Promise<HTMLElement> {
+  async function openGame(
+    load: () => Promise<object> = () => Promise.resolve({ setup: () => undefined }),
+  ): Promise<HTMLElement> {
     const { default: GamePage } = await import('../../packages/game-kit/src/pages/GamePage.vue');
     const page = { render: () => null };
     const router = createRouter({
@@ -182,7 +184,6 @@ describe('the game page inside the app', () => {
       ],
     });
     await router.push('/games/g?source=webcam');
-    const load = () => Promise.resolve({ setup: () => undefined });
     const el = document.body.appendChild(document.createElement('div'));
     const app = createApp({ render: () => h(GamePage) });
     app.use(router);
@@ -208,6 +209,16 @@ describe('the game page inside the app', () => {
     } finally {
       changeExhibition({ on: false });
     }
+  });
+
+  it('builds nothing once somebody left while the code of the game was on its way (K22)', async () => {
+    let come: (game: object) => void = () => {};
+    const setup = vi.fn();
+    await openGame(() => new Promise((go) => (come = go)));
+    unmount.pop()!();
+    come({ setup });
+    await vi.advanceTimersByTimeAsync(50);
+    expect(setup).not.toHaveBeenCalled();
   });
 
   it('a TV whose own camera fails, or is refused, still shows the code for a phone', async () => {

@@ -1499,8 +1499,9 @@ public class MainActivity extends ComponentActivity
 
     private void showOverlay() {
         overlayBox.setVisibility(statsShown ? View.VISIBLE : View.GONE);
-        // While a game uses the camera nothing covers it.
-        cameraButtons.setVisibility(statsShown || startWanted ? View.GONE : View.VISIBLE);
+        // While a game uses the camera nothing covers it, and they are not for visitors.
+        boolean hidden = statsShown || startWanted || stay;
+        cameraButtons.setVisibility(hidden ? View.GONE : View.VISIBLE);
     }
 
     private void refreshOverlay() {

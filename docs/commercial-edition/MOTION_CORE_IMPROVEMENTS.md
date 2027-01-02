@@ -93,10 +93,8 @@ The round trip runs the way the moves run: on the data channel when it is open, 
 
 - Not tried on real phones, TVs or webcams. The tests use fakes, the real server, and Chromium's fake camera.
 - A short drop of the *phone's* socket still shows as "Phone disconnected" for a moment although the direct link works.
-- The crop round the player (C11) is still not used for the phone's video. `docs/motion-core.md` said that it was; the
-  table there is corrected, the code is unchanged.
-- In Skybound the app still goes down to one person on a very slow device (`followOne`), which makes crossings
-  harder to tell apart. That is a choice between speed and certainty, and is left as it was.
+- At home the app still goes down to one person in Skybound on a very slow device (`followOne`), which makes crossings
+  harder to tell apart. In a hall or a studio, where others stand about, it always looks for two.
 
 ## Calibration, accuracy, profiles and diagnostics
 

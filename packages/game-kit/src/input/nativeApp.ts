@@ -7,6 +7,8 @@
  *   page -> app  {"t":"hello","v":1}            first message; lets the app answer
  *                {"t":"start","task":"body"}    open the camera and track
  *                {"t":"stop"}                   close the camera
+ *                {"t":"stay","on":true}         visitors are here: Back on the first page must not
+ *                                               close the app
  *                {"t":"warm"}                   load the body model, with the camera closed: a game
  *                                               is about to be chosen
  *                {"t":"busy","on"}              the page builds its scene: a bad moment to time the

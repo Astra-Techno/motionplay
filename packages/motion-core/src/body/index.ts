@@ -19,7 +19,7 @@ import { ComfortLearner, type ComfortRange } from './comfort';
 import type { BodyConfig } from './config';
 import type { PlayerIdentity } from './playerIdentity';
 import { PlayerLock, type PlayerLockConfig, type PlayerLockView } from './playerLock';
-import { RoiTracker, unmapDetectionFromRoi } from './roiCrop';
+import { RoiTracker, unmapDetectionFromRoi, type RoiRect } from './roiCrop';
 import type { BodyDetection, BodyFrame, BodySide, BodyState } from './types';
 
 export * from './types';
@@ -96,6 +96,11 @@ export interface BodyTracking {
   /** Let another person take over again (by stepping in after the player left, or raising a hand). */
   unlockPlayer(): void;
   getPlayerLock(): PlayerLockView;
+  /**
+   * The part of the picture with the player in it, for a `pipeline` made outside that runs the model
+   * here after all (the paired phone's video); null where the whole picture is needed.
+   */
+  getCrop(nowMs: number): RoiRect | null;
   /** Ends moves when results stop arriving; call regularly, on the clock of `arrivedMs`. */
   tick(nowMs: number): BodyState;
   getState(): BodyState;
@@ -255,6 +260,7 @@ export function createBodyTracking(
       roi.setActive(false);
     },
     getPlayerLock: () => lock.getView(),
+    getCrop: (nowMs) => (useRoi ? roi.getRoi(nowMs) : null),
     tick(nowMs) {
       lock.tick(nowMs - lateMs, motion.lostMs());
       return told(motion.tick(nowMs - lateMs));
