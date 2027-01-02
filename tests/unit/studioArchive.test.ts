@@ -169,4 +169,51 @@ describe('the desk after months of work', () => {
     const head = (await backend.get('snap')) as { n: number } | null;
     expect(head?.n).toBeGreaterThan(backend.log.length - 320);
   }, 60_000);
+
+  it('closes the months before the last one, only while nobody plays, and warns in time', async () => {
+    const backend = memoryBackend();
+    const asked: number[] = [];
+    let left = 2;
+    const room = { used: 10, most: 100 };
+    const place: DeskBackend = {
+      ...backend,
+      pack: async (upTo) => (asked.push(upTo), left-- > 0 ? 500 : 0),
+      room: async () => ({ ...room }),
+    };
+    const studio = busyStudio(place, { first: START });
+    for (let d = 0; d < 75; d++) await studio.day(3);
+    const idle = async (desk: DeskController): Promise<void> => {
+      for (let i = 0; i < 10; i++) {
+        await new Promise((done) => setTimeout(done, 2));
+        await desk.settled();
+      }
+    };
+    await idle(studio.desk);
+    asked.length = 0;
+    left = 2;
+    const next = studio.again(); // the middle of March: January may go
+    await next.ready;
+    await idle(next);
+    expect(asked).toHaveLength(3);
+    const last = backend.log[asked[0]! - 1]!;
+    const first = backend.log[asked[0]!]!;
+    expect(new Date(last.events[0]!.at).getMonth()).toBe(0);
+    expect(new Date(first.events[0]!.at).getMonth()).toBe(1);
+    expect(next.view().warnings).toEqual([]);
+
+    // Somebody plays: nothing is pressed now.
+    await next.run(
+      { do: 'start', packageId: 'demo', alias: '', pay: { how: 'free', reason: 'To show' } },
+      WHO,
+    );
+    asked.length = 0;
+    left = 2;
+    room.used = 71;
+    const during = studio.again();
+    await during.ready;
+    await idle(during);
+    expect(asked).toEqual([]);
+    expect(during.room.value).toEqual({ used: 71, most: 100 });
+    expect(during.view().warnings).toContain('storage:filling');
+  }, 60_000);
 });
