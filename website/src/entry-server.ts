@@ -9,7 +9,9 @@ import { address, settings } from './settings';
 export { closed, indexed };
 export const training = (): string => settings.seo.training;
 export { addresses } from './router';
-export { address, inLang, langs };
+export { address, inLang, langOf, langs };
+export { describe } from './seo/describe';
+export { sharePictures } from './media';
 
 /** The brand's colours when they are not those of style.css. */
 export const colours = (): string =>

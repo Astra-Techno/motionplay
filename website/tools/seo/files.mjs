@@ -32,10 +32,12 @@ export function robots({ site, closed, training }) {
 
 export function siteMap({ site, pages, langs, inLang, dates }) {
   const at = (p) => `${site}${p}`;
+  const open = new Set(pages);
   const rows = pages.map((p) => {
-    const others = [...langs.map((l) => [l, inLang(p, l)]), ['x-default', inLang(p, 'en')]].map(
-      ([l, to]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${at(to)}"/>`,
-    );
+    // A language that may not be found is not named either, as in src/head.ts.
+    const others = [...langs.map((l) => [l, inLang(p, l)]), ['x-default', inLang(p, 'en')]]
+      .filter(([, to]) => open.has(to))
+      .map(([l, to]) => `<xhtml:link rel="alternate" hreflang="${l}" href="${at(to)}"/>`);
     const day = dates[p]?.modified;
     return `  <url><loc>${at(p)}</loc>${day ? `<lastmod>${day}</lastmod>` : ''}${others.join('')}</url>`;
   });

@@ -59,6 +59,8 @@ export const site: SiteSettings = {
     bing: '',
     /** 'block': robots.txt asks services that train AI models to stay away. Search is not touched. */
     training: 'allow',
+    /** Stays empty here: single pages are changed in their own files, or in the dashboard under "Search". */
+    pages: {},
   },
   /**
    * Clips of real players: files in `public/clips/`. Only people who agreed to be on the website;
