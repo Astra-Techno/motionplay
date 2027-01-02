@@ -46,5 +46,5 @@ export function contactPath(
 export const accountPath = '/account/';
 /** What a deletion removes, and the deletion: an app store asks for such an address. */
 export const deletePath = '/account/delete/';
-/** In testing: a page of its own beside the six experiences. */
+/** One of the games, with a page that is built for it alone. */
 export const paintPath = '/experiences/paint-your-world/';

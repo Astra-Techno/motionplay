@@ -1,60 +1,87 @@
 <script setup lang="ts">
 /**
- * All experiences in four groups, each with its film and the facts that decide where it fits. The
- * live demonstrations stand at the end: the way through the page leads to an enquiry.
+ * All games in their groups, each with its film, then side by side in one table. Which games there are, and their
+ * languages and players, comes from catalogue.ts. The live demonstrations stand at the end: the way through the page
+ * leads to an enquiry.
  */
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
+import { counted, gameOf, type GroupId } from '../catalogue';
 import { experiences } from '../content/experiences';
 import { experiencesPage } from '../content/experiences-page';
-import { home } from '../content/home';
-import { paint } from '../content/paint';
-import { experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
-import { film, picture } from '../media';
-import { demoPath, paintPath, type DemoId } from '../nav';
+import { factWords } from '../content/game-facts';
+import {
+  experienceIds,
+  experiencePath,
+  filmOf,
+  gameIdOf,
+  posterOf,
+  shown,
+  type ExperienceId,
+} from '../experiences';
+import { langs } from '../i18n';
+import { demoPath, type DemoId } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FilmView from '../parts/FilmView.vue';
 import { useSite } from '../site';
 
-const { ui, to, words } = useSite();
+const { ui, to, words, lang } = useSite();
 const t = words(experiencesPage);
 const e = words(experiences);
-const h = words(home);
-const p = words(paint);
+const f = words(factWords);
 
-/** `whole`: across the screen, words on its foot. `wide`: words above, film beneath. */
-type Shape = 'whole' | 'beside' | 'wide' | 'page' | 'pair';
-const groups: readonly {
-  id: 'sports' | 'adventure' | 'learning' | 'entertainment';
-  of: readonly (readonly [ExperienceId, Shape])[];
-}[] = [
-  {
-    id: 'sports',
-    of: [
-      ['cricket', 'whole'],
-      ['wall-volley', 'beside'],
-    ],
-  },
-  { id: 'adventure', of: [['skybound', 'wide']] },
-  { id: 'learning', of: [['brain-jump', 'page']] },
-  {
-    id: 'entertainment',
-    of: [
-      ['dance-studio', 'pair'],
-      ['dance-twin', 'pair'],
-    ],
-  },
-];
+/** `whole`: across the screen, words on its foot. `beside`: the film left, `other`: right. `wide`: words above. */
+type Shape = 'whole' | 'beside' | 'other' | 'wide' | 'page' | 'pair';
+const shapes: Readonly<Record<ExperienceId, Shape>> = {
+  cricket: 'whole',
+  'wall-volley': 'beside',
+  'ring-rivals': 'other',
+  skybound: 'wide',
+  'motion-warriors': 'beside',
+  'brain-jump': 'page',
+  'dance-twin': 'pair',
+  'dance-studio': 'pair',
+  'paint-your-world': 'wide',
+};
+const order: readonly GroupId[] = ['sports', 'adventure', 'learning', 'entertainment', 'art'];
+const groups = order.map((id) => ({
+  id,
+  of: experienceIds.filter((g) => gameOf(gameIdOf(g)).group === id),
+}));
 const sizes: Readonly<Record<Shape, string>> = {
   whole: '100vw',
   beside: '(min-width: 1000px) 60vw, 100vw',
+  other: '(min-width: 1000px) 60vw, 100vw',
   wide: '100vw',
   page: '(min-width: 1000px) 50vw, 100vw',
   pair: '(min-width: 800px) 50vw, 100vw',
 };
-const names = computed(() => h.value.experiences.groups);
-const facts = (id: ExperienceId) =>
-  t.value.table.heads.map((name, i) => [name, t.value.table.rows[id][i]!] as const);
+/** Column by column, as it stands in the table and, on a phone, beneath each name. */
+const columns = computed(() => {
+  const { heads, players, screen, seated } = t.value.table;
+  return [heads[0], heads[1], players, screen, seated, heads[2]];
+});
+const rows = computed(() =>
+  experienceIds.map((id) => {
+    const { one, turns, yes, no, rows: all } = t.value.table;
+    const game = gameOf(gameIdOf(id));
+    const [round, moves, places] = all[id];
+    return {
+      id,
+      cells: [
+        round,
+        moves,
+        game.turns ? turns : one,
+        langs
+          .filter((l) => game.screen.includes(l))
+          .map((l) => t.value.table.names[l])
+          .join(', '),
+        game.seated ? yes : no,
+        places,
+      ],
+    };
+  }),
+);
 /** Those with the camera first. */
 const demos: readonly DemoId[] = [
   'dance',
@@ -71,29 +98,41 @@ const demos: readonly DemoId[] = [
   <div>
     <section class="sec first head">
       <div class="wrap cols">
-        <h1 class="c7">{{ t.hero.title }}</h1>
-        <p class="lead end4 low">{{ t.hero.lead }}</p>
+        <h1 class="c7">{{ counted(t.hero.title, lang) }}</h1>
+        <div class="end4 stack low">
+          <p class="lead">{{ t.hero.lead }}</p>
+          <RouterLink class="btn" :to="to('/download/')">{{ f.play }}</RouterLink>
+        </div>
         <nav class="ways" :aria-label="ui.menu.experiences">
-          <a v-for="g in groups" :key="g.id" :href="`#${g.id}`">{{ names[g.id] }}</a>
+          <a v-for="g in groups" :key="g.id" :href="`#${g.id}`">{{ t.groups[g.id] }}</a>
+          <a href="#compare">{{ t.table.title }}</a>
         </nav>
       </div>
     </section>
 
     <section v-for="g in groups" :id="g.id" :key="g.id" class="group" :class="g.id">
-      <article v-for="[id, shape] in g.of" :key="id" class="one" :class="shape">
-        <div class="film-of">
+      <article
+        v-for="id in g.of"
+        :key="id"
+        class="one"
+        :class="[shapes[id], { bare: !shown(id) }]"
+        :data-game="id"
+      >
+        <div v-if="shown(id)" class="film-of">
           <FilmView
             :src="filmOf(id)"
             :poster="posterOf(id)"
             :alt="ui.experience[id].name"
-            :shape="shape === 'wide' ? '21 / 9' : '16 / 9'"
-            :sizes="sizes[shape]"
+            :shape="shapes[id] === 'wide' ? '21 / 9' : '16 / 9'"
+            :sizes="sizes[shapes[id]]"
+            :begin="id === 'paint-your-world' ? 0 : undefined"
             :first="id === 'cricket'"
           />
         </div>
         <div class="says">
           <div class="title">
-            <p v-if="id === g.of[0]![0]" class="kind">{{ names[g.id] }}</p>
+            <p v-if="id === g.of[0]" class="kind">{{ t.groups[g.id] }}</p>
+            <p v-else-if="id === 'dance-studio'" class="kind">{{ t.mode }}</p>
             <h2>
               <RouterLink :to="to(experiencePath(id))">{{ ui.experience[id].name }}</RouterLink>
             </h2>
@@ -105,40 +144,37 @@ const demos: readonly DemoId[] = [
               >{{ t.more }}<span class="hide">: {{ ui.experience[id].name }}</span></RouterLink
             >
           </div>
-          <dl>
-            <div v-for="[name, text] in facts(id)" :key="name">
-              <dt>{{ name }}</dt>
-              <dd>{{ text }}</dd>
-            </div>
-          </dl>
         </div>
       </article>
     </section>
 
-    <section id="testing" class="group">
-      <article class="one wide">
-        <div class="film-of">
-          <FilmView
-            :src="film('paint-world')"
-            :poster="picture('paint-world', 1280)"
-            :alt="p.alt"
-            :begin="0"
-            shape="21 / 9"
-          />
+    <section id="compare" class="sec on-light">
+      <div class="wrap">
+        <div class="cols">
+          <h2 v-reveal class="c6">{{ t.table.title }}</h2>
+          <p class="quiet end5 low">{{ t.table.lead }}</p>
         </div>
-        <div class="says">
-          <div class="title">
-            <p class="kind">{{ p.overview.kind }}</p>
-            <h2>
-              <RouterLink :to="to(paintPath)">{{ p.name }}</RouterLink>
-            </h2>
-          </div>
-          <div class="stack words">
-            <p class="about">{{ p.overview.text }}</p>
-            <RouterLink class="go" :to="to(paintPath)">{{ p.overview.go }}</RouterLink>
-          </div>
-        </div>
-      </article>
+        <table data-testid="compare">
+          <thead>
+            <tr>
+              <th scope="col">{{ t.table.game }}</th>
+              <th v-for="c in columns" :key="c" scope="col">{{ c }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in rows" :key="r.id">
+              <th scope="row">
+                <RouterLink :to="to(experiencePath(r.id))">{{
+                  ui.experience[r.id].name
+                }}</RouterLink>
+                <span v-if="r.id === 'dance-studio'">{{ t.mode }}</span>
+              </th>
+              <td v-for="(c, i) in r.cells" :key="i" :data-head="columns[i]">{{ c }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="small note-of">{{ t.table.note }}</p>
+      </div>
     </section>
 
     <section class="sec on-white">
@@ -149,7 +185,6 @@ const demos: readonly DemoId[] = [
           <RouterLink class="link" :to="{ path: to('/technology/'), hash: '#exhibition' }">{{
             t.show.go
           }}</RouterLink>
-          <p class="small">{{ t.table.note }}</p>
         </div>
       </div>
     </section>
@@ -187,21 +222,21 @@ const demos: readonly DemoId[] = [
 }
 .ways {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0 clamp(16px, 2.4vw, 40px);
   margin-top: clamp(8px, 2vw, 36px);
 }
 .ways a {
   padding-top: 16px;
   border-top: 1px solid var(--line);
-  font: 500 clamp(18px, 1.7vw, 28px) / 1.3 var(--head);
+  font: 500 clamp(17px, 1.4vw, 23px) / 1.3 var(--head);
   text-decoration: none;
 }
 .ways a:hover {
   border-top-color: var(--sky);
 }
 
-/* What all six have in common: the name, the words, three facts. */
+/* What all of them have in common: the name and the words. */
 .kind {
   margin-bottom: 14px;
   color: var(--sky);
@@ -229,25 +264,52 @@ const demos: readonly DemoId[] = [
 .words .go {
   margin-top: 6px;
 }
-dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(16px, 2.4vw, 40px);
+/* Every game on one line; on a narrow screen each has its facts beneath its name. */
+table {
+  width: 100%;
+  margin-top: clamp(32px, 3.4vw, 56px);
+  border-collapse: collapse;
+  text-align: left;
 }
-dl div {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+:is(th, td) {
+  padding: 18px clamp(12px, 1.5vw, 26px) 18px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
 }
-dt {
-  color: var(--mute);
+thead th {
+  padding-block: 10px;
+  border-bottom: 2px solid var(--text);
   font-size: 15px;
-  line-height: 1.4;
+  font-weight: 600;
+  line-height: 1.35;
 }
-dd {
-  font: 500 clamp(16px, 1.2vw, 19px) / 1.4 var(--head);
+tbody th {
+  width: 16%;
+  font: 600 clamp(17px, 1.3vw, 21px) / 1.3 var(--head);
+}
+tbody th a {
+  text-decoration: underline;
+  text-decoration-color: var(--blue);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+tbody th a:hover {
+  text-underline-offset: 8px;
+}
+tbody th span {
+  display: block;
+  margin-top: 6px;
+  color: var(--mute);
+  font: 400 15px/1.4 var(--body);
+}
+td {
+  color: var(--mute);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.note-of {
+  max-width: 86ch;
+  margin-top: 24px;
 }
 
 /* Cricket: the stadium across the whole screen. */
@@ -273,15 +335,12 @@ dd {
   margin-inline: auto;
   padding-bottom: clamp(36px, 4vw, 72px);
 }
-.whole dl {
-  grid-column: 1 / -1;
-}
 .whole h2 {
   font-size: clamp(56px, 6.6vw, 124px);
   line-height: 1;
 }
 
-/* Wall Volley: the film to the edge of the screen, the words beside it. */
+/* The film to the edge of the screen, the words beside it. */
 .beside {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
@@ -294,20 +353,37 @@ dd {
   padding: clamp(32px, 3.6vw, 68px);
   padding-right: max(var(--gap), calc((100vw - var(--wide)) / 2));
 }
-:is(.beside, .page, .pair) h2 {
+.other {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
+}
+.other .film-of {
+  order: 2;
+}
+.other .says {
+  display: grid;
+  gap: 26px;
+  align-content: center;
+  padding: clamp(32px, 3.6vw, 68px);
+  padding-left: max(var(--gap), calc((100vw - var(--wide)) / 2));
+}
+/* No film of it yet: its words alone, in the same two columns as where there is one. */
+.one.bare {
+  display: block;
+}
+.one.bare .says {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: clamp(20px, 2.6vw, 44px) clamp(32px, 5vw, 96px);
+  align-items: end;
+  width: min(100% - 2 * var(--gap), var(--wide));
+  margin-inline: auto;
+  padding: var(--space) 0;
+}
+:is(.beside, .other, .page, .pair) h2 {
   font-size: clamp(34px, 3.8vw, 64px);
 }
-:is(.beside, .page) dl {
-  grid-template-columns: minmax(0, 1fr);
-}
-:is(.beside, .page) dl div {
-  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-  gap: 16px;
-  align-items: baseline;
-  padding-block: 11px;
-}
-
-/* Skybound: the words above, the bridge beneath them from edge to edge. */
+/* The words above, the picture beneath them from edge to edge. */
 .wide {
   display: grid;
   padding-top: var(--space);
@@ -322,9 +398,6 @@ dd {
   align-items: end;
   width: min(100% - 2 * var(--gap), var(--wide));
   margin: 0 auto clamp(32px, 3.4vw, 56px);
-}
-.wide dl {
-  grid-column: 1 / -1;
 }
 
 /* Brain Jump: a page of a book rather than a stage. */
@@ -354,7 +427,7 @@ dd {
   gap: 26px;
 }
 
-/* The two dances side by side, the one with a clip to take home first. */
+/* The game and its studio side by side. */
 .entertainment {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -365,7 +438,7 @@ dd {
 }
 .pair .says {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   gap: 22px;
   padding: clamp(26px, 2.8vw, 52px) clamp(24px, 3vw, 56px) clamp(48px, 5vw, 88px) var(--gap);
 }
@@ -380,11 +453,11 @@ dd {
 @media (min-width: 800px) {
   .pair {
     grid-template-rows: subgrid;
-    grid-row: span 4;
+    grid-row: span 3;
   }
   .pair .says {
     grid-template-rows: subgrid;
-    grid-row: span 3;
+    grid-row: span 2;
   }
 }
 
@@ -451,10 +524,10 @@ dd {
     content: '';
   }
   /* As tall as the words, whatever their length. */
-  .beside .film-of {
+  :is(.beside, .other) .film-of {
     display: grid;
   }
-  .beside .film {
+  :is(.beside, .other) .film {
     aspect-ratio: auto !important;
     min-height: 40vw;
   }
@@ -471,14 +544,46 @@ dd {
   .whole h2 {
     font-size: clamp(50px, 9vw, 90px);
   }
-  :is(.beside, .page) {
+  :is(.beside, .other, .page) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .page .film-of {
+  :is(.page, .other) .film-of {
     order: 0;
   }
-  .beside .says {
+  :is(.beside, .other) .says {
     padding: 28px var(--gap) 48px;
+  }
+}
+@media (max-width: 1000px) {
+  thead {
+    display: none;
+  }
+  :is(table, tbody, tr, th, td) {
+    display: block;
+    width: auto;
+  }
+  tr {
+    padding-block: 18px;
+    border-top: 1px solid var(--line);
+  }
+  tbody tr:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  tbody :is(th, td) {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  td {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    gap: 14px;
+    margin-top: 8px;
+    color: var(--text);
+  }
+  td::before {
+    color: var(--mute);
+    content: attr(data-head);
   }
 }
 @media (max-width: 799px) {
@@ -493,7 +598,7 @@ dd {
 @media (max-width: 700px) {
   .ways {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 14px;
+    row-gap: 12px;
   }
   .whole .film,
   .wide .film {
@@ -503,14 +608,9 @@ dd {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
   }
-  .one dl {
+  .one.bare .says {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .one dl div {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-    gap: 14px;
-    align-items: baseline;
-    padding-block: 10px;
+    padding-block: 48px;
   }
   .demos a {
     grid-template-columns: minmax(0, 1fr) 24px;

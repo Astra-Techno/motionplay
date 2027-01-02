@@ -2,14 +2,13 @@
 /** Logo, menu and the two buttons. On a computer the two large entries open a panel beneath. */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { experienceIds, experiencePath, posterOf } from '../experiences';
+import { experienceIds, experiencePath, posterOf, shown as seen } from '../experiences';
 import { langs, languages } from '../i18n';
 import { picture } from '../media';
 import { remembered, signedInBefore } from '../account/before';
 import {
   accountPath,
   contactPath,
-  paintPath,
   partnerIds,
   partnerPath,
   solutionIds,
@@ -59,12 +58,9 @@ const panels = computed(() => ({
       id,
       path: experiencePath(id),
       ...ui.value.experience[id],
-      image: posterOf(id).set?.split(' ')[0] ?? posterOf(id).src,
+      image: seen(id) ? (posterOf(id).small ?? posterOf(id).src) : undefined,
     })),
-    more: [
-      { path: '/experiences/', name: ui.value.menu.allExperiences },
-      { path: paintPath, name: ui.value.menu.paint },
-    ],
+    more: [{ path: '/experiences/', name: ui.value.menu.allExperiences }],
   },
   business: {
     path: '/business/',
@@ -90,7 +86,7 @@ const order: readonly Panel[] = ['solutions', 'experiences', 'business'];
 const plain = ['technology', 'hardware', 'about'] as const;
 const now = computed(() => (open.value ? panels.value[open.value] : null));
 const image = computed(
-  () => now.value?.items.find((i) => i.id === shown.value)?.image ?? now.value?.items[0]?.image,
+  () => (now.value?.items.find((i) => i.id === shown.value) ?? now.value?.items[0])?.image,
 );
 
 function toggle(p: Panel) {
@@ -229,7 +225,7 @@ onBeforeUnmount(() => {
 
     <!-- Computer: the panel beneath the bar. -->
     <div v-if="now && !folded" class="panel">
-      <div class="wrap inside">
+      <div class="wrap inside" :class="{ many: now.items.length > 6 }">
         <ul>
           <li v-for="i in now.items" :key="i.id">
             <RouterLink :to="to(i.path)" @pointerenter="shown = i.id" @focus="shown = i.id">
@@ -417,9 +413,22 @@ svg {
 .panel li:nth-child(-n + 2) a {
   border-top-color: transparent;
 }
+/* More than six: three beside each other, so that the panel stays as low as the others. */
+.many {
+  grid-template-columns: minmax(0, 9fr) minmax(0, 4fr);
+  gap: clamp(28px, 3.4vw, 64px);
+}
+.many ul {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(20px, 2vw, 40px);
+}
+.panel .many li:nth-child(3) a {
+  border-top-color: transparent;
+}
 .panel li a {
   display: grid;
   gap: 4px;
+  align-content: start;
   height: 100%;
   padding-block: 20px;
   border-top: 1px solid var(--line);

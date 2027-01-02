@@ -1,40 +1,43 @@
 <script setup lang="ts">
-/** One experience: what is seen, how it is played, how it runs with a queue, and its limits. */
+/** One game: what it is, how it is played, how it runs with a queue, its facts, limits and questions. */
 import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { experiences } from '../content/experiences';
 import { experienceLooks, experiencePage, experiencePages } from '../content/experience-pages';
-import { experienceIds, experiencePath, filmOf, posterOf, type ExperienceId } from '../experiences';
+import { gameOf } from '../catalogue';
+import { factWords, gameFacts, playersOf } from '../content/game-facts';
+import { filmOf, gameIdOf, posterOf, shown, type PlayedId } from '../experiences';
 import { hasPicture } from '../media';
 import { demoPath, solutionPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FilmView from '../parts/FilmView.vue';
+import GameFacts from '../parts/GameFacts.vue';
+import GameMore from '../parts/GameMore.vue';
 import MovePlate from '../parts/MovePlate.vue';
 import PicView from '../parts/PicView.vue';
 import { named } from '../settings';
 import { useSite } from '../site';
 
-const { ui, to, words } = useSite();
+const { ui, to, words, lang } = useSite();
 // The page is made anew for each address, so the id stays what it is.
-const id = useRoute().params.id as ExperienceId;
+const id = useRoute().params.id as PlayedId;
 const look = experienceLooks[id];
 const p = words(experiencePage);
 const all = words(experiencePages);
 const t = computed(() => all.value[id]);
 const short = words(experiences);
-
-const at = experienceIds.indexOf(id);
-const around = [
-  experienceIds[(at + experienceIds.length - 1) % experienceIds.length]!,
-  experienceIds[(at + 1) % experienceIds.length]!,
-] as const;
+const own = words(gameFacts);
+const f = words(factWords);
+const head = computed(() => [t.value.facts[0], playersOf(id, lang.value), t.value.facts[1]]);
+/** Somebody has played it on a real TV and phone: only then a page may say where it works well. */
+const tried = gameOf(gameIdOf(id)).tried === 'owner';
 </script>
 
 <template>
   <div>
-    <section class="hero">
-      <FilmView :src="filmOf(id)" :poster="posterOf(id)" :alt="t.alt" fill first />
-      <div class="shade"></div>
+    <section class="hero" :class="{ bare: !shown(id) }">
+      <FilmView v-if="shown(id)" :src="filmOf(id)" :poster="posterOf(id)" :alt="t.alt" fill first />
+      <div v-if="shown(id)" class="shade"></div>
       <div class="wrap says">
         <h1>{{ ui.experience[id].name }}</h1>
         <p class="lead">{{ t.line }}</p>
@@ -42,18 +45,24 @@ const around = [
     </section>
     <section class="under">
       <div class="wrap">
+        <div class="cols direct">
+          <p class="c7 answer">{{ own[id].answer }}</p>
+          <div class="end4 stack ways">
+            <RouterLink class="btn" :to="to('/download/')" data-testid="play-free">{{
+              f.play
+            }}</RouterLink>
+            <RouterLink v-if="look.demo" class="link" :to="to(demoPath(look.demo))">{{
+              p.demo
+            }}</RouterLink>
+          </div>
+        </div>
         <dl class="facts">
-          <div v-for="(f, i) in t.facts" :key="f">
+          <div v-for="(x, i) in head" :key="p.facts[i]">
             <dt>{{ p.facts[i] }}</dt>
-            <dd>{{ f }}</dd>
+            <dd>{{ x }}</dd>
           </div>
         </dl>
-        <div class="row">
-          <RouterLink v-if="look.demo" class="btn line" :to="to(demoPath(look.demo))">{{
-            p.demo
-          }}</RouterLink>
-          <p class="small">{{ short[id].category }}. {{ ui.recorded }}.</p>
-        </div>
+        <p v-if="shown(id)" class="small">{{ short[id].category }}. {{ ui.recorded }}.</p>
       </div>
     </section>
 
@@ -122,7 +131,9 @@ const around = [
       </div>
     </section>
 
-    <section class="sec on-white">
+    <GameFacts :id="id" />
+
+    <section class="sec on-deep">
       <div class="wrap cols">
         <div class="c6 stack">
           <h2 v-reveal>{{ p.operator.title }}</h2>
@@ -146,7 +157,7 @@ const around = [
     <section class="sec">
       <div class="wrap cols">
         <div class="c5 stack played">
-          <h2 v-reveal>{{ p.suits }}</h2>
+          <h2 v-reveal>{{ tried ? p.suits : p.proposed }}</h2>
           <PicView
             v-if="hasPicture(`play-${id}`)"
             :name="`play-${id}`"
@@ -168,12 +179,7 @@ const around = [
       </div>
     </section>
 
-    <nav class="around" :aria-label="ui.menu.experiences">
-      <RouterLink v-for="(o, i) in around" :key="o" :to="to(experiencePath(o))">
-        <span>{{ i ? p.next : p.previous }}</span>
-        <b>{{ ui.experience[o].name }}</b>
-      </RouterLink>
-    </nav>
+    <GameMore :id="id" />
 
     <EndCall :title="t.end.title" :lead="t.end.lead" :solution="look.solutions[0]" />
   </div>
@@ -211,11 +217,25 @@ const around = [
 .under {
   padding-block: clamp(28px, 3vw, 48px) clamp(36px, 4vw, 64px);
 }
+.bare {
+  min-height: 0;
+}
+.direct {
+  align-items: start;
+}
+.answer {
+  max-width: 46em;
+  font-size: clamp(19px, 1.6vw, 25px);
+  line-height: 1.5;
+}
+.ways {
+  justify-items: start;
+}
 .facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px clamp(20px, 3vw, 56px);
-  margin-bottom: 24px;
+  margin-block: clamp(28px, 3.4vw, 56px) 24px;
 }
 .facts dt {
   margin-bottom: 6px;
@@ -382,42 +402,6 @@ td {
 .place a:hover {
   text-underline-offset: 9px;
 }
-/* Words only: the pictures of the others stand on the overview. */
-.around {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-}
-.around a {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  padding: clamp(22px, 2.8vw, 48px) var(--gap);
-  text-decoration: none;
-}
-.around a + a {
-  border-left: 1px solid var(--line);
-}
-.around a:hover {
-  background: var(--deep);
-}
-.around a:focus-visible {
-  outline-offset: -6px;
-}
-.around span {
-  color: var(--mute);
-  font-size: 15px;
-}
-.around b {
-  font: 600 clamp(20px, 2.4vw, 38px) / 1.2 var(--head);
-  letter-spacing: -0.025em;
-}
-.around a:hover b {
-  text-decoration: underline;
-  text-decoration-color: var(--blue);
-  text-decoration-thickness: 3px;
-  text-underline-offset: 8px;
-}
 @media (max-width: 1000px) {
   .flow {
     grid-template-columns: minmax(0, 1fr);
@@ -451,6 +435,9 @@ td {
   .hero {
     min-height: 0;
     padding: var(--bar) 0 0;
+  }
+  .bare {
+    padding-top: calc(var(--bar) + 24px);
   }
   .hero > .film {
     position: relative;

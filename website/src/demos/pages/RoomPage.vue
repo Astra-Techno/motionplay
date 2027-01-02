@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** A photo of the visitor's space with a screen in it. The photo never leaves the page. */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
-import { experienceIds, filmOf, posterOf, type ExperienceId } from '../../experiences';
+import { filmOf, posterOf, shownIds, type ExperienceId } from '../../experiences';
 import { edgeAt, paintRoom, place, start, type Placed, type Strip } from '../../lib/room';
 import { givePicture } from '../../lib/save';
 import EndCall from '../../parts/EndCall.vue';
@@ -221,7 +221,7 @@ const isOwn = computed(() => own.value !== null);
         <label class="wide">
           {{ t.room.game }}
           <select v-model="game" data-testid="room-game">
-            <option v-for="g in experienceIds" :key="g" :value="g">
+            <option v-for="g in shownIds" :key="g" :value="g">
               {{ ui.experience[g].name }}
             </option>
           </select>

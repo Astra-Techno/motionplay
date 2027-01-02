@@ -15,9 +15,9 @@ export const companyMeta: Local<Metas> = {
         'Ask for a demonstration, a quotation or a partnership for your school, venue, event or company. You receive a reference number at once.',
     },
     '/download/': {
-      title: 'Android app for TV and phone',
+      title: 'Download the free app for Android TV and phone',
       about:
-        'Preview build of the Android app: what you need, how to install it on a TV and a phone, and how to connect the phone as the camera.',
+        'The preview app holds all {games} games and is free today. Get it on your TV at movenwow.com/app and on your Android phone. What you need and how to begin.',
     },
     '/account/': {
       title: 'Your account',
@@ -62,9 +62,9 @@ export const companyMeta: Local<Metas> = {
         'உங்கள் பள்ளி, மையம், நிகழ்ச்சி அல்லது நிறுவனத்திற்கு டெமோ, விலைப்புள்ளி, கூட்டாண்மை கேளுங்கள். குறிப்பு எண் உடனே கிடைக்கும்.',
     },
     '/download/': {
-      title: 'டிவிக்கும் ஃபோனுக்குமான Android செயலி',
+      title: 'Android TV-க்கான அசைவு விளையாட்டுச் செயலி: இலவசப் பதிவிறக்கம்',
       about:
-        'Android செயலியின் முன்னோட்டப் பதிப்பு: என்ன தேவை, டிவியிலும் ஃபோனிலும் எப்படி நிறுவுவது, ஃபோனைக் கேமராவாக எப்படி இணைப்பது.',
+        '{games} விளையாட்டுகளும் உள்ள முன்னோட்டச் செயலி; இன்று இலவசம். டிவியில் movenwow.com/app, ஃபோனில் ஒரே பொத்தான். என்ன தேவை, எப்படி நிறுவுவது, ஃபோனைக் கேமராவாக எப்படி இணைப்பது.',
     },
     '/account/': {
       title: 'உங்கள் கணக்கு',

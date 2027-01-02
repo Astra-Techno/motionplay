@@ -1,3 +1,4 @@
+import { counted } from '../catalogue';
 import type { Local } from '../i18n';
 
 type Row = readonly [string, string];
@@ -64,8 +65,11 @@ interface DownloadText {
 export const download: Local<DownloadText> = {
   en: {
     hero: {
-      title: 'The Android app for TV and phone',
-      lead: 'One app holds all the experiences. On the TV it shows the game, on the phone it becomes the camera.',
+      title: 'Get the free app for Android TV and phone',
+      lead: counted(
+        'One app holds all {games} games. On a TV, type movenwow.com/app in the browser; on a phone or tablet, press the button. The app comes from this website and not from an app store, as a preview.',
+        'en',
+      ),
     },
     get: {
       button: 'Download the app',
@@ -103,7 +107,7 @@ export const download: Local<DownloadText> = {
       rows: [
         [
           'All games',
-          'Every game in the app is free. There is no subscription and nothing to buy.',
+          'Every game in the app is free today. There is no subscription and nothing to buy.',
         ],
         ['No card', 'The app does not ask for a card or any other payment details.'],
         ['No account needed', 'You can play every game without signing in.'],
@@ -129,36 +133,38 @@ export const download: Local<DownloadText> = {
         ['Space', 'About 3 x 3 m of free floor, with light from the front'],
         [
           'iPhone and iPad',
-          'The app cannot be installed on them. The live demonstrations run in their browser',
+          'The app cannot be installed on them. The demonstrations on this website are made for current browsers, but we have not tried them on an iPhone or iPad yet',
         ],
       ],
     },
     install: {
-      title: 'Install the same app on both devices',
-      lead: 'A few minutes for each device. The wording of the menus differs a little.',
+      title: 'Install it in a few minutes',
+      lead: 'To play on a TV, install the same app on the TV and on an Android phone, which becomes the camera. To play on a phone or tablet, that one device is enough.',
       phone: {
-        title: 'On the phone',
+        title: 'On the phone or tablet',
         steps: [
           'Open this page in the browser of the phone and press the download button.',
-          'Open the finished download. If Android asks whether this source may install apps, allow it for the browser and go back. You can switch that off again afterwards.',
+          'Open the finished download.',
+          'If Android asks whether this source may install apps, allow it for the browser and go back. You can switch that off again afterwards.',
           'Press Install, then Open. Allow the camera when the app asks.',
         ],
       },
       tv: {
         title: 'On the TV',
         steps: [
-          'In the browser of the TV, type the address movenwow.com/app. The download starts at once. If the TV has no browser, install one, or a file downloader, from its own app store first.',
-          'When Android asks, allow this browser or downloader to install unknown apps. The switch is in the TV’s settings, among the apps or under security.',
+          'In the browser of the TV, type movenwow.com/app. The download starts at once.',
+          'Open the finished download.',
+          'When Android asks, allow this browser to install unknown apps. The switch is in the settings of the TV, among the apps or under security.',
           'Choose Install, then Open.',
         ],
       },
-      note: 'If the TV will not download the file, copy it to a USB stick on a computer and open it on the TV with a file manager.',
+      note: 'No browser on the TV? Install one, or a file downloader, from the app store of the TV. Or copy the file to a USB stick on a computer and open it on the TV with a file manager. The wording of the menus differs a little from device to device.',
       name: 'On the TV and the phone the app is still called {app}.',
     },
     camera: {
       title: 'Connect the phone as the camera',
       steps: [
-        'Open the app on the TV, choose an experience and press Play. A QR code appears.',
+        'Open the app on the TV, choose a game and press Play. A QR code appears.',
         'Scan the code with the camera of the phone. A small page opens. Tap “Open {app}”.',
         'Stand the phone sideways near the TV, with the front camera facing the player, 2 to 3 metres away.',
         'Step into the picture and raise a hand. Leave the screen of the phone on while you play.',
@@ -217,8 +223,11 @@ export const download: Local<DownloadText> = {
   },
   ta: {
     hero: {
-      title: 'டிவிக்கும் ஃபோனுக்குமான Android செயலி',
-      lead: 'எல்லா அனுபவங்களும் ஒரே செயலியில். டிவியில் அது விளையாட்டைக் காட்டுகிறது; ஃபோனில் அதுவே கேமராவாகிறது.',
+      title: 'Android TV-க்கும் ஃபோனுக்கும் இலவசச் செயலி',
+      lead: counted(
+        '{games} விளையாட்டுகளும் ஒரே செயலியில். டிவியில் என்றால் உலாவியில் movenwow.com/app என்று தட்டச்சு செய்யுங்கள்; ஃபோனிலோ டேப்லெட்டிலோ என்றால் பொத்தானை அழுத்துங்கள். செயலி இந்த இணையதளத்திலிருந்தே வருகிறது, செயலிக் கடையிலிருந்து அல்ல; இது ஒரு முன்னோட்டப் பதிப்பு.',
+        'ta',
+      ),
     },
     get: {
       button: 'செயலியைப் பதிவிறக்க',
@@ -256,7 +265,7 @@ export const download: Local<DownloadText> = {
       rows: [
         [
           'எல்லா விளையாட்டுகளும்',
-          'செயலியில் உள்ள ஒவ்வொரு விளையாட்டும் இலவசம். சந்தா இல்லை; வாங்க வேண்டியது எதுவும் இல்லை.',
+          'செயலியில் உள்ள ஒவ்வொரு விளையாட்டும் இன்று இலவசம். சந்தா இல்லை; வாங்க வேண்டியது எதுவும் இல்லை.',
         ],
         ['கார்டு தேவையில்லை', 'கார்டு அல்லது வேறு கட்டண விவரங்களைச் செயலி கேட்பதில்லை.'],
         ['கணக்கு தேவையில்லை', 'உள்நுழையாமலே எல்லா விளையாட்டுகளையும் விளையாடலாம்.'],
@@ -274,41 +283,46 @@ export const download: Local<DownloadText> = {
       rows: [
         ['டிவி', 'Android TV உள்ள டிவி, அல்லது HDMI உள்ள எந்த டிவியிலும் ஓர் Android TV சாதனம்'],
         ['ஃபோன்', 'கேமரா உள்ள Android ஃபோன், மார்பளவு உயரத்தில் ஒரு தாங்கியில்'],
-        ['Android பதிப்பு', 'இரு சாதனங்களிலும் ARM செயலியுடன் Android 8 அல்லது அதற்குப் பிந்தையது'],
+        ['Android பதிப்பு', 'இரு சாதனங்களிலும் ARM புராசசருடன் Android 8 அல்லது அதற்குப் பிந்தையது'],
         [
           'நெட்வொர்க்',
           'டிவியும் ஃபோனும் ஒரே Wi-Fi நெட்வொர்க்கில்; விருந்தினர் நெட்வொர்க்கில் அல்ல. இணையம் பதிவிறக்கத்திற்கு மட்டுமே',
         ],
         ['இடம்', 'சுமார் 3 x 3 மீ காலியான தளம், முன்பக்கமிருந்து வெளிச்சம்'],
-        ['iPhone, iPad', 'இவற்றில் செயலியை நிறுவ முடியாது. நேரடி டெமோக்கள் இவற்றின் உலாவியில் இயங்கும்'],
+        [
+          'iPhone, iPad',
+          'இவற்றில் செயலியை நிறுவ முடியாது. இந்த இணையதளத்தின் டெமோக்கள் இன்றைய உலாவிகளுக்காக உருவாக்கப்பட்டவை; ஆனால் iPhone, iPad ஆகியவற்றில் நாங்கள் இன்னும் முயன்று பார்க்கவில்லை',
+        ],
       ],
     },
     install: {
-      title: 'இரு சாதனங்களிலும் அதே செயலியை நிறுவுங்கள்',
-      lead: 'ஒவ்வொரு சாதனத்திற்கும் சில நிமிடங்கள். மெனுவின் சொற்கள் சற்று மாறலாம்.',
+      title: 'சில நிமிடங்களில் நிறுவலாம்',
+      lead: 'டிவியில் விளையாட, டிவியிலும் ஓர் Android ஃபோனிலும் அதே செயலியை நிறுவுங்கள்; ஃபோன் கேமராவாகும். ஃபோனிலோ டேப்லெட்டிலோ விளையாட, அந்த ஒரு சாதனமே போதும்.',
       phone: {
-        title: 'ஃபோனில்',
+        title: 'ஃபோனில் அல்லது டேப்லெட்டில்',
         steps: [
           'ஃபோனின் உலாவியில் இந்தப் பக்கத்தைத் திறந்து பதிவிறக்கப் பொத்தானை அழுத்துங்கள்.',
-          'பதிவிறக்கம் முடிந்ததும் கோப்பைத் திறக்கவும். இந்த இடத்திலிருந்து செயலிகளை நிறுவலாமா என்று Android கேட்டால், உலாவிக்கு அனுமதி தந்து திரும்பி வாருங்கள். பின்னர் அதை மீண்டும் நிறுத்திவிடலாம்.',
+          'பதிவிறக்கம் முடிந்ததும் கோப்பைத் திறக்கவும்.',
+          'இந்த இடத்திலிருந்து செயலிகளை நிறுவலாமா என்று Android கேட்டால், உலாவிக்கு அனுமதி தந்து திரும்பி வாருங்கள். பின்னர் அதை மீண்டும் நிறுத்திவிடலாம்.',
           'Install, பின்னர் Open அழுத்துங்கள். செயலி கேட்கும்போது கேமராவிற்கு அனுமதி தாருங்கள்.',
         ],
       },
       tv: {
         title: 'டிவியில்',
         steps: [
-          'டிவியின் உலாவியில் movenwow.com/app என்ற முகவரியைத் தட்டச்சு செய்யுங்கள்; பதிவிறக்கம் உடனே தொடங்கும். உலாவி இல்லை என்றால், முதலில் டிவியின் செயலிக் கடையிலிருந்து ஓர் உலாவியையோ கோப்புப் பதிவிறக்கியையோ நிறுவுங்கள்.',
-          'Android கேட்கும்போது, அந்த உலாவிக்கு அல்லது பதிவிறக்கிக்கு, அறியாத செயலிகளை நிறுவ அனுமதி தாருங்கள். டிவி அமைப்புகளில் செயலிகள் அல்லது பாதுகாப்பு என்ற பகுதியில் இது உள்ளது.',
+          'டிவியின் உலாவியில் movenwow.com/app என்று தட்டச்சு செய்யுங்கள்; பதிவிறக்கம் உடனே தொடங்கும்.',
+          'பதிவிறக்கம் முடிந்ததும் கோப்பைத் திறக்கவும்.',
+          'Android கேட்கும்போது, அந்த உலாவிக்கு அறியாத செயலிகளை நிறுவ அனுமதி தாருங்கள். டிவி அமைப்புகளில் செயலிகள் அல்லது பாதுகாப்பு என்ற பகுதியில் இது உள்ளது.',
           'Install, பின்னர் Open தேர்ந்தெடுங்கள்.',
         ],
       },
-      note: 'டிவியில் கோப்பைப் பதிவிறக்க முடியவில்லை என்றால், கணினியிலிருந்து ஒரு USB ஸ்டிக்கில் நகலெடுத்து, டிவியில் கோப்பு நிர்வாகி மூலம் திறக்கவும்.',
+      note: 'டிவியில் உலாவி இல்லையா? டிவியின் செயலிக் கடையிலிருந்து ஓர் உலாவியையோ கோப்புப் பதிவிறக்கியையோ நிறுவுங்கள். அல்லது கணினியிலிருந்து கோப்பை ஒரு USB ஸ்டிக்கில் நகலெடுத்து, டிவியில் கோப்பு நிர்வாகி மூலம் திறக்கவும். மெனுவின் சொற்கள் சாதனத்திற்குச் சாதனம் சற்று மாறலாம்.',
       name: 'டிவியிலும் ஃபோனிலும் செயலியின் பெயர் இப்போதும் {app} என்றே இருக்கும்.',
     },
     camera: {
       title: 'ஃபோனைக் கேமராவாக இணைத்தல்',
       steps: [
-        'டிவியில் செயலியைத் திறந்து, ஓர் அனுபவத்தைத் தேர்ந்தெடுத்து, Play அழுத்துங்கள். QR குறியீடு தோன்றும்.',
+        'டிவியில் செயலியைத் திறந்து, ஒரு விளையாட்டைத் தேர்ந்தெடுத்து, Play அழுத்துங்கள். QR குறியீடு தோன்றும்.',
         'ஃபோனின் கேமராவால் குறியீட்டை ஸ்கேன் செய்யுங்கள். ஒரு சிறிய பக்கம் திறக்கும். “Open {app}” என்பதைத் தொடுங்கள்.',
         'முன்பக்கக் கேமரா விளையாடுபவரைப் பார்க்கும்படி, ஃபோனை டிவியின் அருகில் கிடைமட்டமாக வையுங்கள்; தொலைவு 2 முதல் 3 மீட்டர்.',
         'படத்திற்குள் வந்து நின்று கையை உயர்த்துங்கள். விளையாடும்போது ஃபோனின் திரை அணையாமல் இருக்கட்டும்.',
