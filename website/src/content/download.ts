@@ -304,8 +304,7 @@ export const download: Local<DownloadText> = {
           ],
         },
       },
-      qrCaption:
-        'A QR code for the phone will stand here. For now, type the address, or open it on the phone:',
+      qrCaption: 'Scan the code with an Android phone, or type the address:',
       typeIt: 'movenwow.com/app',
       other: 'Not this device? The way for every device',
       testTitle: 'Is this TV new enough?',
@@ -571,8 +570,7 @@ export const download: Local<DownloadText> = {
           ],
         },
       },
-      qrCaption:
-        'ஃபோனுக்கான QR குறியீடு இங்கே வரும். இப்போதைக்கு முகவரியைத் தட்டச்சு செய்யுங்கள், அல்லது ஃபோனில் திறக்கவும்:',
+      qrCaption: 'Android ஃபோனால் இந்தக் குறியீட்டை ஸ்கேன் செய்யுங்கள், அல்லது முகவரியைத் தட்டச்சு செய்யுங்கள்:',
       typeIt: 'movenwow.com/app',
       other: 'இந்தச் சாதனம் இல்லையா? ஒவ்வொரு சாதனத்திற்குமான வழி',
       testTitle: 'இந்த டிவி போதுமான புதியதா?',

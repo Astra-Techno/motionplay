@@ -56,7 +56,7 @@ export const guide: Local<GuideText> = {
                 [
                   '6. Does it listen?',
                   'A microphone hears the whole room.',
-                  'Only where a name is asked for aloud. The speech recognition of the device may send that sound to its provider. Type the name or leave it out.',
+                  'Only where a name is asked for aloud, and for voice control, which is off until you switch it on. The speech recognition of the device may send that sound to its provider. Both can be left out.',
                 ],
                 [
                   '7. Can strangers reach my child?',
@@ -235,7 +235,7 @@ export const guide: Local<GuideText> = {
                 [
                   '6. பேசுவதைக் கேட்குமா?',
                   'மைக்ரோஃபோனுக்கு அறை முழுவதும் கேட்கும்.',
-                  'குரலால் பெயர் கேட்கும் இடத்தில் மட்டும். சாதனத்தின் குரல் அறிதல் வசதி அந்த ஒலியைத் தன் நிறுவனத்துக்கு அனுப்பக்கூடும். பெயரைத் தட்டச்சு செய்யலாம், அல்லது விட்டுவிடலாம்.',
+                  'குரலால் பெயர் கேட்கும் இடத்திலும், நீங்கள் இயக்கினால் மட்டும் செயல்படும் குரல் கட்டுப்பாட்டிலும் மட்டுமே. சாதனத்தின் குரல் அறிதல் வசதி அந்த ஒலியைத் தன் நிறுவனத்துக்கு அனுப்பக்கூடும். இரண்டையும் பயன்படுத்தாமலும் விளையாடலாம்.',
                 ],
                 [
                   '7. முன்பின் தெரியாதவர்கள் என் குழந்தையைத் தொடர்புகொள்ள முடியுமா?',
