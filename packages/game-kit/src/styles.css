@@ -235,6 +235,11 @@ body {
   border: 2px solid #ff7a8a;
 }
 
+.banner .safe-line {
+  display: block;
+  font-size: var(--least);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .big-button {
     transition: none;

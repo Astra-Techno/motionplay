@@ -270,6 +270,10 @@ describe('the game page inside the app', () => {
     unmount.push(() => app.unmount());
     // The camera does not wait for the game: the page has not even loaded it yet.
     expect(el.querySelector('[data-testid="status-allow"]')).not.toBeNull();
+    // At home nobody reads the rules of a session, so the two that count most stand here.
+    expect(el.querySelector('[data-testid="safe-line"]')!.textContent).toBe(
+      'Keep 2 metres free on every side. Stop at once if you feel pain or feel dizzy.',
+    );
     expect(sent.filter((m) => m['t'] === 'busy')).toEqual([{ t: 'busy', on: true }]);
     expect(sent.map((m) => m['t'])).toContain('start');
     await vi.advanceTimersByTimeAsync(50);

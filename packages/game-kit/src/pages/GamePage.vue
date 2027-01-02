@@ -78,6 +78,7 @@ import { studio as studioSettings } from '../venue/store';
 import { gameNotes, gameOpened, type Controls } from '../account/hooks';
 import { notePlayed } from '../game/recent';
 import { calmMoment } from '../venue/clock';
+import { SAFE_START } from '../venue/safety';
 import StudioLayer from '../venue/StudioLayer.vue';
 import { showRotation } from '../venue/studioMode';
 import { getVoice } from '../input/voice';
@@ -1988,6 +1989,9 @@ onBeforeUnmount(() => {
                 : 'start.allow',
         )
       }}
+      <span v-if="!keyboard && !venue" class="safe-line" data-testid="safe-line">{{
+        SAFE_START.map(inWords).join(' ')
+      }}</span>
     </p>
     <PhoneCameraPanel
       v-if="state === 'error' && needPhone"

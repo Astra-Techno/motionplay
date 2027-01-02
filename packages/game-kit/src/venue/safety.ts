@@ -26,6 +26,8 @@ export const SAFE_PLAY: readonly Words[] = [
     ta: 'சிறு குழந்தைகள் பெரியவர் அருகில் இருக்கும்போது மட்டும் விளையாடலாம்.',
   },
 ];
+/** The two that count most, while a game opens at home or in an exhibition; a session shows all four. */
+export const SAFE_START: readonly Words[] = [0, 2].flatMap((i) => SAFE_PLAY[i] ?? []);
 /** For everybody who only watches. */
 export const SPECTATORS: Words = {
   en: 'Watching? Please stay behind the line, outside the camera’s picture.',
