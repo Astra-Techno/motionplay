@@ -64,7 +64,7 @@ const cells = (() => {
       <p class="quiet">{{ named(path.text) }}</p>
       <a
         v-if="android && settings.download.url"
-        class="btn"
+        class="btn get"
         :href="settings.download.url"
         rel="noopener"
         data-testid="smart-download"

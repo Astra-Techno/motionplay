@@ -74,12 +74,6 @@ interface HomeText {
     list: readonly { q: string; a: string; go?: string; path?: string }[];
     all: string;
   };
-  /**
-   * PLACE FOR THE GUIDES: links to pages under /guides/, shown beneath the questions as soon as the list holds one,
-   * for example { path: '/guides/android-tv-motion-gaming-setup/', name: 'Set it up on Android TV, step by step' }.
-   * Only addresses that exist.
-   */
-  readonly guides: readonly { path: string; name: string }[];
   readonly industries: {
     title: string;
     lead: string;
@@ -290,7 +284,6 @@ export const home: Local<HomeText> = {
       ],
       all: 'All questions and answers',
     },
-    guides: [],
     industries: {
       title: 'One app, many places.',
       lead: 'At home it is free. Schools, venues and events get a set-up that fits their space, and a written agreement.',
@@ -619,7 +612,6 @@ export const home: Local<HomeText> = {
       ],
       all: 'எல்லாக் கேள்விகளும் பதில்களும்',
     },
-    guides: [],
     industries: {
       title: 'ஒரே செயலி, பல இடங்கள்.',
       lead: 'வீட்டில் இலவசம். பள்ளிகள், வணிக இடங்கள், நிகழ்ச்சிகளுக்கு அவற்றின் இடத்திற்கேற்ற அமைப்பும் எழுத்துப்பூர்வ ஒப்பந்தமும்.',

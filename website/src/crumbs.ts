@@ -1,16 +1,19 @@
 /** The way to a page in short names, for the line above the foot and for search engines. */
 import { games, modes } from './catalogue';
+import { guideWords } from './content/guides/list';
+import { guideIds, guidePath } from './guides';
 import { inLang, langOf, type Lang } from './i18n';
 import {
   demoIds,
   demoPath,
   faqPath,
+  guidesPath,
   partnerIds,
   partnerPath,
   solutionIds,
   solutionPath,
 } from './nav';
-import { settings } from './settings';
+import { named, settings } from './settings';
 import { ui } from './words/ui';
 
 function names(lang: Lang): Readonly<Record<string, string>> {
@@ -28,6 +31,10 @@ function names(lang: Lang): Readonly<Record<string, string>> {
     '/about/': u.menu.about,
     '/contact/': u.foot.contact,
     '/download/': u.menu.download,
+    [guidesPath]: u.menu.guides,
+    ...Object.fromEntries(
+      guideIds.map((id) => [guidePath(id), named(guideWords[lang].names[id].name)]),
+    ),
     [faqPath]: u.foot.questions,
     '/privacy/': u.foot.privacy,
     '/camera-privacy/': u.foot.camera,

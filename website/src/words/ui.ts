@@ -23,6 +23,7 @@ const en = {
     allSolutions: 'Compare all solutions',
     allExperiences: 'Compare all games',
     hardware: 'Hardware',
+    guides: 'Guides',
     /** Only while the server has accounts on. */
     signIn: 'Sign in',
     account: 'Your account',
@@ -233,6 +234,7 @@ const ta: Ui = {
     allSolutions: 'எல்லாத் தீர்வுகளையும் ஒப்பிட',
     allExperiences: 'எல்லா விளையாட்டுகளும்',
     hardware: 'ஹார்டுவேர்',
+    guides: 'வழிகாட்டிகள்',
     signIn: 'உள்நுழைய',
     account: 'உங்கள் கணக்கு',
     start: { name: 'தொழில் தொடங்க', line: 'வணிக மாதிரிகள், உபகரணங்கள், ஆதரவு: ஒரே பார்வையில்' },

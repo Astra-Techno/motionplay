@@ -5,6 +5,7 @@
 import { counted, gameAt, modeAt, released } from './catalogue';
 import { businessMeta } from './content/meta/business';
 import { companyMeta } from './content/meta/company';
+import { guidesMeta } from './content/meta/guides';
 import { homeMeta } from './content/meta/home';
 import { productMeta } from './content/meta/product';
 import { crumbsOf } from './crumbs';
@@ -44,7 +45,7 @@ export interface Dates {
 export function metaOf(path: string): Meta | undefined {
   const lang = langOf(path);
   const plain = inLang(path, 'en');
-  const all = [homeMeta, businessMeta, productMeta, companyMeta];
+  const all = [homeMeta, businessMeta, productMeta, companyMeta, guidesMeta];
   const own = homeMeta[lang]['/'];
   if (plain === '/' && own)
     return {
@@ -72,6 +73,7 @@ const types: Readonly<Record<string, PageType>> = {
   '/contact/': 'ContactPage',
   '/experiences/': 'CollectionPage',
   '/solutions/': 'CollectionPage',
+  '/guides/': 'CollectionPage',
 };
 /** What this page tells search engines about itself, the brand, and the thing it shows. */
 export function structured(path: string, dates: Dates = {}): Node[] {

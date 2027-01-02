@@ -219,7 +219,7 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
   overflow-wrap: anywhere;
 }
 .line .on {
-  background: var(--blue);
+  background: var(--blue-dark);
   color: #fff;
   font-weight: 600;
 }
@@ -299,6 +299,9 @@ const whole = (s: string) => s.replace(/(\d) x (\d) /g, '$1\u00a0x\u00a0$2\u00a0
   .line span {
     display: inline;
     opacity: 0.8;
+  }
+  .line .on span {
+    opacity: 1;
   }
   .contest {
     grid-template-columns: minmax(0, 1fr);

@@ -288,6 +288,8 @@ tbody th {
   font: 600 clamp(17px, 1.3vw, 21px) / 1.3 var(--head);
 }
 tbody th a {
+  display: inline-block;
+  padding-block: 3px;
   text-decoration: underline;
   text-decoration-color: var(--blue);
   text-decoration-thickness: 2px;

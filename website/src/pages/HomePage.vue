@@ -4,7 +4,9 @@ import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import app from '../../contracts/app.json';
 import { counted, gameOf, released, type Game } from '../catalogue';
+import { guideWords } from '../content/guides/list';
 import { home } from '../content/home';
+import { guidePath, type GuideId } from '../guides';
 import { useAppVersion } from '../lib/appVersion';
 import type { Model } from '../lib/calculator';
 import { kinds, type Calculation, type Kind } from '../lib/enquiry';
@@ -22,8 +24,10 @@ import SpecList from '../parts/SpecList.vue';
 import { inWords, named, settings } from '../settings';
 import { useSite } from '../site';
 
-const { ui, to, words, lang } = useSite();
+const { ui, to, words, lang, say } = useSite();
 const t = words(home);
+const guideNames = words(guideWords);
+const guidesHere: readonly GuideId[] = ['what-is-motion-gaming', 'android-tv-motion-gaming-setup'];
 const newest = useAppVersion();
 /** Words with the brand and the number of games in them. */
 const full = (text: string) => named(counted(text, lang.value));
@@ -276,9 +280,10 @@ function worked(calculation: Calculation, model: Model) {
         </div>
         <div class="row on-from">
           <RouterLink class="go" :to="to('/faq/')">{{ t.answers.all }}</RouterLink>
-          <RouterLink v-for="g in t.guides" :key="g.path" class="go" :to="to(g.path)">{{
-            g.name
+          <RouterLink v-for="g in guidesHere" :key="g" class="go" :to="to(guidePath(g))">{{
+            say(guideNames.names[g].name)
           }}</RouterLink>
+          <RouterLink class="go" :to="to('/guides/')">{{ say(guideNames.title) }}</RouterLink>
         </div>
       </div>
     </section>

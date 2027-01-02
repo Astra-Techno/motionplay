@@ -49,7 +49,10 @@ const panels = computed(() => ({
         ...ui.value.solution[id],
         image: small(`scene-${id}`),
       })),
-    more: [{ path: '/solutions/', name: ui.value.menu.allSolutions }],
+    more: [
+      { path: '/solutions/', name: ui.value.menu.allSolutions },
+      { path: '/hardware/', name: ui.value.menu.hardware },
+    ],
   },
   experiences: {
     path: '/experiences/',
@@ -83,7 +86,7 @@ const account = computed(() =>
 );
 const order: readonly Panel[] = ['solutions', 'experiences', 'business'];
 /** Entries without a panel. */
-const plain = ['technology', 'hardware', 'about'] as const;
+const plain = ['technology', 'guides', 'about'] as const;
 const now = computed(() => (open.value ? panels.value[open.value] : null));
 const image = computed(
   () => (now.value?.items.find((i) => i.id === shown.value) ?? now.value?.items[0])?.image,

@@ -44,6 +44,8 @@ export function contactPath(
 }
 /** All questions and answers; `/faq/#iphone` leads to one of them. */
 export const faqPath = '/faq/';
+/** The guides; each has a page beneath it. */
+export const guidesPath = '/guides/';
 /** The short address typed with a remote: Android gets the app file, every other device the page. */
 export const appPath = '/app/';
 /** What this TV's browser can do, in big words, with a report to send back. */

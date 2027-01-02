@@ -419,6 +419,7 @@ const print = () => window.print();
   }
   .pic :deep(figcaption) {
     top: 14px;
+    max-width: calc(100% - 2 * var(--gap) + 8px);
     bottom: auto;
     color: #cbd5e1;
   }

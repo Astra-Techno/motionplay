@@ -6,6 +6,7 @@ import {
   accountPath,
   deletePath,
   faqPath,
+  guidesPath,
   partnerIds,
   partnerPath,
   solutionIds,
@@ -53,6 +54,7 @@ const columns = computed(() => [
     links: [
       ['/about/', ui.value.menu.about],
       ['/contact/', ui.value.foot.contact],
+      [guidesPath, ui.value.menu.guides],
       [faqPath, ui.value.foot.questions],
       ['/privacy/', ui.value.foot.privacy],
       ['/camera-privacy/', ui.value.foot.camera],

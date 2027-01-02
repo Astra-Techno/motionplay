@@ -27,8 +27,8 @@ final class SettingsForm
                 ['brand.tagline.ta', 'Tagline in Tamil', 'text:120'],
                 ['brand.domain', 'Web address', 'domain', 'Without https://, for example example.com'],
                 ['brand.logo', 'Logo', 'own', 'Address of a picture on this website, for example /logo.svg. Empty: the drawn mark.'],
-                ['brand.colours.accent', 'Main colour', 'colour', 'For example #2563EB. Empty: the website\'s own.'],
-                ['brand.colours.accent2', 'Second colour', 'colour', 'For example #38BDF8.'],
+                ['brand.colours.accent', 'Main colour', 'colour', 'For example #4666EB. Empty: the website\'s own.'],
+                ['brand.colours.accent2', 'Second colour', 'colour', 'For example #FFE7A3.'],
                 ['company.name', 'Company name', 'text:120', 'The legal name for the terms. Empty: the brand name stands there.'],
                 ['company.place.en', 'Place in English', 'text:120'],
                 ['company.place.ta', 'Place in Tamil', 'text:120'],
@@ -190,7 +190,7 @@ final class SettingsForm
                 $v = strtolower((string) preg_replace('#^https?://|/+$#', '', $line));
                 return $v === '' || preg_match('/^([a-z0-9-]{1,63}\.)+[a-z][a-z0-9-]{1,62}$/', $v) ? $v : throw $no('an address like example.com.');
             case 'colour':
-                return $line === '' || preg_match('/^#[0-9a-f]{6}$/i', $line) ? strtoupper($line) : throw $no('a colour like #2563EB.');
+                return $line === '' || preg_match('/^#[0-9a-f]{6}$/i', $line) ? strtoupper($line) : throw $no('a colour like #4666EB.');
             case 'own':
                 return $line === '' || preg_match('#^/(?!/)[\w./-]{1,150}$#', $line) && !str_contains($line, '..')
                     ? $line : throw $no('an address on this website, like /logo.svg.');

@@ -99,7 +99,7 @@ export const privacy: Local<LegalText> = {
         title: 'The preview app',
         text: [
           'The app works without an account. Used that way, it sends us no scores, names or pictures. Settings and scores stay on the device and disappear when the app is removed. Clips that you saved in the gallery remain there.',
-          'The app sends us usage figures only if you have agreed to them. What they are is described below.',
+          'Today’s app sends us no usage figures. If a later version is to do so, it will ask you first. What they would be is described below.',
           'When the device has internet, the app looks on this website for a newer version. Our hosting provider then records the internet address of the device, as with every visit to the website. The same applies when you download the app here. Versions up to 1.4 look on the page of a file host instead, and that company then sees the address.',
         ],
       },
@@ -172,7 +172,7 @@ export const privacy: Local<LegalText> = {
         id: 'usage',
         title: 'Usage figures, only if you agree',
         text: [
-          'The app asks whether it may send us usage figures. If you say no, or say nothing, it sends none. You can change your answer at any time.',
+          'Today’s app does not ask and sends none. This part applies from the version that asks whether it may send us usage figures. If you say no, or say nothing, it sends none. You can change your answer at any time.',
           'The figures say that the app was opened, which game was started, finished or left, for how long and, in games that have levels, at which level, whether the camera worked, how smoothly the game ran, and which fault occurred. With them go the kind of device and the version of the app. They help us to repair what fails and to see which games people like. Pictures, sound, body points, names and places are never among them.',
           'Instead of your account or device we keep a code that cannot be turned back into either. For a player in an age group under 18 we keep no such code, and only the day instead of the time.',
           'We delete the single figures after 60 days and the list of which codes were active on which day after 400 days. Sums for each day, in which nobody can be found, stay. If you withdraw your consent in your account, or delete the account, we remove its code from what is already there.',
@@ -327,7 +327,7 @@ export const privacy: Local<LegalText> = {
         title: 'முன்னோட்டச் செயலி',
         text: [
           'செயலி கணக்கு இல்லாமலே இயங்கும். அப்படிப் பயன்படுத்தும்போது புள்ளிகள், பெயர்கள், படங்கள் எதையும் அது எங்களுக்கு அனுப்புவதில்லை. அமைப்புகளும் புள்ளிகளும் சாதனத்திலேயே இருக்கும்; செயலியை நீக்கினால் அவையும் நீங்கிவிடும். நீங்கள் கேலரியில் சேமித்த வீடியோக்கள் மட்டும் அங்கேயே இருக்கும்.',
-          'நீங்கள் ஒப்புக்கொண்டால் மட்டுமே செயலி பயன்பாட்டு விவரங்களை எங்களுக்கு அனுப்பும். அவை என்னவென்று கீழே விளக்கப்பட்டுள்ளது.',
+          'இன்றைய செயலி பயன்பாட்டு விவரங்கள் எதையும் எங்களுக்கு அனுப்புவதில்லை. பிந்தைய பதிப்பு அனுப்புவதாக இருந்தால், முதலில் உங்களைக் கேட்கும். அவை என்னவாக இருக்கும் என்று கீழே விளக்கப்பட்டுள்ளது.',
           'சாதனத்தில் இணையம் இருந்தால், புதிய பதிப்பு உள்ளதா என்று செயலி இந்த இணையதளத்தில் பார்க்கும். இணையதளத்திற்கு வரும் எல்லா வருகைகளையும் போல, சாதனத்தின் இணைய முகவரியை எங்கள் ஹோஸ்டிங் நிறுவனம் பதிவு செய்யும். இங்கிருந்து செயலியைப் பதிவிறக்கும்போதும் அப்படியே. 1.4 வரையிலான பதிப்புகள் மட்டும் வேறொரு கோப்புச் சேவையின் பக்கத்தில் பார்க்கும்; அப்போது அந்த நிறுவனத்திற்கு அந்த முகவரி தெரியவரும்.',
         ],
       },
@@ -397,7 +397,7 @@ export const privacy: Local<LegalText> = {
         id: 'usage',
         title: 'பயன்பாட்டு விவரங்கள், நீங்கள் ஒப்புக்கொண்டால் மட்டும்',
         text: [
-          'பயன்பாட்டு விவரங்களை எங்களுக்கு அனுப்பலாமா என்று செயலி கேட்கும். நீங்கள் வேண்டாம் என்றாலோ பதில் சொல்லாவிட்டாலோ எதுவும் அனுப்பப்படாது. உங்கள் பதிலை எப்போது வேண்டுமானாலும் மாற்றலாம்.',
+          'இன்றைய செயலி இதைக் கேட்பதில்லை; எதையும் அனுப்புவதும் இல்லை. பயன்பாட்டு விவரங்களை அனுப்பலாமா என்று கேட்கும் பதிப்பிலிருந்து இந்தப் பகுதி பொருந்தும். நீங்கள் வேண்டாம் என்றாலோ பதில் சொல்லாவிட்டாலோ எதுவும் அனுப்பப்படாது. உங்கள் பதிலை எப்போது வேண்டுமானாலும் மாற்றலாம்.',
           'செயலி திறக்கப்பட்டது, எந்த விளையாட்டு தொடங்கப்பட்டது, முடிக்கப்பட்டது அல்லது பாதியில் நிறுத்தப்பட்டது, எவ்வளவு நேரம், நிலைகள் உள்ள விளையாட்டுகளில் எந்தக் கடின நிலையில், கேமரா இயங்கியதா, விளையாட்டு எவ்வளவு சீராக ஓடியது, என்ன பிழை ஏற்பட்டது என்பவற்றை அவை சொல்கின்றன. சாதனத்தின் வகையும் செயலியின் பதிப்பும் உடன் வரும். பிழைகளைச் சரிசெய்யவும் மக்கள் விரும்பும் விளையாட்டுகளை அறியவும் அவை உதவுகின்றன. படங்கள், ஒலி, உடலின் புள்ளிகள், பெயர்கள், இடங்கள் அவற்றில் ஒருபோதும் இருக்காது.',
           'உங்கள் கணக்கு அல்லது சாதனத்திற்குப் பதிலாக, அவற்றைத் திரும்ப அறிய முடியாத ஒரு குறியீட்டை வைக்கிறோம். 18 வயதிற்குக் கீழான வயதுப் பிரிவில் உள்ளவர் விளையாடினால் அந்தக் குறியீடும் இல்லை; நேரத்திற்குப் பதிலாக நாள் மட்டுமே வைக்கப்படும்.',
           'தனித்தனி விவரங்களை 60 நாட்களுக்குப் பிறகும், எந்தக் குறியீடு எந்த நாளில் பயன்பாட்டில் இருந்தது என்ற பட்டியலை 400 நாட்களுக்குப் பிறகும் நீக்குகிறோம். யாரையும் கண்டறிய முடியாத தினசரிக் கூட்டுத்தொகைகள் மட்டும் இருக்கும். உங்கள் கணக்கில் ஒப்புதலைத் திரும்பப் பெற்றாலோ கணக்கை நீக்கினாலோ, ஏற்கனவே உள்ளவற்றிலிருந்து அதன் குறியீட்டை அகற்றுவோம்.',
