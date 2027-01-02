@@ -26,3 +26,5 @@ __pycache__/
 website/dist*/
 website/.prerender/
 website/public/tracking/
+**/dist-tv/
+dist/tv/

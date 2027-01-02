@@ -19,6 +19,16 @@ export const companyMeta: Local<Metas> = {
       about:
         'The preview app holds all {games} games and is free today. Get it on your TV at movenwow.com/app and on your Android phone. What you need and how to begin.',
     },
+    '/app/': {
+      title: 'Get MoveNWow on this device',
+      about:
+        'The right install path for this device: Android TV and phone download, LG webOS and Samsung Tizen store guidance.',
+    },
+    '/app/tv-test/': {
+      title: 'TV capability self-test',
+      about:
+        'Check this TV for MoveNWow: browser version, WebGL2 graphics, screen size and a copyable report.',
+    },
     '/account/': {
       title: 'Your account',
       about:
@@ -70,6 +80,16 @@ export const companyMeta: Local<Metas> = {
       title: 'Android TV-க்கான அசைவு விளையாட்டுச் செயலி: இலவசப் பதிவிறக்கம்',
       about:
         '{games} விளையாட்டுகளும் உள்ள முன்னோட்டச் செயலி; இன்று இலவசம். டிவியில் movenwow.com/app, ஃபோனில் ஒரே பொத்தான். என்ன தேவை, எப்படி நிறுவுவது, ஃபோனைக் கேமராவாக எப்படி இணைப்பது.',
+    },
+    '/app/': {
+      title: 'இந்தச் சாதனத்தில் MoveNWow பெறுங்கள்',
+      about:
+        'இந்தச் சாதனத்திற்கான சரியான நிறுவல் வழி: Android டிவி மற்றும் ஃபோன் பதிவிறக்கம், LG webOS மற்றும் Samsung Tizen கடை வழிகாட்டல்.',
+    },
+    '/app/tv-test/': {
+      title: 'டிவி திறன் சுயசோதனை',
+      about:
+        'இந்த டிவியை MoveNWow-க்காகச் சோதியுங்கள்: உலாவி பதிப்பு, WebGL2 வரைகலை, திரை அளவு, நகலெடுக்கக்கூடிய அறிக்கை.',
     },
     '/account/': {
       title: 'உங்கள் கணக்கு',

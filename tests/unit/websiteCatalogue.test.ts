@@ -101,7 +101,7 @@ describe('the pages of the games', () => {
 describe('what robots are told', () => {
   it('hides only pages about one visitor or one event, in every language', () => {
     const shut = addresses.filter((a) => !indexed(a));
-    expect(shut.sort()).toEqual(['/account/', '/demos/party-page/']);
+    expect(shut.sort()).toEqual(['/account/', '/app/', '/app/tv-test/', '/demos/party-page/']);
     for (const a of shut) {
       expect(indexed(inLang(a, 'ta'))).toBe(false);
       expect(robotsOf(a)).toContain('noindex');

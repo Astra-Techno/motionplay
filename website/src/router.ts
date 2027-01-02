@@ -11,6 +11,7 @@ import { experienceIds, experiencePath, playedIds } from './experiences';
 import { inLang, langs } from './i18n';
 import {
   accountPath,
+  appPath,
   deletePath,
   demoIds,
   demoPath,
@@ -20,6 +21,7 @@ import {
   partnerPath,
   solutionIds,
   solutionPath,
+  tvTestPath,
   type SolutionId,
 } from './nav';
 import HomePage from './pages/HomePage.vue';
@@ -75,6 +77,9 @@ const pages: readonly Page[] = [
   { path: '/contact/', name: 'contact', component: () => import('./pages/ContactPage.vue') },
   { path: '/download/', name: 'download', component: () => import('./pages/DownloadPage.vue') },
   { path: faqPath, name: 'faq', component: () => import('./pages/FaqPage.vue') },
+  // Android never sees this page: the server gives it the app file at /app (see .htaccess).
+  { path: appPath, name: 'app', component: () => import('./pages/AppPage.vue') },
+  { path: tvTestPath, name: 'tv-test', component: () => import('./pages/TvTestPage.vue') },
   {
     path: `/${one(['privacy', 'camera-privacy', 'terms', 'safety'])}/`,
     name: 'legal',
@@ -139,6 +144,8 @@ export const addresses: readonly string[] = [
   '/contact/',
   '/download/',
   faqPath,
+  appPath,
+  tvTestPath,
   '/privacy/',
   '/camera-privacy/',
   '/terms/',

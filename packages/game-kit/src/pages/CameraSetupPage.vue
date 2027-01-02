@@ -22,6 +22,8 @@ import {
   type ActiveConnection,
 } from '../transport/activeConnection';
 import type { HostPairingSnapshot } from '../transport/session';
+import { linkModeWords, pairingStatusWords } from '../transport/pairingWords';
+import { useTvRemoteKeys } from '../composables/useTvRemoteKeys';
 import { diagLog } from '../diag/remoteLog';
 import { isNativeApp } from '../input/nativeApp';
 import { useAppInfo } from '../game/registry';
@@ -110,24 +112,38 @@ const statusKind = computed<'waiting' | 'connected' | 'camera-on' | 'failed' | '
       return 'failed';
   }
 });
+const pairingLanguage = navigator.language.startsWith('ta') ? 'ta' : 'en';
+/** Same Wi-Fi direct vs internet relay, with measured round-trip when local. */
+const linkText = computed(() => {
+  const link = snap.value?.link;
+  if (!link || link.mode === 'none') return '';
+  const words = linkModeWords(link.mode, pairingLanguage);
+  return link.mode === 'local' && link.rttMs !== null
+    ? `${words} · ${Math.round(link.rttMs)} ms`
+    : words;
+});
+watch(
+  () => snap.value?.link.mode,
+  (mode) => {
+    if (mode && mode !== 'none')
+      diagLog('pairing_link', {
+        mode,
+        rttMs: snap.value?.link.rttMs ?? null,
+        jitterMs: snap.value?.link.jitterMs ?? null,
+        directShare: snap.value?.link.directShare ?? null,
+      });
+  },
+);
+useTvRemoteKeys();
 const statusText = computed(() => {
-  switch (statusKind.value) {
-    case 'starting':
-      return snap.value?.slowStart
-        ? 'Still connecting. A server that was asleep can take up to a minute to start…'
-        : 'Connecting to the pairing server…';
-    case 'waiting':
-      if (showLocalHelp.value) return 'Your phone can’t open localhost';
-      return state.value === 'phone_left'
-        ? 'Phone disconnected. Scan the code again to reconnect.'
-        : 'Waiting for your phone';
-    case 'connected':
-      return 'Phone connected';
-    case 'camera-on':
-      return phoneTracks.value ? 'Your phone is tracking your moves' : 'Phone camera is on';
-    default:
-      return snap.value?.failure?.message ?? 'Pairing failed.';
-  }
+  if (statusKind.value === 'waiting' && showLocalHelp.value)
+    return 'Your phone can’t open localhost';
+  if (statusKind.value === 'failed')
+    return snap.value?.failure?.message ?? pairingStatusWords('failed', pairingLanguage);
+  return pairingStatusWords(state.value, pairingLanguage, {
+    phoneTracks: phoneTracks.value,
+    slowStart: snap.value?.slowStart,
+  });
 });
 
 function detachProvider(): void {
@@ -365,6 +381,7 @@ onBeforeUnmount(() => {
         <p class="status" :data-state="statusKind" role="status" data-testid="pair-status">
           {{ statusText }}
         </p>
+        <p v-if="linkText" class="note" data-testid="pair-link">{{ linkText }}</p>
 
         <template v-if="showLocalHelp">
           <p class="local-help" data-testid="loopback-note">
@@ -434,7 +451,7 @@ onBeforeUnmount(() => {
           <p v-if="cameraHostIsLoopback" class="note">
             Local test only. This code works on this computer.
           </p>
-          <p v-else class="note">For video fallback, connect both devices to the same Wi-Fi.</p>
+          <p v-else class="note">Connect both devices to the same Wi-Fi for the fastest direct link.</p>
         </template>
 
         <template v-if="state === 'streaming'">

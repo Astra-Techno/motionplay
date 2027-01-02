@@ -181,7 +181,7 @@ build, and no visitor is ever sent to another site for the app.
 | Address | What |
 | --- | --- |
 | `/movenwow.apk` | the newest app, as a plain file: it can go on after a break (`Range`), and needs no PHP |
-| `/app` | the same file, by an address that a TV's remote can type |
+| `/app` | for an Android user agent, the same file, by an address that a TV's remote can type; for every other device (LG webOS, Samsung Tizen, iPhone, computer) the smart download page, which shows the one install path for that device. `/app?page=1` shows the page on Android too, and `/app/tv-test/` is the TV capability self-test |
 | `/movenwow-version.txt` | `build`, `size`, `sha256`, `version`: what the app's Update button reads |
 
 The addresses for the pages are in `contracts/app.json`. It gets into the public scripts, so nothing private belongs there.

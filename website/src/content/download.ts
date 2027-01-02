@@ -1,5 +1,6 @@
 import { counted } from '../catalogue';
 import type { Local } from '../i18n';
+import type { DeviceKind } from '../lib/device';
 
 type Row = readonly [string, string];
 interface DownloadText {
@@ -56,6 +57,59 @@ interface DownloadText {
     /** Name on the phone's screen, what it means; in the order of the colours in the page. */
     signs: readonly Row[];
     without: string;
+  };
+  /** The one install path for the device that is looking (src/lib/device.ts decides which). */
+  readonly smart: {
+    title: string;
+    /** While the browser has not said yet, and for a visitor without scripts. */
+    checking: string;
+    /** "This looks like …" in front of the name of the device. */
+    looksLike: string;
+    paths: Readonly<
+      Record<DeviceKind, { name: string; title: string; text: string; steps: readonly string[] }>
+    >;
+    /** Under the drawn placeholder: it is not a code that can be scanned yet. */
+    qrCaption: string;
+    /** The short address, big, for typing with a remote. */
+    typeIt: string;
+    other: string;
+    testTitle: string;
+    testText: string;
+    testGo: string;
+  };
+  /** /app/tv-test/: what this TV's browser can do, in words big enough for the sofa. */
+  readonly tvtest: {
+    title: string;
+    lead: string;
+    checking: string;
+    labels: {
+      device: string;
+      verdict: string;
+      chromium: string;
+      webgl2: string;
+      renderer: string;
+      webgpu: string;
+      camera: string;
+      storage: string;
+      screen: string;
+      window: string;
+      language: string;
+      online: string;
+      userAgent: string;
+    };
+    yes: string;
+    no: string;
+    unknown: string;
+    pass: string;
+    fail: string;
+    unsure: string;
+    floor: string;
+    copy: string;
+    copied: string;
+    copyFail: string;
+    report: string;
+    send: string;
+    back: string;
   };
   readonly help: { title: string; list: readonly { q: string; a: string }[] };
   readonly safety: { title: string; text: string; go: string; privacy: string; terms: string };
@@ -183,6 +237,115 @@ export const download: Local<DownloadText> = {
       ],
       without:
         'Without the code: open the app on the phone and tap “Use as TV camera”, or type in the address that the TV shows.',
+    },
+    smart: {
+      title: 'Get {brand} on this device',
+      checking: 'Looking at this device…',
+      looksLike: 'This looks like',
+      paths: {
+        'android-tv': {
+          name: 'an Android TV',
+          title: 'Download the app for this TV',
+          text: 'This TV can install the Android app directly. It is a preview build, not from a store.',
+          steps: [
+            'Press the download button. The file is called MoveNWow.apk.',
+            'When Android asks, allow this browser to install unknown apps. The switch is in the TV settings, among the apps or under security.',
+            'Choose Install, then Open. Install the same app on an Android phone too: it becomes the camera.',
+          ],
+        },
+        'android-phone': {
+          name: 'an Android phone',
+          title: 'Download the app for this phone',
+          text: 'This phone can install the Android app directly. It is a preview build, not from a store. On the phone it becomes the camera for the TV.',
+          steps: [
+            'Press the download button, then open the finished download.',
+            'If Android asks whether this source may install apps, allow it for the browser and go back. You can switch that off again afterwards.',
+            'Press Install, then Open. Allow the camera when the app asks. The same app also goes on the Android TV.',
+          ],
+        },
+        'lg-webos': {
+          name: 'an LG webOS TV',
+          title: 'Coming to the LG Content Store',
+          text: '{brand} is not in the LG Content Store yet, and an LG TV cannot install an app from its browser. The Android file on this page would not run on this TV, so there is nothing to download here. When the LG app is approved, it will be installed from the store, like every other TV app.',
+          steps: [
+            'When it arrives: press Home on the remote and open the LG Content Store.',
+            'Search for {brand}, then choose Install.',
+            'Until then, run the TV test below and send us the result: it tells us whether this TV is new enough, and helps us get the LG app ready.',
+          ],
+        },
+        'samsung-tizen': {
+          name: 'a Samsung Tizen TV',
+          title: 'Coming to Samsung Apps',
+          text: '{brand} is not in Samsung Apps yet, and a Samsung TV cannot install an app from its browser. The Android file on this page would not run on this TV, so there is nothing to download here. When the Samsung app is approved, it will be installed from Samsung Apps, like every other TV app.',
+          steps: [
+            'When it arrives: press Home on the remote and open Apps.',
+            'Search for {brand}, then choose Install.',
+            'Until then, run the TV test below and send us the result: it tells us whether this TV is new enough, and helps us get the Samsung app ready.',
+          ],
+        },
+        iphone: {
+          name: 'an iPhone or iPad',
+          title: 'The app cannot be installed here',
+          text: 'There is no iPhone or iPad app. {brand} needs an Android TV (or an Android TV device) and an Android phone as the camera. The live demonstrations on this website do run in this browser.',
+          steps: [
+            'On the Android TV and the Android phone, open movenwow.com/app in the browser.',
+            'The download starts there by itself. Install the same app on both devices.',
+            'Or write to us below and tell us which TV you have: LG and Samsung apps are on the way.',
+          ],
+        },
+        'pc-other': {
+          name: 'a computer',
+          title: 'Open the short address on your TV or phone',
+          text: 'Nothing is installed on this computer. The app goes on an Android TV and an Android phone; LG and Samsung TV apps are coming to their stores.',
+          steps: [
+            'In the browser of the Android TV or phone, type movenwow.com/app. The download starts at once there.',
+            'On an LG or Samsung TV, the same address shows the store instructions for that TV.',
+            'Or download the Android file here, copy it to a USB stick, and open it on the TV with a file manager.',
+          ],
+        },
+      },
+      qrCaption:
+        'A QR code for the phone will stand here. For now, type the address, or open it on the phone:',
+      typeIt: 'movenwow.com/app',
+      other: 'Not this device? The way for every device',
+      testTitle: 'Is this TV new enough?',
+      testText:
+        'A one-page test of this browser: its engine, its graphics and its camera. Big words, readable from the sofa, and a report you can copy and send to us.',
+      testGo: 'Run the TV test',
+    },
+    tvtest: {
+      title: 'TV test',
+      lead: 'What the browser of this TV can do. Nothing is sent anywhere: the report stays on this screen until you copy it.',
+      checking: 'Testing this browser…',
+      labels: {
+        device: 'Device',
+        verdict: 'Ready for the TV games',
+        chromium: 'Chromium engine',
+        webgl2: 'WebGL2 graphics',
+        renderer: 'Graphics chip',
+        webgpu: 'WebGPU',
+        camera: 'Camera access in the browser',
+        storage: 'Saving on this device',
+        screen: 'Screen',
+        window: 'Window',
+        language: 'Language',
+        online: 'Online',
+        userAgent: 'Browser name (user agent)',
+      },
+      yes: 'Yes',
+      no: 'No',
+      unknown: 'Not known',
+      pass: 'Yes — this TV is new enough',
+      fail: 'No — this TV is too old for the TV games',
+      unsure: 'Not sure — send us the report below',
+      floor:
+        'The TV games need Chromium 94 or newer (LG and Samsung TVs from 2023 on) and WebGL2. The camera line only says whether the browser offers one; on LG TVs the phone stays the camera.',
+      copy: 'Copy the report',
+      copied: 'Copied. Paste it into a message to us.',
+      copyFail: 'Copying did not work. Select the report text and copy it by hand.',
+      report: 'The report to send us',
+      send: 'Send it with the name of your TV, for example by WhatsApp or e-mail from the contact page.',
+      back: 'Back to getting the app',
     },
     help: {
       title: 'If something does not work',
@@ -341,6 +504,115 @@ export const download: Local<DownloadText> = {
       ],
       without:
         'குறியீடு இல்லாமல்: ஃபோனில் செயலியைத் திறந்து “Use as TV camera” என்பதைத் தொடுங்கள், அல்லது டிவி காட்டும் முகவரியைத் தட்டச்சு செய்யுங்கள்.',
+    },
+    smart: {
+      title: 'இந்தச் சாதனத்தில் {brand}-ஐப் பெறுங்கள்',
+      checking: 'இந்தச் சாதனத்தைப் பார்க்கிறோம்…',
+      looksLike: 'இது போலத் தெரிகிறது:',
+      paths: {
+        'android-tv': {
+          name: 'ஒரு Android TV',
+          title: 'இந்த டிவிக்கான செயலியைப் பதிவிறக்குங்கள்',
+          text: 'இந்த டிவியில் Android செயலியை நேரடியாக நிறுவலாம். இது முன்னோட்டப் பதிப்பு; செயலிக் கடையிலிருந்து வருவதல்ல.',
+          steps: [
+            'பதிவிறக்கப் பொத்தானை அழுத்துங்கள். கோப்பின் பெயர் MoveNWow.apk.',
+            'Android கேட்கும்போது, இந்த உலாவிக்கு அறியாத செயலிகளை நிறுவ அனுமதி தாருங்கள். டிவி அமைப்புகளில் செயலிகள் அல்லது பாதுகாப்பு என்ற பகுதியில் இது உள்ளது.',
+            'Install, பின்னர் Open தேர்ந்தெடுங்கள். அதே செயலியை Android ஃபோனிலும் நிறுவுங்கள்: அதுவே கேமராவாகும்.',
+          ],
+        },
+        'android-phone': {
+          name: 'ஒரு Android ஃபோன்',
+          title: 'இந்த ஃபோனுக்கான செயலியைப் பதிவிறக்குங்கள்',
+          text: 'இந்த ஃபோனில் Android செயலியை நேரடியாக நிறுவலாம். இது முன்னோட்டப் பதிப்பு; செயலிக் கடையிலிருந்து வருவதல்ல. ஃபோனில் அது டிவிக்கான கேமராவாகும்.',
+          steps: [
+            'பதிவிறக்கப் பொத்தானை அழுத்தி, பதிவிறக்கம் முடிந்ததும் கோப்பைத் திறக்கவும்.',
+            'இந்த இடத்திலிருந்து செயலிகளை நிறுவலாமா என்று Android கேட்டால், உலாவிக்கு அனுமதி தந்து திரும்பி வாருங்கள். பின்னர் அதை மீண்டும் நிறுத்திவிடலாம்.',
+            'Install, பின்னர் Open அழுத்துங்கள். செயலி கேட்கும்போது கேமராவிற்கு அனுமதி தாருங்கள். அதே செயலி Android டிவியிலும் செல்லும்.',
+          ],
+        },
+        'lg-webos': {
+          name: 'ஒரு LG webOS டிவி',
+          title: 'LG Content Store-க்கு விரைவில் வருகிறது',
+          text: '{brand} இன்னும் LG Content Store-இல் இல்லை; LG டிவியில் உலாவியிலிருந்து செயலியை நிறுவவும் முடியாது. இந்தப் பக்கத்தில் உள்ள Android கோப்பு இந்த டிவியில் இயங்காது; எனவே இங்கே பதிவிறக்க எதுவும் இல்லை. LG செயலி அங்கீகரிக்கப்பட்டதும், பிற டிவி செயலிகளைப் போலவே கடையிலிருந்து நிறுவலாம்.',
+          steps: [
+            'அது வந்ததும்: ரிமோட்டில் Home அழுத்தி LG Content Store-ஐத் திறக்கவும்.',
+            '{brand} என்று தேடி, Install தேர்ந்தெடுக்கவும்.',
+            'அதுவரை, கீழே உள்ள டிவி சோதனையை இயக்கி முடிவை எங்களுக்கு அனுப்புங்கள்: இந்த டிவி போதுமான புதியதா என்பதை அது சொல்லும்; LG செயலியைத் தயார் செய்யவும் உதவும்.',
+          ],
+        },
+        'samsung-tizen': {
+          name: 'ஒரு Samsung Tizen டிவி',
+          title: 'Samsung Apps-க்கு விரைவில் வருகிறது',
+          text: '{brand} இன்னும் Samsung Apps-இல் இல்லை; Samsung டிவியில் உலாவியிலிருந்து செயலியை நிறுவவும் முடியாது. இந்தப் பக்கத்தில் உள்ள Android கோப்பு இந்த டிவியில் இயங்காது; எனவே இங்கே பதிவிறக்க எதுவும் இல்லை. Samsung செயலி அங்கீகரிக்கப்பட்டதும், பிற டிவி செயலிகளைப் போலவே Samsung Apps-இலிருந்து நிறுவலாம்.',
+          steps: [
+            'அது வந்ததும்: ரிமோட்டில் Home அழுத்தி Apps-ஐத் திறக்கவும்.',
+            '{brand} என்று தேடி, Install தேர்ந்தெடுக்கவும்.',
+            'அதுவரை, கீழே உள்ள டிவி சோதனையை இயக்கி முடிவை எங்களுக்கு அனுப்புங்கள்: இந்த டிவி போதுமான புதியதா என்பதை அது சொல்லும்; Samsung செயலியைத் தயார் செய்யவும் உதவும்.',
+          ],
+        },
+        iphone: {
+          name: 'ஒரு iPhone அல்லது iPad',
+          title: 'இங்கே செயலியை நிறுவ முடியாது',
+          text: 'iPhone, iPad-க்கான செயலி இல்லை. {brand}-க்கு Android TV (அல்லது Android TV சாதனம்) மற்றும் கேமராவாக ஒரு Android ஃபோன் தேவை. இந்த இணையதளத்தின் நேரடி டெமோக்கள் இந்த உலாவியில் இயங்கும்.',
+          steps: [
+            'Android டிவியிலும் Android ஃபோனிலும், உலாவியில் movenwow.com/app என்ற முகவரியைத் திறக்கவும்.',
+            'பதிவிறக்கம் அங்கே தானாகவே தொடங்கும். இரு சாதனங்களிலும் அதே செயலியை நிறுவுங்கள்.',
+            'அல்லது கீழே எங்களுக்கு எழுதி, உங்களிடம் உள்ள டிவி எது என்று சொல்லுங்கள்: LG, Samsung செயலிகள் வந்துகொண்டிருக்கின்றன.',
+          ],
+        },
+        'pc-other': {
+          name: 'ஒரு கணினி',
+          title: 'குறுகிய முகவரியை உங்கள் டிவியில் அல்லது ஃபோனில் திறக்கவும்',
+          text: 'இந்தக் கணினியில் எதுவும் நிறுவப்படுவதில்லை. செயலி Android டிவியிலும் Android ஃபோனிலும் செல்லும்; LG, Samsung டிவி செயலிகள் அவற்றின் கடைகளுக்கு வருகின்றன.',
+          steps: [
+            'Android டிவி அல்லது ஃபோனின் உலாவியில் movenwow.com/app என்று தட்டச்சு செய்யுங்கள். பதிவிறக்கம் அங்கே உடனே தொடங்கும்.',
+            'LG அல்லது Samsung டிவியில், அதே முகவரி அந்த டிவிக்கான கடை வழிமுறைகளைக் காட்டும்.',
+            'அல்லது Android கோப்பை இங்கே பதிவிறக்கி, USB ஸ்டிக்கில் நகலெடுத்து, டிவியில் கோப்பு நிர்வாகி மூலம் திறக்கவும்.',
+          ],
+        },
+      },
+      qrCaption:
+        'ஃபோனுக்கான QR குறியீடு இங்கே வரும். இப்போதைக்கு முகவரியைத் தட்டச்சு செய்யுங்கள், அல்லது ஃபோனில் திறக்கவும்:',
+      typeIt: 'movenwow.com/app',
+      other: 'இந்தச் சாதனம் இல்லையா? ஒவ்வொரு சாதனத்திற்குமான வழி',
+      testTitle: 'இந்த டிவி போதுமான புதியதா?',
+      testText:
+        'இந்த உலாவியின் ஒரு பக்கச் சோதனை: அதன் இயந்திரம், கிராஃபிக்ஸ், கேமரா. சோஃபாவிலிருந்து படிக்கக்கூடிய பெரிய எழுத்துகள், எங்களுக்கு நகலெடுத்து அனுப்பக்கூடிய அறிக்கை.',
+      testGo: 'டிவி சோதனையை இயக்க',
+    },
+    tvtest: {
+      title: 'டிவி சோதனை',
+      lead: 'இந்த டிவியின் உலாவி என்ன செய்ய முடியும். எதுவும் எங்கும் அனுப்பப்படுவதில்லை: நீங்கள் நகலெடுக்கும் வரை அறிக்கை இந்தத் திரையிலேயே இருக்கும்.',
+      checking: 'இந்த உலாவியைச் சோதிக்கிறோம்…',
+      labels: {
+        device: 'சாதனம்',
+        verdict: 'டிவி விளையாட்டுகளுக்குத் தயாரா',
+        chromium: 'Chromium இயந்திரம்',
+        webgl2: 'WebGL2 கிராஃபிக்ஸ்',
+        renderer: 'கிராஃபிக்ஸ் சிப்',
+        webgpu: 'WebGPU',
+        camera: 'உலாவியில் கேமரா அணுகல்',
+        storage: 'இந்தச் சாதனத்தில் சேமிப்பு',
+        screen: 'திரை',
+        window: 'சாளரம்',
+        language: 'மொழி',
+        online: 'இணையத்தில் உள்ளது',
+        userAgent: 'உலாவியின் பெயர் (user agent)',
+      },
+      yes: 'ஆம்',
+      no: 'இல்லை',
+      unknown: 'தெரியவில்லை',
+      pass: 'ஆம் — இந்த டிவி போதுமான புதியது',
+      fail: 'இல்லை — டிவி விளையாட்டுகளுக்கு இந்த டிவி மிகப் பழையது',
+      unsure: 'உறுதியாகத் தெரியவில்லை — கீழே உள்ள அறிக்கையை எங்களுக்கு அனுப்புங்கள்',
+      floor:
+        'டிவி விளையாட்டுகளுக்கு Chromium 94 அல்லது அதற்குப் பிந்தையது (2023 முதல் LG, Samsung டிவிகள்) மற்றும் WebGL2 தேவை. கேமரா வரி, உலாவி கேமராவை வழங்குகிறதா என்பதை மட்டுமே சொல்கிறது; LG டிவிகளில் ஃபோனே கேமராவாக இருக்கும்.',
+      copy: 'அறிக்கையை நகலெடுக்க',
+      copied: 'நகலெடுக்கப்பட்டது. எங்களுக்கான செய்தியில் ஒட்டுங்கள்.',
+      copyFail: 'நகலெடுக்க முடியவில்லை. அறிக்கை உரையைத் தேர்ந்தெடுத்து கையால் நகலெடுங்கள்.',
+      report: 'எங்களுக்கு அனுப்ப வேண்டிய அறிக்கை',
+      send: 'உங்கள் டிவியின் பெயருடன் அனுப்புங்கள்; எடுத்துக்காட்டாகத் தொடர்புப் பக்கத்திலிருந்து WhatsApp அல்லது மின்னஞ்சல் மூலம்.',
+      back: 'செயலியைப் பெறுவதற்குத் திரும்ப',
     },
     help: {
       title: 'ஏதாவது சரியாக இயங்கவில்லை என்றால்',

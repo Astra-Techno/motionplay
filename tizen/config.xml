@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MoveNWow for Samsung Tizen TV: thin hosted-app shell.
+  The loader (index.html) opens HOSTED_URL; keep the <access> origin below in
+  sync with it. scripts/tizen-package.mjs rewrites both together when given
+  a url argument, and refuses to package if they disagree.
+
+  Privileges are deliberately minimal. Only tv.inputdevice is declared, so the
+  loader can register the colour/media remote keys for the hosted app.
+  mediacapture is NOT declared: most Samsung TVs have no camera, the phone is
+  the camera in MoveNWow, and unused privileges are a known pre-test
+  rejection cause. See docs/tizen-tv.md before adding any privilege.
+-->
+<widget xmlns="http://www.w3.org/ns/widgets"
+        xmlns:tizen="http://tizen.org/ns/widgets"
+        id="https://tv.movenwow.com/tizen"
+        version="0.2.0"
+        viewmodes="fullscreen">
+  <tizen:application id="MoveNWowTV.MoveNWow" package="MoveNWowTV" required_version="2.3"/>
+  <content src="index.html"/>
+  <access origin="https://tv.movenwow.com" subdomains="true"/>
+  <feature name="http://tizen.org/feature/screen.size.all"/>
+  <icon src="icon.png"/>
+  <name>MoveNWow</name>
+  <description>Motion-controlled games for the whole family. Your phone is the camera; the TV is the stage. English and Tamil.</description>
+  <privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+  <tizen:profile name="tv"/>
+  <tizen:setting screen-orientation="landscape"
+                 context-menu="disable"
+                 background-support="disable"
+                 encryption="disable"
+                 install-location="auto"
+                 hwkey-event="enable"/>
+</widget>

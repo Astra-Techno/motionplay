@@ -90,6 +90,9 @@ class FakeHostPeer implements HostPeerHandle {
   async handleSignal(s: PeerSignal): Promise<void> {
     this.received.push(s);
   }
+  sendData(): boolean {
+    return false;
+  }
   dispose(): void {
     this.disposed = true;
   }

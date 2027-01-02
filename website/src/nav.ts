@@ -44,6 +44,10 @@ export function contactPath(
 }
 /** All questions and answers; `/faq/#iphone` leads to one of them. */
 export const faqPath = '/faq/';
+/** The short address typed with a remote: Android gets the app file, every other device the page. */
+export const appPath = '/app/';
+/** What this TV's browser can do, in big words, with a report to send back. */
+export const tvTestPath = '/app/tv-test/';
 /** The customer's account: links to it show only while the server has accounts on. */
 export const accountPath = '/account/';
 /** What a deletion removes, and the deletion: an app store asks for such an address. */

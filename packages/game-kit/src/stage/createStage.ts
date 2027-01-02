@@ -1,7 +1,8 @@
 /**
- * Renderer-only stage: engine (WebGPU, WebGL2 fallback), scene, fixed camera
- * over the logical 1280x720 play space, lights, glow, post-processing and the
- * auto-quality loop. No Vue, no DOM besides the canvas.
+ * Renderer-only stage: engine (WebGPU, WebGL2 fallback; WebGL2 only on TVs
+ * and in the TV build), scene, fixed camera over the logical 1280x720 play
+ * space, lights, glow, post-processing and the auto-quality loop. No Vue, no
+ * DOM besides the canvas.
  */
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { Engine } from '@babylonjs/core/Engines/engine';
@@ -30,19 +31,23 @@ import {
 } from './quality';
 import { SparePower } from './spare';
 import { optimiseScene } from './optimise';
+import { resolveStageDefaults } from './tvPlatform';
 
 const CAMERA_DISTANCE = 12;
 
 export type EngineKind = 'webgpu' | 'webgl2';
 
 export interface StageOptions {
-  /** Skip WebGPU and use WebGL2 (e.g. `?renderer=webgl`). */
+  /**
+   * Skip WebGPU and use WebGL2 (e.g. `?renderer=webgl`). Always on for webOS,
+   * Tizen and Android TV user agents and in the TV build, whatever is passed.
+   */
   forceWebGL?: boolean;
-  /** Start quality tier; default 'high'. */
+  /** Start quality tier; default 'high', or 'lite' on a TV / in the TV build unless locked. */
   initialTier?: QualityTier;
   /** Keep `initialTier` whatever the frame rate (a graphics setting picked by hand). */
   lockTier?: boolean;
-  /** Multisample anti-aliasing on the canvas; default true. Off for the TV setting. */
+  /** Multisample anti-aliasing on the canvas; default true, off on a TV unless locked. */
   antialias?: boolean;
   /** Reserve GPU time for pose inference on shared graphics hardware. */
   shareWithTracker?: boolean;
@@ -143,11 +148,13 @@ export async function createStage(
   canvas: HTMLCanvasElement,
   opts: StageOptions = {},
 ): Promise<Stage> {
-  const { engine, kind } = await createEngine(
-    canvas,
-    opts.forceWebGL ?? false,
-    opts.antialias ?? true,
+  // A TV never attempts WebGPU and defaults to the lite tier, even if the
+  // caller forgot to ask (see tvPlatform.ts).
+  const defaults = resolveStageDefaults(
+    opts,
+    typeof navigator === 'undefined' ? '' : navigator.userAgent,
   );
+  const { engine, kind } = await createEngine(canvas, defaults.forceWebGL, defaults.antialias);
   const reducedMotion = opts.reducedMotion ?? false;
   // Babylon offers the canvas to the keyboard. On a TV the web view then puts the remote's focus on
   // the whole picture, and it is gone from the buttons.
@@ -196,10 +203,10 @@ export async function createStage(
 
   if (opts.shareWithTracker) engine.maxFPS = 60;
   const quality = createQualityController({
-    initial: opts.initialTier ?? 'high',
+    initial: defaults.initialTier,
     locked: opts.lockTier ?? false,
   });
-  const spare = new SparePower((opts.lockTier ?? false) && opts.initialTier === 'high');
+  const spare = new SparePower((opts.lockTier ?? false) && defaults.initialTier === 'high');
   let trackingHz: number | null = null;
   const frameCallbacks = new Set<(dtMs: number) => void>();
   let frames = 0;

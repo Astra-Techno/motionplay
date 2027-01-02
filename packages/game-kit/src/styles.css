@@ -47,6 +47,7 @@ body {
 }
 
 #app {
+  height: 100vh; /* fallback for Chromium <108 (2023 TVs) */
   height: 100dvh;
 }
 

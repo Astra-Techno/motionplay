@@ -4,15 +4,22 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { download } from '../content/download';
 import { madeOn, megabytes, useAppVersion } from '../lib/appVersion';
+import { useDevice } from '../lib/useDevice';
 import { accountPath, contactPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FaqList from '../parts/FaqList.vue';
+import SmartGet from '../parts/SmartGet.vue';
 import app from '../../contracts/app.json';
 import { address, appName, named, settings } from '../settings';
 import { useSite } from '../site';
 
 const { lang, to, words } = useSite();
 const t = words(download);
+/** The device that is looking: on LG, Samsung and iPhone the Android file is not offered at all. */
+const kind = useDevice();
+const noAndroidFile = computed(
+  () => kind.value === 'lg-webos' || kind.value === 'samsung-tizen' || kind.value === 'iphone',
+);
 const newest = useAppVersion();
 /** Whoever loads a file should see where it comes from. A file of our own site has no other host. */
 const host = computed(
@@ -59,7 +66,14 @@ onBeforeUnmount(() => {
           <p class="lead">{{ t.hero.lead }}</p>
         </div>
         <div class="end4 stack get">
-          <template v-if="settings.download.url">
+          <template v-if="noAndroidFile && kind">
+            <p>
+              <b>{{ t.smart.paths[kind].title }}</b>
+            </p>
+            <p>{{ named(t.smart.paths[kind].text) }}</p>
+            <a class="btn" href="#smart">{{ named(t.smart.title) }}</a>
+          </template>
+          <template v-else-if="settings.download.url">
             <a class="btn" :href="settings.download.url" rel="noopener" data-testid="download">{{
               t.get.button
             }}</a>
@@ -90,6 +104,14 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
+    <section id="smart" class="sec">
+      <div class="wrap cols">
+        <div class="c8">
+          <SmartGet :kind="kind" />
+        </div>
+      </div>
+    </section>
+
     <section id="install" class="sec on-deep">
       <div class="wrap">
         <div class="cols">
@@ -97,14 +119,14 @@ onBeforeUnmount(() => {
           <p class="quiet end4">{{ t.install.lead }}</p>
         </div>
         <div class="both">
-          <div v-for="(d, kind) in { tv: t.install.tv, phone: t.install.phone }" :key="kind">
+          <div v-for="(d, on) in { tv: t.install.tv, phone: t.install.phone }" :key="on">
             <h3>{{ d.title }}</h3>
             <!-- Large, because somebody copies it with a remote. -->
-            <p v-if="kind === 'tv' && settings.download.url === app.url" class="typed">
+            <p v-if="on === 'tv' && settings.download.url === app.url" class="typed">
               <span class="hide">{{ t.get.short }}: </span>{{ app.short }}
             </p>
             <a
-              v-else-if="kind === 'phone' && settings.download.url"
+              v-else-if="on === 'phone' && settings.download.url"
               class="btn line"
               :href="settings.download.url"
               rel="noopener"

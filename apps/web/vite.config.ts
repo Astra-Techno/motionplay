@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { fileURLToPath, URL } from 'node:url';
-import { readFile } from 'node:fs/promises';
+import { cp, readFile } from 'node:fs/promises';
+import { relative, resolve, sep } from 'node:path';
+import process from 'node:process';
 import type { Plugin } from 'vite';
 import { checkAssets, readManifest } from '../../scripts/assets.mjs';
 import { loadConfig } from '../server/src/config.ts';
@@ -124,35 +126,84 @@ function noteAccountsAddress(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [
-    devPairing(),
-    servePublicWasmRaw(),
-    requireTrackingAssets(),
-    noteAccountsAddress(),
-    vue(),
-  ],
-  resolve: {
-    alias: {
-      '@mp/motion-core': fileURLToPath(new URL('../../packages/motion-core/src', import.meta.url)),
+/**
+ * TV build only: the phone does the tracking, so the TV payload must not carry
+ * the MediaPipe wasm or models (~42 MB in public/wasm + public/models). Vite
+ * copies the public dir wholesale or not at all, so the TV build turns that
+ * copy off (`publicDir: false`) and this plugin copies everything else in
+ * public/ across, keeping future public files (icons, manifests) working.
+ */
+function tvPublicAssets(): Plugin {
+  const publicDir = fileURLToPath(new URL('./public/', import.meta.url));
+  let outDir = '';
+  return {
+    name: 'mp-tv-public-assets',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir);
     },
-  },
-  // Module workers (hand landmarker worker) need ES output.
-  worker: { format: 'es' },
-  build: {
-    // Sounds stay files: an inlined `data:` address cannot be fetched under the server's content
-    // security policy, so small sounds would be silent there.
-    assetsInlineLimit: (file) => (/\.(ogg|wav|mp3|m4a)$/i.test(file) ? false : undefined),
-  },
-  // Havok ships its own wasm; let Vite serve it as-is instead of pre-bundling.
-  optimizeDeps: {
-    exclude: ['@babylonjs/havok'],
-    // Games load lazily: scan them too, or the dev server reloads in the middle of a new game.
-    entries: ['index.html', 'src/**/*.{ts,vue}', '../../packages/game-kit/src/**/*.{ts,vue}'],
-  },
-  server: {
-    port: 5180,
-    strictPort: true,
-  },
-  preview: { port: 4180, strictPort: true },
+    async closeBundle() {
+      await cp(publicDir, outDir, {
+        recursive: true,
+        filter: (src) => {
+          const top = relative(publicDir, src).split(sep)[0];
+          return top !== 'wasm' && top !== 'models';
+        },
+      });
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  // The TV build (`vite build --mode tv`, or VITE_TV=1): one hosted payload for
+  // LG webOS and Samsung Tizen TVs from 2023 on, whose frozen Chromium is 94.
+  // It targets chrome94, lands in dist-tv and leaves the tracking assets out
+  // (the paired phone tracks). The normal build is unchanged.
+  const tv = mode === 'tv' || process.env['VITE_TV'] === '1' || process.env['VITE_TV'] === 'true';
+  return {
+    plugins: [
+      devPairing(),
+      servePublicWasmRaw(),
+      // The TV build ships without tracking assets on purpose; only the
+      // normal build must refuse to ship without them.
+      ...(tv ? [tvPublicAssets()] : [requireTrackingAssets()]),
+      noteAccountsAddress(),
+      vue(),
+    ],
+    ...(tv ? { publicDir: false as const } : {}),
+    resolve: {
+      alias: {
+        '@mp/motion-core': fileURLToPath(
+          new URL('../../packages/motion-core/src', import.meta.url),
+        ),
+      },
+    },
+    // Module workers (hand landmarker worker) need ES output.
+    worker: { format: 'es' },
+    build: {
+      // Sounds stay files: an inlined `data:` address cannot be fetched under the server's content
+      // security policy, so small sounds would be silent there.
+      assetsInlineLimit: (file: string) => (/\.(ogg|wav|mp3|m4a)$/i.test(file) ? false : undefined),
+      ...(tv
+        ? {
+            // 2023 LG/Samsung TVs run Chromium 94; syntax and CSS must fit it.
+            // scripts/tv-scan.mjs checks the output stays inside that floor.
+            target: 'chrome94',
+            cssTarget: 'chrome94',
+            outDir: 'dist-tv',
+          }
+        : {}),
+    },
+    // Havok ships its own wasm; let Vite serve it as-is instead of pre-bundling.
+    optimizeDeps: {
+      exclude: ['@babylonjs/havok'],
+      // Games load lazily: scan them too, or the dev server reloads in the middle of a new game.
+      entries: ['index.html', 'src/**/*.{ts,vue}', '../../packages/game-kit/src/**/*.{ts,vue}'],
+    },
+    server: {
+      port: 5180,
+      strictPort: true,
+    },
+    preview: { port: 4180, strictPort: true },
+  };
 });

@@ -31,7 +31,7 @@ function loadedWith(start: string, seen = new Set<string>()): Set<string> {
 }
 const accountFiles = (start: string): string[] =>
   [...loadedWith(join(KIT, start))]
-    .map((f) => relative(KIT, f))
+    .map((f) => relative(KIT, f).replaceAll('\\', '/'))
     .filter((f) => f.startsWith('account/') || f.startsWith('pages/account/'))
     .sort();
 

@@ -91,6 +91,9 @@ class FakeHostPeer implements HostPeerHandle {
     this.events.onSignal({ type: 'offer', sdp: 'o' });
   }
   async handleSignal(): Promise<void> {}
+  sendData(): boolean {
+    return false;
+  }
   dispose(): void {
     this.disposed = true;
   }

@@ -33,7 +33,7 @@ Follow [`server/README.md`](server/README.md), part 2: database, private folder 
 - An enquiry from a phone shows in the dashboard with the same reference.
 - `/api/app` answers with the newest build, and `/download/` shows its version, such as 1.4. `null` for all three means that
   `movenwow.apk` and `movenwow-version.txt` are not both in the public folder: run "Deploy website" or the app's build again.
-- `movenwow.com/app` downloads the app, without showing another address on the way.
+- `movenwow.com/app` downloads the app on an Android TV or phone, without showing another address on the way; on an LG, Samsung, iPhone or computer it shows the install path for that device instead.
 - A live demonstration starts the camera (only over https).
 - `robots.txt` names the site map, and `sitemap.xml` holds the right domain.
 
@@ -79,7 +79,15 @@ Good to know:
   yet, "Deploy website" puts up the newest one. The website never fetches anything from GitHub itself, so this also works
   when the repository is private.
 - It deletes nothing on the hosting. A page that was taken out of the website has to be deleted there by hand.
-- A step of the tables still waits for the button in the dashboard. Export the database before you press it.
+- **Tables:** a change of the database is a new file in `server/migrations/`, with the next number (`008_...sql`), and its
+  way back in `migrations/back/`. After the upload, the open ones run by themselves, once and in order. A file that
+  has run is never changed again: write a new one.
+- Before that, the server puts a copy of the whole database into `site-private/backups/`: the newest five, 30 days at
+  the longest. To go back to one: download it, empty the database in phpMyAdmin, and import it there. Enquiries that
+  came after it are then missing. The copies hold customers' data and lie on the same hosting, so they do not
+  replace the hosting's own backup.
+- If a step fails, the run on GitHub turns red and the copy is there. MySQL cannot take half a step back by itself:
+  look at the hosting's error log before you start it again.
 - It builds with `site.config.ts`. Settings changed in the dashboard reach titles and link previews only when they
   are written there too.
 - To stop it, delete the variable `HOSTING_FTP_HOST`. To go back, revert the change on `main`.

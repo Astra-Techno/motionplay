@@ -6,8 +6,9 @@
   "icon": "icon.png",
   "largeIcon": "large-icon.png",
   "vendor": "Astra Techno",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
   "requiredACG": [],
-  "appDescription": "Motion-controlled games with your phone camera"
+  "appDescription": "Motion-controlled games for the whole family. Your phone is the camera; the TV is the stage. English and Tamil."
 }
