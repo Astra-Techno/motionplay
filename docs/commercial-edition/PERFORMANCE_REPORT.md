@@ -13,7 +13,7 @@ cells say *pending* until the studio has measured them.
 | 20 to 30 readings a second | Given to the tests, not measured | pending: panel, **Tracking** |
 | Next game in under 5 s (warm) | 1.2 to 3.7 s here, see below | pending |
 | Playing on within 2 s after a short gap | Moves count with the first reading after gaps of up to 2 s, and within 0.15 s after 5 s. The game adds its own 1.2 s and 3-2-1 once it has paused | pending |
-| 8 hours without a break | @@RUNS@@ (see "Endurance") | pending: "Eight hours on the real TV" |
+| 8 hours without a break | 58 minutes in three runs (see "Endurance") | pending: "Eight hours on the real TV" |
 | No crash | None in those runs | pending: 8 hours, then the panel's **Interruptions** and **Memory** |
 | No switch to a wrong player | Simulated scenes: see `PLAYER_LOCKING_DESIGN.md` | pending: two people crossing, 50 times |
 
@@ -205,7 +205,25 @@ the list does not add up (the state against the list, the list against itself, r
 memory, DOM nodes, listeners, timers, workers, sounds or cameras grow beyond a limit. GitHub runs it each week and by hand
 (`endurance.yml`) and keeps the report.
 
-@@ENDURANCE@@
+**The runs of 2 January 2027**, on the computer named above and often with other work going on beside them:
+
+| Run | Minutes | Laps | Sessions | Events | Heap of the game's window, MB: after the first round of scenarios, at the end | Complaints |
+|---|---|---|---|---|---|---|
+| Everything, seed 2 | 32.8 | 53 | 96 | 1033 | 35.6, 37.2 | 3 |
+| `sessions` alone, seed 3 | 10.1 | 32 | 320 | 2810 | 27.5, 29.0 | 0 |
+| Everything, seed 5 | 15.0 | 23 | 45 | 471 | 35.4, 37.0 | 0 |
+
+Every paid minute that was played to its end was 60 000 ms long, paid time stood still in every pause, and money, receipts and
+sessions agreed with what the script had sold. Pictures on the chip stayed at 43.6 MB, and timers, workers, sounds and cameras
+at the same count. No error was left uncaught.
+
+The three complaints were the script's own. Twice it waited for a round to go on by itself after other people had walked through
+the picture; the game asks for a raised hand then, on purpose, and the script raises one now. Once it counted 6.8 s of play in
+0.8 s: it had read the desk's display, which a busy computer updates late; it reads the clock itself now. Two earlier runs, of 16 and
+9 minutes, were used to put the script right and are not counted.
+
+What the work on it found in the app: snapshots that were never made while the app stayed on, the lost camera picture, and a menu
+that loaded the 3D engine. All three are fixed and described above.
 
 It says nothing about heat, a real camera, a real Wi-Fi or a TV's memory. That part is **pending**.
 
