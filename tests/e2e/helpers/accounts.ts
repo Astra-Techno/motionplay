@@ -17,6 +17,11 @@ export const SETTINGS = {
   commercial_license_required: false,
   minimum_app_version: null as string | null,
   analytics_enabled: true,
+  feedback_enabled: true,
+  feedback_prompt_days: 7,
+  feedback_min_rounds: 3,
+  voice_navigation_enabled: true,
+  gesture_navigation_enabled: true,
 };
 const GAMES = [
   'motion-warriors',
@@ -46,6 +51,8 @@ export class FakeAccounts {
   /** Games that are switched off. */
   closed: string[] = [];
   news: Body[] = [];
+  /** What they wrote to us, and our answers. */
+  messages: Body[] = [];
   players: Body[] = [];
   customer: Body = {
     id: '55555555-5555-4555-8555-555555555555',
@@ -128,6 +135,8 @@ export class FakeAccounts {
         return fine({ isNew: true, customer: this.customer });
       case 'POST /auth/refresh':
         return no(401, 'signed_out', { why: 'gone' });
+      case 'POST /feedback':
+        return fine({ twice: false });
       case 'POST /analytics/batch':
         return fine({ kept: 1, twice: 0, refused: [] });
     }
@@ -167,6 +176,15 @@ export class FakeAccounts {
       }
       case 'POST /game-sessions':
         return fine({ kept: 1, twice: 0, refused: [] });
+      case 'GET /account/feedback':
+        return fine({
+          items: this.messages,
+          unread: this.messages.filter((m) => m['unread']).length,
+        });
+      case 'GET /account/feedback/{id}':
+        return fine({
+          item: { ...this.messages.find((m) => m['id'] === path.split('/').at(-1)), unread: false },
+        });
       case 'GET /account/devices':
         return fine({
           items: [

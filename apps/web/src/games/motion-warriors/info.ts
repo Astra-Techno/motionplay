@@ -4,6 +4,7 @@ import coverSmall from './cover-small.jpg';
 
 export default defineInfo({
   title: 'Motion Warriors',
+  calledAlso: ['warriors', 'fight', 'fighting', 'மோஷன் வாரியர்ஸ்', 'சண்டை'],
   category: 'gaming',
   shelves: ['quick', 'adventure'],
   description:

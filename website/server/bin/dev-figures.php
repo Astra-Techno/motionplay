@@ -19,7 +19,7 @@ if (Config::get('allow_http') !== true || !preg_match('/_(test|dev)$/D', (string
 }
 $clear = static function (): void {
     Db::run("DELETE FROM customers WHERE email_key LIKE 'invented-%@example.test'");
-    foreach (['usage_events', 'usage_active', 'usage_days'] as $table) {
+    foreach (['usage_events', 'usage_active', 'usage_days', 'feedback'] as $table) {
         Db::run("DELETE FROM $table");
     }
     Settings::save('inventedData', false);
@@ -31,7 +31,7 @@ if (($argv[1] ?? '') === 'clear') {
     $clear();
     exit("The invented figures are gone.\n");
 }
-if (Settings::get('inventedData') !== true && Db::value('SELECT 1 FROM usage_events LIMIT 1') !== null) {
+if (Settings::get('inventedData') !== true && (Db::value('SELECT 1 FROM usage_events LIMIT 1') ?? Db::value('SELECT 1 FROM feedback LIMIT 1')) !== null) {
     fwrite(STDERR, "This database has figures of its own. Use another one.\n");
     exit(1);
 }
@@ -102,13 +102,40 @@ foreach ($people as [$whoKind, $who, $kind, $age]) {
                 continue;
             }
             $add('camera_ok', $game, ['input' => 'camera']);
-            $add('game_started', $game);
-            $add(...($chance(78) ? ['game_completed', $game, ['seconds' => mt_rand(60, 240)]] : ['game_left', $game, ['seconds' => mt_rand(5, 90)]]));
+            $add('game_started', $game, ['nth' => $one([1, 1, 2, 3]), 'difficulty' => $one(['easy', 'normal', 'normal', 'hard'])]);
+            $add(...($chance(78)
+                ? ['game_completed', $game, ['seconds' => mt_rand(60, 240)]]
+                : ['game_left', $game, ['seconds' => mt_rand(5, 90), 'exit' => $one(['left', 'left', 'restarted', 'not_seen', 'camera_lost'])]]));
+        }
+        $add('app_session', '', ['active' => mt_rand(120, 2400), 'away' => mt_rand(0, 300), 'rounds' => mt_rand(1, 6), 'end' => $one(['closed', 'closed', 'rested', 'unknown'])]);
+        if ($chance(20)) {
+            $add('voice_switched', '', ['to' => 'on', 'lang' => 'ta', 'engine' => 'app']);
+            foreach (range(1, mt_rand(1, 6)) as $ignored) {
+                $result = $one(['done', 'done', 'done', 'done', 'asked', 'not_now', 'unknown', 'silence', 'failed']);
+                $add('voice_used', '', ['result' => $result, 'lang' => $one(['ta', 'en']), 'engine' => $one(['app', 'browser', 'phone'])]
+                    + (in_array($result, ['done', 'asked', 'not_now'], true) ? ['command' => $one(['PAUSE_GAME', 'OPEN_GAME', 'NEXT_GAME', 'GO_HOME']), 'ms' => mt_rand(5, 90)] : []));
+            }
         }
         if ($chance(4)) {
             $add('app_error', '', ['where' => $one(['game', 'stage', 'page']), 'code' => $one(['webgpu_lost', 'asset_missing', 'timeout'])]);
         }
     }
+}
+$said = [
+    ['problem', 'camera', 'Invented: the picture of the camera stays black'], ['problem', 'tracking', 'Invented: my jumps are not counted'],
+    ['idea', 'feature', 'Invented: two players at once'], ['game_idea', 'game_idea', 'Invented: a game with kites'], ['help', 'account', 'Invented: how do I change the name of a player?'],
+];
+$customers = array_column(Db::rows("SELECT id FROM customers WHERE email_key LIKE 'invented-%@example.test' LIMIT 40"), 'id');
+for ($i = 0; $i < 90; $i++) {
+    $rating = $chance(70);
+    [$kind, $category, $words] = $rating ? ['rating', 'general', ''] : $one($said);
+    $at = Db::now(-mt_rand(0, 40 * 86400));
+    Db::insert('feedback', [
+        'public_id' => $id(), 'customer_id' => $rating || $chance(50) ? null : $one($customers), 'kind' => $kind, 'rating' => $rating ? $one([2, 3, 4, 4, 5, 5, 5]) : null,
+        'category' => $category, 'game_id' => $one($often), 'words' => $words, 'lang' => $one(['en', 'ta']), 'device_kind' => $one(['android-tv', 'android-phone', 'desktop-browser']),
+        'app_version' => $one(['1.1', '1.2']), 'details' => $kind === 'problem' ? '{"renderer":"webgl","fps":41,"width":1920,"height":1080}' : '{}',
+        'state' => $rating ? 'new' : $one(['new', 'new', 'reviewed', 'investigating', 'resolved']), 'created_at' => $at, 'updated_at' => $at,
+    ]);
 }
 Db::together(static function () use ($events, $active): void {
     foreach (array_chunk($events, 400) as $some) {

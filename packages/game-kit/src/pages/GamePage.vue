@@ -68,6 +68,7 @@ import {
 } from '../input/diagnostics';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
 import { usePhoneLink } from '../composables/usePhoneLink';
+import { useTvRemoteKeys } from '../composables/useTvRemoteKeys';
 import { useShow } from '../composables/useShow';
 import { nothingFocused, onScreen } from '../composables/remoteFocus';
 import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
@@ -75,6 +76,7 @@ import { nextGame } from '../exhibition/settings';
 import { exhibition } from '../exhibition/store';
 import { visitorsOnly } from '../venue/lock';
 import { studio as studioSettings } from '../venue/store';
+import { noteLately } from '../feedback/lately';
 import { gameNotes, gameOpened, type Controls } from '../account/hooks';
 import { notePlayed } from '../game/recent';
 import { calmMoment } from '../venue/clock';
@@ -109,14 +111,19 @@ import {
   resetPlayer,
   type PlayerResetReason,
 } from '../player/store';
-import { playStyle } from '../player/style';
+import { PLAY_LEVELS, playStyle } from '../player/style';
 import { playerWords, type PlayerLine } from '../player/words';
 import '../player/player.css';
 import '../hands/game.css';
 import { handsGame, pressedByHand, usedCamera, type HandsGame } from '../hands/live';
-import { handsSettings } from '../hands/settings';
+import { handsAllowed } from '../hands/settings';
 import { handsWords } from '../hands/words';
 import { createSounds } from '../game/sounds';
+import { commands, dispatchCommand, type CommandId } from '../commands';
+import { assistantWords } from '../assistant/words';
+import { talkToMoti } from '../assistant/live';
+import { voiceOn } from '../assistant/settings';
+import { levelName, w } from '../profiles/words';
 import type { Game, GameDefinition, PanelRow } from '../game/types';
 
 const route = useRoute();
@@ -283,6 +290,7 @@ function onCameraStatus(c: BodyCamera, s: CameraStatus): void {
   diagLog('camera_status', { ...s });
   findTrouble();
   if (s.state === 'lost') {
+    gameNotes.cameraGone(entry.id);
     if (runtime && ['countdown', 'playing'].includes(runtime.getView().phase)) {
       runtime.pause();
       showRound(runtime.getView());
@@ -680,7 +688,7 @@ function menuDone(): void {
 // ---- Worked with a hand in the air (hands/HandsLayer.vue draws the cursor and presses).
 /** Hands may choose on this game's screens between rounds: the buttons there are large. */
 const handsOn = computed(
-  () => handsSettings.on && source !== null && source !== 'keyboard' && !entry.handMenu,
+  () => handsAllowed.value && source !== null && source !== 'keyboard' && !entry.handMenu,
 );
 /** In a hall and in a studio a visitor has no pause: it would stop the clock they pay for. */
 const pauseSign = entry.pauseSign !== false && !show.on;
@@ -711,10 +719,104 @@ const hands: HandsGame = {
   pauseSign,
   pause(): void {
     if (round.value.phase !== 'playing') return;
-    board.value = true;
-    controlsOpen.value = true;
+    dispatchCommand('PAUSE_GAME', {}, 'gesture');
+    // The menu has hushed whoever spoke: a moment later Moti can listen, without a button.
+    if (voiceOn.value && menuPaused.value && getVoice().canListen()) setTimeout(talkToMoti, 250);
   },
 };
+/** Every way to the same thing: a button here, a key, a hand, a word (commands/ids.ts). */
+function stopRound(): boolean {
+  if (!runtime || held.value || !['countdown', 'playing'].includes(round.value.phase)) return false;
+  if (keyboard) {
+    runtime.pause();
+    showRound(runtime.getView());
+    return true;
+  }
+  board.value = !show.on;
+  controlsOpen.value = true;
+  return true;
+}
+/** Back to the game's title: nothing of the round is left. */
+function toTitle(): boolean {
+  if (!runtime || held.value || venue) return false;
+  menuDone();
+  controlsOpen.value = false;
+  runtime.reset();
+  showRound(runtime.getView());
+  return true;
+}
+/** As a press on the game's own "Play", which may ask something first; else the round begins. */
+function begin(): boolean {
+  if (held.value || state.value !== 'running' || !runtime) return false;
+  if (!['ready', 'finished'].includes(round.value.phase)) return false;
+  menuDone();
+  controlsOpen.value = false;
+  const own = [...(page.value?.querySelectorAll<HTMLElement>('[data-primary]') ?? [])].find(
+    (el) => onScreen(el) && !hud.value?.contains(el),
+  );
+  if (own) own.click();
+  else start();
+  return true;
+}
+function setMuted(to: boolean): boolean {
+  if (muted.value === to) return false;
+  sounds.setMuted(to);
+  muted.value = sounds.muted;
+  if (to) quietVoice();
+  return true;
+}
+const stopCommands = commands.register(
+  {
+    PAUSE_GAME: stopRound,
+    RESUME_GAME() {
+      if (venue || (!menuPaused.value && !held.value && round.value.phase !== 'paused'))
+        return false;
+      goOn();
+    },
+    START_GAME: begin,
+    RESTART_GAME: () => toTitle() && begin(),
+    END_GAME: () => inRound.value && toTitle(),
+    CHANGE_PLAYER() {
+      if (keyboard || show.on) return false;
+      resetPlayer('change_player');
+    },
+    RECALIBRATE() {
+      if (keyboard || !camera || !toTitle()) return false;
+      camera.recentre();
+    },
+    OPEN_CAMERA_SETUP() {
+      if (keyboard || show.on) return false;
+      // Somebody who lost the camera wants it back, not another page.
+      if (cameraState.value === 'starting') return false;
+      if (!phoneDown.value) void startCamera();
+    },
+    MUTE_AUDIO: () => setMuted(true),
+    UNMUTE_AUDIO: () => setMuted(false),
+    SHOW_SCORE: () => ({
+      en: `${score.value} ${typeof scoreLabel.value === 'function' ? scoreLabel.value(score.value) : (scoreLabel.value ?? 'points')}`,
+      ta: `உங்கள் மதிப்பெண் ${score.value}`,
+    }),
+    SHOW_HELP: () => void stopRound(),
+    SHOW_INSTRUCTIONS() {
+      stopRound();
+      return { en: entry.description, ta: entry.descriptionTa ?? entry.description };
+    },
+  },
+  () => inRound.value,
+);
+/** A button of this page that is also a command. */
+function press(command: CommandId, event?: MouseEvent): void {
+  if (event) letGo(event);
+  dispatchCommand(command, {}, event && event.detail === 0 ? 'remote' : 'touch');
+}
+/** On the large menu: the next of the levels this game knows, from the next round on. */
+const levels = computed(() => PLAY_LEVELS.filter((l) => entry.levels?.includes(l)));
+function nextLevel(event: MouseEvent): void {
+  letGo(event);
+  const at = levels.value.indexOf(playStyle.level ?? 'normal');
+  const level = levels.value[(at + 1) % levels.value.length]!;
+  dispatchCommand('SET_DIFFICULTY', { level }, 'touch');
+}
 /** From the menu, the pause card or the organiser's screen, without a raised hand. */
 function goOn(): void {
   const open = menuPaused.value;
@@ -1105,10 +1207,7 @@ function letGo(e: MouseEvent): void {
 }
 
 function toggleSound(event?: MouseEvent): void {
-  if (event) letGo(event);
-  sounds.setMuted(!sounds.muted);
-  muted.value = sounds.muted;
-  if (sounds.muted) quietVoice();
+  press(muted.value ? 'UNMUTE_AUDIO' : 'MUTE_AUDIO', event);
 }
 
 /** 3-2-1-go, and the music of the phase. */
@@ -1416,6 +1515,17 @@ watch(
   },
   { flush: 'post' },
 );
+/** TV Back with no menu/panel open opens the game menu (Home lives there); Back again closes it. */
+useTvRemoteKeys({
+  onBack: () => {
+    if (held.value) return true; // the organiser's screen stays
+    const at = document.activeElement;
+    if (hud.value?.contains(at) === true || at === hudToggle.value) return false;
+    controlsOpen.value = true;
+    void nextTick(() => menuStart()?.focus({ preventScroll: true }));
+    return true;
+  },
+});
 function toggleMenu(e: MouseEvent): void {
   board.value = pressedByHand();
   controlsOpen.value = !controlsOpen.value;
@@ -1544,9 +1654,11 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   disposed = true;
   if (handsGame.value === hands) handsGame.value = null;
+  stopCommands();
   runtime?.leave();
   venue?.dispose();
   gameNotes.left(entry.id, score.value);
+  if (source) noteLately(entry.id, controls(), diag.value);
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', onBlur);
@@ -1656,7 +1768,7 @@ onBeforeUnmount(() => {
         class="small-button go-on"
         type="button"
         data-testid="menu-go-on"
-        @click="goOn"
+        @click="press('RESUME_GAME', $event)"
       >
         {{ t('menu.goOn') }}
       </button>
@@ -1817,6 +1929,24 @@ onBeforeUnmount(() => {
         @click="toggleWarmUp"
       >
         {{ inWords(warmUp ? warmUpButton.stop : warmUpButton.start) }}
+      </button>
+      <button
+        v-if="voiceOn"
+        class="small-button player-button"
+        type="button"
+        data-testid="menu-talk"
+        @click="talkToMoti"
+      >
+        {{ inWords(assistantWords.talk) }}
+      </button>
+      <button
+        v-if="board && !show.on && levels.length > 1"
+        class="small-button"
+        type="button"
+        data-testid="menu-level"
+        @click="nextLevel"
+      >
+        {{ w('howHard') }}: {{ levelName(playStyle.level) }}
       </button>
       <div v-if="board && otherGames.length" class="other-games" data-testid="board-games">
         <span>{{ inWords(handsWords.games) }}</span>

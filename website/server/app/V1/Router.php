@@ -15,10 +15,10 @@ final class Router
     /** Parts that exist, in any order. Each has `routes()`. */
     private const PARTS = [
         SignIn::class, Account::class, Access::class, Players::class, Progress::class, Usage::class,
-        News::class, AdminApi::class,
+        News::class, Feedback::class, AdminApi::class,
     ];
     /** The newest step of the tables that these endpoints need. */
-    private const TABLES = 7;
+    private const TABLES = 8;
 
     /** What a handler gives back beside its body. */
     public static int $status = 200;

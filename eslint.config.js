@@ -8,6 +8,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/dist-tv/**',
       'website/dist-private/**',
       'website/.prerender/**',
       'website/public/tracking/**',

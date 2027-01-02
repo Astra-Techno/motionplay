@@ -2,37 +2,153 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="refresh" content="0;url=__MOTIONPLAY_ORIGIN__" />
+    <meta name="viewport" content="width=1920, height=1080, initial-scale=1" />
     <title>MoveNWow</title>
     <style>
+      html, body { height: 100%; }
       body {
         display: grid;
-        min-height: 100vh;
         margin: 0;
         place-content: center;
         text-align: center;
         background: #081020;
         color: #f6f8fc;
-        font:
-          28px system-ui,
-          sans-serif;
+        font: 30px system-ui, sans-serif;
       }
-      img {
-        margin-inline: auto;
+      img { margin-inline: auto; border-radius: 24px; }
+      h1 { font-size: 64px; margin: 24px 0 8px; }
+      p { margin: 8px 0; color: #c7d3e8; }
+      .ta { color: #9fb4d8; }
+      .spinner {
+        width: 54px; height: 54px; margin: 28px auto 4px;
+        border: 6px solid #27406b; border-top-color: #8edcff; border-radius: 50%;
+        animation: spin 1s linear infinite;
       }
-      h1 {
-        font-size: 52px;
-        margin: 20px 0 0;
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .actions { margin-top: 32px; display: none; gap: 24px; justify-content: center; }
+      .actions.show { display: flex; }
+      button {
+        font: inherit; font-size: 30px; padding: 16px 40px; border-radius: 14px;
+        border: 3px solid #27406b; background: #101c30; color: #f6f8fc; cursor: pointer;
       }
-      a {
-        color: #8edcff;
-      }
+      button:focus { outline: none; border-color: #8edcff; background: #17345e; }
+      #error { display: none; }
+      #error.show { display: block; }
+      #loading.hide { display: none; }
     </style>
   </head>
   <body>
-    <img src="large-icon.png" alt="" width="96" height="96" />
-    <h1>MoveNWow</h1>
-    <p><a href="__MOTIONPLAY_ORIGIN__">Open MoveNWow</a></p>
+    <main>
+      <img src="large-icon.png" alt="" width="130" height="130" />
+      <h1>MoveNWow</h1>
+      <div id="loading">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Loading games…</p>
+        <p class="ta" lang="ta">விளையாட்டுகள் ஏற்றப்படுகின்றன…</p>
+      </div>
+      <div id="error" role="alert">
+        <p><strong>No internet connection.</strong></p>
+        <p>MoveNWow needs the internet on this TV. Check the TV's Wi-Fi, then try again.</p>
+        <p class="ta" lang="ta">இணைய இணைப்பு இல்லை. டிவியின் Wi-Fi-ஐ சரிபார்த்து மீண்டும் முயற்சி செய்யவும்.</p>
+      </div>
+      <div class="actions" id="actions">
+        <button id="retry" type="button">Try again · <span lang="ta">மீண்டும் முயற்சி</span></button>
+        <button id="open" type="button">Open anyway</button>
+      </div>
+    </main>
+    <script>
+      // ==== CONFIG ============================================================
+      // The one hosted address this shell opens. Change it here (or pass
+      // --url to scripts/webos-package.mjs, which rewrites this line in the
+      // staged copy only). Production default:
+      var HOSTED_URL = 'https://tv.movenwow.com/';
+      var PLATFORM = 'webos-tv';
+      // ========================================================================
+
+      var loadingEl = document.getElementById('loading');
+      var errorEl = document.getElementById('error');
+      var actionsEl = document.getElementById('actions');
+      var retryBtn = document.getElementById('retry');
+      var openBtn = document.getElementById('open');
+      var attempt = 0;
+      var retryTimer = null;
+
+      function targetUrl() {
+        var sep = HOSTED_URL.indexOf('?') === -1 ? '?' : '&';
+        return HOSTED_URL + sep + 'platform=' + PLATFORM;
+      }
+
+      function openApp() {
+        window.location.replace(targetUrl());
+      }
+
+      function showError() {
+        loadingEl.className = 'hide';
+        errorEl.className = 'show';
+        actionsEl.className = 'actions show';
+        retryBtn.focus();
+        // Keep trying on our own: venue Wi-Fi often comes back by itself.
+        window.clearTimeout(retryTimer);
+        retryTimer = window.setTimeout(check, 15000);
+      }
+
+      function check() {
+        attempt += 1;
+        var thisAttempt = attempt;
+        loadingEl.className = '';
+        errorEl.className = '';
+        actionsEl.className = 'actions';
+        if (navigator.onLine === false || typeof fetch !== 'function') {
+          if (navigator.onLine === false) { showError(); return; }
+          openApp(); return;
+        }
+        // no-cors: we only need to know the host answers, not read the reply.
+        // A rejected/timed-out fetch means offline or unreachable.
+        var settled = false;
+        var timer = window.setTimeout(function () {
+          if (!settled) { settled = true; showError(); }
+        }, 8000);
+        fetch(HOSTED_URL, { mode: 'no-cors', cache: 'no-store' }).then(
+          function () {
+            if (settled || thisAttempt !== attempt) return;
+            settled = true;
+            window.clearTimeout(timer);
+            openApp();
+          },
+          function () {
+            if (settled || thisAttempt !== attempt) return;
+            settled = true;
+            window.clearTimeout(timer);
+            showError();
+          }
+        );
+      }
+
+      retryBtn.addEventListener('click', check);
+      openBtn.addEventListener('click', openApp);
+      window.addEventListener('online', check);
+
+      // Remote: Left/Right move between the two buttons, OK activates (native
+      // button behaviour). Back (LG keyCode 461) at this root screen tries to
+      // close the app; appinfo.json sets disableBackHistoryAPI so the hosted
+      // app handles 461 itself once it has loaded.
+      document.addEventListener('keydown', function (event) {
+        var code = event.keyCode || event.which;
+        if (code === 37 || code === 39) {
+          var next = document.activeElement === retryBtn ? openBtn : retryBtn;
+          next.focus();
+          event.preventDefault();
+        } else if (code === 461) {
+          event.preventDefault();
+          if (window.webOS && typeof window.webOS.platformBack === 'function') {
+            window.webOS.platformBack();
+          } else {
+            window.close();
+          }
+        }
+      });
+
+      check();
+    </script>
   </body>
 </html>

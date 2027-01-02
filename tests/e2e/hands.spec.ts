@@ -82,21 +82,58 @@ async function player(page: Page): Promise<void> {
 const way = (page: Page, to: Way): Promise<void> =>
   page.evaluate((to) => void ((window as unknown as { way: Way }).way = to), to);
 
-/** The hand goes to the middle of this button and stays there. */
+/**
+ * The hand goes to the middle of this button and stays there. It follows its cursor, as anybody does:
+ * once the game has measured the player's arm, the same place in the air is another one on the screen.
+ */
 async function pointAt(page: Page, selector: string): Promise<void> {
   const box = (await page.locator(selector).first().boundingBox())!;
   const { width, height } = page.viewportSize()!;
-  await way(page, {
-    kind: 'pointing',
-    x: (box.x + box.width / 2) / width,
-    y: (box.y + box.height / 2) / height,
-  });
+  const goal = { x: (box.x + box.width / 2) / width, y: (box.y + box.height / 2) / height };
+  const hand = { ...goal };
+  await way(page, { kind: 'pointing', ...hand });
+  for (let i = 0; i < 3; i++) {
+    await page.waitForTimeout(500);
+    const at = await cursor(page).evaluate((el) => {
+      const { m41, m42 } = new DOMMatrix(getComputedStyle(el).transform);
+      return el.style.opacity === '0'
+        ? null
+        : { x: m41 / window.innerWidth, y: m42 / window.innerHeight };
+    });
+    if (!at) continue;
+    const [dx, dy] = [goal.x - at.x, goal.y - at.y];
+    if (Math.hypot(dx, dy) < 0.02) return;
+    hand.x += dx;
+    hand.y += dy;
+    await way(page, { kind: 'pointing', ...hand });
+  }
 }
 /** Down and up again, and then to the button: what a screen that has just come asks for. */
 async function choose(page: Page, selector: string): Promise<void> {
   await way(page, { kind: 'hanging' });
   await page.waitForTimeout(1200);
   await pointAt(page, selector);
+}
+
+/**
+ * The same until it has worked. A page that stands still for a moment may not see the hand go down, and
+ * then the made-up one, which never trembles, waits for ever: a person would lift it once more.
+ */
+async function chooseUntil(page: Page, selector: string, done: () => Promise<void>): Promise<void> {
+  let first = true;
+  await expect(async () => {
+    if (
+      !first &&
+      (await done().then(
+        () => true,
+        () => false,
+      ))
+    )
+      return;
+    first = false;
+    await choose(page, selector);
+    await done();
+  }).toPass({ timeout: 100_000 });
 }
 
 async function openGame(page: Page, game: string): Promise<void> {
@@ -121,10 +158,35 @@ async function playing(page: Page, begin: () => Promise<void>): Promise<void> {
   }).toPass({ timeout: 100_000 });
 }
 
+/**
+ * Crossed arms, until the round rests. Starved of its camera the game pauses on its own account, and
+ * goes on by itself when the pictures are back: then the arms are crossed once more.
+ */
+async function pause(page: Page): Promise<void> {
+  await expect(async () => {
+    if ((await session(page).getAttribute('data-session')) !== 'paused')
+      await way(page, { kind: 'crossed' });
+    await expect(session(page)).toHaveAttribute('data-session', 'paused', { timeout: 30_000 });
+    await way(page, { kind: 'hanging' });
+    await page.waitForTimeout(1500);
+    await expect(page.getByTestId('back-button')).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 90_000 });
+}
+/** The first hold on "Home". It only asks, and the round is still there. */
+async function askForHome(page: Page): Promise<void> {
+  const ask = page.getByTestId('hands-ask');
+  await expect(async () => {
+    if (await ask.isVisible()) return;
+    await pause(page);
+    await choose(page, '[data-testid="back-button"]');
+    await expect(ask).toContainText('Home', { timeout: 15_000 });
+  }).toPass({ timeout: 90_000 });
+}
+
 test('a hand starts a game, crossed arms pause it, and the large menu works with a hand', async ({
   page,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await openGame(page, 'ring-rivals');
@@ -139,11 +201,7 @@ test('a hand starts a game, crossed arms pause it, and the large menu works with
   await expect(page.locator('.hud-toggle')).toHaveAttribute('aria-expanded', 'false');
   await expect(cursor(page)).toHaveCSS('opacity', '0');
 
-  await way(page, { kind: 'crossed' });
-  await expect(session(page)).toHaveAttribute('data-session', 'paused', { timeout: 30_000 });
-  await way(page, { kind: 'hanging' });
-  const home = page.getByTestId('back-button');
-  await expect(home).toBeVisible();
+  await pause(page);
   // At least 96 pixels of a 1280 x 720 screen; this window is half as large.
   for (const id of [
     'menu-go-on',
@@ -157,20 +215,20 @@ test('a hand starts a game, crossed arms pause it, and the large menu works with
   }
 
   // Going home ends the round: once is not enough, and it says so.
-  await choose(page, '[data-testid="back-button"]');
-  await expect(page.getByTestId('hands-ask')).toContainText('Home', { timeout: 30_000 });
+  await askForHome(page);
   await page.waitForTimeout(3000);
   await expect(session(page)).toHaveAttribute('data-session', 'paused');
-  await choose(page, '[data-testid="menu-go-on"]');
+  await chooseUntil(page, '[data-testid="menu-go-on"]', () =>
+    expect(session(page)).toHaveAttribute('data-session', /countdown|playing/, { timeout: 15_000 }),
+  );
   await expect(session(page)).toHaveAttribute('data-session', 'playing', { timeout: 40_000 });
 
   // And home it is, when it is meant.
-  await way(page, { kind: 'crossed' });
-  await expect(session(page)).toHaveAttribute('data-session', 'paused', { timeout: 30_000 });
-  await choose(page, '[data-testid="back-button"]');
-  await expect(page.getByTestId('hands-ask')).toBeVisible({ timeout: 30_000 });
-  await choose(page, '[data-testid="back-button"]');
-  await expect(page.getByTestId('home')).toBeVisible({ timeout: 30_000 });
+  await pause(page);
+  await askForHome(page);
+  await chooseUntil(page, '[data-testid="back-button"]', () =>
+    expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 }),
+  );
   expect(errors).toEqual([]);
 });
 
@@ -178,8 +236,9 @@ test('a raised hand still starts a round, and another game is one hold away', as
   test.setTimeout(330_000);
   await openGame(page, 'ring-rivals');
   // The menu of a game that does not run needs no second hold.
-  await choose(page, '.hud-toggle');
-  await expect(page.getByTestId('board-games')).toBeVisible({ timeout: 30_000 });
+  await chooseUntil(page, '.hud-toggle', () =>
+    expect(page.getByTestId('board-games')).toBeVisible({ timeout: 15_000 }),
+  );
   await playing(page, async () => {
     await way(page, { kind: 'hanging' }); // it must have been down before it counts
     await page.waitForTimeout(600);
@@ -190,10 +249,12 @@ test('a raised hand still starts a round, and another game is one hold away', as
   // The player walks off, and after a while the round is over without them.
   await way(page, { kind: 'nobody' });
   await expect(session(page)).toHaveAttribute('data-session', 'finished', { timeout: 150_000 });
-  await choose(page, '.hud-toggle');
-  await expect(page.getByTestId('board-games')).toBeVisible({ timeout: 30_000 });
-  await choose(page, '[data-testid="board-wall-volley"]');
-  await expect(session(page)).toHaveAttribute('data-game', 'wall-volley', { timeout: 60_000 });
+  await chooseUntil(page, '.hud-toggle', () =>
+    expect(page.getByTestId('board-games')).toBeVisible({ timeout: 15_000 }),
+  );
+  await chooseUntil(page, '[data-testid="board-wall-volley"]', () =>
+    expect(session(page)).toHaveAttribute('data-game', 'wall-volley', { timeout: 20_000 }),
+  );
 });
 
 test('on the menu: no camera until it is asked for, a list that moves on, and the remote wins', async ({

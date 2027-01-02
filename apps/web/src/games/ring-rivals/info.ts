@@ -3,6 +3,7 @@ import cover from './cover.jpg';
 import coverSmall from './cover-small.jpg';
 export default defineInfo({
   title: 'Ring Rivals',
+  calledAlso: ['rings', 'ring rival', 'ரிங் ரைவல்ஸ்', 'வளையம்'],
   category: 'gaming',
   shelves: ['sports', 'adventure'],
   description: 'Box against a robot: duck and step aside when its glove glows, then punch.',

@@ -9,7 +9,7 @@ import type { BodyState } from '@mp/motion-core';
 import { isNativeApp } from '../input/nativeApp';
 import type { BodyCamera } from '../input/bodyCamera';
 import { getActiveConnection } from '../transport/activeConnection';
-import { handsSettings, setHands } from './settings';
+import { handsAllowed, handsSettings, setHands } from './settings';
 import { usedCamera, type HandsFeed } from './live';
 
 /** Nobody in front of it for so long. */
@@ -92,7 +92,7 @@ export function createMenuCamera(parts: MenuCameraParts) {
   const scope = effectScope(true);
   scope.run(() =>
     watch(
-      [wanted, allowed, () => handsSettings.on],
+      [wanted, allowed, () => handsAllowed.value],
       ([want, may, on]) => {
         const go = want && may && on && offered.value;
         if (go && state.value !== 'on' && state.value !== 'starting') {

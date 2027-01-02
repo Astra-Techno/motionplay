@@ -4,15 +4,22 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { download } from '../content/download';
 import { madeOn, megabytes, useAppVersion } from '../lib/appVersion';
+import { useDevice } from '../lib/useDevice';
 import { accountPath, contactPath } from '../nav';
 import EndCall from '../parts/EndCall.vue';
 import FaqList from '../parts/FaqList.vue';
+import SmartGet from '../parts/SmartGet.vue';
 import app from '../../contracts/app.json';
 import { address, appName, named, settings } from '../settings';
 import { useSite } from '../site';
 
 const { lang, to, words } = useSite();
 const t = words(download);
+/** The device that is looking: on LG, Samsung and iPhone the Android file is not offered at all. */
+const kind = useDevice();
+const noAndroidFile = computed(
+  () => kind.value === 'lg-webos' || kind.value === 'samsung-tizen' || kind.value === 'iphone',
+);
 const newest = useAppVersion();
 /** Whoever loads a file should see where it comes from. A file of our own site has no other host. */
 const host = computed(
@@ -38,7 +45,14 @@ const facts = computed(() =>
           <p class="lead">{{ t.hero.lead }}</p>
         </div>
         <div class="end4 stack get">
-          <template v-if="settings.download.url">
+          <template v-if="noAndroidFile && kind">
+            <p>
+              <b>{{ t.smart.paths[kind].title }}</b>
+            </p>
+            <p>{{ named(t.smart.paths[kind].text) }}</p>
+            <a class="btn" href="#smart">{{ named(t.smart.title) }}</a>
+          </template>
+          <template v-else-if="settings.download.url">
             <a class="btn" :href="settings.download.url" rel="noopener" data-testid="download">{{
               t.get.button
             }}</a>
@@ -65,6 +79,14 @@ const facts = computed(() =>
             <p>{{ t.get.askText }}</p>
             <RouterLink class="btn" :to="to(contactPath('contact'))">{{ t.get.ask }}</RouterLink>
           </template>
+        </div>
+      </div>
+    </section>
+
+    <section id="smart" class="sec">
+      <div class="wrap cols">
+        <div class="c8">
+          <SmartGet :kind="kind" />
         </div>
       </div>
     </section>

@@ -84,6 +84,8 @@ const RELAYED: ReadonlySet<ClientMessage['type']> = new Set<ClientMessage['type'
   'track',
   'link_probe',
   'link_report',
+  'voice_offer',
+  'command',
 ]);
 
 export class RoomManager {
@@ -141,6 +143,8 @@ export class RoomManager {
       case 'track':
       case 'link_probe':
       case 'link_report':
+      case 'voice_offer':
+      case 'command':
         return this.relay(peer, message);
       case 'ping':
       case 'pong':

@@ -21,7 +21,7 @@ import { listAt, mayPress, nameOf, openQuestion, pageTargets, scrollList } from 
 import { PauseSign } from './pauseSign';
 import { HAND_PAGES, placeFor } from './place';
 import { HandPointer } from './pointer';
-import { handsSettings } from './settings';
+import { handsAllowed } from './settings';
 import { handsWords } from './words';
 
 /** After a key, a tap or the mouse the cursor stays away for so long. */
@@ -35,7 +35,7 @@ const show = computed(() => exhibition.on || studio.on);
 const place = computed(() => {
   const g = handsGame.value;
   return placeFor({
-    on: handsSettings.on,
+    on: handsAllowed.value,
     page: String(route.name ?? ''),
     show: show.value,
     game: g && {

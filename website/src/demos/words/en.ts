@@ -18,6 +18,7 @@ export const en = {
       'Stand two to three metres from the camera, with light from the front and free floor around you.',
     hint: {
       no_body: 'Step in front of the camera',
+      move_to_middle: 'Move to the middle of the picture',
       stand_still: 'Stand still for a moment',
       step_back: 'Step back until your hips are in the picture',
       come_closer: 'Come a little closer',

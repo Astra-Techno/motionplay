@@ -37,7 +37,11 @@ AddType application/vnd.android.package-archive .apk
   RewriteRule ^(find|site-private-is-here)\.php$ - [F]
 
   # The newest Android app by a short address that can be typed with a TV's remote: movenwow.com/app.
-  # The file is given at once, without sending the browser to another address.
+  # An Android TV or phone gets the file at once, without being sent to another address. Every
+  # other device (LG webOS, Samsung Tizen, iPhone, computer) gets the page in app/, which shows
+  # the one install path for that device; ?page=1 shows that page on Android too.
+  RewriteCond %{HTTP_USER_AGENT} Android [NC]
+  RewriteCond %{QUERY_STRING} !(^|&)page(=|&|$)
   RewriteRule ^app/?$ movenwow.apk [NC,L]
 
   # /api/enquiries and the others are one program.
@@ -70,7 +74,7 @@ AddType application/vnd.android.package-archive .apk
   # The website's own pages. The dashboard and /api set stricter ones themselves.
   Header always set Referrer-Policy "strict-origin-when-cross-origin" env=!own_headers
   Header always set X-Frame-Options "SAMEORIGIN" env=!own_headers
-  Header always set Permissions-Policy "camera=(self), microphone=(), geolocation=()" env=!own_headers
+  Header always set Permissions-Policy "camera=(self), microphone=(self), geolocation=()" env=!own_headers
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" env=!own_headers
 
   # Pages are asked for again, pictures and films kept for a week, files with a code in their name for good.

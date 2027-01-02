@@ -91,6 +91,9 @@ class FakeHostPeer implements HostPeerHandle {
   async handleSignal(s: PeerSignal): Promise<void> {
     this.received.push(s);
   }
+  sendData(): boolean {
+    return false;
+  }
   dispose(): void {
     this.disposed = true;
   }
@@ -503,6 +506,28 @@ describe('host pairing state machine', () => {
     expect(h.sockets).toHaveLength(count);
   });
 
+  it('offers voice to every phone, and takes each command of it once', () => {
+    const h = hostSetup();
+    const got: string[] = [];
+    h.pairing.subscribeCommands((m) => got.push(m.command));
+    const s = toStreaming(h);
+    const offers = () => s.sent.filter((m) => m.type === 'voice_offer').map((m) => ({ ...m }));
+    s.msg({ type: 'command', seq: 0, command: 'PAUSE_GAME' }); // nobody asked for it
+    h.pairing.offerVoice({ on: true, lang: 'ta' });
+    h.pairing.offerVoice({ on: true, lang: 'ta' });
+    expect(offers()).toEqual([{ type: 'voice_offer', on: true, lang: 'ta' }]);
+    s.msg({ type: 'command', seq: 1, command: 'PAUSE_GAME' });
+    s.msg({ type: 'command', seq: 1, command: 'PAUSE_GAME' });
+    s.msg({ type: 'command', seq: 0, command: 'GO_HOME' });
+    expect(got).toEqual(['PAUSE_GAME']);
+    s.msg({ type: 'joined', roomId: 'r1', role: 'host' });
+    expect(offers()).toHaveLength(2);
+    s.msg({ type: 'command', seq: 0, command: 'GO_HOME' }); // a new phone counts from nought
+    h.pairing.offerVoice({ on: false, lang: 'ta' });
+    s.msg({ type: 'command', seq: 1, command: 'GO_HOME' });
+    expect(got).toEqual(['PAUSE_GAME', 'GO_HOME']);
+  });
+
   describe('the host socket drops while the phone plays', () => {
     const RESUME = 'rrrrrrrrrrrrrrrrrrrrrA';
     const REJOIN = 'jjjjjjjjjjjjjjjjjjjjjQ';
@@ -875,6 +900,26 @@ describe('phone session', () => {
     expect(c.session.getSnapshot().state).toBe('no_token');
   });
 
+  it('sends commands only to a game that wants them', async () => {
+    const p = phoneSetup(`#token=${TOKEN}`);
+    const seen: boolean[] = [];
+    p.session.subscribeVoice((v) => seen.push(v.on));
+    expect(p.session.sendCommand({ command: 'PAUSE_GAME' })).toBe(false);
+    const s = await phoneToStreaming(p);
+    expect(p.session.sendCommand({ command: 'PAUSE_GAME' })).toBe(false);
+    s.msg({ type: 'voice_offer', on: true, lang: 'en' });
+    expect(p.session.sendCommand({ command: 'PAUSE_GAME' })).toBe(true);
+    expect(p.session.sendCommand({ command: 'OPEN_GAME', game: 'cricket' })).toBe(true);
+    expect(s.sent.filter((m) => m.type === 'command')).toEqual([
+      { type: 'command', seq: 0, command: 'PAUSE_GAME' },
+      { type: 'command', seq: 1, command: 'OPEN_GAME', game: 'cricket' },
+    ]);
+    s.msg({ type: 'peer_left', reason: 'disconnected' });
+    expect(p.session.sendCommand({ command: 'PAUSE_GAME' })).toBe(false);
+    p.session.stop();
+    expect(seen).toEqual([true, false]);
+  });
+
   it('flows connecting -> joining -> starting_camera -> streaming', async () => {
     const p = phoneSetup(`#token=${TOKEN2}`);
     p.session.start();
@@ -1101,7 +1146,8 @@ describe('phone session', () => {
       vi.advanceTimersByTime(60_000);
       expect(p.sockets).toHaveLength(1);
       s.msg({ type: 'peer_back' });
-      expect(p.session.getSnapshot()).toEqual({ state: 'streaming', error: null });
+      expect(p.session.getSnapshot()).toMatchObject({ state: 'streaming', error: null });
+      expect(p.session.getSnapshot().hostAway).toBeUndefined();
       s.msg({ type: 'peer_left', reason: 'room_closed' });
       expect(p.session.getSnapshot().error?.code).toBe('host_left');
       expect(p.cameras[0]!.stopped).toBe(true);

@@ -71,6 +71,11 @@ export interface GameInfo {
   /** Start in the centre and protect a live round during a short occlusion. */
   readonly protectPlayer?: boolean;
   readonly title: string;
+  /**
+   * What else people call it, in any language and spelling, for "Moti, open …". The title counts
+   * anyway; write the Tamil name, and the title as a Tamil speaker would write it.
+   */
+  readonly calledAlso?: readonly string[];
   /** What kind of game it is (default gaming). Without `shelves` it also picks the menu's shelf. */
   readonly category?: GameCategory;
   /** Every shelf of the menu it stands on. `quick`: a first round is over within a few minutes. */

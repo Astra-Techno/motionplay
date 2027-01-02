@@ -47,6 +47,7 @@ export default defineGame({
 | `onPlayerChange(fn)` | The camera follows somebody new (`{ id, previous }`): never during a round, and not when the same player comes back. |
 | `style` | How this player wants to play: `level`, `noJump`, `noSquat`, `seated`, `slower`, `biggerTargets`, `longerWindows`, `hand`, `calmEffects`. Turn the words into your own numbers, and name the levels you have in `info.ts` (`levels`). Never put scores of two levels on one list. |
 | `report({ mode, level, ended, score, stats })` | Once, when a round is over: what it came to, in numbers, nothing about who played. `ended` is `done`, `failed`, `left` or `practice`. |
+| `calledAlso` in `info.ts` | What people call the game when they ask Moti for it, in English and Tamil, without the title itself: `['cricket', 'கிரிக்கெட்']`. |
 | `onAnyFrame`, `onAnyMove` | Also between rounds. Effects only. |
 | `phase` | `ready`, `countdown`, `playing`, `paused` or `finished`. |
 | `addScore(n)`, `score` | Score, shown by the kit. Back to 0 at every new round. |

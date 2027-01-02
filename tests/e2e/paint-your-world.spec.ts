@@ -331,9 +331,16 @@ async function withHands(page: Page) {
   /** The right hand rests on a button until it was chosen. */
   const restOn = async (id: string, chosen: () => Promise<boolean>, thenDown = true) => {
     const { width, height } = page.viewportSize()!;
+    let again = false;
     await expect(async () => {
       // Under load the choice may have come after the last look: then its button is gone already.
       if (await chosen()) return;
+      // A hand that was there when the screen came chooses nothing: down and up again, as anybody does.
+      if (again) {
+        await hands('down', 'down');
+        await page.waitForTimeout(800);
+      }
+      again = true;
       const b = (await page.getByTestId(id).boundingBox())!;
       expect(b, `${id} is on the screen`).not.toBeNull();
       await hands('down', [

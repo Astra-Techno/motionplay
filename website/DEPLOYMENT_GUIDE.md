@@ -33,7 +33,7 @@ Follow [`server/README.md`](server/README.md), part 2: database, private folder 
 - An enquiry from a phone shows in the dashboard with the same reference.
 - `/api/app` answers with the newest build, and `/download/` shows its version, such as 1.4. `null` for all three means that
   `movenwow.apk` and `movenwow-version.txt` are not both in the public folder: run "Deploy website" or the app's build again.
-- `movenwow.com/app` downloads the app, without showing another address on the way.
+- `movenwow.com/app` downloads the app on an Android TV or phone, without showing another address on the way; on an LG, Samsung, iPhone or computer it shows the install path for that device instead.
 - A live demonstration starts the camera (only over https).
 - `robots.txt` names the site map, and `sitemap.xml` holds the right domain.
 

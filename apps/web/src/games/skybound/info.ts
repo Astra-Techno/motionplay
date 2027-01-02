@@ -5,6 +5,7 @@ import { bestKeys } from './bests';
 import { laneEdge } from './run';
 export default defineInfo({
   title: 'Skybound',
+  calledAlso: ['sky bound', 'flying', 'ஸ்கைபவுண்ட்', 'ஸ்கை பவுண்ட்'],
   category: 'gaming',
   shelves: ['quick', 'adventure', 'family'],
   description:

@@ -8,6 +8,8 @@ import { RouterLink, useRouter } from 'vue-router';
 import AvatarPicture from './AvatarPicture.vue';
 import { reason } from './decide';
 import { openAccount, type Here } from './main';
+import { remote } from '../store/remote';
+import WowCard from '../feedback/WowCard.vue';
 import { nothingFocused } from '../composables/remoteFocus';
 import { chosenLanguage } from '../i18n';
 import { word } from './words';
@@ -115,6 +117,11 @@ watch(
       </button>
     </div>
   </div>
+  <WowCard
+    v-if="here && remote.feedback && !closed && !news && !asks && !answeredNow"
+    :here="here"
+    :lang="lang"
+  />
 </template>
 
 <style scoped>

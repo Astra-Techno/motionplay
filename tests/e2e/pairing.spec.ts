@@ -15,6 +15,7 @@ import {
   phoneCounts,
   watchCsp,
 } from './helpers/pairing';
+import { pretendEars, say } from './helpers/ears';
 import { encodeTrack, type TrackBody } from '../../packages/shared/src/index';
 
 /**
@@ -88,6 +89,41 @@ test('scan and play: the phone pairs by itself and the playground runs on phone 
     // "Change camera" ends the pairing and asks again.
     await desktop.getByTestId('change-camera').click();
     await expect(desktop.getByTestId('card-phone')).toBeVisible();
+    for (const p of [desktop, phone]) expect(await cspViolations(p)).toEqual([]);
+  } finally {
+    await desktopCtx.close();
+    await phoneCtx.close();
+  }
+});
+
+test('the phone that is the camera takes what is said, and the game does it', async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { desktopCtx, phoneCtx } = await contexts(browser);
+  try {
+    const desktop = await newPage(desktopCtx);
+    await desktop.addInitScript(() =>
+      localStorage.setItem('motionplay.voiceControl.v1', '{"on":true,"lang":"en","aloud":false}'),
+    );
+    const cameraUrl = await pairLink(desktop);
+    const phone = await newPage(phoneCtx);
+    await pretendEars(phone);
+    await phone.goto(cameraUrl);
+    await expectPlaygroundOnPhone(desktop);
+    const talk = phone.getByTestId('phone-talk-button');
+    const line = phone.getByTestId('phone-talk-line');
+    await talk.click();
+    await say(phone, 'and now the weather');
+    await expect(line).toContainText("didn't catch");
+    await talk.click();
+    await say(phone, 'pause');
+    await expect(line).toHaveText('Pause');
+    await expect(desktop.getByTestId('moti-card')).toBeVisible();
+    await talk.click();
+    await say(phone, 'open ring rivals');
+    await expect(line).toHaveText('Open: Ring Rivals');
+    await expect(desktop).toHaveURL(/ring-rivals/, { timeout: 30_000 });
     for (const p of [desktop, phone]) expect(await cspViolations(p)).toEqual([]);
   } finally {
     await desktopCtx.close();

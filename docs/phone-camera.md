@@ -39,6 +39,10 @@ If the direct video link fails while the phone is tracking, nothing changes: tra
 server. Message rate is limited on the server (35 per second, bursts of 50, extra messages dropped quietly),
 only the paired phone may send them, and only to its own computer.
 
+## Talking to Moti on the phone
+
+With voice control on at the game, the phone's page shows "Talk to Moti". The phone understands one sentence with its browser and sends only the name of a command, never sound or words: [CAMERA_COMPANION_VOICE.md](movenwow-connect/CAMERA_COMPANION_VOICE.md). Needs HTTPS, as the camera does.
+
 ## When something drops
 
 Nobody has to scan again when the game screen's or the phone's connection blinks, or when the server starts

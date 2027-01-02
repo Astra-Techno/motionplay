@@ -4,6 +4,7 @@ import coverSmall from './cover-small.jpg';
 
 export default defineInfo({
   title: 'Paint Your World',
+  calledAlso: ['paint', 'painting', 'draw', 'பெயின்ட் யுவர் வேர்ல்ட்', 'பெயிண்ட்', 'ஓவியம்', 'வரையலாம்'],
   category: 'relaxation',
   shelves: ['creativity', 'relaxation', 'family'],
   description:

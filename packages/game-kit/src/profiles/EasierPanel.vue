@@ -13,6 +13,7 @@ const done = ref<HTMLElement | null>(null);
 onMounted(() => void nextTick(() => done.value?.focus({ preventScroll: true })));
 function key(e: KeyboardEvent): void {
   if (e.key !== 'Escape') return;
+  e.preventDefault(); // else the menu behind asks whether to leave the app
   e.stopPropagation();
   emit('close');
 }

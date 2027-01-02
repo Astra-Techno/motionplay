@@ -10,10 +10,10 @@ import { exhibition } from '../exhibition/store';
 import { inWords, language } from '../i18n';
 import { studio } from '../venue/store';
 import { menuCamera } from './menuCamera';
-import { handsSettings } from './settings';
+import { handsAllowed } from './settings';
 import { handsWords, type HandsLine } from './words';
 
-const shown = computed(() => handsSettings.on && !exhibition.on && !studio.on);
+const shown = computed(() => handsAllowed.value && !exhibition.on && !studio.on);
 const { state, offered, wanted, nobody } = menuCamera;
 const on = computed(() => wanted.value && state.value !== 'asleep' && state.value !== 'failed');
 const line = computed((): HandsLine => {

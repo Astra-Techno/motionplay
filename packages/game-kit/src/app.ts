@@ -1,6 +1,14 @@
 /** Starts a game app: menu, camera choice, phone camera page and one page per game. */
 import './zodConfig'; // must stay first
-import { createApp, defineComponent, h, nextTick, watch, type Component } from 'vue';
+import {
+  createApp,
+  defineAsyncComponent,
+  defineComponent,
+  h,
+  nextTick,
+  watch,
+  type Component,
+} from 'vue';
 import {
   RouterView,
   createRouter,
@@ -29,6 +37,9 @@ import { labOpen } from './lab/door';
 import { studio } from './venue/store';
 import DemoSign from './venue/DemoSign.vue';
 import HandsLayer from './hands/HandsLayer.vue';
+import { voiceOn } from './assistant/settings';
+import { commandsEverywhere } from './commands/everywhere';
+import { remote } from './store/remote';
 
 export { BRAND } from './brand';
 export { gamesFromFolders, type AppInfo } from './game/registry';
@@ -45,6 +56,7 @@ function addMenuTransitions(router: Router): void {
     'update',
     'licence',
     'progress',
+    'feedback',
   ];
   const isMenu = (r: RouteLocationNormalized): boolean =>
     pages.includes(r.name) || String(r.name ?? '').startsWith('account');
@@ -103,6 +115,11 @@ function accountPage(
  * A new page for every game, also when one game follows another at the same address pattern, and
  * when a game that failed is built again.
  */
+/** Loaded only where voice control is on. */
+const MotiLayer = defineAsyncComponent(() => import('./assistant/MotiLayer.vue'));
+/** Never where somebody signs in, pays or works: what is said there is nobody's business. */
+const VOICE_PAGES = ['home', 'setup', 'settings', 'game', 'players', 'progress', 'feedback'];
+
 const Root = defineComponent(() => {
   const route = useRoute();
   return () => [
@@ -112,6 +129,7 @@ const Root = defineComponent(() => {
     }),
     h(DemoSign),
     h(HandsLayer),
+    voiceOn.value && VOICE_PAGES.includes(String(route.name)) ? h(MotiLayer) : null,
   ];
 });
 
@@ -183,6 +201,18 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): Router
         beforeEnter: () => (exhibition.on ? '/' : true),
       },
       {
+        // Help, and a word to us. Only where a server takes it.
+        path: '/feedback',
+        name: 'feedback',
+        component: () => import('./pages/FeedbackPage.vue'),
+        async beforeEnter(to) {
+          if (exhibition.on) return '/';
+          if (!(await lookForAccounts())) return notFound(to);
+          await (await import('./account/main')).openAccount();
+          return remote.feedback || '/';
+        },
+      },
+      {
         path: '/play/setup',
         name: 'setup',
         component: () => import('./pages/CameraSetupPage.vue'),
@@ -242,6 +272,7 @@ export function startGameApp(options: GameAppOptions, selector = '#app'): Router
     ],
   });
   addMenuTransitions(router);
+  commandsEverywhere(router, options.games);
   setDeskApp({
     games: () => options.games.map((g) => ({ id: g.id, name: g.title })),
     ...(options.version === undefined ? {} : { app: options.version }),

@@ -144,3 +144,5 @@ The server's secret is in the private `config.php`, not in the database. A copy 
 Going all four back and forward again was tried on a test database: the tables are the same afterwards, and empty. Enquiries, the team and the log were untouched.
 
 Going back is for a mistake on the day of an update. **Once people have accounts, switch accounts off instead** (`accounts.on` in `config.php`): the app and the website then work as before, nothing is deleted, and switching it on again brings everybody back. With an older version of the program but the newer tables, the older version leaves these tables alone, but it also deletes nothing in them when its time is up.
+
+Later tables: messages from players, step 008 ([MoveNWow Connect](../movenwow-connect/DATABASE_SCHEMA.md)).

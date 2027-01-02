@@ -16,6 +16,7 @@ import {
   type ComfortRange,
   type DelegateMode,
   type FrameProvider,
+  type FrameProviderStatus,
   type PlayerCalibration,
   type PlayerIdentity,
   type PlayerLockView,
@@ -276,15 +277,16 @@ export function createBodyCamera(
         ),
       );
     } else if (owned && provider) {
-      watched.push(
-        provider.subscribeStatus((s) => {
-          if (s.state === 'live') recovery.back();
-          else if (s.state === 'ended') recovery.lost('ended');
-          else if (s.state === 'stalled' && !hidden()) recovery.lost('stalled');
-          else if (s.state === 'error')
-            recovery.lost('error', s.error ? mapCameraCode(s.error.code) : 'unknown');
-        }),
-      );
+      const look = (s: FrameProviderStatus): void => {
+        if (s.state === 'live') recovery.back();
+        else if (s.state === 'ended') recovery.lost('ended');
+        else if (s.state === 'stalled' && !hidden()) recovery.lost('stalled');
+        else if (s.state === 'error')
+          recovery.lost('error', s.error ? mapCameraCode(s.error.code) : 'unknown');
+      };
+      watched.push(provider.subscribeStatus(look));
+      // It may have gone while the model was loading, and says so only once.
+      look(provider.getStatus());
       // The plug is back in: no need to wait for the next try.
       const devices = navigator.mediaDevices as MediaDevices | undefined;
       const plugged = (): void => recovery.retry();

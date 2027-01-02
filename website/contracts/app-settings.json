@@ -10,6 +10,11 @@
     "maintenance_mode": { "type": "boolean", "default": false },
     "commercial_license_required": { "type": "boolean", "default": false },
     "minimum_app_version": { "type": "version", "default": null },
-    "analytics_enabled": { "type": "boolean", "default": true }
+    "analytics_enabled": { "type": "boolean", "default": true },
+    "feedback_enabled": { "type": "boolean", "default": true },
+    "feedback_prompt_days": { "type": "number", "range": [1, 365], "default": 7 },
+    "feedback_min_rounds": { "type": "number", "range": [1, 100], "default": 3 },
+    "voice_navigation_enabled": { "type": "boolean", "default": true },
+    "gesture_navigation_enabled": { "type": "boolean", "default": true }
   }
 }

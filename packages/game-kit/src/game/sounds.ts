@@ -10,6 +10,8 @@ import type { PlayOptions, SoundFile, SoundName } from './types';
 import { readStored, writeStored } from '../store/storage';
 import { studio } from '../venue/store';
 import { speakingNow } from '../voice/speaking';
+import { earsOpen } from '../voice/ears';
+import { loudness } from './loudness';
 import smashUrl from '../../assets/sounds/smash.ogg?url';
 import winUrl from '../../assets/sounds/win.ogg?url';
 import { SYNTH_NAMES, synthBuffer } from './synth';
@@ -27,7 +29,8 @@ const MUTE_KEY = 'motionplay.muted.v1';
 /** Room for several sounds at the same moment. */
 const MASTER_LEVEL = 0.8;
 /** A studio sets how loud its games are at the desk. */
-const level = (): number => MASTER_LEVEL * (studio.on ? studio.musicVolume : 1);
+const level = (): number =>
+  MASTER_LEVEL * (studio.on ? studio.musicVolume : loudness.value) * (earsOpen.value ? 0.12 : 1);
 const SOUND_LEVEL = 0.9;
 /** Below the effects, so the calls are always heard. */
 const MUSIC_LEVEL = 0.42;
@@ -168,6 +171,9 @@ export function createSounds(): Sounds {
     musicTone.frequency.setTargetAtTime(tone, ctx.currentTime, seconds);
   }
 
+  const unlevel = watch([loudness, earsOpen], () => {
+    if (ctx && master && !muted) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
+  });
   // Down quickly when a voice begins, back up gently after it.
   const unduck = watch(
     () => speakingNow.value?.heard === true,
@@ -311,6 +317,7 @@ export function createSounds(): Sounds {
     dispose(): void {
       disposed = true;
       unduck();
+      unlevel();
       band.dispose();
       window.removeEventListener('pointerdown', wake);
       window.removeEventListener('keydown', wake);

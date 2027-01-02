@@ -84,7 +84,8 @@ test('from the code to a paid session, more time, a break and the end', async ({
 
   // No PIN and no money of the day is kept on the phone.
   const kept = await page.evaluate(() => JSON.stringify(localStorage));
-  expect(kept).not.toMatch(/4711|180|Kavi/);
+  // As a word of its own: the keys and the port are chance, and may hold the same figures.
+  expect(kept).not.toMatch(/(?<![\w-])(4711|180)(?![\w-])|Kavi/);
   // Nothing of it could be read on the way.
   expect(JSON.stringify(tv.log)).not.toMatch(/4711|Kavi|start/);
 });

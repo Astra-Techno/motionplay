@@ -5,6 +5,7 @@ import { bestKeys } from './play';
 export default defineInfo({
   levels: ['easy', 'normal', 'advanced', 'adaptive'],
   title: 'Wall Volley',
+  calledAlso: ['volley', 'volleyball', 'wall ball', 'வால் வாலி', 'வாலிபால்', 'சுவர் பந்து'],
   category: 'gaming',
   shelves: ['quick', 'sports', 'family'],
   description:
