@@ -5,8 +5,10 @@ import { tuneSender } from '../../packages/game-kit/src/transport/peer';
 
 afterEach(() => vi.unstubAllGlobals());
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
+const ownStop = vi.fn();
 const track = {
   getSettings: () => ({ width: 720, height: 1280 }),
+  clone: () => ({ stop: ownStop }),
 } as unknown as MediaStreamTrack;
 
 describe('TrackFrameLoop', () => {
@@ -63,15 +65,18 @@ describe('TrackFrameLoop', () => {
     const loop = new TrackFrameLoop(track, seen);
     loop.start();
     await settle();
+    ownStop.mockClear();
     loop.stop();
     await settle();
     expect(cancelled).not.toHaveBeenCalled();
+    expect(ownStop).not.toHaveBeenCalled();
     const last = frame();
     bring(last);
     await settle();
     expect(last.close).toHaveBeenCalledTimes(1);
     expect(seen).not.toHaveBeenCalled();
     expect(cancelled).toHaveBeenCalledTimes(1);
+    expect(ownStop).toHaveBeenCalledTimes(1); // or the camera's light would stay on
   });
 
   it('lets go of a camera that brings nothing more, and when a listener fails', async () => {
