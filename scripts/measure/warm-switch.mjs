@@ -5,9 +5,9 @@
  * It says what this computer needs, not what a TV needs.
  */
 import { chromium } from '@playwright/test';
+import { GAMES } from './page.mjs';
 
 const base = process.argv[2] ?? 'http://localhost:4555';
-const GAMES = ['cricket', 'wall-volley', 'brain-jump', 'dance-twin', 'skybound'];
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
@@ -60,20 +60,28 @@ const ready = () =>
     { timeout: 120_000, polling: 50 },
   );
 
-const press = (testid) =>
-  page.evaluate((id) => document.querySelector(`[data-testid="${id}"]`).click(), testid);
+/** The app's own way, as a press on the menu does it: not every game is on the shelf in front. */
+const goTo = (to) =>
+  page.evaluate((to) => {
+    history.pushState({}, '', to);
+    dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  }, to);
 
 await page.goto(`${base}/`);
+const menu = () => page.waitForSelector('[data-testid^="game-"]', { state: 'attached' });
+await menu();
+await page.waitForTimeout(6000); // the menu stands there for a while, and the 3D engine comes
 const rows = [];
 for (const round of ['first', 'again'])
   for (const game of GAMES) {
-    await page.waitForSelector(`[data-testid="game-${game}"]`, { state: 'attached' });
     const from = Date.now();
-    await press(`game-${game}`);
+    await goTo(`/play/${game}?source=webcam`);
     await page.waitForSelector(`[data-game="${game}"]`, { state: 'attached', timeout: 60_000 });
     await ready();
     rows.push({ game, round, ms: Date.now() - from });
-    await press('back-button');
+    await goTo('/');
+    await menu();
+    await page.waitForTimeout(500);
   }
 await browser.close();
 for (const game of GAMES) {

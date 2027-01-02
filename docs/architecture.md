@@ -106,6 +106,8 @@ The home page has a **Graphics** row: **Auto**, **TV (smooth)** and **Full detai
 
 `stage/spare.ts` (`SparePower`, read through `stage.hasSparePower()`) is for effects that only a fast device should run. It turns on when the High tier has kept its pictures under 18 ms for a while and the body tracker is not slow, then watches both: when pictures or body readings suffer, it turns off for the rest of the game. Locked High ("Full detail") is always on. Skybound uses it for live shadows, its mirror pool, corner shading and beams.
 
+`stage/ultra.ts` (`stage.isUltra()`) is one step above that, in the stage alone: more dots, four looks at each of them, finer shadow pictures. On from the start with Full detail; Automatic tries it only on a computer that looks strong, never on a TV, a phone or in the app. It always has a way back down: see `commercial-edition/PERFORMANCE_REPORT.md`, "Tiers". Games still ask for the tier, which stays `high`.
+
 | Setting | Start tier | Changes with frame rate | Canvas anti-aliasing (MSAA) |
 | --- | --- | --- | --- |
 | Auto on a computer, phone or tablet | high | yes, down to lite | on |

@@ -19,7 +19,7 @@ interface Ask {
 }
 
 /** An app with a small store; `app: false`: an older one, which says nothing about itself. */
-function fakeApp(options: { app?: boolean; can?: string[]; silent?: boolean } = {}) {
+function fakeApp(options: { app?: boolean; old?: boolean; can?: string[]; silent?: boolean } = {}) {
   const data = new Map<string, string>();
   const asked: Ask[] = [];
   let listener: (e: { data: unknown }) => void = () => {};
@@ -48,6 +48,10 @@ function fakeApp(options: { app?: boolean; can?: string[]; silent?: boolean } = 
         answer({ ok: true });
       } else if (m.op === 'get') {
         answer({ ok: true, ...(data.has(at) ? { value: data.get(at) } : {}) });
+      } else if (m.op === 'pack' || m.op === 'room') {
+        // An app from before the packs answers as it does to any question it does not know.
+        if (options.old) answer({ ok: false, code: 'unknown' });
+        else answer({ ok: true, value: m.op === 'pack' ? '500' : '{"used":5,"most":9}' });
       } else if (m.op === 'append') {
         answer({ ok: true, value: '{"n":7,"at":5,"hash":"ab"}' });
       } else {
@@ -134,5 +138,18 @@ describe('the app’s own storage', () => {
     expect(await answer).toBe(false);
     expect(await code(older.store.put('a', 'b', 1))).toBe('unavailable');
     expect(older.asked).toHaveLength(0);
+  });
+
+  it('presses old entries together and says how full it is; an older app can do neither', async () => {
+    const now = fakeApp();
+    expect(await now.store.pack('log.desk', 1200)).toBe(500);
+    expect(await now.store.room()).toEqual({ used: 5, most: 9 });
+    expect(now.asked.map(({ op, ns, key }) => [op, ns, key])).toEqual([
+      ['pack', 'log.desk', '1200'],
+      ['room', 'native', undefined],
+    ]);
+    const old = fakeApp({ old: true });
+    expect(await old.store.pack('log.desk', 1200)).toBe(0);
+    expect(await old.store.room()).toBeNull();
   });
 });

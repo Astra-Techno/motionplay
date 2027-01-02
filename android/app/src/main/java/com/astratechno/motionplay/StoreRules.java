@@ -41,19 +41,22 @@ final class StoreRules {
         boolean append = "append".equals(op);
         boolean put = "put".equals(op);
         boolean del = "del".equals(op);
-        if (!list && !append && !put && !del && !"get".equals(op)) return "unknown";
+        boolean pack = "pack".equals(op);
+        boolean room = "room".equals(op);
+        if (!list && !append && !put && !del && !pack && !room && !"get".equals(op)) return "unknown";
         if (ns == null || ns.length() > MOST_NAME_CHARS || !NAME.matcher(ns).matches()) {
             return "bad_name";
         }
         if (isLog(ns) && (put || del)) return "append_only";
-        if (!isLog(ns) && append) return "not_a_log";
+        if (!isLog(ns) && (append || pack)) return "not_a_log";
+        if (room) return null;
         if (key == null ? !list : !goodKey(key, list)) return "bad_key";
         if ((put || append) && value == null) return "no_value";
         if (value != null && (value.length() > MOST_VALUE_BYTES
                 || value.getBytes(StandardCharsets.UTF_8).length > MOST_VALUE_BYTES)) {
             return "too_big";
         }
-        if (fromPage && reserved(ns) && (put || del || append)) return "reserved";
+        if (fromPage && reserved(ns) && (put || del || append || pack)) return "reserved";
         return null;
     }
 

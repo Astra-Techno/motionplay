@@ -17,7 +17,10 @@ export interface NameBits {
   /** Visit code, kept only after the player's yes. */
   readonly c?: string;
 }
-export type Names = Map<string, NameBits>;
+export class Names extends Map<string, NameBits> {
+  /** The first day (yyyy-mm-dd) each visit code was used, as far back as it is kept. */
+  readonly firstVisits = new Map<string, string>();
+}
 
 const PREFIX = 'names.';
 /** A visit code is of no use any more when nobody came back for a year. */
@@ -81,9 +84,14 @@ export function withName(event: DeskEvent, names: Names, sessionAlias: string): 
 }
 
 export async function loadNames(backend: DeskBackend): Promise<Names> {
-  const names: Names = new Map();
-  for (const day of (await backend.all(PREFIX)).values())
-    for (const [id, n] of Object.entries((day ?? {}) as Record<string, NameBits>)) names.set(id, n);
+  const names = new Names();
+  for (const [key, kept] of await backend.all(PREFIX)) {
+    const day = key.slice(PREFIX.length);
+    for (const [id, n] of Object.entries((kept ?? {}) as Record<string, NameBits>)) {
+      names.set(id, n);
+      if (n.c && day < (names.firstVisits.get(n.c) ?? '9')) names.firstVisits.set(n.c, day);
+    }
+  }
   return names;
 }
 

@@ -119,7 +119,9 @@ async function forget(): Promise<void> {
 const visitCode = ref('');
 async function forgetOne(): Promise<void> {
   const one = visitCode.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const known = [...state.value.sessions.values()].some((s) => s.visitCode === one);
+  const known =
+    state.value.firstVisits?.has(one) ||
+    [...state.value.sessions.values()].some((s) => s.visitCode === one);
   if (!one || !known) return say(w('This code is not known here.'), true);
   await desk.forgetVisitCode(one, access.who.value);
   visitCode.value = '';

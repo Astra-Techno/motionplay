@@ -166,15 +166,16 @@ export function numbers(state: DeskState, span: Span): StudioNumbers {
   });
 
   // Only codes: a player who never asked for one is never recognised.
-  const first = new Map<string, number>();
-  for (const s of all)
-    if (s.visitCode)
-      first.set(s.visitCode, Math.min(first.get(s.visitCode) ?? Infinity, s.createdAt));
+  const first = new Map(state.firstVisits ?? []);
+  for (const s of all) {
+    const [code, day] = [s.visitCode, dayOf(s.createdAt)];
+    if (code && day < (first.get(code) ?? '9')) first.set(code, day);
+  }
   const coded = sessions.filter((s) => s.visitCode !== null);
   const visits = new Set(coded.map((s) => `${s.visitCode} ${dayOf(s.createdAt)}`));
   const again = [...visits].filter((v) => {
     const [code, day] = v.split(' ') as [string, string];
-    return dayOf(first.get(code)!) < day;
+    return first.get(code)! < day;
   });
   return {
     sessions: paid.length,

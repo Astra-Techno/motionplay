@@ -9,6 +9,7 @@ import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
 import { useAppInfo } from '../game/registry';
 import { gameRoute, setupRoute } from '../input/cameraSource';
+import { filling } from '../venue/backend';
 import { accessReady, visitorsOnly } from '../venue/lock';
 import DeskChecks from './DeskChecks.vue';
 import DeskDoor from './DeskDoor.vue';
@@ -156,6 +157,13 @@ const TROUBLE = {
         </button>
       </nav>
       <div ref="body" class="desk-body" :data-tab="tab">
+        <p v-if="filling(desk.room.value)" class="desk-note bad" data-testid="desk-filling">
+          {{
+            w(
+              'The room for the desk’s record is nearly used up. Save a copy of every month (Checks, Files) and ask for help soon.',
+            )
+          }}
+        </p>
         <p v-if="desk.trouble.value" class="desk-note bad" role="alert" data-testid="desk-trouble">
           {{ w(TROUBLE[desk.trouble.value]) }}
         </p>

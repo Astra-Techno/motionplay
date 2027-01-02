@@ -95,6 +95,56 @@ public class StoreTest {
     }
 
     @Test
+    public void oldEntriesPressedTogetherAreTheSameEntries() {
+        List<LedgerChain.Entry> log = new ArrayList<>();
+        LedgerChain.Entry last = null;
+        int chars = 0;
+        for (int i = 0; i < 500; i++) {
+            String value = "{\"station\":\"a-station\",\"seq\":" + i + ",\"events\":[{\"kind\":"
+                    + "\"round_played\",\"alias\":\"தமிழ்\",\"score\":" + i * 7 + "}]}";
+            last = LedgerChain.next(last, "log.desk", 1000 + i, "entry", value);
+            log.add(last);
+            chars += value.length();
+        }
+        List<LedgerChain.Entry> old = log.subList(100, 400);
+        byte[] small = Pressed.entries(old);
+        assertTrue("a good deal smaller", small.length * 6 < chars);
+        List<LedgerChain.Entry> again =
+                Pressed.entries(small, "log.desk", 101, log.get(99).hash);
+        assertEquals(300, again.size());
+        for (int i = 0; i < 300; i++) {
+            assertEquals(old.get(i).n, again.get(i).n);
+            assertEquals(old.get(i).at, again.get(i).at);
+            assertEquals(old.get(i).kind, again.get(i).kind);
+            assertEquals(old.get(i).value, again.get(i).value);
+            assertEquals(old.get(i).hash, again.get(i).hash);
+        }
+        assertEquals("the chain goes on", 0,
+                LedgerChain.firstWrong(again.get(299), log.subList(400, 500)));
+        assertNotEquals("another beginning shows at the end", old.get(299).hash,
+                Pressed.entries(small, "log.desk", 101, "x").get(299).hash);
+    }
+
+    @Test
+    public void onlyLongValuesArePressed() {
+        assertNull(Pressed.value("{\"short\":true}"));
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < 2000; i++) sb.append("{\"id\":").append(i).append(",\"a\":\"அ\"},");
+        String text = sb.append("0]").toString();
+        byte[] small = Pressed.value(text);
+        assertTrue(small.length * 4 < text.length());
+        assertEquals(text, Pressed.value(small));
+    }
+
+    @Test
+    public void thePageAsksForPacksAndRoom() {
+        assertNull(page("pack", "log.desk", "500", null));
+        assertEquals("not_a_log", page("pack", "desk", "500", null));
+        assertEquals("reserved", page("pack", "log.money", "5", null));
+        assertNull(page("room", "native", null, null));
+    }
+
+    @Test
     public void aLongListComesInParts() {
         StoreListing l = new StoreListing();
         assertEquals("{\"items\":[],\"more\":false}", l.json());

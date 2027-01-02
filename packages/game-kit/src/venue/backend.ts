@@ -5,7 +5,8 @@
  *              browser can work one out (a page on https or localhost)
  *   memory     tests, and a browser that lets nothing be kept (the desk says so loudly)
  *
- * The log can only be added to. Beside it is a small store of names and values: snapshots for a
+ * The log can only be added to. Old months are closed into packs (`pack`): the same entries, pressed
+ * together to about a sixth, and read like all others. Beside the log is a small store of names and values: snapshots for a
  * fast start, the players' aliases (so that they can really be deleted), and a copy of the settings.
  */
 import { nativeStore, NativeStoreError, type NativeStore } from '../store/native';
@@ -44,7 +45,25 @@ export interface DeskBackend {
   all(prefix: string): Promise<ReadonlyMap<string, unknown>>;
   /** The number of the first entry that does not follow from the one before; null: all do. */
   verify(): Promise<number | null>;
+  /**
+   * Presses some of the oldest entries together, up to number `upTo`: all of a piece or nothing, so
+   * a power cut leaves the log as it was. Answers how many; 0: there are none left, or this place
+   * can't. Entries that were changed from outside stay as they are, for `verify` to find.
+   */
+  pack?(upTo: number): Promise<number>;
+  /** How much is used of what this place may take, bytes; null: it does not say. */
+  room?(): Promise<DeskRoom | null>;
 }
+export interface DeskRoom {
+  readonly used: number;
+  readonly most: number;
+}
+/** The owner hears of it while there are still months left, at the busiest studio too. */
+export const FILLING = 0.7;
+export const filling = (room: DeskRoom | null): boolean =>
+  room !== null && room.most > 0 && room.used / room.most >= FILLING;
+/** So many entries make one pack: small enough for a TV box to do between two sessions. */
+export const PACK = 500;
 
 export const isEntry = (v: unknown): v is DeskEntry => {
   const e = v as Partial<DeskEntry> | null;
@@ -151,6 +170,8 @@ export function nativeBackend(store: NativeStore = nativeStore): DeskBackend {
         if (!got.more || after === undefined) return found;
       }
     },
+    pack: (upTo) => inTurn(() => store.pack(LOG, upTo)),
+    room: () => store.room(),
     // The app chains its logs itself and checks them on its own side.
     async verify() {
       for (let from = 0; ;) {
@@ -182,6 +203,21 @@ async function hashOf(row: Omit<Row, 'hash'>): Promise<string> {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Entries of the log in one piece, under `pack.` and the last one's number. */
+interface Pack {
+  readonly from: number;
+  readonly to: number;
+  /** The rows as JSON, gzip. */
+  readonly rows: Uint8Array<ArrayBuffer>;
+}
+const PACKS = 'pack.';
+const packKey = (to: number): string => PACKS + String(to).padStart(12, '0');
+const through = async (
+  bytes: Uint8Array<ArrayBuffer>,
+  by: CompressionStream | DecompressionStream,
+): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(by)).arrayBuffer());
+
 /** A database takes no reactive objects. */
 const plainCopy = (v: unknown): unknown => JSON.parse(JSON.stringify(v)) as unknown;
 
@@ -200,13 +236,17 @@ export async function indexedDbBackend(name = 'motionplay-desk'): Promise<DeskBa
   };
   const db = await answer(opening);
   /** Done means on the disk, not only handed over. */
-  const write = async (store: 'log' | 'kv', work: (s: IDBObjectStore) => void): Promise<void> => {
-    const tx = db.transaction(store, 'readwrite', { durability: 'strict' });
+  const write = async (
+    stores: 'log' | 'kv' | readonly ('log' | 'kv')[],
+    work: (...s: IDBObjectStore[]) => void,
+  ): Promise<void> => {
+    const names = typeof stores === 'string' ? [stores] : [...stores];
+    const tx = db.transaction(names, 'readwrite', { durability: 'strict' });
     const done = new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('database'));
     });
-    work(tx.objectStore(store));
+    work(...names.map((name) => tx.objectStore(name)));
     await done;
   };
   const from = (store: 'log' | 'kv') => db.transaction(store).objectStore(store);
@@ -215,13 +255,33 @@ export async function indexedDbBackend(name = 'motionplay-desk'): Promise<DeskBa
     cursor.onsuccess = () => then((cursor.result?.value as Row | undefined) ?? null);
   };
   const PAGE = 500;
-  const rows = async (after: number): Promise<readonly Row[]> =>
-    (await answer(from('log').getAll(IDBKeyRange.lowerBound(after, true), PAGE))) as Row[];
+  const behind = (log: IDBObjectStore, after: number): Promise<readonly Row[]> =>
+    answer(log.getAll(IDBKeyRange.lowerBound(after, true), PAGE)) as Promise<Row[]>;
+  const allPacks = IDBKeyRange.bound(PACKS, `${PACKS}\uffff`);
+  const open = async (pack: Pack): Promise<readonly Row[]> =>
+    JSON.parse(
+      new TextDecoder().decode(await through(pack.rows, new DecompressionStream('gzip'))),
+    ) as Row[];
+  /** The next ones, from a pack or from the log; none: that was all. */
+  async function rows(after: number): Promise<readonly Row[]> {
+    // One look at both: another window may be moving entries from the one to the other.
+    const tx = db.transaction(['log', 'kv']);
+    const range = IDBKeyRange.bound(packKey(after + 1), `${PACKS}\uffff`);
+    const [pack] = (await answer(tx.objectStore('kv').getAll(range, 1))) as Pack[];
+    if (!pack) return behind(tx.objectStore('log'), after);
+    return (await open(pack)).filter((r) => r.n > after);
+  }
+  const lastNumber = async (): Promise<number> =>
+    (await new Promise<Row | null>((resolve) => lastRow(from('log'), resolve)))?.n ?? 0;
   return {
     kind: 'indexeddb',
     async read(after) {
       const got = await rows(after);
-      return { items: got.map((r) => ({ n: r.n, entry: r.value })), more: got.length === PAGE };
+      // The end of a pack is never the end of the log.
+      return {
+        items: got.map((r) => ({ n: r.n, entry: r.value })),
+        more: got.length === PAGE || (got.length > 0 && got.at(-1)!.n < (await lastNumber())),
+      };
     },
     async append(entry, after) {
       const last = await new Promise<Row | null>((resolve) => lastRow(from('log'), resolve));
@@ -237,6 +297,48 @@ export async function indexedDbBackend(name = 'motionplay-desk'): Promise<DeskBa
         }),
       );
       return behind ? 'behind' : row.n;
+    },
+    async pack(upTo) {
+      if (typeof CompressionStream === 'undefined') return 0;
+      const last = await lastNumber();
+      const loose = await behind(from('log'), 0);
+      const old = loose.filter((r) => r.n <= upTo && r.n < last).slice(0, PACK);
+      if (!old.length) return 0;
+      // Only what follows from the pack before, entry by entry, is put away.
+      const before = await new Promise<Pack | null>((resolve, reject) => {
+        const cursor = from('kv').openCursor(allPacks, 'prev');
+        cursor.onsuccess = () => resolve((cursor.result?.value as Pack | undefined) ?? null);
+        cursor.onerror = () => reject(cursor.error ?? new Error('database'));
+      });
+      let prev = before ? (await open(before)).at(-1)! : { n: 0, hash: '' };
+      for (const { hash, ...row } of old) {
+        if (row.n !== prev.n + 1 || row.prev !== prev.hash) return 0;
+        if (hash && hash !== (await hashOf(row))) return 0;
+        prev = { n: row.n, hash };
+      }
+      const text = JSON.stringify(old);
+      const bytes = new TextEncoder().encode(text);
+      const pack: Pack = {
+        from: old[0]!.n,
+        to: prev.n,
+        rows: await through(bytes, new CompressionStream('gzip')),
+      };
+      if (JSON.stringify(await open(pack)) !== text) return 0;
+      let gone = false;
+      await write(['log', 'kv'], (log, kv) => {
+        // Another window may have done the same while this one was pressing.
+        const first = log.openKeyCursor();
+        first.onsuccess = () => {
+          if (first.result?.key !== pack.from) return void (gone = true);
+          kv.put(pack, packKey(pack.to));
+          log.delete(IDBKeyRange.bound(pack.from, pack.to));
+        };
+      });
+      return gone ? 0 : old.length;
+    },
+    async room() {
+      const { usage, quota } = (await navigator.storage?.estimate?.()) ?? {};
+      return usage === undefined || !quota ? null : { used: usage, most: quota };
     },
     get: async (key) => ((await answer(from('kv').get(key))) as unknown) ?? null,
     put: (key, value) => write('kv', (s) => s.put(plainCopy(value), key)),
@@ -269,7 +371,7 @@ export async function indexedDbBackend(name = 'motionplay-desk'): Promise<DeskBa
           prev = hash;
           at = row.n;
         }
-        if (got.length < PAGE) return null;
+        if (!got.length) return null;
       }
     },
   };

@@ -7,14 +7,16 @@ import { stationName } from '../venue/settings';
 import type { EndReason } from '../venue/types';
 import { spanOf, type Period } from './period';
 import PeriodPick from './PeriodPick.vue';
-import { useDesk } from './useDesk';
+import { useDays, useDesk } from './useDesk';
 import { ENDS, rupees, w } from './words';
 
-const { state, settings, now } = useDesk();
+const tools = useDesk();
+const { state, settings, now } = tools;
 const games = useAppInfo().games;
 const nameOf = (id: string): string => games.find((g) => g.id === id)?.title ?? id;
 const period = ref<Period>({ kind: 'day', at: now.value });
 const span = computed(() => spanOf(period.value));
+const reading = useDays(tools, () => span.value);
 const n = computed(() => numbers(state.value, span.value));
 const sum = computed(() => takings(state.value, span.value));
 const percent = (v: number | null): string => (v === null ? '–' : `${Math.round(100 * v)} %`);
@@ -30,6 +32,7 @@ const ends = computed(() => Object.entries(n.value.ends) as [EndReason, number][
 
 <template>
   <PeriodPick v-model="period" />
+  <p v-if="reading" role="status">{{ w('Reading…') }}</p>
   <section class="tiles" data-testid="numbers-tiles">
     <div class="tile">
       <span>{{ w('Paid sessions') }}</span><b data-testid="numbers-sessions">{{ n.sessions }}</b>

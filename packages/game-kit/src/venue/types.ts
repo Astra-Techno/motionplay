@@ -266,6 +266,8 @@ export interface DeskState {
   readonly rounds: readonly RoundLine[];
   readonly interruptions: readonly InterruptionLine[];
   readonly performance: readonly PerformanceLine[];
+  /** The first day of each visit code, also of days that are not in this state. */
+  readonly firstVisits?: ReadonlyMap<string, string>;
 }
 
 /**
