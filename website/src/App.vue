@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
+import { defineAsyncComponent, nextTick, ref, watch } from 'vue';
 import { RouterView, useRoute } from 'vue-router';
+import { asking } from './analytics/base';
 import SiteFooter from './parts/SiteFooter.vue';
 import SiteHeader from './parts/SiteHeader.vue';
 import { plain } from './router';
 import { useSite } from './site';
 
+const AskBar = defineAsyncComponent(() => import('./analytics/AskBar.vue'));
 const { ui } = useSite();
 const route = useRoute();
 const main = ref<HTMLElement | null>(null);
@@ -21,6 +23,7 @@ watch(
 
 <template>
   <a class="skip btn" href="#main" @click.prevent="main?.focus()">{{ ui.skip }}</a>
+  <AskBar v-if="asking" />
   <SiteHeader />
   <main id="main" ref="main" tabindex="-1">
     <RouterView v-slot="{ Component }">

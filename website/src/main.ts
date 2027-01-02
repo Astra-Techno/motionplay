@@ -1,4 +1,5 @@
 import { nextTick } from 'vue';
+import { begin } from './analytics/base';
 import { createSite } from './app';
 import { langOf } from './i18n';
 import { nameToPath, pathToName } from './router';
@@ -44,5 +45,5 @@ void router.isReady().then(() => {
   app.mount('#app');
   shown = true;
   if (!__PRIVATE__) secret.value = router.currentRoute.value.hash.slice(1);
-  void freshen();
+  void freshen().then(() => begin(router));
 });

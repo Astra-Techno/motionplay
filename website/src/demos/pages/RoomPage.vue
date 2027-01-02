@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** A photo of the visitor's space with a screen in it. The photo never leaves the page. */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
+import { track } from '../../analytics/base';
 import { filmOf, posterOf, shownIds, type ExperienceId } from '../../experiences';
 import { edgeAt, paintRoom, place, start, type Placed, type Strip } from '../../lib/room';
 import { givePicture } from '../../lib/save';
@@ -36,6 +37,12 @@ let pace = 40;
 let due = true;
 let held: { x: number; y: number } | null = null;
 let watcher: IntersectionObserver | null = null;
+/** That somebody began to try it, once; never what they do with it. */
+let begun = false;
+function began() {
+  if (!begun) track('demo_start', { demo: 'room' });
+  begun = true;
+}
 
 async function choose(e: Event) {
   const field = e.target as HTMLInputElement;
@@ -60,6 +67,7 @@ async function choose(e: Event) {
     g.drawImage(whole, 0, 0, less.width, less.height);
     Object.assign(size, { w: less.width, h: less.height });
     own.value = less;
+    began();
     Object.assign(tv, start);
   } catch {
     wrong.value = true;
@@ -129,6 +137,7 @@ function down(e: PointerEvent) {
   const high = ((tv.size * size.w) / size.h) * 0.5625;
   // Beside the screen the finger scrolls the page as always.
   if (Math.abs(p.x - tv.x) > tv.size / 2 + 0.05 || Math.abs(p.y - tv.y) > high / 2 + 0.05) return;
+  began();
   held = { x: p.x - tv.x, y: p.y - tv.y };
   canvas.value!.setPointerCapture(e.pointerId);
 }
@@ -142,9 +151,12 @@ const noScroll = (e: TouchEvent) => held && e.cancelable && e.preventDefault();
 function save() {
   paint({ sharp: true });
   canvas.value?.toBlob((b) => b && void givePicture(b, 'my-space.jpg'), 'image/jpeg', 0.92);
+  track('demo_complete', { demo: 'room' });
 }
-const ask = () =>
+function ask() {
+  track('demo_complete', { demo: 'room' });
   book({ message: t.value.room.message(ui.value.experience[game.value].name, tv.stand) });
+}
 onMounted(() => {
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
@@ -216,7 +228,7 @@ const isOwn = computed(() => own.value !== null);
           @loadeddata="change"
         ></video>
       </div>
-      <form class="tools" @submit.prevent>
+      <form class="tools" @submit.prevent @input="began">
         <p class="wide">{{ t.room.drag }}</p>
         <label class="wide">
           {{ t.room.game }}

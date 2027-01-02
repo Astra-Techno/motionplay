@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Kind of event, ages, players and hours in; a schedule out, ready to go with an enquiry. */
 import { computed, reactive } from 'vue';
+import { track } from '../../analytics/base';
 import { posterOf } from '../../experiences';
 import { placeIds, solutionOf, type PlaceId } from '../../games';
 import { limits, planEvent } from '../../lib/planner';
@@ -40,6 +41,7 @@ const enough = computed(() => {
   return needHours <= 8 ? t.value.plan.short(needHours) : t.value.plan.crowd;
 });
 function send() {
+  track('demo_complete', { demo: 'planner' });
   const { plan: p } = t.value;
   const s = said.value;
   book({
@@ -58,7 +60,11 @@ function send() {
 
 <template>
   <div class="cols">
-    <form class="c4 ask" @submit.prevent="send">
+    <form
+      class="c4 ask"
+      @submit.prevent="send"
+      @input.once="track('demo_start', { demo: 'planner' })"
+    >
       <label class="all">
         {{ t.plan.what }}
         <select v-model="wish.place" data-testid="place">

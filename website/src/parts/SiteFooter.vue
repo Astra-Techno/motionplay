@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
+import { askAgain, counting, isApart } from '../analytics/base';
 import { langs, languages } from '../i18n';
 import {
   accountPath,
@@ -18,6 +19,7 @@ import BrandMark from './BrandMark.vue';
 import CrumbLine from './CrumbLine.vue';
 
 const { ui, to, as, lang } = useSite();
+const route = useRoute();
 const columns = computed(() => [
   {
     title: ui.value.foot.solutions,
@@ -107,6 +109,14 @@ const socialNames: Record<string, string> = {
           {{ inWords(settings.company.place, lang) }}.
         </p>
         <p class="ways">
+          <button
+            v-if="counting && !isApart(route.path)"
+            type="button"
+            data-testid="statistics"
+            @click="askAgain"
+          >
+            {{ ui.foot.statistics }}
+          </button>
           <a v-for="[id, link] in social" :key="id" :href="link" rel="noopener">{{
             socialNames[id] ?? id
           }}</a>
@@ -168,14 +178,24 @@ nav a {
   color: var(--mute);
   text-decoration: none;
 }
-:is(.ways, .who) a {
+:is(.ways, .who) a,
+.ways button {
   display: inline-block;
   padding-block: 4px;
+}
+.ways button {
+  padding-inline: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 .who .brand {
   display: inline-flex;
 }
-:is(nav, .ways, .who) a:hover {
+:is(nav, .ways, .who) a:hover,
+.ways button:hover {
   color: var(--white);
   text-decoration: underline;
   text-underline-offset: 5px;
@@ -194,6 +214,7 @@ nav a {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 22px;
+  align-items: baseline;
 }
 .ways a {
   text-decoration: none;

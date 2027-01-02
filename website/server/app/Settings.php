@@ -12,7 +12,7 @@ final class Settings
     /** Parts that everybody may see. */
     private const PUBLIC = [
         'brand', 'company', 'contact', 'social', 'currency', 'download', 'hiddenCategories',
-        'calculator', 'packages', 'seo',
+        'calculator', 'packages', 'seo', 'analytics',
     ];
 
     /** @var array<string,mixed>|null */
@@ -35,6 +35,8 @@ final class Settings
             'calculator' => [],
             'packages' => [],
             'seo' => ['title' => ['en' => '', 'ta' => ''], 'about' => ['en' => '', 'ta' => ''], 'google' => ''],
+            // Visitor statistics: an ID of Google Analytics or of a Tag Manager, checked by Seo\Ids. Empty: off.
+            'analytics' => ['ga4' => '', 'gtm' => ''],
             'mail' => [
                 'to' => [],
                 'customer' => true,

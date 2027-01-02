@@ -3,6 +3,11 @@ import type { Local } from '../../i18n';
 export const legalIds = ['privacy', 'camera-privacy', 'terms', 'safety'] as const;
 export type LegalId = (typeof legalIds)[number];
 
+/** A sentence that holds only while visits are counted (`true`) or only while they are not. */
+export interface Counted {
+  readonly counted: boolean;
+  readonly say: string;
+}
 /** One piece of a document, in the order it is read. */
 export type Block =
   | string
@@ -18,6 +23,9 @@ export type Block =
   | { readonly go: string; readonly text: string; readonly account?: true }
   /** Who to write to: the address from the settings, or the form while there is none. */
   | { readonly reach: true }
+  | Counted
+  /** A button that asks again whether visits may be counted. */
+  | { readonly choice: string }
   | {
       readonly drawing: 'picture' | 'floor';
       readonly alt: string;
@@ -27,12 +35,14 @@ export type Block =
 export interface LegalText {
   readonly title: string;
   readonly lead: string;
-  readonly short: readonly string[];
+  readonly short: readonly (string | Counted)[];
   /** `id`: 4 to 16 small letters or hyphens, else the router does not scroll there. */
   readonly parts: readonly {
     readonly id: string;
     readonly title: string;
     readonly text: readonly Block[];
+    /** Only while visits are counted (settings.analytics). */
+    readonly counted?: true;
   }[];
 }
 

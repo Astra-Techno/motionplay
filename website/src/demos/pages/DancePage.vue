@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Live body tracking: the visitor in front of the camera, a character that does the same. */
 import { nextTick, ref } from 'vue';
+import { track } from '../../analytics/base';
 import { filmOf, posterOf } from '../../experiences';
 import EndCall from '../../parts/EndCall.vue';
 import FilmView from '../../parts/FilmView.vue';
@@ -14,6 +15,10 @@ const TwinTry = later(() => import('../parts/TwinTry.vue'));
 const { t } = useSite();
 const playing = ref<{ moves: boolean } | null>(null);
 const sheet = ref<InstanceType<typeof ShareSheet> | null>(null);
+function play(moves: boolean) {
+  playing.value = { moves };
+  track('demo_start', { demo: 'dance' });
+}
 async function save(lit: number) {
   playing.value = null;
   await nextTick(); // so that the focus comes back to the page, not to a button that is gone
@@ -29,7 +34,7 @@ async function save(lit: number) {
 <template>
   <div>
     <PageHero :title="t.dance.title" :lead="t.dance.lead">
-      <button class="btn" type="button" data-testid="twin-start" @click="playing = { moves: true }">
+      <button class="btn" type="button" data-testid="twin-start" @click="play(true)">
         {{ t.dance.start }}
       </button>
     </PageHero>
@@ -44,12 +49,7 @@ async function save(lit: number) {
       />
       <div class="side stack">
         <CameraNote :mb="25" />
-        <button
-          class="btn line"
-          type="button"
-          data-testid="twin-alone"
-          @click="playing = { moves: false }"
-        >
+        <button class="btn line" type="button" data-testid="twin-alone" @click="play(false)">
           {{ t.dance.without }}
         </button>
       </div>
