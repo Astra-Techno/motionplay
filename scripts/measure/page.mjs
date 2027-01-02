@@ -217,19 +217,24 @@ export function countEverything() {
       }
     };
   }
+  // Counted, and let go of again: holding them here would be the very leak this looks for.
+  const watch = (t) => {
+    for (const other of held.tracks) if (other.readyState !== 'live') held.tracks.delete(other);
+    held.tracks.add(t);
+  };
   const devices = navigator.mediaDevices;
   if (devices?.getUserMedia) {
     const own = devices.getUserMedia.bind(devices);
     devices.getUserMedia = async (c) => {
       if (held.cameraFails) throw new DOMException('made up', held.cameraFails);
       const stream = await own(c);
-      for (const t of stream.getTracks()) held.tracks.add(t);
+      for (const t of stream.getTracks()) watch(t);
       return stream;
     };
     const clone = MediaStreamTrack.prototype.clone;
     MediaStreamTrack.prototype.clone = function () {
       const t = clone.call(this);
-      held.tracks.add(t);
+      watch(t);
       return t;
     };
   }
