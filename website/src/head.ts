@@ -56,6 +56,9 @@ export function metaOf(path: string): Meta | undefined {
 }
 const filled = (text: string, path: string) => counted(named(text), langOf(path));
 export function titleOf(path: string): string {
+  // What the owner published in the dashboard stands as it is, without the name of the brand behind it.
+  const given = settings.seo.pages[path]?.title;
+  if (given) return given;
   const meta = metaOf(path);
   if (!meta) return settings.brand.name;
   const title = filled(meta.title, path);
@@ -66,6 +69,7 @@ export function titleOf(path: string): string {
       : `${title} | ${settings.brand.name}`;
 }
 export const aboutOf = (path: string): string =>
+  settings.seo.pages[path]?.about ||
   filled(metaOf(path)?.about ?? inWords(settings.brand.tagline, langOf(path)), path);
 
 const types: Readonly<Record<string, PageType>> = {
@@ -168,11 +172,13 @@ export function headTags(path: string, dates: Dates = {}): Tag[] {
   const image = shareImage(path);
   out.push(
     ['link', { rel: 'canonical', href: whole(path) }],
-    ...langs.map((l): Tag => [
-      'link',
-      { rel: 'alternate', hreflang: l, href: whole(inLang(path, l)) },
-    ]),
-    ['link', { rel: 'alternate', hreflang: 'x-default', href: whole(plain) }],
+    // A language that may not be found leaves the group.
+    ...langs
+      .filter((l) => indexed(inLang(path, l)))
+      .map((l): Tag => ['link', { rel: 'alternate', hreflang: l, href: whole(inLang(path, l)) }]),
+    ...(indexed(plain)
+      ? [['link', { rel: 'alternate', hreflang: 'x-default', href: whole(plain) }] as Tag]
+      : []),
     show('og:url', whole(path)),
   );
   if (image)

@@ -68,7 +68,8 @@ final class Settings
     {
         if (self::$all === null) {
             $all = self::start();
-            foreach (Db::rows('SELECT name, value FROM settings') as $row) {
+            // What is set under "Search" has a class of its own (Seo\Store): too long to read for every visitor.
+            foreach (Db::rows("SELECT name, value FROM settings WHERE name NOT LIKE 'search-%'") as $row) {
                 if (array_key_exists($row['name'], $all)) {
                     $value = json_decode($row['value'], true);
                     $all[$row['name']] = is_array($all[$row['name']]) && is_array($value) && !array_is_list($all[$row['name']])

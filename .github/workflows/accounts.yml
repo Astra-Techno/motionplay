@@ -65,13 +65,13 @@ jobs:
           persist-credentials: false
       - name: Tests with this computer's own PHP
         if: matrix.php != '8.2'
-        run: php website/server/tests/run.php
+        run: php website/server/tests/seo.php && php website/server/tests/run.php
       - name: Tests with PHP 8.2
         if: matrix.php == '8.2'
         run: |
           docker run --rm --init --network host -e TEST_DB_NAME -e TEST_DB_USER -e TEST_DB_PASSWORD \
             -v "$PWD:/site:ro" -w /site php:8.2-cli \
-            sh -c 'docker-php-ext-install -j4 pdo_mysql >/tmp/ext.log 2>&1 || { cat /tmp/ext.log; exit 1; }; php website/server/tests/run.php'
+            sh -c 'docker-php-ext-install -j4 pdo_mysql >/tmp/ext.log 2>&1 || { cat /tmp/ext.log; exit 1; }; php website/server/tests/seo.php && php website/server/tests/run.php'
 
   website:
     name: Website ${{ matrix.part }} of 3
@@ -94,6 +94,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build
         working-directory: website
+      # The dashboard has to know the form of today's pages.
+      - run: php website/server/tests/seo.php website/dist
       - run: npx playwright test --shard=${{ matrix.part }}/3
         working-directory: website
       - uses: actions/upload-artifact@v5

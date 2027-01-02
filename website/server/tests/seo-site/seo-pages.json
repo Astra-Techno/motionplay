@@ -1,0 +1,385 @@
+{
+ "build": "068755cf12d74446",
+ "made": "2027-01-02T08:22:46Z",
+ "site": "https://movenwow.com",
+ "files": {
+  "robots.txt": "0bad78b90acae7ed5d62789c62943d8ca78fd0c76f9b54af707d1b525646fdfa",
+  "sitemap.xml": "930feb6ffac0092ba9538b8b522788a460301f6bc43f060bba0729913133cc8f"
+ },
+ "training": "allow",
+ "robots": {
+  "allow": "User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /v1/\n\nSitemap: https://movenwow.com/sitemap.xml\n",
+  "block": "User-agent: *\nDisallow: /admin/\nDisallow: /api/\nDisallow: /v1/\n\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nUser-agent: Google-Extended\nUser-agent: Applebot-Extended\nUser-agent: CCBot\nUser-agent: meta-externalagent\nUser-agent: Amazonbot\nDisallow: /\n\nSitemap: https://movenwow.com/sitemap.xml\n"
+ },
+ "pictures": {
+  "share": "/assets/share-Bt51HAUV.jpg",
+  "share-home": "/assets/share-home-BRcfFqUC.jpg",
+  "share-schools": "/assets/share-schools-CGWL65A-.jpg",
+  "share/experiences--skybound-en": "/assets/experiences--skybound-en-B6s7Atyj.jpg",
+  "share/experiences--skybound-ta": "/assets/experiences--skybound-ta-BKiLH3dL.jpg",
+  "share/home-en": "/assets/home-en-DETaotmd.jpg",
+  "share/home-ta": "/assets/home-ta-BLCEweAG.jpg",
+  "share/solutions--home-en": "/assets/solutions--home-en-BtwCaVmT.jpg",
+  "share/solutions--home-ta": "/assets/solutions--home-ta-Bbg59Mz9.jpg",
+  "share/solutions--schools-en": "/assets/solutions--schools-en-EGnnXPK5.jpg",
+  "share/solutions--schools-ta": "/assets/solutions--schools-ta-D7_3r1dX.jpg"
+ },
+ "pages": {
+  "/": {
+   "file": "index.html",
+   "mark": "0a301d0b48356cefd5a31161a0a618460b8611392e117cda630fc38aa205ad3d",
+   "kind": "page",
+   "name": "",
+   "image": "share/home-en",
+   "lang": "en",
+   "group": "/",
+   "open": true,
+   "title": "MoveNWow – Motion Gaming for TV, Kids & Families",
+   "about": "Play camera-powered motion games with your body instead of controllers. Discover active family gaming, interactive learning and entertainment with MoveNWow.",
+   "h1": [
+    "Your Body Is the Controller."
+   ],
+   "words": 1559,
+   "bare": 0,
+   "text": "1c6303466593",
+   "linked": 59
+  },
+  "/ta/": {
+   "file": "ta/index.html",
+   "mark": "3c5cd2b7f395d7f0abc51b005a8750b0db8da049b1e9bcd60bcc296d50fd3103",
+   "kind": "page",
+   "name": "",
+   "image": "share/home-ta",
+   "lang": "ta",
+   "group": "/",
+   "open": true,
+   "title": "MoveNWow – டிவியில் உடல் அசைவால் விளையாடும் விளையாட்டுகள்",
+   "about": "கன்ட்ரோலர் இல்லாமல், உடல் அசைவாலேயே இயங்கும் கேமரா விளையாட்டுகள். வீட்டில் குடும்பத்தோடு விளையாடவும், பள்ளியில் அசைந்து கற்கவும், நிகழ்ச்சிகளைக் கலகலப்பாக்கவும் MoveNWow.",
+   "h1": [
+    "உங்கள் உடலே கன்ட்ரோலர்."
+   ],
+   "words": 1201,
+   "bare": 0,
+   "text": "a518b36ae5c0",
+   "linked": 59
+  },
+  "/solutions/schools/": {
+   "file": "solutions/schools/index.html",
+   "mark": "789000eddb27d6f7a3d32aa132c0c3e20116ff2a2491a7386913c5eeaf843b90",
+   "kind": "page",
+   "name": "Schools and education",
+   "image": "share/solutions--schools-en",
+   "lang": "en",
+   "group": "/solutions/schools/",
+   "open": true,
+   "title": "Movement-based learning games for schools | MoveNWow",
+   "about": "Maths and language questions in Tamil and English that students answer by moving. Ask for a trial in your classroom or on an activity day.",
+   "h1": [
+    "Learning that gets the whole class on its feet"
+   ],
+   "words": 1175,
+   "bare": 0,
+   "text": "d3a71b0ddc13",
+   "linked": 59
+  },
+  "/ta/solutions/schools/": {
+   "file": "ta/solutions/schools/index.html",
+   "mark": "e3567d1e47591ced04453c0fff2f2fc10e332596d44cf0df47ea5dbae88ccae2",
+   "kind": "page",
+   "name": "பள்ளிகள் மற்றும் கல்வி",
+   "image": "share/solutions--schools-ta",
+   "lang": "ta",
+   "group": "/solutions/schools/",
+   "open": true,
+   "title": "பள்ளிகளுக்கான அசைவு வழிக் கற்றல் விளையாட்டுகள் | MoveNWow",
+   "about": "மாணவர்கள் அசைவால் பதிலளிக்கும் கணித, மொழிக் கேள்விகள்; தமிழிலும் ஆங்கிலத்திலும். உங்கள் வகுப்பறையில் அல்லது செயல்பாட்டு நாளில் ஒரு சோதனைக்குக் கேளுங்கள்.",
+   "h1": [
+    "முழு வகுப்பையும் எழுந்து இயங்க வைக்கும் கற்றல்"
+   ],
+   "words": 808,
+   "bare": 0,
+   "text": "7bfcabec3ec4",
+   "linked": 59
+  },
+  "/experiences/": {
+   "file": "experiences/index.html",
+   "mark": "285d441a4cc9e71a8672979219ebd88f62f591a53155efd08de76b9672990471",
+   "kind": "page",
+   "name": "Games",
+   "image": "share/experiences-en",
+   "lang": "en",
+   "group": "/experiences/",
+   "open": true,
+   "title": "Eight motion-controlled games compared | MoveNWow",
+   "about": "Cricket, volleyball, boxing, adventure, learning, dance and art played with body movement. Compare rounds, movements, languages and who each game suits.",
+   "h1": [
+    "Eight games that you play by moving"
+   ],
+   "words": 842,
+   "bare": 0,
+   "text": "2489a310a760",
+   "linked": 59
+  },
+  "/ta/experiences/": {
+   "file": "ta/experiences/index.html",
+   "mark": "5e23c258e2c851ec14d9429f41f43d6e97858687e37fb12783f8e1d5adda97b3",
+   "kind": "page",
+   "name": "விளையாட்டுகள்",
+   "image": "share/experiences-ta",
+   "lang": "ta",
+   "group": "/experiences/",
+   "open": true,
+   "title": "உடல் அசைவால் விளையாடும் எட்டு விளையாட்டுகள்: ஓர் ஒப்பீடு | MoveNWow",
+   "about": "கிரிக்கெட், வாலிபால், குத்துச்சண்டை, சாகசம், கற்றல், நடனம், கலை. சுற்றின் நீளம், அசைவுகள், மொழிகள், யாருக்குப் பொருத்தம் என்று ஒப்பிட்டுப் பாருங்கள்.",
+   "h1": [
+    "உடல் அசைவால் விளையாடும் எட்டு விளையாட்டுகள்"
+   ],
+   "words": 671,
+   "bare": 0,
+   "text": "0de5ed2f330e",
+   "linked": 59
+  },
+  "/experiences/skybound/": {
+   "file": "experiences/skybound/index.html",
+   "mark": "4bb4e8459576a412e0bb1e742a5c00c7a5cc7e5064944bf33ecb006812cc057d",
+   "kind": "game",
+   "name": "Skybound",
+   "image": "share/experiences--skybound-en",
+   "lang": "en",
+   "group": "/experiences/skybound/",
+   "open": true,
+   "title": "Skybound: an adventure run played by moving | MoveNWow",
+   "about": "Step aside, jump and squat along a jungle bridge. Four courses and a party mode with 60-second turns, played in front of a screen with one ordinary camera.",
+   "h1": [
+    "Skybound"
+   ],
+   "words": 943,
+   "bare": 0,
+   "text": "17b4939930b9",
+   "linked": 14
+  },
+  "/ta/experiences/skybound/": {
+   "file": "ta/experiences/skybound/index.html",
+   "mark": "1f70c8b14beea7334bace60e89fec24ab94f69c8aadbb1bdd99309b2a48350f3",
+   "kind": "game",
+   "name": "Skybound",
+   "image": "share/experiences--skybound-ta",
+   "lang": "ta",
+   "group": "/experiences/skybound/",
+   "open": true,
+   "title": "Skybound: குதித்தும் குனிந்தும் விளையாடும் ஓட்ட விளையாட்டு | MoveNWow",
+   "about": "காட்டுப் பாலத்தில் நகர்ந்து, குதித்து, குனிந்து ஓடுங்கள். நான்கு பாதைகள், 60 விநாடிச் சுற்றுகள் கொண்ட பார்ட்டி முறை; சாதாரண ஒரு கேமரா போதும்.",
+   "h1": [
+    "Skybound"
+   ],
+   "words": 665,
+   "bare": 0,
+   "text": "e196fa0f5c44",
+   "linked": 14
+  },
+  "/download/": {
+   "file": "download/index.html",
+   "mark": "b46e6ed71dddca9d2850689c88fe72cb4263352f98f910cd027dfbbd058f5e8f",
+   "kind": "page",
+   "name": "Download",
+   "image": "share/download-en",
+   "lang": "en",
+   "group": "/download/",
+   "open": true,
+   "title": "Download the free app for Android TV and phone | MoveNWow",
+   "about": "The preview app holds all eight games and is free today. Get it on your TV at movenwow.com/app and on your Android phone. What you need and how to begin.",
+   "h1": [
+    "Get the free app for Android TV and phone"
+   ],
+   "words": 1056,
+   "bare": 0,
+   "text": "7e6eb47d32ee",
+   "linked": 59
+  },
+  "/ta/download/": {
+   "file": "ta/download/index.html",
+   "mark": "56919f59ecc8e714936ac0976d28659d8dfc3ce45b5b9cdf9818e9631cf8bcf9",
+   "kind": "page",
+   "name": "பதிவிறக்க",
+   "image": "share/download-ta",
+   "lang": "ta",
+   "group": "/download/",
+   "open": true,
+   "title": "Android TV-க்கான அசைவு விளையாட்டுச் செயலி: இலவசப் பதிவிறக்கம் | MoveNWow",
+   "about": "எட்டு விளையாட்டுகளும் உள்ள முன்னோட்டச் செயலி; இன்று இலவசம். டிவியில் movenwow.com/app, ஃபோனில் ஒரே பொத்தான். என்ன தேவை, எப்படி நிறுவுவது, ஃபோனைக் கேமராவாக எப்படி இணைப்பது.",
+   "h1": [
+    "Android TV-க்கும் ஃபோனுக்கும் இலவசச் செயலி"
+   ],
+   "words": 738,
+   "bare": 0,
+   "text": "001fa4151495",
+   "linked": 59
+  },
+  "/guides/": {
+   "file": "guides/index.html",
+   "mark": "07cf4bc48835e6fd1846c445ff2838fc3b17dbd1579c70155f6fd3a3b4e0665c",
+   "kind": "page",
+   "name": "Guides",
+   "image": "share/home-en",
+   "lang": "en",
+   "group": "/guides/",
+   "open": true,
+   "title": "Guides to motion gaming at home, school and work | MoveNWow",
+   "about": "Set up motion games on a TV, fix camera tracking, plan an event, try movement in class or start a gaming station. Plain steps and honest limits.",
+   "h1": [
+    "Guides to motion gaming"
+   ],
+   "words": 279,
+   "bare": 0,
+   "text": "02198b149b6d",
+   "linked": 59
+  },
+  "/ta/guides/": {
+   "file": "ta/guides/index.html",
+   "mark": "b3028b38cf782e6feba9db2dcaef0cb169d02a255d789f3bed6281df5a699d41",
+   "kind": "page",
+   "name": "வழிகாட்டிகள்",
+   "image": "share/home-ta",
+   "lang": "ta",
+   "group": "/guides/",
+   "open": true,
+   "title": "அசைவு விளையாட்டு வழிகாட்டிகள்: வீடு, பள்ளி, தொழில் | MoveNWow",
+   "about": "டிவியில் அசைவு விளையாட்டுகளை அமைக்க, கேமராச் சிக்கல்களைச் சரிசெய்ய, நிகழ்ச்சியைத் திட்டமிட, வகுப்பில் முயன்று பார்க்க, விளையாட்டு நிலையம் தொடங்க எளிய வழிகாட்டிகள்.",
+   "h1": [
+    "அசைவு விளையாட்டு வழிகாட்டிகள்"
+   ],
+   "words": 200,
+   "bare": 0,
+   "text": "7562afcac093",
+   "linked": 59
+  },
+  "/guides/what-is-motion-gaming/": {
+   "file": "guides/what-is-motion-gaming/index.html",
+   "mark": "55f9d00072dbac77635e07cf07bca93f2d19f78704744650a0fb32390f1fa6f6",
+   "kind": "guide",
+   "name": "What motion gaming is",
+   "image": "share/home-en",
+   "reviewed": "2027-01-02",
+   "source": "website/src/content/guides/what-is-motion-gaming.ts",
+   "lang": "en",
+   "group": "/guides/what-is-motion-gaming/",
+   "open": true,
+   "title": "What is motion gaming, and how does it work? | MoveNWow",
+   "about": "Motion gaming means playing by moving your body. The three kinds, how a camera turns movement into play, and when a controller is the better choice.",
+   "h1": [
+    "What is motion gaming, and how does it work?"
+   ],
+   "words": 1032,
+   "bare": 0,
+   "text": "0dc7d3f59c58",
+   "linked": 3
+  },
+  "/ta/guides/what-is-motion-gaming/": {
+   "file": "ta/guides/what-is-motion-gaming/index.html",
+   "mark": "8734963e5d151b3b24c149738d1331abd7509e9e10e986e31af29acfcdbb5522",
+   "kind": "guide",
+   "name": "அசைவு விளையாட்டு என்றால் என்ன",
+   "image": "share/home-ta",
+   "reviewed": "2027-01-02",
+   "source": "website/src/content/guides/what-is-motion-gaming.ts",
+   "lang": "ta",
+   "group": "/guides/what-is-motion-gaming/",
+   "open": true,
+   "title": "மோஷன் கேமிங் என்றால் என்ன? எப்படி இயங்குகிறது? | MoveNWow",
+   "about": "உடலை அசைத்து விளையாடுவதே மோஷன் கேமிங். அதன் மூன்று வகைகள், கேமரா அசைவை விளையாட்டாக மாற்றும் விதம், கன்ட்ரோலர் எப்போது சிறந்தது என்பவை இங்கே.",
+   "h1": [
+    "அசைவு விளையாட்டு என்றால் என்ன? எப்படி இயங்குகிறது?"
+   ],
+   "words": 739,
+   "bare": 0,
+   "text": "41ef918dfd30",
+   "linked": 3
+  },
+  "/faq/": {
+   "file": "faq/index.html",
+   "mark": "051a939e9070aee662821f62c2c941120917b93dd24e808a9bb04c9309619892",
+   "kind": "faq",
+   "name": "Questions and answers",
+   "image": "share/home-en",
+   "source": "website/src/content/faq/",
+   "lang": "en",
+   "group": "/faq/",
+   "open": true,
+   "title": "Questions about MoveNWow",
+   "about": "Does it need internet? Can two play at once? Does it work with an iPhone? Short answers about MoveNWow, its games, devices, price and commercial use.",
+   "h1": [
+    "Questions about MoveNWow"
+   ],
+   "words": 2294,
+   "bare": 0,
+   "text": "4419016fbb97",
+   "questions": [
+    "What is MoveNWow?",
+    "How does it work?"
+   ],
+   "linked": 59
+  },
+  "/ta/faq/": {
+   "file": "ta/faq/index.html",
+   "mark": "bdcdd2c87fc6397004a6ffb6d716ee765fef2f25552706e2d5c5c0e0cbe60fc1",
+   "kind": "faq",
+   "name": "கேள்விகளும் பதில்களும்",
+   "image": "share/home-ta",
+   "source": "website/src/content/faq/",
+   "lang": "ta",
+   "group": "/faq/",
+   "open": true,
+   "title": "MoveNWow பற்றி அடிக்கடி கேட்கப்படும் கேள்விகள்",
+   "about": "இணையம் தேவையா? இருவர் சேர்ந்து விளையாடலாமா? iPhone-இல் இயங்குமா? MoveNWow, அதன் விளையாட்டுகள், சாதனங்கள், விலை, வணிகப் பயன்பாடு பற்றிய சுருக்கமான பதில்கள்.",
+   "h1": [
+    "MoveNWow பற்றிய கேள்விகள்"
+   ],
+   "words": 1567,
+   "bare": 0,
+   "text": "8ac29b04617f",
+   "questions": [
+    "MoveNWow என்றால் என்ன?",
+    "இது எப்படி இயங்குகிறது?"
+   ],
+   "linked": 59
+  },
+  "/app/": {
+   "file": "app/index.html",
+   "mark": "97d1d121aaf409d05d2aefa5ae898dc44d2f926a1ea7032e7cd1e01b28f6e034",
+   "kind": "page",
+   "name": "",
+   "image": "share/home-en",
+   "lang": "en",
+   "group": "/app/",
+   "open": false,
+   "title": "Get MoveNWow on this device",
+   "about": "The right install path for this device: Android TV and phone download, LG webOS and Samsung Tizen store guidance.",
+   "h1": [
+    "Get the free app for Android TV and phone"
+   ],
+   "words": 99,
+   "bare": 0,
+   "text": "d9e79df1d0fd",
+   "linked": 1
+  },
+  "/ta/app/": {
+   "file": "ta/app/index.html",
+   "mark": "81211cffd31719dd198b99abb657722870989d8b7a10591b2484d4fad68a2c78",
+   "kind": "page",
+   "name": "",
+   "image": "share/home-ta",
+   "lang": "ta",
+   "group": "/app/",
+   "open": false,
+   "title": "இந்தச் சாதனத்தில் MoveNWow பெறுங்கள்",
+   "about": "இந்தச் சாதனத்திற்கான சரியான நிறுவல் வழி: Android டிவி மற்றும் ஃபோன் பதிவிறக்கம், LG webOS மற்றும் Samsung Tizen கடை வழிகாட்டல்.",
+   "h1": [
+    "Android TV-க்கும் ஃபோனுக்கும் இலவசச் செயலி"
+   ],
+   "words": 66,
+   "bare": 0,
+   "text": "b04bbfd8fdd1",
+   "linked": 1
+  }
+ }
+}

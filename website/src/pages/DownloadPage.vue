@@ -74,9 +74,13 @@ onBeforeUnmount(() => {
             <a class="btn" href="#smart">{{ named(t.smart.title) }}</a>
           </template>
           <template v-else-if="settings.download.url">
-            <a class="btn get" :href="settings.download.url" rel="noopener" data-testid="download">{{
-              t.get.button
-            }}</a>
+            <a
+              class="btn get"
+              :href="settings.download.url"
+              rel="noopener"
+              data-testid="download"
+              >{{ t.get.button }}</a
+            >
             <!-- The line is there from the start, so that nothing moves when the answer comes. -->
             <p v-if="settings.download.url === app.url" class="which" data-testid="app-version">
               <b v-if="newest?.version">{{ t.get.version }} {{ newest.version }}</b>

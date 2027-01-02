@@ -3,7 +3,7 @@
 //   node website/server/bin/package.mjs /tmp/out   into another empty folder
 // dist-package/public        the content of the public folder (public_html)
 // dist-package/site-private  goes BESIDE the public folder, never into it
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +50,9 @@ await mkdir(path.join(own, 'contracts'), { recursive: true });
 for (const one of await readdir(path.join(website, 'contracts')))
   if (one.endsWith('.json'))
     await cp(path.join(website, 'contracts', one), path.join(own, 'contracts', one));
+// The website's list of its own pages is for the dashboard, not for the public (tools/seo/pages.mjs).
+if (existsSync(path.join(to, 'seo-pages.json')))
+  await rename(path.join(to, 'seo-pages.json'), path.join(own, 'contracts/seo-pages.json'));
 await writeFile(path.join(own, '.htaccess'), await readFile(path.join(server, 'app/.htaccess')));
 
 const all = await readdir(out, { recursive: true });

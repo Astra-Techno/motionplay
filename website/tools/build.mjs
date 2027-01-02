@@ -7,6 +7,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { robots, siteMap, textOf, dateOf } from './seo/files.mjs';
+import { writePages } from './seo/pages.mjs';
 import { copyTracking } from './tracking.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,8 +48,20 @@ if (!mine) {
     build: { ssr: 'src/entry-server.ts' },
   });
   const server = path.join(root, '.prerender/entry-server.js');
-  const { address, addresses, closed, colours, indexed, inLang, langs, render, training } =
-    await import(pathToFileURL(server).href);
+  const {
+    address,
+    addresses,
+    closed,
+    colours,
+    describe,
+    indexed,
+    inLang,
+    langOf,
+    langs,
+    render,
+    sharePictures,
+    training,
+  } = await import(pathToFileURL(server).href);
   const dates = JSON.parse(await readFile(path.join(root, 'contracts/pages.json'), 'utf8')).pages;
   const known = {};
   const dist = path.join(root, 'dist');
@@ -102,6 +115,25 @@ if (!mine) {
       path.join(dist, 'sitemap.xml'),
       siteMap({ site: address(), pages: all.filter(indexed), langs, inLang, dates: known }),
     );
+  // For the dashboard: server/bin/package.mjs takes it out of what becomes public.
+  if (address())
+    await writePages({
+      dist,
+      site: address(),
+      pages: all.map((path) => ({
+        ...describe(path),
+        path,
+        lang: langOf(path),
+        group: inLang(path, 'en'),
+        open: indexed(path),
+        modified: known[path]?.modified,
+      })),
+      pictures: sharePictures(),
+      training: training(),
+      robots: Object.fromEntries(
+        ['allow', 'block'].map((t) => [t, robots({ site: address(), closed, training: t })]),
+      ),
+    });
   const undated = all.filter((a) => indexed(a) && !known[a]);
   if (undated.length)
     console.log(

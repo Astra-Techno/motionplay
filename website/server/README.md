@@ -79,6 +79,7 @@ it, all this happens now and then when somebody visits.
 ```
 location ^~ /api/   { try_files $uri /api/index.php$is_args$args; }
 location = /find.php { deny all; }
+location = /seo-pages.json { deny all; }
 # Android gets the app file at once; every other device gets the page in app/.
 location ~* ^/app/?$ {
   if ($http_user_agent ~* "android") { rewrite ^ /movenwow.apk last; }
@@ -86,6 +87,8 @@ location ~* ^/app/?$ {
 }
 location ~ /\.(?!well-known) { deny all; }
 error_page 404 /404.html;
+# Ordinary addresses at which nothing lies: a redirect from the dashboard (Search), else the same page:
+location ~ "^/(?:(?:[a-z0-9-]+/)*[a-z0-9-]+/?|[0-9a-f]{32}\.txt)$" { try_files $uri $uri/ /lost.php$is_args$args; }
 ```
 
 plus the headers written in `public/.htaccess`. This has not been tried.
@@ -115,13 +118,17 @@ plus the headers written in `public/.htaccess`. This has not been tried.
 | --- | --- | --- | --- |
 | Enquiries, demos, quotations | all | all | only those given to them |
 | Give to somebody, spam, export, e-mails, top 10 names | yes | yes | no |
-| Delete an enquiry, people, settings, activity log | yes | no | no |
+| Delete an enquiry, people, settings, activity log, search engines | yes | no | no |
 | Figures about the use of the games | yes | yes | no |
 | Customers, games, plans, groups, app settings, announcements | yes | no | no |
 
 What each of the pages about players and games does, and what to do on the first day:
 [ADMIN_GUIDE.md](../../docs/account-growth-platform/ADMIN_GUIDE.md). The tables behind them:
 [DATABASE_SCHEMA.md](../../docs/account-growth-platform/DATABASE_SCHEMA.md).
+
+Titles, descriptions, redirects and codes for search engines, with saving, publishing and going back:
+[SEO_ADMIN.md](../../docs/website-discovery/SEO_ADMIN.md). Publishing changes the finished pages in the public folder, so PHP has to
+be allowed to write there; the dashboard says so if it is not. It keeps its own files in `site-private/seo/`.
 
 New people get a link to choose their own password. It works once, for three days, and you pass it on
 yourself.
@@ -190,6 +197,10 @@ the hosting.
 With many people in it: `php server/bin/dev-speed.php fill` makes 20,000 customers and 500,000 events in an empty
 database of that kind, and `time http://127.0.0.1:8090/api/v1` measures what the dashboard and the apps ask for.
 What came out: [SERVER_SPEED.md](../../docs/account-growth-platform/SERVER_SPEED.md).
+
+To try the area "Search": `npm run build`, and in your `config.php` `'website' => ['folder' => '/path/to/a/copy/of/website/dist']`. It
+changes the pages there. Its tests need no database: `php server/tests/seo.php`, and with the whole website
+`php server/tests/seo.php dist`. After a change of `src/head.ts` make their small pages anew: `node server/tests/seo-site.mjs`.
 
 Tests: a real database, whose name has to end in `_test` because it is **emptied**. They start the server,
 play visitors, the team and attackers, and send mail only to a pretended mail server:
