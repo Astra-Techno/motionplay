@@ -96,7 +96,7 @@ test('scan and play: the phone pairs by itself and the playground runs on phone 
   }
 });
 
-test('the phone that is the camera takes what is said, and the screen asks before a round is lost', async ({
+test('the phone that is the camera takes what is said, and the game does it', async ({
   browser,
 }) => {
   test.setTimeout(150_000);

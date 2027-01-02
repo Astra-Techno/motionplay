@@ -299,6 +299,22 @@ const KIND_WORDS = { problem: 1, idea: 1, game_idea: 1, help: 1, rating: 1 };
 <style scoped src="./settings.css"></style>
 <style scoped src="./account/account.css"></style>
 <style scoped>
+/* One message stands under its heading, not in the middle of a television. */
+.list {
+  align-content: start;
+}
+@media (min-width: 60rem) {
+  header {
+    flex-wrap: nowrap;
+  }
+  header h1 {
+    font-size: 1.75em;
+  }
+  header .done,
+  header .tab {
+    white-space: nowrap;
+  }
+}
 .value input.long {
   flex: 1 1 20em;
   max-width: 38em;

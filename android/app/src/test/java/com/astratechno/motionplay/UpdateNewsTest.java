@@ -60,7 +60,7 @@ public class UpdateNewsTest {
         assertEquals("github.com", n.url.getHost());
         // One byte more, and it is not what was signed.
         assertRefused("not signed by us", utf8(FROM_SCRIPT + "\n"), signature, SCRIPT_KEY, APP,
-                "stable", 1_800_000_000L, 1, GITHUB);
+                "stable", 1_800_000_000L, 1);
     }
 
     private static void assertRefused(String why, byte[] json, byte[] signature, String keys,

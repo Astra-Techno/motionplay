@@ -76,7 +76,7 @@ const words = {
   st_solved: ['Solved', 'தீர்ந்தது'],
   st_closed: ['Closed', 'முடிந்தது'],
   new: ['New', 'புதியது'],
-  we: ['We', 'நாங்கள்'],
+  we: ['MoveNWow', 'MoveNWow'],
   you: ['You', 'நீங்கள்'],
   reply: ['Your reply', 'உங்கள் பதில்'],
   close: ['This is done', 'இது முடிந்தது'],
