@@ -87,7 +87,7 @@ svg {
   overflow: visible;
   --dot: var(--sky);
 }
-:is(.on-light, .on-white) svg {
+:is(.on-light, .on-white, .on-cream) svg {
   --dot: var(--blue);
 }
 path {

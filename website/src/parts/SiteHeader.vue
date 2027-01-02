@@ -306,6 +306,7 @@ header {
   display: inline-flex;
   flex: none;
   align-items: center;
+  min-height: 44px;
   gap: 10px;
   font: 600 21px/1 var(--head);
   letter-spacing: -0.02em;

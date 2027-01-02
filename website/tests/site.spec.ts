@@ -1,5 +1,6 @@
 /** What visitors do: menus, languages, the enquiry, the calculator. */
 import { expect, test, type Page } from '@playwright/test';
+import { released } from '../src/catalogue';
 
 /** Opens the detailed form where a page shows the short one, and fills it in. */
 async function fill(page: Page) {
@@ -279,6 +280,25 @@ test('the short calculator on the home page counts like the full one and hands o
   await expect(page.getByTestId('short-daysPerMonth')).toHaveCount(0);
 });
 
+test('the front page says at once what it is, and both ways on lead there', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('h1')).toHaveText('Your Body Is the Controller.');
+  await expect(page.locator('.hero')).toContainText('Move More. Play More. Wow More.');
+  await expect(page.locator('.hero .btn').nth(1)).toHaveText('Request a Business Demo');
+  await expect(page.locator('.hero .btn').nth(1)).toHaveAttribute('href', '/contact/?kind=demo');
+  await expect(page.locator('.hero img')).toHaveAttribute('loading', 'eager');
+  const answer = await page.locator('.answer').innerText();
+  expect(answer).toMatch(/^MoveNWow is a camera-based motion gaming platform that enables players/);
+  for (const g of released) {
+    const link = page.locator(`#games a[href="${g.path}"]`);
+    await expect(link, g.name).toHaveCount(1);
+  }
+  await page.getByTestId('home-get').click();
+  await expect(page).toHaveURL('/download/');
+  await page.goto('/ta/');
+  await expect(page.locator('h1')).toHaveText('உங்கள் உடலே கன்ட்ரோலர்.');
+});
+
 test('the download shows the version of the newest app, and works without one', async ({
   page,
 }) => {
@@ -294,7 +314,7 @@ test('the download shows the version of the newest app, and works without one', 
   await expect(page.locator('.get')).toContainText('movenwow.com/app');
   await page.goto('/ta/');
   await page.getByTestId('home-app').scrollIntoViewIfNeeded();
-  await expect(page.locator('.app')).toContainText('1.10');
+  await expect(page.locator('.free.app')).toContainText('1.10');
   await page.getByTestId('home-app').click();
   await expect(page.getByTestId('app-version')).toContainText('பதிப்பு 1.10');
 

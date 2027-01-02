@@ -10,7 +10,13 @@ export interface PictureWords {
   readonly address: string;
 }
 export const pictureSize = { width: 1080, height: 1350 } as const;
-const colours = { ink: '#172033', white: '#ffffff', mute: '#94a3b8', line: '#2b3547' };
+const colours = {
+  ink: '#172033',
+  white: '#ffffff',
+  cream: '#ffe7a3',
+  mute: '#b4bed0',
+  line: '#46536b',
+};
 const fonts = `'Space Grotesk', 'Anek Tamil', 'Noto Sans Tamil', sans-serif`;
 
 async function pictureOf(url: string): Promise<HTMLImageElement> {
@@ -70,7 +76,7 @@ export async function drawScore(words: PictureWords, cover: string, accent: stri
 
   ctx.textBaseline = 'alphabetic';
   write(ctx, words.title, 716, 46, colours.white);
-  write(ctx, words.points, 946, 236, colours.white);
+  write(ctx, words.points, 946, 236, colours.cream);
   write(ctx, words.line, 1040, 46, colours.white, 500);
   write(ctx, [words.name, words.under].filter(Boolean).join(' · '), 1104, 38, colours.mute, 500);
   ctx.fillStyle = colours.line;

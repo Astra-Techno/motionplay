@@ -135,7 +135,7 @@ footer {
 }
 .who {
   display: grid;
-  gap: 14px;
+  gap: 8px;
   align-content: start;
   max-width: 300px;
   color: var(--mute);
@@ -163,6 +163,13 @@ nav a {
   padding-block: 6px;
   color: var(--mute);
   text-decoration: none;
+}
+:is(.ways, .who) a {
+  display: inline-block;
+  padding-block: 4px;
+}
+.who .brand {
+  display: inline-flex;
 }
 :is(nav, .ways, .who) a:hover {
   color: var(--white);
