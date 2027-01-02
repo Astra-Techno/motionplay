@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Site\V1;
 
-use Site\{Audit, Config, Contract, Db, Refused, Settings, Text};
+use Site\{AppVersion, Audit, Config, Contract, Db, Refused, Settings, Text};
 
 /**
  * The app's ten remote settings (website/contracts/app-settings.json). Every change is a new row in
@@ -101,8 +101,7 @@ final class AppSettings
         if ($closed && !in_array(true, self::signIn(), true)) {
             throw $no('login_required', 'Nobody could play: neither the sign-in by e-mail nor the one with Google is set up yet. Leave guest play on until one of them works.');
         }
-        // What the download page last read; nothing is asked for here.
-        $newest = ((array) Settings::get('appVersion'))['version'] ?? null;
+        $newest = AppVersion::now()['version'];
         if (self::isVersion($newest) && Decide::older($newest, $all['minimum_app_version'])) {
             throw $no('minimum_app_version', "The newest version that people can download is $newest. Nobody could play with a higher least version.");
         }

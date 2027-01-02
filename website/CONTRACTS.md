@@ -173,10 +173,18 @@ then no page has a way to sign in and nothing is asked of `/api/v1` (`settings.a
 `{"build":1798738307,"size":47473705,"version":"1.4"}`, or all `null` when it cannot be read. `build` is the time at which the
 newest app was built, in seconds; the page writes it in India time. `version` counts up by itself with each build of main
 (1.0, 1.1 ... 1.9, 1.10; `scripts/app-version.sh`) and is the number Android shows for the app. It is `null` for a build from
-before there were numbers; the page then shows none. The answer comes from the text file that every build of the app puts beside it. Both addresses are in
-`contracts/app.json`, the one place to change them. The server reads the file at most once in ten minutes, and says nothing
-any more when it could not read it for an hour; the button then stands without a number. Nobody edits anything after a new
-build. The hosting has to let PHP open `https://github.com`.
+before there were numbers; the page then shows none. The app itself lies on this website: every main build puts `movenwow.apk` and then
+`movenwow-version.txt` into the public folder (`website/tools/hosting/app-to-website.sh`), and the server reads that text. While the text is
+not about the file beside it, all three are `null` and the button stands without a number. Nobody edits anything after a new
+build, and no visitor is ever sent to another site for the app.
+
+| Address | What |
+| --- | --- |
+| `/movenwow.apk` | the newest app, as a plain file: it can go on after a break (`Range`), and needs no PHP |
+| `/app` | the same file, by an address that a TV's remote can type |
+| `/movenwow-version.txt` | `build`, `size`, `sha256`, `version`: what the app's Update button reads |
+
+The addresses for the pages are in `contracts/app.json`. It gets into the public scripts, so nothing private belongs there.
 
 An address of the app that the owner sets in the dashboard has only the version that is typed there.
 

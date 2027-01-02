@@ -100,7 +100,7 @@ export const privacy: Local<LegalText> = {
         text: [
           'The app works without an account. Used that way, it sends us no scores, names or pictures. Settings and scores stay on the device and disappear when the app is removed. Clips that you saved in the gallery remain there.',
           'The app sends us usage figures only if you have agreed to them. What they are is described below.',
-          'When the device has internet, the app looks on its download page for a newer version. The company that hosts the download then sees the internet address of the device, as with every download. The same applies when you download the app from this website. The name of that host stands beside the download button.',
+          'When the device has internet, the app looks on this website for a newer version. Our hosting provider then records the internet address of the device, as with every visit to the website. The same applies when you download the app here. Versions up to 1.4 look on the page of a file host instead, and that company then sees the address.',
         ],
       },
       {
@@ -183,7 +183,7 @@ export const privacy: Local<LegalText> = {
         id: 'providers',
         title: 'Companies that work for us',
         text: [
-          'We use a hosting provider for the website and its database, an email provider for our mailbox and for the emails about your account, and a file host for the app. We tell you their present names and locations when you ask. Some of them may process information outside India. We give them only what their task needs.',
+          'We use a hosting provider for the website and its database, an email provider for our mailbox and for the emails about your account, and a file host from which versions of the app up to 1.4 get their update. We tell you their present names and locations when you ask. Some of them may process information outside India. We give them only what their task needs.',
           'If you choose to sign in with Google, you do that with Google LLC, under its own terms. Google then learns that you sign in with us. Without that choice, nothing is loaded from Google.',
           'We pass information to authorities only where the law obliges us to.',
         ],
@@ -328,7 +328,7 @@ export const privacy: Local<LegalText> = {
         text: [
           'செயலி கணக்கு இல்லாமலே இயங்கும். அப்படிப் பயன்படுத்தும்போது புள்ளிகள், பெயர்கள், படங்கள் எதையும் அது எங்களுக்கு அனுப்புவதில்லை. அமைப்புகளும் புள்ளிகளும் சாதனத்திலேயே இருக்கும்; செயலியை நீக்கினால் அவையும் நீங்கிவிடும். நீங்கள் கேலரியில் சேமித்த வீடியோக்கள் மட்டும் அங்கேயே இருக்கும்.',
           'நீங்கள் ஒப்புக்கொண்டால் மட்டுமே செயலி பயன்பாட்டு விவரங்களை எங்களுக்கு அனுப்பும். அவை என்னவென்று கீழே விளக்கப்பட்டுள்ளது.',
-          'சாதனத்தில் இணையம் இருந்தால், புதிய பதிப்பு உள்ளதா என்று செயலி தன் பதிவிறக்கப் பக்கத்தில் பார்க்கும். எல்லாப் பதிவிறக்கங்களையும் போல, அந்தக் கோப்பை வழங்கும் நிறுவனத்திற்குச் சாதனத்தின் இணைய முகவரி தெரியவரும். இந்த இணையதளத்திலிருந்து செயலியைப் பதிவிறக்கும்போதும் அப்படியே. அந்த நிறுவனத்தின் முகவரிப் பெயர் பதிவிறக்கப் பொத்தானின் அருகில் உள்ளது.',
+          'சாதனத்தில் இணையம் இருந்தால், புதிய பதிப்பு உள்ளதா என்று செயலி இந்த இணையதளத்தில் பார்க்கும். இணையதளத்திற்கு வரும் எல்லா வருகைகளையும் போல, சாதனத்தின் இணைய முகவரியை எங்கள் ஹோஸ்டிங் நிறுவனம் பதிவு செய்யும். இங்கிருந்து செயலியைப் பதிவிறக்கும்போதும் அப்படியே. 1.4 வரையிலான பதிப்புகள் மட்டும் வேறொரு கோப்புச் சேவையின் பக்கத்தில் பார்க்கும்; அப்போது அந்த நிறுவனத்திற்கு அந்த முகவரி தெரியவரும்.',
         ],
       },
       {

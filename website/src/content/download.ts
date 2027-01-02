@@ -14,6 +14,8 @@ interface DownloadText {
     newest: string;
     file: string;
     from: string;
+    /** In front of the short address (contracts/app.json), which a remote can type. */
+    short: string;
     /** The size changes with each build, so only the kind of file is named. */
     kind: string;
     ask: string;
@@ -74,6 +76,7 @@ export const download: Local<DownloadText> = {
       newest: 'The button always gives you the newest version.',
       file: 'File',
       from: 'Downloaded from',
+      short: 'To type on a TV',
       kind: 'Android package (APK)',
       ask: 'Request the app',
       askText:
@@ -144,7 +147,7 @@ export const download: Local<DownloadText> = {
       tv: {
         title: 'On the TV',
         steps: [
-          'Open this page on the TV. If it has no browser, install one, or a file downloader, from the TV’s own app store first. Press the download button with the remote.',
+          'In the browser of the TV, type the address movenwow.com/app. The download starts at once. If the TV has no browser, install one, or a file downloader, from its own app store first.',
           'When Android asks, allow this browser or downloader to install unknown apps. The switch is in the TV’s settings, among the apps or under security.',
           'Choose Install, then Open.',
         ],
@@ -226,6 +229,7 @@ export const download: Local<DownloadText> = {
       newest: 'இந்தப் பொத்தான் எப்போதும் புதிய பதிப்பையே தரும்.',
       file: 'கோப்பு',
       from: 'பதிவிறக்கும் தளம்',
+      short: 'டிவியில் தட்டச்சு செய்ய',
       kind: 'Android தொகுப்பு (APK)',
       ask: 'செயலியைக் கேட்டுப் பெற',
       askText:
@@ -293,7 +297,7 @@ export const download: Local<DownloadText> = {
       tv: {
         title: 'டிவியில்',
         steps: [
-          'டிவியில் இந்தப் பக்கத்தைத் திறந்து, ரிமோட் மூலம் பதிவிறக்கப் பொத்தானை அழுத்துங்கள். உலாவி இல்லை என்றால், முதலில் டிவியின் செயலிக் கடையிலிருந்து ஓர் உலாவியையோ கோப்புப் பதிவிறக்கியையோ நிறுவுங்கள்.',
+          'டிவியின் உலாவியில் movenwow.com/app என்ற முகவரியைத் தட்டச்சு செய்யுங்கள்; பதிவிறக்கம் உடனே தொடங்கும். உலாவி இல்லை என்றால், முதலில் டிவியின் செயலிக் கடையிலிருந்து ஓர் உலாவியையோ கோப்புப் பதிவிறக்கியையோ நிறுவுங்கள்.',
           'Android கேட்கும்போது, அந்த உலாவிக்கு அல்லது பதிவிறக்கிக்கு, அறியாத செயலிகளை நிறுவ அனுமதி தாருங்கள். டிவி அமைப்புகளில் செயலிகள் அல்லது பாதுகாப்பு என்ற பகுதியில் இது உள்ளது.',
           'Install, பின்னர் Open தேர்ந்தெடுங்கள்.',
         ],

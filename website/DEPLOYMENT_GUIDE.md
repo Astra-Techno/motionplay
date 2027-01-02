@@ -31,8 +31,9 @@ Follow [`server/README.md`](server/README.md), part 2: database, private folder 
 - `/find.php`, `/.htaccess` and `/site-private/config.php` must **not** open.
 - `/api/settings` answers with JSON, `/nothing/` shows the "not here" page.
 - An enquiry from a phone shows in the dashboard with the same reference.
-- `/api/app` answers with the newest build, and `/download/` shows its version, such as 1.4. `null` for all three means that the
-  hosting does not let PHP open GitHub: ask its support to allow outgoing https; the button works meanwhile.
+- `/api/app` answers with the newest build, and `/download/` shows its version, such as 1.4. `null` for all three means that
+  `movenwow.apk` and `movenwow-version.txt` are not both in the public folder: run "Deploy website" or the app's build again.
+- `movenwow.com/app` downloads the app, without showing another address on the way.
 - A live demonstration starts the camera (only over https).
 - `robots.txt` names the site map, and `sitemap.xml` holds the right domain.
 
@@ -73,6 +74,10 @@ Good to know:
 
 - `config.php` belongs into the private folder, here `public_html/movenwow/site-private/`. The script writes
   `site-private-is-here.php` into the public folder, so that the website finds it.
+- **The app** comes along: each main build of the app puts `movenwow.apk` and `movenwow-version.txt` there
+  (`.github/workflows/android.yml`), always under the same names, so old ones do not pile up. When the hosting has no app
+  yet, "Deploy website" puts up the newest one. The website never fetches anything from GitHub itself, so this also works
+  when the repository is private.
 - It deletes nothing on the hosting. A page that was taken out of the website has to be deleted there by hand.
 - A step of the tables still waits for the button in the dashboard. Export the database before you press it.
 - It builds with `site.config.ts`. Settings changed in the dashboard reach titles and link previews only when they

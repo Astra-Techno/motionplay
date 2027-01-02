@@ -21,44 +21,27 @@ foreach ([
     same(null, AppVersion::parse($file), "not a version: $what");
 }
 
-$file = "$folder/files/about.txt";
-mkdir(dirname($file));
-file_put_contents($file, $text());
-$port = $free();
-$there = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", '-t', dirname($file)], [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes);
-for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) {
-    usleep(100_000);
-}
-$write(['app_about' => "http://127.0.0.1:$port/about.txt"] + $config);
-$older = static function (array $by): void {
-    Settings::forget();
-    $kept = Settings::get('appVersion');
-    foreach ($by as $name => $seconds) {
-        $kept[$name] = time() - $seconds;
-    }
-    Settings::save('appVersion', $kept);
-};
+// The public folder as the build of the app leaves it: the app, and the text about it.
+$there = "$folder/files";
+mkdir($there);
+$app = "$there/movenwow.apk";
+$about = "$there/movenwow-version.txt";
+$write(['app_folder' => $there] + $config);
+$none = ['build' => null, 'size' => null, 'version' => null];
 $ask = static fn(): array => $new()->get('/api/app')->answer();
-same($full, $ask(), 'the first visitor gets it');
-file_put_contents($file, $text(['build' => '1798741907', 'version' => '1.5']));
-same('1.4', $ask()['version'], 'the same for ten minutes');
-$older(['read' => 601, 'tried' => 601]);
-same(array_replace($full, ['build' => 1798741907, 'version' => '1.5']), $ask(), 'then a new build shows by itself');
-unlink($file);
-$older(['read' => 601, 'tried' => 601]);
-same(1798741907, $ask()['build'], 'not to be read for a moment: the last one stands');
-$older(['read' => 3601]);
-same(['build' => null, 'size' => null, 'version' => null], $ask(), 'not for an hour: no number at all');
-file_put_contents($file, $text());
-same(null, $ask()['build'], 'and no second try within a minute');
-$older(['tried' => 61]);
-same(1798738307, $ask()['build'], 'back again');
-file_put_contents($file, str_repeat('x', 5000) . "\n" . $text());
-$older(['read' => 3601, 'tried' => 601]);
-same(null, $ask()['build'], 'a far too long file is not read');
+same($none, $ask(), 'before the first app is there: no number');
+file_put_contents($app, str_repeat('a', 47473));
+same($none, $ask(), 'an app without its text: no number');
+file_put_contents($about, $text(['size' => '47473']));
+same(array_replace($full, ['size' => 47473]), $ask(), 'the newest app');
+file_put_contents($app, str_repeat('b', 48001));
+same($none, $ask(), 'a newer app whose text is still on its way: no wrong number');
+file_put_contents($about, $text(['build' => '1798741907', 'size' => '48001', 'version' => '1.5']));
+same(['build' => 1798741907, 'size' => 48001, 'version' => '1.5'], $ask(), 'the new build shows at once');
+file_put_contents($about, str_repeat('x', 5000) . "\n" . $text(['size' => '48001']));
+same($none, $ask(), 'a far too long text is not read');
 same([405, 'GET'], [($x = $new()->ask('POST', '/api/app', ''))->status, $x->head['allow'] ?? ''], 'only to be read');
-ok(!str_contains($new()->get('/api/settings')->body, 'appVersion'), 'not among the public settings');
-proc_terminate($there);
-unlink($file);
-rmdir(dirname($file));
+unlink($app);
+unlink($about);
+rmdir($there);
 $write($config);
