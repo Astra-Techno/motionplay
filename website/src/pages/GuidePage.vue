@@ -118,9 +118,6 @@ const site = (url: string) => new URL(url).hostname.replace(/^www\./, '');
                 v-else-if="'table' in b"
                 class="table"
                 :class="{ wide: b.table.head.length > 3 }"
-                role="region"
-                tabindex="0"
-                :aria-label="say(b.table.caption)"
               >
                 <table>
                   <caption>
@@ -360,17 +357,14 @@ nav li a:hover {
   background: var(--paper);
 }
 .table {
+  container-type: inline-size;
   margin-block: 26px !important;
-  overflow-x: auto;
 }
 table {
   width: 100%;
   border-collapse: collapse;
   font-size: 16px;
   line-height: 1.45;
-}
-.wide table {
-  min-width: 720px;
 }
 caption {
   padding-bottom: 12px;
@@ -379,6 +373,7 @@ caption {
 }
 th,
 td {
+  overflow-wrap: anywhere;
   padding: 12px 14px 12px 0;
   border-top: 1px solid var(--line);
   text-align: left;
@@ -435,11 +430,8 @@ h2.on {
   font-size: 16px;
   line-height: 1.45;
 }
-/* On a phone every row is a small list with the name of each column before its words. */
-@media (max-width: 760px) {
-  .wide table {
-    min-width: 0;
-  }
+/* Where the columns would be too narrow every row is a small list, with the name of each column before its words. */
+@container (max-width: 520px) {
   table,
   tbody,
   tr,
@@ -467,6 +459,40 @@ h2.on {
     font: 600 18px/1.4 var(--head);
   }
   td::before {
+    display: block;
+    color: var(--mute);
+    font-size: 15px;
+    content: attr(data-head);
+  }
+}
+@container (max-width: 700px) {
+  .wide table,
+  .wide tbody,
+  .wide tr,
+  .wide tbody th,
+  .wide td,
+  .wide caption {
+    display: block;
+  }
+  .wide thead {
+    display: none;
+  }
+  .wide tbody tr {
+    padding-block: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .wide tbody tr:last-child {
+    border-bottom: 1px solid var(--line);
+  }
+  .wide tbody tr > *,
+  .wide tbody tr:last-child > * {
+    padding: 4px 0;
+    border: 0;
+  }
+  .wide tbody th {
+    font: 600 18px/1.4 var(--head);
+  }
+  .wide td::before {
     display: block;
     color: var(--mute);
     font-size: 15px;
