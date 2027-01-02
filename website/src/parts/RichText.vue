@@ -44,15 +44,14 @@ const pieces = computed(() =>
   padding: 0;
   font: inherit;
 }
-/* Small, and yet wide enough for a finger. */
+/* Small, and yet wide enough for a finger: the room around it lies over its neighbours. In the line, so that it
+   stays with its word and the full stop with it. */
 sup {
   line-height: 0;
 }
 sup a {
-  display: inline-block;
-  min-width: 24px;
-  padding: 12px 4px;
-  margin-block: -12px;
+  padding: 12px 10px;
+  margin-inline: -8px;
   font-size: 0.72em;
   line-height: 1;
 }
