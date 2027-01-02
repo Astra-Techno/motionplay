@@ -71,6 +71,7 @@ h3 {
   gap: 0.7em;
 }
 .cards > .offer {
+  grid-template-columns: 21% 1fr;
   flex: 1 1 0;
 }
 .more {

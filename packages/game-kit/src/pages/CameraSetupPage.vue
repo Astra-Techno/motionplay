@@ -651,6 +651,10 @@ onBeforeUnmount(() => {
   height: auto;
   image-rendering: pixelated;
 }
+.url,
+.url code {
+  font-size: max(0.85rem, 2.6vmin);
+}
 .url code {
   word-break: break-all;
 }
