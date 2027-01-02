@@ -29,6 +29,8 @@ export type StoreProblem =
   | 'full'
   /** The stored file, or this value in it, can't be read. */
   | 'broken'
+  /** An older app does not know this question. */
+  | 'unknown'
   | 'failed';
 
 export class NativeStoreError extends Error {
@@ -68,6 +70,13 @@ export interface NativeStore {
   list(ns: string, options?: { prefix?: string; after?: string }): Promise<StoredList>;
   /** Adds to a log and says which number the entry got. */
   append(ns: string, kind: string, value: unknown): Promise<{ n: number; at: number }>;
+  /**
+   * Presses the oldest entries of a log together, one piece of them, at most up to number `upTo`.
+   * They are listed as before. Answers how many; 0: none are left, or an older app that can't.
+   */
+  pack(ns: string, upTo: number): Promise<number>;
+  /** Bytes used and allowed; null from an older app. */
+  room(): Promise<{ readonly used: number; readonly most: number } | null>;
 }
 
 export interface NativeStoreOptions {
@@ -89,6 +98,7 @@ const PROBLEMS: readonly StoreProblem[] = [
   'too_big',
   'full',
   'broken',
+  'unknown',
 ];
 
 /** One per page, like the link: two would use the same numbers for their questions. */
@@ -167,6 +177,11 @@ export function createNativeStore(
     }
   }
 
+  const older = (error: unknown): undefined => {
+    if (error instanceof NativeStoreError && error.code === 'unknown') return undefined;
+    throw error;
+  };
+
   return {
     available,
     async get(ns, key) {
@@ -198,6 +213,16 @@ export function createNativeStore(
       const json = await ask('append', ns, { key: kind, value: text(value, `append ${ns}`) });
       const { n, at } = parse(json ?? '', `append ${ns}`) as { n: number; at: number };
       return { n, at };
+    },
+    async pack(ns, upTo) {
+      const json = await ask('pack', ns, { key: String(upTo) }).catch(older);
+      return json === undefined ? 0 : Number(json);
+    },
+    async room() {
+      const json = await ask('room', 'native', {}).catch(older);
+      return json === undefined
+        ? null
+        : (parse(json, 'room') as { readonly used: number; readonly most: number });
     },
   };
 }

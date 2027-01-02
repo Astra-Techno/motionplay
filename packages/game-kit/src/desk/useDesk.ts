@@ -1,7 +1,17 @@
 /** What every part of the desk needs: who is signed in, the time, and orders with their answer. */
-import { computed, inject, onBeforeUnmount, provide, ref, type InjectionKey } from 'vue';
+import {
+  computed,
+  inject,
+  onBeforeUnmount,
+  provide,
+  ref,
+  watch,
+  type InjectionKey,
+  type Ref,
+} from 'vue';
 import { desk } from '../venue/controller';
 import { access } from '../venue/lock';
+import type { Span } from '../venue/numbers';
 import type { DeskCommand } from '../venue/types';
 import { PROBLEMS, w } from './words';
 
@@ -56,6 +66,28 @@ function make() {
         };
     },
   };
+}
+/** Old days stay on the disk until a page looks at them. True while they are being read. */
+export function useDays({ desk, say }: DeskTools, span: () => Span): Readonly<Ref<boolean>> {
+  const reading = ref(false);
+  let turn = 0;
+  watch(
+    () => [span().from, span().to] as const,
+    async ([from, to]) => {
+      const mine = ++turn;
+      reading.value = true;
+      try {
+        await desk.reach({ from, to });
+      } catch (error) {
+        console.error('[desk] old days', error);
+        say(w('The record could not be read.'), true);
+      } finally {
+        if (mine === turn) reading.value = false;
+      }
+    },
+    { immediate: true },
+  );
+  return reading;
 }
 export type DeskTools = ReturnType<typeof make>;
 const KEY: InjectionKey<DeskTools> = Symbol('desk');

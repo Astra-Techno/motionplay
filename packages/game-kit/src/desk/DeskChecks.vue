@@ -45,6 +45,14 @@ const STORAGE = {
     'In this browser’s database. Clearing the browser’s data deletes it: save a copy often.',
   memory: 'NOWHERE. This browser keeps nothing; everything is lost when the page closes.',
 } as const;
+const roomLeft = computed(() => {
+  const r = desk.room.value;
+  if (!r) return w('not known');
+  return w('{n} % used of {most} MB', {
+    n: Math.round((100 * r.used) / r.most),
+    most: Math.round(r.most / 1048576),
+  });
+});
 const whole = ref('');
 async function check(): Promise<void> {
   whole.value = w('Looking…');
@@ -72,12 +80,12 @@ async function keep(file: string, content: string, mime: string): Promise<void> 
     );
 }
 const TABLES = { sessions: sessionsCsv, payments: chargesCsv, rounds: roundsCsv } as const;
-const table = (kind: keyof typeof TABLES) =>
-  keep(
-    `${kind}-${label()}.csv`,
-    TABLES[kind](state.value, spanOf(period.value), name),
-    'text/csv;charset=utf-8',
-  );
+async function table(kind: keyof typeof TABLES): Promise<void> {
+  const span = spanOf(period.value);
+  const file = `${kind}-${label()}.csv`;
+  await desk.reach(span);
+  await keep(file, TABLES[kind](state.value, span, name), 'text/csv;charset=utf-8');
+}
 async function copy(): Promise<void> {
   const { from, to } = spanOf(period.value);
   const file = await exportDays(desk, from, to);
@@ -117,6 +125,10 @@ const live = (): void => {
       <div>
         <dt>{{ w('The desk’s record') }}</dt>
         <dd>{{ desk.storage() ? w(STORAGE[desk.storage()!]) : w('can’t be read') }}</dd>
+      </div>
+      <div>
+        <dt>{{ w('Room for the record') }}</dt>
+        <dd data-testid="checks-room">{{ roomLeft }}</dd>
       </div>
       <div>
         <dt>{{ w('App') }}</dt>

@@ -7,10 +7,11 @@ import type { Charge } from '../venue/types';
 import DeskCharge from './DeskCharge.vue';
 import { spanOf, type Period } from './period';
 import PeriodPick from './PeriodPick.vue';
-import { useDesk } from './useDesk';
+import { useDays, useDesk } from './useDesk';
 import { dateOf, METHOD_NAMES, rupees, timeOf, w } from './words';
 
-const { state, settings, now, seesMoney, access } = useDesk();
+const tools = useDesk();
+const { state, settings, now, seesMoney, access } = tools;
 const period = ref<Period>({ kind: 'day', at: now.value });
 const sum = computed(() => takings(state.value, spanOf(period.value)));
 const waiting = computed(() =>
@@ -18,6 +19,10 @@ const waiting = computed(() =>
 );
 const search = ref('');
 const many = ref(30);
+// A search looks everywhere, so it needs all there is.
+const reading = useDays(tools, () =>
+  search.value.trim() ? { from: 0, to: Date.now() + 86_400_000 } : spanOf(period.value),
+);
 const aliasOf = (c: Charge): string => state.value.sessions.get(c.sessionId)?.alias ?? '';
 const found = computed(() => {
   const all = [...state.value.charges.values()].filter((c) => c.state !== 'waiting');
@@ -114,7 +119,10 @@ const stateOf = (c: Charge): string =>
         data-testid="money-search"
       />
     </div>
-    <p v-if="!found.length">{{ search ? w('Nothing found.') : w('No payments in this time.') }}</p>
+    <p v-if="reading" role="status">{{ w('Reading…') }}</p>
+    <p v-else-if="!found.length">
+      {{ search ? w('Nothing found.') : w('No payments in this time.') }}
+    </p>
     <ul class="rows">
       <li v-for="c in found.slice(0, many)" :key="c.id" data-testid="money-row">
         <span class="grow">

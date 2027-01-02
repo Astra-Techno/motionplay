@@ -10,23 +10,31 @@ import { ref, shallowRef, type Ref } from 'vue';
 import { exportDiagnostics, type DiagnosticsExport } from '../diag/collector';
 import { dayOf } from '../exhibition/tally';
 import { createStore, type LocalStore, type Store } from '../store/local';
-import { bestBackend, isEntry, memoryBackend, type DeskBackend, type DeskEntry } from './backend';
+import {
+  bestBackend,
+  filling,
+  isEntry,
+  memoryBackend,
+  type DeskBackend,
+  type DeskEntry,
+  type DeskRoom,
+} from './backend';
 import { apply, emptyLedger, type Ledger } from './ledger';
 import {
   forgetCode,
   forgetNames,
   keepNames,
   loadNames,
+  Names,
   renameAll,
   withName,
   withoutName,
   type NameBits,
-  type Names,
 } from './names';
 import { decide } from './rules';
 import { Seqs } from './seqs';
 import { defaultStudio, sellable, STUDIO_KEY, studioSchema, type StudioSettings } from './settings';
-import { loadSnapshot, saveSnapshot, touchedDays } from './snapshot';
+import { dropSnapshot, loadDays, loadSnapshot, saveSnapshot, touchedDays } from './snapshot';
 import { studioStore } from './store';
 import type {
   CommandAnswer,
@@ -84,6 +92,11 @@ export interface DeskController {
   onChange(cb: (what: DeskChange, command?: DeskCommand) => void): () => void;
   /** Everything noted so far is written, or has failed. */
   settled(): Promise<void>;
+  /**
+   * Older days are left on the disk until somebody looks at them. After this, those of the span
+   * are in the state. Nothing to do for the last weeks: they are always there.
+   */
+  reach(span: { readonly from: number; readonly to: number }): Promise<void>;
   /** The trail of one day (yyyy-mm-dd), of every station known here, oldest first. */
   trail(day: string): Promise<readonly DeskEvent[]>;
   /** The entries of the log with an event in this time, without names. */
@@ -98,6 +111,8 @@ export interface DeskController {
   /** Small values beside the log, such as the PINs. */
   readonly keep: Pick<DeskBackend, 'get' | 'put' | 'del'>;
   readonly storage: () => DeskBackend['kind'] | null;
+  /** How full the place is where all of this is kept; null where nobody can say. */
+  readonly room: Readonly<Ref<DeskRoom | null>>;
 }
 
 /** What BroadcastChannel gives; a test passes its own. */
@@ -118,6 +133,8 @@ export interface DeskOptions {
   readonly diagnostics?: () => DiagnosticsExport | null;
   /** How long after a failed write the notes are tried again, ms. */
   readonly retryMs?: number;
+  /** How long between two pieces of closing old months, ms. */
+  readonly tidyMs?: number;
 }
 
 const COMMANDS_KEPT = 400;
@@ -125,6 +142,16 @@ const SNAPSHOT_AFTER = 300;
 const LIVE_MS = 5000;
 /** A session nobody touched for so long was cut off by a power cut or a closing time. */
 export const LOST_MS = 12 * 3600_000;
+/** The first day of last month: from here on everything is in the state from the start. */
+export function recentDay(now: number): string {
+  const d = new Date(now);
+  return dayOf(new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime());
+}
+/** One window of this browser at a time; where the browser can't say, there is only one. */
+async function alone<T>(name: string, work: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks as LockManager | undefined;
+  return locks ? await locks.request(name, work) : work();
+}
 const PROGRESS = 'progress';
 const SETTINGS = 'settings';
 const NO_LIVE: StationLive = {
@@ -170,7 +197,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
   let ledger: Ledger = emptyLedger(settings.stationId);
   const state = shallowRef<DeskState>(ledger);
   const trouble = ref<DeskTrouble>('');
-  let names: Names = new Map();
+  let names = new Names();
   let seqs = new Seqs();
   let commands: string[] = [];
   let known = new Set<string>();
@@ -184,9 +211,13 @@ export function createDesk(options: DeskOptions = {}): DeskController {
   /** The last entry of the log that is in the state. */
   let n = 0;
   let snapshotAt = 0;
-  let parts: Readonly<Record<string, readonly string[]>> = {};
   const dirty = new Set<string>();
+  /** Older days that are on the disk but not in the state. */
+  let unread = new Set<string>();
+  /** An older day could not be read, so a new snapshot would leave something out: none is made. */
+  let patchy = false;
   let licence: StationView['licence'] = { state: 'off', until: null };
+  const room = ref<DeskRoom | null>(null);
   const livePart = shallowRef<{ now: StationLive; at: number }>({ now: NO_LIVE, at: 0 });
   const listeners = new Set<(what: DeskChange, command?: DeskCommand) => void>();
   /** Notes that are not on the disk yet, in order. */
@@ -202,7 +233,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
       }
     }
   };
-  const show = (): void => void (state.value = { ...ledger });
+  const show = (): void => void (state.value = { ...ledger, firstVisits: names.firstVisits });
   const byOf = (who: Who | null | undefined): string =>
     who ? `${who.role}:${who.name}` : 'system';
   const eventOf = (body: DeskEventBody, by: string, at = now()): DeskEvent => ({
@@ -228,7 +259,10 @@ export function createDesk(options: DeskOptions = {}): DeskController {
 
   /** One event into the state. Answers what it changed. */
   function takeEvent(event: DeskEvent): DeskChange | null {
-    for (const d of touchedDays(ledger, event)) dirty.add(d);
+    for (const d of touchedDays(ledger, event)) {
+      dirty.add(d);
+      patchy ||= unread.has(d); // it could not be read when it was needed
+    }
     apply(ledger, withName(event, names, aliasOf(event)));
     recent.add(event.id);
     if (recent.size > 2000) recent.delete(recent.values().next().value!);
@@ -266,6 +300,53 @@ export function createDesk(options: DeskOptions = {}): DeskController {
     for (const what of changes) tell(what);
   }
 
+  /** These older days into the state. The log is read on first where the snapshot is newer. */
+  async function readDays(wanted: readonly string[]): Promise<void> {
+    const find = wanted.filter((d) => unread.has(d));
+    if (!find.length) return;
+    try {
+      for (let tries = 0; !(await loadDays(backend, ledger, find, n, unread)); tries++) {
+        if (tries > 3) throw new Error('the snapshot is always newer');
+        await catchUp();
+      }
+    } catch (error) {
+      // The log has it all: without this snapshot the next start reads everything from there.
+      patchy = true;
+      await dropSnapshot(backend).catch(() => undefined);
+      throw error;
+    }
+    renameAll(ledger, names);
+    show();
+  }
+  /**
+   * Whatever these events change has to be in the state before they are counted: a refund for a
+   * session of last spring, or another station's file with old days.
+   */
+  async function makeRoomFor(events: readonly DeskEvent[]): Promise<void> {
+    if (!unread.size) return;
+    const days = new Set<string>();
+    const made = new Set<string>();
+    for (const e of events) {
+      days.add(dayOf(e.at));
+      if (e.kind === 'session_created') made.add(e.session.id);
+      if (e.kind === 'charge_made') made.add(e.charge.id);
+    }
+    await readDays([...days]);
+    const known = (e: DeskEvent): boolean => {
+      const session = 'sessionId' in e ? e.sessionId : null;
+      const charge = 'chargeId' in e ? e.chargeId : null;
+      return (
+        (session === null || made.has(session) || ledger.sessions.has(session)) &&
+        (charge === null || made.has(charge) || ledger.charges.has(charge))
+      );
+    };
+    // Nobody knows its day: the newest first, a month at a time.
+    while (unread.size && !events.every(known)) {
+      const month = [...unread].sort().at(-1)!.slice(0, 7);
+      await readDays([...unread].filter((d) => d.startsWith(month)));
+    }
+  }
+
   /** What another window wrote meanwhile. */
   async function catchUp(): Promise<void> {
     const changes = new Set<DeskChange>();
@@ -276,8 +357,10 @@ export function createDesk(options: DeskOptions = {}): DeskController {
         names = await loadNames(backend);
         renamed = true;
       }
-      for (const { n: number, entry } of got.items)
+      for (const { n: number, entry } of got.items) {
+        if (unread.size && isEntry(entry)) await makeRoomFor(entry.events);
         for (const c of take(entry, number)) changes.add(c);
+      }
       more = got.more && got.items.length > 0;
     }
     changed(changes);
@@ -298,6 +381,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
       ...(command === undefined ? {} : { command }),
       events: plain,
     };
+    await makeRoomFor(plain);
     await keepNames(backend, events[0]!.at, found);
     unsure = true;
     const number = await backend.append(entry, n);
@@ -366,6 +450,9 @@ export function createDesk(options: DeskOptions = {}): DeskController {
     if (known.has(commandId)) return { ok: true };
     try {
       await flush();
+      // Money of a day that was not looked at yet: a refund from the operator's phone, say.
+      if ('chargeId' in command && !ledger.charges.has(command.chargeId))
+        await makeRoomFor([{ ...command, kind: 'charge_cancelled' } as unknown as DeskEvent]);
       for (let tries = 0; tries < 8; tries++) {
         const was = currentSession()?.id ?? null;
         const at = now();
@@ -412,6 +499,32 @@ export function createDesk(options: DeskOptions = {}): DeskController {
     show();
   }
 
+  // ---- The log's old months, and the room that is left
+  let packing: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Closes the months before the last one into packs, a small piece at a time and only while nobody
+   * plays. Everything that reads the log reads through them, so the trail, the files and the
+   * numbers stay as they were.
+   */
+  function tidyLog(): void {
+    clearTimeout(packing);
+    packing = setTimeout(
+      () =>
+        void inTurn(async () => {
+          room.value = (await backend.room?.()) ?? null;
+          if (!backend.pack || ledger.currentId !== null || snapshotAt === 0) return;
+          const keep = recentDay(now());
+          // The days overlap a little in the log: nothing of a day that stays is taken.
+          const before = Math.min(
+            snapshotAt,
+            ...Object.entries(days).map(([day, [first]]) => (day >= keep ? first - 1 : Infinity)),
+          );
+          if ((await backend.pack(before)) > 0) tidyLog();
+        }).catch((error: unknown) => console.warn('[desk] the old months', error)),
+      options.tidyMs ?? 3000,
+    );
+  }
+
   /** A session is over: how well the game ran, and now and then a new snapshot. */
   function afterSession(): void {
     const d = diagnostics();
@@ -424,20 +537,25 @@ export function createDesk(options: DeskOptions = {}): DeskController {
         latencyMs: d.session.latencyEstimateMs?.avg ?? null,
       });
     void inTurn(forgetOld).catch((error: unknown) => console.warn('[desk] names', error));
-    void inTurn(snapshotNow).catch((error: unknown) => console.warn('[desk] snapshot', error));
+    // The line above is a note that waits to be written, and a snapshot takes no notes in.
+    void inTurn(async () => {
+      await flush();
+      await snapshotNow();
+      tidyLog();
+    }).catch((error: unknown) => console.warn('[desk] snapshot', error));
   }
   async function snapshotNow(): Promise<void> {
-    if (!opened || n - snapshotAt < SNAPSHOT_AFTER || notes.length) return;
+    if (!opened || n - snapshotAt < SNAPSHOT_AFTER || notes.length || patchy) return;
     const changedDays = new Set(dirty);
     dirty.clear();
     try {
-      parts = await saveSnapshot(
-        backend,
-        { ledger, n, seqs: seqs.toJSON(), commands, days },
-        changedDays,
-        parts,
+      const now = { ledger, n, seqs: seqs.toJSON(), commands, days, unread };
+      // Another window may be at it too; then its snapshot does, and ours comes the next time.
+      const saved = await alone('motionplay.desk.snapshot', () =>
+        saveSnapshot(backend, now, changedDays),
       );
-      snapshotAt = n;
+      if (saved) snapshotAt = n;
+      else for (const d of changedDays) dirty.add(d);
     } catch (error) {
       for (const d of changedDays) dirty.add(d);
       throw error;
@@ -480,7 +598,9 @@ export function createDesk(options: DeskOptions = {}): DeskController {
       kept.save();
       await backend.put(SETTINGS, settings);
       names = await loadNames(backend);
-      const old = await loadSnapshot(backend, settings.stationId).catch(() => null);
+      const old = await loadSnapshot(backend, settings.stationId, recentDay(now())).catch(
+        () => null,
+      );
       ledger = old?.ledger ?? emptyLedger(settings.stationId);
       if (old) {
         n = snapshotAt = old.n;
@@ -488,7 +608,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
         commands = [...old.commands];
         known = new Set(commands);
         days = { ...old.days } as typeof days;
-        parts = old.parts;
+        unread = old.unread;
         renameAll(ledger, names);
       }
       await catchUp();
@@ -516,6 +636,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
       }
       await forgetOld();
       await snapshotNow().catch((error: unknown) => console.warn('[desk] snapshot', error));
+      tidyLog();
     } catch (error) {
       console.error('[desk] the log can not be read', error);
       trouble.value = 'broken';
@@ -574,7 +695,11 @@ export function createDesk(options: DeskOptions = {}): DeskController {
       packages: settings.packages.filter(sellable).map((p) => ({ ...p })),
       emergency: own.emergency,
       licence,
-      warnings: [...(trouble.value ? [`storage:${trouble.value}`] : []), ...l.warnings],
+      warnings: [
+        ...(trouble.value ? [`storage:${trouble.value}`] : []),
+        ...(filling(room.value) ? ['storage:filling'] : []),
+        ...l.warnings,
+      ],
     };
   }
   function session(): StudioSession | null {
@@ -649,6 +774,13 @@ export function createDesk(options: DeskOptions = {}): DeskController {
       await new Promise((done) => setTimeout(done, 0));
       await line;
     },
+    reach: async ({ from, to }) => {
+      await ready;
+      const [first, last] = [dayOf(from), dayOf(to - 1)];
+      const wanted = (): string[] => [...unread].filter((d) => d >= first && d <= last);
+      if (wanted().length) await inTurn(() => readDays(wanted()));
+    },
+    room,
     async trail(day) {
       await ready;
       const [y, m, d] = day.split('-').map(Number) as [number, number, number];
@@ -671,6 +803,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
         const changes = new Set<DeskChange>();
         for (const entry of entries) {
           if (seqs.has(entry.station, entry.seq)) continue;
+          await makeRoomFor(entry.events);
           let number = await backend.append(entry, n);
           while (number === 'behind') {
             await catchUp();
