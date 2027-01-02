@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Site;
 
 /**
- * Runs the open steps of the tables right after an upload (POST /api/tables, .github/workflows/deploy-website.yml).
+ * Runs the open steps of the tables right after an upload (POST /api/tables, called by the upload script).
  * Who may: whoever can write into the private folder. The upload puts the SHA-256 of a random key into the file
  * deploy-key there, then sends the key itself. It works once, for a quarter of an hour.
  */
