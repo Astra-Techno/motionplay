@@ -29,9 +29,12 @@ import {
   type QualityTier,
 } from './quality';
 import { SparePower } from './spare';
+import { HIGH, looksStrong, Ultra, ULTRA, type PictureTier, type UltraMode } from './ultra';
 import { optimiseScene } from './optimise';
 
 const CAMERA_DISTANCE = 12;
+/** Ultra was too much for this computer: the next game does not try it again and blink. */
+let ultraTooMuch = false;
 
 export type EngineKind = 'webgpu' | 'webgl2';
 
@@ -48,6 +51,13 @@ export interface StageOptions {
   shareWithTracker?: boolean;
   /** The game's own picture goes to the screen as it is: no post-processing on any tier. */
   ownPicture?: boolean;
+  /**
+   * The picture above the highest setting. Default 'never'. 'measured' is only tried on a computer
+   * that looks strong, never in a TV's browser or in the Android app.
+   */
+  ultra?: UltraMode;
+  /** Runs inside the Android app: a TV box, a tablet or a phone. */
+  inApp?: boolean;
   /** Reduce motion: no bloom pulsing, softer glow. */
   reducedMotion?: boolean;
 }
@@ -69,7 +79,7 @@ export interface Stage {
   getTier(): QualityTier;
   /** Tier, warm-up/loading state and the reason of the last tier change (HUD diagnostics). */
   getQualityInfo(): {
-    tier: QualityTier;
+    tier: PictureTier;
     warm: boolean;
     change: QualityChange | null;
     locked: boolean;
@@ -82,6 +92,8 @@ export interface Stage {
    * when pictures or body readings suffer. "Full detail" picked by hand has it from the start.
    */
   hasSparePower(): boolean;
+  /** True while the picture is above the highest setting (see `ultra.ts`): room for more sparks. */
+  isUltra(): boolean;
   /**
    * Whether this game wants the glow layer (default on). The TV tier keeps it
    * off either way. Use this rather than `glow.isEnabled`, which the kit owns.
@@ -171,7 +183,7 @@ export async function createStage(
   keyLight.intensity = 1.1;
   keyLight.shadowMinZ = 1;
   keyLight.shadowMaxZ = 40;
-  const shadows = new ShadowGenerator(1024, keyLight);
+  const shadows = new ShadowGenerator(HIGH.shadowMap, keyLight);
   shadows.useBlurExponentialShadowMap = true;
   shadows.blurKernel = 16;
   shadows.darkness = 0.55;
@@ -200,6 +212,19 @@ export async function createStage(
     locked: opts.lockTier ?? false,
   });
   const spare = new SparePower((opts.lockTier ?? false) && opts.initialTier === 'high');
+  const ultra = new Ultra(ultraHere());
+  function ultraHere(): UltraMode {
+    const wanted = opts.ultra ?? 'never';
+    if (wanted !== 'measured') return wanted;
+    const asked = engine as { getInfo?: () => { readonly renderer?: string } };
+    const chip = asked.getInfo?.().renderer ?? '';
+    const { hardwareConcurrency: cores, deviceMemory } = navigator as { deviceMemory?: number } & {
+      hardwareConcurrency: number;
+    };
+    const small = opts.inApp === true || /android|iphone|ipad/i.test(navigator.userAgent);
+    const computer = { engine: kind, chip, memory: deviceMemory ?? null, cores: cores || 0, small };
+    return !ultraTooMuch && looksStrong(computer) ? 'measured' : 'never';
+  }
   let trackingHz: number | null = null;
   const frameCallbacks = new Set<(dtMs: number) => void>();
   let frames = 0;
@@ -212,9 +237,15 @@ export async function createStage(
   let changed: 'quality' | 'size' | null = null;
 
   function baseScaling(): number {
-    const native = 1 / Math.min(window.devicePixelRatio || 1, 2);
+    const size = canvas.clientWidth * canvas.clientHeight;
+    const own = window.devicePixelRatio || 1;
+    if (ultra.on) {
+      const most = opts.shareWithTracker ? ULTRA.maxPixels.tracking : ULTRA.maxPixels.free;
+      return Math.max(1 / Math.min(own, 3), Math.sqrt(size / most));
+    }
+    const native = 1 / Math.min(own, 2);
     return opts.shareWithTracker
-      ? Math.max(native, Math.sqrt((canvas.clientWidth * canvas.clientHeight) / (1600 * 900)))
+      ? Math.max(native, Math.sqrt(size / HIGH.maxPixels.tracking))
       : native;
   }
 
@@ -233,7 +264,10 @@ export async function createStage(
       pipeline.bloomEnabled =
         (!opts.shareWithTracker || spare.on) && s.bloom && engine.getRenderWidth() > 640;
       pipeline.fxaaEnabled = s.fxaa;
+      pipeline.samples = ultra.on ? ULTRA.samples : HIGH.samples;
     }
+    const map = ultra.on ? ULTRA.shadowMap : HIGH.shadowMap;
+    if (shadows.mapSize !== map) shadows.mapSize = map;
     glow.isEnabled = glowWanted && s.glow;
     shadows.getShadowMap()!.refreshRate = s.shadows ? 1 : 0;
     keyLight.shadowEnabled = s.shadows;
@@ -264,6 +298,15 @@ export async function createStage(
     frames++;
     const dt = engine.getDeltaTime();
     if (dt > 0) fps += (1000 / dt - fps) * 0.05;
+    const settled = spare.on && !spare.settling && quality.getTier() === 'high';
+    if (quality.isWarm() && ultra.push(dt, settled, trackingHz)) {
+      if (ultra.gaveUp) ultraTooMuch = true;
+      // The slow pictures were Ultra's doing, not the setting's.
+      quality.setLoading(true);
+      quality.setLoading(false);
+      changed ??= 'quality';
+    }
+    if (ultra.on && quality.isWarm()) return; // it looks oftener than the others, and goes before they drop anything
     const had = spare.on;
     if (quality.isWarm() && spare.push(dt, quality.getTier(), trackingHz)) {
       // The slow pictures were the extras' doing, not the setting's.
@@ -302,13 +345,14 @@ export async function createStage(
     getFps: () => fps,
     getTier: () => quality.getTier(),
     getQualityInfo: () => ({
-      tier: quality.getTier(),
+      tier: ultra.on ? 'ultra' : quality.getTier(),
       warm: quality.isWarm(),
       change: quality.getLastChange(),
       locked: quality.isLocked(),
     }),
     isLowDetail: () => isLowDetail(quality.getTier()),
     hasSparePower: () => spare.on,
+    isUltra: () => ultra.on,
     useGlow(on): void {
       glowWanted = on;
       glow.isEnabled = on && quality.getSettings().glow;
@@ -338,6 +382,8 @@ export async function createStage(
     giveWay(maxFps): void {
       if (engine.maxFPS !== maxFps) engine.maxFPS = maxFps;
       spare.stop();
+      if (ultra.on) changed ??= 'quality';
+      ultra.stop();
       if (quality.settle()) changed ??= 'quality';
     },
     usePerspective(): void {

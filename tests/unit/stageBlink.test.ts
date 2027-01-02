@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const log: string[] = [];
 let draw: () => void = () => undefined;
 let frameMs = 16;
+let pipeline: { samples?: number } | null = null;
 
 vi.mock('@babylonjs/core/Engines/engine', async () => {
   const { NullEngine } = await import('@babylonjs/core/Engines/nullEngine');
@@ -25,6 +26,9 @@ vi.mock('@babylonjs/core/Engines/engine', async () => {
 vi.mock('@babylonjs/core/Layers/glowLayer', () => ({ GlowLayer: class {} }));
 vi.mock('@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline', () => ({
   DefaultRenderingPipeline: class {
+    constructor() {
+      pipeline = this as never;
+    }
     dispose(): void {}
   },
 }));
@@ -63,6 +67,33 @@ describe('the picture never blinks when the setting changes', () => {
     }
     expect(s.getTier()).toBe('lite');
     expect(log.filter((x) => x === 'size')).toHaveLength(3);
+    s.dispose();
+  });
+
+  it('Ultra draws finer, and what was there before comes back when it is too much', async () => {
+    const canvas = document.createElement('canvas');
+    Object.defineProperties(canvas, {
+      clientWidth: { value: 2560 },
+      clientHeight: { value: 1440 },
+    });
+    const s = await createStage(canvas, {
+      ...{ forceWebGL: true, initialTier: 'high', lockTier: true },
+      ...{ shareWithTracker: true, ultra: 'picked' },
+    });
+    const shadows = s.shadows as unknown as { mapSize: number };
+    expect(s.getQualityInfo().tier).toBe('ultra');
+    expect(s.getTier()).toBe('high'); // the games' own tables go on
+    expect(pipeline?.samples).toBe(4);
+    expect(shadows.mapSize).toBe(2048);
+    expect(s.engine.getHardwareScalingLevel()).toBe(1);
+    frameMs = 50;
+    for (let i = 0; i < 400; i++) draw();
+    expect(s.isUltra()).toBe(false);
+    expect(s.getQualityInfo().tier).toBe('high');
+    expect(s.hasSparePower()).toBe(true);
+    expect(pipeline?.samples).toBe(1);
+    expect(shadows.mapSize).toBe(1024);
+    expect(s.engine.getHardwareScalingLevel()).toBeCloseTo(1.6);
     s.dispose();
   });
 

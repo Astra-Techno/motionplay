@@ -1474,6 +1474,8 @@ onMounted(async () => {
       initialTier: graphics.initialTier,
       lockTier: graphics.locked,
       antialias: graphics.antialias,
+      ultra: graphics.ultra,
+      inApp: getNativeLink() !== null,
       shareWithTracker: entry.positionSteering === true && !keyboard,
       forceWebGL: route.query['renderer'] === 'webgl' || entry.ownPicture === true,
       ownPicture: entry.ownPicture === true,
