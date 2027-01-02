@@ -15,6 +15,7 @@ import {
   type TrackRoute,
 } from './session';
 import { SignalingClient } from './signaling';
+import { TV_BUILD, isTvBrowser } from '../stage/tvPlatform';
 
 export interface ActiveConnection {
   readonly pairing: HostPairing;
@@ -131,11 +132,15 @@ export async function resolvePairingOrigin(
 }
 
 function build(): ActiveConnection {
+  // On a TV (webOS/Tizen/Android TV browser, or the TV build) the phone is
+  // the camera and tracks itself: landmarks/moves only, no video link.
+  const onTv = TV_BUILD || isTvBrowser(navigator.userAgent);
   const pairing = createHostPairing({
     signalingFactory: () => new SignalingClient(),
     peerFactory: createHostPeer,
     resolveOrigin: () => resolvePairingOrigin(location.origin),
     trackTask: DEFAULT_PHONE_TRACK_TASK,
+    movesOnly: onTv,
   });
   let provider: RemoteVideoFrameProvider | null = null;
   let providerStream: MediaStream | null = null;

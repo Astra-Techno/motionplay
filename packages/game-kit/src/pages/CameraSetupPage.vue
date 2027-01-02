@@ -22,6 +22,8 @@ import {
   type ActiveConnection,
 } from '../transport/activeConnection';
 import type { HostPairingSnapshot } from '../transport/session';
+import { pairingStatusWords } from '../transport/pairingWords';
+import { useTvRemoteKeys } from '../composables/useTvRemoteKeys';
 import { diagLog } from '../diag/remoteLog';
 import { isNativeApp } from '../input/nativeApp';
 import { useAppInfo } from '../game/registry';
@@ -110,24 +112,17 @@ const statusKind = computed<'waiting' | 'connected' | 'camera-on' | 'failed' | '
       return 'failed';
   }
 });
+const pairingLanguage = navigator.language.startsWith('ta') ? 'ta' : 'en';
+useTvRemoteKeys();
 const statusText = computed(() => {
-  switch (statusKind.value) {
-    case 'starting':
-      return snap.value?.slowStart
-        ? 'Still connecting. A server that was asleep can take up to a minute to start…'
-        : 'Connecting to the pairing server…';
-    case 'waiting':
-      if (showLocalHelp.value) return 'Your phone can’t open localhost';
-      return state.value === 'phone_left'
-        ? 'Phone disconnected. Scan the code again to reconnect.'
-        : 'Waiting for your phone';
-    case 'connected':
-      return 'Phone connected';
-    case 'camera-on':
-      return phoneTracks.value ? 'Your phone is tracking your moves' : 'Phone camera is on';
-    default:
-      return snap.value?.failure?.message ?? 'Pairing failed.';
-  }
+  if (statusKind.value === 'waiting' && showLocalHelp.value)
+    return 'Your phone can’t open localhost';
+  if (statusKind.value === 'failed')
+    return snap.value?.failure?.message ?? pairingStatusWords('failed', pairingLanguage);
+  return pairingStatusWords(state.value, pairingLanguage, {
+    phoneTracks: phoneTracks.value,
+    slowStart: snap.value?.slowStart,
+  });
 });
 
 function detachProvider(): void {

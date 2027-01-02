@@ -5,7 +5,10 @@
  * plus phone_left / failed / closed. Holding the room token (QR / URL fragment
  * only) is the authorization, so join requests are approved at once and a phone
  * that dropped can rejoin the same room without anyone touching the desktop.
- * Expired rooms and lost signaling sockets are renewed automatically.
+ * Expired rooms and lost signaling sockets are renewed automatically. On a TV
+ * (`movesOnly`) no video link is ever opened: the phone must track itself and
+ * send landmarks/moves only, and waking from sleep (or the network coming
+ * back) retries at once instead of waiting out a backoff the sleep froze.
  * Phone: idle -> connecting -> joining -> starting_camera -> streaming, plus
  * reconnecting (automatic retry with capped backoff) / camera_paused (the
  * camera stopped, e.g. after a screen lock, and needs one tap) / no_token /
@@ -93,7 +96,9 @@ export type HostFailureCode =
   | 'signaling_closed'
   | 'server_error'
   /** The page is not secure and the phone's secure address could not be looked up. */
-  | 'no_secure_address';
+  | 'no_secure_address'
+  /** Moves-only (TV) and the phone cannot track itself, so there is no video to fall back to. */
+  | 'tracking_unavailable';
 
 /**
  * Tracking on the phone itself (it sends landmarks instead of video). `off` until a page
@@ -134,6 +139,23 @@ export interface HostPairingSnapshot {
   readonly slowStart: boolean;
 }
 
+/** Something that fires when the device/network comes back (online, wake). */
+export interface WakeLike {
+  subscribe(listener: () => void): Unsubscribe;
+}
+
+/** Page visibility, injectable for tests. */
+export interface VisibilityLike {
+  isVisible(): boolean;
+  /** Fires on every change. */
+  subscribe(listener: () => void): Unsubscribe;
+}
+
+/** Something that fires when the device/network comes back (online, wake). */
+export interface WakeLike {
+  subscribe(listener: () => void): Unsubscribe;
+}
+
 export interface HostPairingDeps {
   signalingFactory: () => SignalingChannel;
   peerFactory: HostPeerFactory;
@@ -149,6 +171,18 @@ export interface HostPairingDeps {
   now?: () => number;
   /** Model the phone should run as soon as it pairs (null: video only until requested). */
   trackTask?: TrackTask | null;
+  /**
+   * TV mode: never open the video link. The phone tracks itself and sends
+   * landmarks/moves only (video is never uploaded, and on webOS/Tizen there
+   * is no usable TV-side WebRTC video anyway). A phone that cannot track
+   * fails with `tracking_unavailable` instead of falling back to video;
+   * `retry()` asks it to track again. Defaults the task to 'body'.
+   */
+  movesOnly?: boolean;
+  /** Wake recovery source. Defaults to document visibility. */
+  visibility?: VisibilityLike;
+  /** Network-back recovery source. Defaults to the window `online` event. */
+  online?: WakeLike;
 }
 
 export interface HostPairing {
@@ -189,7 +223,8 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     slowStart: false,
   };
   const trackListeners = new Set<(m: TrackMessage, via: TrackRoute) => void>();
-  let wantedTask: TrackTask | null = deps.trackTask ?? null;
+  const movesOnly = deps.movesOnly === true;
+  let wantedTask: TrackTask | null = deps.trackTask ?? (movesOnly ? 'body' : null);
   let signaling: SignalingChannel | null = null;
   let unsubs: Unsubscribe[] = [];
   let peer: HostPeerHandle | null = null;
@@ -210,6 +245,10 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   /** Signaling reconnects since the last live room, and when the first one failed. */
   let reconnects = 0;
   let reconnectSince: number | null = null;
+  /** When the last failure happened; a long gap since then means the TV slept. */
+  let lastFailureAt: number | null = null;
+  /** A reconnect is scheduled (as opposed to a socket attempt in flight). */
+  let awaitingReconnect = false;
 
   function set(patch: Partial<HostPairingSnapshot>): void {
     if (disposed) return;
@@ -276,6 +315,19 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       phoneTracking: { task: msg.task, state, reason: msg.reason ?? null, hz: msg.hz ?? 0 },
       ...(running && snapshot.state === 'negotiating' ? { state: 'streaming' as const } : {}),
     });
+    if (state === 'unavailable' && movesOnly && paired && roomLive) {
+      // No video to fall back to on a TV. The room and phone stay, so retry()
+      // can ask the phone to track again without a new QR code.
+      set({
+        state: 'failed',
+        failure: {
+          code: 'tracking_unavailable',
+          message: 'This phone could not track your moves. Try again, or use a newer phone.',
+        },
+        remoteStream: null,
+      });
+      return;
+    }
     // The phone sends video again by itself; if there is no video link (it failed while the
     // phone tracked, e.g. on another network), try one now.
     if (state === 'unavailable' && !peer && roomLive) {
@@ -316,6 +368,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   }
 
   function beginNegotiation(): void {
+    if (movesOnly) return; // landmarks/moves only: no video link is ever opened
     dropPeer();
     const live = (): boolean =>
       peer === created && (snapshot.state === 'negotiating' || snapshot.state === 'streaming');
@@ -422,8 +475,13 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
           paired = true;
           renegotiations = 0;
           set({ expiresAtMs: null });
-          beginNegotiation();
-          if (wantedTask) sendTrackRequest(); // a new phone starts with video only
+          if (movesOnly) {
+            set({ state: 'negotiating', remoteStream: null, failure: null });
+            sendTrackRequest();
+          } else {
+            beginNegotiation();
+            if (wantedTask) sendTrackRequest(); // a new phone starts with video only
+          }
         }
         return;
       case 'track_status':
@@ -480,6 +538,13 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   /** The socket dropped unexpectedly: open a new one (new room) with backoff, within the budget. */
   function signalingLost(): void {
     const t = now();
+    // A gap longer than the whole budget since the last failure is sleep, not
+    // failing: start the budget again instead of giving up on waking.
+    if (lastFailureAt !== null && t - lastFailureAt > RETRY_BUDGET_MS) {
+      reconnects = 0;
+      reconnectSince = null;
+    }
+    lastFailureAt = t;
     reconnectSince ??= t;
     if (t - reconnectSince >= RETRY_BUDGET_MS) {
       fail('signaling_closed', 'Lost the connection to the game server.');
@@ -499,11 +564,38 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
       leftReason: null,
       phoneTracking: PHONE_TRACKING_OFF,
     });
+    awaitingReconnect = true;
     timer = setTimeout(() => {
       timer = null;
+      awaitingReconnect = false;
       if (!disposed) connect();
     }, retryDelayMs(reconnects++));
   }
+
+  /**
+   * The TV woke up or the network came back: do not wait out a backoff that
+   * sleep froze, and do not stay failed for a socket sleep killed. A live
+   * room/stream is left alone (the heartbeat notices a dead socket itself).
+   */
+  function recoverOnWake(): void {
+    if (disposed || !started) return;
+    if (snapshot.state === 'failed' && snapshot.failure?.code === 'signaling_closed') {
+      reconnects = 0;
+      reconnectSince = null;
+      lastFailureAt = null;
+      startSetup();
+    } else if (snapshot.state === 'connecting' && awaitingReconnect) {
+      reconnects = 0;
+      reconnectSince = null;
+      lastFailureAt = null;
+      connect();
+    }
+  }
+  const wakeVisibility = deps.visibility ?? documentVisibility();
+  const offWakeVisibility = wakeVisibility.subscribe(() => {
+    if (wakeVisibility.isVisible()) recoverOnWake();
+  });
+  const offOnline = (deps.online ?? windowOnline()).subscribe(recoverOnWake);
 
   function startSetup(): void {
     clearSetupTimer();
@@ -519,6 +611,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
   }
 
   function connect(): void {
+    awaitingReconnect = false;
     clearTimer();
     dropPeer();
     dropSignaling();
@@ -567,7 +660,13 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     },
     retry() {
       if (disposed || snapshot.state !== 'failed') return;
-      if (roomLive && paired && snapshot.failure?.code === 'connection_failed') {
+      if (movesOnly && roomLive && paired && snapshot.failure?.code === 'tracking_unavailable') {
+        // Same room, same phone: ask it to run the model again. Off first,
+        // because a repeated request alone repeats the `unavailable` answer.
+        set({ state: 'negotiating', failure: null });
+        signaling?.send({ type: 'track_request', task: 'off' });
+        sendTrackRequest();
+      } else if (roomLive && paired && snapshot.failure?.code === 'connection_failed') {
         renegotiations = 0;
         beginNegotiation();
       } else if (roomLive && signaling) {
@@ -581,6 +680,7 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     },
     requestTracking(task) {
       if (disposed || task === wantedTask) return;
+      if (movesOnly && task === null) return; // video-only is not on offer on a TV
       wantedTask = task;
       sendTrackRequest();
     },
@@ -592,6 +692,8 @@ export function createHostPairing(deps: HostPairingDeps): HostPairing {
     },
     dispose() {
       if (disposed) return;
+      offWakeVisibility();
+      offOnline();
       trackListeners.clear();
       clearSetupTimer();
       clearTimer();
@@ -668,13 +770,6 @@ export interface PhoneSnapshot {
   readonly state: PhoneSessionState;
   /** Set in `error`, and in `reconnecting` (what is being recovered from). */
   readonly error: { readonly code: PhoneErrorCode; readonly message: string } | null;
-}
-
-/** Page visibility, injectable for tests. */
-export interface VisibilityLike {
-  isVisible(): boolean;
-  /** Fires on every change. */
-  subscribe(listener: () => void): Unsubscribe;
 }
 
 /**
@@ -757,6 +852,18 @@ const PHONE_SERVER_ERRORS: Partial<Record<ErrorCode, { code: PhoneErrorCode; mes
     message: 'The game declined this phone.',
   },
 };
+
+/** The window `online` event as a wake source (no window: never fires). */
+function windowOnline(): WakeLike {
+  const win = typeof window === 'undefined' ? null : window;
+  return {
+    subscribe(listener) {
+      if (!win) return () => undefined;
+      win.addEventListener('online', listener);
+      return () => win.removeEventListener('online', listener);
+    },
+  };
+}
 
 function documentVisibility(): VisibilityLike {
   const doc = typeof document === 'undefined' ? null : document;

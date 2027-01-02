@@ -14,7 +14,8 @@ if [ -n "${1:-}" ] && ! cmp "$1" "$work/about.txt"; then
 fi
 sha=$(sed -n 's/^sha256=//p' "$work/about.txt")
 for address in movenwow.apk app; do
-  code=$(ask -D "$work/head.txt" -o "$work/$address" -w '%{http_code}' "$SITE/$address")
+  # /app gives the file to Android and a page to everyone else, so ask as an Android TV does.
+  code=$(ask -A 'Mozilla/5.0 (Linux; Android TV) MoveNWow' -D "$work/head.txt" -o "$work/$address" -w '%{http_code}' "$SITE/$address")
   tr -d '\r' < "$work/head.txt"
   if [ "$code" != 200 ] || [ "$(sha256sum "$work/$address" | cut -d' ' -f1)" != "$sha" ]; then
     echo "::error::$SITE/$address does not give the app that movenwow-version.txt is about (answer $code)."
