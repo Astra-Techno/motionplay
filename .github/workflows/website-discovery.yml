@@ -1,0 +1,24 @@
+name: Website discovery
+
+# What search engines meet: on a pull request the finished pages are checked (no outside service, about three
+# minutes); "live" only reads movenwow.com, to compare before and after a change went online.
+on:
+  push:
+    branches: ['feature/website-seo-**']
+    paths:
+      - 'website/tools/seo/live.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    name: The website as it stands online
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: node website/tools/seo/live.mjs https://movenwow.com
