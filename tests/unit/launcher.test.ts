@@ -163,6 +163,9 @@ describe('the page', () => {
     await key('ArrowLeft', 'ArrowLeft');
     expect(at()).toBe('kind-quick');
     await key('ArrowDown');
+    expect(at()).toBe('kind-challenges'); // today's, from progress/HomeToday.vue
+    expect(one('shelf-challenges')).not.toBeNull();
+    await key('ArrowDown');
     expect(at()).toBe('kind-sports');
     expect(one('shelf-sports')).not.toBeNull();
     // The game above is always one of the shelf's.
