@@ -174,7 +174,7 @@ then no page has a way to sign in and nothing is asked of `/api/v1` (`settings.a
 newest app was built, in seconds; the page writes it in India time. `version` counts up by itself with each build of main
 (1.0, 1.1 ... 1.9, 1.10; `scripts/app-version.sh`) and is the number Android shows for the app. It is `null` for a build from
 before there were numbers; the page then shows none. The app itself lies on this website: every main build puts `movenwow.apk` and then
-`movenwow-version.txt` into the public folder (`scripts/app-to-website.sh`), and the server reads that text. While the text is
+`movenwow-version.txt` into the public folder (`website/tools/hosting/app-to-website.sh`), and the server reads that text. While the text is
 not about the file beside it, all three are `null` and the button stands without a number. Nobody edits anything after a new
 build, and no visitor is ever sent to another site for the app.
 

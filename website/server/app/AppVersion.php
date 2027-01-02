@@ -5,7 +5,7 @@ namespace Site;
 
 /**
  * Which build of the Android app the download button gives. Each main build of the app puts itself into
- * the public folder (scripts/app-to-website.sh): movenwow.apk, and then this small text about it. Nothing
+ * the public folder (website/tools/hosting/app-to-website.sh): movenwow.apk, and then this small text about it. Nothing
  * is asked for on the internet. Better no number than a wrong one: when the text is not about the file
  * beside it, nothing is said.
  */

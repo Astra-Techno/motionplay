@@ -2,8 +2,8 @@
 # Puts the newest Android app on movenwow.com, so that visitors and the app's Update button get it from
 # there and never see where it was built: movenwow.apk, then movenwow-version.txt, the text about it.
 # Each goes up under another name and takes its place only when it is complete, so nobody ever gets half
-# a file; while an upload fails, the last good app stays. Afterwards: scripts/check-website-app.sh.
-# Usage: scripts/app-to-website.sh <apk> <its version text> [if-missing]
+# a file; while an upload fails, the last good app stays. Afterwards: website/tools/hosting/check-website-app.sh.
+# Usage: website/tools/hosting/app-to-website.sh <apk> <its version text> [if-missing]
 #   if-missing: does nothing when the hosting has an app already.
 # Needs FTP_HOST, FTP_USER, LFTP_PASSWORD, and PUBLIC_DIR (the public folder).
 set -euo pipefail

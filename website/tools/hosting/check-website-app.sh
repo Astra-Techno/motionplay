@@ -1,7 +1,7 @@
 #!/bin/bash
 # Downloads the app from the live website as a visitor and as the app's Update button do, and checks that it
 # is complete, that no other address shows on the way, and that a broken download can go on.
-# Usage: SITE=https://movenwow.com scripts/check-website-app.sh [<the version text it has to have>]
+# Usage: SITE=https://movenwow.com website/tools/hosting/check-website-app.sh [<the version text it has to have>]
 set -euo pipefail
 work=$(mktemp -d)
 ask() { curl -sS --retry 3 --max-time 300 -A MoveNWow "$@"; }

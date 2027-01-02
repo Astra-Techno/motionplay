@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs lftp commands on the hosting of movenwow.com, always encrypted. Used by the workflows that upload.
-# Needs FTP_HOST, FTP_USER and LFTP_PASSWORD. Usage: scripts/hosting.sh '<lftp commands>'
+# Needs FTP_HOST, FTP_USER and LFTP_PASSWORD. Usage: website/tools/hosting/hosting.sh '<lftp commands>'
 set -euo pipefail
 lftp -c "
   set cmd:fail-exit yes
