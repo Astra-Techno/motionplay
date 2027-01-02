@@ -221,6 +221,18 @@ export const events: Local<EventsText> = {
         'Your event, turns in an hour, where to see it',
       ],
     ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'Motion games at an event',
+        line: 'Turns in an hour, space, power, queue and staff',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'Camera games and children',
+        line: 'Ten questions to ask before they play',
+      },
+    ],
     faq: {
       title: 'What hosts and planners ask',
       list: [
@@ -442,6 +454,18 @@ export const events: Local<EventsText> = {
         'தொழில் பற்றிய கேள்விகள்',
         'உங்கள் நிகழ்ச்சி, ஒரு மணி நேரத்தில் எத்தனை பேர், எங்கே பார்ப்பது',
       ],
+    ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'நிகழ்ச்சியில் அசைவு விளையாட்டுகள்',
+        line: 'மணிக்கு எத்தனை பேர், இடம், மின்சாரம், வரிசை, பணியாளர்கள்',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'கேமரா விளையாட்டுகளும் குழந்தைகளும்',
+        line: 'விளையாடும் முன் கேட்க வேண்டிய பத்துக் கேள்விகள்',
+      },
     ],
     faq: {
       title: 'விழா நடத்துபவர்கள் கேட்பவை',

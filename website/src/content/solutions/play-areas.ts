@@ -207,6 +207,23 @@ export const playAreas: Local<PlayAreasText> = {
         'Turns in an hour, licence, where to see it',
       ],
     ],
+    guides: [
+      {
+        to: '/guides/start-a-motion-gaming-business/',
+        title: 'Start a motion gaming business',
+        line: 'Place, costs, permits and a trial before you buy',
+      },
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'Motion games at an event',
+        line: 'Turns in an hour, space, power, queue and staff',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'Camera games and children',
+        line: 'Ten questions to ask before they play',
+      },
+    ],
     faq: {
       title: 'What operators ask',
       list: [
@@ -392,6 +409,23 @@ export const playAreas: Local<PlayAreasText> = {
       ['/safety/', 'பாதுகாப்பு வழிகாட்டுதல்கள்', 'பணியாளர்களுக்கான தினசரிச் சரிபார்ப்புப் பட்டியலுடன்'],
       ['/solutions/events/', 'நிகழ்ச்சிகளுக்கான அசைவு விளையாட்டுகள்', 'அதே தொகுப்பு, விழா நடக்கும் இடத்தில்'],
       ['/faq/#business', 'தொழில் பற்றிய கேள்விகள்', 'ஒரு மணி நேரத்தில் எத்தனை பேர், உரிமம், எங்கே பார்ப்பது'],
+    ],
+    guides: [
+      {
+        to: '/guides/start-a-motion-gaming-business/',
+        title: 'அசைவு விளையாட்டுத் தொழில் தொடங்க',
+        line: 'இடம், செலவுகள், அனுமதிகள், வாங்கும் முன் ஒரு சோதனை',
+      },
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'நிகழ்ச்சியில் அசைவு விளையாட்டுகள்',
+        line: 'மணிக்கு எத்தனை பேர், இடம், மின்சாரம், வரிசை, பணியாளர்கள்',
+      },
+      {
+        to: '/guides/motion-gaming-privacy-and-safety/',
+        title: 'கேமரா விளையாட்டுகளும் குழந்தைகளும்',
+        line: 'விளையாடும் முன் கேட்க வேண்டிய பத்துக் கேள்விகள்',
+      },
     ],
     faq: {
       title: 'மையங்கள் கேட்பவை',

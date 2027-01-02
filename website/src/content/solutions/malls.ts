@@ -226,6 +226,18 @@ export const malls: Local<MallsText> = {
         'Turns in an hour, licence, where to see it',
       ],
     ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'Motion games at an event',
+        line: 'Turns in an hour, space, power, queue and staff',
+      },
+      {
+        to: '/guides/start-a-motion-gaming-business/',
+        title: 'Start a motion gaming business',
+        line: 'Place, costs, permits and a trial before you buy',
+      },
+    ],
     faq: {
       title: 'What mall managers ask',
       list: [
@@ -424,6 +436,18 @@ export const malls: Local<MallsText> = {
       ['/camera-privacy/', 'கேமரா பயன்படுத்தப்படும் விதம்', 'வருபவர்களுக்கான ஆயத்த அறிவிப்புடன்'],
       ['/safety/', 'பாதுகாப்பு வழிகாட்டுதல்கள்', 'கூட்டம், தடுப்பு, மின்சாரம், புரொஜெக்டர்'],
       ['/faq/#business', 'தொழில் பற்றிய கேள்விகள்', 'ஒரு மணி நேரத்தில் எத்தனை பேர், உரிமம், எங்கே பார்ப்பது'],
+    ],
+    guides: [
+      {
+        to: '/guides/motion-gaming-for-events/',
+        title: 'நிகழ்ச்சியில் அசைவு விளையாட்டுகள்',
+        line: 'மணிக்கு எத்தனை பேர், இடம், மின்சாரம், வரிசை, பணியாளர்கள்',
+      },
+      {
+        to: '/guides/start-a-motion-gaming-business/',
+        title: 'அசைவு விளையாட்டுத் தொழில் தொடங்க',
+        line: 'இடம், செலவுகள், அனுமதிகள், வாங்கும் முன் ஒரு சோதனை',
+      },
     ],
     faq: {
       title: 'வளாக மேலாளர்கள் கேட்பவை',
