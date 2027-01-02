@@ -4,6 +4,10 @@
 > they stopped the picture for good (Babylon draws their boxes with a module the app never loads),
 > and on WebGL they did nothing, so every "Occlusion" line below describes what was tried.
 
+> **Update, 2 January 2027:** the menu no longer loads the 3D engine, the model loader brings only
+> the glTF extension our models use, and there is a tier above High. What is done, what is missing
+> and the measured costs of every game: `commercial-edition/PERFORMANCE_REPORT.md`.
+
 Owner request 2026-12-31: "Do everything now, all 12 in all games" — frustum
 culling, occlusion culling, draw call batching, level of detail, billboard
 impostors, light baking, object pooling, mesh quantization, trim sheets, tree

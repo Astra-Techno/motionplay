@@ -151,8 +151,8 @@ half hour of the endurance run the same page went from 18.1 to 19.4 MB and staye
 
 A long run of Paint Your World had told once of a camera picture that was never closed. The cause was in the kit: a game that
 ends stopped reading the camera while the browser was bringing the next picture, and on a busy computer that one was lost
-with its memory. About one stop in sixty. The loop now takes that last picture, closes it, and only then lets the camera go:
-none in 540 stops.
+with its memory. Made to happen in a browser with a busy page: in 5 of 12 rounds of a dozen stops each. The loop now takes
+that last picture, closes it, and only then lets the camera go: in none of 42 such rounds (504 stops).
 
 ## The studio's list of events
 
