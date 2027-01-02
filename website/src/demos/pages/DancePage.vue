@@ -66,8 +66,9 @@ async function save(lit: number) {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
 .film {
+  /* Both: else a side column taller than 16 : 9 makes the film wider than its place. */
+  width: 100%;
   height: 100%;
-  min-height: 100%;
 }
 .side {
   align-content: center;
@@ -78,7 +79,7 @@ async function save(lit: number) {
     grid-template-columns: minmax(0, 1fr);
   }
   .film {
-    min-height: 0;
+    height: auto;
   }
   .side {
     padding-inline: var(--gap);

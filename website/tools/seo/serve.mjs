@@ -65,7 +65,8 @@ export function serve(folder, port = 0) {
         /br|gzip/.test(how)
       ) {
         const br = how.includes('br');
-        const key = `${file}${br}${all.length}`;
+        // A new build can have a page of the same length with other addresses in it.
+        const key = `${file}${br}${(await stat(file)).mtimeMs}`;
         if (!squeezed.has(key))
           squeezed.set(
             key,

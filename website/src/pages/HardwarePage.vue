@@ -278,9 +278,10 @@ const print = () => window.print();
   bottom: 18px;
   left: var(--gap);
   z-index: 1;
-  padding: 0;
+  margin-left: -8px;
+  padding: 3px 8px;
+  background: rgb(10 16 28 / 66%);
   color: #e2e8f0;
-  text-shadow: 0 0 8px var(--ink);
 }
 @media (min-width: 1101px) {
   .station .pic :deep(img),

@@ -1,3 +1,4 @@
+import type { CatalogueId, GroupId } from '../catalogue';
 import type { Local } from '../i18n';
 import type { PartnerId, SolutionId } from '../nav';
 
@@ -8,15 +9,77 @@ interface Named {
 /** The five rows of a business model: equipment, customers, income, running it, partnership. */
 type Row = readonly [string, string, string, string, string];
 interface HomeText {
-  /** The title in three lines: spaces, experiences, businesses. */
   readonly hero: {
-    title: readonly [string, string, string];
+    title: string;
+    /** Three short sentences under the title. */
+    shout: readonly [string, string, string];
     lead: string;
-    go: string;
+    get: string;
     demo: string;
-    watch: string;
+    free: string;
+    /** To the demonstration in the browser, further down. */
+    first: string;
     alt: string;
   };
+  /** The standard sentence about the platform, as search engines and assistants should find it. */
+  readonly what: { title: string; answer: string; today: string };
+  readonly steps: {
+    title: string;
+    list: readonly { name: string; text: string; alt: string }[];
+    caption: string;
+    go: string;
+    camera: string;
+  };
+  readonly need: {
+    title: string;
+    lead: string;
+    rows: readonly Named[];
+    note: string;
+    hardware: string;
+    install: string;
+  };
+  /** Large words on coral: nothing small here. */
+  readonly free: {
+    title: string;
+    text: string;
+    tv: string;
+    phone: string;
+    get: string;
+    version: string;
+  };
+  /** `{games}` is filled by `counted()`. */
+  readonly games: {
+    title: string;
+    lead: string;
+    /** Skybound, under the large film. */
+    large: string;
+    see: string;
+    all: string;
+    of: Readonly<Record<CatalogueId, string>>;
+    note: string;
+  };
+  readonly action: {
+    title: string;
+    lead: string;
+    alt: string;
+    caption: string;
+    /** Of the picture `live`, once it is there. */
+    picture: string;
+    live: string;
+    liveText: string;
+    all: string;
+  };
+  readonly answers: {
+    title: string;
+    list: readonly { q: string; a: string; go?: string; path?: string }[];
+    all: string;
+  };
+  /**
+   * PLACE FOR THE GUIDES: links to pages under /guides/, shown beneath the questions as soon as the list holds one,
+   * for example { path: '/guides/android-tv-motion-gaming-setup/', name: 'Set it up on Android TV, step by step' }.
+   * Only addresses that exist.
+   */
+  readonly guides: readonly { path: string; name: string }[];
   readonly industries: {
     title: string;
     lead: string;
@@ -35,16 +98,9 @@ interface HomeText {
     week: { title: string; note: string; days: readonly (readonly [string, string, string])[] };
   };
   readonly calculator: { title: string; lead: string };
+  /** Names of the groups of games: here and on the page with all of them. */
   readonly experiences: {
-    title: string;
-    lead: string;
-    /** Instead of `lead`, once there are pictures of players in front of the games. */
-    leadPlayed: string;
-    /** Under the large film. */
-    large: string;
-    see: string;
-    all: string;
-    groups: { sports: string; adventure: string; learning: string; entertainment: string };
+    groups: Readonly<Record<GroupId, string>>;
   };
   readonly hardware: {
     title: string;
@@ -77,28 +133,6 @@ interface HomeText {
     go: string;
     quote: string;
   };
-  readonly technology: {
-    title: string;
-    lead: string;
-    alt: string;
-    caption: string;
-    points: readonly Named[];
-    go: string;
-  };
-  readonly action: {
-    title: string;
-    lead: string;
-    alt: string;
-    caption: string;
-    /** Of the picture `live`, once it is there. */
-    picture: string;
-    live: string;
-    liveText: string;
-    all: string;
-    app: string;
-    free: string;
-    version: string;
-  };
   readonly partners: {
     title: string;
     lead: string;
@@ -111,16 +145,155 @@ interface HomeText {
 export const home: Local<HomeText> = {
   en: {
     hero: {
-      title: ['Transform spaces.', 'Create experiences.', 'Build businesses.'],
-      lead: 'Turn ordinary screens into immersive gaming, active learning and interactive entertainment experiences using camera-powered motion technology.',
-      go: 'Explore business opportunities',
-      demo: 'Request a live demo',
-      watch: 'Watch {brand} in action',
+      title: 'Your Body Is the Controller.',
+      shout: ['Move More.', 'Play More.', 'Wow More.'],
+      lead: 'Jump, duck, swing or step aside, and the game on your TV follows. An Android phone is the camera: no controller, no console.',
+      get: 'Download and Play Free',
+      demo: 'Request a Business Demo',
+      free: 'Free to play today. No account and no card.',
+      first: 'Try it in your browser first',
       alt: 'A player in front of a large screen, controlling the game with body movement',
     },
+    what: {
+      title: 'What is {brand}?',
+      answer:
+        '{brand} is a camera-based motion gaming platform that enables players to control interactive games through body movements instead of handheld controllers.',
+      today:
+        'Today it is one free Android app with {games} games, for the TV, the phone and the tablet.',
+    },
+    steps: {
+      title: 'How does it work?',
+      list: [
+        {
+          name: 'The camera sees you',
+          text: 'The phone stands beside the TV and looks at you. On a phone or tablet alone, its own camera does the same.',
+          alt: 'A player with one hand raised, as the camera sees them',
+        },
+        {
+          name: 'The app finds your body',
+          text: 'Software on the same device finds 33 points, from nose to toes. In the Android app the picture is then discarded and goes nowhere.',
+          alt: 'The same player with the points and lines that the software follows',
+        },
+        {
+          name: 'The game answers',
+          text: 'Your jump is its jump, your swing is its swing. In most games one raised hand starts the round.',
+          alt: 'Only the points and lines, with the way that the raised hand went',
+        },
+      ],
+      caption:
+        'A rendered player. The points are those that the games’ own tracker found in this picture.',
+      go: 'How the technology works',
+      camera: 'What happens to the camera picture',
+    },
+    need: {
+      title: 'What do you need?',
+      lead: 'You may well have all of it at home.',
+      rows: [
+        {
+          name: 'A screen',
+          text: 'An Android TV, or any TV with an Android TV box on HDMI. Android 8 or newer.',
+        },
+        {
+          name: 'A camera',
+          text: 'An Android phone beside the TV, on the same Wi-Fi. A phone or tablet can also be screen and camera at once.',
+        },
+        {
+          name: 'About 3 x 3 m',
+          text: 'Free, dry, level floor, and light on the player.',
+        },
+        {
+          name: 'Internet, once',
+          text: 'For the download. After that the games run without it.',
+        },
+      ],
+      note: 'The app is a preview from our own website, not from an app store. There is none for iPhone or iPad.',
+      hardware: 'Screens, cameras and space in detail',
+      install: 'Every step of the installation',
+    },
+    free: {
+      title: 'Free to play today.',
+      text: 'All {games} games. No account, no card.',
+      tv: 'On the TV, type in the browser',
+      phone: 'On the phone',
+      get: 'Download the app',
+      version: 'Version',
+    },
+    games: {
+      title: '{Games} games in one app.',
+      lead: 'Adventure, sport, dance, learning and art. One person plays at a time, and the next is already warming up.',
+      large:
+        'A wooden bridge above a jungle valley. Step aside, jump and duck, and the whole room sees it coming.',
+      see: 'See the game',
+      all: 'Compare all games',
+      of: {
+        skybound: 'An adventure run above a jungle valley: step aside, jump and duck.',
+        cricket: 'One over under stadium lights. Swing with both hands when the ball arrives.',
+        'wall-volley':
+          'Two minutes against a rebound wall. Reach up, pass low or smash to keep the rally going.',
+        'ring-rivals':
+          'Boxing against robots. Wait until the glove glows, get out of the way, then punch.',
+        'motion-warriors':
+          'A cartoon duel with the computer: punch, guard, dodge, duck and charge your power.',
+        'brain-jump':
+          'A quiz in Tamil and English. Children step to the right board and raise a hand.',
+        'dance-twin':
+          'A character dances exactly as you do. There are no steps to learn and none to get wrong.',
+        'paint-your-world':
+          'Each hand becomes a brush of light. No score, no clock, no way to lose.',
+      },
+      note: 'The pictures are from the games, played by a program for the recording. The newest games have so far been tried on computers only.',
+    },
+    action: {
+      title: 'No TV at hand?\nTry it here.',
+      lead: 'Stand in front of your own camera and a character copies every move. It runs in your browser: nothing to install, and the picture stays on your device.',
+      alt: 'A dancer and, beside them, a character that makes the same movement',
+      caption: 'Dance Twin Studio with a rendered dancer',
+      picture:
+        'A person moving in front of a laptop, and the character on its screen in the same pose',
+      live: 'Start the live demonstration',
+      liveText: 'Needs a computer or phone with a camera.',
+      all: 'More live demonstrations',
+    },
+    answers: {
+      title: 'Good to know',
+      list: [
+        {
+          q: 'Do I need a controller?',
+          a: 'No. Nothing is held or worn. The TV remote is only for the menus.',
+        },
+        {
+          q: 'Am I being recorded?',
+          a: 'Not in ordinary play. Skybound’s party mode takes a photo for its board, and Dance Twin records a clip if you start one. Both stay on your device.',
+          go: 'Camera and privacy',
+          path: '/camera-privacy/',
+        },
+        {
+          q: 'Can children play?',
+          a: 'Yes, with an adult watching. Brain Jump has questions for ages 3 to 5, 5 to 7 and 7 to 10.',
+          go: 'Playing safely',
+          path: '/safety/',
+        },
+        {
+          q: 'Can several people play?',
+          a: 'One at a time. Skybound and Wall Volley keep the turns and the names.',
+        },
+        {
+          q: 'Does it work without internet?',
+          a: 'Yes, once it is installed. TV and phone only have to be on the same Wi-Fi.',
+        },
+        {
+          q: 'May I earn money with it?',
+          a: 'Yes, after a written agreement with us. Playing at home and trying it out are free.',
+          go: 'For businesses',
+          path: '/business/',
+        },
+      ],
+      all: 'All questions and answers',
+    },
+    guides: [],
     industries: {
-      title: 'One platform.\nEndless possibilities.',
-      lead: 'The same software, set up for the people who play and for the business behind it.',
+      title: 'One app, many places.',
+      lead: 'At home it is free. Schools, venues and events get a set-up that fits their space, and a written agreement.',
       see: 'Explore solution',
       of: {
         schools: {
@@ -209,19 +382,12 @@ export const home: Local<HomeText> = {
       lead: 'Move the figures until they look like your town, your prices and your costs.',
     },
     experiences: {
-      title: 'More than gaming.\nA new way to interact.',
-      lead: 'Six experiences come with every installation. All pictures and films here were recorded in the software.',
-      leadPlayed:
-        'Six experiences come with every installation. The games are recorded in the software; the players and rooms around them are drawn.',
-      large:
-        'A wooden bridge above a jungle valley. The player steps aside, jumps and ducks, and the whole room sees it coming.',
-      see: 'See the experience',
-      all: 'Compare all six',
       groups: {
         sports: 'Sports',
         adventure: 'Adventure',
         learning: 'Learning',
         entertainment: 'Entertainment',
+        art: 'Art',
       },
     },
     hardware: {
@@ -284,47 +450,6 @@ export const home: Local<HomeText> = {
       go: 'Compare the configurations',
       quote: 'Request a configuration quote',
     },
-    technology: {
-      title: 'Your body is the controller.',
-      lead: 'An ordinary camera sees the player, software on the device reads the movement, and the game answers. There is nothing to hold, wear or hand back.',
-      alt: 'A player with the points and lines that the software follows on the body',
-      caption: 'A rendered player. The points are those that the games’ own tracker finds.',
-      points: [
-        { name: '33 points', text: 'From nose to toes, the whole body is followed.' },
-        {
-          name: 'Gestures in real time',
-          text: 'Jumps, steps, swings and raised hands are read while people play.',
-        },
-        {
-          name: 'Interactive 3D',
-          text: 'Stadium, jungle and stage are drawn live, not played back.',
-        },
-        {
-          name: 'Processed on the spot',
-          text: 'Camera pictures stay on the device. They do not go to a server or to us.',
-        },
-        { name: 'Works offline', text: 'Once installed, the Android app needs no internet.' },
-        {
-          name: 'Quick changeover',
-          text: 'The next player steps in, and the next round begins.',
-        },
-      ],
-      go: 'How the technology works',
-    },
-    action: {
-      title: 'See {brand} in action',
-      lead: 'Stand in front of your own camera and a character copies every move. It runs in your browser: nothing to install, and the picture stays on your device.',
-      alt: 'A dancer and, beside them, a character that makes the same movement',
-      caption: 'Dance Twin Studio with a rendered dancer',
-      picture:
-        'A person moving in front of a laptop, and the character on its screen in the same pose',
-      live: 'Start the live demonstration',
-      liveText: 'Needs a computer or phone with a camera.',
-      all: 'More live demonstrations',
-      app: 'Download the Android app',
-      free: 'All games are free to play. No card and no account needed.',
-      version: 'Version',
-    },
     partners: {
       title: 'Let’s build the future of interactive entertainment.',
       lead: 'Terms are agreed with each partner, for each region.',
@@ -352,16 +477,152 @@ export const home: Local<HomeText> = {
   },
   ta: {
     hero: {
-      title: ['இடங்களை மாற்றுங்கள்.', 'அனுபவங்களை உருவாக்குங்கள்.', 'தொழிலை வளர்த்திடுங்கள்.'],
-      lead: 'சாதாரணத் திரைகளை விளையாட்டு, செயல்வழிக் கற்றல், ஊடாடும் பொழுதுபோக்கு அனுபவங்களாக மாற்றும், கேமராவால் இயங்கும் அசைவுத் தொழில்நுட்பம்.',
-      go: 'வணிக வாய்ப்புகளைப் பார்க்க',
-      demo: 'நேரடி டெமோ கேட்க',
-      watch: '{brand} செயல்படுவதைப் பார்க்க',
+      title: 'உங்கள் உடலே கன்ட்ரோலர்.',
+      shout: ['இன்னும் அசையுங்கள்.', 'இன்னும் விளையாடுங்கள்.', 'இன்னும் வியந்திடுங்கள்.'],
+      lead: 'குதியுங்கள், குனியுங்கள், கையை வீசுங்கள்; டிவியில் உள்ள விளையாட்டு உங்களைப் பின்தொடரும். Android ஃபோனே கேமரா: கன்ட்ரோலரோ கன்சோலோ வேண்டாம்.',
+      get: 'பதிவிறக்கி இலவசமாக விளையாட',
+      demo: 'வணிக டெமோ கேட்க',
+      free: 'இன்று இலவசமாக விளையாடலாம். கணக்கோ கார்டோ தேவையில்லை.',
+      first: 'முதலில் உலாவியில் முயன்று பார்க்க',
       alt: 'பெரிய திரை முன் உடல் அசைவால் விளையாட்டை இயக்கும் ஒருவர்',
     },
+    what: {
+      title: '{brand} என்றால் என்ன?',
+      answer:
+        '{brand} என்பது கேமராவால் இயங்கும் அசைவு விளையாட்டுத் தளம். கையில் பிடிக்கும் கன்ட்ரோலருக்குப் பதிலாக, உடல் அசைவுகளாலேயே விளையாட்டுகளை இயக்கலாம்.',
+      today:
+        'இன்று அது {games} விளையாட்டுகள் கொண்ட ஓர் இலவச Android செயலி; டிவி, ஃபோன், டேப்லெட்டில் இயங்கும்.',
+    },
+    steps: {
+      title: 'எப்படி இயங்குகிறது?',
+      list: [
+        {
+          name: 'கேமரா உங்களைப் பார்க்கிறது',
+          text: 'டிவி அருகே நிற்கும் ஃபோன் உங்களைப் பார்க்கும். ஃபோனில் அல்லது டேப்லெட்டில் மட்டும் விளையாடினால், அதன் சொந்தக் கேமராவே போதும்.',
+          alt: 'ஒரு கையை உயர்த்தி நிற்கும் ஒருவர், கேமரா பார்ப்பது போல',
+        },
+        {
+          name: 'செயலி உங்கள் உடலைக் கண்டறிகிறது',
+          text: 'அதே சாதனத்தில் உள்ள மென்பொருள், மூக்கு முதல் கால்விரல் வரை 33 புள்ளிகளைக் கண்டறிகிறது. Android செயலியில் படம் உடனே நீக்கப்படும்; எங்கும் அனுப்பப்படாது.',
+          alt: 'அதே ஒருவர், மென்பொருள் பின்தொடரும் புள்ளிகளுடனும் கோடுகளுடனும்',
+        },
+        {
+          name: 'விளையாட்டு பதிலளிக்கிறது',
+          text: 'நீங்கள் குதித்தால் அதுவும் குதிக்கும்; நீங்கள் வீசினால் அதுவும் வீசும். பெரும்பாலான விளையாட்டுகளில் ஒரு கையை உயர்த்தினால் சுற்று தொடங்கும்.',
+          alt: 'புள்ளிகளும் கோடுகளும் மட்டும்; உயர்ந்த கை சென்ற பாதையும்',
+        },
+      ],
+      caption:
+        'கணினியில் உருவாக்கப்பட்ட வீரர். புள்ளிகள், விளையாட்டுகளின் கணிப்பு மென்பொருள் இந்தப் படத்தில் கண்டறிந்தவை.',
+      go: 'தொழில்நுட்பம் இயங்கும் விதம்',
+      camera: 'கேமராப் படம் என்ன ஆகிறது?',
+    },
+    need: {
+      title: 'என்னென்ன தேவை?',
+      lead: 'பெரும்பாலும் வீட்டில் ஏற்கெனவே இருப்பவைதான்.',
+      rows: [
+        {
+          name: 'ஒரு திரை',
+          text: 'Android TV, அல்லது HDMI-இல் Android TV பாக்ஸ் இணைத்த எந்த டிவியும். Android 8 அல்லது புதியது.',
+        },
+        {
+          name: 'ஒரு கேமரா',
+          text: 'டிவி அருகே ஓர் Android ஃபோன், அதே Wi-Fi-இல். ஃபோன் அல்லது டேப்லெட் ஒன்றே திரையாகவும் கேமராவாகவும் இருக்கலாம்.',
+        },
+        {
+          name: 'சுமார் 3 x 3 மீ',
+          text: 'காலியான, ஈரமில்லாத, சமமான தளம்; விளையாடுபவர் மேல் வெளிச்சம்.',
+        },
+        {
+          name: 'ஒரு முறை இணையம்',
+          text: 'பதிவிறக்க மட்டும். பிறகு இணையம் இல்லாமலே விளையாடலாம்.',
+        },
+      ],
+      note: 'இது எங்கள் இணையதளத்திலிருந்து கிடைக்கும் முன்னோட்டச் செயலி; ஆப் ஸ்டோரில் இல்லை. iPhone, iPad-க்கான செயலி இல்லை.',
+      hardware: 'திரை, கேமரா, இடம் பற்றி விரிவாக',
+      install: 'நிறுவும் ஒவ்வொரு படியும்',
+    },
+    free: {
+      title: 'இன்று இலவசம்.',
+      text: '{games} விளையாட்டுகளும் உங்களுக்கு. கணக்கோ கார்டோ வேண்டாம்.',
+      tv: 'டிவியின் உலாவியில் தட்டச்சிடுங்கள்',
+      phone: 'ஃபோனில்',
+      get: 'செயலியைப் பதிவிறக்க',
+      version: 'பதிப்பு',
+    },
+    games: {
+      title: 'ஒரே செயலியில் {games} விளையாட்டுகள்.',
+      lead: 'சாகசம், விளையாட்டு, நடனம், கற்றல், ஓவியம். ஒரு நேரத்தில் ஒருவர் விளையாடுவார்; அடுத்தவர் தயாராகிக்கொண்டிருப்பார்.',
+      large:
+        'காட்டுப் பள்ளத்தாக்கின் மேல் ஒரு மரப்பாலம். விலகி, குதித்து, குனிந்து தப்பியுங்கள்; அடுத்து வருவதை அறை முழுவதும் பார்க்கும்.',
+      see: 'விளையாட்டைப் பார்க்க',
+      all: 'எல்லா விளையாட்டுகளையும் ஒப்பிட',
+      of: {
+        skybound: 'காட்டுப் பள்ளத்தாக்கின் மேல் ஒரு சாகச ஓட்டம்: விலகுங்கள், குதியுங்கள், குனியுங்கள்.',
+        cricket: 'மைதான விளக்குகளின் கீழ் ஓர் ஓவர். பந்து வரும்போது இரு கைகளாலும் வீசுங்கள்.',
+        'wall-volley':
+          'சுவருக்கு எதிராக இரண்டு நிமிடங்கள். கையை உயர்த்தி, தாழ்வாக வாங்கி, ஓங்கி அடித்துப் பந்தை விழாமல் காப்பாற்றுங்கள்.',
+        'ring-rivals':
+          'ரோபோக்களுடன் குத்துச்சண்டை. கையுறை ஒளிரும்வரை காத்திருங்கள், விலகுங்கள், பிறகு குத்துங்கள்.',
+        'motion-warriors':
+          'கணினியுடன் ஒரு கார்ட்டூன் சண்டை: குத்து, தடுப்பு, விலகல், குனிதல், சக்தியைத் திரட்டுதல்.',
+        'brain-jump':
+          'தமிழிலும் ஆங்கிலத்திலும் ஒரு வினாடி வினா. குழந்தைகள் சரியான பலகைக்கு நகர்ந்து கையை உயர்த்துவார்கள்.',
+        'dance-twin': 'நீங்கள் ஆடுவதை அப்படியே ஆடும் ஒரு பாத்திரம். கற்க வேண்டிய அடவுகள் இல்லை; தவறும் இல்லை.',
+        'paint-your-world': 'ஒவ்வொரு கையும் ஒளியின் தூரிகை. புள்ளி இல்லை, நேரம் இல்லை, தோல்வி இல்லை.',
+      },
+      note: 'படங்கள் விளையாட்டுகளிலிருந்து எடுக்கப்பட்டவை; பதிவுக்காக ஒரு நிரல் விளையாடியது. மிகப் புதிய விளையாட்டுகள் இதுவரை கணினிகளில் மட்டுமே முயன்று பார்க்கப்பட்டுள்ளன.',
+    },
+    action: {
+      title: 'டிவி இல்லையா?\nஇங்கேயே முயலுங்கள்.',
+      lead: 'உங்கள் கேமரா முன் நில்லுங்கள்; ஒவ்வோர் அசைவையும் ஒரு பாத்திரம் அப்படியே செய்யும். உங்கள் உலாவியிலேயே இயங்கும்: எதையும் நிறுவ வேண்டாம், படம் உங்கள் சாதனத்திலேயே இருக்கும்.',
+      alt: 'நடனமாடும் ஒருவரும், அவர் அருகே அதே அசைவைச் செய்யும் பாத்திரமும்',
+      caption: 'Dance Twin Studio; நடனமாடுபவர் கணினியில் உருவாக்கப்பட்டவர்',
+      picture: 'மடிக்கணினி முன் அசையும் ஒருவரும், திரையில் அதே நிலையில் உள்ள பாத்திரமும்',
+      live: 'நேரடி டெமோவைத் தொடங்க',
+      liveText: 'கேமரா உள்ள கணினி அல்லது ஃபோன் தேவை.',
+      all: 'மேலும் நேரடி டெமோக்கள்',
+    },
+    answers: {
+      title: 'தெரிந்துகொள்ள வேண்டியவை',
+      list: [
+        {
+          q: 'கன்ட்ரோலர் தேவையா?',
+          a: 'தேவையில்லை. கையில் பிடிக்கவோ அணியவோ எதுவும் இல்லை. டிவி ரிமோட் மெனுவுக்கு மட்டுமே.',
+        },
+        {
+          q: 'என்னைப் பதிவு செய்கிறதா?',
+          a: 'சாதாரணமாக விளையாடும்போது இல்லை. Skybound-இன் பார்ட்டி முறை ஒரு புகைப்படம் எடுக்கும்; Dance Twin-இல் நீங்களே தொடங்கினால் காணொளி பதிவாகும். இரண்டும் உங்கள் சாதனத்திலேயே இருக்கும்.',
+          go: 'கேமராவும் தனியுரிமையும்',
+          path: '/camera-privacy/',
+        },
+        {
+          q: 'குழந்தைகள் விளையாடலாமா?',
+          a: 'ஆம், பெரியவர் ஒருவரின் கண்காணிப்பில். Brain Jump-இல் 3 முதல் 5, 5 முதல் 7, 7 முதல் 10 வயதுக்கான கேள்விகள் உள்ளன.',
+          go: 'பாதுகாப்பாக விளையாட',
+          path: '/safety/',
+        },
+        {
+          q: 'பலர் சேர்ந்து விளையாடலாமா?',
+          a: 'ஒரு நேரத்தில் ஒருவர். Skybound, Wall Volley இரண்டிலும் பெயர் சொல்லி மாறி மாறி விளையாடலாம்.',
+        },
+        {
+          q: 'இணையம் இல்லாமல் இயங்குமா?',
+          a: 'நிறுவிய பிறகு இயங்கும். டிவியும் ஃபோனும் ஒரே Wi-Fi-இல் இருந்தால் போதும்.',
+        },
+        {
+          q: 'இதை வைத்துச் சம்பாதிக்கலாமா?',
+          a: 'எங்களுடன் எழுத்துப்பூர்வ ஒப்பந்தம் செய்த பிறகு. வீட்டில் விளையாடுவதும் முயன்று பார்ப்பதும் இலவசம்.',
+          go: 'வணிகங்களுக்கு',
+          path: '/business/',
+        },
+      ],
+      all: 'எல்லாக் கேள்விகளும் பதில்களும்',
+    },
+    guides: [],
     industries: {
-      title: 'ஒரே தளம்.\nஎண்ணற்ற வாய்ப்புகள்.',
-      lead: 'விளையாடுபவர்களுக்கும், அதன் பின்னால் உள்ள வணிகத்திற்கும் ஏற்ப அமைக்கப்படும் ஒரே மென்பொருள்.',
+      title: 'ஒரே செயலி, பல இடங்கள்.',
+      lead: 'வீட்டில் இலவசம். பள்ளிகள், வணிக இடங்கள், நிகழ்ச்சிகளுக்கு அவற்றின் இடத்திற்கேற்ற அமைப்பும் எழுத்துப்பூர்வ ஒப்பந்தமும்.',
       see: 'தீர்வைப் பார்க்க',
       of: {
         schools: {
@@ -450,19 +711,12 @@ export const home: Local<HomeText> = {
       lead: 'உங்கள் ஊர், உங்கள் விலை, உங்கள் செலவுகளுக்குப் பொருந்தும் வரை எண்களை மாற்றிப் பாருங்கள்.',
     },
     experiences: {
-      title: 'விளையாட்டை விட அதிகம்.\nஊடாட ஒரு புதிய வழி.',
-      lead: 'ஒவ்வொரு நிறுவலுடனும் ஆறு அனுபவங்கள். இங்குள்ள படங்களும் காணொளிகளும் மென்பொருளில் பதிவு செய்யப்பட்டவை.',
-      leadPlayed:
-        'ஒவ்வொரு நிறுவலுடனும் ஆறு அனுபவங்கள். விளையாட்டுகள் மென்பொருளில் பதிவு செய்யப்பட்டவை; விளையாடுபவர்களும் அறைகளும் கணினியில் வரையப்பட்டவை.',
-      large:
-        'காட்டுப் பள்ளத்தாக்கின் மேல் ஒரு மரப்பாலம். விளையாடுபவர் நகர்ந்து, குதித்து, குனிந்து தப்பிக்கிறார்; அடுத்து வருவதை அறை முழுவதும் பார்க்கிறது.',
-      see: 'அனுபவத்தைப் பார்க்க',
-      all: 'ஆறையும் ஒப்பிட',
       groups: {
         sports: 'விளையாட்டு',
         adventure: 'சாகசம்',
         learning: 'கற்றல்',
         entertainment: 'பொழுதுபோக்கு',
+        art: 'ஓவியம்',
       },
     },
     hardware: {
@@ -524,49 +778,6 @@ export const home: Local<HomeText> = {
       note: 'அளவுகள் திட்டமிடலுக்கானவை. உங்கள் இடத்தைப் பார்த்த பிறகு உறுதி செய்யப்படும்.',
       go: 'அமைப்புகளை ஒப்பிட',
       quote: 'அமைப்புக்கான விலைப்புள்ளி கேட்க',
-    },
-    technology: {
-      title: 'உங்கள் உடலே கன்ட்ரோலர்.',
-      lead: 'சாதாரணக் கேமரா விளையாடுபவரைப் பார்க்கிறது, சாதனத்தில் உள்ள மென்பொருள் அசைவைக் கணிக்கிறது, விளையாட்டு உடனே பதிலளிக்கிறது. கையில் பிடிக்கவோ அணியவோ எதுவும் இல்லை.',
-      alt: 'ஒரு விளையாட்டு வீரரும், மென்பொருள் அவர் உடலில் பின்தொடரும் புள்ளிகளும் கோடுகளும்',
-      caption: 'கணினியில் உருவாக்கப்பட்ட வீரர். புள்ளிகள் விளையாட்டுகளின் கணிப்பு மென்பொருள் கண்டறிந்தவை.',
-      points: [
-        { name: '33 புள்ளிகள்', text: 'மூக்கு முதல் கால்விரல் வரை முழு உடலும் பின்தொடரப்படுகிறது.' },
-        {
-          name: 'உடனடிச் சைகைக் கணிப்பு',
-          text: 'குதித்தல், நகர்தல், வீசுதல், கை உயர்த்துதல் எல்லாம் விளையாடும்போதே கணிக்கப்படுகின்றன.',
-        },
-        {
-          name: 'ஊடாடும் 3D',
-          text: 'மைதானம், காடு, மேடை எல்லாம் நேரடியாக வரையப்படுகின்றன; பதிவு செய்த காணொளி அல்ல.',
-        },
-        {
-          name: 'சாதனத்திலேயே செயலாக்கம்',
-          text: 'கேமராப் படங்கள் சாதனத்தை விட்டு வெளியே செல்வதில்லை; எந்த சர்வருக்கும், எங்களுக்கும் வராது.',
-        },
-        {
-          name: 'இணையம் இல்லாமலும் இயங்கும்',
-          text: 'நிறுவிய பின் Android செயலிக்கு இணையம் தேவையில்லை.',
-        },
-        {
-          name: 'விரைவான மாற்றம்',
-          text: 'அடுத்தவர் முன்னே வந்து நின்றால், அடுத்த சுற்று தொடங்கும்.',
-        },
-      ],
-      go: 'தொழில்நுட்பம் இயங்கும் விதம்',
-    },
-    action: {
-      title: '{brand} செயல்படுவதைப் பாருங்கள்',
-      lead: 'உங்கள் கேமரா முன் நில்லுங்கள்; ஒவ்வோர் அசைவையும் ஒரு பாத்திரம் அப்படியே செய்யும். உங்கள் உலாவியிலேயே இயங்கும்: எதையும் நிறுவ வேண்டாம், படம் உங்கள் சாதனத்திலேயே இருக்கும்.',
-      alt: 'நடனமாடும் ஒருவரும், அவர் அருகே அதே அசைவைச் செய்யும் பாத்திரமும்',
-      caption: 'Dance Twin Studio; நடனமாடுபவர் கணினியில் உருவாக்கப்பட்டவர்',
-      picture: 'மடிக்கணினி முன் அசையும் ஒருவரும், திரையில் அதே நிலையில் உள்ள பாத்திரமும்',
-      live: 'நேரடி டெமோவைத் தொடங்க',
-      liveText: 'கேமரா உள்ள கணினி அல்லது ஃபோன் தேவை.',
-      all: 'மேலும் நேரடி டெமோக்கள்',
-      app: 'Android செயலியைப் பதிவிறக்க',
-      free: 'எல்லா விளையாட்டுகளையும் இலவசமாக விளையாடலாம். கார்டோ கணக்கோ தேவையில்லை.',
-      version: 'பதிப்பு',
     },
     partners: {
       title: 'ஊடாடும் பொழுதுபோக்கின் எதிர்காலத்தைச் சேர்ந்து உருவாக்குவோம்.',

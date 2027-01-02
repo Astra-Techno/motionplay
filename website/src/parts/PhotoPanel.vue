@@ -117,5 +117,15 @@ h3 {
   .photo {
     aspect-ratio: 4 / 3;
   }
+  /* The words reach higher up the lower panel. */
+  .photo::after {
+    background: linear-gradient(
+      0deg,
+      var(--ink) 22%,
+      rgb(23 32 51 / 88%) 44%,
+      rgb(23 32 51 / 62%) 60%,
+      transparent 84%
+    );
+  }
 }
 </style>

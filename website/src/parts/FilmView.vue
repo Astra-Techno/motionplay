@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * A silent film that plays while it is on the screen. It loads only when it comes near, never with
- * reduced motion or a data saver, and can always be stopped.
+ * reduced motion or a data saver, and can always be stopped. The first one of a page waits until the
+ * page itself is there.
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { uprightScreen, type Picture } from '../media';
@@ -51,7 +52,10 @@ function toggle() {
   near = true;
   requestAnimationFrame(go);
 }
-onMounted(() => {
+onMounted(async () => {
+  if (props.first && document.readyState !== 'complete')
+    await new Promise((there) => addEventListener('load', there, { once: true }));
+  if (!box.value) return;
   const saver = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
   stopped = Boolean(saver) || matchMedia('(prefers-reduced-motion: reduce)').matches;
   watcher = new IntersectionObserver(
@@ -62,7 +66,7 @@ onMounted(() => {
     },
     { threshold: 0.25 },
   );
-  watcher.observe(box.value!);
+  watcher.observe(box.value);
 });
 watch(
   () => props.src,
