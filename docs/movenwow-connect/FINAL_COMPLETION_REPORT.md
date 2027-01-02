@@ -6,7 +6,7 @@
 
 **What did not change.** Games, names, packages, signing, sign-in, offline play, the Commercial Edition, and that everything is free. No dependency was added.
 
-**Is it ready to go online? No.** It is ready for a test on real devices. Before customers get it: real voices, a Tamil reader, a lawyer for two pages, and the join with `main`.
+**Is it ready to go online? No.** It is ready for a test on real devices. Before customers get it: real voices, a Tamil reader and a lawyer for two pages. The owner asked on 2027-01-02 to join `main` before that, to test on real devices.
 
 **Decisions for the owner**
 

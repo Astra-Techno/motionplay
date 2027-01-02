@@ -91,6 +91,9 @@ class FakeHostPeer implements HostPeerHandle {
   async handleSignal(s: PeerSignal): Promise<void> {
     this.received.push(s);
   }
+  sendData(): boolean {
+    return false;
+  }
   dispose(): void {
     this.disposed = true;
   }
@@ -1143,7 +1146,8 @@ describe('phone session', () => {
       vi.advanceTimersByTime(60_000);
       expect(p.sockets).toHaveLength(1);
       s.msg({ type: 'peer_back' });
-      expect(p.session.getSnapshot()).toEqual({ state: 'streaming', error: null });
+      expect(p.session.getSnapshot()).toMatchObject({ state: 'streaming', error: null });
+      expect(p.session.getSnapshot().hostAway).toBeUndefined();
       s.msg({ type: 'peer_left', reason: 'room_closed' });
       expect(p.session.getSnapshot().error?.code).toBe('host_left');
       expect(p.cameras[0]!.stopped).toBe(true);

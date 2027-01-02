@@ -8,6 +8,11 @@ import '../zodConfig';
 import { z } from 'zod';
 import type { QualityTier } from './quality';
 import type { UltraMode } from './ultra';
+import { isTvBrowser } from './tvPlatform';
+
+// TV detection lives in tvPlatform.ts (with the renderer/tier rules that use
+// it); re-exported here so existing imports keep working.
+export { detectTvPlatform, isTvBrowser, TV_BUILD, type TvPlatform } from './tvPlatform';
 
 export type GraphicsMode = 'auto' | 'tv' | 'full';
 export const GRAPHICS_MODES: readonly GraphicsMode[] = ['auto', 'tv', 'full'];
@@ -60,20 +65,6 @@ export function parseGraphicsQuery(value: unknown): GraphicsMode | null {
   return typeof v === 'string' && (GRAPHICS_MODES as readonly string[]).includes(v)
     ? (v as GraphicsMode)
     : null;
-}
-
-// Words smart-TV and TV-stick browsers put in their user agent. Some TV browsers
-// (TV Bro, Chrome asked for the desktop site) send a phone or desktop agent:
-// the TV setting on the home page covers those.
-const TV_WORDS =
-  /\b(android ?tv|google ?tv|smart-?tv|hbbtv|tizen|web0s|webos|netcast|bravia|crkey|chromecast|mibox\d*|mitv|vidaa|roku|viera|aquos|philipstv|lumio vision)\b/i;
-/** Amazon Fire TV models (AFTMM, AFTKA, ...): case-sensitive so ordinary words never match. */
-const FIRE_TV = /\bAFT[A-Z0-9]{1,6}\b/;
-/** A bare "TV" device token, as in "(Linux; Android 9; TV)". */
-const TV_TOKEN = /[(;]\s*TV\s*[;)]/;
-
-export function isTvBrowser(userAgent: string): boolean {
-  return TV_WORDS.test(userAgent) || FIRE_TV.test(userAgent) || TV_TOKEN.test(userAgent);
 }
 
 export interface ResolvedGraphics {

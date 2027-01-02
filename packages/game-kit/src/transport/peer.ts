@@ -5,6 +5,10 @@
  * its camera track. A reconnect is a brand-new instance (fresh negotiation).
  * The host also opens one data channel (TRACK_CHANNEL_LABEL, unordered, no resends) so the
  * phone's own tracking results can skip the server when the two are on one network.
+ * Data-only mode (for TV hosts, which never receive video): the offer carries
+ * no video m-line at all, only that data channel, so landmarks travel direct
+ * phone-to-TV on the same Wi-Fi and no video ever crosses the peer. Still
+ * LAN-only host candidates. The phone detects it from the offer's SDP.
  * Never logs SDP or ICE candidates.
  */
 import { TRACK_CHANNEL_LABEL, type IceCandidateInit } from '../../../shared/src/index';
@@ -30,6 +34,17 @@ export interface PeerEvents {
   onError?(error: PeerError): void;
   /** A text message arrived on the data channel (validate before use). */
   onData?(text: string): void;
+  /** The data channel opened (true) or closed (false). */
+  onDataChannel?(open: boolean): void;
+}
+
+export interface PeerOptions {
+  /**
+   * Host only: offer the data channel with no video transceiver, so the
+   * offer has no video m-line and the phone answers without a camera track.
+   * For TV hosts receiving landmarks only.
+   */
+  readonly dataOnly?: boolean;
 }
 
 export interface PeerHandle {
@@ -41,8 +56,11 @@ export interface PeerHandle {
 export interface HostPeerHandle extends PeerHandle {
   /** Creates and emits the offer. */
   start(): Promise<void>;
-  /** Like the phone's `sendData`. */
-  sendData?(text: string): boolean;
+  /**
+   * Sends a text message straight to the phone on the data channel. False when the channel
+   * is not open or is backed up: the caller then uses the server relay.
+   */
+  sendData(text: string): boolean;
 }
 export interface PhonePeerHandle extends PeerHandle {
   /** Provides the camera track (first call) or swaps it (later calls). */
@@ -59,7 +77,7 @@ export interface PhonePeerHandle extends PeerHandle {
   sendData?(text: string): boolean;
 }
 
-export type HostPeerFactory = (events: PeerEvents) => HostPeerHandle;
+export type HostPeerFactory = (events: PeerEvents, options?: PeerOptions) => HostPeerHandle;
 export type PhonePeerFactory = (events: PeerEvents) => PhonePeerHandle;
 
 /** Structural subset of RTCDataChannel. */
@@ -68,6 +86,8 @@ export interface DataChannelLike {
   readonly readyState: string;
   readonly bufferedAmount: number;
   onmessage: ((ev: { data: unknown }) => void) | null;
+  onopen?: (() => void) | null;
+  onclose?: (() => void) | null;
   send(data: string): void;
   close(): void;
 }
@@ -250,7 +270,45 @@ abstract class BasePeer implements PeerHandle {
   /** The tracking data channel, once there is one. */
   protected channel: DataChannelLike | null = null;
 
-  sendData(text: string): boolean {
+  /**
+   * Adopts a data channel: forwards text messages and reports open/close.
+   * A channel that is already open when it arrives reports open at once.
+   * Replaces (and closes) any previous channel.
+   */
+  protected attachChannel(channel: DataChannelLike): void {
+    this.detachChannel();
+    this.channel = channel;
+    let reported: boolean | null = null;
+    const report = (open: boolean): void => {
+      if (this.disposed || reported === open) return;
+      reported = open;
+      this.events.onDataChannel?.(open);
+    };
+    channel.onmessage = (ev) => {
+      if (!this.disposed && typeof ev.data === 'string') this.events.onData?.(ev.data);
+    };
+    channel.onopen = () => report(true);
+    channel.onclose = () => report(false);
+    if (channel.readyState === 'open') report(true);
+  }
+
+  /** Drops the current channel without reporting its close. */
+  private detachChannel(): void {
+    const channel = this.channel;
+    if (!channel) return;
+    this.channel = null;
+    channel.onmessage = null;
+    channel.onopen = null;
+    channel.onclose = null;
+    try {
+      channel.close();
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** False when there is no open channel or it is backed up: use the relay. */
+  protected sendOnChannel(text: string): boolean {
     const channel = this.channel;
     if (this.disposed || !channel || channel.readyState !== 'open') return false;
     if (channel.bufferedAmount > DATA_CHANNEL_MAX_BUFFERED) return false;
@@ -262,25 +320,10 @@ abstract class BasePeer implements PeerHandle {
     }
   }
 
-  protected listenTo(channel: DataChannelLike): void {
-    channel.onmessage = (ev) => {
-      if (!this.disposed && typeof ev.data === 'string') this.events.onData?.(ev.data);
-    };
-    this.channel = channel;
-  }
-
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.channel) {
-      this.channel.onmessage = null;
-      try {
-        this.channel.close();
-      } catch {
-        /* ignore */
-      }
-      this.channel = null;
-    }
+    this.detachChannel();
     if ('ondatachannel' in this.pc) this.pc.ondatachannel = null;
     this.pc.onicecandidate = null;
     this.pc.ontrack = null;
@@ -296,12 +339,18 @@ abstract class BasePeer implements PeerHandle {
   }
 }
 
-/** Desktop: sole offerer, receives video only. */
+/** Host: sole offerer. Desktop receives video; a data-only (TV) host does not. */
 export class HostPeer extends BasePeer implements HostPeerHandle {
   private started = false;
+  private readonly dataOnly: boolean;
 
-  constructor(events: PeerEvents, factory: PeerConnectionFactory = defaultPeerConnectionFactory) {
+  constructor(
+    events: PeerEvents,
+    factory: PeerConnectionFactory = defaultPeerConnectionFactory,
+    options?: PeerOptions,
+  ) {
     super(events, factory);
+    this.dataOnly = options?.dataOnly ?? false;
     this.pc.ontrack = (ev) => {
       if (this.disposed) return;
       const stream = ev.streams[0] ?? new MediaStream([ev.track]);
@@ -313,7 +362,8 @@ export class HostPeer extends BasePeer implements HostPeerHandle {
     if (this.started || this.disposed) return;
     this.started = true;
     try {
-      this.pc.addTransceiver('video', { direction: 'recvonly' });
+      // Data-only: no transceiver, so the offer has no video m-line at all.
+      if (!this.dataOnly) this.pc.addTransceiver('video', { direction: 'recvonly' });
       this.openDataChannel();
       const offer = await this.pc.createOffer();
       await this.pc.setLocalDescription(offer);
@@ -326,13 +376,19 @@ export class HostPeer extends BasePeer implements HostPeerHandle {
     }
   }
 
+  sendData(text: string): boolean {
+    return this.sendOnChannel(text);
+  }
+
   /** Best effort: without a data channel the phone's results go through the server. */
   private openDataChannel(): void {
     if (!this.pc.createDataChannel) return;
     try {
-      this.listenTo(
-        this.pc.createDataChannel(TRACK_CHANNEL_LABEL, { ordered: false, maxRetransmits: 0 }),
-      );
+      const channel = this.pc.createDataChannel(TRACK_CHANNEL_LABEL, {
+        ordered: false,
+        maxRetransmits: 0,
+      });
+      this.attachChannel(channel);
     } catch {
       this.channel = null;
     }
@@ -351,7 +407,7 @@ export class HostPeer extends BasePeer implements HostPeerHandle {
   }
 }
 
-/** Phone: waits for the offer, then answers with its camera track. */
+/** Phone: waits for the offer, then answers with its camera track (unless data-only). */
 export class PhonePeer extends BasePeer implements PhonePeerHandle {
   private sender: { replaceTrack(track: MediaStreamTrack | null): Promise<void> } | null = null;
   private track: MediaStreamTrack | null = null;
@@ -359,6 +415,8 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
   private readonly trackReady: Promise<void>;
   private offerSeen = false;
   private paused = false;
+  /** Set from the offer: no video m-line means landmarks only, never video. */
+  private dataOnly = false;
 
   constructor(events: PeerEvents, factory: PeerConnectionFactory = defaultPeerConnectionFactory) {
     super(events, factory);
@@ -368,10 +426,13 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
     if ('ondatachannel' in this.pc || this.pc.createDataChannel) {
       this.pc.ondatachannel = (ev) => {
         if (this.disposed || ev.channel.label !== TRACK_CHANNEL_LABEL) return;
-        this.channel?.close();
-        this.listenTo(ev.channel);
+        this.attachChannel(ev.channel);
       };
     }
+  }
+
+  sendData(text: string): boolean {
+    return this.sendOnChannel(text);
   }
 
   async setTrack(track: MediaStreamTrack): Promise<void> {
@@ -379,10 +440,9 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
     if (track === this.track) return;
     const first = this.track === null;
     this.track = track;
-    if (first) {
-      this.resolveTrack?.();
-      return;
-    }
+    if (first) this.resolveTrack?.();
+    if (this.dataOnly) return; // stored, never added: this peer carries no video
+    if (first) return;
     if (this.sender && !this.paused) {
       try {
         await this.sender.replaceTrack(track);
@@ -396,6 +456,7 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
   async setVideoPaused(paused: boolean): Promise<void> {
     if (this.disposed || paused === this.paused) return;
     this.paused = paused;
+    if (this.dataOnly) return; // no video on this peer to pause
     if (!this.sender) return; // applied when the answer adds the track
     try {
       await this.sender.replaceTrack(paused ? null : this.track);
@@ -410,25 +471,32 @@ export class PhonePeer extends BasePeer implements PhonePeerHandle {
     if (signal.type === 'ice_candidate') return this.acceptRemoteCandidate(signal.candidate);
     if (signal.type !== 'offer' || this.offerSeen) return;
     this.offerSeen = true;
+    // No video m-line: a data-only (TV) host. Answer at once, attach nothing.
+    this.dataOnly = !/(^|\n)m=video(\s|$)/.test(signal.sdp);
     try {
       await this.pc.setRemoteDescription({ type: 'offer', sdp: signal.sdp });
       await this.markRemoteDescriptionSet();
-      await this.trackReady;
-      if (this.disposed || !this.track) return;
-      this.sender = this.pc.addTrack(this.track);
+      if (!this.dataOnly) {
+        await this.trackReady;
+        if (this.disposed || !this.track) return;
+        this.sender = this.pc.addTrack(this.track);
+      }
       const answer = await this.pc.createAnswer();
       await this.pc.setLocalDescription(answer);
       if (this.disposed) return;
       if (!answer.sdp) throw new Error('empty answer');
       this.events.onSignal({ type: 'answer', sdp: answer.sdp });
       this.releaseLocalCandidates();
-      if (this.paused) void this.sender.replaceTrack(null).catch(() => undefined);
-      else void tuneSender(this.sender, this.track);
+      if (!this.dataOnly && this.sender && this.track) {
+        if (this.paused) void this.sender.replaceTrack(null).catch(() => undefined);
+        else void tuneSender(this.sender, this.track);
+      }
     } catch {
       this.fail('Could not answer the connection offer.');
     }
   }
 }
 
-export const createHostPeer: HostPeerFactory = (events) => new HostPeer(events);
+export const createHostPeer: HostPeerFactory = (events, options) =>
+  new HostPeer(events, defaultPeerConnectionFactory, options);
 export const createPhonePeer: PhonePeerFactory = (events) => new PhonePeer(events);

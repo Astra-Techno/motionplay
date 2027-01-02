@@ -23,7 +23,9 @@
     "setup:assets": "node scripts/fetch-assets.mjs",
     "start": "npm run start -w @mp/server",
     "dev:server": "npm run dev -w @mp/server",
-    "android:assets": "node scripts/android-assets.mjs"
+    "android:assets": "node scripts/android-assets.mjs",
+    "build:tv": "npm run build:tv -w @mp/web",
+    "tv:scan": "node scripts/tv-scan.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

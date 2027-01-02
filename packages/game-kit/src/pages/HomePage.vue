@@ -22,6 +22,8 @@ import type { GameEntry } from '../game/types';
 import { vFitScreen } from '../composables/fitScreen';
 import { useCameraState } from '../composables/useCameraState';
 import { useRemoteRows } from '../composables/useRemoteRows';
+import { useTvRemoteKeys } from '../composables/useTvRemoteKeys';
+import { EXIT_CONFIRM_WORDS, exitTvApp } from '../input/tvRemote';
 import { gameRoute, keyboardOffered, setupRoute } from '../input/cameraSource';
 import { isNativeApp } from '../input/nativeApp';
 import { accountsShown } from '../account/door';
@@ -261,6 +263,28 @@ function enter(id: AnyShelf): void {
 }
 /** The 3D engine is not needed here, but always next: it comes while the menu stands still. */
 let engine: ReturnType<typeof setTimeout> | undefined;
+
+/** Back at the root screen asks before leaving (Samsung Return policy). */
+const exitAsk = ref(false);
+const exitWords = computed(() => EXIT_CONFIRM_WORDS[language.value]);
+useTvRemoteKeys({
+  isAtRoot: () => true,
+  onBack: () => {
+    if (!exitAsk.value) return false;
+    exitAsk.value = false;
+    remote.focusPrimary();
+    return true;
+  },
+  onExitRequest: () => {
+    if (exhibition.on || inStudio()) return; // visitors do not close the hall's app
+    exitAsk.value = true;
+    void nextTick(() => document.querySelector<HTMLElement>('[data-testid="exit-stay"]')?.focus());
+  },
+});
+function stayInApp(): void {
+  exitAsk.value = false;
+  remote.focusPrimary();
+}
 onMounted(() => {
   remote.focusPrimary();
   engine = setTimeout(() => void import('./GamePage.vue').catch(() => undefined), 2500);
@@ -500,6 +524,17 @@ onBeforeUnmount(() => {
     </div>
     <p class="privacy" data-testid="privacy-note">{{ hw('privacy') }}</p>
     <EasierPanel v-if="easing" @close="closeEasing" />
+    <div v-if="exitAsk" class="exit-ask" data-remote-only role="alertdialog" aria-modal="true">
+      <p>{{ exitWords.title }}</p>
+      <div data-row>
+        <button type="button" data-testid="exit-stay" data-primary @click="stayInApp">
+          {{ exitWords.stay }}
+        </button>
+        <button type="button" data-testid="exit-close" @click="exitTvApp()">
+          {{ exitWords.exit }}
+        </button>
+      </div>
+    </div>
   </main>
 </template>
 
@@ -509,5 +544,38 @@ onBeforeUnmount(() => {
 .framed {
   border-radius: 50%;
   box-shadow: 0 0 0 0.16em var(--frame);
+}
+.exit-ask {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 1.2rem;
+  text-align: center;
+  background: rgb(4 6 24 / 0.82);
+  z-index: 20;
+}
+.exit-ask p {
+  margin: 0;
+  font: 800 clamp(1.6rem, 3vw, 2.6rem) / 1.15 var(--display);
+}
+.exit-ask [data-row] {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+}
+.exit-ask button {
+  padding: 0.7em 1.6em;
+  font: 700 clamp(1.1rem, 1.6vw, 1.5rem) var(--text);
+  color: var(--ink);
+  background: rgb(8 6 32 / 0.85);
+  border: 0;
+  border-radius: 999px;
+  outline: 3px solid transparent;
+  outline-offset: 3px;
+  cursor: pointer;
+}
+.exit-ask button:focus-visible {
+  outline-color: #ffd23f;
 }
 </style>

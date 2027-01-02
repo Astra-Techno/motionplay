@@ -15,6 +15,8 @@ Run on 2027-01-02 on a cloud computer without a graphics card, camera or microph
 
 17 of the 297 could not start at first, because this computer has another version of the browser than they ask for. With the path set right all 17 passed.
 
+**After `main` was joined** (TVs from LG and Samsung, same-Wi-Fi pairing): unit and integration 3,215 passed, 1 skipped; pairing, camera and room tests 31 of 31; menu, remote, phone, feedback and voice pages 133 of 133; the website and the TV version build. The rest runs in CI on the pull request.
+
 ## The one that fails, also without this work
 
 | Test | What happens |

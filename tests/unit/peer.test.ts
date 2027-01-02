@@ -4,6 +4,7 @@ import {
   DATA_CHANNEL_MAX_BUFFERED,
   HostPeer,
   PhonePeer,
+  createHostPeer,
   type PeerEvents,
   type PeerSignal,
   type DataChannelLike,
@@ -72,13 +73,23 @@ function events() {
   const signals: PeerSignal[] = [];
   const states: string[] = [];
   const errors: string[] = [];
+  const data: string[] = [];
+  const channelStates: boolean[] = [];
   const ev: PeerEvents = {
     onSignal: (s) => signals.push(s),
     onState: (s) => states.push(s),
     onError: (e) => errors.push(e.code),
+    onData: (t) => data.push(t),
+    onDataChannel: (open) => channelStates.push(open),
   };
-  return { ev, signals, states, errors };
+  return { ev, signals, states, errors, data, channelStates };
 }
+
+/** A desktop offer: video m-line plus the data channel. */
+const VIDEO_OFFER =
+  'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n';
+/** A TV (data-only) offer: the data channel and no video m-line at all. */
+const DATA_ONLY_OFFER = 'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n';
 
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
@@ -174,7 +185,7 @@ describe('PhonePeer', () => {
     await flush();
     expect(signals).toEqual([]);
     expect(pc.log).toEqual([]);
-    await phone.handleSignal({ type: 'offer', sdp: 'o' });
+    await phone.handleSignal({ type: 'offer', sdp: VIDEO_OFFER });
     expect(pc.log).toEqual(['setRemote:offer', 'addTrack', 'createAnswer', 'setLocal']);
     expect(pc.addedTracks).toEqual([track]);
     expect(signals).toEqual([{ type: 'answer', sdp: 'answer-sdp' }]);
@@ -184,11 +195,41 @@ describe('PhonePeer', () => {
     const pc = new FakePc();
     const { ev, signals } = events();
     const phone = new PhonePeer(ev, () => pc);
-    const pending = phone.handleSignal({ type: 'offer', sdp: 'o' });
+    const pending = phone.handleSignal({ type: 'offer', sdp: VIDEO_OFFER });
     await flush();
     expect(signals).toEqual([]);
+    expect(pc.addedTracks).toEqual([]);
     await phone.setTrack(track);
     await pending;
+    expect(pc.addedTracks).toEqual([track]);
+    expect(signals.map((s) => s.type)).toEqual(['answer']);
+  });
+
+  it('answers a data-only offer at once, with no track set and none added', async () => {
+    const pc = new FakePc();
+    const { ev, signals } = events();
+    const phone = new PhonePeer(ev, () => pc);
+    await phone.handleSignal({ type: 'offer', sdp: DATA_ONLY_OFFER });
+    expect(pc.log).toEqual(['setRemote:offer', 'createAnswer', 'setLocal']);
+    expect(pc.addedTracks).toEqual([]);
+    expect(signals).toEqual([{ type: 'answer', sdp: 'answer-sdp' }]);
+    // A track arriving later is stored but never added; pausing is a no-op.
+    await phone.setTrack(track);
+    await phone.setVideoPaused(true);
+    await phone.setVideoPaused(false);
+    const next = { kind: 'video', id: 'n' } as unknown as MediaStreamTrack;
+    await phone.setTrack(next);
+    expect(pc.addedTracks).toEqual([]);
+    expect(pc.sender.replaceTrack).not.toHaveBeenCalled();
+  });
+
+  it('never adds a track it already holds to a data-only offer', async () => {
+    const pc = new FakePc();
+    const { ev, signals } = events();
+    const phone = new PhonePeer(ev, () => pc);
+    await phone.setTrack(track);
+    await phone.handleSignal({ type: 'offer', sdp: DATA_ONLY_OFFER });
+    expect(pc.addedTracks).toEqual([]);
     expect(signals.map((s) => s.type)).toEqual(['answer']);
   });
 
@@ -198,7 +239,7 @@ describe('PhonePeer', () => {
     await phone.setTrack(track);
     await phone.handleSignal({ type: 'ice_candidate', candidate: { candidate: 'c1' } });
     expect(pc.candidates).toHaveLength(0);
-    await phone.handleSignal({ type: 'offer', sdp: 'o' });
+    await phone.handleSignal({ type: 'offer', sdp: VIDEO_OFFER });
     expect(pc.log.indexOf('addIce:c1')).toBeGreaterThan(pc.log.indexOf('setRemote:offer'));
     expect(pc.candidates).toHaveLength(1);
   });
@@ -209,8 +250,8 @@ describe('PhonePeer', () => {
     await phone.setTrack(track);
     await phone.handleSignal({ type: 'answer', sdp: 'x' });
     expect(pc.log).toEqual([]);
-    await phone.handleSignal({ type: 'offer', sdp: 'o' });
-    await phone.handleSignal({ type: 'offer', sdp: 'o2' });
+    await phone.handleSignal({ type: 'offer', sdp: VIDEO_OFFER });
+    await phone.handleSignal({ type: 'offer', sdp: VIDEO_OFFER });
     expect(pc.log.filter((l) => l === 'setRemote:offer')).toHaveLength(1);
     const next = { kind: 'video', id: 'n' } as unknown as MediaStreamTrack;
     await phone.setTrack(next);
@@ -222,7 +263,7 @@ describe('PhonePeer', () => {
     const phone = new PhonePeer(events().ev, () => pc);
     await phone.setTrack(track);
     await phone.setVideoPaused(true); // the phone tracks: no video from the start
-    await phone.handleSignal({ type: 'offer', sdp: 'o' });
+    await phone.handleSignal({ type: 'offer', sdp: VIDEO_OFFER });
     await flush();
     expect(pc.sender.replaceTrack).toHaveBeenLastCalledWith(null);
     const next = { kind: 'video', id: 'n' } as unknown as MediaStreamTrack;
@@ -249,6 +290,8 @@ class FakeChannel implements DataChannelLike {
   readyState = 'connecting';
   bufferedAmount = 0;
   onmessage: DataChannelLike['onmessage'] = null;
+  onopen: DataChannelLike['onopen'] = null;
+  onclose: DataChannelLike['onclose'] = null;
   sent: string[] = [];
   closed = false;
   constructor(readonly label: string) {}
@@ -324,5 +367,101 @@ describe('tracking data channel', () => {
     phone.dispose();
     expect(channel.closed).toBe(true);
     expect(phone.sendData('g')).toBe(false);
+  });
+
+  it('data-only host offers the channel with no video transceiver', async () => {
+    const pc = new FakeDataPc();
+    const { ev, signals } = events();
+    const host = new HostPeer(ev, () => pc, { dataOnly: true });
+    await host.start();
+    expect(pc.transceivers).toEqual([]);
+    expect(pc.log).not.toContain('addTransceiver');
+    expect(pc.channels).toEqual([
+      { label: TRACK_CHANNEL_LABEL, init: { ordered: false, maxRetransmits: 0 } },
+    ]);
+    expect(pc.log).toEqual(['createDataChannel', 'createOffer', 'setLocal']);
+    expect(signals).toEqual([{ type: 'offer', sdp: 'offer-sdp' }]);
+  });
+
+  it('createHostPeer passes dataOnly through to the host', async () => {
+    const made: FakeDataPc[] = [];
+    class StubPc extends FakeDataPc {
+      constructor() {
+        super();
+        made.push(this);
+      }
+      addEventListener(): void {}
+    }
+    vi.stubGlobal('RTCPeerConnection', StubPc);
+    try {
+      const host = createHostPeer(events().ev, { dataOnly: true });
+      await host.start();
+      expect(made).toHaveLength(1);
+      expect(made[0]!.transceivers).toEqual([]);
+      expect(made[0]!.channels).toHaveLength(1);
+      host.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('host reports channel open and close, and sends only when open and unclogged', async () => {
+    const pc = new FakeDataPc();
+    const { ev, channelStates } = events();
+    const host = new HostPeer(ev, () => pc, { dataOnly: true });
+    expect(host.sendData('a')).toBe(false); // no channel yet
+    await host.start();
+    const channel = pc.made[0]!;
+    expect(host.sendData('b')).toBe(false); // still connecting
+    channel.readyState = 'open';
+    channel.onopen?.();
+    expect(channelStates).toEqual([true]);
+    expect(host.sendData('ping')).toBe(true);
+    channel.bufferedAmount = DATA_CHANNEL_MAX_BUFFERED + 1;
+    expect(host.sendData('c')).toBe(false); // backed up: the server relay takes it
+    channel.bufferedAmount = 0;
+    expect(channel.sent).toEqual(['ping']);
+    channel.readyState = 'closed';
+    channel.onclose?.();
+    expect(channelStates).toEqual([true, false]);
+    expect(host.sendData('d')).toBe(false);
+    host.dispose();
+    expect(channel.onopen).toBeNull();
+    expect(channel.onclose).toBeNull();
+    expect(channelStates).toEqual([true, false]); // dispose reports nothing more
+  });
+
+  it('phone reports channel open and close and forwards text to onData', () => {
+    const pc = new FakeDataPc();
+    const { ev, data, channelStates } = events();
+    const phone = new PhonePeer(ev, () => pc);
+    const channel = new FakeChannel(TRACK_CHANNEL_LABEL);
+    pc.ondatachannel?.({ channel });
+    expect(channelStates).toEqual([]);
+    channel.readyState = 'open';
+    channel.onopen?.();
+    expect(channelStates).toEqual([true]);
+    channel.onmessage?.({ data: 'pong' });
+    channel.onmessage?.({ data: new ArrayBuffer(4) }); // binary is ignored
+    expect(data).toEqual(['pong']);
+    channel.readyState = 'closed';
+    channel.onclose?.();
+    expect(channelStates).toEqual([true, false]);
+    phone.dispose();
+    expect(channel.onmessage).toBeNull();
+    expect(channelStates).toEqual([true, false]);
+  });
+
+  it('phone reports open at once for a channel that arrives already open', () => {
+    const pc = new FakeDataPc();
+    const { ev, channelStates } = events();
+    const phone = new PhonePeer(ev, () => pc);
+    const channel = new FakeChannel(TRACK_CHANNEL_LABEL);
+    channel.readyState = 'open';
+    pc.ondatachannel?.({ channel });
+    expect(channelStates).toEqual([true]);
+    channel.onopen?.(); // a late duplicate open is not reported twice
+    expect(channelStates).toEqual([true]);
+    phone.dispose();
   });
 });

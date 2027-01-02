@@ -89,7 +89,7 @@ if (!mine) {
   }
   for (const a of all) await write(a, path.join(dist, a, 'index.html'));
   await write('/missing/', path.join(dist, '404.html'));
-  const open = all.filter((a) => !/\/(party-page|account)\/$/.test(a));
+  const open = all.filter((a) => !/\/(party-page|account|app|tv-test)\/$/.test(a));
   await writeFile(
     path.join(dist, 'robots.txt'),
     `User-agent: *\nDisallow: /admin/\nDisallow: /api/\n${address() ? `Sitemap: ${address()}/sitemap.xml\n` : ''}`,

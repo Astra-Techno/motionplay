@@ -68,6 +68,7 @@ import {
 } from '../input/diagnostics';
 import { useQrDataUrl } from '../composables/useQrDataUrl';
 import { usePhoneLink } from '../composables/usePhoneLink';
+import { useTvRemoteKeys } from '../composables/useTvRemoteKeys';
 import { useShow } from '../composables/useShow';
 import { nothingFocused, onScreen } from '../composables/remoteFocus';
 import ExhibitionLayer from '../exhibition/ExhibitionLayer.vue';
@@ -1513,6 +1514,17 @@ watch(
   },
   { flush: 'post' },
 );
+/** TV Back with no menu/panel open opens the game menu (Home lives there); Back again closes it. */
+useTvRemoteKeys({
+  onBack: () => {
+    if (held.value) return true; // the organiser's screen stays
+    const at = document.activeElement;
+    if (hud.value?.contains(at) === true || at === hudToggle.value) return false;
+    controlsOpen.value = true;
+    void nextTick(() => menuStart()?.focus({ preventScroll: true }));
+    return true;
+  },
+});
 function toggleMenu(e: MouseEvent): void {
   board.value = pressedByHand();
   controlsOpen.value = !controlsOpen.value;

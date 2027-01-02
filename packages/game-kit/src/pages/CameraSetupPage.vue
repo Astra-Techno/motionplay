@@ -22,10 +22,12 @@ import {
   type ActiveConnection,
 } from '../transport/activeConnection';
 import type { HostPairingSnapshot } from '../transport/session';
+import { linkModeWords } from '../transport/pairingWords';
+import { useTvRemoteKeys } from '../composables/useTvRemoteKeys';
 import { diagLog } from '../diag/remoteLog';
 import { isNativeApp } from '../input/nativeApp';
 import { useAppInfo } from '../game/registry';
-import { t } from '../i18n';
+import { language, t } from '../i18n';
 import PhoneJoinAsk from './PhoneJoinAsk.vue';
 import { sw } from './setupWords';
 
@@ -113,6 +115,28 @@ const statusKind = computed<'waiting' | 'connected' | 'camera-on' | 'failed' | '
       return 'failed';
   }
 });
+/** Same Wi-Fi direct vs internet relay, with measured round-trip when local. */
+const linkText = computed(() => {
+  const link = snap.value?.link;
+  if (!link || link.mode === 'none') return '';
+  const words = linkModeWords(link.mode, language.value);
+  return link.mode === 'local' && link.rttMs !== null
+    ? `${words} · ${Math.round(link.rttMs)} ms`
+    : words;
+});
+watch(
+  () => snap.value?.link.mode,
+  (mode) => {
+    if (mode && mode !== 'none')
+      diagLog('pairing_link', {
+        mode,
+        rttMs: snap.value?.link.rttMs ?? null,
+        jitterMs: snap.value?.link.jitterMs ?? null,
+        directShare: snap.value?.link.directShare ?? null,
+      });
+  },
+);
+useTvRemoteKeys();
 const statusText = computed(() => {
   switch (statusKind.value) {
     case 'starting':
@@ -376,6 +400,7 @@ onBeforeUnmount(() => {
         <p class="status" :data-state="statusKind" role="status" data-testid="pair-status">
           {{ statusText }}
         </p>
+        <p v-if="linkText" class="note" data-testid="pair-link">{{ linkText }}</p>
 
         <template v-if="showLocalHelp">
           <p class="local-help" data-testid="loopback-note">

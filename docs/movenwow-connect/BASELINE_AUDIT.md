@@ -1,6 +1,6 @@
 # What was there before
 
-The work starts at `9affc68`, the head of `feature/commercial-edition-v1-fp7utw`. That branch already holds the games, the accounts and the Commercial Edition together, so it is the integrated baseline. Joining `main` into it at the start gave conflicts in files of the Commercial Edition; that join was left to whoever merges the Commercial Edition. So the pull request goes to that branch and not to `main`.
+The work starts at `9affc68`, the head of `feature/commercial-edition-v1-fp7utw`. That branch already holds the games, the accounts and the Commercial Edition together, so it is the integrated baseline. Joining `main` into it at the start gave conflicts in files of the Commercial Edition; that join was left to whoever merges the Commercial Edition. On 2027-01-02 the owner asked for `main` after all: it was joined into this branch, and the pull request now goes to `main` with the Commercial Edition in it.
 
 | Area of the brief | Already there and reused | Missing at the start |
 | --- | --- | --- |
