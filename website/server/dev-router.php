@@ -44,6 +44,11 @@ foreach (array_filter([__DIR__ . '/public', $dist]) as $folder) {
     readfile($file);
     return true;
 }
+// As in public/.htaccess.
+if (preg_match('#^/(?:(?:[a-z0-9-]+/)*[a-z0-9-]+/?|[0-9a-f]{32}\.txt)$#D', $path)) {
+    require __DIR__ . '/public/lost.php';
+    return true;
+}
 http_response_code(404);
 if ($dist !== '' && is_file("$dist/404.html")) {
     header('Content-Type: text/html; charset=utf-8');

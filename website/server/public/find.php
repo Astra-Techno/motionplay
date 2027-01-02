@@ -7,7 +7,11 @@
  */
 declare(strict_types=1);
 
-if (PHP_VERSION_ID < 80200 || !extension_loaded('pdo_mysql') || !extension_loaded('mbstring')) {
+// lost.php asks first and goes on without the server: then it gets '' in place of an end here.
+if (defined('SITE_MAY_MISS') && (PHP_VERSION_ID < 80200 || !extension_loaded('mbstring'))) {
+    return '';
+}
+if (!defined('SITE_MAY_MISS') && (PHP_VERSION_ID < 80200 || !extension_loaded('pdo_mysql') || !extension_loaded('mbstring'))) {
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: no-store');
@@ -34,6 +38,9 @@ return (static function (): string {
         if ($place !== '' && @is_file($place . '/app/boot.php')) {
             return $place;
         }
+    }
+    if (defined('SITE_MAY_MISS')) {
+        return '';
     }
     http_response_code(503);
     header('Content-Type: application/json; charset=utf-8');
