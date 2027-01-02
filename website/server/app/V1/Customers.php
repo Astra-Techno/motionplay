@@ -271,6 +271,7 @@ final class Customers
             'progress' => $list('SELECT p.public_id AS player, g.game_id AS game, g.data, g.updated_at FROM player_progress g JOIN players p ON p.id = g.player_id WHERE p.customer_id = ? ORDER BY p.id, g.game_id'),
             'achievements' => $list('SELECT p.public_id AS player, a.game_id AS game, a.code, a.unlocked_at FROM player_achievements a JOIN players p ON p.id = a.player_id WHERE p.customer_id = ? ORDER BY a.unlocked_at'),
             'rounds' => $list('SELECT p.public_id AS player, s.game_id AS game, s.started_at, s.ended_at, s.seconds, s.score, s.result, s.difficulty FROM play_sessions s LEFT JOIN players p ON p.id = s.player_id WHERE s.customer_id = ? ORDER BY s.started_at'),
+            'feedback' => Feedback::ofCustomer($id),
             // Figures hang on a one-way code that can be made again from the customer, until they say no.
             'usage' => class_exists(Usage::class) && method_exists(Usage::class, 'customer')
                 ? $list("SELECT kind, game_id AS game, device_kind, app_version, data, occurred_at FROM usage_events WHERE who_kind = 'customer' AND who = ? ORDER BY occurred_at", [Usage::customer($id)])

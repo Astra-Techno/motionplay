@@ -114,7 +114,7 @@ same(200, $owner->status, 'the page');
 ok(str_contains($html, '>95<') || str_contains($html, '1 min 35 s'), 'with the average length');
 ok(str_contains($html, '60%') && str_contains($html, '3 of 5 rounds'), 'a share says of how many');
 ok(!preg_match('/\sstyle=|<style|<script(?! src="assets)|\son\w+=/i', $html), 'nothing inline that the content policy would stop');
-ok(substr_count($html, 'What is counted') === 4 && str_contains($html, 'As a table'), 'definitions and tables are there');
+ok(substr_count($html, 'What is counted') === 5 && str_contains($html, 'As a table'), 'definitions and tables are there');
 ok(str_contains($html, '<a href="?p=figures" aria-current="page">'), 'and a line in the menu');
 ok(str_contains($html, '<a href="?p=news">'), 'beside the line of another part');
 ok(!str_contains($html, 'Invented test data'), 'no banner over real figures');

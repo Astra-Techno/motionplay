@@ -55,6 +55,12 @@ final class Figures
         return $s < 60 ? "$s s" : intdiv($s, 60) . ' min' . ($s % 60 ? ' ' . $s % 60 . ' s' : '');
     }
 
+    /** Many hours are easier to read than many minutes. */
+    public static function long(int $seconds): string
+    {
+        return $seconds < 7200 ? (string) self::length($seconds) : number_format($seconds / 3600, 1) . ' h';
+    }
+
     /** @param list<string> $names */
     public static function what(array $names): string
     {

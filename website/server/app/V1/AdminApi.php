@@ -32,6 +32,7 @@ final class AdminApi
             ['PATCH', 'admin/games/{id}', $do('games', self::changeGame(...))],
             ['GET', 'admin/plans', $see('games', self::plans(...))],
             ['GET', 'admin/analytics', $see('figures', self::analytics(...))],
+            ['GET', 'admin/feedback', $see('feedback', self::feedback(...))],
             ['GET', 'admin/settings', $see('app-settings', self::settings(...))],
             ['PATCH', 'admin/settings', $do('app-settings', self::changeSettings(...))],
             ['GET', 'admin/audit-logs', $see('audit', self::audit(...))],
@@ -232,10 +233,10 @@ final class AdminApi
         }
         $f = Figures::all($time['from'], $time['to']);
         // Lists with names stay that also when they are empty.
-        foreach (['versions', 'kinds'] as $k) {
+        foreach (['versions', 'kinds', 'exits', 'hard'] as $k) {
             $f[$k] = $f[$k] === null ? null : (object) $f[$k];
         }
-        foreach (['camera' => ['why'], 'errors' => ['where', 'codes']] as $k => $parts) {
+        foreach (['camera' => ['why'], 'errors' => ['where', 'codes'], 'voice' => ['results', 'said', 'langs']] as $k => $parts) {
             foreach ($f[$k] === null ? [] : $parts as $part) {
                 $f[$k][$part] = (object) $f[$k][$part];
             }
@@ -276,6 +277,21 @@ final class AdminApi
     }
 
     /** Without the network addresses: whoever needs one looks at the log in the dashboard. @return array<string,mixed> */
+    private static function feedback(): array
+    {
+        [$page, $per] = self::page();
+        $found = Feedback::page($_GET, $page, $per);
+        return [
+            'items' => array_map(static fn(array $r): array => [
+                'id' => (int) $r['id'], 'at' => $r['created_at'], 'kind' => $r['kind'], 'rating' => $r['rating'] === null ? null : (int) $r['rating'],
+                'category' => $r['category'], 'game' => $r['game_id'], 'words' => $r['words'], 'state' => $r['state'], 'owner' => $r['owner'],
+                'device' => $r['device_kind'], 'version' => $r['app_version'], 'wantsAnswer' => $r['customer_id'] !== null, 'details' => (object) json_decode($r['details'], true),
+            ], $found['list']),
+            'page' => $page, 'per' => $per, 'total' => $found['total'],
+        ];
+    }
+
+    /** @return array<string,mixed> */
     private static function audit(): array
     {
         [$page, $per] = self::page();

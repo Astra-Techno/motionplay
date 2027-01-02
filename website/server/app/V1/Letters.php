@@ -59,6 +59,9 @@ final class Letters
                 ['Your account is deleted with everything in it: players, progress, history and devices. It cannot be brought back.',
                     'This is our last mail to you about it. We delete our copy of it, with your address, within 7 days.',
                     'You are always welcome to start again with a new account.'], []],
+            'feedback' => ['{brand}: there is news about your message', 'There is news about your message',
+                ['You wrote to us and asked for an answer. We have answered, or your request is solved.',
+                    'To read it, open the app on a device where you are signed in, then Settings, then Help and feedback.'], []],
             'open' => 'Open your account',
             'foot' => '{brand} sent this mail because of your account.',
             'footCode' => '{brand} sent this mail because somebody typed this address.',
@@ -99,6 +102,9 @@ final class Letters
                 ['உங்கள் கணக்கும் அதில் இருந்த வீரர்கள், முன்னேற்றம், வரலாறு, சாதனங்கள் அனைத்தும் நீக்கப்பட்டன. அவற்றைத் திரும்பப் பெற முடியாது.',
                     'இது பற்றி நாங்கள் அனுப்பும் கடைசி மின்னஞ்சல் இது. இதன் நகலையும் உங்கள் முகவரியையும் 7 நாட்களுக்குள் நீக்கிவிடுவோம்.',
                     'புதிய கணக்குடன் எப்போது வேண்டுமானாலும் மீண்டும் தொடங்கலாம்.'], []],
+            'feedback' => ['{brand}: உங்கள் செய்திக்குப் பதில் வந்துள்ளது', 'உங்கள் செய்திக்குப் பதில் வந்துள்ளது',
+                ['நீங்கள் எங்களுக்கு எழுதி, பதில் கேட்டிருந்தீர்கள். பதில் அனுப்பியுள்ளோம், அல்லது உங்கள் கோரிக்கை தீர்க்கப்பட்டது.',
+                    'அதைப் படிக்க, நீங்கள் உள்நுழைந்த சாதனத்தில் செயலியைத் திறந்து, அமைப்புகளில் "உதவியும் கருத்தும்" பகுதிக்குச் செல்லவும்.'], []],
             'open' => 'உங்கள் கணக்கைத் திறக்க',
             'foot' => 'உங்கள் கணக்கு தொடர்பாக {brand} இந்த மின்னஞ்சலை அனுப்பியது.',
             'footCode' => 'யாரோ இந்த முகவரியை உள்ளிட்டதால் {brand} இந்த மின்னஞ்சலை அனுப்பியது.',
@@ -135,6 +141,12 @@ final class Letters
     public static function security(int $customer, string $why): void
     {
         self::to($customer, $why);
+    }
+
+    /** Says only that there is something to read: what was written stays in the app. */
+    public static function feedback(int $customer): void
+    {
+        self::to($customer, 'feedback');
     }
 
     /** The account is gone already: this mail hangs on nothing and is deleted after a week (Retention). */

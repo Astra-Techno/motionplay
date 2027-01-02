@@ -21,7 +21,7 @@ same([], Migrations::open(), 'no table step is open');
 same([], Migrations::run(), 'running the steps again does nothing');
 
 // A step that stops half way goes on from there: MySQL does not take back the tables it has made.
-$half = ROOT . '/migrations/900_half.sql';
+$half = \Site\ROOT . '/migrations/900_half.sql';
 $made = static fn(string $t): bool => (int) Db::value('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$t]) === 1;
 try {
     file_put_contents($half, "CREATE TABLE half_one (id INT PRIMARY KEY);\nINSERT INTO half_one VALUES (1);\nCREATE TABLE half_two (id NO_SUCH_TYPE);\n");

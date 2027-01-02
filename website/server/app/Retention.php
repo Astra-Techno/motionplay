@@ -51,6 +51,9 @@ final class Retention
         if (in_array(7, Migrations::done(), true)) {
             $out += V1\Usage::tidy();
         }
+        if (in_array(8, Migrations::done(), true)) {
+            $out['feedback'] = V1\Feedback::tidy();
+        }
         return $out;
     }
 

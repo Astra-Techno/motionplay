@@ -11,12 +11,14 @@ $none = '<p class="none">No data yet.</p>';
 $version = static fn(array $of) => array_map(static fn($k, $v) => [$k === '' ? 'None (browser or test build)' : (string) $k, $v['customer'], $v['install']], array_keys($of), $of);
 $device = json_decode((string) json_encode(Site\Contract::file('devices')['kinds']), true);
 $pairs = ['Customers', 'Guest installations'];
+$was = static fn(?int $now, ?int $then): string => $now === null || $then === null ? '' : number_format($then) . ' in the time before';
+$words = static fn(array $of): array => array_map(static fn($k, $n) => [ucfirst(strtr((string) $k, '_', ' ')), $n], array_keys($of), $of);
 ?>
 <div class="head">
   <div><h1>Figures</h1><p class="sub"><?= View::day($from) . ($from === $to ? '' : ' to ' . View::day($to)) ?> · days in <?= View::h($f['zone']) ?></p></div>
 </div>
 <nav class="tabs" aria-label="Time">
-  <?php foreach (['today' => 'Today', 'yesterday' => 'Yesterday', '7' => 'Last 7 days', '30' => 'Last 30 days'] as $k => $w): ?>
+  <?php foreach (['today' => 'Today', 'yesterday' => 'Yesterday', '7' => 'Last 7 days', '30' => 'Last 30 days', '90' => 'Last 90 days'] as $k => $w): ?>
     <a href="?p=figures&amp;time=<?= $k ?>"<?= (string) $k === $time['time'] ? ' aria-current="true"' : '' ?>><?= $w ?></a>
   <?php endforeach ?>
 </nav>
@@ -45,7 +47,8 @@ $pairs = ['Customers', 'Guest installations'];
 <section>
   <h2>Who plays</h2>
   <dl class="tiles">
-    <?= $tile('day', $number($f['day']), 'customers'), $tile('week', $number($f['week']), 'customers'), $tile('month', $number($f['month']), 'customers'), $tile('guests', $number($f['guests'])),
+    <?= $tile('day', $number($f['day']), 'customers'), $tile('week', $number($f['week']), 'customers'), $tile('month', $number($f['month']), 'customers'), $tile('guests', $number($f['guests']), $was($f['guests'], $f['before']['guests'])),
+        $tile('visits', $number($f['visits']), $was($f['visits'], $f['before']['visits'])), $tile('appTime', $f['appTime'] === null ? null : Figures::long($f['appTime'])),
         $tile('returning', ...$share($f['returning'], 'back', 'customers')), $tile('returningGuests', ...$share($f['returningGuests'], 'back', 'installations')) ?>
   </dl>
   <div class="charts">
@@ -63,13 +66,13 @@ $pairs = ['Customers', 'Guest installations'];
     <section id="versions"><h3><?= V1\Figures::WHAT['versions'][0] ?></h3><?= $f['versions'] === null ? $none : Chart::pairs($pairs, $version($f['versions'])) ?></section>
     <section><h3><?= V1\Figures::WHAT['kinds'][0] ?></h3><?= $f['kinds'] === null ? $none : Chart::pairs($pairs, array_map(static fn($k, $v) => [$device[$k] ?? $k, $v['customer'], $v['install']], array_keys($f['kinds']), $f['kinds'])) ?></section>
   </div>
-  <?= Figures::what(['day', 'week', 'month', 'guests', 'returning', 'returningGuests', 'daily', 'retention', 'versions', 'kinds']) ?>
+  <?= Figures::what(['day', 'week', 'month', 'guests', 'returning', 'returningGuests', 'visits', 'appTime', 'daily', 'retention', 'versions', 'kinds']) ?>
 </section>
 
 <section>
   <h2>Games</h2>
   <dl class="tiles">
-    <?= $tile('sessions', $number($f['sessions'])), $tile('duration', Figures::length($f['duration'])), $tile('completion', ...$share($f['completion'], 'done', 'rounds')) ?>
+    <?= $tile('sessions', $number($f['sessions']), $was($f['sessions'], $f['before']['sessions'])), $tile('median', Figures::length($f['median'])), $tile('again', ...$share($f['again'], 'again', 'rounds')), $tile('duration', Figures::length($f['duration'])), $tile('completion', ...$share($f['completion'], 'done', 'rounds')) ?>
   </dl>
   <h3><?= V1\Figures::WHAT['games'][0] ?></h3>
   <?php if (!$f['games']): ?><?= $none ?><?php else: ?>
@@ -85,7 +88,28 @@ $pairs = ['Customers', 'Guest installations'];
       </table>
     </details>
   <?php endif ?>
-  <?= Figures::what(['sessions', 'duration', 'completion', 'games']) ?>
+  <div class="charts">
+    <section><h3><?= V1\Figures::WHAT['exits'][0] ?></h3><?= $f['exits'] === null ? $none : View::bars($words($f['exits'])) ?></section>
+    <section><h3><?= V1\Figures::WHAT['hard'][0] ?></h3><?= $f['hard'] === null ? $none : View::bars($words($f['hard'])) ?></section>
+  </div>
+  <?= Figures::what(['sessions', 'median', 'duration', 'completion', 'again', 'games', 'exits', 'hard']) ?>
+</section>
+
+<section id="voice">
+  <h2>Voice control</h2>
+  <?php if ($f['voice'] === null): ?><?= $none ?><?php else: $v = $f['voice']; ?>
+    <dl class="tiles">
+      <?= $tile('voice', number_format($v['of']), 'times'), $tile('voiceTime', $v['ms'] === null ? null : number_format($v['ms'] / 1000, 1) . ' s') ?>
+      <div><dt>Done</dt><dd<?= $v['of'] === 0 ? ' class="none">no data yet' : '>' . Figures::share($v['done'], $v['of']) ?></dd></div>
+      <div><dt>Switched on</dt><dd><?= number_format($v['on']) ?></dd><dd class="small"><?= number_format($v['off']) ?> times off</dd></div>
+    </dl>
+    <div class="charts">
+      <section><h3>What came of it</h3><?= View::bars($words($v['results'])) ?></section>
+      <section><h3>Commands</h3><?= View::bars($words($v['said'])) ?></section>
+      <section><h3>Language</h3><?= View::bars(array_map(static fn($k, $n) => [['en' => 'English', 'ta' => 'Tamil'][$k] ?? $k, $n], array_keys($v['langs']), $v['langs'])) ?></section>
+    </div>
+  <?php endif ?>
+  <?= Figures::what(['voice', 'voiceTime']) ?>
 </section>
 
 <section>

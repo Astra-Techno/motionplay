@@ -16,8 +16,8 @@ final class Auth
 
     /** What each role may do; `all` means enquiries that are not given to them. */
     private const MAY = [
-        'owner' => ['all', 'assign', 'export', 'delete', 'mails', 'top10', 'people', 'settings', 'audit', 'customers', 'customers-change', 'games', 'app-settings', 'news', 'figures'],
-        'manager' => ['all', 'assign', 'export', 'mails', 'top10', 'figures'],
+        'owner' => ['all', 'assign', 'export', 'delete', 'mails', 'top10', 'people', 'settings', 'audit', 'customers', 'customers-change', 'games', 'app-settings', 'news', 'figures', 'feedback'],
+        'manager' => ['all', 'assign', 'export', 'mails', 'top10', 'figures', 'feedback'],
         'agent' => [],
     ];
 
