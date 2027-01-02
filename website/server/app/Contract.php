@@ -15,12 +15,6 @@ final class Contract
         return self::all()[$name];
     }
 
-    /** Where the Android app and the text about it lie. */
-    public static function app(string $name): string
-    {
-        return self::all('app')[$name];
-    }
-
     public static function longest(string $field): int
     {
         return self::all()['longest'][$field];

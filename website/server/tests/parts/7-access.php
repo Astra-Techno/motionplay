@@ -265,14 +265,17 @@ $refused($say(['login_required' => true], true), 'everybody signs in and guests 
 $refused($say(['maintenance_mode' => 'yes']), 'on and off only');
 $refused($say(['minimum_app_version' => 'new']), 'a version only');
 $refused($say(['no_such_thing' => true]), 'a setting that is not there');
-$kept = Settings::get('appVersion');
-Settings::save('appVersion', ['version' => '1.5'] + (array) $kept);
+$cfg = new ReflectionProperty(Config::class, 'all');
+$kept = $cfg->getValue();
+mkdir("$folder/newest");
+file_put_contents("$folder/newest/movenwow.apk", str_repeat('a', 47473));
+file_put_contents("$folder/newest/movenwow-version.txt", "build=1798738307\nsize=47473\nsha256=" . str_repeat('a5', 32) . "\nversion=1.5\n");
+$cfg->setValue(null, ['app_folder' => "$folder/newest"] + $kept);
 $refused($say(['minimum_app_version' => '1.6'], true), 'a version that nobody can download yet');
 $closed = ['login_required' => true, 'guest_play_enabled' => false];
 ok(str_contains($refused($say($closed), 'guests out: only after a yes'), 'children too'), 'and it says what that means');
 ok(str_contains($refused($say($closed + ['registration_enabled' => false]), 'nobody new at all: only after a yes'), 'neither play nor open'), 'in plain words');
 // This test's config has e-mail; a hosting without any way to sign in.
-$cfg = new ReflectionProperty(Config::class, 'all');
 $was = $cfg->getValue();
 $cfg->setValue(null, ['mail' => ['how' => 'off']] + $was);
 if (!in_array(true, AppSettings::signIn(), true)) {
@@ -293,7 +296,9 @@ Db::insert('app_config', ['value' => '{"subscription_enabled":true,"login_requir
 AppSettings::forget();
 same($c1['settings'], AppSettings::current(), 'a row written by hand cannot switch on what is locked, nor break anything');
 Db::run('DELETE FROM app_config WHERE version = (SELECT v FROM (SELECT MAX(version) AS v FROM app_config) AS x)');
-Settings::save('appVersion', $kept);
+$cfg->setValue(null, $kept);
+array_map('unlink', glob("$folder/newest/*") ?: []);
+rmdir("$folder/newest");
 Entitlements::forget();
 
 part('The dashboard: games');

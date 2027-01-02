@@ -24,6 +24,7 @@ const facts = computed(() =>
     [t.value.get.file, t.value.get.kind],
     [t.value.get.version, settings.download.version],
     [t.value.get.from, host.value],
+    [t.value.get.short, settings.download.url === app.url ? app.short : ''],
   ].filter(([, text]) => text),
 );
 </script>

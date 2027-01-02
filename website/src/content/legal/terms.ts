@@ -111,7 +111,7 @@ export const terms: Local<LegalText> = {
         id: 'links',
         title: 'Links to other websites',
         text: [
-          'Some links lead to services of other companies, for example the host of the app download or WhatsApp. Their own terms apply there. If a link leads somewhere it should not, please tell us and we remove it.',
+          'Some links lead to services of other companies, for example WhatsApp. Their own terms apply there. If a link leads somewhere it should not, please tell us and we remove it.',
         ],
       },
       {
@@ -250,7 +250,7 @@ export const terms: Local<LegalText> = {
         id: 'links',
         title: 'பிற இணையதளங்களுக்கான இணைப்புகள்',
         text: [
-          'சில இணைப்புகள் பிற நிறுவனங்களின் சேவைகளுக்குச் செல்கின்றன; எடுத்துக்காட்டாகச் செயலியைப் பதிவிறக்கும் தளம் அல்லது WhatsApp. அங்கே அவற்றின் விதிமுறைகள் பொருந்தும். ஓர் இணைப்பு தவறான இடத்திற்குச் சென்றால் தெரிவியுங்கள்; அதை நீக்குவோம்.',
+          'சில இணைப்புகள் பிற நிறுவனங்களின் சேவைகளுக்குச் செல்கின்றன; எடுத்துக்காட்டாக WhatsApp. அங்கே அவற்றின் விதிமுறைகள் பொருந்தும். ஓர் இணைப்பு தவறான இடத்திற்குச் சென்றால் தெரிவியுங்கள்; அதை நீக்குவோம்.',
         ],
       },
       {

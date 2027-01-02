@@ -14,6 +14,9 @@ on:
       - 'packages/game-kit/src/**'
       - 'packages/motion-core/src/**'
       - 'package-lock.json'
+      - 'scripts/hosting.sh'
+      - 'scripts/app-to-website.sh'
+      - 'scripts/check-website-app.sh'
       - '.github/workflows/deploy-website.yml'
   workflow_dispatch:
 
@@ -79,6 +82,19 @@ jobs:
           npm run build
           node server/bin/package.mjs
 
+      # Before the pages: nobody gets a download button without its file. Later apps come with their own
+      # build (android.yml).
+      - name: The app, if the hosting has none yet
+        env:
+          FTP_HOST: ${{ vars.HOSTING_FTP_HOST }}
+          FTP_USER: ${{ secrets.HOSTING_FTP_USER }}
+          LFTP_PASSWORD: ${{ secrets.HOSTING_FTP_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          gh release download android-latest -D app -p motionplay-debug.apk -p motionplay-version.txt
+          scripts/app-to-website.sh app/motionplay-debug.apk app/motionplay-version.txt if-missing
+
       - name: Upload
         working-directory: website/dist-package
         env:
@@ -86,24 +102,9 @@ jobs:
           FTP_USER: ${{ secrets.HOSTING_FTP_USER }}
           LFTP_PASSWORD: ${{ secrets.HOSTING_FTP_PASSWORD }}
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-          hosting() {
-            lftp -c "
-              set cmd:fail-exit yes
-              set net:max-retries 5
-              set net:timeout 30
-              set ftp:ssl-force yes
-              set ftp:ssl-protect-data yes
-              set ssl:verify-certificate yes
-              set ssl:ca-file /etc/ssl/certs/ca-certificates.crt
-              set xfer:use-temp-file yes
-              open --env-password -u \"$FTP_USER\" \"$FTP_HOST\"
-              $1"
-          }
-
           # cPanel writes the chosen PHP version into .htaccess. Ours replaces that file, so keep those lines.
           mkdir ../before
-          hosting "cd \"$PUBLIC_DIR\"; mirror --no-recursion --include-glob .htaccess . ../before"
+          ../../scripts/hosting.sh "cd \"$PUBLIC_DIR\"; mirror --no-recursion --include-glob .htaccess . ../before"
           if [ -f ../before/.htaccess ]; then
             sed -n '/^# php -- BEGIN cPanel/,/^# php -- END cPanel/p' ../before/.htaccess >> public/.htaccess
           fi
@@ -115,7 +116,7 @@ jobs:
           # Nothing is ever deleted on the hosting, and config.php is not in the package.
           # The pages go last: nobody gets a page whose files are not there yet. Files in assets/
           # carry a code of their content in their name, so the same name and size is the same file.
-          hosting "
+          ../../scripts/hosting.sh "
             mkdir -p -f \"$PRIVATE_DIR\" || echo The private folder is there already.
             mirror -R --no-perms --overwrite --transfer-all site-private \"$PRIVATE_DIR\"
             mirror -R --no-perms --overwrite --ignore-time --parallel=4 public/assets \"$PUBLIC_DIR/assets\"
@@ -138,3 +139,8 @@ jobs:
           done
           curl -sS --fail --max-time 30 -o /dev/null "$SITE/api/settings" ||
             echo "::warning::/api/settings does not answer. Is site-private/config.php filled in and the setup done?"
+
+      - name: Check the download of the app
+        run: |
+          scripts/check-website-app.sh
+          curl -sS --fail --max-time 30 "$SITE/api/app"

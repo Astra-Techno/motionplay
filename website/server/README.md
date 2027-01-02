@@ -79,6 +79,7 @@ it, all this happens now and then when somebody visits.
 ```
 location ^~ /api/   { try_files $uri /api/index.php$is_args$args; }
 location = /find.php { deny all; }
+location ~* ^/app/?$ { rewrite ^ /movenwow.apk last; }
 location ~ /\.(?!well-known) { deny all; }
 error_page 404 /404.html;
 ```

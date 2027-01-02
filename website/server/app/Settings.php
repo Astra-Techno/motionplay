@@ -53,9 +53,7 @@ final class Settings
             'quotes' => [
                 'prefix' => 'QUO', 'seller' => '', 'taxName' => 'GST', 'taxRate' => 0, 'days' => 30, 'terms' => '',
             ],
-            // Not the owner's: what AppVersion last read.
-            'appVersion' => [],
-            // Not the owner's either: the public keys that Google signs with (V1\GoogleKeys).
+            // Not the owner's: the public keys that Google signs with (V1\GoogleKeys).
             'googleKeys' => [],
             // Not the owner's: bin/dev-figures.php has filled the tables with invented figures.
             'inventedData' => false,
