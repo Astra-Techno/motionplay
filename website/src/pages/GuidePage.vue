@@ -385,6 +385,7 @@ thead th {
   font-weight: 600;
 }
 tbody th {
+  overflow-wrap: break-word;
   font-weight: 600;
 }
 tbody tr:last-child > * {
