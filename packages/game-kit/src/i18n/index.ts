@@ -31,3 +31,15 @@ export function inLanguage(text: string): string {
 /** One line that carries both languages with it, in the player's language. */
 export const inWords = (words: { readonly en: string; readonly ta: string }): string =>
   words[language.value];
+
+/**
+ * A game's words, written in English where they are used: `say('Play')` gives the Tamil of its table
+ * on a Tamil screen. What the table does not have stays English. Reactive like `t`.
+ */
+export const withTamil =
+  (tamil: Readonly<Record<string, string>>) =>
+  (english: string, values: Params = {}): string =>
+    (language.value === 'ta' ? (tamil[english] ?? english) : english).replace(
+      /\{(\w+)\}/g,
+      (whole, name: string) => String(values[name] ?? whole),
+    );

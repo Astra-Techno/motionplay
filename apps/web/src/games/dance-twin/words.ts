@@ -1,3 +1,5 @@
+import { withTamil } from '@mp/game-kit';
+
 /** Newer words on the screens, in English and Tamil. The Tamil has not been read by a Tamil reader. */
 export const words = {
   clipGoes: {
@@ -20,3 +22,55 @@ export const words = {
   finish: { en: 'Big finish!', ta: 'கடைசி போஸ்!' },
   joined: { en: 'moves joined', ta: 'அசைவுகள் சேர்ந்து ஆடினீங்க' },
 } as const;
+
+/** The older words, written in English where they are used. Tamil not read by a Tamil reader either. */
+export const tamil = {
+  'Your cartoon twin copies every move you make.':
+    'நீங்க ஆடுவதை எல்லாம் உங்க கார்ட்டூன் இரட்டையர் அப்படியே ஆடும்.',
+  DANCE: 'ஆடு',
+  AGAIN: 'மீண்டும்',
+  'Raise a hand to start': 'தொடங்க ஒரு கையை உயர்த்துங்க',
+  'Arrows, F and K dance': 'அம்புக்குறிகள், F, K விசைகளால் ஆடலாம்',
+  'New look': 'புதுத் தோற்றம்',
+  'Surprise me': 'எதாவது ஒன்று',
+  'Own music, free dance, a clip': 'உங்க பாட்டு, நடனம், வீடியோ',
+  Studio: 'ஸ்டுடியோ',
+  Outfit: 'உடை',
+  Hair: 'முடி',
+  'Hair colour': 'முடி நிறம்',
+  Skin: 'தோல் நிறம்',
+  Long: 'நீளம்',
+  Short: 'குட்டை',
+  Buns: 'கொண்டை',
+  Black: 'கறுப்பு',
+  Brown: 'பழுப்பு',
+  Chestnut: 'செம்பழுப்பு',
+  Honey: 'தேன்',
+  Silver: 'வெள்ளி',
+  Pink: 'இளஞ்சிவப்பு',
+  Blue: 'நீலம்',
+  Deep: 'அடர்',
+  Tan: 'கோதுமை',
+  Warm: 'இளம் பழுப்பு',
+  Light: 'வெளிர்',
+  Coral: 'பவளம்',
+  Yellow: 'மஞ்சள்',
+  Green: 'பச்சை',
+  Purple: 'ஊதா',
+  Red: 'சிவப்பு',
+  White: 'வெள்ளை',
+  Mint: 'புதினா',
+  Lotus: 'தாமரை',
+  'Step in front of the camera': 'கேமரா முன் வாருங்க',
+  'Hold still for a moment': 'ஒரு நொடி அசையாம நில்லுங்க',
+  'Step back a little': 'கொஞ்சம் பின்னால் போங்க',
+  'Come a little closer': 'கொஞ்சம் அருகே வாருங்க',
+  'GOOD TRY!': 'நல்ல முயற்சி!',
+  'NICE MOVES!': 'அருமையான ஆட்டம்!',
+  'WOW, WHAT A DANCE!': 'ஆஹா, என்ன ஆட்டம்!',
+  'DANCE STAR!': 'நடன நட்சத்திரம்!',
+  'HERE WE GO!': 'இதோ தொடங்குது!',
+  'COME BACK!': 'திரும்பி வாங்க!',
+  'Your twin is ready': 'உங்க இரட்டையர் தயார்',
+} as const satisfies Record<string, string>;
+export const say = withTamil(tamil);

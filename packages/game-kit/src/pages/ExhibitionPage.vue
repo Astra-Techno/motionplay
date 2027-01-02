@@ -373,7 +373,7 @@ footer {
   opacity: 1;
 }
 footer p {
-  font-size: 0.8em;
+  font-size: max(0.8em, 2.6vmin);
   opacity: 0.85;
 }
 table {
@@ -391,7 +391,7 @@ thead th {
   margin: 0;
 }
 .earlier {
-  font-size: 0.85em;
+  font-size: max(0.85em, 2.6vmin);
   opacity: 0.85;
 }
 @media (max-height: 32rem) {

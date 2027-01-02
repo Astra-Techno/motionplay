@@ -556,7 +556,7 @@ h1.small {
   cursor: pointer;
 }
 .pick small {
-  font-size: 0.76em;
+  font-size: max(0.76em, var(--tiny));
   color: #7a4a24;
 }
 .play:focus-visible,

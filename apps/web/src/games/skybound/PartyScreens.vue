@@ -873,7 +873,7 @@ const figure =
   display: inline-block;
   padding: 0.4em 1.2em;
   border-radius: 99em;
-  background: linear-gradient(180deg, #ff7cc4, #e23f97);
+  background: linear-gradient(180deg, #d02f86, #b41e6c);
   border: 0.12em solid #ffd0ea;
   box-shadow: 0 0 1.2em #ff5fae80;
   font-weight: 800;
@@ -916,8 +916,8 @@ h2 {
   color: var(--mist);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  font-size: 0.8em;
+  letter-spacing: 0.04em;
+  font-size: max(0.8em, var(--tiny));
 }
 .count,
 .note {
@@ -1334,14 +1334,14 @@ h2 {
   margin: 0;
   font-size: 2.1em;
   line-height: 1.05;
-  color: #e23f97;
+  color: #b01f6b;
 }
 .say.step {
   color: #4a3f6b;
 }
 .say.step.ok,
 .say.greet {
-  color: #e23f97;
+  color: #b01f6b;
 }
 .say.smile {
   font-size: 2.6em;
@@ -1509,7 +1509,7 @@ input:focus-visible {
   text-transform: uppercase;
 }
 .start span {
-  font-size: 0.58em;
+  font-size: max(0.58em, var(--tiny));
   border: 1px solid #51341275;
   border-radius: 0.35em;
   padding: 0.42em 0.62em;
@@ -1524,7 +1524,7 @@ input {
 }
 .settings {
   position: absolute;
-  inset: 12% 22%;
+  inset: 12% 22% auto;
   display: flex;
   flex-direction: column;
   gap: 0.7em;
@@ -1783,8 +1783,8 @@ input {
     opacity: 0.72;
   }
 }
-/* A phone on its side: the top 10 in two columns, so the screen needs little shrinking. */
-@media (min-aspect-ratio: 1/1) and (max-height: 32rem) {
+/* On its side: the top 10 in two columns, so that no screen is shrunk until nobody can read it. */
+@media (min-aspect-ratio: 1/1) {
   .board ol {
     grid-template-rows: repeat(5, auto);
     grid-auto-flow: column;
@@ -1836,7 +1836,7 @@ input {
     flex-wrap: nowrap;
   }
   .settings {
-    inset: 8% 4%;
+    inset: 8% 4% auto;
     padding: 1.4em 1.4em;
   }
   .results {

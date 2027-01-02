@@ -1,3 +1,5 @@
+import { withTamil } from '@mp/game-kit';
+
 /** Newer words on the screens, in English and Tamil. The Tamil has not been read by a Tamil reader. */
 export const words = {
   game: { en: 'Game', ta: 'ஆட்டம்' },
@@ -23,3 +25,88 @@ export const words = {
 } as const;
 export const fill = (text: string, values: Readonly<Record<string, string | number>>): string =>
   text.replace(/\{(\w+)\}/g, (all, key: string) => String(values[key] ?? all));
+
+/** The older words, written in English where they are used. Tamil not read by a Tamil reader either. */
+export const tamil = {
+  'A light bat, a stick or empty hands. Just swing.':
+    'லேசான பேட், குச்சி, அல்லது வெறும் கை. வீசினால் போதும்.',
+  'No bat needed. Just swing.': 'பேட் வேண்டாம். கையை வீசினால் போதும்.',
+  'Press F as the ring closes on the ball': 'வளையம் பந்தின் மேல் சுருங்கும்போது F அழுத்துங்கள்',
+  'Top score today': 'இன்றைய அதிக ரன்',
+  Batting: 'பேட்டிங்',
+  Ball: 'பந்து',
+  'Start · {way}': 'தொடங்கு · {way}',
+  '6 balls': '6 பந்து',
+  'NO CONTROLLER.': 'கண்ட்ரோலர் வேண்டாம்.',
+  'JUST SWING.': 'வீசினால் போதும்.',
+  'Press any key to play': 'விளையாட ஏதாவது ஒரு விசையை அழுத்துங்கள்',
+  'Six balls, with a light bat, a stick or empty hands':
+    'ஆறு பந்து: லேசான பேட், குச்சி, அல்லது வெறும் கை',
+  'Six balls. Hold your hands together and swing.': 'ஆறு பந்து. இரு கைகளையும் சேர்த்து வீசுங்கள்.',
+  'Top scores today · {list}': 'இன்றைய அதிக ரன்கள் · {list}',
+  'Player {n}': 'வீரர் {n}',
+  run: 'ரன்',
+  runs: 'ரன்',
+  RUN: 'ரன்',
+  RUNS: 'ரன்',
+  '1 run': '1 ரன்',
+  '{n} runs': '{n} ரன்',
+  '{pace} ball': '{pace} பந்து',
+  'km/h': 'கி.மீ/மணி',
+  'Swing as the white ring closes on the green one':
+    'வெள்ளை வளையம் பச்சை வளையத்தின் மேல் சுருங்கும்போது வீசுங்கள்',
+  'Press F as the white ring closes on the green one':
+    'வெள்ளை வளையம் பச்சை வளையத்தின் மேல் சுருங்கும்போது F அழுத்துங்கள்',
+  Early: 'சீக்கிரம்',
+  Late: 'தாமதம்',
+  Power: 'வேகம்',
+  'PERFECT!': 'அசத்தல்!',
+  EARLY: 'சீக்கிரம்',
+  LATE: 'தாமதம்',
+  MISSED: 'தவறியது',
+  'SIX!': 'சிக்ஸர்!',
+  'FOUR!': 'ஃபோர்!',
+  Paused: 'நிறுத்தப்பட்டது',
+  'Get ready': 'தயாராகுங்கள்',
+  'It goes on by itself. The same ball is bowled again.': 'தானாகத் தொடரும். அதே பந்து மீண்டும் வீசப்படும்.',
+  'Next player: hold one hand up high': 'அடுத்த வீரர்: ஒரு கையை உயர்த்துங்கள்',
+  'Bat again': 'மீண்டும் ஆடு',
+  'Swing details': 'வீச்சின் விவரங்கள்',
+  'Last ball done': 'கடைசிப் பந்து முடிந்தது',
+  '1 ball left': 'இன்னும் 1 பந்து',
+  '{n} balls left': 'இன்னும் {n} பந்து',
+  'Following your bat': 'உங்கள் பேட் தெரிகிறது',
+  'Motion locked': 'கைகள் தெரிகின்றன',
+  'Both hands together': 'இரு கைகளையும் சேருங்கள்',
+  'I cannot see your hands': 'உங்கள் கைகள் தெரியவில்லை',
+  'New top score today!': 'இன்றைய புதிய சாதனை!',
+  six: 'சிக்ஸர்',
+  sixes: 'சிக்ஸர்',
+  four: 'ஃபோர்',
+  fours: 'ஃபோர்',
+  'best power': 'அதிக வேகம்',
+  'Hold still': 'அசையாமல் நில்லுங்கள்',
+  'Step back so I see your hips': 'இடுப்பு தெரியும்படி பின்னால் செல்லுங்கள்',
+  'Come a little closer': 'கொஞ்சம் அருகே வாருங்கள்',
+  'Step into the picture': 'கேமரா முன் வாருங்கள்',
+  'Only the batter in the picture, please. Everybody else: one step back.':
+    'படத்தில் பேட்டர் மட்டும் இருக்கட்டும். மற்றவர்கள் ஒரு அடி பின்னால் செல்லுங்கள்.',
+  'I see your bat. Light bats only: hold on tight, and keep 2 metres clear around you.':
+    'உங்கள் பேட் தெரிகிறது. லேசான பேட் மட்டும்: இறுக்கிப் பிடியுங்கள், சுற்றி 2 மீட்டர் இடம் விடுங்கள்.',
+  'Playing with a bat? Step out of the picture for 3 seconds, so that I can find it.':
+    'பேட்டுடன் ஆடுகிறீர்களா? 3 நொடி படத்தை விட்டு வெளியே செல்லுங்கள்; நான் அதைக் கண்டுபிடிப்பேன்.',
+  'Then stand sideways to the TV and swing as the white ring closes on the ball.':
+    'பிறகு TV-க்குப் பக்கவாட்டில் நின்று, வெள்ளை வளையம் பந்தின் மேல் சுருங்கும்போது வீசுங்கள்.',
+  'Hold one hand up high to start': 'தொடங்க ஒரு கையை உயர்த்துங்கள்',
+  'Batting right-handed': 'வலது கை பேட்டிங்',
+  'Batting left-handed': 'இடது கை பேட்டிங்',
+  'Stand sideways, both hands on the bat': 'பக்கவாட்டில் நில்லுங்கள், இரு கைகளும் பேட்டில்',
+  'Stand sideways, both hands together': 'பக்கவாட்டில் நில்லுங்கள், இரு கைகளும் சேர்ந்து',
+  Auto: 'தானாக',
+  'Right-handed': 'வலது கை',
+  'Left-handed': 'இடது கை',
+  Slow: 'மெதுவாக',
+  Medium: 'நடுத்தரம்',
+  Fast: 'வேகமாக',
+} as const satisfies Record<string, string>;
+export const say = withTamil(tamil);

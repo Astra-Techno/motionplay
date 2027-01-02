@@ -135,7 +135,7 @@ onMounted(() => {
   align-items: center;
   padding: 1.4rem 1.8rem;
   background: rgba(8, 12, 32, 0.92);
-  border: 2px solid var(--cyan);
+  border: 2px solid var(--accent);
   border-radius: 1.2rem;
   overflow: hidden;
 }
@@ -186,7 +186,7 @@ ol {
   margin: 0 0 0.8rem;
   font-size: max(1.2rem, 2.6vmin);
   font-weight: 700;
-  color: var(--cyan);
+  color: var(--accent);
 }
 
 .controls {

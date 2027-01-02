@@ -15,14 +15,19 @@ const shown = computed(() => l.state === 'demo');
 .demo-sign {
   position: fixed;
   z-index: 50;
-  right: 50%;
+  /* Between the words at the left or in the middle and the menu button at the right. */
+  right: 26%;
   bottom: max(0.35rem, env(safe-area-inset-bottom));
   padding: 0.15em 0.9em;
-  font: 700 clamp(0.75rem, 1.1vw, 1.2rem) / 1.4 var(--text);
+  font: 700 max(0.75rem, 2.6vmin) / 1.4 var(--text);
   color: #fff;
   pointer-events: none;
   background: rgb(14 6 38 / 0.6);
   border-radius: 999px;
-  transform: translateX(50%);
+}
+@media (orientation: portrait) {
+  .demo-sign {
+    right: 4vw;
+  }
 }
 </style>

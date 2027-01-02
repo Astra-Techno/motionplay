@@ -16,7 +16,7 @@ import { change, changeWay, hud, look, surprise, wear } from './hud';
 import { dances, levelOf, moves, type MoveId } from './routines';
 import { act, studio } from './studio';
 import { hairColours, hairStyles, outfits, skinColours, type Look } from './twin/look';
-import { words } from './words';
+import { say, words } from './words';
 
 const props = defineProps<{
   phase: string;
@@ -39,17 +39,18 @@ const playing = computed(() => props.phase === 'playing');
 const waiting = computed(() => body.value && props.phase === 'paused');
 const seconds = computed(() => Math.max(0, Math.ceil((props.remaining ?? 0) / 1000)));
 
-const where = computed(
-  () =>
-    ({
+const where = computed(() =>
+  say(
+    {
       no_body: 'Step in front of the camera',
       stand_still: 'Hold still for a moment',
       step_back: 'Step back a little',
       come_closer: 'Come a little closer',
-    })[props.hint ?? 'no_body'] ?? '',
+    }[props.hint ?? 'no_body'] ?? '',
+  ),
 );
-const headline = computed(
-  () => ['GOOD TRY!', 'NICE MOVES!', 'WOW, WHAT A DANCE!', 'DANCE STAR!'][hud.stars]!,
+const headline = computed(() =>
+  say(['GOOD TRY!', 'NICE MOVES!', 'WOW, WHAT A DANCE!', 'DANCE STAR!'][hud.stars]!),
 );
 
 const rows = computed(() => {
@@ -115,7 +116,9 @@ watch(
           <h1>DANCE <span>TWIN</span></h1>
           <p class="lead">
             {{
-              follows ? inWords(words.leadFollow) : 'Your cartoon twin copies every move you make.'
+              follows
+                ? inWords(words.leadFollow)
+                : say('Your cartoon twin copies every move you make.')
             }}
           </p>
         </template>
@@ -141,7 +144,7 @@ watch(
             @click="emit('start')"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>
-            {{ title ? 'DANCE' : 'AGAIN' }}
+            {{ say(title ? 'DANCE' : 'AGAIN') }}
             <small v-if="!body">Enter ↵</small>
           </button>
           <button type="button" class="pick way" data-testid="dt-way" @click="changeWay()">
@@ -157,10 +160,10 @@ watch(
             <small>{{ inWords(words.level) }}</small><span>{{ inWords(words[level]) }}</span>
           </button>
           <p v-if="body" class="tip" :class="{ ok: hint === 'ok' }" data-testid="dt-camera">
-            {{ hint === 'ok' ? 'Raise a hand to start' : where }}
+            {{ hint === 'ok' ? say('Raise a hand to start') : where }}
             <CameraHelp />
           </p>
-          <p v-else class="tip">Arrows, F and K dance</p>
+          <p v-else class="tip">{{ say('Arrows, F and K dance') }}</p>
         </div>
         <div class="looks" data-row role="group" aria-label="Your twin's look">
           <button
@@ -171,11 +174,11 @@ watch(
             :data-testid="'dt-' + r.what"
             @click="wear(change(r.what))"
           >
-            <small>{{ r.label }}</small>
-            <span><i v-if="r.hex" :style="{ background: r.hex }"></i>{{ r.name }}</span>
+            <small>{{ say(r.label) }}</small>
+            <span><i v-if="r.hex" :style="{ background: r.hex }"></i>{{ say(r.name) }}</span>
           </button>
           <button type="button" class="pick" data-testid="dt-surprise" @click="wear(surprise())">
-            <small>New look</small><span>Surprise me</span>
+            <small>{{ say('New look') }}</small><span>{{ say('Surprise me') }}</span>
           </button>
           <button
             v-if="!exhibition.on"
@@ -184,7 +187,9 @@ watch(
             data-testid="dt-studio"
             @click="act.open()"
           >
-            <small>Own music, free dance, a clip</small><span>Studio</span>
+            <small>{{ say('Own music, free dance, a clip') }}</small><span>{{
+              say('Studio')
+            }}</span>
           </button>
         </div>
       </section>
@@ -222,8 +227,8 @@ watch(
     </template>
 
     <div v-if="waiting" class="away" data-testid="dt-paused" role="status">
-      <h1 class="small">{{ hint === 'ok' ? 'HERE WE GO!' : 'COME BACK!' }}</h1>
-      <p>{{ hint === 'ok' ? 'Your twin is ready' : where }}</p>
+      <h1 class="small">{{ say(hint === 'ok' ? 'HERE WE GO!' : 'COME BACK!') }}</h1>
+      <p>{{ hint === 'ok' ? say('Your twin is ready') : where }}</p>
       <CameraHelp />
     </div>
   </div>
@@ -255,7 +260,7 @@ watch(
 }
 .dt {
   --u: min(1vw, 1.78vh);
-  --display: 'DT Lilita', 'Lilita One', 'Arial Black', sans-serif;
+  --display: 'DT Lilita', 'Lilita One', 'MP Display Tamil', 'Arial Black', sans-serif;
   --coral: #ff6f61;
   --gold: #ffc145;
   --teal: #45e0d2;
@@ -265,7 +270,7 @@ watch(
   overflow: hidden;
   pointer-events: none;
   color: #fff;
-  font-family: 'DT Anek', system-ui, sans-serif;
+  font-family: 'DT Anek', 'MP Display Tamil', system-ui, sans-serif;
   font-weight: 700;
   line-height: 1.15;
 }
@@ -293,13 +298,13 @@ p {
   width: min(92%, calc(52 * var(--u)));
   display: flex;
   flex-direction: column;
-  gap: calc(2.4 * var(--u));
+  gap: calc(2 * var(--u));
   pointer-events: auto;
 }
 h1 {
   font-family: var(--display);
   font-weight: 400;
-  font-size: calc(9.4 * var(--u));
+  font-size: calc(8.6 * var(--u));
   line-height: 0.94;
   color: var(--gold);
   text-shadow: 0 calc(0.6 * var(--u)) 0 #7a3a00;
@@ -330,7 +335,8 @@ h1.small {
   border-radius: 999px;
   background: var(--coral);
   box-shadow: 0 calc(0.6 * var(--u)) 0 #8f2433;
-  color: #fff;
+  /* White on coral can't be read from a sofa (2.7:1). */
+  color: #35081a;
   font-family: var(--display);
   font-size: calc(3.6 * var(--u));
   letter-spacing: 0.03em;
@@ -339,7 +345,7 @@ h1.small {
 .play svg {
   width: 0.9em;
   height: 0.9em;
-  fill: #fff;
+  fill: currentColor;
 }
 .play small {
   font-family: 'DT Anek', sans-serif;
@@ -375,11 +381,11 @@ h1.small {
   cursor: pointer;
 }
 .pick.studio {
-  background: rgba(255, 111, 97, 0.5);
+  background: rgba(140, 42, 62, 0.86);
   border-color: var(--gold);
 }
 .pick small {
-  font-size: 0.76em;
+  font-size: max(0.76em, var(--tiny));
   color: #d9ccff;
 }
 .pick span {
@@ -487,6 +493,10 @@ svg.lit {
   border-style: dotted;
 }
 @media (max-aspect-ratio: 1/1) {
+  /* A phone held upright: as wide as it is, or nobody can read it. */
+  .sheet {
+    --u: min(1.74vw, 0.95vh);
+  }
   .moves {
     --u: min(1.8vw, 1vh);
   }

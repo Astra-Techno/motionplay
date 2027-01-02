@@ -33,7 +33,7 @@ async function openPair(context: BrowserContext): Promise<{ desktop: Page; url: 
 
 for (const [errorName, message, label, button] of [
   ['NotAllowedError', 'Camera permission was denied.', 'permission denied', 'Start camera'],
-  ['NotFoundError', 'No camera was found on this device.', 'no camera', 'Retry'],
+  ['NotFoundError', 'No camera was found on this device.', 'no camera', 'Try again'],
 ] as const) {
   test(`phone shows ${label} message; the ${button} button is the keyboard-reachable fallback`, async ({
     browser,
@@ -92,7 +92,7 @@ test('a well-formed but unknown token is rejected by the server as an invalid li
   await page.goto('/camera#token=AAAAAAAAAAAAAAAAAAAAAA');
   await expect(page.getByTestId('camera-status')).toContainText('not valid');
   await expect(page.getByTestId('camera-page')).toHaveAttribute('data-state', 'error');
-  await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   await expect(page.getByTestId('start-camera')).toHaveCount(0);
   // Final: an invalid link is never retried.
   await page.waitForTimeout(2500);

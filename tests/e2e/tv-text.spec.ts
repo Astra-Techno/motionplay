@@ -9,7 +9,7 @@ import { person, tvApp } from './helpers/tv';
 const LEAST = 28;
 /** The kit's own words in a game; what a game draws itself is the game's business. */
 const KIT =
-  '.hud:not(.collapsed), .banner, .subtitle, .camera-notice, .round, .show-strip, .goodbye, .phone-panel, .rescan, .position-guide, .camera-help, .calibration, .home, .players-page, .setup';
+  '.settings-page, .progress-page, .studio, .show-strip, [data-testid=not-found], .hud:not(.collapsed), .banner, .subtitle, .camera-notice, .round, .show-strip, .goodbye, .phone-panel, .rescan, .position-guide, .camera-help, .calibration, .home, .players-page, .setup';
 
 /** Words that are too small, as "words: 21 px" on a picture of 1080 lines. */
 const small = (page: Page): Promise<string[]> =>
@@ -118,6 +118,86 @@ for (const size of [
       await page.goto('/play/setup?game=cricket&change=1');
       await expect(page.getByTestId('card-webcam')).toBeVisible();
       await good(page, 'camera choice');
+    });
+
+    test('settings, goals, licence and the hall’s page', async ({ page }) => {
+      for (const [path, tabs] of [
+        ['/settings', ['settings-tab-general', 'settings-tab-moti', 'settings-tab-players']],
+        ['/progress', ['goals-tab-games', 'goals-tab-extras', 'goals-tab-numbers']],
+        ['/exhibition', ['tab-show', 'tab-numbers']],
+        ['/update', []],
+        ['/nothing-here', []],
+      ] as const) {
+        await page.goto(path);
+        await good(page, path);
+        for (const tab of tabs) {
+          await page.getByTestId(tab).click();
+          await good(page, tab);
+        }
+      }
+      await page.goto('/');
+      await page.getByTestId('kind-challenges').click();
+      await expect(page.getByTestId('home-today')).toBeVisible();
+      await good(page, 'today’s challenges');
+    });
+
+    test('a camera that stops in a round: its words and its button, and nothing over them', async ({
+      page,
+    }) => {
+      test.setTimeout(180_000);
+      await page.addInitScript(() => {
+        const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        const tracks: MediaStreamTrack[] = [];
+        let plugged = true;
+        navigator.mediaDevices.getUserMedia = async (c) => {
+          if (!plugged) throw new DOMException('stubbed', 'NotFoundError');
+          const stream = await real(c);
+          tracks.push(...stream.getVideoTracks());
+          return stream;
+        };
+        Object.assign(window, {
+          __unplug: () => {
+            plugged = false;
+            tracks.at(-1)!.stop();
+            tracks.at(-1)!.dispatchEvent(new Event('ended'));
+          },
+        });
+      });
+      await page.goto('/play/cricket?source=webcam&renderer=webgl&e2e=1');
+      await expect
+        .poll(() => page.evaluate(() => '__mpBody' in window), { timeout: 60_000 })
+        .toBe(true);
+      await expect(page.getByTestId('status-allow')).toHaveCount(0, { timeout: 60_000 });
+      await person(page, 'standing');
+      await page.waitForTimeout(800);
+      await person(page, 'hand up');
+      await expect(page.getByTestId('playground')).toHaveAttribute(
+        'data-session',
+        /countdown|playing/,
+        { timeout: 30_000 },
+      );
+      await page.evaluate(() => (window as unknown as { __unplug(): void }).__unplug());
+      const trouble = page.getByTestId('camera-trouble');
+      await expect(trouble).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId('cricket-paused')).toHaveCount(0);
+      await expect(page.getByTestId('calibration-advice')).toHaveCount(0);
+      await good(page, 'camera stopped');
+      // The button stands under the words, and it can be pressed.
+      const apart = await trouble.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el.firstChild!);
+        const button = el.querySelector('button')!.getBoundingClientRect();
+        const top = document.elementFromPoint(
+          button.left + button.width / 2,
+          button.top + button.height / 2,
+        );
+        return {
+          gap: button.top - Math.max(...[...range.getClientRects()].map((r) => r.bottom)),
+          pressed: top?.closest('button')?.dataset['testid'],
+        };
+      });
+      expect(apart.gap).toBeGreaterThan(4);
+      expect(apart.pressed).toBe('retry-camera');
     });
 
     test('camera choice and the phone code, in Tamil', async ({ page }) => {

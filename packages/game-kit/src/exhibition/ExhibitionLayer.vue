@@ -224,4 +224,28 @@ function onFocusOut(e: FocusEvent): void {
   outline: 4px solid #fff;
   outline-offset: 4px;
 }
+/* Held upright: two lines in the strip, and words as wide as the screen allows. */
+@media (orientation: portrait) {
+  .show-strip {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.2em 3vw;
+    align-content: center;
+    font-size: min(2vh, 3.9vw);
+  }
+  .show-strip .say {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .goodbye {
+    font-size: min(2.8vh, 5vw);
+  }
+  .goodbye h1 {
+    font-size: min(6vh, 9vw);
+  }
+  .goodbye ol {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1vh 2vw;
+  }
+}
 </style>

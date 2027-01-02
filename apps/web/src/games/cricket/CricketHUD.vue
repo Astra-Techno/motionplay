@@ -13,7 +13,7 @@ import {
 const batOk = !exhibition.on || exhibition.allowBat;
 import { actions, hud, type BallRow } from './hud';
 import { listOf, matches, play, rivals, ways } from './play';
-import { fill, words } from './words';
+import { fill, say, words } from './words';
 import { bestOf, chase, ordinal, shownOnBoard } from './board';
 import { settings, type HandChoice } from './settings';
 import { onBar, viewFromMs, viewToMs } from './explain';
@@ -60,7 +60,7 @@ const left = computed(() => {
   if (hud.way === 'practice')
     return fill(inWords(words.balls), { n: hud.ball - (card.value ? 0 : 1) });
   const n = ballsInTest - hud.rows.length;
-  return n === 0 ? 'Last ball done' : n === 1 ? '1 ball left' : `${n} balls left`;
+  return say(n === 0 ? 'Last ball done' : n === 1 ? '1 ball left' : '{n} balls left', { n });
 });
 /** The ball just decided, until the bowler runs in again. */
 const card = computed<BallRow | null>(() =>
@@ -75,10 +75,10 @@ const moti = computed(() => {
 /** The camera's own sign: is the player being followed, hands and all? */
 const sign = computed(() => {
   if (hud.hands === 'ok')
-    return { ok: true, text: hud.bat === 'seen' ? 'Following your bat' : 'Motion locked' };
+    return { ok: true, text: say(hud.bat === 'seen' ? 'Following your bat' : 'Motion locked') };
   return {
     ok: false,
-    text: hud.hands === 'apart' ? 'Both hands together' : 'I cannot see your hands',
+    text: say(hud.hands === 'apart' ? 'Both hands together' : 'I cannot see your hands'),
   };
 });
 /** The speed of the hands, as a share of a full swing. */
@@ -89,7 +89,7 @@ const coming = computed(() => playing.value && (hud.phase === 'runup' || hud.pha
 /** One huge word for a four or a six: it is read from the back of the hall. */
 const moment = computed(() => {
   const runs = card.value?.result.runs ?? 0;
-  return runs >= 4 ? { six: runs === 6, text: runs === 6 ? 'SIX!' : 'FOUR!' } : null;
+  return runs >= 4 ? { six: runs === 6, text: say(runs === 6 ? 'SIX!' : 'FOUR!') } : null;
 });
 
 // ---- Today's scores.
@@ -102,7 +102,7 @@ const top = computed(() => listed.value[0]?.runs ?? null);
 const best = computed(() => listed.value.slice(0, shownOnBoard));
 const listName = computed(() => {
   const [ball, help] = list.value.split('+');
-  const name = ball === 'follows' ? inWords(words.follows) : paceNames[ball as Pace] + ' ball';
+  const name = ball === 'follows' ? inWords(words.follows) : paceBall(ball as Pace);
   return help ? `${name}, ${inWords(words.help).toLowerCase()}` : name;
 });
 /** The match that is on, or comes next. */
@@ -137,7 +137,7 @@ const placing = computed(() => {
   const p = hud.placed;
   if (outcome.value) return outcome.value;
   if (!p) return '';
-  if (p.top) return 'New top score today!';
+  if (p.top) return say('New top score today!');
   return p.rank ? `${ordinal(p.rank)} today` : '';
 });
 /** What the six balls held, for the results. */
@@ -145,16 +145,16 @@ const sums = computed(() => {
   const count = (runs: number) => hud.rows.filter((b) => b.result.runs === runs).length;
   const best = Math.max(0, ...hud.rows.map((b) => (b.result.runs ? b.result.power : 0)));
   return [
-    { n: count(6), what: count(6) === 1 ? 'six' : 'sixes' },
-    { n: count(4), what: count(4) === 1 ? 'four' : 'fours' },
-    { n: `${Math.round(100 * Math.min(1, best))}%`, what: 'best power' },
+    { n: count(6), what: say(count(6) === 1 ? 'six' : 'sixes') },
+    { n: count(4), what: say(count(4) === 1 ? 'four' : 'fours') },
+    { n: `${Math.round(100 * Math.min(1, best))}%`, what: say('best power') },
   ];
 });
 /** The details of every swing and the QR code: for tuning the game, not for visitors. */
 const details = ref(false);
 watch(over, () => (details.value = false));
 
-const runsOf = (n: number) => (n === 1 ? '1 run' : `${n} runs`);
+const runsOf = (n: number) => say(n === 1 ? '1 run' : '{n} runs', { n });
 
 /** The hint, but only once it has stayed: one lost reading must not change the words. */
 const hint = ref(props.hint);
@@ -170,15 +170,15 @@ onBeforeUnmount(() => clearTimeout(changing));
 const find = computed(() => {
   switch (hint.value) {
     case 'stand_still':
-      return 'Hold still';
+      return say('Hold still');
     case 'step_back':
-      return 'Step back so I see your hips';
+      return say('Step back so I see your hips');
     case 'come_closer':
-      return 'Come a little closer';
+      return say('Come a little closer');
     case 'ok':
       return '';
     default:
-      return 'Step into the picture';
+      return say('Step into the picture');
   }
 });
 /** One line under the raised hand: what helps most right now. Nothing here has to be done. */
@@ -186,25 +186,28 @@ const help = useCameraHelp();
 const tell = computed(() => {
   if (help.value.reason) return ''; // that first
   if ((props.people ?? 0) > 1)
-    return 'Only the batter in the picture, please. Everybody else: one step back.';
+    return say('Only the batter in the picture, please. Everybody else: one step back.');
   if (hud.bat === 'seen')
-    return 'I see your bat. Light bats only: hold on tight, and keep 2 metres clear around you.';
+    return say(
+      'I see your bat. Light bats only: hold on tight, and keep 2 metres clear around you.',
+    );
   if (hud.bat === 'room')
-    return 'Playing with a bat? Step out of the picture for 3 seconds, so that I can find it.';
-  return 'Then stand sideways to the TV and swing as the white ring closes on the ball.';
+    return say('Playing with a bat? Step out of the picture for 3 seconds, so that I can find it.');
+  return say('Then stand sideways to the TV and swing as the white ring closes on the ball.');
 });
 
 /** A raised hand starts the test, and nothing has to come before it. */
-const next = computed(() => find.value || 'Hold one hand up high to start');
+const next = computed(() => find.value || say('Hold one hand up high to start'));
 /** While the bowler gets ready for the first ball: how to stand, then what the camera made of it. */
 const stance = computed(() => {
   const early =
     props.phase === 'countdown' || (playing.value && ['wait', 'runup'].includes(hud.phase));
   if (!body.value || !early || hud.ball > 1 || card.value) return null;
-  if (hud.sideKnown && hud.hands === 'ok') return { ok: true, text: `Batting ${hud.side}-handed` };
+  if (hud.sideKnown && hud.hands === 'ok')
+    return { ok: true, text: say(`Batting ${hud.side}-handed`) };
   return {
     ok: false,
-    text: `Stand sideways, both hands ${hud.bat === 'seen' ? 'on the bat' : 'together'}`,
+    text: say(`Stand sideways, both hands ${hud.bat === 'seen' ? 'on the bat' : 'together'}`),
   };
 });
 
@@ -214,6 +217,7 @@ const handNames: Readonly<Record<HandChoice, string>> = {
   left: 'Left-handed',
 };
 const paceNames: Readonly<Record<Pace, string>> = { slow: 'Slow', medium: 'Medium', fast: 'Fast' };
+const paceBall = (pace: Pace) => say('{pace} ball', { pace: say(paceNames[pace]) });
 function step<T extends string>(names: Readonly<Record<T, string>>, now: T): T {
   const all = Object.keys(names) as T[];
   return all[(all.indexOf(now) + 1) % all.length]!;
@@ -227,7 +231,9 @@ const nextPace = () => {
     settings.pace = step(paceNames, settings.pace);
   }
 };
-const ballName = computed(() => (play.follows ? inWords(words.follows) : paceNames[settings.pace]));
+const ballName = computed(() =>
+  play.follows ? inWords(words.follows) : say(paceNames[settings.pace]),
+);
 
 const qr = useQrDataUrl(() => (over.value && details.value && hud.record ? hud.record : null), 360);
 /** The perfect stretch of the timing bar, in percent. */
@@ -259,24 +265,30 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
       <section class="card" data-testid="cricket-title">
         <h1>SIX BALL <span>CHALLENGE</span></h1>
         <p class="line-up">
-          {{ batOk ? 'A light bat, a stick or empty hands.' : 'No bat needed.' }} Just swing.
+          {{
+            say(
+              batOk
+                ? 'A light bat, a stick or empty hands. Just swing.'
+                : 'No bat needed. Just swing.',
+            )
+          }}
         </p>
         <template v-if="body">
           <p class="next" data-testid="cricket-next">{{ next }}</p>
           <CameraHelp class="tell" />
           <p v-if="tell" class="tell" data-testid="cricket-tell">{{ tell }}</p>
         </template>
-        <p v-else class="next">Press F as the ring closes on the ball</p>
+        <p v-else class="next">{{ say('Press F as the ring closes on the ball') }}</p>
         <p v-if="play.way === 'cup' && cupLine" class="beat">{{ cupLine }}</p>
         <p v-else-if="top && play.way === 'six'" class="beat">
-          Top score today <strong>{{ top }}</strong>
+          {{ say('Top score today') }} <strong>{{ top }}</strong>
         </p>
         <div class="chips" data-row>
           <button type="button" class="chip" data-testid="cricket-hand" @click="nextHand">
-            <small>Batting</small>{{ handNames[settings.hand] }}
+            <small>{{ say('Batting') }}</small>{{ say(handNames[settings.hand]) }}
           </button>
           <button type="button" class="chip" data-testid="cricket-pace" @click="nextPace">
-            <small>Ball</small>{{ ballName }}
+            <small>{{ say('Ball') }}</small>{{ ballName }}
           </button>
           <button type="button" class="chip" data-testid="cricket-way" @click="nextWay">
             <small>{{ inWords(words.game) }}</small>{{ inWords(words[play.way]) }}
@@ -300,7 +312,11 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
             data-testid="cricket-start"
             @click="emit('start')"
           >
-            {{ play.way === 'six' ? 'Start · 6 balls' : `Start · ${inWords(words[play.way])}` }}
+            {{
+              say('Start · {way}', {
+                way: play.way === 'six' ? say('6 balls') : inWords(words[play.way]),
+              })
+            }}
           </button>
         </div>
       </section>
@@ -308,21 +324,27 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
 
     <!-- Nobody plays: the game shows itself. -->
     <div v-if="show" class="call" data-testid="cricket-show">
-      <h1>NO CONTROLLER. <span>JUST SWING.</span></h1>
+      <h1>
+        {{ say('NO CONTROLLER.') }} <span>{{ say('JUST SWING.') }}</span>
+      </h1>
       <p>
         {{
-          !body
-            ? 'Press any key to play'
-            : batOk
-              ? 'Six balls, with a light bat, a stick or empty hands'
-              : 'Six balls. Hold your hands together and swing.'
+          say(
+            !body
+              ? 'Press any key to play'
+              : batOk
+                ? 'Six balls, with a light bat, a stick or empty hands'
+                : 'Six balls. Hold your hands together and swing.',
+          )
         }}
       </p>
     </div>
     <ol v-if="show && best.length" class="top-list float" data-testid="cricket-top">
-      <li class="head">Top scores today · {{ listName }}</li>
+      <li class="head">{{ say('Top scores today · {list}', { list: listName }) }}</li>
       <li v-for="(e, i) in best" :key="e.n">
-        <span class="place">{{ i + 1 }}</span><span class="who">Player {{ e.n }}</span
+        <span class="place">{{ i + 1 }}</span><span class="who">{{
+          say('Player {n}', { n: e.n })
+        }}</span
         ><strong>{{ e.runs }}</strong>
       </li>
     </ol>
@@ -331,7 +353,7 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
       <div class="score" data-testid="cricket-score">
         <div class="line">
           <p>
-            <strong>{{ hud.runs }}</strong> {{ hud.runs === 1 ? 'run' : 'runs' }}
+            <strong>{{ hud.runs }}</strong> {{ say(hud.runs === 1 ? 'run' : 'runs') }}
           </p>
           <span class="left">{{ left }}</span>
         </div>
@@ -349,9 +371,9 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
         <i aria-hidden="true"></i>{{ sign.text }}
       </p>
       <div v-if="coming && hud.way !== 'practice'" class="pace-card" data-testid="cricket-speed">
-        <span>{{ paceNames[hud.pace] }} ball</span>
+        <span>{{ paceBall(hud.pace) }}</span>
         <p>
-          <strong>{{ kmh(flightMs[hud.pace]) }}</strong> km/h
+          <strong>{{ kmh(flightMs[hud.pace]) }}</strong> {{ say('km/h') }}
         </p>
       </div>
       <div v-if="playing && hud.way === 'practice'" class="stop" data-row>
@@ -369,7 +391,7 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
         {{ stance.text }}
       </p>
       <p v-if="playing && hud.ball === 1 && !card" class="tip">
-        {{ body ? 'Swing' : 'Press F' }} as the white ring closes on the green one
+        {{ say(`${body ? 'Swing' : 'Press F'} as the white ring closes on the green one`) }}
       </p>
     </template>
 
@@ -380,7 +402,7 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
         data-testid="cricket-verdict"
       >
         <span v-if="moment" class="moment">{{ moment.text }}</span>
-        <b>{{ verdicts[card.result.verdict] }}</b>
+        <b>{{ say(verdicts[card.result.verdict]) }}</b>
         <strong v-if="card.result.runs">{{ runsOf(card.result.runs) }}</strong>
         <p v-if="card.result.verdict !== 'perfect'">{{ card.said.text }}</p>
         <p v-if="card.said.tip" class="advice">{{ card.said.tip }}</p>
@@ -390,10 +412,13 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
             <i class="good" :style="{ width: good + '%' }"></i>
             <i class="mark" :style="{ left: onBar(card.result.off) * 100 + '%' }"></i>
           </div>
-          <div class="ends" aria-hidden="true"><span>Early</span><span>Late</span></div>
+          <div class="ends" aria-hidden="true">
+            <span>{{ say('Early') }}</span
+            ><span>{{ say('Late') }}</span>
+          </div>
         </template>
         <div v-if="card.result.runs" class="power">
-          <span>Power</span>
+          <span>{{ say('Power') }}</span>
           <span class="full"><i :style="{ width: power + '%' }"></i></span>
           <span>{{ power }}%</span>
         </div>
@@ -404,10 +429,10 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
     </template>
 
     <section v-if="waiting" class="waiting" data-testid="cricket-paused">
-      <b>Paused</b>
-      <p>{{ find || 'Get ready' }}</p>
+      <b>{{ say('Paused') }}</b>
+      <p>{{ find || say('Get ready') }}</p>
       <CameraHelp class="tell" />
-      <small>It goes on by itself. The same ball is bowled again.</small>
+      <small>{{ say('It goes on by itself. The same ball is bowled again.') }}</small>
     </section>
 
     <div v-if="over" v-fit-screen class="fit-box">
@@ -417,12 +442,12 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
             <p class="player">
               {{
                 hud.way === 'six'
-                  ? `Player ${hud.placed?.entry.n ?? hud.board.next}`
+                  ? say('Player {n}', { n: hud.placed?.entry.n ?? hud.board.next })
                   : inWords(words[hud.way])
               }}
             </p>
             <h1>
-              {{ hud.runs }} <span>{{ hud.runs === 1 ? 'RUN' : 'RUNS' }}</span>
+              {{ hud.runs }} <span>{{ say(hud.runs === 1 ? 'RUN' : 'RUNS') }}</span>
             </h1>
             <p v-if="placing" class="placing" :class="{ first: hud.placed?.top || hud.won }">
               {{ placing }}
@@ -437,14 +462,16 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
             </ul>
           </div>
           <ol v-if="best.length && hud.way === 'six'" class="top-list" data-testid="cricket-top">
-            <li class="head">Top scores today · {{ listName }}</li>
+            <li class="head">{{ say('Top scores today · {list}', { list: listName }) }}</li>
             <li v-for="(e, i) in best" :key="e.n" :class="{ me: e.n === hud.placed?.entry.n }">
-              <span class="place">{{ i + 1 }}</span><span class="who">Player {{ e.n }}</span
+              <span class="place">{{ i + 1 }}</span><span class="who">{{
+                say('Player {n}', { n: e.n })
+              }}</span
               ><strong>{{ e.runs }}</strong>
             </li>
           </ol>
         </div>
-        <p v-if="body" class="again">Next player: hold one hand up high</p>
+        <p v-if="body" class="again">{{ say('Next player: hold one hand up high') }}</p>
         <div class="chips" data-row>
           <button
             type="button"
@@ -454,14 +481,16 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
             @click="emit('start')"
           >
             {{
-              hud.way === 'cup' && play.cup?.state === 'on' ? inWords(words.nextMatch) : 'Bat again'
+              hud.way === 'cup' && play.cup?.state === 'on'
+                ? inWords(words.nextMatch)
+                : say('Bat again')
             }}
           </button>
           <button type="button" class="chip" @click="nextHand">
-            <small>Batting</small>{{ handNames[settings.hand] }}
+            <small>{{ say('Batting') }}</small>{{ say(handNames[settings.hand]) }}
           </button>
           <button type="button" class="chip" @click="nextPace">
-            <small>Ball</small>{{ ballName }}
+            <small>{{ say('Ball') }}</small>{{ ballName }}
           </button>
           <button
             type="button"
@@ -469,7 +498,7 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
             data-testid="cricket-open-details"
             @click="details = true"
           >
-            Swing details
+            {{ say('Swing details') }}
           </button>
         </div>
       </section>
@@ -580,7 +609,7 @@ watch([title, over, practising], (now) => now.some(Boolean) && body.value && foc
 }
 .cr {
   --u: min(1vw, 1.78vh);
-  --display: 'CR Display', 'Arial Black', sans-serif;
+  --display: 'CR Display', 'MP Display Tamil', 'Arial Black', sans-serif;
   --green: #00e676;
   --gold: #ffd600;
   --grey: #bbc7df;
@@ -643,7 +672,7 @@ ul {
 }
 h1 {
   font-family: var(--display);
-  font-size: calc(6.4 * var(--u));
+  font-size: calc(5.8 * var(--u));
   line-height: 0.95;
   color: #fff;
 }
@@ -655,10 +684,10 @@ h1 span {
   left: 5%;
   top: 50%;
   translate: 0 -50%;
-  width: min(90%, calc(52 * var(--u)));
+  width: min(90%, calc(56 * var(--u)));
   display: flex;
   flex-direction: column;
-  gap: calc(2.2 * var(--u));
+  gap: calc(1.9 * var(--u));
   pointer-events: auto;
 }
 .how {
@@ -688,7 +717,7 @@ h1 span {
   align-items: center;
   gap: calc(0.8 * var(--u));
   min-height: 40px;
-  padding: calc(0.7 * var(--u)) calc(1.8 * var(--u));
+  padding: calc(0.7 * var(--u)) calc(1.4 * var(--u));
   border-radius: 999px;
   border: 2px solid rgba(255, 255, 255, 0.4);
   background: rgba(255, 255, 255, 0.12);
@@ -699,7 +728,7 @@ h1 span {
   pointer-events: auto;
 }
 .chip small {
-  font-size: 0.8em;
+  font-size: max(0.8em, var(--tiny));
   color: #bbc7df;
 }
 .chip.go {
@@ -875,11 +904,12 @@ h1 span {
   position: absolute;
   left: calc(3.75 * var(--u));
   bottom: 14.5vh;
-  width: calc(27 * var(--u));
+  box-sizing: border-box;
+  width: calc(31 * var(--u));
+  padding: calc(1 * var(--u)) calc(1.6 * var(--u));
+  background: var(--panel);
+  border-radius: calc(1.4 * var(--u));
   font-size: calc(2.35 * var(--u));
-  text-shadow:
-    0 0 calc(0.5 * var(--u)) #06200c,
-    0 1px 2px #06200c;
 }
 .verdict {
   --tone: var(--missed);

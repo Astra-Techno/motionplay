@@ -303,7 +303,7 @@ const HOW = ['studio.how1', 'studio.how2', 'studio.how3'] as const;
         v-fit-screen="0.6"
         v-if="panel === 'welcome'"
         key="welcome"
-        class="cover"
+        class="cover welcome"
         data-testid="studio-welcome"
       >
         <StudioFeast v-if="v.greeting" :calm="calm" />

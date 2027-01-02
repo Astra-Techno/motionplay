@@ -509,7 +509,7 @@ const charge = computed(() =>
   text-transform: uppercase;
   letter-spacing: 0.24em;
   font-weight: 800;
-  font-size: 0.87em;
+  font-size: max(0.87em, var(--tiny));
   gap: 0.8em;
 }
 .eyebrow svg {
@@ -570,7 +570,7 @@ h1 small {
 }
 .keys span {
   margin-left: 0.27em;
-  font-size: 0.96em;
+  font-size: max(0.96em, var(--tiny));
   font-weight: 650;
 }
 /* With a camera the arrows show a way to move: no box, or they look like keys to press. */
@@ -676,7 +676,7 @@ kbd {
   border: max(1px, 0.09em) solid #a8d5ce;
   box-shadow: none;
   height: 3.3em;
-  font-size: 0.84em;
+  font-size: max(0.84em, var(--tiny));
   padding: 0 0.3em;
   justify-content: center;
   text-align: center;
@@ -786,7 +786,7 @@ kbd {
 }
 .practice small {
   display: block;
-  font-size: 0.85em;
+  font-size: max(0.85em, var(--tiny));
   text-transform: none;
   font-weight: 550;
   color: #e8fff9;
@@ -892,14 +892,14 @@ kbd {
   line-height: 1;
 }
 .tally small {
-  font-size: 0.6em;
+  font-size: max(0.6em, var(--tiny));
 }
 .tally span,
 .loot span {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.055em;
-  font-size: calc(1.35 * var(--u));
+  font-size: max(1.35 * var(--u), var(--tiny));
 }
 .loot {
   right: 2vw;
@@ -931,7 +931,8 @@ kbd {
 .loot span {
   color: var(--gold);
   margin-left: auto;
-  font-size: calc(1.15 * var(--u));
+  font-size: max(1.15 * var(--u), var(--tiny));
+  letter-spacing: 0.02em;
 }
 .meter {
   height: calc(0.43 * var(--u));
@@ -1055,8 +1056,12 @@ kbd {
   .intro {
     left: 5%;
     top: 60%;
-    font-size: 2.9vw;
-    width: 88vw;
+    font-size: 3.2vw;
+    width: 90vw;
+  }
+  .modes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
   }
   .sb.ready,
   .sb.end {

@@ -69,6 +69,8 @@ export const en = {
   'menu.soundOn': 'Sound: on',
   'menu.soundOff': 'Sound: off',
   'menu.retry': 'Try again',
+  'menu.numbers': 'Test numbers',
+  'menu.numbersOff': 'Hide test numbers',
   // ---- Starting, and what can go wrong.
   'start.loading': 'Loading game…',
   'start.phone': 'Starting the phone camera…',

@@ -787,6 +787,13 @@ watch(
 [data-game='motion-warriors'] .round-time {
   display: none;
 }
+/* In a fight the top of the screen is the two fighters': the camera's corner goes below them. */
+@media (orientation: landscape) {
+  [data-game='motion-warriors']:is([data-session='paused'], [data-session='playing'])
+    > :is(.camera-sink.setup-preview, .calibration.corner) {
+    top: 31vh;
+  }
+}
 [data-game='motion-warriors'] .hud-toggle {
   background: rgba(4, 47, 46, 0.92);
   border: 2px solid #ff9f1c;
@@ -878,6 +885,13 @@ h2 small {
 h2 {
   font-size: calc(4.2 * var(--u));
   line-height: 1.12;
+}
+/* Wide screens: the name keeps clear of the corner with the camera's picture. */
+@media (min-aspect-ratio: 4/3) {
+  .panel.home > :is(h1, .tagline) {
+    align-self: flex-start;
+    text-align: left;
+  }
 }
 .tagline {
   font-size: calc(2.6 * var(--u));
@@ -1069,7 +1083,7 @@ input:focus-visible {
   align-items: center;
   gap: calc(0.8 * var(--u));
   width: 100%;
-  font-size: calc(1.8 * var(--u));
+  font-size: max(1.8 * var(--u), var(--tiny));
 }
 .stat-label {
   text-align: right;
@@ -1339,6 +1353,16 @@ input:focus-visible {
 .side.flip .meter-labels {
   flex-direction: row-reverse;
 }
+/* The clock stands between the two, whatever its place in the page. */
+.bars > * {
+  grid-row: 1;
+}
+.bars > .centre-clock {
+  grid-column: 2;
+}
+.bars > .flip {
+  grid-column: 3;
+}
 .centre-clock {
   display: flex;
   flex-direction: column;
@@ -1447,7 +1471,8 @@ input:focus-visible {
 }
 .pause-btn {
   position: absolute;
-  right: calc(3 * var(--u));
+  /* Beside the kit's own menu button, never under it. */
+  right: max(3 * var(--u), var(--menu-room));
   bottom: calc(3 * var(--u));
   display: flex;
   align-items: center;

@@ -9,7 +9,7 @@
     max(6vw, env(safe-area-inset-right))
     calc(max(clamp(0.8rem, 2vh, 1.6rem), env(safe-area-inset-bottom)) + var(--app-buttons, 0px))
     max(6vw, env(safe-area-inset-left));
-  font: 700 clamp(1rem, 1.55vw, 1.9rem) / 1.3 var(--text);
+  font: 700 clamp(1rem, 1.52vw, 1.9rem) / 1.3 var(--text);
 }
 header {
   display: flex;
@@ -45,8 +45,9 @@ h1 {
 .list {
   display: grid;
   align-content: center;
-  gap: clamp(0.7rem, 2.1vh, 1.7rem);
-  width: min(100%, 60rem);
+  gap: clamp(0.6rem, 1.8vh, 1.6rem);
+  /* As wide on a browser of 1920 pixels as in the app on such a TV. */
+  width: min(100%, max(60rem, 84vw));
 }
 .line {
   display: grid;
@@ -93,7 +94,7 @@ footer {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.2rem 1.5rem;
-  font-size: 0.8em;
+  font-size: max(0.8em, 2.6vmin);
   opacity: 0.85;
 }
 footer p {
