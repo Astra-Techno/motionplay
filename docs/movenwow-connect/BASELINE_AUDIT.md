@@ -21,4 +21,4 @@ The work starts at `9affc68`, the head of `feature/commercial-edition-v1-fp7utw`
 | `UpdateNewsTest.java` did not compile on this branch: one argument too many | mended |
 | The server forbade the microphone for every page (`Permissions-Policy: microphone=()`), so no browser could have listened | now allowed for our own pages only |
 | The website did not build on this branch: its camera demos had no words for "move to the middle", which the Commercial Edition added | words added in both languages |
-| `camera-errors.spec.ts` has a test that failed in CI before this work and still does (`hands.spec.ts` passes again) | see [AUTOMATED_TEST_REPORT.md](AUTOMATED_TEST_REPORT.md) |
+| `camera-errors.spec.ts` had a failing test in CI: a webcam that went away while the model was loading was never missed | mended, see [AUTOMATED_TEST_REPORT.md](AUTOMATED_TEST_REPORT.md) |

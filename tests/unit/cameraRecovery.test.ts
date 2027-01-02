@@ -24,6 +24,7 @@ const made = vi.hoisted(() => ({
   provider: null as unknown,
   trackingOptions: [] as { backendOptions?: { knownReport?: unknown } }[],
   report: null as unknown,
+  modelMs: 0,
 }));
 vi.mock('../../packages/game-kit/src/input/createFrameProvider', async (original) => ({
   ...(await original<object>()),
@@ -34,7 +35,9 @@ vi.mock('@mp/motion-core', async (original) => ({
   createBodyTracking: (_p: unknown, o: { pipeline?: { start(): Promise<void>; stop(): void } }) => {
     made.trackingOptions.push(o as never);
     return {
-      start: () => o.pipeline?.start() ?? Promise.resolve(),
+      start: () =>
+        o.pipeline?.start() ??
+        (made.modelMs ? new Promise((r) => setTimeout(r, made.modelMs)) : Promise.resolve()),
       stop: () => o.pipeline?.stop(),
       subscribe: () => () => undefined,
       tick: () => undefined,
@@ -206,6 +209,30 @@ describe('the body camera', () => {
     expect(seen.at(-1)).toBe('ok');
     expect(body.linkStats()).toMatchObject({ interruptions: 1, cameraFps: 30 });
     expect(made.trackingOptions).toHaveLength(1);
+  });
+
+  it('a webcam that is pulled out while the model loads is missed at once, and comes back', async () => {
+    made.modelMs = 5000;
+    try {
+      const { createBodyCamera } = await import('../../packages/game-kit/src/input/bodyCamera');
+      const cam = new FakeCamera();
+      made.provider = cam;
+      const body = createBodyCamera('webcam');
+      const started = body.start();
+      await wait(1000);
+      cam.plugged = false;
+      cam.set({ state: 'ended' });
+      await wait(4100);
+      await started;
+      expect(body.getCameraStatus()).toMatchObject({ state: 'lost', reason: 'ended' });
+      cam.plugged = true;
+      plug.dispatchEvent(new Event('devicechange'));
+      await wait(60);
+      expect(body.getCameraStatus().state).toBe('ok');
+      body.stop();
+    } finally {
+      made.modelMs = 0;
+    }
   });
 
   it('a camera that only falls silent is opened again too, and none stays on after stop', async () => {

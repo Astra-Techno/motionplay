@@ -302,6 +302,9 @@ describe.each(factories)('%s (shared FrameProvider behaviour)', (_name, make) =>
     h.deliver();
     h.stream.track.end();
     expect(h.provider.getStatus().state).toBe('ended');
+    // A picture that was still on its way does not bring the camera back.
+    h.deliver();
+    expect(h.provider.getStatus().state).toBe('ended');
   });
 
   it('autoplay rejection -> error, resumePlayback() recovers', async () => {

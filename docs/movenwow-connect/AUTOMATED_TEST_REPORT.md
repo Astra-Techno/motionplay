@@ -4,10 +4,10 @@ Run on 2027-01-02 on a cloud computer without a graphics card, camera or microph
 
 | Suite | Result |
 | --- | --- |
-| Unit and integration | 3,138 passed, 1 skipped; passes in CI too |
+| Unit and integration | 3,140 passed, 1 skipped; passes in CI too |
 | Types, lint | no errors (25 warnings, as before) |
 | Server | all 2,194 checks passed |
-| App in the browser | 297 tests: 295 passed, 2 failed (below) |
+| App in the browser | 297 tests: 296 passed, 1 failed (below) |
 | Accounts, the whole path | 19 of 19 |
 | Accounts, what the team does | 6 of 6 |
 | Website | 167 of 167, 82 pages built |
@@ -15,15 +15,15 @@ Run on 2027-01-02 on a cloud computer without a graphics card, camera or microph
 
 17 of the 297 could not start at first, because this computer has another version of the browser than they ask for. With the path set right all 17 passed.
 
-## The two that fail, both also without this work
+## The one that fails, also without this work
 
 | Test | What happens |
 | --- | --- |
-| `camera-errors.spec.ts:102`, webcam pulled out | Fails in CI on the Commercial Edition's branch as well. The game's first screen stands there before the camera runs. A camera that goes in that moment leaves the player without a message for more than ten seconds. Probably a real fault in the start of the camera, **to be mended there** |
 | `desk.spec.ts:322`, two desks at once | Fails on this computer before and after this work alike, and passes in CI. The button that it wants to press is gone, because the other window was quicker. A matter of the test, not of the desk |
 
 ## Mended on the way
 
+- `camera-errors.spec.ts:102`, red in CI since before this work, showed two real faults. A webcam that went away while the tracking model was loading was never missed, and never came back by itself. And a last picture on its way could count as "the camera is back" although it was gone. Both mended, each with a test of its own; the browser test then passed six times out of six.
 - `UpdateNewsTest.java` compiles again.
 - The website builds again.
 - The server tests with PHP 8.2, the version of the hosting, run again in CI: one test needs a folder that it can write to.
