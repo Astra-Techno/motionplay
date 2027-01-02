@@ -6,7 +6,7 @@
  */
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import BrandMark from '../../account/BrandMark.vue';
+import logo from '../../../assets/brand/logo.svg';
 import CodeEntry from '../../account/CodeEntry.vue';
 import GoogleMark from '../../account/GoogleMark.vue';
 import { accountConfig } from '../../account/config';
@@ -144,7 +144,7 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
     :data-step="s.step"
   >
     <section class="welcome">
-      <p class="brand"><BrandMark class="mark" />{{ BRAND }}</p>
+      <p class="brand"><img :src="logo" :alt="BRAND" width="191" height="34" /></p>
       <p class="tagline">{{ t('tagline') }}</p>
       <h1>{{ s.step === 'address' ? t('ready') : t('codeTitle') }}</h1>
       <p class="lead">
@@ -336,14 +336,13 @@ const written = computed(() => links.map((l) => spoken(l.href)).join(', '));
   border-radius: 1.5rem;
 }
 .brand {
-  display: flex;
-  gap: 0.35em;
-  align-items: center;
   margin: 0;
-  font: 800 1.35em / 1 var(--display);
+  font-size: 1.35em;
 }
-.mark {
-  width: 1.5em;
+.brand img {
+  display: block;
+  width: auto;
+  height: 1.7em;
 }
 .tagline {
   margin: 0;

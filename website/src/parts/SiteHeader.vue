@@ -16,7 +16,7 @@ import {
   solutionPath,
   type PartnerId,
 } from '../nav';
-import { settings } from '../settings';
+import { hasDrawnName, settings } from '../settings';
 import { useSite } from '../site';
 import BrandMark from './BrandMark.vue';
 
@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
   >
     <div class="wrap bar">
       <RouterLink class="brand" :to="to('/')" :aria-label="settings.brand.name">
-        <BrandMark /><span>{{ settings.brand.name }}</span>
+        <BrandMark /><span v-if="!hasDrawnName()">{{ settings.brand.name }}</span>
       </RouterLink>
 
       <nav class="wide" :aria-label="ui.menu.label">
@@ -638,8 +638,8 @@ svg {
     gap: 7px;
     font-size: 18px;
   }
-  .brand :is(svg, img) {
-    width: 24px;
+  .brand img {
+    height: 22px;
   }
   .demo {
     padding-inline: 12px;
