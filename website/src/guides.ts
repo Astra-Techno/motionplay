@@ -26,7 +26,7 @@ const entry = (topic: GuideTopic, image: string): Entry => ({
 const list = {
   'what-is-motion-gaming': entry('begin', 'step-points'),
   'how-to-play-motion-games-on-tv': entry('begin', 'scene-home'),
-  'motion-gaming-hardware-requirements': entry('begin', 'live'),
+  'motion-gaming-hardware-requirements': entry('begin', 'config-station'),
   'android-tv-motion-gaming-setup': entry('play', 'skybound'),
   'use-your-phone-as-a-gaming-camera': entry('play', 'step-camera'),
   'camera-tracking-troubleshooting': entry('play', 'tracking'),
