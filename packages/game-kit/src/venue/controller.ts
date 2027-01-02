@@ -706,9 +706,7 @@ export function createDesk(options: DeskOptions = {}): DeskController {
       inTurn(async () => {
         await ready;
         // Somebody else with the same made-up name loses it on the lists too: better than one left.
-        const theirs = new Set(
-          [...ledger.sessions.values()].filter((s) => s.visitCode === code).map((s) => s.alias),
-        );
+        const theirs = new Set([...names.values()].filter((b) => b.c === code).map((b) => b.a));
         names = await forgetCode(backend, code);
         forgetAliases((r) => theirs.has(r.alias), options.store);
         renameAll(ledger, names);

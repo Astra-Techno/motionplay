@@ -75,7 +75,7 @@ const line = computed((): HandsLine => {
   background: rgb(8 6 32 / 0.62);
   border: 0;
   border-radius: 1.2em;
-  outline: 3px solid transparent;
+  outline: 4px solid transparent;
   outline-offset: 3px;
 }
 .hands-switch:focus-visible {
@@ -93,7 +93,7 @@ small {
   display: flex;
   align-items: center;
   gap: 0.4em;
-  font-size: max(0.78em, 2.3vmin);
+  font-size: var(--least);
   font-weight: 500;
 }
 i {
