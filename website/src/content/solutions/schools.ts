@@ -66,7 +66,7 @@ export const schools: Local<SchoolsText> = {
         ['217 questions', 'ready to use, in Tamil and English'],
         ['3 age groups', 'from three to ten years'],
         ['3 x 3 metres', 'of free floor in a classroom'],
-        ['No accounts', 'and no pictures of students kept'],
+        ['No accounts', 'and no names or pictures kept in Brain Jump'],
       ],
     },
     boards: {
@@ -148,6 +148,76 @@ export const schools: Local<SchoolsText> = {
         ],
       ],
     },
+    needs: {
+      title: 'What keeps movement out of the classroom',
+      list: [
+        [
+          'The period is short',
+          'A round is five questions and begins when a student raises a hand. Nothing is handed out or put on.',
+        ],
+        [
+          'Outside it is too hot, or it rains',
+          'The activity stays indoors, wherever a few desks can be moved aside.',
+        ],
+        [
+          'There is no budget for special devices',
+          'It runs on an Android TV and an Android phone, which your school may already have. Trying it costs nothing.',
+        ],
+        [
+          'Tamil should not be an afterthought',
+          'Every ready topic can be played in Tamil or in English, and Tamil letters have a topic of their own.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'brain-jump',
+        text: 'The learning activity of this page: eight topics for three age groups, standing or seated.',
+      },
+      {
+        id: 'paint-your-world',
+        text: 'Painting with the hands in the air, also as a kolam or a mandala, for an art lesson. New, and so far tried only on computers.',
+      },
+    ],
+    run: {
+      title: 'Set up once, then part of the school day',
+      steps: [
+        [
+          'Installation',
+          'The app goes on the TV and the phone, and the playing floor gets a line. Two teachers play a round themselves.',
+        ],
+        [
+          'Before a lesson',
+          'Switch on the TV, stand the phone beside it, scan the code on the screen. Choose the topics for this class.',
+        ],
+        [
+          'In the lesson',
+          'The teacher calls the next student and keeps the floor clear. If a student walks off, the round waits.',
+        ],
+        [
+          'Afterwards',
+          'The phone goes to its charger. There is nothing to file: Brain Jump keeps no names and no results.',
+        ],
+      ],
+      limits: [
+        'One student plays at a time. In a large class not everybody gets a turn in one period.',
+        'The app is a preview. No teacher has reviewed its questions for us yet, and it has not been used in lessons over a longer time.',
+        'The menus of the app are in English. Questions and boards can be in Tamil or English.',
+        'The seated way to play is built in, but we have not tried it with a seated student yet.',
+        'Regular use needs an institutional licence, agreed in writing. Evaluating it at your school does not.',
+      ],
+    },
+    related: [
+      ['/camera-privacy/', 'How the camera is used', 'With a ready text for parents'],
+      ['/safety/', 'Safety guidelines', 'Floor, shoes, light and supervision'],
+      ['/solutions/events/', 'Motion games for events', 'For annual day, with an operator'],
+      [
+        '/business/',
+        'Offer it to schools as a business',
+        'Six models compared, schools among them',
+      ],
+      ['/faq/#schools', 'Questions about schools', 'Own questions, smart boards, licence'],
+    ],
     faq: {
       title: 'What schools ask',
       list: [
@@ -161,7 +231,8 @@ export const schools: Local<SchoolsText> = {
         },
         {
           q: 'What happens with the camera picture?',
-          a: 'It is read on the device in the room and not stored. Names and results are not kept either. We have a ready text for parents.',
+          a: 'It is read on the device in the room and then discarded. Brain Jump keeps no names and no results either. Other games can: Wall Volley keeps the names of a turn list, Dance Twin Studio a clip that somebody saves. Those stay on the device.',
+          link: { to: '/camera-privacy/', text: 'Camera use, with a ready text for parents' },
         },
       ],
     },
@@ -179,7 +250,7 @@ export const schools: Local<SchoolsText> = {
         ['217 கேள்விகள்', 'தமிழிலும் ஆங்கிலத்திலும், ஆயத்தமாக'],
         ['3 வயதுப் பிரிவுகள்', 'மூன்று முதல் பத்து வயது வரை'],
         ['3 x 3 மீட்டர்', 'வகுப்பறையில் காலி இடம்'],
-        ['கணக்குகள் இல்லை', 'மாணவர்களின் படங்களும் சேமிக்கப்படுவதில்லை'],
+        ['கணக்குகள் இல்லை', 'Brain Jump பெயர்களையோ படங்களையோ சேமிப்பதில்லை'],
       ],
     },
     boards: {
@@ -255,6 +326,72 @@ export const schools: Local<SchoolsText> = {
         ['மேற்பார்வை', 'ஆசிரியர் உடனிருப்பார். தொகுப்பை ஒரே அறையில் வைக்கலாம், அல்லது தள்ளுவண்டியில் நகர்த்தலாம்'],
       ],
     },
+    needs: {
+      title: 'வகுப்பில் அசைவுக்கு இடம் கிடைக்காத காரணங்கள்',
+      list: [
+        [
+          'பாடவேளை குறுகியது',
+          'ஒரு சுற்று ஐந்து கேள்விகள்; மாணவர் கையை உயர்த்தியதும் தொடங்குகிறது. எதையும் விநியோகிக்கவோ அணியவோ தேவையில்லை.',
+        ],
+        [
+          'வெளியே கடும் வெயில், அல்லது மழை',
+          'சில மேசைகளை நகர்த்த முடிந்தால் போதும்; செயல்பாடு வகுப்பறைக்கு உள்ளேயே நடக்கும்.',
+        ],
+        [
+          'சிறப்புச் சாதனங்களுக்கு நிதி இல்லை',
+          'ஓர் Android TV-யும் ஓர் Android ஃபோனும் போதும்; அவை உங்கள் பள்ளியில் ஏற்கனவே இருக்கலாம். முயன்று பார்க்கக் கட்டணம் இல்லை.',
+        ],
+        [
+          'தமிழுக்கும் சம இடம் வேண்டும்',
+          'ஆயத்தத் தலைப்புகள் எல்லாவற்றையும் தமிழிலோ ஆங்கிலத்திலோ விளையாடலாம்; தமிழ் எழுத்துகளுக்குத் தனித் தலைப்பும் உண்டு.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'brain-jump',
+        text: 'இந்தப் பக்கத்தில் பார்த்த கற்றல் செயல்பாடு: மூன்று வயதுப் பிரிவுகளுக்கு எட்டுத் தலைப்புகள்; நின்றோ அமர்ந்தோ விளையாடலாம்.',
+      },
+      {
+        id: 'paint-your-world',
+        text: 'காற்றில் கைகளால் ஓவியம்; கோலமாகவும் மண்டலாவாகவும் வரையலாம். ஓவிய வகுப்பிற்கு ஏற்றது. புதியது; இதுவரை கணினிகளில் மட்டுமே சோதித்துள்ளோம்.',
+      },
+    ],
+    run: {
+      title: 'ஒருமுறை அமைத்தால், பள்ளி நாளின் ஒரு பகுதி',
+      steps: [
+        [
+          'நிறுவுதல்',
+          'டிவியிலும் ஃபோனிலும் செயலி நிறுவப்படும்; விளையாடும் இடத்திற்குத் தரையில் கோடு போடப்படும். ஆசிரியர்கள் இருவர் ஒரு சுற்று விளையாடிப் பார்ப்பார்கள்.',
+        ],
+        [
+          'பாடவேளைக்கு முன்',
+          'டிவியை இயக்கி, ஃபோனை அதன் அருகில் நிறுத்தி, திரையில் உள்ள குறியீட்டை ஸ்கேன் செய்யுங்கள். இந்த வகுப்பிற்கான தலைப்புகளைத் தேர்ந்தெடுங்கள்.',
+        ],
+        [
+          'பாடவேளையில்',
+          'ஆசிரியர் அடுத்த மாணவரை அழைத்து, தரையைக் காலியாக வைத்திருப்பார். மாணவர் விலகிச் சென்றால் சுற்று காத்திருக்கும்.',
+        ],
+        [
+          'முடிந்த பிறகு',
+          'ஃபோனைச் சார்ஜ் செய்யுங்கள். பதிவேடு எதுவும் தேவையில்லை: Brain Jump பெயர்களையும் முடிவுகளையும் சேமிப்பதில்லை.',
+        ],
+      ],
+      limits: [
+        'ஒரு நேரத்தில் ஒரு மாணவர். பெரிய வகுப்பில் ஒரே பாடவேளையில் எல்லோருக்கும் வாய்ப்பு கிடைக்காது.',
+        'செயலி ஒரு முன்னோட்டப் பதிப்பு. அதன் கேள்விகளை எங்களுக்காக இன்னும் எந்த ஆசிரியரும் சரிபார்க்கவில்லை; நீண்ட காலம் பாடங்களில் பயன்படுத்தப்படவும் இல்லை.',
+        'செயலியின் மெனுக்கள் ஆங்கிலத்தில் உள்ளன. கேள்விகளும் பலகைகளும் தமிழிலோ ஆங்கிலத்திலோ இருக்கலாம்.',
+        'அமர்ந்து விளையாடும் முறை உள்ளது; ஆனால் அமர்ந்திருக்கும் மாணவருடன் அதை நாங்கள் இன்னும் முயன்று பார்க்கவில்லை.',
+        'தொடர்ந்து பயன்படுத்த, எழுத்து வடிவில் ஒப்புக்கொண்ட நிறுவன உரிமம் தேவை. உங்கள் பள்ளியில் மதிப்பிட்டுப் பார்க்கத் தேவையில்லை.',
+      ],
+    },
+    related: [
+      ['/camera-privacy/', 'கேமரா பயன்படுத்தப்படும் விதம்', 'பெற்றோருக்கான ஆயத்த அறிவிப்புடன்'],
+      ['/safety/', 'பாதுகாப்பு வழிகாட்டுதல்கள்', 'தரை, காலணி, வெளிச்சம், மேற்பார்வை'],
+      ['/solutions/events/', 'நிகழ்ச்சிகளுக்கான அசைவு விளையாட்டுகள்', 'ஆண்டு விழாவிற்கு, ஆபரேட்டருடன்'],
+      ['/business/', 'பள்ளிகளுக்கு வழங்கும் தொழில்', 'ஆறு மாதிரிகளின் ஒப்பீடு; பள்ளிகளும் அதில் ஒன்று'],
+      ['/faq/#schools', 'பள்ளிகள் பற்றிய கேள்விகள்', 'சொந்தக் கேள்விகள், ஸ்மார்ட் போர்டு, உரிமம்'],
+    ],
     faq: {
       title: 'பள்ளிகள் கேட்பவை',
       list: [
@@ -268,7 +405,8 @@ export const schools: Local<SchoolsText> = {
         },
         {
           q: 'கேமராப் படம் என்ன ஆகிறது?',
-          a: 'அறையில் உள்ள சாதனத்திலேயே கணிக்கப்படுகிறது; சேமிக்கப்படுவதில்லை. பெயர்களும் முடிவுகளும் சேமிக்கப்படுவதில்லை. பெற்றோருக்கான ஆயத்த அறிவிப்பு எங்களிடம் உள்ளது.',
+          a: 'அறையில் உள்ள சாதனத்திலேயே கணிக்கப்பட்டு, உடனே நீக்கப்படுகிறது. Brain Jump பெயர்களையும் முடிவுகளையும் சேமிப்பதில்லை. மற்ற சில விளையாட்டுகள் சேமிக்கலாம்: Wall Volley விளையாடுபவர்களின் பெயர் வரிசையையும், Dance Twin Studio ஒருவர் சேமிக்கும் காணொளியையும். அவை சாதனத்திலேயே இருக்கும்.',
+          link: { to: '/camera-privacy/', text: 'கேமரா பயன்பாடும் பெற்றோருக்கான ஆயத்த அறிவிப்பும்' },
         },
       ],
     },

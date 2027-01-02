@@ -1,6 +1,7 @@
 /** /solutions/: one list that compares the six places and leads to the right page. */
 import type { Local } from '../i18n';
 import type { SolutionId } from '../nav';
+import type { PageLink } from './solution';
 
 export interface OverviewRow {
   /** Short, because it stands large. */
@@ -20,13 +21,14 @@ interface OverviewText {
   /** Beside it, once there are concept pictures. */
   readonly pictures: string;
   readonly of: Readonly<Record<SolutionId, OverviewRow>>;
+  readonly related: readonly PageLink[];
   readonly end: { readonly title: string; readonly lead: string };
 }
 
 export const overview: Local<OverviewText> = {
   en: {
     title: 'What kind of place is yours?',
-    lead: 'The software is the same everywhere. The screen, the floor, the staff and the agreement are planned for the place.',
+    lead: 'The motion games are the same everywhere: {games} of them, played in front of a camera without a controller. The screen, the floor, the staff and the agreement are planned for the place.',
     heads: { space: 'Space and light', config: 'We propose' },
     note: 'One player at a time in every configuration. The configurations are proposals; projection and LED are confirmed after a site check.',
     pictures: 'The pictures are concept pictures, not real installations.',
@@ -74,6 +76,12 @@ export const overview: Local<OverviewText> = {
         config: 'Your own Android TV and phone',
       },
     },
+    related: [
+      ['/experiences/', 'Compare the games', 'Movement, length, space and language'],
+      ['/business/', 'Start a business with it', 'Six models for operators and partners'],
+      ['/technology/', 'How the camera reads movement', 'And what is ready today'],
+      ['/faq/', 'Questions and answers', 'Devices, price, privacy and commercial use'],
+    ],
     end: {
       title: 'Is your space different?',
       lead: 'Describe the room and the people in a few lines. We recommend a configuration that suits it.',
@@ -81,7 +89,7 @@ export const overview: Local<OverviewText> = {
   },
   ta: {
     title: 'உங்கள் இடம் எப்படிப்பட்டது?',
-    lead: 'மென்பொருள் எல்லா இடத்திற்கும் ஒன்றே. திரை, தளம், பணியாளர்கள், ஒப்பந்தம் ஆகியவை இடத்திற்கு ஏற்பத் திட்டமிடப்படுகின்றன.',
+    lead: 'கேமராவின் முன் கன்ட்ரோலர் இல்லாமல் விளையாடும் அதே {games} அசைவு விளையாட்டுகள்தான் எல்லா இடத்திற்கும். திரை, தளம், பணியாளர்கள், ஒப்பந்தம் ஆகியவை இடத்திற்கு ஏற்பத் திட்டமிடப்படுகின்றன.',
     heads: { space: 'பரப்பும் வெளிச்சமும்', config: 'எங்கள் முன்மொழிவு' },
     note: 'எல்லா அமைப்புகளிலும் ஒரு நேரத்தில் ஒருவர் விளையாடலாம். இவை முன்மொழிவுகள்; புரொஜெக்டர், LED அமைப்புகள் இடத்தைச் சரிபார்த்த பிறகு உறுதி செய்யப்படும்.',
     pictures: 'இவை மாதிரிக் காட்சிப் படங்கள்; உண்மையான நிறுவல்கள் அல்ல.',
@@ -129,6 +137,12 @@ export const overview: Local<OverviewText> = {
         config: 'உங்கள் Android TV-யும் ஃபோனும்',
       },
     },
+    related: [
+      ['/experiences/', 'விளையாட்டுகளை ஒப்பிட', 'அசைவு, நேரம், இடம், மொழி'],
+      ['/business/', 'இதைக் கொண்டு தொழில் தொடங்க', 'இயக்குபவர்களுக்கும் கூட்டாளர்களுக்கும் ஆறு மாதிரிகள்'],
+      ['/technology/', 'கேமரா அசைவை அறியும் விதம்', 'இன்று தயாராக உள்ளவையும்'],
+      ['/faq/', 'கேள்விகளும் பதில்களும்', 'சாதனங்கள், விலை, தனியுரிமை, வணிகப் பயன்பாடு'],
+    ],
     end: {
       title: 'உங்கள் இடம் இந்தப் பட்டியலில் இல்லையா?',
       lead: 'இடத்தையும் மக்களையும் பற்றிச் சில வரிகள் எழுதுங்கள். அதற்குப் பொருத்தமான அமைப்பைப் பரிந்துரைக்கிறோம்.',

@@ -1,4 +1,5 @@
 import type { Local } from '../i18n';
+import type { PageLink } from './solution';
 
 export const configIds = ['station', 'arena', 'mega'] as const;
 export type ConfigId = (typeof configIds)[number];
@@ -36,7 +37,15 @@ export const partKeys = ['camera', 'processing', 'sound', 'light', 'transport', 
 type PartKey = (typeof partKeys)[number];
 
 interface HardwareText {
-  readonly hero: { title: string; lead: string; go: string; scale: string };
+  readonly hero: {
+    title: string;
+    lead: string;
+    go: string;
+    scale: string;
+    /** This page is for venues: where a family goes on. */
+    home: string;
+    homeGo: string;
+  };
   readonly inside: { title: string; lead: string };
   readonly plan: {
     readonly title: string;
@@ -62,6 +71,7 @@ interface HardwareText {
     print: string;
     groups: readonly { name: string; items: readonly string[] }[];
   };
+  readonly related: readonly PageLink[];
   readonly form: { title: string; lead: string };
 }
 
@@ -72,6 +82,8 @@ export const hardware: Local<HardwareText> = {
       lead: 'Screen, camera, processing device and free space: the same four parts in a classroom and in a mall, only larger. One person plays at a time in all three.',
       go: 'Ask for a quotation',
       scale: 'All three to the same scale. The blue line is the screen, the dot the player.',
+      home: 'These are setups for venues. At home your own Android TV and phone are enough:',
+      homeGo: 'Motion games for the family',
     },
     inside: {
       title: 'What stands where, and what is inside',
@@ -176,6 +188,13 @@ export const hardware: Local<HardwareText> = {
         },
       ],
     },
+    related: [
+      ['/safety/', 'Safety guidelines', 'Distances, power, projection and crowds'],
+      ['/technology/', 'How the camera reads movement', 'And what one camera cannot see'],
+      ['/business/installation/', 'For AV companies', 'What the software asks of a site'],
+      ['/business/calculator/', 'Revenue calculator', 'What a setup has to bring in'],
+      ['/faq/#devices', 'Questions about devices', 'Projectors, TVs, phones, space'],
+    ],
     form: {
       title: 'Ask for a quotation',
       lead: 'The price depends on the display, on what you already own and on the place. Tell us its size, how it is lit and what you plan to do there.',
@@ -187,6 +206,8 @@ export const hardware: Local<HardwareText> = {
       lead: 'திரை, கேமரா, கணிப்புச் சாதனம், காலி இடம்: வகுப்பறையிலும் வணிக வளாகத்திலும் இந்த நான்கும் ஒன்றே; அளவு மட்டுமே மாறும். மூன்றிலும் ஒரு நேரத்தில் ஒருவர் விளையாடலாம்.',
       go: 'விலைப்புள்ளி கேட்க',
       scale: 'மூன்றும் ஒரே அளவுகோலில். நீலக் கோடு திரை, புள்ளி விளையாடுபவர்.',
+      home: 'இவை பொது இடங்களுக்கான அமைப்புகள். வீட்டில் உங்கள் சொந்த Android TV-யும் ஃபோனும் போதும்:',
+      homeGo: 'குடும்பத்திற்கான அசைவு விளையாட்டுகள்',
     },
     inside: {
       title: 'எது எங்கே நிற்கும், உள்ளே என்ன இருக்கும்',
@@ -294,6 +315,13 @@ export const hardware: Local<HardwareText> = {
         },
       ],
     },
+    related: [
+      ['/safety/', 'பாதுகாப்பு வழிகாட்டுதல்கள்', 'இடைவெளி, மின்சாரம், புரொஜெக்டர், கூட்டம்'],
+      ['/technology/', 'கேமரா அசைவை அறியும் விதம்', 'ஒரே கேமராவால் பார்க்க முடியாதவையும்'],
+      ['/business/installation/', 'AV நிறுவனங்களுக்கு', 'இடத்தில் மென்பொருளுக்குத் தேவையானவை'],
+      ['/business/calculator/', 'வருவாய்க் கணிப்பான்', 'ஓர் அமைப்பு எவ்வளவு ஈட்ட வேண்டும்'],
+      ['/faq/#devices', 'சாதனங்கள் பற்றிய கேள்விகள்', 'புரொஜெக்டர், டிவி, ஃபோன், இடம்'],
+    ],
     form: {
       title: 'விலைப்புள்ளி கேளுங்கள்',
       lead: 'திரை, உங்களிடம் ஏற்கனவே உள்ளவை, இடம் ஆகியவற்றைப் பொறுத்து விலை அமையும். இடத்தின் அளவு, வெளிச்சம், அங்கு நீங்கள் செய்ய நினைப்பது பற்றிச் சொல்லுங்கள்.',

@@ -152,6 +152,75 @@ export const events: Local<EventsText> = {
         ['Outdoors', 'Not in daylight, wind or rain. A covered place after dark may work'],
       ],
     },
+    needs: {
+      title: 'What makes entertainment at an event difficult',
+      list: [
+        [
+          'Guests of every age, and many are strangers',
+          'Whoever raises a hand has begun. The others have something to watch and to talk about.',
+        ],
+        [
+          'The Wi-Fi of the hall cannot be relied on',
+          'The games need no internet. TV and phone talk to each other through a small router of their own.',
+        ],
+        [
+          'Things that are handed round get lost',
+          'Guests hold nothing and wear nothing. In the cricket game they swing empty hands.',
+        ],
+        [
+          'Not everybody wants to be photographed',
+          'Ordinary play keeps no picture. The photos of Skybound’s party mode can be switched off before the first guest arrives.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'wall-volley',
+        text: 'Two teams in turn, with names: the bride’s side against the groom’s.',
+      },
+      {
+        id: 'paint-your-world',
+        text: 'Guests paint around the name of the occasion, for a wedding, a birthday or a launch. New, and so far tried only on computers.',
+      },
+    ],
+    run: {
+      title: 'From your first call to the empty corner',
+      steps: [
+        [
+          'Some days before',
+          'You send photos of the corner, the name for the screen and a logo. We agree the games and the hours.',
+        ],
+        [
+          'Set-up',
+          'The screen, the camera and the floor line are in place and tested before guests arrive.',
+        ],
+        [
+          'While guests play',
+          'The operator calls the next one, keeps the floor clear and turns the sound off for the speeches.',
+        ],
+        [
+          'Afterwards',
+          'Names and scores are cleared from the set. Packing takes about half an hour.',
+        ],
+      ],
+      limits: [
+        'The day hire is a proposed offer. Every event is agreed in writing first.',
+        'We have tried a TV with a phone as the camera on real devices. Projection is designed for, not yet verified by us.',
+        'The app is a preview. Please do not make it the only item of your programme.',
+        'Songs of your own need the usual permissions for music at events.',
+      ],
+    },
+    related: [
+      ['/business/event-partner/', 'For event planners', 'Add motion games to your own service'],
+      ['/hardware/', 'Screens and floor plans', 'TV, projection and LED wall, to scale'],
+      ['/solutions/corporate/', 'Games for team days', 'Formats for offices and booths'],
+      ['/camera-privacy/', 'How the camera is used', 'With a ready notice for your guests'],
+      [
+        '/faq/#business',
+        'Questions about the business',
+        'Your event, turns in an hour, where to see it',
+      ],
+    ],
     faq: {
       title: 'What hosts and planners ask',
       list: [
@@ -162,6 +231,14 @@ export const events: Local<EventsText> = {
         {
           q: 'How do guests receive their dance clip?',
           a: 'The clip is saved on the device that ran the studio and handed over from there. With a TV and a phone as its camera, the clip shows only the character; to be in it themselves, guests dance in front of the phone or tablet that runs the studio.',
+        },
+        {
+          q: 'Are delivery, set-up and an operator included?',
+          a: 'In the day hire that we propose, yes: the set, the set-up, one operator and the packing. How many hours and days it covers is written into the quotation.',
+        },
+        {
+          q: 'Do you come to our town?',
+          a: 'We work from Sivakasi in Tamil Nadu. Tell us the town and the date, and we answer whether we can come and what the journey adds to the price.',
         },
         {
           q: 'When is our date fixed?',
@@ -292,6 +369,80 @@ export const events: Local<EventsText> = {
         ],
       ],
     },
+    needs: {
+      title: 'ஒரு விழாவில் பொழுதுபோக்கை அமைப்பது ஏன் கடினம்',
+      list: [
+        [
+          'எல்லா வயதினரும்; பலர் ஒருவரையொருவர் அறியாதவர்கள்',
+          'கையை உயர்த்தினால் விளையாட்டு தொடங்கிவிடும். மற்றவர்களுக்குப் பார்க்கவும் பேசவும் ஒன்று கிடைக்கும்.',
+        ],
+        [
+          'மண்டபத்தின் Wi-Fi-ஐ நம்ப முடியாது',
+          'விளையாட்டுகளுக்கு இணையம் தேவையில்லை. டிவியும் ஃபோனும் தங்களுக்கான ஒரு சிறிய ரூட்டர் வழியாக இணைகின்றன.',
+        ],
+        [
+          'கைமாறும் பொருட்கள் தொலைந்துபோகின்றன',
+          'விருந்தினர்கள் எதையும் பிடிக்கவோ அணியவோ வேண்டாம். கிரிக்கெட்டிலும் வெறும் கைகளை வீசினால் போதும்.',
+        ],
+        [
+          'எல்லோரும் படம் எடுக்கப்படுவதை விரும்புவதில்லை',
+          'வழக்கமான விளையாட்டில் எந்தப் படமும் சேமிக்கப்படுவதில்லை. Skybound பார்ட்டி முறையின் படங்களை முதல் விருந்தினர் வரும் முன்பே அணைத்து வைக்கலாம்.',
+        ],
+      ],
+    },
+    also: [
+      {
+        id: 'wall-volley',
+        text: 'பெயர்களுடன் மாறி மாறி விளையாடும் இரண்டு அணிகள்: மணமகள் வீட்டாரா, மணமகன் வீட்டாரா?',
+      },
+      {
+        id: 'paint-your-world',
+        text: 'திருமணம், பிறந்தநாள், அறிமுக விழா என நிகழ்ச்சியின் பெயரைச் சுற்றி விருந்தினர்கள் வரைவார்கள். புதியது; இதுவரை கணினிகளில் மட்டுமே சோதித்துள்ளோம்.',
+      },
+    ],
+    run: {
+      title: 'முதல் அழைப்பு முதல் மூலை மீண்டும் காலியாகும் வரை',
+      steps: [
+        [
+          'சில நாட்களுக்கு முன்',
+          'இடத்தின் படங்கள், திரையில் வர வேண்டிய பெயர், ஒரு சின்னம் ஆகியவற்றை அனுப்புங்கள். விளையாட்டுகளையும் நேரத்தையும் சேர்ந்து முடிவு செய்வோம்.',
+        ],
+        ['அமைத்தல்', 'விருந்தினர்கள் வரும் முன்பே திரை, கேமரா, தரைக் கோடு அமைக்கப்பட்டுச் சோதிக்கப்படும்.'],
+        [
+          'விருந்தினர்கள் விளையாடும்போது',
+          'ஆபரேட்டர் அடுத்தவரை அழைத்து, தரையைக் காலியாக வைத்திருப்பார்; உரைகளின்போது ஒலியை நிறுத்துவார்.',
+        ],
+        [
+          'முடிந்த பிறகு',
+          'பெயர்களும் புள்ளிகளும் தொகுப்பிலிருந்து அழிக்கப்படும். பொதிய சுமார் அரை மணி நேரம் ஆகும்.',
+        ],
+      ],
+      limits: [
+        'நாள் வாடகை ஒரு முன்மொழிவு. ஒவ்வொரு நிகழ்ச்சியும் முதலில் எழுத்து வடிவில் ஒப்புக்கொள்ளப்படும்.',
+        'ஃபோனைக் கேமராவாகக் கொண்ட டிவியை உண்மையான சாதனங்களில் சோதித்துள்ளோம். புரொஜெக்டருக்கு ஏற்ப வடிவமைத்துள்ளோம்; இன்னும் உறுதி செய்யவில்லை.',
+        'செயலி ஒரு முன்னோட்டப் பதிப்பு. உங்கள் விழாவின் ஒரே நிகழ்ச்சியாக இதை வைக்க வேண்டாம்.',
+        'உங்கள் சொந்தப் பாடல்களுக்கு, நிகழ்ச்சிகளில் இசைக்கான வழக்கமான அனுமதிகள் தேவை.',
+      ],
+    },
+    related: [
+      [
+        '/business/event-partner/',
+        'நிகழ்ச்சி ஏற்பாட்டாளர்களுக்கு',
+        'உங்கள் சேவையில் அசைவு விளையாட்டுகளைச் சேர்க்க',
+      ],
+      ['/hardware/', 'திரைகளும் தள வரைபடங்களும்', 'டிவி, புரொஜெக்டர், LED சுவர்; ஒரே அளவுகோலில்'],
+      [
+        '/solutions/corporate/',
+        'குழு நாட்களுக்கான விளையாட்டுகள்',
+        'அலுவலகங்களுக்கும் கண்காட்சி அரங்குகளுக்கும்',
+      ],
+      ['/camera-privacy/', 'கேமரா பயன்படுத்தப்படும் விதம்', 'விருந்தினர்களுக்கான ஆயத்த அறிவிப்புடன்'],
+      [
+        '/faq/#business',
+        'தொழில் பற்றிய கேள்விகள்',
+        'உங்கள் நிகழ்ச்சி, ஒரு மணி நேரத்தில் எத்தனை பேர், எங்கே பார்ப்பது',
+      ],
+    ],
     faq: {
       title: 'விழா நடத்துபவர்கள் கேட்பவை',
       list: [
@@ -302,6 +453,14 @@ export const events: Local<EventsText> = {
         {
           q: 'விருந்தினர்களுக்கு நடனக் காணொளி எப்படிக் கிடைக்கும்?',
           a: 'Studio இயங்கிய சாதனத்தில் காணொளி சேமிக்கப்பட்டு அங்கிருந்து தரப்படும். டிவிக்கு ஃபோன் கேமராவாக இருக்கும்போது காணொளியில் கதாபாத்திரம் மட்டுமே இருக்கும்; தாங்களும் இடம்பெற விரும்புபவர்கள் Studio இயங்கும் ஃபோன் அல்லது டேப்லெட்டின் முன் ஆட வேண்டும்.',
+        },
+        {
+          q: 'கொண்டு வருவது, அமைப்பது, ஆபரேட்டர் எல்லாம் சேர்த்தா?',
+          a: 'நாங்கள் முன்மொழியும் நாள் வாடகையில் ஆம்: தொகுப்பு, அமைத்தல், ஓர் ஆபரேட்டர், மீண்டும் பொதிதல். எத்தனை மணி நேரம், எத்தனை நாட்கள் என்பது விலைப்புள்ளியில் எழுதப்படும்.',
+        },
+        {
+          q: 'எங்கள் ஊருக்கு வருவீர்களா?',
+          a: 'நாங்கள் தமிழ்நாட்டின் சிவகாசியிலிருந்து இயங்குகிறோம். ஊரையும் தேதியையும் சொல்லுங்கள்; வர முடியுமா, பயணத்தால் விலை எவ்வளவு கூடும் என்று பதிலளிக்கிறோம்.',
         },
         {
           q: 'எங்கள் தேதி எப்போது உறுதியாகும்?',
